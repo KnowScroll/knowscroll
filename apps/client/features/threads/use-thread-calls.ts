@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
+  awayKey,
   callKey,
   createThreadCalls,
   type AccountScope,
@@ -18,7 +19,11 @@ const POLL_MS = 20_000;
  * A set of calls this device keeps for one thread, in the account scope's storage. Never sent: only a part and an exact
  * revision, never a pick.
  */
-function useKept(scope: AccountScope, name: string): [ReadonlySet<string>, (call: ThreadCall, kept: boolean) => void] {
+function useKept(
+  scope: AccountScope,
+  name: string,
+  keyOf: (call: ThreadCall) => string,
+): [ReadonlySet<string>, (call: ThreadCall, kept: boolean) => void] {
   const [kept, setKept] = useState<ReadonlySet<string>>(() => {
     try {
       const stored: unknown = JSON.parse(scope.storage.get(name) ?? '[]');
@@ -30,7 +35,7 @@ function useKept(scope: AccountScope, name: string): [ReadonlySet<string>, (call
   const keep = useCallback(
     (call: ThreadCall, wanted: boolean) =>
       setKept((before) => {
-        const key = callKey(call);
+        const key = keyOf(call);
         if (before.has(key) === wanted) return before;
         const next = new Set(before);
         if (wanted) next.add(key);
@@ -38,7 +43,7 @@ function useKept(scope: AccountScope, name: string): [ReadonlySet<string>, (call
         scope.storage.set(name, JSON.stringify([...next]));
         return next;
       }),
-    [name, scope],
+    [keyOf, name, scope],
   );
   return [kept, keep];
 }
@@ -64,8 +69,8 @@ export function useThreadCalls(
 } {
   const [controller] = useState(() => createThreadCalls({ scope, thread, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  const [seen, setSeen] = useKept(scope, `thread.calls.seen.${thread.threadId}`);
-  const [away, setAway] = useKept(scope, `thread.calls.away.${thread.threadId}`);
+  const [seen, setSeen] = useKept(scope, `thread.calls.seen.${thread.threadId}`, callKey);
+  const [away, setAway] = useKept(scope, `thread.calls.away.${thread.threadId}`, awayKey);
   useQuery({
     queryKey: scope.queryKey(TALK_QUERY_KEY, 'thread-calls', thread.threadId),
     queryFn: async () => {

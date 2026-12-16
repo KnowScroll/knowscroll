@@ -126,7 +126,7 @@ export {
   optionLetter,
   type OwnPlace,
 } from './call-words';
-export { callInChat, type CallInChat, type CallMemory, type CallThere } from './call-in-chat';
+export { awayKey, callInChat, type CallInChat, type CallMemory, type CallThere } from './call-in-chat';
 export { challengeNoticeWords, challengeRevealWords, challengeStatusWords } from './challenge-words';
 export {
   createThreadPlaces,

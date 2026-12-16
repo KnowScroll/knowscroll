@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ThreadCall } from '@knowscroll/contracts';
-import { callInChat, type CallMemory, type CallThere } from './call-in-chat';
+import { awayKey, callInChat, type CallMemory, type CallThere } from './call-in-chat';
 import { callKey } from './call-words';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -46,7 +46,7 @@ describe('which call stands at the end of a thread (D-512)', () => {
   });
 
   it('stays away once it was put away, until its question changes', () => {
-    const away = new Set([callKey(at(2, 'open'))]);
+    const away = new Set([awayKey(at(2, 'open'))]);
     expect(callInChat([at(2, 'open')], knows({ away }), empty)).toBeUndefined();
     expect(callInChat([at(2, 'locked')], knows({ away }), empty)).toBeUndefined();
     expect(callInChat([at(2, 'open', 2)], knows({ away }), empty)?.call.assetRevision).toBe(2);
@@ -57,14 +57,29 @@ describe('which call stands at the end of a thread (D-512)', () => {
     const calls = [at(2, 'revealed'), at(3, 'open')];
     const own = finished(2);
     expect(callInChat(calls, knows({ own }), there(3))).toEqual({ call: calls[0], covered: false });
-    expect(callInChat(calls, knows({ own, away: new Set([callKey(calls[0]!)]) }), empty)?.call).toBe(calls[0]);
+    expect(callInChat(calls, knows({ own, away: new Set([awayKey(at(2, 'open'))]) }), empty)?.call).toBe(calls[0]);
     // Shown already, at an earlier visit: the next call stands there.
     expect(callInChat(calls, knows({ own, seen: new Set([callKey(calls[0]!)]) }), empty)?.call).toBe(calls[1]);
   });
 
   it('takes the newest of several reveals', () => {
     const calls = [at(1, 'revealed'), at(2, 'revealed')];
-    expect(callInChat(calls, knows({ own: finished(3) }), empty)?.call).toBe(calls[1]);
+    const own = finished(3);
+    expect(callInChat(calls, knows({ own }), empty)?.call).toBe(calls[1]);
+    // It was shown: the older one doesn't take its place, and doesn't come when it is put away.
+    const seen = new Set([callKey(calls[1]!)]);
+    expect(callInChat(calls, knows({ own, seen }), there(2))?.call).toBe(calls[1]);
+    expect(callInChat(calls, knows({ own, seen }), empty)).toBeUndefined();
+  });
+
+  it('opens covered answers that were put away once the person has finished the part', () => {
+    const reveal = at(2, 'revealed');
+    const away = new Set([awayKey(reveal)]);
+    expect(callInChat([reveal], knows({ away }), empty)).toBeUndefined();
+    expect(callInChat([reveal], knows({ away, own: finished(2) }), empty)).toEqual({ call: reveal, covered: false });
+    // Put away while it could still be made: the news that the answers are in is another thing.
+    const asOpen = new Set([awayKey(at(2, 'open'))]);
+    expect(callInChat([reveal], knows({ away: asOpen }), empty)).toEqual({ call: reveal, covered: true });
   });
 
   it('keeps the call the person is choosing in, or opened by hand, when a reveal comes', () => {

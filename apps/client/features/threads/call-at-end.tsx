@@ -31,7 +31,13 @@ export function CallAtEnd({
   const [opened, setOpened] = useState(false);
   if (!tight && opened) setOpened(false);
   if (drawn === undefined) return null;
-  const { call, covered, picked, arrives } = drawn;
+  const { call, covered, picked, changed, arrives } = drawn;
+  /** Not while it leaves: what is pressed in it then would be for the call that comes after it. */
+  const ifHere =
+    <Of extends unknown[]>(act: (...of: Of) => void) =>
+    (...of: Of) => {
+      if (same) act(...of);
+    };
   return (
     <View style={styles.place}>
       <Unfold
@@ -54,10 +60,11 @@ export function CallAtEnd({
             setOpened(true);
             Keyboard.dismiss();
           }}
-          onPick={at.pick}
-          onLock={at.lock}
-          onAway={at.away}
-          onShow={at.show}
+          {...(changed ? { notice: 'changed' } : null)}
+          onPick={ifHere(at.pick)}
+          onLock={ifHere(at.lock)}
+          onAway={ifHere(at.away)}
+          onShow={ifHere(at.show)}
         />
       </Unfold>
     </View>

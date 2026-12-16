@@ -78,14 +78,16 @@ export const finishedPart = (own: OwnPlace | undefined, part: number): boolean =
 
 /**
  * The reveal the thread opens by itself (D-389): only of a part the reader finished, because a member who hides their
- * place or has none does not hold a reveal (D-155) and is not shown it unasked. Of several that were not shown here yet only
- * the newest (the latest part) opens; the others stay on their part's row.
+ * place or has none does not hold a reveal (D-155) and is not shown it unasked. Only the newest of them (the latest part)
+ * opens, and only once; the others stay on their part's row.
  */
 export const revealToOpen = (
   calls: readonly ThreadCall[],
   seen: ReadonlySet<string>,
   own: OwnPlace | undefined,
-): ThreadCall | undefined =>
-  calls
-    .filter((call) => call.stage === 'revealed' && !seen.has(callKey(call)) && finishedPart(own, call.part))
-    .toSorted((left, right) => right.part - left.part)[0];
+): ThreadCall | undefined => {
+  const [newest] = calls
+    .filter((call) => call.stage === 'revealed' && finishedPart(own, call.part))
+    .toSorted((left, right) => right.part - left.part);
+  return newest === undefined || seen.has(callKey(newest)) ? undefined : newest;
+};

@@ -65,7 +65,8 @@ function Folding({
   useEffect(() => {
     if (show) {
       there.set(withTiming(1, timing('fade')));
-      if (!reduced && height.get() !== AUTO && inside.current !== undefined)
+      if (reduced) height.set(AUTO);
+      else if (height.get() !== AUTO && inside.current !== undefined)
         height.set(withTiming(inside.current, timing('slide')));
       return () => cancelAnimation(there);
     }

@@ -18,8 +18,8 @@ export function useThreadPlayer() {
   const [state, setState] = useState<PlayerState>('opening');
   const [document, setDocument] = useState<ReelDocument>();
   const [moment, setMoment] = useState<ShareableMoment>();
-  /** The player was just put away, and its buttons with it: the focus goes back to the conversation. */
-  const [putAway, setPutAway] = useState(false);
+  /** How many times the player was put away, and its buttons with it: the focus goes back to the conversation. */
+  const [putAway, setPutAway] = useState(0);
   const positionRef = useRef<ReelPositionHandle>(null);
   const controlsRef = useRef<ReelControls>(null);
   const toggle = () => controlsRef.current?.toggle();
@@ -43,7 +43,6 @@ export function useThreadPlayer() {
         }, 0);
         return;
       }
-      setPutAway(false);
       setState('opening');
       setDocument(undefined);
       setReel({ assetId, time: (reel?.time ?? 0) + 1 });
@@ -54,7 +53,7 @@ export function useThreadPlayer() {
     onClose: () => {
       setReel(undefined);
       setDocument(undefined);
-      setPutAway(true);
+      setPutAway((times) => times + 1);
     },
     /** Asks which moment of it to share. Nothing happens before it is open. */
     share: () => {

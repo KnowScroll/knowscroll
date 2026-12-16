@@ -146,7 +146,9 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const ownPersonId = participants.find((participant) => participant.you)?.person.personId;
   // "Call it" (D-155, D-512): the calls of the series' parts, and the one that stands at the end of the chat.
   const calls = useThreadCalls(scope, thread, series);
-  const call = useCallInChat({ calls, own: ownPlace, front, inView: !end.away });
+  // It waits for the places: until then nobody can say whether the person is done with a part, and so what it may show.
+  const settled = parties.state.phase !== 'loading' && !opening.waits;
+  const call = useCallInChat({ calls, own: ownPlace, front: front && settled, inView: !end.away });
   // A part may have been read or finished in front of this screen. Nobody should wait for a hint or the next poll to see it.
   useWhenBack(front, () => {
     if (!series) return;
@@ -256,7 +258,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
       <ChatColumn
         role="region"
         aria-label="Conversation"
-        takesFocus={player.putAway || call.putAway}
+        takesFocus={player.putAway + call.putAway}
         style={styles.main}
       >
         <ChatHeader

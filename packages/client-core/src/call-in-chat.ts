@@ -5,7 +5,7 @@ import { callKey, finishedPart, revealToOpen, type OwnPlace } from './call-words
 export interface CallMemory {
   /** The reveals that were shown here. */
   readonly seen: ReadonlySet<string>;
-  /** The calls that were put away here before their reveal. */
+  /** The calls, and the covered answers, that were put away here, by `awayKey`. */
   readonly away: ReadonlySet<string>;
   /** The reader's own shared place. */
   readonly own: OwnPlace | undefined;
@@ -27,11 +27,15 @@ export interface CallInChat {
   readonly covered: boolean;
 }
 
+/** A call as it is kept when it is put away. Its covered answers are another thing than the question was. */
+export const awayKey = (call: ThreadCall): string =>
+  call.stage === 'revealed' ? `${callKey(call)}:answers` : callKey(call);
+
 /**
  * The one call that stands at the end of a thread (D-512). What the person is choosing in stays. A reveal of a part they
  * finished comes before everything else, of several the newest (D-389). Then what stands there already, whatever became of it;
  * the first call they can still make; the first they are waiting for; and a reveal they haven't asked for, covered. A call that
- * was put away comes back only as a reveal, when its question changes, or by hand.
+ * was put away comes back only when its answers are in, when its question changes, or by hand.
  */
 export function callInChat(
   calls: readonly ThreadCall[],
@@ -39,15 +43,20 @@ export function callInChat(
   { part, held, asked }: CallThere,
 ): CallInChat | undefined {
   const there = calls.find((call) => call.part === part);
-  const first = (stage: ThreadCall['stage'], known: ReadonlySet<string>) =>
-    calls.find((call) => call.stage === stage && !known.has(callKey(call)));
+  const first = (stage: ThreadCall['stage']) => calls.find((call) => call.stage === stage && !away.has(awayKey(call)));
   const call =
     (held && there?.stage !== 'locked' ? there : undefined) ??
     revealToOpen(calls, seen, own) ??
     there ??
-    first('open', away) ??
-    first('locked', away) ??
-    first('revealed', seen);
+    first('open') ??
+    first('locked') ??
+    calls.find(
+      (call) =>
+        call.stage === 'revealed' &&
+        !finishedPart(own, call.part) &&
+        !seen.has(callKey(call)) &&
+        !away.has(awayKey(call)),
+    );
   if (call === undefined) return undefined;
   const key = callKey(call);
   return {

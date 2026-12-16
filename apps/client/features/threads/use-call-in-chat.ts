@@ -13,6 +13,8 @@ const NOTHING: There = { part: undefined, held: false, asked: undefined };
 
 export interface CallShown extends CallInChat {
   readonly picked: number | undefined;
+  /** The question changed while the person was choosing, so what they picked is gone. */
+  readonly changed: boolean;
   readonly arrives: boolean;
 }
 
@@ -34,8 +36,8 @@ export function useCallInChat({
   readonly inView: boolean;
 }): {
   readonly shown: CallShown | undefined;
-  /** The card was put away, and what had the focus is gone with it. */
-  readonly putAway: boolean;
+  /** How many times a card was put away here: what had the focus went with it. */
+  readonly putAway: number;
   readonly pick: (option: number) => void;
   readonly lock: () => void;
   readonly away: () => void;
@@ -50,7 +52,7 @@ export function useCallInChat({
   if (front && (inFront.calls !== known.calls || inFront.own !== known.own)) setInFront(known);
   const now = front ? known : inFront;
   const [there, setThere] = useState(NOTHING);
-  const [putAway, setPutAway] = useState(false);
+  const [putAway, setPutAway] = useState(0);
 
   const found = callInChat(now.calls, { seen, away, own: now.own }, there);
   const key = found === undefined ? undefined : callKey(found.call);
@@ -65,12 +67,13 @@ export function useCallInChat({
     if (reveal !== undefined && front && inView) markSeen(reveal);
   }, [front, inView, markSeen, reveal]);
 
-  const picked = there.pick?.key === key && found?.call.stage === 'open' ? there.pick?.option : undefined;
+  const choosing = found?.call.stage === 'open' ? there.pick : undefined;
+  const picked = choosing?.key === key ? choosing?.option : undefined;
+  const changed = choosing !== undefined && choosing.key !== key;
   const bring = useCallback(
     (part: number) => {
       const call = state.calls.find((one: ThreadCall) => one.part === part);
       if (call === undefined) return;
-      setPutAway(false);
       setAway(call, false);
       setThere((before) =>
         before.part === part
@@ -81,7 +84,7 @@ export function useCallInChat({
     [setAway, state.calls],
   );
   return {
-    shown: found === undefined ? undefined : { ...found, picked, arrives: there.arrives === key },
+    shown: found === undefined ? undefined : { ...found, picked, changed, arrives: there.arrives === key },
     putAway,
     pick: (option) => {
       if (key !== undefined) setThere({ ...there, held: true, pick: { key, option } });
@@ -91,10 +94,10 @@ export function useCallInChat({
     },
     away: () => {
       if (found === undefined) return;
-      if (found.call.stage === 'revealed') markSeen(found.call);
+      if (found.call.stage === 'revealed' && !found.covered) markSeen(found.call);
       else setAway(found.call, true);
       setThere(NOTHING);
-      setPutAway(true);
+      setPutAway(putAway + 1);
     },
     show: () => setThere({ ...there, held: true, asked: key }),
     bring,

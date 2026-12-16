@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import type { ThreadCall } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { CallCard, type CallCardProps } from './call-card';
@@ -77,6 +78,15 @@ describe('a call that can be made', () => {
     await view.rerender(card(open, { picked: 2 }));
     await fireEvent(radio(), 'keyDown', { nativeEvent: { key: 'Enter' } });
     expect(did.onLock).toHaveBeenCalled();
+  });
+
+  it('never says that nothing was saved on a call that was: only the answer about it was lost', async () => {
+    const view = await render(card(open, { notice: 'failed' }));
+    expect(screen.getByTestId('call-notice')).toHaveTextContent(/Nothing was saved/);
+    for (const call of [locked, revealOf(), callOf('closed')]) {
+      await view.rerender(card(call, { notice: 'failed' }));
+      expect(screen.queryByTestId('call-notice')).toBeNull();
+    }
   });
 
   it('does not lock twice while a lock is on its way', async () => {
@@ -220,5 +230,24 @@ describe('the card itself', () => {
     expect(did.onOpen).toHaveBeenCalledTimes(1);
     await view.rerender(card(open, { picked: 1 }));
     expect(screen.getByRole('radio', { name: 'Option B. Half moon' })).toBeChecked();
+  });
+});
+
+describe('when the button that was pressed goes', () => {
+  it('gives its focus to the card: for the line that opens it, and for Show the answers', async () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockClear();
+    const view = await render(card(open, { folded: true }));
+    await fireEvent.press(screen.getByTestId('call-open'));
+    expect(focus).toHaveBeenCalledTimes(1);
+    // A keyboard comes and goes: it can be opened again.
+    await view.rerender(card(open));
+    await view.rerender(card(open, { folded: true }));
+    await fireEvent.press(screen.getByTestId('call-open'));
+    expect(focus).toHaveBeenCalledTimes(2);
+
+    await view.rerender(card(revealOf(), { covered: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the answers' }));
+    expect(focus).toHaveBeenCalledTimes(3);
+    focus.mockRestore();
   });
 });

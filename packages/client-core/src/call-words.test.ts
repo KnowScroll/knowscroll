@@ -112,11 +112,14 @@ describe('which reveal the thread opens by itself (D-389)', () => {
     expect(revealToOpen([two], none, undefined)).toBeUndefined();
   });
 
-  it('opens only the newest of several unseen reveals, and never one already shown', () => {
+  it('opens only the newest reveal, and never one already shown', () => {
     const [one, two] = [reveal(1), reveal(2)];
     const own = { part: 3, state: 'on' } as const;
     expect(revealToOpen([one, two], none, own)).toBe(two);
-    expect(revealToOpen([one, two], new Set([callKey(two)]), own)).toBe(one);
+    // The older one stays on its part's row, also once the newest was shown.
+    expect(revealToOpen([one, two], new Set([callKey(two)]), own)).toBeUndefined();
+    // Of the parts the reader finished: the newest of all would spoil one they are still on.
+    expect(revealToOpen([one, two], none, { part: 2, state: 'on' })).toBe(one);
     expect(revealToOpen([one, two], new Set([callKey(one), callKey(two)]), own)).toBeUndefined();
   });
 });

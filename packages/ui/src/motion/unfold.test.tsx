@@ -105,6 +105,15 @@ describe('a piece that makes its own room', () => {
     await pass(200);
     expect(screen.queryByText('the card')).toBeNull();
   });
+
+  it('is as high as what is in it once motion is turned down, also while it was opening', async () => {
+    const view = await render(on(<Piece />));
+    await high(300);
+    await pass(100);
+    await view.rerender(on(<Piece />, true));
+    await pass(200);
+    expect(now()).toMatchObject({ height: 'auto', opacity: 1 });
+  });
 });
 
 describe('a colour that wipes over', () => {

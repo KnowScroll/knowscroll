@@ -249,6 +249,14 @@ export function CallCard(props: CallCardProps) {
     setSent(true);
     onLock();
   };
+  // The button that is pressed goes: the line that opens the card, and Show the answers. Its focus goes to the card.
+  const region = useRef<HostInstance>(null);
+  const [gone, setGone] = useState(0);
+  useFocusOnMount(region, gone);
+  const andGoes = (act: (() => void) | undefined) => () => {
+    setGone(gone + 1);
+    act?.();
+  };
   const onKeyDown = (event: { nativeEvent?: { key?: string }; key?: string }) => {
     const key = event.nativeEvent?.key ?? event.key;
     const digit = key === undefined ? Number.NaN : Number.parseInt(key, 10);
@@ -272,6 +280,8 @@ export function CallCard(props: CallCardProps) {
   );
   return (
     <View
+      ref={region}
+      tabIndex={-1}
       role="region"
       aria-label={`Call it, ${callPartLabel(call)}`}
       {...(open && !folded ? { onKeyDown } : null)}
@@ -288,7 +298,7 @@ export function CallCard(props: CallCardProps) {
             role="button"
             aria-expanded={false}
             accessibilityLabel={`${words}. Open the call`}
-            onPress={onOpen}
+            onPress={andGoes(onOpen)}
             style={[styles.line, styles.opens, focus.style]}
             testID="call-open"
           >
@@ -305,12 +315,13 @@ export function CallCard(props: CallCardProps) {
           </Text>
           {call.stage === 'open' ? <OpenBody {...props} call={call} onLock={lock} /> : null}
           {call.stage === 'locked' || (call.stage === 'revealed' && covered) ? (
-            <LockedBody {...props} call={call} onShow={onShow} justLocked={sent && was.before === 'open'} />
+            <LockedBody {...props} call={call} onShow={andGoes(onShow)} justLocked={sent && was.before === 'open'} />
           ) : null}
           {call.stage === 'revealed' && !covered ? <RevealedBody call={call} arrives={arrives} /> : null}
           {call.stage === 'closed' ? <ClosedBody call={call} /> : null}
           {call.updated === undefined ? null : <Foot words={callUpdateWords(call) ?? ''} testID="call-updated" />}
-          {notice === undefined ? null : <LockNotice reason={notice} />}
+          {/* A lock that was kept may have lost only its answer: then this would not be true. */}
+          {notice === undefined || !open ? null : <LockNotice reason={notice} />}
         </View>
       )}
       <AwayButton middle={folded} onPress={onAway} />

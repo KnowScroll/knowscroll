@@ -243,12 +243,41 @@ test('a reveal comes before the next call, only once everyone finished, and the 
   await expect(card(page)).toContainText('REVEALED · A PLOT TWIST FOR YOU');
   await expect(page.getByTestId('call-explain')).toHaveText(PARTY_CALL.explain);
 
-  // Put away, it brings the call before Part 3 back; the reveal is not shown again on this device.
-  await page.getByTestId('call-away').click();
+  // Put away, it brings the call before Part 3 back; the reveal is not shown again on this device. Who presses twice by
+  // accident puts away only this one.
+  await page.getByTestId('call-away').dblclick();
+  await page.waitForTimeout(600);
   await expect(page.getByTestId('call-prompt')).toHaveText('CI fixture: what comes next?');
   await page.reload();
   await expect(page.getByTestId('call-prompt')).toHaveText('CI fixture: what comes next?');
   await expect(page.getByTestId('call-explain')).toHaveCount(0);
+  await closeAll(asha.context);
+});
+
+test('nothing is said of the answers while it is not known where you are', async ({ browser }) => {
+  const world = partyWorld({ call: true });
+  world.setPlace('meera', 1, 'on');
+  world.setPlace('asha', 2, 'finished');
+  for (const who of ['ravi', 'meera', 'asha'] as const) world.lock(who, 0);
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  await expect(card(page)).toContainText('CALLED · BEFORE PART 2');
+  world.setPlace('meera', 2, 'finished');
+  // The thread opens again, and the answer about who is where takes its time.
+  let come = () => undefined as void;
+  const comes = new Promise<void>((done) => (come = done));
+  await page.route('**/v1/social/threads/places/read', async (route) => {
+    await comes;
+    await route.fallback();
+  });
+  const before = world.callCalls('asha', 'calls/read').length;
+  await page.reload();
+  await expect.poll(() => world.callCalls('asha', 'calls/read').length).toBeGreaterThan(before);
+  await expect(page.getByText('Starting it tonight.')).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(card(page)).toHaveCount(0);
+  come();
+  await expect(page.getByTestId('call-explain')).toBeVisible();
   await closeAll(asha.context);
 });
 
@@ -310,6 +339,8 @@ test('a member who never calls, and one who hides where they are, do not hold th
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Show the answers' }).click();
   await expect(card(page)).toContainText('REVEALED · YOU CALLED IT');
+  // The button is gone, and the next Tab goes on from the card.
+  await expect(card(page)).toBeFocused();
   await page.waitForTimeout(1200);
   await shot(page, 'call-390-right');
   expect(await seriousViolations(page)).toEqual([]);
@@ -405,6 +436,7 @@ test('where a keyboard leaves no room the card is one line, and a message you se
   // The line opens it, with the pick as it was.
   await page.getByTestId('call-open').click();
   await expect(page.getByTestId('call-option-1')).toHaveAttribute('aria-checked', 'true');
+  await expect(card(page)).toBeFocused();
   await closeAll(asha.context);
 });
 

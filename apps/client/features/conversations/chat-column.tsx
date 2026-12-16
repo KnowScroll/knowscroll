@@ -6,9 +6,9 @@ const Column = createContext<RefObject<HostInstance | null> | undefined>(undefin
 
 /**
  * The chat itself, without the list and the panel a desktop shows beside it. Holding a message dims only this. When
- * `takesFocus` turns on it takes the focus, for when the thing that had it is gone.
+ * `takesFocus` becomes another number it takes the focus, for when the thing that had it is gone.
  */
-export function ChatColumn({ takesFocus = false, ...props }: ViewProps & { readonly takesFocus?: boolean }) {
+export function ChatColumn({ takesFocus = 0, ...props }: ViewProps & { readonly takesFocus?: number }) {
   const column = useRef<HostInstance>(null);
   useFocusOnMount(column, takesFocus);
   const beside = useDisplay().breakpoint === 'desktop';

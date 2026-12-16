@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Keyboard, Pressable } from 'react-native';
-import { callKey, type OwnPlace } from '@knowscroll/client-core';
+import { awayKey, callKey, type OwnPlace } from '@knowscroll/client-core';
 import type { ThreadCall } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { CallAtEnd } from './call-at-end';
@@ -40,10 +40,10 @@ function End({ calls, own, front = true, inView = true, room = 600, ...kept }: G
       controller: { lock } as never,
       state: { phase: 'ready', calls, locking: undefined, notice: undefined },
       seen,
-      markSeen: (call) => setSeen((now) => new Set(now).add(callKey(call))),
+      markSeen: (call) => setSeen((now) => (now.has(callKey(call)) ? now : new Set(now).add(callKey(call)))),
       away,
       setAway: (call, put) =>
-        setAway((now) => new Set([...now].filter((key) => key !== callKey(call)).concat(put ? [callKey(call)] : []))),
+        setAway((now) => new Set([...now].filter((key) => key !== awayKey(call)).concat(put ? [awayKey(call)] : []))),
     },
     own,
     front,
@@ -65,6 +65,8 @@ const end = (given: Given) => (
 const pass = (time = 400) => act(() => jest.advanceTimersByTime(time));
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const putAway = () => press('Put the call away');
+const hidden = { includeHiddenElements: true };
+const pressAgain = () => fireEvent.press(screen.getByRole('button', { name: 'Put the call away', ...hidden }));
 const question = () => screen.queryByTestId('call-prompt')?.props['children'] as string | undefined;
 
 describe('the call at the end of a thread (D-512)', () => {
@@ -76,15 +78,15 @@ describe('the call at the end of a thread (D-512)', () => {
     expect(screen.getByTestId('call-card', { includeHiddenElements: true })).toBeOnTheScreen();
     await pass();
     expect(screen.queryByTestId('call-card')).toBeNull();
-    expect(screen.getByTestId('seen:0 away:1 gone:true')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:0 away:1 gone:1')).toBeOnTheScreen();
   });
 
   it('comes back from its chip, and is no longer put away', async () => {
-    await render(end({ calls: [two], away: [callKey(two)] }));
+    await render(end({ calls: [two], away: [awayKey(two)] }));
     expect(screen.queryByTestId('call-card')).toBeNull();
     await press('chip 2');
     expect(question()).toBe('When are tides biggest?');
-    expect(screen.getByTestId('seen:0 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:0 away:0 gone:0')).toBeOnTheScreen();
   });
 
   it('locks what was picked', async () => {
@@ -101,6 +103,47 @@ describe('the call at the end of a thread (D-512)', () => {
     expect(question()).toBe('When are tides smallest?');
     expect(screen.getByRole('radio', { name: 'Option B. Half moon' })).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Lock it in' })).toBeDisabled();
+    // And says so, until they choose again.
+    expect(screen.getByTestId('call-notice')).toHaveTextContent(/This call changed\./);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Option A. Full and new moon' }));
+    expect(screen.queryByTestId('call-notice')).toBeNull();
+  });
+
+  it('takes no press while it leaves: a second one would be for the call that comes after it', async () => {
+    await render(end({ calls: [two, three] }));
+    await putAway();
+    await pressAgain();
+    await fireEvent.press(screen.getAllByRole('radio', hidden)[0]!);
+    await pass();
+    expect(question()).toBe('What comes next?');
+    expect(screen.getAllByRole('radio')[0]).not.toBeChecked();
+    expect(screen.getByTestId('seen:0 away:1 gone:1')).toBeOnTheScreen();
+    // Each time it goes, the focus has to go somewhere.
+    await putAway();
+    expect(screen.getByTestId('seen:0 away:2 gone:2')).toBeOnTheScreen();
+  });
+
+  it('opens only the newest of several reveals, and the others when they are asked for (D-389)', async () => {
+    const after = { ...revealOf(), ...next };
+    await render(end({ calls: [reveal, after], own: { part: 4, state: 'on' } }));
+    expect(question()).toBe('What comes next?');
+    await pass();
+    expect(question()).toBe('What comes next?');
+    await putAway();
+    await pass();
+    expect(screen.queryByTestId('call-card')).toBeNull();
+    expect(screen.getByTestId('seen:1 away:0 gone:1')).toBeOnTheScreen();
+    await press('chip 2');
+    expect(screen.getByTestId('call-explain')).toBeOnTheScreen();
+  });
+
+  it('opens answers that were put away covered, once the person has finished the part', async () => {
+    const view = await render(end({ calls: [reveal], own: { part: 2, state: 'on' } }));
+    await putAway();
+    await pass();
+    expect(screen.queryByTestId('call-card')).toBeNull();
+    await view.rerender(end({ calls: [reveal], own: done }));
+    expect(screen.getByTestId('call-explain')).toBeOnTheScreen();
   });
 
   it('shows a reveal of a part the person finished in place of the next call, once, and then the next call', async () => {
@@ -109,7 +152,7 @@ describe('the call at the end of a thread (D-512)', () => {
     await view.rerender(end({ calls: [reveal, three], own: done }));
     await pass();
     expect(screen.getByText('REVEALED · YOU CALLED IT')).toBeOnTheScreen();
-    expect(screen.getByTestId('seen:1 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:1 away:0 gone:0')).toBeOnTheScreen();
     await putAway();
     await pass();
     expect(question()).toBe('What comes next?');
@@ -122,7 +165,7 @@ describe('the call at the end of a thread (D-512)', () => {
     await pass();
     expect(question()).toBe('What comes next?');
     expect(screen.getByRole('radio', { name: 'Option A. Full and new moon' })).toBeChecked();
-    expect(screen.getByTestId('seen:0 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:0 away:0 gone:0')).toBeOnTheScreen();
     await putAway();
     await pass();
     expect(screen.getByText('REVEALED · YOU CALLED IT')).toBeOnTheScreen();
@@ -132,16 +175,16 @@ describe('the call at the end of a thread (D-512)', () => {
     const view = await render(end({ calls: [callOf('locked')], own: done }));
     await view.rerender(end({ calls: [reveal], own: done, front: false }));
     expect(screen.getByText('CALLED · BEFORE PART 2')).toBeOnTheScreen();
-    expect(screen.getByTestId('seen:0 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:0 away:0 gone:0')).toBeOnTheScreen();
     await view.rerender(end({ calls: [reveal], own: done }));
     expect(screen.getByText('REVEALED · YOU CALLED IT')).toBeOnTheScreen();
   });
 
   it('counts a reveal as shown only once the end of the chat could be seen', async () => {
     const view = await render(end({ calls: [reveal], own: done, inView: false }));
-    expect(screen.getByTestId('seen:0 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:0 away:0 gone:0')).toBeOnTheScreen();
     await view.rerender(end({ calls: [reveal], own: done }));
-    expect(screen.getByTestId('seen:1 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:1 away:0 gone:0')).toBeOnTheScreen();
   });
 
   it('covers the answers for somebody who shows no place, until they ask (D-389)', async () => {
@@ -151,7 +194,7 @@ describe('the call at the end of a thread (D-512)', () => {
     expect(screen.queryByTestId('call-explain')).toBeNull();
     await press('Show the answers');
     expect(screen.getByText('REVEALED · YOU CALLED IT')).toBeOnTheScreen();
-    expect(screen.getByTestId('seen:1 away:0 gone:false')).toBeOnTheScreen();
+    expect(screen.getByTestId('seen:1 away:0 gone:0')).toBeOnTheScreen();
   });
 
   it('opens an older reveal from its chip', async () => {
