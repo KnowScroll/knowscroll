@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DEVELOPMENT_SESSION_COOKIE_NAME,
+  FRIEND_TYPING_HINT_MS,
   SOCKET_PATH,
   ScopeChangedHintSchema,
   SocialProblemSchema,
@@ -264,6 +265,46 @@ describe('conversations, live hints and share links over the installed API (disp
     });
     if (recovered.status !== 'ready') throw new Error('CI changes');
     expect(recovered.changes.map((change) => change.message.sequence)).toEqual([3, 4]);
+  });
+
+  it('tells the friend’s open app that somebody is writing, and answers the same whatever happened', async () => {
+    const [writer, friend] = [connect(a), connect(b)];
+    await Promise.all([connected(writer), connected(friend)]);
+    for (const [socket, person] of [
+      [writer, a],
+      [friend, b],
+    ] as const)
+      expect(
+        await socket.emitWithAck(socketEvents.subscribeScope, { scope: { kind: 'inbox', id: person.universeId } }),
+      ).toMatchObject({ ok: true });
+    const heard: { who: string; signal: unknown }[] = [];
+    writer.on(socketEvents.friendTyping, (signal: unknown) => heard.push({ who: 'writer', signal }));
+    friend.on(socketEvents.friendTyping, (signal: unknown) => heard.push({ who: 'friend', signal }));
+
+    // A second one at once is dropped: the server lets a connection say it once every few seconds.
+    expect(await writer.emitWithAck(socketEvents.conversationTyping, { conversation: aRef })).toEqual({ ok: true });
+    expect(await writer.emitWithAck(socketEvents.conversationTyping, { conversation: aRef })).toEqual({ ok: true });
+    const signal = { conversationId: aRef.conversationId };
+    await expect.poll(() => heard).toEqual([{ who: 'friend', signal }]);
+
+    // The friend turns the switch off. The writer gets the same answer, and the friend hears nothing more.
+    const own = await clientOf(b).sharing.typing({});
+    expect(own.shared).toBe(true);
+    await clientOf(b).sharing.setTyping({
+      version: 'sharing.v1',
+      commandId: randomUUID(),
+      expectedTypingRevision: own.typingRevision,
+      shared: false,
+    });
+    await new Promise((resolve) => setTimeout(resolve, FRIEND_TYPING_HINT_MS));
+    expect(await writer.emitWithAck(socketEvents.conversationTyping, { conversation: aRef })).toEqual({ ok: true });
+    // What is no conversation of theirs, and what is no signal at all, is answered the same.
+    expect(await friend.emitWithAck(socketEvents.conversationTyping, { conversation: aRef })).toEqual({ ok: true });
+    expect(await friend.emitWithAck(socketEvents.conversationTyping, { text: 'hello' })).toEqual({ ok: true });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(heard).toHaveLength(1);
+    writer.close();
+    friend.close();
   });
 
   describe('share links and the landing page', () => {

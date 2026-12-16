@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { personColours, talkMotion } from '@knowscroll/design-tokens';
 import { REACTION_LABELS } from '@knowscroll/ui';
 import { placeViews } from '../conversations/talk-test-places';
@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(10);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(12);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -38,6 +38,23 @@ describe('the Talk gallery', () => {
     expect(top()).toHaveTextContent(/Venkatanarasimharajuvaripeta/);
     for (const key of ['mentions', 'count', 'muted', 'open'])
       expect(screen.getByTestId(`gallery-row-daylight-${key}`)).toBeOnTheScreen();
+  });
+
+  it('has a friend who types, and sends or stops', async () => {
+    mockParams = { motion: 'reduce' };
+    await render(<TalkGalleryScreen />);
+    const dots = () => screen.queryAllByText('Ravi Menon is typing');
+    const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+    expect(dots()).toHaveLength(0);
+    await press('Ravi types');
+    expect(dots()).toHaveLength(2);
+    await press('Ravi sends it');
+    expect(dots()).toHaveLength(0);
+    expect(screen.getAllByText('ohh. that’s the second bulge')).toHaveLength(2);
+    await press('Ravi types');
+    await press('Ravi stops');
+    await waitFor(() => expect(dots()).toHaveLength(0));
+    expect(screen.getAllByText('ohh. that’s the second bulge')).toHaveLength(2);
   });
 
   it('opens the card behind a name', async () => {

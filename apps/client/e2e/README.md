@@ -12,6 +12,9 @@ shard did (D-440). Locally, `pnpm --filter @knowscroll/client test:web` runs the
 The build prerequisites still apply. The config refuses focused-only tests, uses one worker and
 has zero retries; keep those assertions and failure visibility intact.
 
+A new `*.spec.ts` runs only when the config names it. [listed.test.ts](listed.test.ts), a client test, fails while one is
+missing from the list.
+
 Specs cover keyboard/link semantics, responsive layouts, privacy/scope disposal and complete
 reader/social/room journeys. Fixtures and videos are supported test inputs, not dead product
 content. Production exports must omit gallery and development evidence markers; gallery exports

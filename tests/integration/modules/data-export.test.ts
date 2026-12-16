@@ -346,6 +346,7 @@ describe('personal data export (real database)', () => {
       'threads',
       'title',
       'truncated',
+      'typingInDirectConversations',
       'universeOpeningShown',
       'version',
       'wasAReply',

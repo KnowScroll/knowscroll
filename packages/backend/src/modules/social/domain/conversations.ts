@@ -65,3 +65,13 @@ export function planReadMove(input: ReadMoveInput): { readonly recordShared: boo
   const recordShared = input.moved && input.readerShares;
   return { recordShared, tellPeer: recordShared && input.peerShares && input.standing };
 }
+
+/** Whether the other person may be told that one is typing: the conversation stands and both people show it (D-507). */
+export function mayTellTyping(input: {
+  readonly standing: boolean;
+  /** The one who types. */
+  readonly readerShares: boolean;
+  readonly peerShares: boolean;
+}): boolean {
+  return input.standing && input.readerShares && input.peerShares;
+}

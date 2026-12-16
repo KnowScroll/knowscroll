@@ -56,6 +56,7 @@ export default defineConfig({
         'talk-plus-smoke.spec.ts',
         'talk-start-smoke.spec.ts',
         'talk-list-smoke.spec.ts',
+        'talk-typing-smoke.spec.ts',
         'appearance-smoke.spec.ts',
         'thread-phone-smoke.spec.ts',
         'thread-party-smoke.spec.ts',

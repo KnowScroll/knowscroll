@@ -38,6 +38,7 @@ means used on a running dev system. Dev marks name the day and the run folder of
 | Content threads                                  | `content_threads`, `message_snippets` (and `conversations`, `conversation_members`, `messages`, `inbox_heads` with `kind = 'thread'`)                                  | `THREAD_USE_CASES`: create, read, history, changes, send, react, respond, mark read, leave, inbox, open snippet                                      | Implemented; runtime-verified (dev, 1 Nov, journeys-v3: one thread per create, joining from Talk) |
 | Replies and reactions (T-B, D-146, D-147)        | `messages.reply_to_sequence`, `message_reactions` (one row per person, kind and message); rules in the `messages` module (D-489)                                                                               | `conversations.send` and `threads.send` with `replyTo`; `conversations.react` and `threads.react`                                                    | Implemented; the long-press menu with five reactions and Reply was seen on dev (2 Nov, fidelity-v3); a reaction or a reply being sent was not checked |
 | SEEN in direct conversations (T-C, D-066, D-150) | `visibility_settings.share_read_state` and `read_state_revision`, and `conversation_members.shared_read_through_sequence` (migration 0078; the member's own read position `read_through_sequence` is unchanged) | `VISIBILITY_USE_CASES`: read and set the SEEN switch; `conversations.read` and `conversations.changes` carry `peerRead`                              | Implemented; the "SEEN" word under the last bubble was seen on dev (2 Nov, fidelity-v3); the switch and what it hides were not checked |
+| Typing in direct conversations (D-507) | `visibility_settings.share_typing` and `typing_revision` (migration 0154). That somebody types is stored nowhere | `VISIBILITY_USE_CASES`: read and set the typing switch; `TELL_TYPING`: one live signal to the other person | Implemented with integration tests over two real sockets; not checked on dev yet |
 | Party places in threads (T-D, D-065, D-152) | `thread_places`, and `conversation_members.place_hidden` (migration 0080) | `THREAD_USE_CASES`: `places` (read), `setPlace`, `setPlaceHidden` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3 and dev-check-3: on, finished, faces on the part, Hide where I am) |
 | Call it together in threads (T-E, D-155 to D-157) | `thread_calls` (migration 0083) | `THREAD_USE_CASES`: `calls` (read), `lockCall` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3, dev-check-3 and journeys-final: a call before Part 2, answers hidden, revealed together when both finished Part 2; 2 Nov at 390 and 1440) |
 | Challenge a friend in a direct conversation (S-9, D-245) | `messages.challenge_stop` (migration 0090); each person's pick is a `thread_calls` row keyed by the direct conversation | `CONVERSATION_USE_CASES`: `conversations.send` (a content card with `challenge: { stopId }`), `conversations.lockChallenge`; the card comes back on the messages of `read`, `history` and `changes` | Implemented; runtime-verified (dev, 1 Nov, dev-check-4 and journeys-v3) |
@@ -107,7 +108,11 @@ Block end it for both people without saying why.
   counters grow by `+1` in SQL, so account deletion can add tombstones without the friendship lock.
 - **Read state is the member's own, and SEEN is the one way it is shared** (D-066, D-150). `read_through_sequence`
   belongs to its member and always moves, for their own unread dot. A direct conversation tells the other person how
-  far they have read only through `peerRead`, below, which comes from a second position, `shared_read_through_sequence`. Nobody is ever told a person is typing. Mute is private.
+  far they have read only through `peerRead`, below, which comes from a second position, `shared_read_through_sequence`. Mute is private.
+- **Typing** (`application/typing.ts`, rule in `domain/conversations.ts`: `mayTellTyping`, D-507). `TELL_TYPING` enters the
+  conversation as a read does, reads both people's typing switches under the pair lock, and if the conversation stands and
+  both show it, queues one `ks_friend_typing` notice for the other person's universe. It answers nothing, writes no row, no
+  receipt and no inbox revision, and is never evidence. A lost signal is followed by the next one while the person writes.
 - **SEEN** (`application/seen.ts`, rule in `domain/conversations.ts`: `visiblePeerRead`). A snapshot and a changes page
   carry `peerRead { throughSequence }` only while both people share (a switch on the person's settings row, on by
   default) and the conversation stands. The number is the other person's `shared_read_through_sequence`: how far they
@@ -355,7 +360,7 @@ No model is called. _Implemented; runtime-verified (dev, 1 and 2 Nov, journeys-v
 ## Visibility, availability and the friend visit
 
 A person decides what friends may see (F02, D-047). Everything starts off: nobody may visit, no system is
-shared and availability is hidden; SEEN in direct conversations starts on (D-066). No row means the defaults, so
+shared and availability is hidden; SEEN (D-066) and typing (D-507) in direct conversations start on. No row means the defaults, so
 reading the settings writes nothing.
 
 - **Who may visit.** The audience is `nobody`, `chosen_friends` or `all_friends`. The chosen friends are rows
@@ -390,8 +395,10 @@ reading the settings writes nothing.
 - **SEEN switch** (`read-receipts.set`, `GET/POST /v1/social/read-receipts`). A wanted state, with its own revision on the
   same settings row: a repeat is accepted with no change and no new revision, and turning it off or on touches no
   conversation, read position or other setting. Nobody is told: the other person's screen follows at its next read.
+- **Typing switch** (`typing.set`, `GET/POST /v1/social/typing`, D-507). The same command for another switch
+  (`application/own-switch.ts`), with a revision of its own. Migration 0154 turned it off for people who had turned SEEN off.
 
-Commands (`visibility.set`, `presence.preference.set`, `read-receipts.set`) use personal receipts, expect the revision the client
+Commands (`visibility.set`, `presence.preference.set`, `read-receipts.set`, `typing.set`) use personal receipts, expect the revision the client
 read (`stale_revision` otherwise) and replay the same ID and body. Choosing a friend who is not a friend now
 (or yourself), or a system that is not the caller's own factual system, is `invalid_input` and changes nothing.
 
@@ -412,7 +419,7 @@ and the installed API (`tests/integration/release/visits-http.test.ts`). The fri
 | thread_calls | **deleted** (a pick is a play result, D-082) | deleted with the account, before the membership rows |
 | thread_call_reveals | kept (thread state: no person, no pick, no day) | kept with the thread |
 | message_snippets                                                                  | kept                                                         | deleted with the author's tombstoned message                                                                                                                                                                                            |
-| visibility_settings (audience, availability, SEEN), visibility_audience, presence | kept (choices and a lapsing signal, not exploration history) | deleted; the chosen-friend rows naming the account on either side too. The export names the SEEN switch in words (`seenInDirectConversations`) and never the other person's                                                             |
+| visibility_settings (audience, availability, SEEN, typing), visibility_audience, presence | kept (choices and a lapsing signal, not exploration history) | deleted; the chosen-friend rows naming the account on either side too. The export names the SEEN and typing switches in words (`seenInDirectConversations`, `typingInDirectConversations`) and never the other person's                                                             |
 | visit_publications, visit_systems, visit_planets                                  | deleted (friends who visit then see an empty universe)       | deleted with the universe                                                                                                                                                                                                               |
 
 Clear never removes messages, cards, snippets, reactions, threads or links, but it deletes the person's party places (`erasePlaces`) and picks on thread calls (`erasePicks`). `eraseAccount` order: take the person's thread rows (id order), delete the person's links, delete the snippet rows of their messages, erase their reactions (`eraseReactions`), delete their party places (`erasePlaces`) and their picks on thread calls (`erasePicks`), tombstone
@@ -428,7 +435,7 @@ the systems they share (never a heartbeat, a public ID or who the friends are). 
 - A lost response: retry with the same command ID.
 - A lost hint: the next hint, a focus, or the 30 second poll reads `changes` from the cursor.
 - A stale friendship view: the command is refused as stale and the client rereads the pair.
-- A stale settings page: `visibility.set`, `presence.preference.set` and `read-receipts.set` answer `stale_revision`, and the page
+- A stale settings page: `visibility.set`, `presence.preference.set`, `read-receipts.set` and `typing.set` answer `stale_revision`, and the page
   rereads and shows what the server holds.
 - A lost heartbeat: availability lapses by itself within a minute; nothing keeps someone "Online".
 - A failed refresh: the job retries; the visitors keep the last copy, and the next successful projection or the
@@ -448,8 +455,8 @@ transaction; no thread or inbox lock is held across a wait. Implemented; verifie
 ## Related
 
 - Blueprint 02d sections 14 and 17; decisions D-049 (what other modules may do in a thread), D-042 (conversations and links), D-043 (deleted accounts), D-046
-  (threads and snippets), D-047 (sharing and visibility, availability, the friend visit), D-066 and D-150 (SEEN), D-065, D-152 and D-153 (party places), D-155 to D-157 (Call it together).
+  (threads and snippets), D-047 (sharing and visibility, availability, the friend visit), D-066 and D-150 (SEEN), D-507 (typing), D-065, D-152 and D-153 (party places), D-155 to D-157 (Call it together).
 - Contracts: `packages/contracts/src/sharing.ts`, `conversations.ts`, `threads.ts`, `content-shares.ts`,
-  `friend-pages.ts`, `socket.ts` (`presence_heartbeat`).
-- Tests: `tests/integration/modules/social-*.test.ts` (threads: `social-threads`, `social-thread-snippets`; SEEN: `social-seen`; party places: `social-places`; Call it together: `social-calls`),
+  `friend-pages.ts`, `socket.ts` (`presence_heartbeat`, `conversation_typing`, `friend_typing`).
+- Tests: `tests/integration/modules/social-*.test.ts` (threads: `social-threads`, `social-thread-snippets`; SEEN: `social-seen`; typing: `social-typing`; party places: `social-places`; Call it together: `social-calls`),
   `tests/integration/release/conversations-http.test.ts`, `threads-http.test.ts`, `visits-http.test.ts`.

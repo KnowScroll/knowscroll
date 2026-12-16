@@ -2652,6 +2652,8 @@ export interface SocialVisibilitySettings {
   presence_revision: Generated<Int8>;
   read_state_revision: Generated<Int8>;
   share_read_state: Generated<boolean>;
+  share_typing: Generated<boolean>;
+  typing_revision: Generated<Int8>;
   visibility_revision: Generated<Int8>;
 }
 

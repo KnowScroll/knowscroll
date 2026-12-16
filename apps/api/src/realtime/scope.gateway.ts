@@ -9,11 +9,15 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import {
+  ConversationTypingSchema,
+  FRIEND_TYPING_HINT_MS,
   ROOM_TYPING_HINT_MS,
   RoomTypingSchema,
   SOCKET_PATH,
   SubscribeScopeRequestSchema,
   socketEvents,
+  type ConversationTyping,
+  type FriendTyping,
   type PresenceHeartbeatAck,
   type ScopeChangedHint,
   type ScopeRef,
@@ -22,7 +26,7 @@ import {
   type SubscribeScopeAck,
 } from '@knowscroll/contracts';
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
-import type { ScopeNotice, ScopeNoticeSink } from '@knowscroll/backend/infrastructure/notices';
+import type { ScopeNotice, ScopeNoticeSink, TypingNotice } from '@knowscroll/backend/infrastructure/notices';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { READ_UNIVERSE_ACCESS, type ReadUniverseAccess } from '@knowscroll/backend/modules/identity';
 import {
@@ -34,12 +38,14 @@ import {
 import {
   READ_INBOX_REVISION,
   RECORD_HEARTBEAT,
+  TELL_TYPING,
   type ReadInboxRevision,
   type RecordHeartbeat,
+  type TellTyping,
 } from '@knowscroll/backend/modules/social';
 import { API_CONFIG, CALLERS, LOG_EVENT } from '../tokens.js';
 import { cookieValue, sessionCookieName } from '../http/auth-credentials.js';
-import { scopeClaimMatches, type AuthenticatedCallers, type Caller } from '../http/callers.js';
+import { authorityOf, scopeClaimMatches, type AuthenticatedCallers, type Caller } from '../http/callers.js';
 
 function room(scope: ScopeRef): string {
   return `scope:${scope.kind}:${scope.id}`;
@@ -58,6 +64,9 @@ const HEARTBEAT_FLOOR_MS = 10_000;
 /** Typing hints closer together than this on one socket are dropped without a write (the client sends one per `ROOM_TYPING_HINT_MS`). */
 const TYPING_FLOOR_MS = ROOM_TYPING_HINT_MS - 1_000;
 
+/** The same for writing in a direct conversation (`FRIEND_TYPING_HINT_MS`), whichever conversation it names. */
+const FRIEND_TYPING_FLOOR_MS = FRIEND_TYPING_HINT_MS - 1_000;
+
 /** One cache entry per session, scope and epoch; a room's ID cannot collide with a universe's. */
 function cacheKey(caller: Caller, scope: ScopeRef): string {
   return `${caller.accountId}:${caller.sessionId}:${scope.id}:${caller.privacyEpoch}`;
@@ -67,8 +76,9 @@ function cacheKey(caller: Caller, scope: ScopeRef): string {
  * Socket.IO gateway for live hints (blueprint §4, §7): authenticated connections, authorised
  * `subscribe_scope`/`unsubscribe_scope` (the caller's `universe` and `inbox` scopes, both named by
  * their own universe, and a `room` scope, named by a room the caller is a current member of), and `scope_changed`/`scope_resync`/`scope_revoked` hints
- * from the LISTEN relay. The one socket command is `presence_heartbeat`, which says an open, visible
- * app is around (D-047). Everything else durable is read and written over HTTP.
+ * from the LISTEN relay. A client says three things over it, none of them durable: `presence_heartbeat`, an open, visible
+ * app is around (D-047); `room_typing`, which holds back an AI turn (D-165); and `conversation_typing`, which the other
+ * person of a direct conversation may get as `friend_typing` (D-507). Everything durable is read and written over HTTP.
  *
  * Room membership is a delivery aid, never authority:
  * - every subscribe joins first and then checks the caller's session validity and current access
@@ -98,6 +108,7 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     @Inject(READ_ROOM_MEMBERSHIP) private readonly readRoomMembership: ReadRoomMembership,
     @Inject(RECORD_HEARTBEAT) private readonly recordHeartbeat: RecordHeartbeat,
     @Inject(HOLD_CAST) private readonly holdCast: HoldCast,
+    @Inject(TELL_TYPING) private readonly tellTyping: TellTyping,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(LOG_EVENT) private readonly logEvent: LogEvent,
   ) {}
@@ -240,6 +251,33 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     return { ok: true };
   }
 
+  /**
+   * A person is writing in a direct conversation (D-507). Whether the other person is told is Social's decision, made
+   * from the rows each time. The answer is `{ ok: true }` whatever happens (a bad body, a stranger, a block, a switch
+   * that is off, a stale session), and it does not wait for the decision, so nothing can be learned from it or from how
+   * long it took. Signals closer than `FRIEND_TYPING_FLOOR_MS` on one socket are dropped. Nothing is stored, and a log
+   * line says only that a signal failed, never whose.
+   */
+  @SubscribeMessage(socketEvents.conversationTyping)
+  conversationTyping(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): { ok: true } {
+    const caller = callerOf(socket);
+    const signal = ConversationTypingSchema.safeParse(body);
+    if (caller === undefined || !signal.success) return { ok: true };
+    const data = socket.data as { lastFriendTypingAt?: number };
+    const now = Date.now();
+    if (data.lastFriendTypingAt !== undefined && now - data.lastFriendTypingAt < FRIEND_TYPING_FLOOR_MS)
+      return { ok: true };
+    data.lastFriendTypingAt = now;
+    this.tellFriend(caller, signal.data.conversation).catch((error: unknown) =>
+      this.logEvent('realtime.typing_failed', { reasonCode: 'UNAVAILABLE', error }),
+    );
+    return { ok: true };
+  }
+
+  private async tellFriend(caller: Caller, conversation: ConversationTyping['conversation']): Promise<void> {
+    if (await this.callers.sessionValid(caller)) await this.tellTyping(authorityOf(caller), conversation);
+  }
+
   @SubscribeMessage(socketEvents.unsubscribeScope)
   async unsubscribe(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<{ ok: boolean }> {
     const request = SubscribeScopeRequestSchema.safeParse(body);
@@ -283,6 +321,13 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     this.disconnectAccount(accountId);
   }
 
+  /** Relay sink: somebody is writing to the owner of this universe; their open apps hear it as any inbox hint. */
+  onFriendTyping(notice: TypingNotice): void {
+    this.relayTyping(notice).catch((error: unknown) =>
+      this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error }),
+    );
+  }
+
   /**
    * Disconnects every socket of `accountId` in this API process and forgets its cached
    * authorisations. Other processes do the same when they receive the same revocation notice.
@@ -323,6 +368,17 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
           this.logEvent('realtime.subscription_refused', { reasonCode: 'SESSION_INVALID' });
           break;
       }
+    }
+  }
+
+  /** Only a socket that may hear the inbox right now; the next hint deals with one that may not. */
+  private async relayTyping({ universeId, conversationId }: TypingNotice): Promise<void> {
+    const scope: ScopeRef = { kind: 'inbox', id: universeId };
+    const signal: FriendTyping = { conversationId };
+    for (const socket of await this.server.in(room(scope)).fetchSockets()) {
+      const caller = callerOf(socket);
+      if (caller !== undefined && (await this.authorise(caller, scope)) === 'ok')
+        socket.emit(socketEvents.friendTyping, signal);
     }
   }
 

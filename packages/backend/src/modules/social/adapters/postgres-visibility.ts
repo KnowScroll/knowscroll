@@ -33,6 +33,8 @@ export const visibilityStore: VisibilityStore = {
       presenceRevision: Number(row.presence_revision),
       shareReadState: row.share_read_state,
       readStateRevision: Number(row.read_state_revision),
+      shareTyping: row.share_typing,
+      typingRevision: Number(row.typing_revision),
     };
   },
 
@@ -47,6 +49,8 @@ export const visibilityStore: VisibilityStore = {
         presence_revision: settings.presenceRevision,
         share_read_state: settings.shareReadState,
         read_state_revision: settings.readStateRevision,
+        share_typing: settings.shareTyping,
+        typing_revision: settings.typingRevision,
       })
       .onConflict((conflict) =>
         conflict.column('account_id').doUpdateSet({
@@ -56,6 +60,8 @@ export const visibilityStore: VisibilityStore = {
           presence_revision: settings.presenceRevision,
           share_read_state: settings.shareReadState,
           read_state_revision: settings.readStateRevision,
+          share_typing: settings.shareTyping,
+          typing_revision: settings.typingRevision,
         }),
       )
       .execute();

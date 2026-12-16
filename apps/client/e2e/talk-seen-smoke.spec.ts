@@ -99,7 +99,7 @@ test('SEEN shows under the latest own message once the other person has read it,
   await expect(seen).toHaveCSS('text-transform', 'uppercase');
   await shot(asha.page, 'dm-phone-seen');
 
-  // Ravi's own latest message is Seen too: Asha read to the end as well. Nobody is told of typing.
+  // Ravi's own latest message is Seen too: Asha read to the end as well. Nobody writes, so nothing says so.
   expect(await deliveryUnder(ravi.page)).toEqual(['seen']);
   await expect(asha.page.getByText(/typing/i)).toHaveCount(0);
   await closeAll(asha.context, ravi.context);

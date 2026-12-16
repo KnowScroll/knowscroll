@@ -163,6 +163,6 @@ const styles = StyleSheet.create({
   /** On wide screens rows keep the reading measure. */
   list: { width: '100%', maxWidth: layout.measureDesktop },
   failed: { paddingTop: spacing[24] },
-  banner: { marginBottom: spacing[3] },
+  banner: { marginTop: spacing[3], marginBottom: spacing[3] },
   more: { paddingTop: spacing[4], alignItems: 'flex-start' },
 });

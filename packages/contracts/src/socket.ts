@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DirectConversationRefSchema } from './conversations.js';
 import { UniverseIdSchema, UuidSchema } from './ids.js';
 
 /**
@@ -9,7 +10,7 @@ import { UniverseIdSchema, UuidSchema } from './ids.js';
  * Three scopes exist. `universe` and `inbox` are named by the caller's own universe ID. `universe`
  * changes when the person's universe changes. `inbox` changes when a conversation the person belongs
  * to has a new message or the person's own conversation settings change; its revision is the person's
- * inbox revision. A peer's reading, muting or typing never moves it. `room` is named by a room's ID and
+ * inbox revision. A peer's reading, muting or typing never moves it (typing has a signal of its own, `friend_typing`). `room` is named by a room's ID and
  * only a current member may subscribe: it changes when someone sends a message in the room or when who
  * has the room open changes. A hint never says what changed, and a room has nothing to catch up from: its
  * revision is only the commit time in milliseconds, not a position.
@@ -39,6 +40,8 @@ export const socketEvents = {
   scopeRevoked: 'scope_revoked',
   presenceHeartbeat: 'presence_heartbeat',
   roomTyping: 'room_typing',
+  conversationTyping: 'conversation_typing',
+  friendTyping: 'friend_typing',
 } as const;
 
 /** How often an open, visible app sends `presence_heartbeat`. The server lets an availability lapse
@@ -54,6 +57,25 @@ export const PRESENCE_HEARTBEAT_MS = 20_000;
 export const RoomTypingSchema = z.strictObject({ roomId: UuidSchema, discussionId: UuidSchema });
 export type RoomTyping = z.infer<typeof RoomTypingSchema>;
 export const ROOM_TYPING_HINT_MS = 4_000;
+
+/**
+ * The third thing a client says over the socket: `conversation_typing`, while a person writes in a direct
+ * conversation (D-507). The server tells the other person of that conversation, as `friend_typing`, only while the
+ * two are friends in an open conversation and both show when they type. It stores nothing, writes nobody's name in a log, and
+ * answers `{ ok: true }` whatever happened, so the sender learns nothing about the other's switch, a block or the
+ * conversation. A device sends at most one every `FRIEND_TYPING_HINT_MS`.
+ */
+export const ConversationTypingSchema = z.strictObject({ conversation: DirectConversationRefSchema });
+export type ConversationTyping = z.infer<typeof ConversationTypingSchema>;
+export const FRIEND_TYPING_HINT_MS = 3_000;
+
+/**
+ * What the other person's devices get: somebody is writing in this direct conversation. It names the conversation and
+ * nothing else. It stands for `FRIEND_TYPING_LASTS_MS` after the last one, or until their message arrives.
+ */
+export const FriendTypingSchema = z.strictObject({ conversationId: UuidSchema });
+export type FriendTyping = z.infer<typeof FriendTypingSchema>;
+export const FRIEND_TYPING_LASTS_MS = 5_000;
 
 /** Acknowledgement of `presence_heartbeat`. Identical whether or not availability is shared. */
 export const PresenceHeartbeatAckSchema = z.discriminatedUnion('ok', [

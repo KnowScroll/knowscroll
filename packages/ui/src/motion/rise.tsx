@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useTalkMotion } from './use-talk-motion';
 
 export interface RiseHandle {
-  /** The chat just grew by this much at its end: draw it where it was, then let it glide up. */
+  /** The chat just grew by this much at its end (below 0: it got shorter): draw it where it was, then let it glide. */
   readonly makeRoom: (distance: number) => void;
 }
 

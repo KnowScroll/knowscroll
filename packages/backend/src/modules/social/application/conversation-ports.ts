@@ -324,4 +324,6 @@ export interface ConversationPorts extends SocialPorts {
   fenceRecording: FencePersonalRecording;
   /** A new share-link token (`kssh_` plus 43 random characters). */
   shareToken(): string;
+  /** Sends the live typing signal to one person's universe when the pair lock's transaction commits. Nothing is stored. */
+  tellTyping(lock: PairLock, signal: { readonly universeId: string; readonly conversationId: string }): Promise<void>;
 }

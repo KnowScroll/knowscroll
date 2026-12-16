@@ -48,6 +48,7 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
 import { CardBoxAndMenu, HeaderAndCard } from './talk-gallery-chat';
 import { ListRows } from './talk-gallery-list';
+import { FriendTypes } from './talk-gallery-typing';
 
 /** Marker the web smoke looks for; it is never in a production export. */
 export const talkGalleryMarker = 'ks-talk-gallery';
@@ -390,6 +391,9 @@ export function TalkGalleryScreen() {
         <Grounds />
         <Section title="Talk’s list">
           <ListRows />
+        </Section>
+        <Section title="A friend who types">
+          <FriendTypes />
         </Section>
         <Section title="Header and name card">
           <HeaderAndCard />

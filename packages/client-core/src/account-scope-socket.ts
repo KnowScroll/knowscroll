@@ -1,5 +1,7 @@
 import { io } from 'socket.io-client';
 import {
+  FRIEND_TYPING_HINT_MS,
+  FriendTypingSchema,
   PRESENCE_HEARTBEAT_MS,
   ROOM_TYPING_HINT_MS,
   SOCKET_PATH,
@@ -46,8 +48,10 @@ export const TALK_QUERY_KEY = 'talk';
  * queries and every open room discussion stale, so a message or a face appearing is read within seconds without
  * waiting for the slow poll.
  *
- * It also carries one more thing the client says: `room_typing` while a member types in a room, which only holds back an AI
- * turn and is never shown or stored (D-165). And it says "I'm around" every `PRESENCE_HEARTBEAT_MS` while connected and visible. The server
+ * It also carries two more things the client says: `room_typing` while a member types in a room, which only holds back an AI
+ * turn and is never shown or stored (D-165), and `conversation_typing` while the person writes in a direct conversation,
+ * which the other person may see (D-507). The same signal from a friend, `friend_typing`, goes to the scope's
+ * `friendTyping`: it is the one thing that arrives here and is shown, and it refreshes nothing. And it says "I'm around" every `PRESENCE_HEARTBEAT_MS` while connected and visible. The server
  * stores that only for a person who chose to show availability, and answers the same either way, so the
  * socket never learns the choice. A beat is not consumption evidence.
  */
@@ -164,8 +168,13 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
     refresh('all');
     for (const roomId of desiredRooms) refreshRoom(roomId);
   });
+  socket.on(socketEvents.friendTyping, (raw: unknown) => {
+    const signal = FriendTypingSchema.safeParse(raw);
+    if (signal.success && scope.active) scope.friendTyping.heard(signal.data.conversationId);
+  });
   socket.on('disconnect', (reason) => {
     stopHeartbeat();
+    scope.friendTyping.clear();
     if (reason === 'io server disconnect' && scope.active) context.onRevoked();
   });
   socket.on('connect_error', (error: Error) => {
@@ -173,6 +182,8 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
   });
   /** When each discussion was last announced, so a person typing sends one hint every few seconds, not one per key. */
   const lastTyping = new Map<string, number>();
+  /** The same for direct conversations, all together: the server counts them per connection. */
+  let lastWriting = 0;
   return {
     noteTyping(roomId, discussionId) {
       if (!scope.active || !socket.connected) return;
@@ -180,6 +191,13 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
       if (now - (lastTyping.get(discussionId) ?? 0) < ROOM_TYPING_HINT_MS) return;
       lastTyping.set(discussionId, now);
       socket.emit(socketEvents.roomTyping, { roomId, discussionId }, () => undefined);
+    },
+    noteWriting(conversation) {
+      if (!scope.active || !socket.connected) return;
+      const now = Date.now();
+      if (now - lastWriting < FRIEND_TYPING_HINT_MS) return;
+      lastWriting = now;
+      socket.emit(socketEvents.conversationTyping, { conversation }, () => undefined);
     },
     watchRooms(roomIds) {
       desiredRooms.clear();

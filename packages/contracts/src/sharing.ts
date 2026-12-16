@@ -349,6 +349,30 @@ export const ReadReceiptsAcceptanceSchema = z
   })
   .refine((r) => r.acceptedReadReceiptsRevision >= r.baseReadReceiptsRevision);
 
+/**
+ * Typing in direct conversations (D-507): whether the other person may see that the caller is writing. On until the
+ * caller turns it off, and mutual, as SEEN is. It has its own revision.
+ */
+export const OwnTypingSchema = z.strictObject({
+  ...Envelope,
+  typingRevision: Revision,
+  shared: z.boolean(),
+});
+export const ReadOwnTypingSchema = EmptyRead;
+export const SetTypingSchema = z.strictObject({
+  ...Command,
+  expectedTypingRevision: Revision,
+  shared: z.boolean(),
+});
+export const TypingAcceptanceSchema = z
+  .strictObject({
+    ...Acceptance,
+    operation: z.literal('typing.set'),
+    baseTypingRevision: Revision,
+    acceptedTypingRevision: Revision,
+  })
+  .refine((r) => r.acceptedTypingRevision >= r.baseTypingRevision);
+
 /** The visitor read is a semantic list: systems, each with its planets. This is not a scene DSL or a
  * private Scene/Geography payload with a visibility flag. It carries no position, size, seed, family,
  * activity, reading or count of anything hidden; a client lays the list out itself. A graphical
@@ -422,6 +446,7 @@ export type FriendCommandAcceptance = z.infer<typeof FriendCommandAcceptanceSche
 export type SharingVisibility = z.infer<typeof SharingVisibilitySchema>;
 export type OwnPresencePreference = z.infer<typeof OwnPresencePreferenceSchema>;
 export type OwnReadReceipts = z.infer<typeof OwnReadReceiptsSchema>;
+export type OwnTyping = z.infer<typeof OwnTypingSchema>;
 export type VisitorWorldSnapshot = z.infer<typeof VisitorWorldSnapshotSchema>;
 
 function post<I extends z.ZodType, O extends z.ZodType>(path: `/v1/social/${string}`, input: I, output: O) {
@@ -505,5 +530,7 @@ export const sharingContract = {
   ),
   readReceipts: get('/v1/social/read-receipts', ReadOwnReadReceiptsSchema, OwnReadReceiptsSchema),
   setReadReceipts: post('/v1/social/read-receipts', SetReadReceiptsSchema, ReadReceiptsAcceptanceSchema),
+  typing: get('/v1/social/typing', ReadOwnTypingSchema, OwnTypingSchema),
+  setTyping: post('/v1/social/typing', SetTypingSchema, TypingAcceptanceSchema),
   visit: post('/v1/social/visits/read', ReadVisitorWorldSchema, VisitorWorldSnapshotSchema),
 };

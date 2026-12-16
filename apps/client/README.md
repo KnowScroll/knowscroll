@@ -930,7 +930,7 @@ Related: #242.
 
 - `features/conversations/`: C01 (`conversations-screen.tsx`, `use-talk-inbox.ts`) and C02: `conversation-screen.tsx`
   finds the conversation to open, `thread-view.tsx` is the open chat: `chat-header.tsx` (the face and name over the
-  chat, Back with how many other chats wait, D-505), `name-card.tsx` (the card behind them) and `message-list.tsx` (messages by day, in `chat-scroll.tsx`; `use-follow-end.ts` follows the end only for a reader who is there),
+  chat, Back with how many other chats wait, D-505), `name-card.tsx` (the card behind them) and `message-list.tsx` (messages by day, in `chat-scroll.tsx`; `use-follow-end.ts` follows the end only for a reader who is there, counted from the content's own height, because a glide draws it further down),
   with `use-conversation-thread.ts`, `message-views.tsx` and `composer.tsx`. `name-card-parts.tsx` has what the card and the
   desktop panel share; `use-can-visit.ts` asks whether the friend shares their universe and keeps only yes or no. The + opens
   `PlusMenu`, then `share-into-chat-sheet.tsx` (from `features/saved/use-kept.ts`, which a room's share reads too) or
@@ -954,9 +954,12 @@ Related: #242.
 - SEEN and Light (v3 T-C, D-150, D-151; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: SEEN under the last bubble*): under the
   person's own latest message `message-list.tsx` draws "13:15 · Sent", or "13:15 · Seen" once client-core's
   `peerReadThrough` (from the snapshot and every catch-up page, present only while both people share) reaches it
-  (`deliveryWord`). It shows in direct conversations only, never in a thread, and there is no typing indicator. The
-  switch is a row in Account, Privacy, Sharing & visibility (`features/visibility/visibility-panel.tsx`: "Show SEEN in
-  direct conversations", "If you hide yours, you won't see theirs"). Light in Appearance is Talk's Daylight (D-503), a device preference
+  (`deliveryWord`). It shows in direct conversations only, never in a thread. While the friend writes, `FriendTypingRow`
+  (`chat-scroll.tsx`) draws three dots after the last message (D-507): `use-friend-typing.ts` reads the scope's
+  `friendTyping`, and a message of theirs that arrives in the open chat ends the signs before it. A sign from before the chat opened does not count. `thread-view.tsx` says `scope.noteWriting` as the person
+  writes; the server decides whether the friend is told. The
+  switches for both are rows under "In direct chats" in Account, Privacy, Sharing & visibility
+  (`features/visibility/visibility-panel.tsx`: "Seen" and "Show when I'm typing"; turn one off and you don't see theirs). Light in Appearance is Talk's Daylight (D-503), a device preference
   for the whole app (`appearance`, Account → Appearance, #666, D-400), read once at the root and given to
   `TalkThemeProvider` by `PreferredAppearance` (`providers/device-preferences.tsx`), so no Talk component knows the setting.
   `e2e/talk-seen-smoke.spec.ts` runs both people over labelled HTTP fixtures that keep the server's mutual rule.
@@ -972,7 +975,7 @@ Related: #242.
 - A hint on the `inbox` scope invalidates the Talk queries (`TALK_QUERY_KEY`); a missed hint is recovered by the
   30 second poll, focus and reconnect. The Talk tab shows an unread dot.
 - Not built: a new-message button, starting a conversation from a
-  friend's row, Report, a typing indicator and a native `/s` deep link.
+  friend's row, Report and a native `/s` deep link.
 
 ## Pause and Resume personal recording
 
