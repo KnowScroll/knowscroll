@@ -315,12 +315,15 @@ test.describe('the maps of a planet', () => {
     await open(page, 'map=1&regions=4');
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByTestId('map-regions')).toBeVisible();
-    // The resize lays the page out again: measure once the drawing is back on screen, not in between.
-    await expect(page.getByTestId('flat-planet')).toBeVisible();
-    const drawing = (await page.getByTestId('flat-planet').boundingBox())!;
-    const list = (await page.getByTestId('map-regions').boundingBox())!;
-    expect(list.x).toBeGreaterThanOrEqual(drawing.x + drawing.width);
-    expect(drawing.y + drawing.height).toBeLessThanOrEqual(900);
+    // The resize lays the page out again, and the drawing can go and come back between two looks at it. So both are measured
+    // again until they stand there (#1007).
+    await expect(async () => {
+      const drawing = await page.getByTestId('flat-planet').boundingBox();
+      const list = await page.getByTestId('map-regions').boundingBox();
+      if (drawing === null || list === null) throw new Error('not laid out yet');
+      expect(list.x).toBeGreaterThanOrEqual(drawing.x + drawing.width);
+      expect(drawing.y + drawing.height).toBeLessThanOrEqual(900);
+    }).toPass({ timeout: 15_000 });
   });
 });
 
