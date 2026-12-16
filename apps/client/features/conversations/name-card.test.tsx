@@ -63,9 +63,6 @@ describe('the card behind a friend’s name', () => {
     expect(screen.getByText('@ravi')).toBeOnTheScreen();
     await press('Mute notifications');
     expect(act.onMute).toHaveBeenCalledWith(true);
-    await press('Search this chat');
-    await waitFor(() => expect(act.onSearch).toHaveBeenCalledTimes(1));
-    expect(act.onClose).toHaveBeenCalled();
     for (const name of ['Visit Ravi Menon’s universe', 'Start thread', 'Leave conversation', 'Report Ravi Menon'])
       expect(screen.getByRole('button', { name })).toBeOnTheScreen();
   });
@@ -146,6 +143,15 @@ describe('the card behind a friend’s name', () => {
     expect(act.onReport).not.toHaveBeenCalled();
     await screen.rerender(card({ visible: false }));
     await waitFor(() => expect(act.onReport).toHaveBeenCalledTimes(1));
+  });
+
+  it('opens the search of this chat once it has gone, so the cursor can stay in its field', async () => {
+    await render(card());
+    await press('Search this chat');
+    expect(act.onClose).toHaveBeenCalledTimes(1);
+    expect(act.onSearch).not.toHaveBeenCalled();
+    await screen.rerender(card({ visible: false }));
+    await waitFor(() => expect(act.onSearch).toHaveBeenCalledTimes(1));
   });
 
   it('opens what was shared here', async () => {

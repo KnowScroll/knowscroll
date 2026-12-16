@@ -4,7 +4,7 @@ import { openPartWords } from '@knowscroll/client-core';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardButton, CardSheet, printedSurface, Text, useTalkTheme } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
+import { closeThen, onceGone } from '../../platform/close-then';
 import { CardTile } from '../conversations/card-tile';
 import { CHAT_RAIL_WIDTH } from '../conversations/chat-rail';
 import { playingPartWords } from './next-part-button';
@@ -32,7 +32,7 @@ export function ThreadCard({
   const { title, about, people, standing, participants, invites, places, episodes, muted } = chat;
   const { onOpen, onPart, onMute, onSearch, onInvite, onReport } = chat;
   const [asking, setAsking] = useAsking();
-  /** A sheet to open once this one has gone: a phone shows only one at a time. */
+  /** What to open once this one has gone: a phone shows only one sheet at a time. */
   const next = useRef<() => void>(undefined);
   const mute = muteWords(muted);
   const leaving = (then: () => void) => closeThen(onClose, then);
@@ -77,7 +77,14 @@ export function ThreadCard({
               />
             )}
             <CardTile {...INVITE} onPress={() => after(onInvite)} />
-            <CardTile icon="search" words="Search" label="Search this thread" onPress={() => leaving(onSearch)} />
+            <CardTile
+              icon="search"
+              words="Search"
+              label="Search this thread"
+              onPress={() => {
+                next.current = onceGone(onClose, onSearch);
+              }}
+            />
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
           <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />

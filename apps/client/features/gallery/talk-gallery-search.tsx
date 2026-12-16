@@ -65,7 +65,8 @@ export function Search() {
                       leading={<PersonAvatar person={ravi} size={ROW_FACE} />}
                       name="Tidewatchers"
                       found={markWords('Tidewatchers', typed)}
-                      line="Thread · you, Ravi Menon and Meera Iyer"
+                      line="Thread · 3 people"
+                      testID={`gallery-found-name-${name}`}
                     />
                   ),
                 },
@@ -88,6 +89,7 @@ export function Search() {
                     day={day}
                     pieces={markWords(words, typed)}
                     current={n === 0}
+                    testID={`gallery-found-${name}-${String(n)}`}
                   />
                 ),
               }))}

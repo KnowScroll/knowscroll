@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardSheet, Text, Travel, useDisplay, type CardPlace, type Spot } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
+import { closeThen, onceGone } from '../../platform/close-then';
 import { CardTile } from './card-tile';
 import { SharedList, WaysOut, type Asking, type ChatActions } from './name-card-parts';
 import { PersonAvatar } from './person-avatar';
@@ -26,7 +26,7 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
   const { reducedMotion } = useDisplay();
   const [asking, setAsking] = useState<Asking>();
   const [landed, setLanded] = useState(false);
-  /** A sheet to open once this one has gone: a phone shows only one at a time. */
+  /** What to open once this one has gone: a phone shows only one sheet at a time. */
   const next = useRef<() => void>(undefined);
   const travels = visible && from !== undefined && !landed && !reducedMotion;
   const face = <PersonAvatar person={peer} size={FACE} />;
@@ -96,7 +96,9 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
               icon="search"
               words="Search"
               label="Search this chat"
-              onPress={() => closeThen(onClose, onSearch)}
+              onPress={() => {
+                next.current = onceGone(onClose, onSearch);
+              }}
             />
             <CardTile
               icon={muted ? 'bell' : 'bellOff'}

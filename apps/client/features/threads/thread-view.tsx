@@ -222,10 +222,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           onCall: setCallPart,
           onMap: madeToOrder && branches.mapOffered ? branches.map.show : undefined,
           onMute: (muted) => void controller.mute(muted),
-          onSearch: () => {
-            setCard(false);
-            search(thread.threadId);
-          },
+          onSearch: () => search(thread.threadId),
           onInvite: () => {
             // So the same words are said again for the same friend.
             setInvited(undefined);

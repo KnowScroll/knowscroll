@@ -153,7 +153,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         if (scroll === null) return;
         if (Platform.OS === 'web') {
           const { list, height } = onPage(scroll);
-          list.scrollTo({ top: Math.max(0, height - list.clientHeight), behavior: glide ? 'smooth' : 'auto' });
+          // Its own `scrollTo`: React Native Web puts another one on the element.
+          scroll.scrollTo({ y: Math.max(0, height - list.clientHeight), animated: glide });
         } else scroll.scrollToEnd({ animated: glide });
       },
     }),

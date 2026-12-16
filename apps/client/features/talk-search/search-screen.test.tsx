@@ -6,6 +6,7 @@ import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/c
 import { DisplayProvider } from '@knowscroll/ui';
 import { ConversationsScreen } from '../conversations/conversations-screen';
 import { SearchScreen } from './search-screen';
+import { useStartSearch } from './use-start-search';
 
 const mockRouter = { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 jest.mock('expo-router', () => {
@@ -134,6 +135,25 @@ describe('searching in Talk’s column on a desktop', () => {
     expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close search' }));
     expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('begins again, with the cursor in the field, when one chat is searched after all of them', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    let one = (): void => undefined;
+    function AndOne() {
+      const search = useStartSearch(server.scope, true);
+      one = () => search(conversation.conversationId);
+      return <ConversationsScreen />;
+    }
+    await mount(server, <AndOne />, 1440);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search Talk' }));
+    await fireEvent.changeText(await field(), 'tide');
+    await act(() => one());
+    const next = await screen.findByLabelText(`Search in ${peer.displayName}`);
+    expect(next.props['value']).toBe('');
+    expect(next.props['autoFocus']).toBe(true);
     await finish(server);
   });
 

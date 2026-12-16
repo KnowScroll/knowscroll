@@ -26,8 +26,14 @@ function whereOf(lists: TalkLists, within: string): SearchFieldProps['where'] {
 export function SearchBar({
   search,
   lists,
+  short = false,
   ...field
-}: Pick<SearchFieldProps, 'onClose' | 'autoFocus'> & { readonly search: TalkSearch; readonly lists: TalkLists }) {
+}: Pick<SearchFieldProps, 'onClose' | 'autoFocus'> & {
+  readonly search: TalkSearch;
+  readonly lists: TalkLists;
+  /** There is no room in the field for all of its words. */
+  readonly short?: boolean;
+}) {
   const { typed } = useSyncExternalStore(search.subscribe, search.getState, search.getState);
   const { within } = search;
   const where = within === undefined ? undefined : whereOf(lists, within);
@@ -41,7 +47,7 @@ export function SearchBar({
             ? 'Search this chat'
             : `Search in ${where.name}`
       }
-      placeholder={where === undefined ? undefined : 'Search'}
+      placeholder={where !== undefined ? 'Search' : short ? 'Names and messages' : undefined}
       where={where}
       value={typed}
       onChange={search.type}

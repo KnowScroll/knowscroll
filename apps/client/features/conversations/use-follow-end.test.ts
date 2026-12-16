@@ -19,13 +19,13 @@ describe('the end of a chat in a browser, while its messages glide', () => {
     clientHeight: 600,
     scrollHeight: 2180,
     getBoundingClientRect: () => ({ top: 50 }),
-    scrollTo: jest.fn(),
   };
   const content = { offsetHeight: 2000 };
   const scroll = {
     getScrollableNode: () => list,
     getInnerViewRef: () => content,
     scrollToEnd: jest.fn(),
+    scrollTo: jest.fn(),
   } as unknown as ScrollViewInstance;
   const at = (y: number) =>
     ({
@@ -91,10 +91,10 @@ describe('the end of a chat in a browser, while its messages glide', () => {
     result.current.ref.current = scroll;
     await act(() => result.current.centre(rowAt(700), 100, jest.fn()));
     await act(() => result.current.toLatest(true));
-    expect(list.scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' });
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 1400, animated: true });
     expect(result.current.away).toBe(false);
     await act(() => result.current.toLatest(false));
-    expect(list.scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'auto' });
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 1400, animated: false });
     result.current.onContentSizeChange();
     expect(list.scrollTop).toBe(1400);
   });

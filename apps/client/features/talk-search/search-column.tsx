@@ -32,7 +32,7 @@ export function SearchColumn({
   return (
     <>
       <View style={styles.top}>
-        <SearchBar search={search} lists={lists} autoFocus={justOpened} onClose={onClose} />
+        <SearchBar short search={search} lists={lists} autoFocus={justOpened} onClose={onClose} />
       </View>
       <ScrollView
         ref={results}

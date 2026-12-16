@@ -81,8 +81,13 @@ describe.each([
   ['the panel on a desktop', panel],
 ])('a thread in full: %s (D-509)', (_name, show) => {
   it('searches the thread', async () => {
-    await render(show());
+    const view = await render(show());
     await fireEvent.press(screen.getByRole('button', { name: 'Search this thread' }));
+    // The card gives the focus back as it goes, and the search has a field for it.
+    if (show === card) {
+      expect(did.onSearch).not.toHaveBeenCalled();
+      await view.rerender(card(undefined, false));
+    }
     await waitFor(() => expect(did.onSearch).toHaveBeenCalledTimes(1));
   });
 

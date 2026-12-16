@@ -42,14 +42,15 @@ async function seriousViolations(page: Page) {
 }
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const hit = (page: Page, n: number) => page.getByTestId(`found-${id(1000 + n)}`);
-const inChat = (page: Page, words: string) =>
-  page.getByTestId('conversation-messages').getByText(words, { exact: true });
+/** The page under this one stays in the document, so only what can be seen counts. */
+const hit = (page: Page, n: number) => page.getByTestId(`found-${id(1000 + n)}`).filter({ visible: true });
+const chat = (page: Page) => page.getByTestId('conversation-messages').filter({ visible: true });
+const inChat = (page: Page, words: string) => chat(page).getByText(words, { exact: true });
 const toLatest = (page: Page) => page.getByRole('button', { name: 'Back to latest' });
 /** How far the middle of a message is from the middle of what the header leaves of the chat. */
 const offMiddle = (page: Page, words: string) =>
   inChat(page, words).evaluate((node) => {
-    const list = document.querySelector('[data-testid="conversation-messages"]')!.getBoundingClientRect();
+    const list = node.closest('[data-testid="conversation-messages"]')!.getBoundingClientRect();
     const box = node.closest('[role="listitem"]')!.getBoundingClientRect();
     return Math.abs((box.top + box.bottom) / 2 - (list.top + 110 + list.bottom) / 2);
   });
@@ -65,7 +66,7 @@ for (const [appearance, viewport] of [
     const world = longChat();
     await openPair(page, world, 'asha', viewport, '/conversations');
     await page.getByRole('button', { name: 'Search Talk' }).click();
-    const field = page.getByRole('textbox', { name: 'Search names and messages' });
+    const field = page.getByRole('textbox', { name: 'Search names and messages' }).filter({ visible: true });
     await expect(field).toBeFocused();
     await expect(page.getByRole('heading', { level: 1, name: 'Search Talk' })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
@@ -83,7 +84,7 @@ for (const [appearance, viewport] of [
     const words = 'the tide was so low that we walked to the island';
     await expect(inChat(page, words)).toBeInViewport({ ratio: 1 });
     expect(await offMiddle(page, words)).toBeLessThan(3);
-    await expect(page.getByTestId('conversation-messages').getByTestId('found-words')).toHaveText('tide');
+    await expect(chat(page).getByTestId('found-words')).toHaveText('tide');
     expect(page.url()).not.toContain('tide');
     // The light goes first, and then there is a way back.
     await expect(toLatest(page)).toBeVisible();
@@ -113,11 +114,8 @@ test('the messages in between are read on a press, and what the reader looks at 
   await expect(toLatest(page)).toBeVisible();
   const between = page.getByRole('button', { name: 'Show the messages in between' });
   await between.scrollIntoViewIfNeeded();
-  const above = page
-    .getByTestId('conversation-messages')
-    .getByRole('listitem')
-    .filter({ hasText: /^message 4[0-9]/ })
-    .last();
+  // The last message of the part from long ago.
+  const above = inChat(page, 'message 44');
   const before = (await above.boundingBox())!.y;
   await between.click();
   await expect(inChat(page, 'message 60')).toBeAttached();
@@ -136,6 +134,7 @@ test('one chat is searched from the card behind the name', async ({ page }) => {
   await page.getByRole('button', { name: 'Open Ravi fixture’s card' }).click();
   await page.getByRole('button', { name: 'Search this chat' }).click();
   const field = page.getByRole('textbox', { name: 'Search in Ravi fixture' });
+  await expect(page.getByTestId('name-card')).toHaveCount(0);
   await expect(field).toBeFocused();
   await field.pressSequentially('zebra');
   await expect(page.getByRole('heading', { level: 1, name: 'Nothing for “zebra”' })).toBeVisible();
@@ -152,7 +151,7 @@ for (const appearance of ['dark', 'light'] as const)
     await openPair(page, longChat(), 'asha', desktop, '/conversations');
     const open = page.getByRole('button', { name: 'Search Talk' });
     await open.click();
-    const field = page.getByRole('textbox', { name: 'Search names and messages' });
+    const field = page.getByRole('textbox', { name: 'Search names and messages' }).filter({ visible: true });
     await expect(field).toBeFocused();
     await field.pressSequentially('tide');
     await hit(page, 20).click();
@@ -161,13 +160,17 @@ for (const appearance of ['dark', 'light'] as const)
     expect(await offMiddle(page, words)).toBeLessThan(3);
     // The results stay, with the one that is open marked, and the next one moves the same chat.
     await expect(field).toHaveValue('tide');
-    await expect(hit(page, 20)).toHaveAttribute('aria-current', 'true');
+    await expect(hit(page, 20)).toHaveAttribute('aria-current', 'page');
     expect(await seriousViolations(page)).toEqual([]);
     await hit(page, 290).click();
     await expect(inChat(page, 'high tide is at six')).toBeInViewport({ ratio: 1 });
-    await expect(hit(page, 20)).not.toHaveAttribute('aria-current', 'true');
+    await expect(hit(page, 20)).not.toHaveAttribute('aria-current', 'page');
 
-    await field.press('Escape');
+    // From the panel beside the chat the same column searches only this one.
+    await page.getByRole('button', { name: 'Search this chat' }).filter({ visible: true }).click();
+    const one = page.getByRole('textbox', { name: 'Search in Ravi fixture' }).filter({ visible: true });
+    await expect(one).toBeFocused();
+    await one.press('Escape');
     await expect(field).toHaveCount(0);
     await expect(open).toBeFocused();
     await expect(page.getByRole('link', { name: /^Thread CI Moon and tides/ })).toBeVisible();
