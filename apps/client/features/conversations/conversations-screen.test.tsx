@@ -55,7 +55,8 @@ describe('Talk inbox (labelled in-memory server)', () => {
         <ConversationsScreen />
       </DisplayProvider>,
     );
-    expect(screen.getByText('No conversations yet')).toBeOnTheScreen();
+    expect(screen.getByText('No chats yet')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start something' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Share something' })).toBeOnTheScreen();
     expect(screen.getByRole('link', { name: 'Invite a friend' })).toBeOnTheScreen();
   });
@@ -63,7 +64,9 @@ describe('Talk inbox (labelled in-memory server)', () => {
   it('shows the empty screen for a signed-in person with no messages yet', async () => {
     const server = talkServer();
     await mount(server);
-    expect(await screen.findByText('No conversations yet')).toBeOnTheScreen();
+    expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Message a friend' }));
+    expect(await screen.findByRole('header', { name: 'Message a friend' })).toBeOnTheScreen();
     await finish(server);
   });
 
@@ -154,20 +157,20 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await finish(server);
   });
 
-  it('offers New once there is something in Talk, and not on the first-visit screen', async () => {
+  it('has one + for everything that begins here, beside the account, with or without a chat', async () => {
     const empty = talkServer();
     await mount(empty);
-    await screen.findByText('No conversations yet');
-    expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
-    // The account stays reachable from every tab header (D-006 c), with or without New.
+    await screen.findByText('No chats yet');
+    expect(screen.getByRole('button', { name: 'Start something' })).toBeOnTheScreen();
+    // The account stays reachable from every tab header (D-006 c).
     expect(screen.getByRole('link', { name: 'Account and settings' })).toBeOnTheScreen();
     await finish(empty);
     const server = talkServer();
     server.peerSays('hello');
     await mount(server);
-    await fireEvent.press(await screen.findByRole('button', { name: 'New conversation' }));
-    expect(screen.getByRole('link', { name: 'Account and settings' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Invite a friend' }));
+    await screen.findByText(peer.displayName);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start something' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Invite a friend to KnowScroll/ }));
     expect(mockPush).toHaveBeenCalledWith('/friends');
     await finish(server);
   });
@@ -192,7 +195,7 @@ describe('Talk inbox (labelled in-memory server)', () => {
     await mount(server);
     expect(await screen.findByText("Can't load conversations")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No conversations yet')).toBeOnTheScreen();
+    expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
     await finish(server);
   });
 });

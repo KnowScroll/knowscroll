@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -23,17 +24,19 @@ async function open(props: Partial<StartThreadSheetProps> = {}) {
   const shareFirst = jest.fn();
   const onClose = jest.fn();
   await render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <StartThreadSheet
-        visible
-        scope={server.scope}
-        roots={[tides]}
-        peer={peer}
-        onShareFirst={shareFirst}
-        onClose={onClose}
-        {...props}
-      />
-    </DisplayProvider>,
+    <QueryClientProvider client={server.scope.queryClient}>
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <StartThreadSheet
+          visible
+          scope={server.scope}
+          roots={[tides]}
+          peer={peer}
+          onShareFirst={shareFirst}
+          onClose={onClose}
+          {...props}
+        />
+      </DisplayProvider>
+    </QueryClientProvider>,
   );
   const created = () => server.requests.filter((request) => request.path.endsWith('/threads/create'));
   return { server, created, shareFirst, onClose };

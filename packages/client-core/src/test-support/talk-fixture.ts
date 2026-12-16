@@ -31,7 +31,7 @@ interface StoredMessage {
   reactions: { kind: string; by: 'me' | 'peer' }[];
 }
 
-export type Failure = 'network' | 'unavailable' | 'server' | 'lost_response';
+export type Failure = 'network' | 'unavailable' | 'stale' | 'server' | 'lost_response';
 
 export interface KeptWork {
   readonly assetId: string;
@@ -44,6 +44,8 @@ export function talkServer() {
   const commands = new Map<string, unknown>();
   const requests: { path: string; body: Body }[] = [];
   const failures = new Map<string, Failure[]>();
+  const holds = new Map<string, Promise<void>>();
+  let friends = true;
   const shares = new Map<string, { target: unknown; revoked: boolean; createdBy: string }>();
   let changeCounter = 0;
   let ended = false;
@@ -452,7 +454,7 @@ export function talkServer() {
           scope: scopeEnvelope,
           filter: 'friends',
           snapshotRevision: 1,
-          items: [{ state: 'friends', peer, pairRevision: 3, availability }],
+          items: friends ? [{ state: 'friends', peer, pairRevision: 3, availability }] : [],
         };
       case '/v1/social/pairs/read':
         return {
@@ -563,9 +565,11 @@ export function talkServer() {
       const path = new URL(request.url).pathname;
       const body = request.method === 'GET' ? {} : ((await request.json()) as Body);
       requests.push({ path, body });
+      await holds.get(path);
       const failure = failures.get(path)?.shift();
       if (failure === 'network') throw new TypeError('fetch failed');
       if (failure === 'unavailable') return problem(404, 'SHARING_UNAVAILABLE');
+      if (failure === 'stale') return problem(409, 'SHARING_REVISION_STALE');
       if (failure === 'server') return problem(500, 'INTERNAL');
       const answer = handle(path, body);
       if (failure === 'lost_response') throw new TypeError('fetch failed');
@@ -583,6 +587,19 @@ export function talkServer() {
     },
     failNext(path: string, ...kinds: Failure[]) {
       failures.set(path, [...(failures.get(path) ?? []), ...kinds]);
+    },
+    /** Requests to `path` wait until the function it gives is called. */
+    holdNext(path: string): () => void {
+      let release = (): void => undefined;
+      holds.set(path, new Promise((resolve) => (release = resolve)));
+      return () => {
+        holds.delete(path);
+        release();
+      };
+    },
+    /** The two are no longer friends. */
+    endFriendship() {
+      friends = false;
     },
     /** The peer invites the person to a thread; Talk lists it as a card until it is answered. */
     inviteToThread(name: string) {

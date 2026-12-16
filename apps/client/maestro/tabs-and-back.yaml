@@ -12,7 +12,7 @@ tags:
 - takeScreenshot: tabs-01-universe
 - tapOn:
     id: destination-conversations
-- assertVisible: No conversations yet
+- assertVisible: No chats yet
 - takeScreenshot: tabs-02-talk
 - tapOn:
     id: destination-saved

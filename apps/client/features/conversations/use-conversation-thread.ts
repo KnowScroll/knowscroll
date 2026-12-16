@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
   createConversationThread,
   type AccountScope,
+  type InboxPage,
   type ThreadController,
   type ThreadState,
 } from '@knowscroll/client-core';
@@ -13,6 +14,23 @@ import { useReadingWhileInView } from '../../platform/use-reading-while-in-view'
 
 /** How often an open thread asks again, in case a live hint was lost. */
 const POLL_MS = 20_000;
+
+/**
+ * Reads Talk's list again when this chat is ahead of it, as after the first message of a new one: a live hint does the
+ * same, but it can be lost. Once for each new message at most. A list that was never read waits for its own screen.
+ */
+function useListKeepsUp(scope: AccountScope, conversationId: string, newest: number): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    const key = scope.queryKey(TALK_QUERY_KEY, 'inbox');
+    const list = client.getQueryData<InfiniteData<InboxPage>>(key);
+    if (list === undefined) return;
+    const row = list.pages
+      .flatMap(({ items }) => items)
+      .find(({ conversation }) => conversation.conversationId === conversationId);
+    if ((row?.latestMessageSequence ?? 0) < newest) void client.invalidateQueries({ queryKey: key, exact: true });
+  }, [client, scope, conversationId, newest]);
+}
 
 /**
  * One open conversation. The controller holds the thread; this hook starts it and keeps it fresh:
@@ -39,6 +57,7 @@ export function useConversationThread(
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+  useListKeepsUp(scope, reference.conversationId, state.messages.at(-1)?.sequence ?? 0);
   useReadingWhileInView(controller);
   return { controller, state };
 }

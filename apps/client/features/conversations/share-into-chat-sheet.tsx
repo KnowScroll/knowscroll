@@ -1,22 +1,17 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
-import { spacing, universe } from '@knowscroll/design-tokens';
-import { CardButton, CardField, CardSheet, Skeleton, Text } from '@knowscroll/ui';
+import { spacing } from '@knowscroll/design-tokens';
+import { CardButton, CardField, CardSheet } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
-import { useKept, type KeptItem } from '../saved/use-kept';
+import { useKept } from '../saved/use-kept';
 import { FocusHere } from './focus-here';
+import { KeptWorks } from './kept-works';
 import type { ThreadRoot } from './thread-roots';
-import { PickedWork, WorkList } from './work-pick';
+import { PickedWork } from './work-pick';
 
 const NOTE_MAX = 500;
-
-const workOf = ({ assetId, assetRevision, metadata }: KeptItem): ThreadRoot => ({
-  target: { assetId, assetRevision },
-  metadata,
-});
-const olderLabels = { more: 'Show what you kept before', loading: 'Loading', failed: 'Try again' } as const;
 
 export interface ShareIntoChatSheetProps {
   readonly visible: boolean;
@@ -36,13 +31,6 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
   const [moved, setMoved] = useState(false);
   const [note, setNote] = useState('');
   const shared = useRef(false);
-  const explore = (
-    <CardButton
-      kind="quiet"
-      label="Find something in Explore"
-      onPress={() => closeThen(onClose, () => router.push('/explore'))}
-    />
-  );
   if (picked !== undefined) {
     const share = () => {
       if (shared.current) return;
@@ -58,50 +46,18 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
       </FocusHere>
     );
   }
-  if (kept.status === 'loading') return <Skeleton rows={3} label="Loading what you kept" />;
-  if (kept.status === 'failed')
-    return (
-      <View style={styles.body} accessibilityLiveRegion="polite">
-        <Text variant="bodyS" color={universe.ink}>
-          Can’t load what you kept right now.
-        </Text>
-        <CardButton wide label="Try again" icon="retry" onPress={kept.again} />
-        {explore}
-      </View>
-    );
-  if (kept.items.length === 0 && kept.older === 'none')
-    return (
-      <View style={styles.body}>
-        <Text variant="bodyS" color={universe.ink}>
-          Nothing kept yet. Keep a Reel or Scroll, then share it here.
-        </Text>
-        {explore}
-      </View>
-    );
   const list = (
-    <>
-      <WorkList
-        label="What you kept"
-        works={kept.items.map(workOf)}
-        onPick={(work) => {
-          setPicked(work);
-          setMoved(true);
-        }}
-      />
-      {kept.older === 'none' ? null : (
-        <View accessibilityLiveRegion="polite" style={styles.older}>
-          {kept.older === 'failed' ? (
-            <Text variant="meta" color={universe.ink2}>
-              Can’t load more right now.
-            </Text>
-          ) : null}
-          <CardButton label={olderLabels[kept.older]} busy={kept.older === 'loading'} onPress={kept.again} />
-        </View>
-      )}
-      {explore}
-    </>
+    <KeptWorks
+      kept={kept}
+      empty="Nothing kept yet. Keep a Reel or Scroll, then share it here."
+      onPick={(work) => {
+        setPicked(work);
+        setMoved(true);
+      }}
+      onExplore={() => closeThen(onClose, () => router.push('/explore'))}
+    />
   );
-  return moved ? <FocusHere key="list">{list}</FocusHere> : <View>{list}</View>;
+  return moved ? <FocusHere key="list">{list}</FocusHere> : list;
 }
 
 /**
@@ -124,7 +80,4 @@ export function ShareIntoChatSheet({ visible, onGone, ...form }: ShareIntoChatSh
   );
 }
 
-const styles = StyleSheet.create({
-  body: { gap: spacing[3], paddingTop: spacing[1] },
-  older: { alignItems: 'center', gap: spacing[1], paddingVertical: spacing[2] },
-});
+const styles = StyleSheet.create({ body: { gap: spacing[3], paddingTop: spacing[1] } });

@@ -99,6 +99,17 @@ describe('conversation thread screen (labelled in-memory server)', () => {
     await finish(server);
   });
 
+  it('puts a chat’s first message in the list beside it at once, without a live hint', async () => {
+    const server = talkServer();
+    await open(server, 1440);
+    const input = await screen.findByLabelText(`Message ${peer.displayName}`);
+    expect(await screen.findByText('No chats yet')).toBeOnTheScreen();
+    await fireEvent.changeText(input, 'what did you read today?');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
   it('keeps a message that got no answer waiting, and sends it again once by itself', async () => {
     const server = talkServer();
     await open(server);

@@ -90,6 +90,8 @@ export interface ThreadProps {
   readonly controller: ThreadController;
   readonly state: ThreadState;
   readonly reference: DirectConversationRef;
+  /** The cursor starts in the box. */
+  readonly writing?: boolean;
 }
 
 const reportedPerson = (person: { personId: string; displayName: string; handle: string }) => ({
@@ -99,7 +101,7 @@ const reportedPerson = (person: { personId: string; displayName: string; handle:
 });
 
 /** One open conversation: its header, messages, message box and the card behind the friend's name. */
-export function Thread({ scope, controller, state, reference }: ThreadProps) {
+export function Thread({ scope, controller, state, reference, writing = false }: ThreadProps) {
   const router = useRouter();
   const rest = useRestOfTalk(scope, reference.conversationId);
   const [card, setCard] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
@@ -203,7 +205,7 @@ export function Thread({ scope, controller, state, reference }: ThreadProps) {
                 name={name}
                 value={draft}
                 onChange={keepDraft}
-                focusSignal={reply.asked}
+                focusSignal={reply.asked + (writing ? 1 : 0)}
                 replyTo={reply.target}
                 onCancelReply={reply.clear}
                 plusPlace={plus}

@@ -19,6 +19,7 @@ export { HoldLayer, type HoldHandle, type HoldLayerProps } from './hold-layer';
 export type { Point, WindowRect } from './hold-place';
 export { HoldRing } from './hold-ring';
 export { CardButton, type CardButtonProps } from './card-button';
+export { CardRow, cardRule, type CardRowProps } from './card-row';
 export { CardField, type CardFieldProps } from './card-field';
 export { TalkButton, type TalkButtonProps } from './talk-button';
 export { MessageHover, type MessageHoverProps } from './message-hover';

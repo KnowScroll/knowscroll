@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 import { opacity, radius, spacing, universe } from '@knowscroll/design-tokens';
+import { Icon } from '../icons/icon';
+import type { IconName } from '../icons/icon-paths';
 import { Text, useTypeStyle } from '../text/text';
 
 export interface CardFieldProps {
-  /** Over the field, and its name. */
+  /** Over the field, and its name. With an `icon` it stands in the field instead, until something is written. */
   readonly label: string;
+  readonly icon?: IconName | undefined;
   readonly value: string;
   readonly onChange: (text: string) => void;
   /** What stands when nothing is written. */
@@ -19,6 +22,7 @@ export interface CardFieldProps {
 /** One line to write, or a few, on a paper card of Talk. Its edge is ink while it is written in or holds something. */
 export function CardField({
   label,
+  icon,
   value,
   onChange,
   placeholder,
@@ -32,16 +36,22 @@ export function CardField({
   const inUse = focused || value !== '';
   return (
     <View style={styles.field}>
-      <View aria-hidden>
-        <Text variant="label" color={universe.ink2}>
-          {label}
-        </Text>
-      </View>
+      {icon === undefined ? (
+        <View aria-hidden>
+          <Text variant="label" color={universe.ink2}>
+            {label}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.icon} aria-hidden pointerEvents="none">
+          <Icon name={icon} size={20} color={universe.ink2} />
+        </View>
+      )}
       <TextInput
         accessibilityLabel={label}
         value={value}
         onChangeText={onChange}
-        placeholder={placeholder}
+        placeholder={icon === undefined ? placeholder : label}
         placeholderTextColor={universe.ink2}
         editable={!disabled}
         aria-disabled={disabled}
@@ -54,6 +64,7 @@ export function CardField({
         style={[
           styles.input,
           { fontFamily: type.fontFamily, fontSize: type.fontSize, lineHeight: type.lineHeight },
+          icon === undefined ? null : styles.afterIcon,
           inUse ? styles.inUse : null,
           focused ? styles.focused : null,
           disabled ? styles.disabled : null,
@@ -79,6 +90,8 @@ const styles = StyleSheet.create({
     backgroundColor: universe.paper2,
     color: universe.ink,
   },
+  icon: { position: 'absolute', left: spacing[4], top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 },
+  afterIcon: { paddingLeft: 46 },
   inUse: { borderColor: universe.ink, backgroundColor: universe.paper },
   /** Cobalt, 3:1 and more against paper: where the typing goes. */
   focused: { borderColor: universe.cobalt },

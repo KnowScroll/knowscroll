@@ -375,7 +375,6 @@ export {
   type ShareSession,
   type ShareSessionOptions,
   type ShareState,
-  type ShareTarget,
   type SharedLinksSession,
   type SharedLinksState,
 } from './share-session';
@@ -607,7 +606,8 @@ export {
   type RoomLinkPageState,
   type RoomLinkRefusal,
 } from './room-links';
-export { readFriendChoices, type FriendChoices } from './friend-choices';
+export { readFriendChoices, readShareTargets, type FriendChoices, type ShareTarget } from './friend-choices';
+export { createChatStart, type ChatStart, type ChatStartState } from './chat-start';
 export { PRIVATE_ROOM_LOOKS, lookOfKit, type PrivateRoomLook } from './private-room-looks';
 export {
   NEW_PRIVATE_ROOM_FRIENDS_MAX,

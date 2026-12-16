@@ -3,6 +3,11 @@ import { ConversationScreen } from '../../features/conversations/conversation-sc
 
 /** `/conversations/<id>?m=<membership>&r=<revision>`: a conversation, opened with the person's own reference. */
 export default function Conversation() {
-  const { conversationId, m, r } = useLocalSearchParams<{ conversationId: string; m?: string; r?: string }>();
-  return <ConversationScreen conversationId={conversationId} m={m} r={r} />;
+  const { conversationId, m, r, write } = useLocalSearchParams<{
+    conversationId: string;
+    m?: string;
+    r?: string;
+    write?: string;
+  }>();
+  return <ConversationScreen conversationId={conversationId} m={m} r={r} write={write} />;
 }
