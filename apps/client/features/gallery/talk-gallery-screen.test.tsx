@@ -43,7 +43,8 @@ describe('the Talk gallery', () => {
   it('has a search, with what is typed marked in a name and in messages', async () => {
     await render(<TalkGalleryScreen />);
     const sky = within(screen.getByTestId('talk-gallery-search-sky'));
-    expect(sky.getAllByTestId('found-words').map((mark) => mark.props['children'])).toEqual(['Tide', 'tide', 'Tide']);
+    const marks = sky.getAllByTestId('found-words');
+    ['Tide', 'tide', 'Tide'].forEach((word, n) => expect(marks[n]).toHaveTextContent(word));
     await fireEvent.changeText(sky.getByLabelText('Search names and messages, sky'), 'bulge');
     expect(sky.getAllByTestId('found-words')).toHaveLength(1);
     expect(sky.getByRole('button', { name: 'Back to latest' })).toBeOnTheScreen();

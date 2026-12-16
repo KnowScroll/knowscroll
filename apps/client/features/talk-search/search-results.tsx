@@ -50,8 +50,7 @@ function useNames(lists: TalkLists, words: string | undefined): readonly { key: 
   const more = words !== undefined && older.hasMore && !older.loadingMore && !older.failed;
   useEffect(() => {
     if (more) older.loadMore();
-    // Each page that came asks for the next one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each page that came asks for the next one; `loadMore` is new each time
   }, [more, older.items.length]);
   if (words === undefined) return [];
   return [

@@ -11,7 +11,8 @@ export function SearchColumn({
   search,
   lists,
   page,
-  scrolled,
+  scrolledTo,
+  noteScrolled,
   justOpened,
   onClose,
 }: {
@@ -19,16 +20,18 @@ export function SearchColumn({
   readonly lists: TalkLists;
   /** The column is Talk's own page, not the side of a chat. */
   readonly page: boolean;
-  /** Where the results were scrolled to on the page before: every chat is a page of its own. */
-  readonly scrolled: { y: number };
+  /** Where the results were scrolled to on the page before. */
+  readonly scrolledTo: () => number;
+  readonly noteScrolled: (y: number) => void;
   /** It began here, so the cursor goes into the field. */
   readonly justOpened: boolean;
   readonly onClose: () => void;
 }) {
   const results = useRef<ScrollViewInstance>(null);
   useEffect(() => {
-    if (scrolled.y > 0) results.current?.scrollTo({ y: scrolled.y, animated: false });
-  }, [scrolled]);
+    const y = scrolledTo();
+    if (y > 0) results.current?.scrollTo({ y, animated: false });
+  }, [scrolledTo]);
   return (
     <>
       <View style={styles.top}>
@@ -37,9 +40,7 @@ export function SearchColumn({
       <ScrollView
         ref={results}
         contentContainerStyle={styles.results}
-        onScroll={(event) => {
-          scrolled.y = event.nativeEvent.contentOffset.y;
-        }}
+        onScroll={(event) => noteScrolled(event.nativeEvent.contentOffset.y)}
         scrollEventThrottle={100}
         testID="search-results"
       >

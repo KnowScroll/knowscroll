@@ -63,7 +63,7 @@ describe('the way to that message in its chat', () => {
     expect(openAt).not.toHaveBeenCalled();
     await rerender({ ready: true });
     expect(openAt).toHaveBeenCalledWith(12, 'kch1_around');
-    await act(async () => answer(true));
+    await act(() => answer(true));
     expect(result.current.open).toMatchObject({ waits: false, found, failed: false });
     expect(result.current.back).toBe(true);
   });
@@ -76,7 +76,7 @@ describe('the way to that message in its chat', () => {
     expect(result.current.open).toMatchObject({ waits: false, found: undefined, failed: true });
     // It stands at the newest message then, so that one counts as read.
     expect(result.current.back).toBe(false);
-    await act(async () => result.current.open.again());
+    await act(() => result.current.open.again());
     expect(result.current.open).toMatchObject({ found, failed: false });
     expect(result.current.back).toBe(true);
   });

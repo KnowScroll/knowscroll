@@ -175,7 +175,6 @@ describe('searching in Talk’s column on a desktop', () => {
     const server = talkServer();
     await mount(server, <SearchScreen />, 1440);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/conversations'));
-    await act(async () => undefined);
     await finish(server);
   });
 });

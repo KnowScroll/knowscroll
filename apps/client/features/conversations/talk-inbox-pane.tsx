@@ -30,7 +30,7 @@ export function TalkColumn({
   readonly page?: boolean;
 }) {
   const theme = useTalkTheme();
-  const { search, close, scrolled } = useColumnSearch(scope);
+  const { search, close, scrolledTo, noteScrolled } = useColumnSearch(scope);
   const startSearch = useStartSearch(scope, true);
   // What is different from when this page opened began, or ended, here: then the keyboard's focus goes along.
   const [shown, setShown] = useState({ search, changes: 0 });
@@ -47,7 +47,8 @@ export function TalkColumn({
           search={search}
           lists={lists}
           page={page}
-          scrolled={scrolled}
+          scrolledTo={scrolledTo}
+          noteScrolled={noteScrolled}
           justOpened={shown.changes > 0}
           onClose={close}
         />
