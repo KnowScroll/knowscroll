@@ -1,4 +1,4 @@
-import type { ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
+import type { PublicPersonRef, ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
 import { joinNames } from './party-lines';
 
 /** Where a person stands in a thread, for its header and its card (D-509). */
@@ -84,3 +84,48 @@ export function aboutThread(sequence: 'single' | 'series', episodes: readonly Th
 /** "You, Ravi Menon and Meera Iyer": who is in the thread. Somebody who has not answered is not in it yet. */
 export const peopleInThread = (participants: readonly ThreadParticipant[]): string =>
   joinNames(namesOf(participants.filter(({ joined }) => joined)));
+
+/** Friends who are on a later part than they were a moment ago, for a line that is said once and kept nowhere (D-509). */
+export interface MovedOn {
+  readonly people: readonly PublicPersonRef[];
+  readonly part: number;
+  /** "Ravi Menon moved on to Part 3". */
+  readonly words: string;
+}
+
+/**
+ * Who moved on between two readings of a thread's places. Only somebody who was seen on an earlier part counts, so showing
+ * one's place again is no move. When friends moved to different parts it is about the furthest one.
+ */
+export function movedOn(before: readonly ThreadPlace[], after: readonly ThreadPlace[]): MovedOn | undefined {
+  const moved = after.filter(({ you, person, part }) => {
+    const was = before.find((place) => place.person.personId === person.personId);
+    return !you && was !== undefined && part > was.part;
+  });
+  if (moved.length === 0) return undefined;
+  const part = Math.max(...moved.map((place) => place.part));
+  const people = moved.filter((place) => place.part === part).map(({ person }) => person);
+  const names = joinNames(people.map(({ displayName }) => displayName));
+  return { people, part, words: `${names} moved on to Part ${String(part)}` };
+}
+
+/** "Part 2 of 3 · Scroll"; where there are no parts, "A Scroll". */
+export function partAbout({ part, kind }: Pick<ThreadEpisode, 'part' | 'kind'>, total: number): string {
+  const what = kind === 'reel' ? 'Reel' : 'Scroll';
+  return part === undefined ? `A ${what}` : `Part ${String(part)} of ${String(total)} · ${what}`;
+}
+
+/** What stands under "You finished" (D-153): who else is on the part, and whether the thread is told. */
+export function partEndWords({
+  part,
+  others,
+  hidden,
+}: {
+  readonly part: number;
+  readonly others: readonly string[];
+  readonly hidden: boolean;
+}): string {
+  if (hidden) return `You hide where you are, so the thread isn’t told you finished Part ${String(part)}.`;
+  const here = others.length === 0 ? [] : [`${joinNames(others)} ${others.length === 1 ? 'is' : 'are'} here too.`];
+  return [...here, `The thread can see you finished Part ${String(part)}.`].join(' ');
+}
