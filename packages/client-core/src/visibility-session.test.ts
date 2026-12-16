@@ -46,7 +46,11 @@ describe('sharing settings session (labelled in-memory server)', () => {
     server.failNext('/v1/social/typing', 'network');
     const session = createVisibilitySession({ scope: server.scope, newId });
     await session.load();
-    expect(session.getState()).toMatchObject({ load: 'ready', readReceipts: { shared: true }, draft: { mode: 'nobody' } });
+    expect(session.getState()).toMatchObject({
+      load: 'ready',
+      readReceipts: { shared: true },
+      draft: { mode: 'nobody' },
+    });
     expect(session.getState().typing).toBeUndefined();
     await session.load();
     expect(session.getState().typing).toMatchObject({ shared: true });
