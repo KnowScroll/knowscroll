@@ -101,7 +101,8 @@ test('on a phone a chat opens from its row, and its header ends up with the face
   await expect(page.getByTestId('flying-face')).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-flew', 'yes');
   await expect(page.getByTestId('chat-face')).toHaveCSS('opacity', '1');
-  await expect(page.getByText('Did you see the second part?')).toBeInViewport();
+  // The list is still there behind the chat, with the same words.
+  await expect(page.getByTestId('conversation-messages').getByText('Did you see the second part?')).toBeInViewport();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: /^Back to Talk/ }).click();
   await expect(list(page)).toBeVisible();

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
 /**
@@ -475,7 +476,9 @@ export function pairWorld() {
               },
             };
           default:
-            return { status: 404, json: {} };
+            // What else Talk's list reads: rooms, notices and matching, and there is none of it. Unanswered, the list would
+            // say that some of it didn't load (D-506).
+            return isInboxPath(path) ? { json: emptyInbox(path, body, scope.accountId) } : { status: 404, json: {} };
         }
       };
     },
