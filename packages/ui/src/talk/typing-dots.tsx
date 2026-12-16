@@ -11,8 +11,9 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { radius, spacing } from '@knowscroll/design-tokens';
+import { ScreenReaderOnly } from '../display/screen-reader-only';
 import { useTalkMotion } from '../motion';
-import { useTypeStyle } from '../text/text';
+import { Text, useTypeStyle } from '../text/text';
 import { TalkBubble } from './talk-bubble';
 import { useTalkTheme } from './talk-theme';
 
@@ -23,7 +24,8 @@ const HEIGHT = 4;
 
 /**
  * A friend is writing (D-507): three dots in a bubble of theirs, as high as one line of words, where their message will
- * land. The dots rise one after another; under reduced motion they hold still.
+ * land. The dots rise one after another; under reduced motion they hold still. A screen reader gets `label` as words: in a
+ * live place it reads words that come more surely than the name of a picture.
  */
 export function TypingDots({ label, testID }: { readonly label: string; readonly testID?: string }) {
   const { reduced } = useTalkMotion();
@@ -44,14 +46,19 @@ export function TypingDots({ label, testID }: { readonly label: string; readonly
     };
   }, [reduced, time]);
   return (
-    <View role="img" accessible accessibilityLabel={label} testID={testID}>
-      <TalkBubble mine={false}>
-        <View style={[styles.dots, { height: lineHeight }]}>
-          {[0, 1, 2].map((place) => (
-            <Dot key={place} time={time} after={place * WAVE.after} />
-          ))}
-        </View>
-      </TalkBubble>
+    <View testID={testID}>
+      <ScreenReaderOnly>
+        <Text variant="meta">{label}</Text>
+      </ScreenReaderOnly>
+      <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <TalkBubble mine={false}>
+          <View style={[styles.dots, { height: lineHeight }]}>
+            {[0, 1, 2].map((place) => (
+              <Dot key={place} time={time} after={place * WAVE.after} />
+            ))}
+          </View>
+        </TalkBubble>
+      </View>
     </View>
   );
 }

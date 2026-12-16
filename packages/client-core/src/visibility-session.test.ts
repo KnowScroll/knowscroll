@@ -40,6 +40,18 @@ describe('sharing settings session (labelled in-memory server)', () => {
     expect(session.getState().draft).toBeUndefined();
   });
 
+  it('shows the rest when only the typing switch can’t be read: an older server has none', async () => {
+    const server = visitServer();
+    servers.push(server);
+    server.failNext('/v1/social/typing', 'network');
+    const session = createVisibilitySession({ scope: server.scope, newId });
+    await session.load();
+    expect(session.getState()).toMatchObject({ load: 'ready', readReceipts: { shared: true }, draft: { mode: 'nobody' } });
+    expect(session.getState().typing).toBeUndefined();
+    await session.load();
+    expect(session.getState().typing).toMatchObject({ shared: true });
+  });
+
   it('sends the whole page as one command and shows saving, then saved, from the server’s answer', async () => {
     const { server, session } = await loaded();
     const seen: string[] = [];

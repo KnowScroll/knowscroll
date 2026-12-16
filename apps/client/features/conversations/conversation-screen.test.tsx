@@ -413,7 +413,7 @@ describe('conversation thread screen (labelled in-memory server)', () => {
   });
 
   describe('a friend who is typing (D-507)', () => {
-    const dots = () => screen.queryByRole('img', { name: `${peer.displayName} is typing` });
+    const dots = () => screen.queryByText(`${peer.displayName} is typing`);
     const hear = (server: ReturnType<typeof talkServer>, conversationId: string = conversation.conversationId) =>
       act(() => server.scope.friendTyping.heard(conversationId));
 
@@ -450,6 +450,19 @@ describe('conversation thread screen (labelled in-memory server)', () => {
       await server.scope.queryClient.refetchQueries();
       await screen.findByText('are you there?');
       // The signal was about this message, although it would stand for some seconds more.
+      expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeDefined();
+      expect(dots()).toBeNull();
+      await hear(server);
+      expect(dots()).toBeOnTheScreen();
+      await finish(server);
+    });
+
+    it('does not count what was heard before the chat opened: their message may be here already', async () => {
+      const server = talkServer();
+      server.scope.friendTyping.heard(conversation.conversationId);
+      server.peerSays('are you there?');
+      await open(server);
+      await screen.findByText('are you there?');
       expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeDefined();
       expect(dots()).toBeNull();
       await hear(server);

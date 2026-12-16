@@ -274,7 +274,11 @@ export function createVisibilitySession(options: VisibilitySessionOptions): Visi
       const confirmed = await scope.api.sharing.visibility({});
       const presence = await scope.api.sharing.presencePreference({});
       const readReceipts = await scope.api.sharing.readReceipts({});
-      const typing = await scope.api.sharing.typing({});
+      // A server of the version before has no typing switch. The rest of the page doesn't wait for it.
+      const typing = await scope.api.sharing.typing({}).catch((error: unknown) => {
+        if (talkFailure(error) === 'ended') throw error;
+        return state.typing;
+      });
       publish({ load: 'ready', confirmed, presence, readReceipts, typing, draft: state.draft ?? draftOf(confirmed) });
     } catch (error) {
       if (talkFailure(error) !== 'ended') publish({ load: state.confirmed === undefined ? 'unavailable' : 'ready' });

@@ -144,6 +144,16 @@ describe('sharing and visibility settings (labelled in-memory server)', () => {
     server.scope.end();
   });
 
+  it('keeps Seen when the typing switch can’t be read', async () => {
+    const server = visitServer();
+    server.failNext('/v1/social/typing', 'network');
+    const rendered = await render(panel(server));
+    await screen.findByRole('switch', { name: 'Seen' });
+    expect(screen.queryByRole('switch', { name: 'Show when I’m typing' })).toBeNull();
+    await rendered.unmount();
+    server.scope.end();
+  });
+
   it('says the account is being cleared, not that the settings could not load, and loads them when it is done', async () => {
     const server = visitServer();
     server.failNext('/v1/social/visibility', 'network');

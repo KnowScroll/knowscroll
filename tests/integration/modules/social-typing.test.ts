@@ -8,7 +8,8 @@ import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DirectConversationRef } from '@knowscroll/contracts';
-import { personalStores } from '@knowscroll/backend/erasure-registry';
+import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
+import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { loadMigrations } from '@knowscroll/migrations';
 import {
   createDatabase,
@@ -16,6 +17,7 @@ import {
   migrateToLatest,
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
+import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { databaseUrl, quoteIdentifier, withAdmin } from '../support/admin.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -247,6 +249,25 @@ describe('typing in direct conversations (real PostgreSQL)', () => {
         await type(a, aRef);
         await type(b, bRef);
       }
+      expect(await heard()).toEqual([]);
+    });
+
+    it('is not sent once the other person’s account is gone', async () => {
+      const { a, b, aRef } = await pair();
+      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
+      await boss.start();
+      try {
+        const deleting = deleteAccountFor(database.db, boss, {
+          eraseAccountData: eraseCurrentAccount,
+          lockTimeoutMs: 5_000,
+        });
+        const receiptId = randomUUID();
+        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
+        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
+      } finally {
+        await boss.stop({ graceful: false });
+      }
+      await type(a, aRef);
       expect(await heard()).toEqual([]);
     });
 

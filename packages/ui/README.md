@@ -331,7 +331,7 @@ a chat. `TalkListLoading` is the same list with rows that have no words yet.
 
 Related: #1033, D-507.
 
-A friend is writing: three dots in a bubble of theirs, as high as one line of words. `label` is all a screen reader gets
+A friend is writing: three dots in a bubble of theirs, as high as one line of words. `label` is all a screen reader gets, as words
 ("Ravi Menon is typing"). It only draws; the chat decides when, and wraps it in `PopIn`. With less motion the dots hold still.
 
 ### Keyboard on the web

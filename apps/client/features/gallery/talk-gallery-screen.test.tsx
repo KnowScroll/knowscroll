@@ -43,7 +43,7 @@ describe('the Talk gallery', () => {
   it('has a friend who types, and sends or stops', async () => {
     mockParams = { motion: 'reduce' };
     await render(<TalkGalleryScreen />);
-    const dots = () => screen.queryAllByRole('img', { name: 'Ravi Menon is typing' });
+    const dots = () => screen.queryAllByText('Ravi Menon is typing');
     const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
     expect(dots()).toHaveLength(0);
     await press('Ravi types');

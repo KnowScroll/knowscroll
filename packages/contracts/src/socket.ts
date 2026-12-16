@@ -61,7 +61,7 @@ export const ROOM_TYPING_HINT_MS = 4_000;
 /**
  * The third thing a client says over the socket: `conversation_typing`, while a person writes in a direct
  * conversation (D-507). The server tells the other person of that conversation, as `friend_typing`, only while the
- * two are friends in an open conversation and both show when they type. It stores nothing, logs nothing about it, and
+ * two are friends in an open conversation and both show when they type. It stores nothing, writes nobody's name in a log, and
  * answers `{ ok: true }` whatever happened, so the sender learns nothing about the other's switch, a block or the
  * conversation. A device sends at most one every `FRIEND_TYPING_HINT_MS`.
  */

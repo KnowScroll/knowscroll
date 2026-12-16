@@ -210,7 +210,7 @@ export function VisibilityPanel({
               </Text>
             </View>
           ) : null}
-          {readReceipts && typing ? (
+          {readReceipts ? (
             <View style={styles.group}>
               <Text variant="label" color={content.ink2} heading={3}>
                 In direct chats
@@ -225,14 +225,16 @@ export function VisibilityPanel({
                 disabled={busy}
                 onPress={() => void session.setReadReceipts(!readReceipts.shared)}
               />
-              <SwitchRow
-                testID="typing"
-                label="Show when I’m typing"
-                description="Friends see dots while you write. Turn it off and you won’t see theirs."
-                checked={typing.shared}
-                disabled={busy}
-                onPress={() => void session.setTyping(!typing.shared)}
-              />
+              {typing ? (
+                <SwitchRow
+                  testID="typing"
+                  label="Show when I’m typing"
+                  description="Friends see dots while you write. Turn it off and you won’t see theirs."
+                  checked={typing.shared}
+                  disabled={busy}
+                  onPress={() => void session.setTyping(!typing.shared)}
+                />
+              ) : null}
               <Text variant="meta" color={content.ink2}>
                 Threads and rooms never show Seen or typing.
               </Text>

@@ -26,36 +26,40 @@ async function two(browser: Browser) {
   };
   return { live, asha: await open('asha'), ravi: await open('ravi') };
 }
-const dotsOf = (page: Page, name: string) => page.getByRole('img', { name: `${name} fixture is typing` });
+const dotsOn = (page: Page) => page.getByTestId('friend-typing').getByTestId('typing-dot');
 const boxOf = (page: Page, name: string) => page.getByRole('textbox', { name: `Message ${name} fixture` });
 
 test('a friend sees dots while you write, and your message takes their place', async ({ browser }) => {
   const { live, asha, ravi } = await two(browser);
-  await expect(dotsOf(asha, 'Ravi')).toHaveCount(0);
+  const dots = dotsOn(asha);
+  await expect(dots).toHaveCount(0);
   await boxOf(ravi, 'Asha').pressSequentially('ohh. that is the second bulge');
-  const dots = dotsOf(asha, 'Ravi');
-  await expect(dots).toBeVisible();
-  // At the end of the chat, in view, and only for the other person.
-  await expect(dots).toBeInViewport({ ratio: 1 });
-  await expect(ravi.getByRole('img', { name: /is typing/ })).toHaveCount(0);
+  await expect(dots).toHaveCount(3);
+  // At the end of the chat, in view, in words for a screen reader, and only for the other person.
+  await expect(dots.last()).toBeInViewport({ ratio: 1 });
+  await expect(asha.getByTestId('friend-typing')).toHaveText('Ravi fixture is typing');
+  await expect(dotsOn(ravi)).toHaveCount(0);
   // Many keys, one signal: which chat it is, and not a word of what is written.
   expect(live.said[0]).toEqual({ who: 'ravi', body: { conversation: pairConversation('ravi') } });
   expect(live.said.length).toBeLessThanOrEqual(2);
   const { violations } = await new AxeBuilder({ page: asha }).analyze();
   expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
 
+  // The scan took its time: a fresh signal, so that it is the message that ends the dots and not the clock.
+  live.hear('asha');
+  await expect(dots).toHaveCount(3);
   await ravi.getByRole('button', { name: 'Send message' }).click();
   await expect(ravi.getByTestId('message-time').last()).toContainText(/Sent/i);
   live.refresh('asha');
   await expect(asha.getByText('ohh. that is the second bulge')).toBeVisible();
-  await expect(dots).toHaveCount(0);
+  await expect(dots).toHaveCount(0, { timeout: 1_000 });
 });
 
 test('the dots go by themselves when nothing more is written', async ({ browser }) => {
   const { asha, ravi } = await two(browser);
   await boxOf(ravi, 'Asha').pressSequentially('hm');
-  await expect(dotsOf(asha, 'Ravi')).toBeVisible();
-  await expect(dotsOf(asha, 'Ravi')).toHaveCount(0, { timeout: FRIEND_TYPING_LASTS_MS + 5_000 });
+  await expect(dotsOn(asha)).toHaveCount(3);
+  await expect(dotsOn(asha)).toHaveCount(0, { timeout: FRIEND_TYPING_LASTS_MS + 5_000 });
 });
 
 test('messages glide up for the dots and for the message after them, and are never drawn further on and then back', async ({
@@ -90,7 +94,7 @@ test('messages glide up for the dots and for the message after them, and are nev
     next();
   });
   live.hear('asha');
-  await expect(dotsOf(page, 'Ravi')).toBeVisible();
+  await expect(dotsOn(page)).toHaveCount(3);
   await page.waitForTimeout(600);
   world.say('ravi', 'here is the answer', { minutesAgo: 0 });
   live.refresh('asha');

@@ -956,7 +956,7 @@ Related: #242.
   `peerReadThrough` (from the snapshot and every catch-up page, present only while both people share) reaches it
   (`deliveryWord`). It shows in direct conversations only, never in a thread. While the friend writes, `FriendTypingRow`
   (`chat-scroll.tsx`) draws three dots after the last message (D-507): `use-friend-typing.ts` reads the scope's
-  `friendTyping`, and a message of theirs ends the signs before it. `thread-view.tsx` says `scope.noteWriting` as the person
+  `friendTyping`, and a message of theirs that arrives in the open chat ends the signs before it. A sign from before the chat opened does not count. `thread-view.tsx` says `scope.noteWriting` as the person
   writes; the server decides whether the friend is told. The
   switches for both are rows under "In direct chats" in Account, Privacy, Sharing & visibility
   (`features/visibility/visibility-panel.tsx`: "Seen" and "Show when I'm typing"; turn one off and you don't see theirs). Light in Appearance is Talk's Daylight (D-503), a device preference
