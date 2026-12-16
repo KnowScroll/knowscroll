@@ -2,6 +2,7 @@ export { DisplayProvider, DisplayRoot, useDisplay, type Display } from './displa
 export { Text, useTypeStyle, type TextProps } from './text/text';
 export { FocusHaloProvider } from './display/focus-halo';
 export { useFocusRing } from './display/focus-ring';
+export { useFocusOnMount } from './scroll/reader/focus-on-mount';
 export { keyboardFocus } from './display/keyboard-focus';
 export { linkPress } from './display/link';
 export { printedSurface } from './display/printed';
@@ -47,7 +48,6 @@ export { Skeleton, type SkeletonProps } from './status/skeleton';
 export { ErrorState, OfflineState, StateBlock, type StateAction, type StateBlockProps } from './status/state-block';
 export { BottomSheet, Scrim, type BottomSheetProps } from './overlay/bottom-sheet';
 export { CardSheet, type CardPlace, type CardSheetProps } from './overlay/card-sheet';
-export { PullDownSheet, type PullDownSheetProps } from './overlay/pull-down-sheet';
 export { destinations, unreadDescription, type Destination } from './navigation/destinations';
 export { TabBar, type TabBarProps } from './navigation/tab-bar';
 export { NavRail, type NavRailProps } from './navigation/nav-rail';

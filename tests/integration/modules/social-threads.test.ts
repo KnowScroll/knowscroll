@@ -434,6 +434,39 @@ describe('content threads (real PostgreSQL)', () => {
       expect(unwrap(await view(c, cRef))).toMatchObject({ status: 'unavailable' });
     });
 
+    it('mutes the thread for the person alone, keeps it when they come back, and tells nobody else', async () => {
+      const { a, b, c, aRef, bRef, cRef } = await begun();
+      unwrap(await respond(b, bRef, 'join'));
+      const mute = (person: typeof b, thread: typeof bRef, muted: boolean, commandId: string = randomUUID()) =>
+        threads.mute(person.authority, { version, commandId, thread, muted });
+      const own = async (person: typeof b, thread: typeof bRef) => (await ready(person, thread)).own.muted;
+
+      const commandId = randomUUID();
+      expect(unwrap(await mute(b, bRef, true, commandId))).toMatchObject({
+        operation: 'thread.mute',
+        thread: bRef,
+        muted: true,
+        replayed: false,
+      });
+      expect([await own(a, aRef), await own(b, bRef)]).toEqual([false, true]);
+      expect((await inbox(b))[0]!.own.muted).toBe(true);
+      expect((await inbox(a))[0]!.own.muted).toBe(false);
+      // The same command again is the same answer, and it does not mute again what was unmuted since.
+      unwrap(await mute(b, bRef, false));
+      expect(unwrap(await mute(b, bRef, true, commandId))).toMatchObject({ muted: true, replayed: true });
+      expect(await own(b, bRef)).toBe(false);
+
+      // Messages still come: muting is about being told, not about reading.
+      unwrap(await mute(b, bRef, true));
+      unwrap(await send(a, aRef, text('still here')));
+      expect((await ready(b, bRef)).messages).toHaveLength(1);
+
+      // Somebody who was only invited has nothing to mute, and a thread that was left can't be muted.
+      expect(await mute(c, cRef, true)).toEqual({ kind: 'refused', code: 'unavailable' });
+      unwrap(await threads.leave(b.authority, { version, commandId: randomUUID(), thread: bRef }));
+      expect(await mute(b, bRef, false)).toEqual({ kind: 'refused', code: 'unavailable' });
+    });
+
     it('lets the thread go on when the person who started it leaves', async () => {
       const { a, b, c, aRef, bRef, cRef } = await begun();
       unwrap(await respond(b, bRef, 'join'));

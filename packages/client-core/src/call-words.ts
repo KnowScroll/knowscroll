@@ -43,8 +43,13 @@ export function callUpdateWords(call: Pick<ThreadCall, 'part' | 'updated'>): str
   }
 }
 
+/** The small chip on a part's row of the thread card (D-509). How many are in is on the call's own card. */
+export function callTagWords({ stage }: ThreadCall): string | undefined {
+  return { open: 'Call it', locked: 'Called', revealed: 'Revealed', closed: undefined }[stage];
+}
+
 /**
- * The chip on a part's row in the Series sheet (T3 "Call it · 2 of 4 in"). Only a call the person can still act on or
+ * The bar over the message box (T3 "Call it · 2 of 4 in"). Only a call the person can still act on or
  * is waiting on has one: a closed call has nothing to offer, and a revealed one says so.
  */
 export function callChipWords(call: ThreadCall): string | undefined {

@@ -9,7 +9,7 @@ export const LIST_COLUMN_WIDTH = 360;
 
 /**
  * A desktop thread draws Talk's list as its first column only from this window width (D-327). Beside the list and the
- * series panel (400 px) the chat then keeps about 430 px or more; narrower windows keep the thread as it was.
+ * thread card (388 px) the chat then keeps about 430 px or more; narrower windows keep the thread as it was.
  */
 export const THREAD_LIST_MIN_WIDTH = 1280;
 

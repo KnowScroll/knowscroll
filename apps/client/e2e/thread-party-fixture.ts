@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
+import { knowsTheButton } from './thread-screen-page';
 
 /**
  * One content thread on a series of three Reels, with three labelled people, served over HTTP fixtures to
@@ -108,6 +109,7 @@ export const PARTY_CALL = {
  * `scrolls`: the three parts are Scrolls (the labelled v2 fixture `seasons-stage-ci`, which the thread's reader draws as
  * Folio's essay) instead of Reels.
  * `listed`: Talk's list (beside the thread on a desktop) holds this thread, started on Part 1 of 3.
+ * `firstThread`: nobody has opened a thread on this device before, so the round button says what it does (D-509).
  * `readThrough`: where the opening person had read to (their own stored position); omitted, they have read it all.
  */
 export function partyWorld(
@@ -116,6 +118,7 @@ export function partyWorld(
     readonly nextCall?: boolean;
     readonly scrolls?: boolean;
     readonly listed?: boolean;
+    readonly firstThread?: boolean;
     readonly readThrough?: number;
   } = {},
 ) {
@@ -125,6 +128,9 @@ export function partyWorld(
   /** Whose recording is paused (D-057): the policy the device reads says so. */
   const paused: Record<Who, boolean> = { asha: false, ravi: false };
   const calls: { who: Who; path: string; body: Record<string, unknown> }[] = [];
+  /** What each reader has opened, which the server tells them alone, and whether they muted the thread. */
+  const opened: Record<Who, Set<string>> = { asha: new Set(), ravi: new Set() };
+  const muted: Record<Who, boolean> = { asha: false, ravi: false };
   /** What each member locked on the call before Part 2: an option, and nothing else (D-156). */
   const locks = new Map<Member, number>();
   const everyone = ['asha', 'ravi', 'meera'] as const;
@@ -179,6 +185,7 @@ export function partyWorld(
   }
   const world = {
     calls,
+    firstThread: options.firstThread === true,
     /** What a member locked on the call before Part 2, as the server holds it. */
     lockOf: (member: Member) => locks.get(member),
     /** Gives a member with no browser (Meera) a lock, as their own client would have. */
@@ -191,6 +198,7 @@ export function partyWorld(
     /** The stored place of a member, as the server holds it. */
     placeOf: (member: Member) => places.get(member),
     isHidden: (member: Member) => hidden[member],
+    isMuted: (who: Who) => muted[who],
     pauseRecording(who: Who, value: boolean) {
       paused[who] = value;
     },
@@ -253,8 +261,8 @@ export function partyWorld(
                   you: member === who,
                 })),
                 sequence: { kind: 'series', total: 3 },
-                episodes,
-                own: { readThroughSequence: options.readThrough ?? messages.length, muted: false },
+                episodes: episodes.map((episode) => ({ ...episode, visited: opened[who].has(episode.assetId) })),
+                own: { readThroughSequence: options.readThrough ?? messages.length, muted: muted[who] },
                 latestMessageSequence: messages.length,
                 messages,
                 limit: 30,
@@ -284,6 +292,14 @@ export function partyWorld(
                 acceptedThroughSequence: messages.length,
               },
             };
+          case '/v1/social/threads/mute': {
+            const wanted = body['muted'] === true;
+            const changed = muted[who] !== wanted;
+            muted[who] = wanted;
+            return { json: { ...receipt(body, 'thread.mute'), muted: wanted, changed } };
+          }
+          case '/v1/social/threads/leave':
+            return { json: receipt(body, 'thread.leave') };
           case '/v1/social/threads/inbox':
             return {
               json: {
@@ -407,6 +423,7 @@ export function partyWorld(
           case '/v1/experience/open': {
             const assetId = (body['target'] as { assetId: string }).assetId;
             const part = episodes.findIndex((episode) => episode.assetId === assetId) + 1;
+            if (!paused[who]) opened[who].add(assetId);
             return {
               json: {
                 commandId: body['commandId'],
@@ -501,6 +518,7 @@ export type PartyWorld = ReturnType<typeof partyWorld>;
 /** Signs the page in as `who`, answers its requests from the shared world and opens the thread. */
 export async function openParty(page: Page, world: PartyWorld, who: Who, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
+  if (!world.firstThread) await knowsTheButton(page, accounts[who].accountId);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: accounts[who], client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
   );

@@ -4,6 +4,7 @@ import {
   callChipWords,
   callPartLabel,
   callSummaryWords,
+  callTagWords,
   callUpdateWords,
   joinNames,
   optionLetter,
@@ -13,6 +14,7 @@ import type { ThreadCall, ThreadCallPick } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, status, target, universe } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, printedSurface, Text, useFocusRing } from '@knowscroll/ui';
 import { PersonAvatar } from '../conversations/person-avatar';
+import { useChatSides } from '../conversations/use-chat-sides';
 
 /**
  * "Call it together" (T3 frames 4 and 5, D-155): before a part whose Scroll has an authored question, each member
@@ -201,6 +203,7 @@ export function CallCard({
   readonly onLock: (option: number) => void;
   readonly onClose: () => void;
 }) {
+  const { box } = useChatSides();
   const [picked, setPicked] = useState<number>();
   const closeFocus = useFocusRing('onLight');
   const revealed = call.stage === 'revealed';
@@ -223,7 +226,7 @@ export function CallCard({
       role="region"
       aria-label={`Call it together, ${callPartLabel(call)}`}
       onKeyDown={onKeyDown}
-      style={styles.card}
+      style={[styles.card, { marginHorizontal: box }]}
       testID="call-card"
       // A paper card in both appearances (T3 kit), so the words on it keep their ink (#666).
       {...printedSurface()}
@@ -340,15 +343,15 @@ export function CallCard({
 }
 
 /**
- * The bar above the composer that says a call is waiting (T3 "Call it first · 2 of 4 in"): the same yellow pill as the
- * chip on a part's row. Pressing it opens the card. It carries counts only.
+ * The bar above the composer that says a call is waiting (T3 "Call it first · 2 of 4 in"). Pressing it opens the card. It carries counts only.
  */
 export function CallBar({ call, onOpen }: { readonly call: ThreadCall; readonly onOpen: () => void }) {
   const focus = useFocusRing('onLight');
+  const { box } = useChatSides();
   const words = callChipWords(call);
   if (words === undefined) return null;
   return (
-    <View style={styles.barGround}>
+    <View style={[styles.barGround, { paddingHorizontal: box }]} testID="call-bar-ground">
       <Pressable
         {...focus.props}
         role="button"
@@ -365,10 +368,10 @@ export function CallBar({ call, onOpen }: { readonly call: ThreadCall; readonly 
   );
 }
 
-/** The chip on a part's row in the Series sheet and panel: only on a part that has a call and only while it has something to say. */
+/** The small chip on a part's row of the thread card, while its call has something to say. It takes a full touch around it. */
 export function CallChip({ call, onOpen }: { readonly call: ThreadCall; readonly onOpen: () => void }) {
   const focus = useFocusRing('onLight');
-  const words = callChipWords(call);
+  const words = callTagWords(call);
   if (words === undefined) return null;
   return (
     <Pressable
@@ -376,19 +379,21 @@ export function CallChip({ call, onOpen }: { readonly call: ThreadCall; readonly
       role="button"
       accessibilityLabel={`${words}. Open the call before Part ${String(call.part)}`}
       onPress={onOpen}
-      style={[styles.chip, focus.style]}
+      style={[styles.tagTouch, focus.style]}
       testID={`call-chip-${String(call.part)}`}
     >
-      <Text variant="uiS" color={universe.ink}>
-        {`★ ${words}`}
-      </Text>
+      <View style={styles.tag}>
+        <Icon name="callIt" size={14} color={universe.ink} />
+        <Text variant="metaS" color={universe.ink}>
+          {words}
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: spacing[3],
     marginBottom: spacing[2],
     borderRadius: radius.panel,
     backgroundColor: universe.paper,
@@ -451,7 +456,18 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: universe.paper,
   },
-  barGround: { paddingHorizontal: spacing[3], paddingBottom: spacing[1] },
+  tagTouch: { minHeight: target.minimum, justifyContent: 'center', borderRadius: radius.pill },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    minHeight: 26,
+    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    backgroundColor: universe.focus,
+    boxShadow: `inset 0px 0px 0px 1.3px ${universe.ink}`,
+  },
+  barGround: { paddingBottom: spacing[1] },
   chip: {
     alignSelf: 'flex-start',
     minHeight: target.minimum,

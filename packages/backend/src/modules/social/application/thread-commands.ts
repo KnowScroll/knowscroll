@@ -3,11 +3,13 @@ import {
   CreateContentThreadSchema,
   LeaveThreadSchema,
   MarkThreadReadSchema,
+  MuteThreadSchema,
   ReactToThreadMessageSchema,
   RespondToThreadInvitationSchema,
   SendThreadMessageSchema,
   ThreadInvitationResponseAcceptanceSchema,
   ThreadLeaveAcceptanceSchema,
+  ThreadMuteAcceptanceSchema,
   ThreadMessageAcceptanceSchema,
   ThreadReactionAcceptanceSchema,
   ThreadReadAcceptanceSchema,
@@ -341,6 +343,43 @@ export function makeThreadCommands(p: ThreadPorts) {
                 });
               },
               announce: moved ? [inboxOf(entered.own)] : [],
+            }),
+          );
+        },
+      });
+    },
+
+    /** Mutes or unmutes the thread for the caller only (D-509). Only somebody who takes part can. */
+    mute(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadMuteAcceptanceSchema>>> {
+      const parsed = MuteThreadSchema.safeParse(input);
+      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
+      const command = parsed.data;
+      return inThread(authority, {
+        operation: 'social.thread-mute',
+        command,
+        request: command,
+        acceptance: ThreadMuteAcceptanceSchema,
+        decide(context) {
+          const { scope, entered, now } = context;
+          const changed = command.muted !== entered.own.muted;
+          return Promise.resolve(
+            ok({
+              write: async () => {
+                if (changed)
+                  await p.conversations.setMuted(
+                    entered.lock,
+                    entered.thread.threadId,
+                    entered.owner.accountId,
+                    command.muted,
+                  );
+                return ThreadMuteAcceptanceSchema.parse({
+                  ...receiptBase(scope, now, command.commandId),
+                  operation: 'thread.mute',
+                  thread: threadRefOf(entered),
+                  muted: command.muted,
+                });
+              },
+              announce: changed ? [inboxOf(entered.own)] : [],
             }),
           );
         },

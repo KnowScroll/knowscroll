@@ -229,6 +229,23 @@ describe('a content thread on the client', () => {
     await Promise.resolve();
     expect(scope.calls.filter((call) => call.name === 'markRead')).toHaveLength(1);
   });
+  it('knows whether the person muted the thread, and mutes it at once', async () => {
+    const answers = [true, true, false];
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView([], { own: { readThroughSequence: 0, muted: false } })),
+      mute: () => (answers.shift() === true ? Promise.resolve({}) : Promise.reject(new Error('network'))),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(controller.getState().muted).toBe(false);
+    expect(await controller.mute(true)).toBe(true);
+    expect(controller.getState().muted).toBe(true);
+    expect(scope.calls.findLast(({ name }) => name === 'mute')?.input).toMatchObject({ thread, muted: true });
+    expect(await controller.mute(false)).toBe(true);
+    expect(await controller.mute(true)).toBe(false);
+    expect(controller.getState().muted).toBe(false);
+  });
+
   it('marks where a lost connection left off, only when something arrived after it', async () => {
     let lost = false;
     const stored = [text(1, 'one')];

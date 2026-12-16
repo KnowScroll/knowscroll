@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Ref, type RefObject, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+  type ReactNode,
+} from 'react';
 import { useIsFocused } from 'expo-router';
 import { AppState, StyleSheet, View } from 'react-native';
 import {
@@ -140,6 +150,7 @@ export function ReelEncounter({
   summary,
   moment,
   active,
+  startNow = false,
   positionRef,
   onOpened,
   onFinished,
@@ -152,6 +163,8 @@ export function ReelEncounter({
   readonly summary?: string | undefined;
   readonly moment?: ReelMoment | undefined;
   readonly active: boolean;
+  /** The person has already pressed Watch somewhere else: it opens at once, without its poster. */
+  readonly startNow?: boolean;
   readonly positionRef?: Ref<ReelPositionHandle> | undefined;
   /** Called once the Reel is open, with the revision and length actually playing. */
   readonly onOpened?: ((document: ReelDocument) => void) | undefined;
@@ -166,6 +179,10 @@ export function ReelEncounter({
   readonly afterEnd?: ReactNode;
 }) {
   const { state, start } = useReelExposure(scope, assetId);
+  const startFirst = useEffectEvent(() => {
+    if (startNow) start();
+  });
+  useEffect(() => startFirst(), []);
   // "Start Reels with sound" (Account > Accessibility & playback) applies to a Reel in a thread too.
   const { preferences } = useDevicePreferences();
   const [round, setRound] = useState(0);

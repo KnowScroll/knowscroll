@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ThreadCall, ThreadEpisode } from '@knowscroll/contracts';
+import type { ThreadCall } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { CallBar, CallCard } from './call-together';
-import { EpisodeList } from './episode-list';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number, name: string) => ({
@@ -42,8 +41,8 @@ const revealed = (patch: Partial<Revealed> = {}): Revealed => ({
   ...patch,
 });
 
-const inDisplay = (node: React.ReactElement) => (
-  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
+const inDisplay = (node: React.ReactElement, width = 390) => (
+  <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
 );
 const card = (call: ThreadCall, props: Partial<Parameters<typeof CallCard>[0]> = {}) => {
   const onLock = jest.fn();
@@ -235,57 +234,25 @@ describe('the bar and the chip', () => {
     expect(onOpen).toHaveBeenCalled();
   });
 
+  it.each([
+    [390, 12],
+    [1440, 32],
+  ])('starts where the message box starts, at %i px', async (width, side) => {
+    await render(
+      inDisplay(
+        <>
+          <CallBar call={open} onOpen={jest.fn()} />
+          <CallCard call={open} notice={undefined} locking={false} onLock={jest.fn()} onClose={jest.fn()} />
+        </>,
+        width,
+      ),
+    );
+    expect(screen.getByTestId('call-bar-ground')).toHaveStyle({ paddingHorizontal: side });
+    expect(screen.getByTestId('call-card')).toHaveStyle({ marginHorizontal: side });
+  });
+
   it('offers no bar for a call that is closed', async () => {
     await render(inDisplay(<CallBar call={{ ...base, stage: 'closed', reason: 'started' }} onOpen={jest.fn()} />));
     expect(screen.queryByTestId('call-bar')).toBeNull();
-  });
-
-  const episode = (n: number): ThreadEpisode => ({
-    assetId: id(300 + n),
-    assetRevision: 1,
-    kind: 'scroll',
-    part: n,
-    title: `Part title ${String(n)}`,
-    state: 'ready',
-    visited: false,
-  });
-
-  it('sits under the part it comes before in the series list, and a press opens the call and does not choose the part', async () => {
-    const onSelect = jest.fn();
-    const onCall = jest.fn();
-    await render(
-      inDisplay(
-        <EpisodeList
-          episodes={[episode(1), episode(2), episode(3)]}
-          selected={episode(1).assetId}
-          series
-          calls={[open]}
-          onSelect={onSelect}
-          onStep={jest.fn()}
-          onCall={onCall}
-        />,
-      ),
-    );
-    expect(screen.getAllByTestId(/^call-chip-/)).toHaveLength(1);
-    await fireEvent.press(screen.getByTestId('call-chip-2'));
-    expect(onCall).toHaveBeenCalledWith(2);
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('is absent for a part with no call', async () => {
-    await render(
-      inDisplay(
-        <EpisodeList
-          episodes={[episode(1), episode(2)]}
-          selected={episode(1).assetId}
-          series
-          calls={[]}
-          onSelect={jest.fn()}
-          onStep={jest.fn()}
-          onCall={jest.fn()}
-        />,
-      ),
-    );
-    expect(screen.queryByTestId(/^call-chip-/)).toBeNull();
   });
 });

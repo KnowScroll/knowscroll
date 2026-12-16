@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { id } from './encounter-fixture';
+import { knowsTheButton } from './thread-screen-page';
 
 /**
  * Talk over labelled HTTP fixtures (no backend): a content thread (a series of three Reels, three
@@ -79,6 +80,7 @@ export async function talkFixture(
   options: TalkFixtureOptions = {},
 ) {
   await page.setViewportSize(viewport);
+  await knowsTheButton(page, account.accountId);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account, client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
   );

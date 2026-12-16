@@ -17,10 +17,10 @@ export function episodeLabel(episode: ThreadEpisode, selected: boolean, series: 
 
 /**
  * The key handler of an episode list: the arrow keys step to the previous or next episode on the web
- * (a swipe scrolls on a phone); up and down too in a vertical list. Alt+Arrow is the browser's Back and Forward and Ctrl and Cmd are the
+ * (a swipe scrolls on a phone). Alt+Arrow is the browser's Back and Forward and Ctrl and Cmd are the
  * person's own shortcuts, so they pass through.
  */
-export function episodeKeys(step: (by: 1 | -1) => void, alsoVertical = false): (event: unknown) => void {
+export function episodeKeys(step: (by: 1 | -1) => void): (event: unknown) => void {
   return (event) => {
     const keyEvent = event as {
       key?: string;
@@ -30,12 +30,7 @@ export function episodeKeys(step: (by: 1 | -1) => void, alsoVertical = false): (
       preventDefault?: () => void;
     };
     if (keyEvent.altKey === true || keyEvent.ctrlKey === true || keyEvent.metaKey === true) return;
-    const by =
-      keyEvent.key === 'ArrowRight' || (alsoVertical && keyEvent.key === 'ArrowDown')
-        ? 1
-        : keyEvent.key === 'ArrowLeft' || (alsoVertical && keyEvent.key === 'ArrowUp')
-          ? -1
-          : undefined;
+    const by = keyEvent.key === 'ArrowRight' ? 1 : keyEvent.key === 'ArrowLeft' ? -1 : undefined;
     if (by === undefined) return;
     // Called on the event itself: a detached `preventDefault` throws "Illegal invocation" in the browser.
     keyEvent.preventDefault?.();

@@ -42,6 +42,8 @@ export interface ContentThreadState {
   readonly sequence: 'single' | 'series';
   readonly episodes: readonly ThreadEpisode[];
   readonly invitedBy: PublicPersonRef | undefined;
+  /** The person's own choice: no banner of this thread, and a quieter row in Talk (D-509). */
+  readonly muted: boolean;
   /** Messages the server confirmed, oldest first, tombstones included. */
   readonly messages: readonly ThreadMessage[];
   readonly outgoing: readonly OutgoingThreadMessage[];
@@ -91,6 +93,8 @@ export interface ContentThreadController {
   readonly setActive: (active: boolean) => void;
   /** Accepts or declines an invitation; joining reads the thread. Returns whether the server accepted. */
   readonly respond: (response: 'join' | 'decline') => Promise<boolean>;
+  /** Mutes or unmutes the thread for this person only. Returns whether the server accepted. */
+  readonly mute: (muted: boolean) => Promise<boolean>;
   readonly leave: () => Promise<boolean>;
 }
 
@@ -109,6 +113,7 @@ const emptyState: ContentThreadState = {
   episodes: [],
   invitedBy: undefined,
   messages: [],
+  muted: false,
   outgoing: [],
   wishes: [],
   hasOlder: false,
@@ -144,6 +149,7 @@ export function createContentThread(options: ContentThreadOptions): ContentThrea
     sendWithoutQuote: (commandId) => session.sendWithoutQuote(commandId),
     setActive: (active) => session.setActive(active),
     respond: (response) => session.respond(response),
+    mute: (muted) => session.mute(muted),
     leave: () => session.leave(),
   };
 }
@@ -287,6 +293,7 @@ class ContentThreadSession {
       participants: view.participants,
       sequence: view.sequence.kind,
       episodes: view.episodes,
+      muted: view.own.muted,
       messages,
       outgoing: this.outgoing.settle(messages),
       hasOlder: this.olderCursor !== undefined,
@@ -475,6 +482,17 @@ class ContentThreadSession {
         this.respondIntent = undefined;
         await this.load();
       } else this.failed(error);
+      return false;
+    }
+  }
+
+  async mute(muted: boolean): Promise<boolean> {
+    try {
+      await this.api.mute({ version: VERSION, commandId: this.newId(), thread: this.thread, muted });
+      this.publish({ muted });
+      return true;
+    } catch (error) {
+      this.failed(error);
       return false;
     }
   }

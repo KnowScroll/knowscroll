@@ -20,23 +20,6 @@ function scopeWith(store = memoryStore()): AccountScope {
 }
 
 describe('the person’s own place in a thread', () => {
-  it('starts folded where the screen asks for it, and open where it does not', async () => {
-    const phone = await renderHook(() => useOwnPlace(scopeWith(), threadId, true));
-    expect(phone.result.current.folded).toBe(true);
-    const desktop = await renderHook(() => useOwnPlace(scopeWith(), threadId, false));
-    expect(desktop.result.current.folded).toBe(false);
-  });
-
-  it('lets the person’s own choice win over the default, and remembers it on this device', async () => {
-    const scope = scopeWith();
-    const first = await renderHook(() => useOwnPlace(scope, threadId, true));
-    await act(() => first.result.current.setFolded(false));
-    expect(first.result.current.folded).toBe(false);
-    // The same scope, later, on a screen whose default is the opposite: the choice stays.
-    const later = await renderHook(() => useOwnPlace(scope, threadId, true));
-    expect(later.result.current.folded).toBe(false);
-  });
-
   it('keeps the selected episode on this device only', async () => {
     const scope = scopeWith();
     const first = await renderHook(() => useOwnPlace(scope, threadId));

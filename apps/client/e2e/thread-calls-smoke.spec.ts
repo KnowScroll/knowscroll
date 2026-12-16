@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
+import { openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
@@ -69,20 +70,11 @@ async function lockIn(page: Page, option: number) {
   await page.getByTestId('call-lock').click();
 }
 
-/** Plays Part 2 in the thread's own player to its last second, the way a person does on a phone: sheet, Part 2, dock, Watch. */
+/** Plays Part 2 in the thread's own player to its last second, from its row on the thread card. */
 async function watchPartTwo(page: Page) {
-  await page.getByTestId('thread-series-button').click();
-  const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  await expect(sheet).toBeVisible();
-  await page.waitForTimeout(450);
-  await sheet.getByRole('button', { name: /^Part 2, CI part 2/ }).click();
-  const dock = page.getByRole('button', { name: /^Open Part 2 of 3, CI part 2/ });
-  if (await dock.isVisible()) await dock.click();
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('video')).toHaveCount(1);
-  const playing = () => page.locator('video').evaluate((node) => !(node as HTMLVideoElement).paused);
-  if (!(await playing())) await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(playing).toBe(true);
+  await partOpener(await openThreadCard(page), 2).click();
+  await expect(page.getByTestId('thread-player')).toContainText('CI part 2');
+  await playing(page);
 }
 
 test('a call waits above the composer; locking hides everyone else’s pick, and a second member sees only counts', async ({
@@ -311,11 +303,8 @@ test('a member who never calls, and one who hides where they are, do not hold th
   await asha.page.reload();
   await asha.page.getByTestId('call-bar').click();
   await expect(asha.page.getByTestId('call-explain')).toHaveCount(0);
-  await asha.page.getByTestId('thread-series-button').click();
-  const sheet = asha.page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  await asha.page.waitForTimeout(450);
-  await sheet.getByRole('tab', { name: /^Members/ }).click();
-  await sheet.getByRole('switch', { name: 'Hide where I am' }).click();
+  const card = await openThreadCard(asha.page);
+  await card.getByRole('switch', { name: 'Hide where I am' }).click();
   await expect.poll(() => world.isHidden('asha')).toBe(true);
   await asha.page.keyboard.press('Escape');
   await asha.page.reload();
@@ -349,14 +338,12 @@ test('a part you started cannot be called, and nothing offers it', async ({ brow
   const ravi = await person(browser, world, 'ravi');
   // Ravi started Part 2: the call is closed to him, and offers nothing.
   await expect(ravi.page.getByTestId('call-bar')).toHaveCount(0);
-  await ravi.page.getByTestId('thread-series-button').click();
-  const sheet = ravi.page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByTestId(/^call-chip-/)).toHaveCount(0);
+  const card = await openThreadCard(ravi.page);
+  await expect(card.getByTestId(/^call-chip-/)).toHaveCount(0);
   await closeAll(ravi.context);
 });
 
-test('on a desktop the Series panel carries the chip, and the call opens beside the conversation', async ({
+test('on a desktop the part’s row carries the chip, and the call opens beside the conversation', async ({
   browser,
 }) => {
   const world = partyWorld({ call: true });
@@ -364,9 +351,9 @@ test('on a desktop the Series panel carries the chip, and the call opens beside 
   const asha = await person(browser, world, 'asha', desktop);
   const { page } = asha;
 
-  const panel = page.getByRole('region', { name: 'Thread' });
+  const panel = threadPanel(page);
   const chip = panel.getByTestId('call-chip-2');
-  await expect(chip).toHaveText('★ Call it first · 0 of 3 in');
+  await expect(chip).toHaveText('Call it');
   await chip.click();
   await expect(page.getByTestId('call-card')).toBeVisible();
   await expect(page.getByTestId('call-prompt')).toHaveText(PARTY_CALL.prompt);
@@ -374,7 +361,7 @@ test('on a desktop the Series panel carries the chip, and the call opens beside 
   expect(await seriousViolations(page)).toEqual([]);
   await lockIn(page, 0);
   await expect.poll(() => world.lockOf('asha')).toBe(0);
-  await expect(chip).toHaveText('★ Called · waiting for the party');
+  await expect(chip).toHaveText('Called');
   await expect(page.getByTestId('call-summary')).toContainText('1 of 3 have called');
   await shot(page, 'call-1440-locked');
   expect(await seriousViolations(page)).toEqual([]);
@@ -383,7 +370,8 @@ test('on a desktop the Series panel carries the chip, and the call opens beside 
   world.setPlace('meera', 2, 'finished');
   world.setPlace('asha', 2, 'finished');
   await page.reload();
-  await page.getByRole('region', { name: 'Thread' }).getByTestId('call-chip-2').click();
+  await expect(chip).toHaveText('Revealed');
+  await chip.click();
   await expect(page.getByTestId('call-card').getByText('CALLED IT! · REVEALED TOGETHER')).toBeVisible();
   await expect(page.getByTestId('call-spark')).toHaveText('★ +1 spark');
   await shot(page, 'call-1440-revealed');

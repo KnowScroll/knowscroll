@@ -95,7 +95,16 @@ export {
   type QuotableMessage,
   type QuoteView,
 } from './talk-reply';
-export { allFinished, facesByPart, joinNames, partyLine, placeDay, placeWords } from './party-lines';
+export { joinNames, placeDay, placeWords } from './party-lines';
+export {
+  aboutThread,
+  openPartWords,
+  partLine,
+  partTitle,
+  peopleInThread,
+  threadStanding,
+  type ThreadStanding,
+} from './thread-standing';
 export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';
 export {
   callChipWords,
@@ -105,6 +114,7 @@ export {
   callKey,
   callPartLabel,
   callSummaryWords,
+  callTagWords,
   callUpdateWords,
   optionLetter,
   revealWords,
@@ -176,7 +186,6 @@ export {
 } from './scenarios';
 export {
   answerThreadInvitation,
-  composerAddressees,
   describeThreadMessage,
   findThread,
   invitationCardView,

@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
+import { nextPart, openThreadCard, partOpener, partRow, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
@@ -15,7 +16,7 @@ const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'))
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
-/** Anything that says someone is watching, or a clock time, in a party line. */
+/** Anything that says someone is watching. */
 const watching = /watching|is watching|now playing/i;
 
 async function person(browser: Browser, world: PartyWorld, who: Who, viewport = phone) {
@@ -58,54 +59,65 @@ async function closeAll(...contexts: BrowserContext[]) {
   for (const context of contexts) await context.close();
 }
 
-/** Opens Part 1 in the thread's own player and plays it, the way a person does on a phone: dock, Watch, Play. */
-async function watchFirstPart(page: Page) {
-  const dock = page.getByRole('button', { name: /^Open Part 1 of 3, CI part 1/ });
-  if (await dock.isVisible()) await dock.click();
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('video')).toHaveCount(1);
-  const playing = () => page.locator('video').evaluate((node) => !(node as HTMLVideoElement).paused);
-  if (!(await playing())) await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(playing).toBe(true);
+/** The three worlds of the header: the part before yours, yours and the next one. */
+const header = (page: Page) => page.getByTestId('chat-face');
+const faces = (page: Page, place: 'before' | 'middle' | 'after') =>
+  header(page)
+    .getByTestId(`world-${place}`)
+    .getByTestId(/^face-/);
+
+/** Presses the round button, which opens the person's next part in the thread's own player. */
+async function watchNext(page: Page, part: number) {
+  await expect(nextPart(page)).toHaveAccessibleName(`Watch Part ${String(part)}`);
+  await nextPart(page).click();
+  await playing(page);
 }
 
-async function openSeries(page: Page, tab: 'Parts' | 'Members') {
-  await page.getByTestId('thread-series-button').click();
-  const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-  await expect(sheet).toBeVisible();
-  // The sheet drops in over 240 ms: contrast is judged once it has settled.
-  await page.waitForTimeout(450);
-  if (tab === 'Members') await sheet.getByRole('tab', { name: /^Members/ }).click();
-  return sheet;
-}
-
-test('the header shows each member’s face on their part, and the line says where the others are', async ({
+test('the header has the worlds around your part, with each friend’s face on theirs, and the messages keep the screen', async ({
   browser,
 }) => {
   const world = partyWorld();
-  world.setPlace('meera', 1, 'on');
+  world.setPlace('asha', 1, 'finished');
+  world.setPlace('meera', 1, 'finished');
+  world.setPlace('ravi', 2, 'on');
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
 
-  await expect(page.getByTestId('part-worlds')).toBeVisible();
-  const meera = id(12);
-  await expect(page.getByTestId('part-world-1').getByTestId(`face-${meera}`)).toBeAttached();
-  await expect(page.getByTestId('party-line')).toHaveText('Meera fixture is on Part 1');
-  // Ravi has not opened a part: his world has no face, and nothing says why.
-  await expect(page.getByTestId('part-world-2').getByTestId(/^face-/)).toHaveCount(0);
+  await expect(header(page).getByTestId('painted-world')).toHaveCount(3);
+  await expect(faces(page, 'before')).toHaveCount(1);
+  await expect(
+    header(page)
+      .getByTestId('world-before')
+      .getByTestId(`face-${id(12)}`),
+  ).toBeAttached();
+  await expect(
+    header(page)
+      .getByTestId('world-middle')
+      .getByTestId(`face-${id(11)}`),
+  ).toBeAttached();
+  await expect(faces(page, 'after')).toHaveCount(0);
+  // A check on the part she finished, the ring on the one that is hers now, and her own face nowhere.
+  await expect(header(page).getByTestId('world-before').getByTestId('world-done')).toBeAttached();
+  await expect(header(page).getByTestId('world-middle').getByTestId('world-here')).toBeAttached();
+  await expect(header(page).getByTestId(`face-${id(10)}`)).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toMatch(watching);
 
-  // The conversation keeps the screen: the line is one slim row under the 72 px header.
-  const header = await page.getByTestId('thread-header').boundingBox();
   const messages = await page.getByTestId('thread-messages').boundingBox();
-  expect(header!.height).toBeLessThanOrEqual(73);
-  const line = await page.getByTestId('party-line').boundingBox();
-  // eslint-disable-next-line no-console -- the measurement is the evidence the slice reports
-  console.log(
-    `party thread at 390x844: header ${String(header!.height)} px, line ${String(line!.height)} px, messages ${String(messages!.height)} px (${((messages!.height / phone.height) * 100).toFixed(1)} %)`,
-  );
-  expect(messages!.height / phone.height).toBeGreaterThanOrEqual(0.6);
-  await shot(page, 'thread-390-party');
+  expect(messages!.height / phone.height).toBeGreaterThanOrEqual(0.8);
+  await shot(page, 'thread-390-header');
+  expect(await seriousViolations(page)).toEqual([]);
+  await closeAll(asha.context);
+});
+
+test('what the round button opens shows its words the first time only, on this device', async ({ browser }) => {
+  const asha = await person(browser, partyWorld({ firstThread: true }), 'asha');
+  const { page } = asha;
+  await expect(page.getByTestId('next-part-words')).toHaveText('Watch Part 1');
+  await expect(page.getByTestId('next-part-words')).toHaveCount(0, { timeout: 8_000 });
+  await page.reload();
+  await expect(nextPart(page)).toBeVisible();
+  await page.waitForTimeout(900);
+  await expect(page.getByTestId('next-part-words')).toHaveCount(0);
   await closeAll(asha.context);
 });
 
@@ -117,20 +129,23 @@ test('opening a part in the player and finishing it tell the thread; the other p
   const asha = await person(browser, world, 'asha');
   const ravi = await person(browser, world, 'ravi');
 
-  await watchFirstPart(ravi.page);
+  await watchNext(ravi.page, 1);
   await expect.poll(() => world.placeOf('ravi')?.state).toBe('on');
   expect(world.placeOf('ravi')).toMatchObject({ part: 1, state: 'on', day: '2026-10-24' });
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toHaveText('Meera fixture and Ravi fixture are on Part 1');
-  await expect(asha.page.getByTestId('part-world-1').getByTestId(/^face-/)).toHaveCount(2);
-  await shot(asha.page, 'thread-390-ravi-on-part-1');
+  await expect(faces(asha.page, 'middle')).toHaveCount(2);
+  const first = await openThreadCard(asha.page);
+  await expect(partRow(first, 1)).toContainText('Next for you · Ravi fixture and Meera fixture are on it');
+  await shot(asha.page, 'thread-390-card-both-on-part-1');
 
   // The Reel is a few seconds long: played to its last second, the part is finished.
   await expect.poll(() => world.placeOf('ravi')?.state, { timeout: 20_000 }).toBe('finished');
+  // His own header moves on by itself: Part 1 has his check, Part 2 is his, and it is what the button opens now.
+  await expect(nextPart(ravi.page)).toHaveAccessibleName('Watch Part 2');
+  await expect(header(ravi.page).getByTestId('world-before').getByTestId('world-done')).toBeAttached();
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toHaveText(
-    'Ravi fixture finished Part 1 · Meera fixture on Part 1',
-  );
+  const then = await openThreadCard(asha.page);
+  await expect(partRow(then, 1)).toContainText('Next for you · Meera fixture is on it · Ravi fixture finished');
 
   // What was sent: only a part and a state. No time, no playhead, no branch, nothing about what was watched.
   const sent = world.placeCalls('ravi', 'places/set');
@@ -143,37 +158,92 @@ test('opening a part in the player and finishing it tell the thread; the other p
   await closeAll(asha.context, ravi.context);
 });
 
-test('the Series sheet has faces on its parts and a Members tab with where each member is and "Hide where I am"', async ({
-  browser,
-}) => {
+test('the thread card has every part with who is there, and every person with where they are', async ({ browser }) => {
   const world = partyWorld();
   world.setPlace('meera', 2, 'finished');
   world.setPlace('ravi', 1, 'on');
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
 
-  const sheet = await openSeries(page, 'Parts');
-  await expect(sheet.getByRole('button', { name: /^Part 1, CI part 1.*Ravi fixture is on it\./ })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Part 2, CI part 2.*Meera fixture finished it\./ })).toBeVisible();
-  await shot(page, 'thread-390-series-parts');
-
-  await sheet.getByRole('tab', { name: /^Members 3/ }).click();
-  const members = sheet.getByTestId('thread-members');
-  await expect(members.getByText('On Part 1 · Sat 24 Oct')).toBeVisible();
-  await expect(members.getByText('Finished Part 2 · Sat 24 Oct')).toBeVisible();
+  const card = await openThreadCard(page);
+  await expect(card.getByText('A series · 3 parts · You, Ravi fixture and Meera fixture')).toBeVisible();
+  await expect(card.getByTestId(/^part-row-/)).toHaveCount(3);
+  await expect(partRow(card, 1)).toContainText('Next for you · Ravi fixture is on it');
+  await expect(partRow(card, 2)).toContainText('Meera fixture finished');
+  await expect(partRow(card, 3)).toContainText('Nobody yet');
+  const people = card.getByTestId('thread-people');
+  await expect(people.getByText('On Part 1 · Sat 24 Oct')).toBeVisible();
+  await expect(people.getByText('Finished Part 2 · Sat 24 Oct')).toBeVisible();
   // Asha shows no place yet: her row shows her handle, as does anyone's who shares none.
-  await expect(members.getByText('@ci.asha')).toBeVisible();
-  const hide = members.getByRole('switch', { name: 'Hide where I am' });
-  await expect(hide).toHaveAttribute('aria-checked', 'false');
-  expect(await members.innerText()).not.toMatch(/watching|\d{1,2}:\d{2}/i);
-  await shot(page, 'thread-390-series-members');
+  await expect(people.getByText('@ci.asha')).toBeVisible();
+  await expect(card.getByRole('switch', { name: 'Hide where I am' })).toHaveAttribute('aria-checked', 'false');
+  expect(await card.innerText()).not.toMatch(/watching|\d{1,2}:\d{2}/i);
+  await shot(page, 'thread-390-card');
+  // With the card open the page behind it is dimmed and inert, so only the card is checked.
   expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
+  await closeAll(asha.context);
+});
 
-  // Back closes the sheet and the thread stays; reopening starts on Parts again.
+test('a thread is muted and unmuted from its card, for the one person', async ({ browser }) => {
+  const world = partyWorld();
+  const asha = await person(browser, world, 'asha');
+  const card = await openThreadCard(asha.page);
+  await card.getByRole('button', { name: 'Mute this thread' }).click();
+  await expect(card.getByRole('button', { name: 'Unmute this thread' })).toBeVisible();
+  expect([world.isMuted('asha'), world.isMuted('ravi')]).toEqual([true, false]);
+  await asha.page.reload();
+  const again = await openThreadCard(asha.page);
+  await again.getByRole('button', { name: 'Unmute this thread' }).click();
+  await expect(again.getByRole('button', { name: 'Mute this thread' })).toBeVisible();
+  expect(world.isMuted('asha')).toBe(false);
+  await closeAll(asha.context);
+});
+
+test('the card names no next part before it is known where the person is', async ({ browser }) => {
+  const world = partyWorld();
+  world.setPlace('asha', 1, 'finished');
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/v1/social/threads/places/read', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.reload();
+  const card = await openThreadCard(page);
+  await expect(partRow(card, 1)).toBeVisible();
+  await expect(card.getByRole('button', { name: /^Watch Part \d$/ })).toHaveCount(0);
+  answer();
+  await expect(card.getByRole('button', { name: 'Watch Part 2' })).toBeVisible();
+  await closeAll(asha.context);
+});
+
+test('a report asks who it is about before its form, and leaving asks once', async ({ browser }) => {
+  const world = partyWorld();
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  await watchNext(page, 1);
+  const card = await openThreadCard(page);
+  await card.getByRole('button', { name: 'Report', exact: true }).click();
+  await expect(card.getByText(/Who is it about\?/)).toBeVisible();
+  await shot(page, 'thread-390-card-report');
+  await card.getByRole('button', { name: 'Report Meera fixture' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toContainText('Meera fixture');
+  // The Reel waits for as long as the form is open.
+  await page.waitForTimeout(700);
+  expect(await page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused)).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  const again = await openSeries(page, 'Parts');
-  await expect(again.getByRole('tab', { name: 'Parts' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const again = await openThreadCard(page);
+  await again.getByRole('button', { name: 'Leave thread' }).click();
+  await expect(again.getByText(/What you wrote stays/)).toBeVisible();
+  expect(world.calls.filter((call) => call.path.endsWith('/leave'))).toHaveLength(0);
+  await again.getByRole('button', { name: 'Leave thread' }).click();
+  await expect(page).toHaveURL(/\/conversations$/);
+  expect(world.calls.filter((call) => call.path.endsWith('/leave'))).toHaveLength(1);
   await closeAll(asha.context);
 });
 
@@ -185,40 +255,41 @@ test('hide where I am removes the place for everyone, writes nothing while it is
   const asha = await person(browser, world, 'asha');
   const ravi = await person(browser, world, 'ravi');
 
-  await watchFirstPart(ravi.page);
+  await watchNext(ravi.page, 1);
   await expect.poll(() => world.placeOf('ravi')?.part).toBe(1);
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toContainText('Ravi fixture');
+  await expect(header(asha.page).getByTestId(`face-${id(11)}`)).toBeAttached();
 
   // Ravi hides: the row is gone, and Asha sees only Meera.
-  const sheet = await openSeries(ravi.page, 'Members');
-  await sheet.getByRole('switch', { name: 'Hide where I am' }).click();
+  const card = await openThreadCard(ravi.page);
+  await card.getByRole('switch', { name: 'Hide where I am' }).click();
   await expect.poll(() => world.isHidden('ravi')).toBe(true);
   expect(world.placeOf('ravi')).toBeUndefined();
-  await expect(sheet.getByText('Hidden. Nobody in this thread sees which part you are on.')).toBeVisible();
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toHaveText('Meera fixture is on Part 1');
-  await expect(asha.page.getByTestId('part-world-1').getByTestId(/^face-/)).toHaveCount(1);
-  await shot(ravi.page, 'thread-390-members-hidden');
+  await expect(faces(asha.page, 'middle')).toHaveCount(1);
+  await expect(header(asha.page).getByTestId(`face-${id(11)}`)).toHaveCount(0);
 
   // While hidden, opening another part sends nothing.
-  await ravi.page.keyboard.press('Escape');
   const before = world.placeCalls('ravi', 'places/set').length;
-  const open = await openSeries(ravi.page, 'Parts');
-  await open.getByRole('button', { name: /^Part 2, CI part 2/ }).click();
-  await ravi.page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(ravi.page.locator('video')).toHaveCount(1);
+  await partOpener(card, 2).click();
+  await expect(card).toHaveCount(0);
+  await expect(ravi.page.getByTestId('thread-player')).toContainText('CI part 2');
+  await playing(ravi.page);
   await ravi.page.waitForTimeout(1500);
   expect(world.placeCalls('ravi', 'places/set').length).toBe(before);
   expect(world.placeOf('ravi')).toBeUndefined();
 
   // Showing it again sends where he is now: the furthest part he opened while hidden.
-  const members = await openSeries(ravi.page, 'Members');
-  await members.getByRole('switch', { name: 'Hide where I am' }).click();
+  const again = await openThreadCard(ravi.page);
+  await again.getByRole('switch', { name: 'Hide where I am' }).click();
   await expect.poll(() => world.isHidden('ravi')).toBe(false);
   await expect.poll(() => world.placeOf('ravi')?.part).toBe(2);
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toHaveText('Ravi fixture is on Part 2 · Meera fixture on Part 1');
+  await expect(
+    header(asha.page)
+      .getByTestId('world-after')
+      .getByTestId(`face-${id(11)}`),
+  ).toBeAttached();
   await closeAll(asha.context, ravi.context);
 });
 
@@ -227,63 +298,45 @@ test('while recording is paused, opening and finishing a part tell the thread no
   world.pauseRecording('ravi', true);
   const asha = await person(browser, world, 'asha');
   const ravi = await person(browser, world, 'ravi');
-  await watchFirstPart(ravi.page);
+  await watchNext(ravi.page, 1);
   // The Reel plays past its last second: with recording on this would have told "on" and then "finished".
   await ravi.page.waitForTimeout(4500);
   expect(world.placeCalls('ravi', 'places/set')).toHaveLength(0);
   expect(world.placeOf('ravi')).toBeUndefined();
   await asha.page.reload();
-  await expect(asha.page.getByTestId('party-line')).toHaveCount(0);
+  await expect(header(asha.page)).toBeVisible();
+  await expect(header(asha.page).getByTestId(/^face-/)).toHaveCount(0);
   await closeAll(asha.context, ravi.context);
 });
 
-test('choosing a part, or opening the Series sheet, tells nobody where you are', async ({ browser }) => {
+test('opening the thread and its card tells nobody where you are', async ({ browser }) => {
   const world = partyWorld();
   const ravi = await person(browser, world, 'ravi');
-  const sheet = await openSeries(ravi.page, 'Parts');
-  await sheet.getByRole('button', { name: /^Part 2, CI part 2/ }).click();
-  await expect(ravi.page.getByRole('button', { name: /^Open Part 2 of 3, CI part 2/ })).toBeVisible();
-  await ravi.page.getByRole('button', { name: /^Open Part 2 of 3, CI part 2/ }).click();
+  await openThreadCard(ravi.page);
+  await ravi.page.keyboard.press('Escape');
   await ravi.page.waitForTimeout(800);
   expect(world.placeCalls('ravi', 'places/set')).toHaveLength(0);
   expect(world.placeOf('ravi')).toBeUndefined();
   await closeAll(ravi.context);
 });
 
-test('on a desktop the panel lists the members and where they are beside the parts with faces', async ({ browser }) => {
+test('on a desktop the same card lies beside the thread, and the name opens nothing more', async ({ browser }) => {
   const world = partyWorld();
   world.setPlace('meera', 2, 'on');
   world.setPlace('ravi', 1, 'finished');
   const asha = await person(browser, world, 'asha', desktop);
   const { page } = asha;
 
-  const panel = page.getByRole('region', { name: 'Thread' });
-  await expect(panel.getByText('MEMBERS · WHERE THEY ARE')).toBeVisible();
+  const panel = threadPanel(page);
+  await expect(panel.getByRole('heading', { name: 'CI series' })).toBeVisible();
   await expect(panel.getByText('Finished Part 1 · Sat 24 Oct')).toBeVisible();
   await expect(panel.getByText('On Part 2 · Sat 24 Oct')).toBeVisible();
   await expect(panel.getByRole('switch', { name: 'Hide where I am' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^Part 1, CI part 1.*Ravi fixture finished it\./ })).toBeVisible();
-  await expect(page.getByTestId('party-line')).toHaveText('Meera fixture is on Part 2 · Ravi fixture finished Part 1');
-  await expect(page.getByTestId('thread-series-button')).toHaveCount(0);
+  await expect(partRow(panel, 1)).toContainText('Next for you · Ravi fixture finished');
+  await expect(partRow(panel, 2)).toContainText('Meera fixture is on it');
+  await expect(page.getByRole('button', { name: 'Open the thread card' })).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toMatch(watching);
-  await shot(page, 'thread-1440-party');
-  expect(await seriousViolations(page)).toEqual([]);
-  await closeAll(asha.context);
-});
-
-test('the header’s parts are painted worlds with the faces on them, and the Series sheet paints them too', async ({
-  browser,
-}) => {
-  const world = partyWorld();
-  world.setPlace('meera', 1, 'on');
-  const asha = await person(browser, world, 'asha');
-  const { page } = asha;
-  await expect(page.getByTestId('part-worlds').getByTestId('painted-world')).toHaveCount(3);
-  await expect(page.getByTestId('part-world-1').getByTestId(`face-${id(12)}`)).toBeAttached();
-  await shot(page, 'thread-390-painted-worlds');
-  const sheet = await openSeries(page, 'Parts');
-  await expect(sheet.getByTestId('painted-world')).toHaveCount(3);
-  await shot(page, 'thread-390-series-painted');
+  await shot(page, 'thread-1440-panel');
   expect(await seriousViolations(page)).toEqual([]);
   await closeAll(asha.context);
 });
@@ -305,24 +358,20 @@ test('opening a thread draws "New since you were here" over what others wrote af
   await closeAll(caughtUp.context);
 });
 
-test('a phone thread with places has no serious accessibility violation, header and sheet', async ({ browser }) => {
+test('once you have finished the last part there is nothing left to open, and everyone’s faces are on it', async ({
+  browser,
+}) => {
   const world = partyWorld();
-  world.setPlace('meera', 3, 'finished');
-  world.setPlace('ravi', 2, 'on');
+  for (const who of ['asha', 'ravi', 'meera'] as const) world.setPlace(who, 3, 'finished');
   const asha = await person(browser, world, 'asha');
-  expect(await seriousViolations(asha.page)).toEqual([]);
-  // With the sheet open the page behind it is dimmed by the scrim and inert, so only the sheet is checked.
-  await openSeries(asha.page, 'Parts');
-  expect(await seriousViolations(asha.page, '[role="dialog"]')).toEqual([]);
-  await closeAll(asha.context);
-});
-
-test('when everyone who shares has finished the last part the line says "All finished"', async ({ browser }) => {
-  const world = partyWorld();
-  world.setPlace('meera', 3, 'finished');
-  world.setPlace('ravi', 3, 'finished');
-  const asha = await person(browser, world, 'asha');
-  await expect(asha.page.getByTestId('party-line')).toHaveText('All finished');
-  await shot(asha.page, 'thread-390-all-finished');
+  const { page } = asha;
+  await expect(faces(page, 'middle')).toHaveCount(2);
+  await expect(header(page).getByTestId('world-middle').getByTestId('world-done')).toBeAttached();
+  await expect(header(page).getByTestId('world-after')).toHaveCount(0);
+  await expect(nextPart(page)).toHaveCount(0);
+  const card = await openThreadCard(page);
+  await expect(partRow(card, 3)).toContainText('You, Ravi fixture and Meera fixture finished');
+  await expect(partRow(card, 1)).toContainText('Nobody is on it now');
+  await shot(page, 'thread-390-all-finished');
   await closeAll(asha.context);
 });

@@ -58,7 +58,7 @@ function SharedRow({ entry, now, go }: { readonly entry: SharedHere; readonly no
     >
       <View style={styles.shared}>
         <PartWorldDisc assetId={entry.assetId} size={40} />
-        <View style={styles.grows}>
+        <View style={cardStyles.grows}>
           <Text variant="ui" color={universe.ink} numberOfLines={2}>
             {entry.title}
           </Text>
@@ -93,7 +93,7 @@ export function SharedList({ shared, complete, go }: Pick<ChatActions, 'shared' 
               // Two threads can be about the same Scroll and have the same name.
               key={entry.kind === 'thread' ? entry.thread.threadId : entry.assetId}
               role="listitem"
-              style={styles.ruled}
+              style={cardStyles.ruled}
             >
               <SharedRow entry={entry} now={now} go={go} />
             </View>
@@ -116,7 +116,8 @@ export function SharedList({ shared, complete, go }: Pick<ChatActions, 'shared' 
   );
 }
 
-function WayOut({
+/** One way out of a chat: what it is, in the colour of things that can't be undone. */
+export function WayOut({
   icon,
   label,
   last = false,
@@ -134,10 +135,10 @@ function WayOut({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.way, last ? null : styles.ruled, focus.style]}
+      style={[styles.way, last ? null : cardStyles.ruled, focus.style]}
     >
       <Icon name={icon} size={22} color={DANGER} />
-      <View style={styles.grows}>
+      <View style={cardStyles.grows}>
         <Text variant="ui" color={DANGER}>
           {label}
         </Text>
@@ -150,7 +151,7 @@ function WayOut({
  * One question, in the place of what asked it. It takes the keyboard's focus, so the answers come next. The button that
  * asked is gone, so a screen reader is told the question: a live region does that on the web and on Android, not on iOS.
  */
-function Question({ words, children }: { readonly words: string; readonly children: ReactNode }) {
+export function Question({ words, children }: { readonly words: string; readonly children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
   }, [words]);
@@ -220,9 +221,13 @@ export function WaysOut({
   );
 }
 
-const styles = StyleSheet.create({
+/** What the rows of every card share. */
+export const cardStyles = StyleSheet.create({
   grows: { flex: 1 },
   ruled: { borderBottomWidth: borderWidth.hairline, borderBottomColor: RULE },
+});
+
+const styles = StyleSheet.create({
   shared: { flexDirection: 'row', alignItems: 'center', gap: spacing['3.5'] },
   empty: { paddingVertical: spacing[3] },
   recent: { paddingTop: spacing[2] },

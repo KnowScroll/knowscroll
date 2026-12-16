@@ -41,4 +41,16 @@ export function PartWorldDisc({ assetId, size }: { readonly assetId: string; rea
   );
 }
 
+/** The painted ball fills this much of its picture, so the picture is drawn larger for a ball of a given size. */
+const BALL = 0.78;
+
+/** A part's world whose ball is `size` px across. What is around the ball stands a little outside its place. */
+export function PaintedWorld({ assetId, size }: { readonly assetId: string; readonly size: number }) {
+  return (
+    <View style={[styles.box, { width: size, height: size }]}>
+      <PartWorldDisc assetId={assetId} size={size / BALL} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({ box: { alignItems: 'center', justifyContent: 'center' } });
