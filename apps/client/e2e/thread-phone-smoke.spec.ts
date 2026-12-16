@@ -91,10 +91,10 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
   expect(opened()).toBe(0);
   await nextPart(page).focus();
   await page.keyboard.press('Enter');
-  await playing(page);
-  // While it plays there is nothing for the round button to open, so the focus is on what it opened.
-  await expect(nextPart(page)).toHaveCount(0);
+  // There is nothing left for the round button to open, so it is gone and the focus is on what it opened.
   await expect(player).toBeFocused();
+  await expect(nextPart(page)).toHaveCount(0);
+  await playing(page);
   const paused = () => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
   await player.getByRole('button', { name: 'Fold the player' }).click();
   await expect.poll(paused).toBe(true);
