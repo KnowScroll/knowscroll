@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
-import { Button, FootBand, PopIn, Rise, TypingDots, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
+import { Button, FootBand, PopIn, Rise, TypingDots, useHeight, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
 import { useChatSides } from './use-chat-sides';
 import type { FollowEnd } from './use-follow-end';
@@ -36,13 +36,14 @@ export function ChatScroll({
   const { ref, onScroll, onContentSizeChange, atEnd } = end;
   const rise = useRef<RiseHandle>(null);
   const before = useRef({ height: 0, newest });
-  const onLayout = (event: LayoutChangeEvent) => {
-    const { height } = event.nativeEvent.layout;
+  const messages = useHeight((height) => {
     const last = before.current;
     before.current = { height, newest };
-    if (last.height > 0 && height !== last.height && newest !== last.newest && atEnd())
-      rise.current?.makeRoom(height - last.height);
-  };
+    if (last.height === 0 || height === last.height || newest === last.newest || !atEnd()) return;
+    // At the end first, and then drawn where they were: both before the next picture.
+    onContentSizeChange();
+    rise.current?.makeRoom(height - last.height);
+  });
   return (
     <View style={styles.frame}>
       <ScrollView
@@ -67,7 +68,7 @@ export function ChatScroll({
           />
         ) : null}
         <Rise ref={rise}>
-          <View onLayout={onLayout}>{children}</View>
+          <View {...messages}>{children}</View>
         </Rise>
       </ScrollView>
       <FootBand />

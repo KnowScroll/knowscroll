@@ -92,10 +92,11 @@ never writes a time of its own.
 | `PopIn` | Arrives a little past its size, then settles: a message, a reaction, a chip, a badge | Fades in, 150 ms |
 | `SlideIn` (`from`, `distance`) | Comes in from a side and goes back to it: a sheet, a menu, a banner | Fades in, 150 ms |
 | `FadeIn` | Fades in where it is: a veil, a label, Sent and Seen | Fades in, 150 ms |
-| `Rise` (`makeRoom(distance)`) | What stands in it starts lower by that much and glides up: a chat making room for a new message | Stays where it is |
+| `Rise` (`makeRoom(distance)`) | What stands in it starts lower by that much and glides up: a chat making room for a new message. A distance below 0 starts higher and glides down | Stays where it is |
 | `PressScale` (`row`), `usePress` | A `Pressable` that shrinks under the finger; the hook is for a button whose picture is beside it | Dims, keeps its size |
 | `Travel` (`from`, `to`, `onArrive`) | Carries a face, a world or a reaction to another place on an arc. Hidden from screen readers and not touchable | Fades in at the end |
 | `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
+| `useHeight(onHeight)` | Spread on a view, it tells that view's height in time to move things in the same picture. On the web `onLayout` is one picture late | The same |
 | `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |
 
 `PopIn`, `SlideIn` and `FadeIn` take `show`: turning it off makes the piece leave (Exit), then takes its children away and
@@ -325,6 +326,13 @@ its whole accessible name, which has everything that is drawn and what there was
 the row's own with `-dot`, `-count`, `-mentions` or `-muted`. `TalkGroup` puts rows under a heading and moves one that
 rises over the others; it draws nothing for no rows. `level` is the heading's: 2 on Talk's own page, 3 in its column beside
 a chat. `TalkListLoading` is the same list with rows that have no words yet.
+
+### TypingDots
+
+Related: #1033, D-507.
+
+A friend is writing: three dots in a bubble of theirs, as high as one line of words. `label` is all a screen reader gets
+("Ravi Menon is typing"). It only draws; the chat decides when, and wraps it in `PopIn`. With less motion the dots hold still.
 
 ### Keyboard on the web
 

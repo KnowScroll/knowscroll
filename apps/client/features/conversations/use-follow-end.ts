@@ -10,6 +10,17 @@ import {
 /** How close to the end still counts as "reading the latest" (px). */
 const NEAR_END = 80;
 
+/**
+ * The list as the browser has it, and how high its content is. Not `scrollHeight`: while messages glide to their places
+ * they are drawn further down than they are, and that counts as more to scroll.
+ */
+function onPage(scroll: ScrollViewInstance) {
+  return {
+    list: scroll.getScrollableNode() as unknown as HTMLElement,
+    height: (scroll.getInnerViewRef() as unknown as HTMLElement).offsetHeight,
+  };
+}
+
 /** How a chat's list keeps its newest message in view. Its screen owns it, because sending moves the list too. */
 export interface FollowEnd {
   readonly ref: RefObject<ScrollViewInstance | null>;
@@ -39,7 +50,11 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   const ref = useRef<ScrollViewInstance>(null);
   const nearEnd = useRef(!startAtTop);
   const toEnd = useCallback(() => {
-    if (nearEnd.current) ref.current?.scrollToEnd({ animated: false });
+    if (!nearEnd.current || ref.current === null) return;
+    if (Platform.OS === 'web') {
+      const { list, height } = onPage(ref.current);
+      list.scrollTop = Math.max(0, height - list.clientHeight);
+    } else ref.current.scrollToEnd({ animated: false });
   }, []);
   useEffect(toEnd, [changeKey, toEnd]);
   return useMemo(
@@ -49,7 +64,8 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
       onLayout: toEnd,
       onScroll: (event) => {
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-        nearEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - NEAR_END;
+        const height = Platform.OS === 'web' && ref.current !== null ? onPage(ref.current).height : contentSize.height;
+        nearEnd.current = contentOffset.y + layoutMeasurement.height >= height - NEAR_END;
       },
       follow: () => {
         nearEnd.current = true;
@@ -60,7 +76,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
         if (scroll === null) return;
         if (Platform.OS === 'web') {
           // Read at once, before the first paint, so the chat is never seen at its end first.
-          const list = scroll.getScrollableNode() as unknown as HTMLElement;
+          const { list } = onPage(scroll);
           const at = (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top;
           const top = at - under;
           if (list.scrollTop + top >= list.scrollHeight - list.clientHeight) return;
