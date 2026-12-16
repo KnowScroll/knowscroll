@@ -2,7 +2,7 @@ import type { SpaceAnchor } from '../space/space-surface';
 import type { UniverseMapSession } from '../universe-session';
 import { placeGroups } from './groups/group-layout';
 import { indexGroups, type GroupsRead } from './groups/group-view';
-import type { HeartOnScreen } from './voyage-control';
+import type { GalaxyFallRun, HeartOnScreen } from './voyage-control';
 import { descentOf } from './voyage-controller';
 import type { VoyageTarget } from './ladder';
 import { createOuterStop } from './outer/outer-stop';
@@ -89,7 +89,7 @@ describe('where down goes from a galaxy', () => {
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-function stageAt(target: VoyageTarget, heart = false) {
+function stageAt(target: VoyageTarget, heart = false, reducedMotion = false) {
   const calls: string[] = [];
   const session = {
     focus: (id: string) => (calls.push(`focus ${id}`), true),
@@ -109,7 +109,7 @@ function stageAt(target: VoyageTarget, heart = false) {
     turn: { x: 0, y: 0 },
     planet: null,
     siblings: [],
-    reducedMotion: false,
+    reducedMotion,
     universeFocus: {} as VoyageInputs['universeFocus'],
     systemFocus: () => undefined,
     outer,
@@ -195,6 +195,88 @@ describe('the moment a star becomes a galaxy, as the controller holds it', () =>
   });
 });
 
+describe('the fall into a black hole, as the controller holds it', () => {
+  const runOf = (state: { live: boolean; taken: string[] }): GalaxyFallRun => ({
+    systemId: 'g',
+    at: () => null,
+    drawn: () => undefined,
+    snapshot: () => undefined,
+    key: (name) => (state.taken.push(name), name.startsWith('Arrow')),
+    live: () => state.live,
+  });
+
+  it('hands the driver the fall, and takes it away again', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    expect(mockControl!.galaxyFall).toBeNull();
+    const run = runOf({ live: true, taken: [] });
+    heart.controller.setGalaxyFall(run);
+    expect(mockControl!.galaxyFall).toBe(run);
+    heart.controller.setGalaxyFall(null);
+    expect(mockControl!.galaxyFall).toBeNull();
+  });
+
+  it('gives the keys to the fall while it runs (the arrows look round inside) and to nobody else, and takes them back after', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    const state = { live: true, taken: [] as string[] };
+    heart.controller.setGalaxyFall(runOf(state));
+    expect(heart.controller.key('ArrowLeft')).toBe(true);
+    // `-` would leave the heart, `+` go in: neither is the stage’s while the fall runs.
+    expect(heart.controller.key('-')).toBe(false);
+    expect(heart.controller.key('+')).toBe(false);
+    expect(state.taken).toEqual(['ArrowLeft', '-', '+']);
+    expect(heart.outer.getState().heart).toBe(true);
+    expect(heart.calls).toEqual([]);
+    // Over: the stage is live again.
+    state.live = false;
+    expect(heart.controller.key('-')).toBe(true);
+    expect(heart.outer.getState().heart).toBe(false);
+  });
+});
+
+describe('the wheel and a trackpad’s pinch, while a fall runs or the moment plays', () => {
+  const fall = (live: () => boolean): GalaxyFallRun => ({
+    systemId: 'g',
+    at: () => null,
+    drawn: () => undefined,
+    snapshot: () => undefined,
+    key: () => false,
+    live,
+  });
+
+  it('are the stage’s no more during a fall: a notch does not leave the heart and drop the fall, and one that comes after it does', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true);
+    const state = { live: true };
+    heart.controller.setGalaxyFall(fall(() => state.live));
+    heart.controller.wheel(100);
+    // A trackpad's pinch is the wheel with Ctrl held.
+    heart.controller.wheel(-100, 0, true);
+    heart.controller.wheel(100, 0, true);
+    expect(heart.outer.getState().heart).toBe(true);
+    expect(heart.calls).toEqual([]);
+    state.live = false;
+    heart.controller.wheel(100);
+    expect(heart.outer.getState().heart).toBe(false);
+  });
+
+  it('are the stage’s no more while the moment plays, and are again once it has reached the galaxy', () => {
+    const galaxy = stageAt(at('galaxy'));
+    const state = { live: true };
+    galaxy.controller.setGalaxyMoment({ systemId: 'g', at: () => undefined, cut: () => false, live: () => state.live });
+    galaxy.controller.wheel(-100);
+    expect(galaxy.calls).toEqual([]);
+    state.live = false;
+    galaxy.controller.wheel(-100);
+    expect(galaxy.calls).toEqual(['focus t1']);
+  });
+
+  it('are not the stage’s under reduced motion either, during a fall', () => {
+    const heart = stageAt(at('galaxy', { heart: true }), true, true);
+    heart.controller.setGalaxyFall(fall(() => true));
+    heart.controller.wheel(100);
+    expect(heart.outer.getState().heart).toBe(true);
+  });
+});
+
 describe('the black hole as the stage is told of it', () => {
   const heart: HeartOnScreen = {
     systemId: 'g',
@@ -204,6 +286,7 @@ describe('the black hole as the stage is told of it', () => {
     radiusPx: 7,
     visible: true,
     nameShare: 0.9,
+    disc: { axisX: 0, axisY: -1, axisLength: 0.8 },
   };
 
   it('tells the screen where it stands, once for a move that shows, never for one that does not, and says when it goes', () => {

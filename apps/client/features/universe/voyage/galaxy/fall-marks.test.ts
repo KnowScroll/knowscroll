@@ -6,6 +6,7 @@ import {
   fallSmear,
   fallStreaks,
   fallVignette,
+  fallAnnouncement,
   fallWords,
   plungeFadeIn,
   pullShips,
@@ -61,6 +62,14 @@ describe('what the fall writes', () => {
       back: 'Machine learning',
     });
     expect(fallWords(moment('out', 1, 0), galaxy)).toBeNull();
+  });
+
+  it('names the hole in the title inside where the galaxy has no question (a person’s own, until the catalogue’s can be read)', () => {
+    expect(fallWords(moment('inside', 1, 5), { name: 'Machine learning', question: null })).toEqual({
+      title: 'The heart of Machine learning',
+      line: 'Inside the black hole of Machine learning · drag to look round',
+      back: 'Machine learning',
+    });
   });
 });
 
@@ -218,5 +227,18 @@ describe('the ship', () => {
       '#3b1007',
       '#54170a',
     ]);
+  });
+});
+
+describe('what a screen reader is told', () => {
+  it('says nothing in the first moments (the region stands empty), then the words of each step with captions, and nothing in the steps with none', () => {
+    expect(fallAnnouncement(moment('edge', 0.05, 0.1), 'X')).toBe('');
+    expect(fallAnnouncement(moment('edge', 0.5, 1), 'X')).toBe(
+      'The event horizon. Nothing that crosses it comes back.',
+    );
+    expect(fallAnnouncement(moment('pull', 0.5, 0.9), 'X')).toBe('Gravity wins.');
+    expect(fallAnnouncement(moment('in', 0.5, 2), 'X')).toBe('Time slows for you. Out there, X turns faster.');
+    for (const step of ['dive', 'plunge', 'inside', 'jet', 'out'] as const)
+      expect(fallAnnouncement(moment(step, 0.5, 1), 'X')).toBe('');
   });
 });

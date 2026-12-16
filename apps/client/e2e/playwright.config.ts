@@ -44,6 +44,7 @@ export default defineConfig({
         'universe-rail-smoke.spec.ts',
         'universe-web-smoke.spec.ts',
         'universe-groups-smoke.spec.ts',
+        'universe-fall-smoke.spec.ts',
         'universe-play-smoke.spec.ts',
         'universe-moving-smoke.spec.ts',
         'universe-maps-smoke.spec.ts',
