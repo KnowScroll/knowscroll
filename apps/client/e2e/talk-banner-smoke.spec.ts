@@ -121,6 +121,7 @@ test('in a chat, only the others have a banner; it goes by itself, by its button
 });
 
 test('over a Scroll that is being read, several chats are one banner, and it opens Talk', async ({ page }) => {
+  await wears(page, { appearance: 'dark' });
   const live = livePair();
   await live.join(page, 'asha');
   await encounterFixture(page, 'scroll', {
@@ -141,6 +142,8 @@ test('over a Scroll that is being read, several chats are one banner, and it ope
   // They wrote in the same moment, so either can be named first.
   await expect(banner(page)).toContainText(/(Meera fixture and Kenji|Kenji fixture and Meera) fixture/);
   await holds(page);
+  // The banner is as dark in Light, so its round mark is cream in both: the page's own paper turns dark in Dark.
+  await expect(page.getByTestId('banner-mark')).toHaveCSS('background-color', 'rgb(255, 251, 240)');
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('button', { name: /^2 new messages: .*Open Talk$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Talk' })).toBeVisible();

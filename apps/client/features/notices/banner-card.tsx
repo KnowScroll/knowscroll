@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View, type HostInstance, type ViewStyle } from 'react-native';
 import { manyBannerWords, messageBannerWords, noticeBannerWords, type Banner } from '@knowscroll/client-core';
-import { content, radius, space, spacing } from '@knowscroll/design-tokens';
+import { radius, space, spacing } from '@knowscroll/design-tokens';
 import { Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { useBannerClock } from './use-banner-clock';
@@ -20,8 +20,8 @@ function BannerFace({ banner }: { readonly banner: Banner }) {
   if (person?.kind === 'person') return <PersonAvatar person={person} size={FACE} />;
   // A resident, a room that KnowScroll made, or several chats: no face of one person.
   return (
-    <View style={styles.mark} aria-hidden>
-      <Icon name={person?.kind === 'resident' ? 'spark' : 'talk'} size={20} color={content.ink} />
+    <View style={styles.mark} testID="banner-mark" aria-hidden>
+      <Icon name={person?.kind === 'resident' ? 'spark' : 'talk'} size={20} color={space.onControl} />
     </View>
   );
 }
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     width: FACE,
     height: FACE,
     borderRadius: FACE / 2,
-    backgroundColor: content.paper,
+    backgroundColor: space.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
