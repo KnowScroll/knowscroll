@@ -95,8 +95,9 @@ describe.each([
     );
     const people = within(screen.getByTestId('thread-people'));
     expect(people.getAllByTestId('person-place').map((line) => line.props['children'] as unknown)).toEqual([
-      'On Part 2 · Sat 12 Dec',
-      'Finished Part 1 · Sat 12 Dec',
+      // A day of another year has its year too.
+      expect.stringMatching(/^On Part 2 · Sat 12 Dec( 2026)?$/u),
+      expect.stringMatching(/^Finished Part 1 · Sat 12 Dec( 2026)?$/u),
       '@meera',
       '@kenji',
     ]);
