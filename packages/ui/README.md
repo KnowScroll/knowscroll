@@ -95,6 +95,7 @@ never writes a time of its own.
 | `Rise` (`makeRoom(distance)`) | What stands in it starts lower by that much and glides up: a chat making room for a new message | Stays where it is |
 | `PressScale` (`row`), `usePress` | A `Pressable` that shrinks under the finger; the hook is for a button whose picture is beside it | Dims, keeps its size |
 | `Travel` (`from`, `to`, `onArrive`) | Carries a face, a world or a reaction to another place on an arc. Hidden from screen readers and not touchable | Fades in at the end |
+| `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
 | `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |
 
 `PopIn`, `SlideIn` and `FadeIn` take `show`: turning it off makes the piece leave (Exit), then takes its children away and
@@ -307,12 +308,23 @@ width and permits wrapping while preserving 44 px targets.
 
 Related: #242.
 
-`RowLink` is one list row that is a link to a destination (Talk's conversations). It is at least 48 px tall, shows
+`RowLink` is one list row that is a link to a destination (a person's shared things, a menu of settings). It is at least 48 px tall, shows
 the focus ring on paper and, with `href`, is a real `<a>` on the web (Enter, middle-click, new tab). `label` is its
 whole accessible name. `current` marks the row whose destination is open beside the list (`aria-current="page"` and a
 tint). `tint` sets that colour (the highlight on paper; a cream wash on the dark sky), and `focusTone` picks the ring
 for the ground the row sits on: `onLight` (cobalt) on paper, `onDark` (yellow) on the sky (D-006 n, 3:1 under 1.4.11). It
 draws no content of its own; the caller supplies the row.
+
+### TalkRow, TalkGroup and TalkListLoading
+
+Related: #1030, D-506.
+
+`TalkRow` is one chat in Talk's list: a friend, a thread or a room. The caller gives what stands at its left (46 px) and
+its whole accessible name, which has everything that is drawn and what there was no room for. The marks (`unread`,
+`count`, `mentions`, `muted`) pop in when they come later, and new last words fade over the old ones. Their testIDs are
+the row's own with `-dot`, `-count`, `-mentions` or `-muted`. `TalkGroup` puts rows under a heading and moves one that
+rises over the others; it draws nothing for no rows. `level` is the heading's: 2 on Talk's own page, 3 in its column beside
+a chat. `TalkListLoading` is the same list with rows that have no words yet.
 
 ### Keyboard on the web
 

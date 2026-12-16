@@ -12,8 +12,8 @@ describe('which side columns a desktop window has room for', () => {
   it('gives a conversation the "In this chat" panel only while its chat keeps room', () => {
     expect(conversationHasRail(1024)).toBe(false);
     expect(conversationHasRail(1100)).toBe(false);
-    expect(conversationHasRail(1280)).toBe(false);
-    expect(conversationHasRail(1320)).toBe(true);
+    expect(conversationHasRail(1235)).toBe(false);
+    expect(conversationHasRail(1236)).toBe(true);
     expect(conversationHasRail(1440)).toBe(true);
     expect(CHAT_MIN_WIDTH).toBe(400);
   });

@@ -21,6 +21,8 @@ export { HoldRing } from './hold-ring';
 export { CardButton, type CardButtonProps } from './card-button';
 export { CardRow, cardRule, type CardRowProps } from './card-row';
 export { CardField, type CardFieldProps } from './card-field';
+export { TalkGroup, TalkGroupCard, TalkGroupLabel, TalkRow, type TalkRowProps } from './talk-row';
+export { TalkListLoading, type TalkListLoadingProps } from './talk-list-loading';
 export { TalkButton, type TalkButtonProps } from './talk-button';
 export { MessageHover, type MessageHoverProps } from './message-hover';
 export { MenuList, MenuRow, type MenuRowProps } from './talk-menu';

@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import type { OutgoingMessage, QuotableMessage } from '@knowscroll/client-core';
-import { layout, spacing } from '@knowscroll/design-tokens';
+import { spacing } from '@knowscroll/design-tokens';
 import { Button, FootBand, PopIn, Rise, useTalkTheme, type RiseHandle } from '@knowscroll/ui';
 import { ConnectionPill, OutgoingBubble } from './message-views';
+import { useChatSides } from './use-chat-sides';
 import type { FollowEnd } from './use-follow-end';
 
 /**
@@ -30,6 +31,7 @@ export function ChatScroll({
   readonly children: ReactNode;
 }) {
   const theme = useTalkTheme();
+  const sides = useChatSides().messages;
   const { ref, onScroll, onContentSizeChange, atEnd } = end;
   const rise = useRef<RiseHandle>(null);
   const before = useRef({ height: 0, newest });
@@ -45,7 +47,7 @@ export function ChatScroll({
       <ScrollView
         ref={ref}
         style={styles.frame}
-        contentContainerStyle={[styles.content, { paddingTop: Math.max(under, spacing[4]) }]}
+        contentContainerStyle={[styles.content, sides, { paddingTop: Math.max(under, spacing[4]) }]}
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
         onLayout={end.onLayout}
@@ -155,13 +157,11 @@ const styles = StyleSheet.create({
   frame: { flex: 1 },
   /** Messages keep the reading measure, centred, on wide screens (the multi-pane layout is D01 to D05). */
   content: {
-    paddingHorizontal: layout.gutter,
     // Clear of the fade at the foot.
     paddingBottom: spacing[5],
     flexGrow: 1,
     justifyContent: 'flex-end',
     width: '100%',
-    maxWidth: layout.measureDesktop,
     alignSelf: 'center',
   },
   fromTheirTail: { transformOrigin: 'left bottom' },

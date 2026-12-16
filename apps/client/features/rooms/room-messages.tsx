@@ -39,6 +39,7 @@ import { ROOM_NOT_COVERED_LINE } from '@knowscroll/contracts';
 import { borderWidth, content, layout, radius, spacing, status } from '@knowscroll/design-tokens';
 import { Button, FootBand, IconButton, QuoteStrip, ReactionPill, Tag, Text, useDisplay } from '@knowscroll/ui';
 import { ReactorSheet } from '../conversations/reactor-sheet';
+import { useChatSides } from '../conversations/use-chat-sides';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { SnippetCard } from '../threads/snippet-card';
 import { residentColourOf } from './identity/room-emblem';
@@ -492,6 +493,7 @@ export function RoomMessages({
     const part = series ? episodes.find((episode) => episode.assetId === assetId)?.part : undefined;
     return part === undefined ? undefined : `Part ${String(part)}`;
   };
+  const sides = useChatSides().messages;
   const mineOf = (message: RoomMessage) =>
     message.status === 'available' && message.author.kind === 'person' && message.author.personId === ownPersonId;
   // The messages the reader asked to see in full, a Quieter reader's folded ones (on this screen only; nothing is remembered).
@@ -510,7 +512,7 @@ export function RoomMessages({
       <ScrollView
         ref={scrollRef}
         style={[styles.list, { backgroundColor: ground }]}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, sides]}
         onScroll={onScroll}
         scrollEventThrottle={100}
         testID="room-messages"
@@ -787,12 +789,11 @@ const styles = StyleSheet.create({
   frame: { flex: 1 },
   list: { flex: 1 },
   listContent: {
-    padding: layout.gutter,
+    paddingVertical: layout.gutter,
     gap: spacing[3],
     flexGrow: 1,
     justifyContent: 'flex-end',
     width: '100%',
-    maxWidth: layout.measureDesktop,
     alignSelf: 'center',
   },
   messages: { gap: spacing[3] },

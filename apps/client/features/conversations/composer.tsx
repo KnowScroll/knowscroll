@@ -16,6 +16,7 @@ import {
 } from '@knowscroll/ui';
 import { insertMention, mentionedOption, mentionQuery, optionMatches, type MentionOption } from './mention-input';
 import { MentionPicker } from './mention-picker';
+import { useChatSides } from './use-chat-sides';
 
 const MAX_LENGTH = 2000;
 /** The box while it holds one line, and the round buttons beside it. */
@@ -74,6 +75,7 @@ export function Composer({
   readonly bar?: boolean;
 }) {
   const theme = useTalkTheme();
+  const sides = useChatSides().box;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     if (focusSignal !== undefined && focusSignal > 0) input.current?.focus();
@@ -114,6 +116,7 @@ export function Composer({
     <View
       style={[
         styles.box,
+        { paddingHorizontal: sides },
         bar ? [styles.bar, { backgroundColor: theme.bar.fill, borderTopColor: theme.bar.edge }] : null,
       ]}
       testID="composer"
@@ -265,7 +268,7 @@ export function Composer({
 
 const styles = StyleSheet.create({
   bar: { paddingTop: spacing[3], paddingBottom: spacing[3], borderTopWidth: borderWidth.hairline },
-  box: { paddingHorizontal: spacing[3], paddingTop: spacing[1], paddingBottom: spacing['3.5'] },
+  box: { paddingTop: spacing[1], paddingBottom: spacing['3.5'] },
   /** On wide screens the box keeps the reading measure, centred under the messages. */
   column: { gap: spacing[2], width: '100%', maxWidth: layout.measureDesktop, alignSelf: 'center' },
   /** Out of the column, which would leave a gap for it. */

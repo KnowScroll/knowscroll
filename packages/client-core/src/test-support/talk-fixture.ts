@@ -356,6 +356,9 @@ export function talkServer() {
             : [],
           continuation: { kind: 'end' },
         };
+      // This person is in no room.
+      case '/v1/rooms/list':
+        return { version: 'rooms.v1', readId: body['readId'], scope: scopeEnvelope, status: 'ready', items: [] };
       case '/v1/social/threads/inbox':
         return {
           version: 'content-thread.v1',

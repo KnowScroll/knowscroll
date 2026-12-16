@@ -28,8 +28,22 @@ export interface TalkTheme {
   readonly danger: string;
   /** The hairline between rows on the ground. */
   readonly line: string;
+  /** A world nobody has painted: a part of a series that a list knows only by its number. */
+  readonly world: string;
   /** Behind the row that is open or pressed. */
   readonly selected: string;
+  /**
+   * One group of Talk's list: nothing at all on the sky, one white card in Daylight. `inset` is the room inside the card,
+   * `out` how far it goes past the column on both sides. `selected` is behind the open row, `lifted` behind a row that passes the others.
+   */
+  readonly group: {
+    readonly fill: string;
+    readonly shadow: string;
+    readonly inset: number;
+    readonly out: number;
+    readonly selected: string;
+    readonly lifted: string;
+  };
   /** Another person's bubble, and the text on it. */
   readonly bubbleOther: {
     readonly fill: string;
@@ -106,7 +120,16 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     newSince: universe.orange,
     danger: '#FF9A84',
     line: 'rgba(255,253,242,0.12)',
+    world: '#3A3B42',
     selected: 'rgba(255,253,242,0.08)',
+    group: {
+      fill: 'transparent',
+      shadow: 'none',
+      inset: 0,
+      out: 0,
+      selected: 'rgba(255,253,242,0.08)',
+      lifted: '#1B1C22',
+    },
     bubbleOther: { fill: universe.paper, text: universe.ink, shadow: universe.shadow.bubbleOther, edge: 'transparent' },
     groupBubble: () => universe.paper,
     nameOf: (personId) => personColourOf(personId).nameOnDark,
@@ -146,7 +169,16 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
     newSince: '#98351B',
     danger: '#9E3208',
     line: 'rgba(21,48,42,0.12)',
+    world: '#C9D5E4',
     selected: 'rgba(255,255,255,0.85)',
+    group: {
+      fill: 'rgba(255,255,255,0.82)',
+      shadow: '0px 6px 22px 0px rgba(44,70,232,0.09)',
+      inset: 14,
+      out: 4,
+      selected: 'rgba(44,70,232,0.08)',
+      lifted: '#FFFFFF',
+    },
     bubbleOther: {
       fill: '#FFFFFF',
       text: universe.ink,

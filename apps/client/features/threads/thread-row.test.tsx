@@ -30,15 +30,29 @@ const show = (item: ThreadSummary) =>
   );
 
 describe('a thread row in Talk', () => {
-  it('carries the part chip when the thread was started on a part of a series, and says it in its name', async () => {
-    await show(summary({ series: { part: 2, total: 3 } }));
-    expect(screen.getByTestId(`talk-thread-part-${id(1)}`)).toBeOnTheScreen();
-    expect(screen.getByText('Part 2 of 3')).toBeOnTheScreen();
-    expect(screen.getByTestId(`talk-thread-${id(1)}`).props.accessibilityLabel).toContain('part 2 of 3');
+  const worlds = (name: string) => screen.queryAllByTestId(name, { includeHiddenElements: true });
+
+  it('shows the worlds of a series: the one it began on, and a plain one for each of the next two', async () => {
+    await show(summary({ series: { part: 2, total: 7 } }));
+    expect(worlds('painted-world')).toHaveLength(1);
+    expect(worlds('plain-world')).toHaveLength(2);
+    // There is no room for the part in the row; its name says it.
+    expect(screen.getByRole('link', { name: /^Thread Tides, part 2 of 7, / })).toBeOnTheScreen();
   });
 
-  it('has no chip for a thread on a single Scroll or Reel', async () => {
+  it('shows one world for a single Scroll or Reel, and a plain one when that is gone', async () => {
     await show(summary());
-    expect(screen.queryByTestId(`talk-thread-part-${id(1)}`)).toBeNull();
+    expect(worlds('painted-world')).toHaveLength(1);
+    expect(worlds('plain-world')).toHaveLength(0);
+    await screen.unmount();
+    await show(summary({ root: { status: 'unavailable', target: { assetId: id(30), assetRevision: 1 } } }));
+    expect(worlds('painted-world')).toHaveLength(0);
+    expect(worlds('plain-world')).toHaveLength(1);
+  });
+
+  it('has the bell that is off when the person muted it, and says so', async () => {
+    await show(summary({ own: { readThroughSequence: 0, muted: true } }));
+    expect(screen.getByTestId(`talk-thread-${id(1)}-muted`, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /, muted, / })).toBeOnTheScreen();
   });
 });

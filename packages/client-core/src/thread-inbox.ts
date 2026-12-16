@@ -128,16 +128,19 @@ export function threadRowView(item: ThreadSummary): ThreadRowView {
   };
 }
 
-/** What the invitation card in Talk shows: the people and content named in words, nothing of the conversation. */
+/** What the invitation card in Talk shows: who asks, and what it is about. Nothing of the conversation. */
 export interface InvitationCardView {
-  readonly heading: string;
-  readonly detail: string;
+  readonly inviter: string;
+  readonly title: string;
+  /** "Scroll", "Reel" or "A series · 3 parts"; none when what it was about is gone. */
+  readonly detail: string | undefined;
+  readonly words: string;
   readonly kind: 'reel' | 'scroll' | undefined;
 }
 
 /**
- * C03's "new thread" card. An invitation names only who asked and what the thread is about; who else
- * is in it stays unseen until the person joins.
+ * The card of a thread somebody invited this person to (D-506). An invitation names only who asked and what the thread
+ * is about; who else is in it stays unseen until the person joins.
  */
 export function invitationCardView(item: ThreadSummary): InvitationCardView {
   const inviter = item.people[0]?.displayName ?? 'A friend';
@@ -147,11 +150,17 @@ export function invitationCardView(item: ThreadSummary): InvitationCardView {
       : item.root.status === 'corrected'
         ? item.root.current.metadata
         : undefined;
-  const title = item.name ?? metadata?.title;
+  const title = item.name ?? metadata?.title ?? 'A thread';
+  if (metadata === undefined)
+    return { inviter, title, detail: undefined, words: `${inviter} invited you to this thread.`, kind: undefined };
+  const kind = kindWord(metadata.kind);
+  const parts = item.series?.total;
   return {
-    heading: title === undefined ? `${inviter} started a thread` : `${inviter} started a thread · ${title}`,
-    detail: metadata === undefined ? 'with you' : `with you · ${kindWord(metadata.kind)}`,
-    kind: metadata?.kind,
+    inviter,
+    title,
+    detail: parts === undefined ? kind : `A series · ${String(parts)} parts`,
+    words: `${inviter} invited you to ${metadata.kind === 'reel' ? 'watch' : 'read'} this ${parts === undefined ? kind : 'series'} together.`,
+    kind: metadata.kind,
   };
 }
 
@@ -159,7 +168,7 @@ export function invitationCardView(item: ThreadSummary): InvitationCardView {
 export type InvitationAnswer = 'done' | 'unavailable' | 'offline' | 'failed' | 'ended';
 
 /**
- * Joins or declines an invitation from Talk (C03: Join thread, Ignore). Ignoring is the same
+ * Joins or declines an invitation from Talk (Join the thread, Not now). Not now is the same
  * `thread.respond` decline the thread's own screen sends: it ends the invitation for this person
  * only, and nobody else's list or notice changes. The caller keeps `commandId` for the intent, so a
  * retry after an unknown outcome is the same command.

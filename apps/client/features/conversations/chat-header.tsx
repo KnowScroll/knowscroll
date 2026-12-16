@@ -15,6 +15,7 @@ import {
   useTalkTheme,
   type Spot,
 } from '@knowscroll/ui';
+import { useFaceFlight } from './chat-opening';
 
 /** How much of the top of a chat is under the header: its messages start below this. */
 export const CHAT_HEADER_ROOM = 110;
@@ -82,6 +83,7 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
   const focus = useFocusRing(theme.focusTone);
   const press = usePress();
   const place = useRef<HostInstance>(null);
+  const flight = useFaceFlight();
   const open = () => place.current?.measureInWindow((x, y, width) => onOpen?.({ x, y, size: width }));
   return (
     <View style={styles.header} pointerEvents="box-none">
@@ -90,7 +92,13 @@ export function ChatHeader({ back, face, name, onOpen, right }: ChatHeaderProps)
       <View style={styles.middle} pointerEvents="box-none">
         <Animated.View style={[styles.person, press.pose]}>
           {face === undefined ? null : (
-            <View ref={place} collapsable={false}>
+            <View
+              ref={place}
+              collapsable={false}
+              onLayout={() => (place.current === null ? undefined : flight?.land(place.current, face(size)))}
+              style={flight?.onItsWay === true ? styles.onItsWay : null}
+              testID="chat-face"
+            >
               {face(size)}
             </View>
           )}
@@ -133,6 +141,8 @@ const styles = StyleSheet.create({
   band: { position: 'absolute', left: 0, right: 0 },
   middle: { alignItems: 'center', paddingTop: spacing[3], paddingHorizontal: SIDE },
   person: { alignItems: 'center', maxWidth: '100%' },
+  /** Its place is kept for the one that flies to it. */
+  onItsWay: { opacity: 0 },
   name: {
     flexDirection: 'row',
     alignItems: 'center',

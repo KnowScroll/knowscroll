@@ -38,6 +38,8 @@ export interface CardButtonProps {
   readonly wide?: boolean;
   readonly busy?: boolean;
   readonly busyLabel?: string | undefined;
+  /** Not now: the button beside it is still at work. */
+  readonly disabled?: boolean;
   readonly onPress: () => void;
   readonly testID?: string | undefined;
 }
@@ -55,6 +57,7 @@ export function CardButton({
   wide = false,
   busy = false,
   busyLabel,
+  disabled = false,
   onPress,
   testID,
 }: CardButtonProps) {
@@ -71,7 +74,8 @@ export function CardButton({
       accessibilityLabel={busy ? words : (accessibilityLabel ?? words)}
       accessibilityHint={accessibilityHint}
       aria-busy={busy}
-      disabled={busy}
+      aria-disabled={busy || disabled}
+      disabled={busy || disabled}
       testID={testID}
       style={[
         styles.button,
@@ -79,7 +83,7 @@ export function CardButton({
         small ? styles.small : null,
         { backgroundColor: look.fill, borderColor: look.line },
         kind === 'main' ? styles.main : null,
-        busy ? styles.busy : null,
+        busy || disabled ? styles.busy : null,
         focus.style,
       ]}
     >

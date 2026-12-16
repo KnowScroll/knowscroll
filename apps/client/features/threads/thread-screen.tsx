@@ -34,6 +34,7 @@ import { TalkInboxPane } from '../conversations/talk-inbox-pane';
 import { useTalkListLook } from '../conversations/talk-list-look';
 import { threadHasList } from '../conversations/talk-columns';
 import { ChatColumn } from '../conversations/chat-column';
+import { ChatOpening } from '../conversations/chat-opening';
 import { Composer } from '../conversations/composer';
 import { useFollowEnd } from '../conversations/use-follow-end';
 import { useReply } from '../conversations/use-reply';
@@ -564,35 +565,37 @@ export function ThreadScreen(params: {
           <TalkInboxPane scope={state.scope} currentId={params.threadId} />
         ) : null}
         <View style={[styles.thread, withInbox ? styles.threadBeside : null]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-          >
-            {state.status === 'signed_in' ? (
-              <ResolvedThread scope={state.scope} params={params} />
-            ) : state.status === 'unavailable' ? (
-              <StateBlock
-                tone={tone}
-                title="Can’t reach your account"
-                body="Reconnect to read this thread."
-                actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
-              />
-            ) : (
-              <StateBlock
-                tone={tone}
-                title="Sign in to read this thread"
-                actions={[
-                  {
-                    label: 'Sign in',
-                    variant: 'primary',
-                    role: 'link',
-                    href: '/welcome',
-                    onPress: () => router.navigate('/welcome'),
-                  },
-                ]}
-              />
-            )}
-          </KeyboardAvoidingView>
+          <ChatOpening chatId={params.threadId}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+            >
+              {state.status === 'signed_in' ? (
+                <ResolvedThread scope={state.scope} params={params} />
+              ) : state.status === 'unavailable' ? (
+                <StateBlock
+                  tone={tone}
+                  title="Can’t reach your account"
+                  body="Reconnect to read this thread."
+                  actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
+                />
+              ) : (
+                <StateBlock
+                  tone={tone}
+                  title="Sign in to read this thread"
+                  actions={[
+                    {
+                      label: 'Sign in',
+                      variant: 'primary',
+                      role: 'link',
+                      href: '/welcome',
+                      onPress: () => router.navigate('/welcome'),
+                    },
+                  ]}
+                />
+              )}
+            </KeyboardAvoidingView>
+          </ChatOpening>
         </View>
       </View>
     </TalkFrame>
