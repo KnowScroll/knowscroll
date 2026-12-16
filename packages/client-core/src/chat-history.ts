@@ -125,8 +125,7 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
       }
       changed(next);
       return (
-        next.messages.length > snapshot.messages.length ||
-        next.messages[0]?.sequence !== snapshot.messages[0]?.sequence
+        next.messages.length > snapshot.messages.length || next.messages[0]?.sequence !== snapshot.messages[0]?.sequence
       );
     },
     startOver(snapshot) {

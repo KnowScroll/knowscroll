@@ -257,7 +257,10 @@ describe('direct conversations (real PostgreSQL)', () => {
         up.push(...page.messages.map((message) => message.sequence));
         cursor = page.newer;
       }
-      expect(up).toEqual([...Array.from({ length: 16 }, (_, n) => n + 1), ...Array.from({ length: 8 }, (_, n) => n + 13)]);
+      expect(up).toEqual([
+        ...Array.from({ length: 16 }, (_, n) => n + 1),
+        ...Array.from({ length: 8 }, (_, n) => n + 13),
+      ]);
 
       // Catch up from the snapshot's cursor, in pages of three.
       unwrap(await send(b, bRef, text('after snapshot 1')));
