@@ -73,6 +73,7 @@ test('Back closes the menu and each sheet, one at a time, and stays in the chat'
   await openPair(page, world, 'asha', { width: 390, height: 844 });
   const address = page.url();
   await plus(page).click();
+  await expect(menu(page)).toBeVisible();
   await page.goBack();
   await expect(menu(page)).toHaveCount(0);
   await expect(plus(page)).toBeFocused();
