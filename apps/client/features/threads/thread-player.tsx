@@ -1,10 +1,18 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState, type RefObject } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Keyboard, StyleSheet, View, type HostInstance } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import type { ReelDocument, ThreadEpisode } from '@knowscroll/contracts';
 import { radius, spacing, universe } from '@knowscroll/design-tokens';
-import { Banner, CardButton, IconButton, printedSurface, Text, type ReelPositionHandle } from '@knowscroll/ui';
+import {
+  Banner,
+  CardButton,
+  IconButton,
+  printedSurface,
+  Text,
+  useFocusOnMount,
+  type ReelPositionHandle,
+} from '@knowscroll/ui';
 import { ReelEncounter } from './reel-encounter';
 
 /** The picture takes at most this much, so the conversation stays in view. */
@@ -28,7 +36,7 @@ export interface ThreadPlayerProps {
 /**
  * A Reel of the thread, playing over its messages (D-509). It is there only after the person pressed Watch, so it plays at
  * once. Its part is told to the thread once it is open, and once it has played to its last second. Like and Save are on the
- * full screen. While the keyboard is up it makes room: it pauses and folds to one line, and keeps its place.
+ * full screen. In the app it makes room when the keyboard comes up: it pauses and folds to one line, and keeps its place.
  */
 export function ThreadPlayer({
   scope,
@@ -43,6 +51,9 @@ export function ThreadPlayer({
   const { part } = episode;
   const [opened, setOpened] = useState<ReelDocument>();
   const [folded, setFolded] = useState(false);
+  // The button that opened it may be gone now, so the player has the focus itself.
+  const region = useRef<HostInstance>(null);
+  useFocusOnMount(region);
   useEffect(() => {
     const keyboard = Keyboard.addListener('keyboardDidShow', () => setFolded(true));
     return () => keyboard.remove();
@@ -58,7 +69,15 @@ export function ThreadPlayer({
     if (part !== undefined) onPlace?.(part, 'finished');
   }, [onPlace, part]);
   return (
-    <View role="region" aria-label="Player" style={styles.player} testID="thread-player" {...printedSurface()}>
+    <View
+      ref={region}
+      tabIndex={-1}
+      role="region"
+      aria-label="Player"
+      style={styles.player}
+      testID="thread-player"
+      {...printedSurface()}
+    >
       <View style={styles.top}>
         <View style={styles.grows}>
           <Text variant="monoXs" color={universe.ink2}>

@@ -138,7 +138,15 @@ export function ThreadPanel(chat: ThreadActions) {
           <PartList {...chat} size={36} leaving={(then) => then()} />
           <PeopleList participants={participants} places={places} total={episodes.length} size={32} now={new Date()} />
         </View>
-        <ThreadWaysOut {...chat} asking={asking} onAsk={setAsking} />
+        <ThreadWaysOut
+          {...chat}
+          asking={asking}
+          onAsk={setAsking}
+          onReport={(person) => {
+            setAsking(undefined);
+            chat.onReport(person);
+          }}
+        />
       </ScrollView>
     </View>
   );

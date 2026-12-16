@@ -41,9 +41,9 @@ export interface ThreadActions {
 /** Does something that leaves the card; the card closes first. The panel stays, so there it is simply done. */
 export type Leaving = (then: () => void) => void;
 
-/** The others in a thread. */
+/** The others who are in a thread. Somebody who has not answered the invitation is only listed among the people. */
 export const othersIn = (participants: readonly ThreadParticipant[]): readonly PublicPersonRef[] =>
-  participants.filter(({ you }) => !you).map(({ person }) => person);
+  participants.filter(({ you, joined }) => !you && joined).map(({ person }) => person);
 
 /** A Scroll is a link to where it is read. A Reel plays in the thread, so it is a button. */
 function PartPress({

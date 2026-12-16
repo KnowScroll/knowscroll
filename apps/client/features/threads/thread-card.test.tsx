@@ -193,6 +193,17 @@ describe.each([
     await waitFor(() => expect(did.onReport).toHaveBeenCalledWith(meera));
   });
 
+  it('has somebody who has not answered yet only among the people', async () => {
+    const alone = [one()];
+    const invited = [inIt(asha, { role: 'starter' }), inIt(ravi, { joined: false })];
+    await render(show({ episodes: alone, standing: standingOf(alone), places: [], participants: invited }));
+    expect(screen.getByText('Ravi Menon')).toBeOnTheScreen();
+    expect(screen.getByText('Invited')).toBeOnTheScreen();
+    // No face on the world as if they were there, and nobody to report yet.
+    expect(screen.queryByTestId(`face-${ravi.personId}`, { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
+  });
+
   it('has nobody to report in a thread the others have left', async () => {
     await render(show({ participants: [inIt(asha)] }));
     expect(screen.getByRole('button', { name: 'Leave thread' })).toBeTruthy();
@@ -216,4 +227,13 @@ describe('the card on a phone', () => {
     expect(screen.getByRole('button', { name: 'Watch Part 2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Part 2 · Twice a month/ })).toBeTruthy();
   });
+});
+
+it('the panel goes back to its ways out once a person to report was chosen', async () => {
+  await render(panel());
+  await fireEvent.press(screen.getByRole('button', { name: 'Report' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Report Ravi Menon' }));
+  expect(did.onReport).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Leave thread' })).toBeOnTheScreen();
+  expect(screen.queryByText(/Who is it about/)).toBeNull();
 });

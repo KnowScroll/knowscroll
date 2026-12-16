@@ -89,10 +89,12 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
   await expect(nextPart(page)).toBeVisible();
   await expect(player).toHaveCount(0);
   expect(opened()).toBe(0);
-  await nextPart(page).click();
+  await nextPart(page).focus();
+  await page.keyboard.press('Enter');
   await playing(page);
-  // While it plays there is nothing for the round button to open.
+  // While it plays there is nothing for the round button to open, so the focus is on what it opened.
   await expect(nextPart(page)).toHaveCount(0);
+  await expect(player).toBeFocused();
   const paused = () => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
   await player.getByRole('button', { name: 'Fold the player' }).click();
   await expect.poll(paused).toBe(true);
@@ -102,6 +104,7 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
   await expect(page.locator('video')).toBeVisible();
   await player.getByRole('button', { name: 'Put the player away' }).click();
   await expect(player).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Conversation' })).toBeFocused();
   await expect(nextPart(page)).toBeVisible();
   expect(opened()).toBe(1);
 });

@@ -199,10 +199,31 @@ test('a thread is muted and unmuted from its card, for the one person', async ({
   await closeAll(asha.context);
 });
 
+test('the card names no next part before it is known where the person is', async ({ browser }) => {
+  const world = partyWorld();
+  world.setPlace('asha', 1, 'finished');
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/v1/social/threads/places/read', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.reload();
+  const card = await openThreadCard(page);
+  await expect(partRow(card, 1)).toBeVisible();
+  await expect(card.getByRole('button', { name: /^Watch Part \d$/ })).toHaveCount(0);
+  answer();
+  await expect(card.getByRole('button', { name: 'Watch Part 2' })).toBeVisible();
+  await closeAll(asha.context);
+});
+
 test('a report asks who it is about before its form, and leaving asks once', async ({ browser }) => {
   const world = partyWorld();
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
+  await watchNext(page, 1);
   const card = await openThreadCard(page);
   await card.getByRole('button', { name: 'Report', exact: true }).click();
   await expect(card.getByText(/Who is it about\?/)).toBeVisible();
@@ -210,6 +231,9 @@ test('a report asks who it is about before its form, and leaving asks once', asy
   await card.getByRole('button', { name: 'Report Meera fixture' }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('dialog')).toContainText('Meera fixture');
+  // The Reel waits for as long as the form is open.
+  await page.waitForTimeout(700);
+  expect(await page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 

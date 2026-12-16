@@ -90,7 +90,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const parties = useThreadPlaces(scope, thread);
   const { places } = parties.state;
   const ownPlace = places.find((place) => place.you);
-  const standing = threadStanding(episodes, ownPlace);
+  const known = threadStanding(episodes, ownPlace);
+  // Until the places are read, the next part could be the wrong one, so nothing names one.
+  const standing =
+    known !== undefined && series && parties.state.phase === 'loading' ? { ...known, next: undefined } : known;
   const reportPlace = useCallback(
     (part: number, at: 'on' | 'finished') => {
       void parties.controller.report(part, at);
@@ -104,6 +107,8 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   // Beside the messages the card lies open already, so a window that grew that wide closes the sheet.
   if (wide && card) setCard(false);
   const [watching, setWatching] = useState<string>();
+  /** The player was just put away, and its buttons with it: the focus goes back to the conversation. */
+  const [putAway, setPutAway] = useState(false);
   const [moment, setMoment] = useState<ShareableMoment>();
   const reply = useReply(state.messages);
   const [reporting, setReporting] = useState<FeedbackTarget>();
@@ -151,8 +156,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const openPart = (episode: ThreadEpisode) => {
     last.select(episode.assetId);
     const href = hrefOf(episode);
-    if (href === undefined) setWatching(episode.assetId);
-    else router.push(href);
+    if (href === undefined) {
+      setPutAway(false);
+      setWatching(episode.assetId);
+    } else router.push(href);
   };
   const reel = episodes.find((episode) => episode.assetId === watching);
   const actions: ThreadActions | undefined =
@@ -186,13 +193,12 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           },
           onReport: (person) => setReporting({ kind: 'person', person: reported(person) }),
         };
-  // Until the places are read, a button could name the wrong part. Nor is there one for the Reel that is playing already.
-  const toOpen = series && parties.state.phase === 'loading' ? undefined : standing?.next;
-  const next = toOpen === undefined || toOpen.assetId === watching ? undefined : toOpen;
+  // The Reel that is playing already needs no button to open it.
+  const next = standing?.next?.assetId === watching ? undefined : standing?.next;
   const others = othersIn(participants);
   return (
     <View style={styles.ready}>
-      <ChatColumn role="region" aria-label="Conversation" style={styles.main}>
+      <ChatColumn role="region" aria-label="Conversation" takesFocus={putAway} style={styles.main}>
         <ChatHeader
           back={back}
           face={
@@ -219,12 +225,13 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
               key={reel.assetId}
               scope={scope}
               episode={reel}
-              paused={moment !== undefined || card}
+              paused={moment !== undefined || card || reporting !== undefined}
               positionRef={positionRef}
               onPlace={series ? reportPlace : undefined}
               onShareMoment={setMoment}
               onClose={() => {
                 setWatching(undefined);
+                setPutAway(true);
                 // What they played now counts as opened: the worlds and the card say so.
                 void controller.load();
               }}
