@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
 import { renderOn } from '../test-support/render';
-import { FadeIn, lightTick, PopIn, PressScale, Rise, SlideIn, Travel, type RiseHandle } from './index';
+import { FadeIn, Glide, lightTick, PopIn, PressScale, Rise, SlideIn, Travel, type RiseHandle } from './index';
 
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
 
@@ -414,4 +414,31 @@ it('keeps a piece its own style', async () => {
     </PopIn>,
   );
   expect(StyleSheet.flatten(screen.getByTestId('piece').props.style as never)).toMatchObject({ marginTop: 7 });
+});
+
+describe('Glide', () => {
+  const at = (x: number, size: number, reducedMotion = false) => (
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion }}>
+      <Glide testID="piece" at={{ x, y: 20, size }}>
+        <Text>A world</Text>
+      </Glide>
+    </DisplayProvider>
+  );
+
+  it('is in its place from the start, and goes to a new place and size without starting over', async () => {
+    const view = await render(at(0, 28));
+    expect(pose()).toEqual({ opacity: 1, scale: 1, x: 0, y: 20 });
+    await view.rerender(at(60, 56));
+    const poses = await posesOver(600);
+    expect(poses[0]!.x).toBeLessThan(20);
+    expect(poses.some(({ x }) => x > 5 && x < 55)).toBe(true);
+    expect(poses.at(-1)).toEqual({ opacity: 1, scale: 1, x: 60, y: 20 });
+  });
+
+  it('is there at once under reduced motion', async () => {
+    const view = await render(at(0, 28, true));
+    await view.rerender(at(60, 56, true));
+    await pass(32);
+    expect(pose()).toEqual({ opacity: 1, scale: 1, x: 60, y: 20 });
+  });
 });

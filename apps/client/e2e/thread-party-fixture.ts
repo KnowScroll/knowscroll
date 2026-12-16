@@ -42,11 +42,11 @@ export const partyAddress = (who: Who) => {
   return `/threads/${ref.threadId}?m=${ref.membershipId}&r=1`;
 };
 
-const episodesOf = (kind: 'reel' | 'scroll') =>
+const episodesOf = (kindOf: (part: number) => 'reel' | 'scroll') =>
   [1, 2, 3].map((part) => ({
     assetId: id(300 + part),
     assetRevision: 1,
-    kind,
+    kind: kindOf(part),
     part,
     title: `CI part ${String(part)}`,
     state: 'ready' as const,
@@ -108,6 +108,7 @@ export const PARTY_CALL = {
  * `nextCall`: a second call, before Part 3, that nobody has made yet (the open call a reveal of Part 2 must not hide).
  * `scrolls`: the three parts are Scrolls (the labelled v2 fixture `seasons-stage-ci`, which the thread's reader draws as
  * Folio's essay) instead of Reels.
+ * `reels`: of those Scrolls, the parts that are Reels after all.
  * `listed`: Talk's list (beside the thread on a desktop) holds this thread, started on Part 1 of 3.
  * `firstThread`: nobody has opened a thread on this device before, so the round button says what it does (D-509).
  * `readThrough`: where the opening person had read to (their own stored position); omitted, they have read it all.
@@ -117,12 +118,15 @@ export function partyWorld(
     readonly call?: boolean;
     readonly nextCall?: boolean;
     readonly scrolls?: boolean;
+    readonly reels?: readonly number[];
     readonly listed?: boolean;
     readonly firstThread?: boolean;
     readonly readThrough?: number;
   } = {},
 ) {
-  const episodes = episodesOf(options.scrolls === true ? 'scroll' : 'reel');
+  const episodes = episodesOf((part) =>
+    options.scrolls === true && options.reels?.includes(part) !== true ? 'scroll' : 'reel',
+  );
   const places = new Map<Member, StoredPlace>();
   const hidden: Record<Member, boolean> = { asha: false, ravi: false, meera: false };
   /** Whose recording is paused (D-057): the policy the device reads says so. */
@@ -430,7 +434,7 @@ export function partyWorld(
                 exposureId: id(400 + part),
                 assetId,
                 assetRevision: 1,
-                kind: options.scrolls === true ? 'scroll' : 'reel',
+                kind: episodes[part - 1]!.kind,
                 revision: 1,
                 replayed: false,
               },

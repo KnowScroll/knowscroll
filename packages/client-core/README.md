@@ -551,7 +551,7 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   ID per intent; `leave`; `setActive` marks read while the thread is on screen. It never holds a position, a selected
   episode or anything of another member.
 - `createThreadPlaces({scope, thread, newId})` (`thread-places.ts`, party places, D-065, D-152, D-153): `load` reads who shares
-  where and this person's own "hide where I am"; `report(part, 'on' | 'finished', how)` is called only by the thread's own
+  where and this person's own "hide where I am"; `report(part, 'on' | 'finished', how)` answers whether the thread has it, and is called only by the thread's own
   player. It waits for the first read, sends nothing while the person hides or when the thread already has them there or
   further on, never throws at the player, and retries a lost report at the next `load`. What the player concludes from the
   person's own playing (`automatic`, the default) follows Pause recording (D-057, D-083): unless the recording session says
@@ -563,7 +563,8 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   all 3 parts"), `placeDay` (the day as a date, "Sat 24 Oct", never a time or "today"). `thread-standing.ts` decides
   where the person stands (D-509): `threadStanding` (their part, the ones beside it, the next one to open, which are done) and the
   words of the thread card (`openPartWords` "Read Part 2", `partTitle`, `partLine` "Next for you · Ravi is on it", `aboutThread`,
-  `peopleInThread`). No line says "watching". _Implemented; runtime-verified on dev (1 Nov, journeys-v3); exercised in browsers
+  `peopleInThread`), of a part's sheet (`partAbout` "Part 2 of 3 · Scroll") and of its end (`partEndWords`), and `movedOn`: who went on to
+  another part between two reads, in one line, never about the reader and never backwards. No line says "watching". _Implemented; runtime-verified on dev (1 Nov, journeys-v3); exercised in browsers
   locally._
 - Challenge a friend (S-9, D-244, D-245). `createShareSession({ ..., challenge: { stopId } })` makes the share a challenge: `send()` sends the card with the stop and no pick, then locks the sender's own pick (`setPick`) as a second command and puts `pick: 'kept' | 'paused' | 'not_kept'` on the sent state; a pick that cannot be kept never undoes the send. `createConversationThread(...).lockChallenge(messageId, option)` locks the person's pick on a card with the recording generation, sends nothing while the policy says paused (`challengeNotice`), reads the policy again and sends once more on a stale generation, and catches the thread up so the card shows what the server holds. `challengeStatusWords`, `challengeRevealWords` and `challengeNoticeWords` word the card (a right call a spark, a wrong one a plot twist, no loss). Covered by `challenge-client.test.ts` and `challenge-words.test.ts`. _Implemented._
 - `createThreadCalls({scope, thread, newId})` (`thread-calls.ts`, Call it together, D-155 to D-157): `load` reads the calls this person

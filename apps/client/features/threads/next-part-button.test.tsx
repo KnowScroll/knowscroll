@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
-import { NextPartButton } from './next-part-button';
+import { NextPartButton, PlayingPartButton } from './next-part-button';
 import { one, part } from './thread-test-people';
 
 const hidden = { includeHiddenElements: true };
@@ -62,4 +62,20 @@ describe('the round button of a thread (D-509)', () => {
     expect(screen.queryByTestId('next-part-words')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
+});
+
+it('plays and pauses the Reel that is in the player, by name', async () => {
+  const onToggle = jest.fn();
+  const playing = (is: boolean, episode = part(2, { kind: 'reel' })) => (
+    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: false }}>
+      <PlayingPartButton episode={episode} playing={is} onToggle={onToggle} />
+    </DisplayProvider>
+  );
+  const view = await render(playing(true));
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause Part 2' }));
+  expect(onToggle).toHaveBeenCalledTimes(1);
+  await view.rerender(playing(false));
+  expect(screen.getByRole('button', { name: 'Play Part 2' })).toBeTruthy();
+  await view.rerender(playing(false, one({ kind: 'reel' })));
+  expect(screen.getByRole('button', { name: 'Play it' })).toBeTruthy();
 });

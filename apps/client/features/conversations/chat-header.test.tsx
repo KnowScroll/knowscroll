@@ -25,6 +25,13 @@ describe('the header of a chat', () => {
     expect(onOpen).toHaveBeenCalledWith({ x: 16, y: 400, size: 237 });
   });
 
+  it('opens the card from the name while there is no face yet', async () => {
+    const onOpen = jest.fn();
+    await header({ face: undefined, onOpen });
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Ravi Menon’s card' }));
+    expect(onOpen).toHaveBeenCalledWith({ x: 16, y: 400, size: 237 });
+  });
+
   it('has no button when there is no card to open', async () => {
     await header({ face: undefined, name: 'Conversation' });
     expect(screen.getByRole('header', { name: 'Conversation' })).toBeOnTheScreen();

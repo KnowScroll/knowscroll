@@ -28,6 +28,7 @@ import {
   type ReelPlaybackView,
   type ReelPositionHandle,
   Skeleton,
+  Spinner,
   StateBlock,
   Text,
 } from '@knowscroll/ui';
@@ -130,7 +131,16 @@ export function useReelExposure(scope: AccountScope, assetId: string) {
 const DEFAULT_STAGE_HEIGHT = 320;
 
 /** Playing this close to the end counts as having finished the Reel. */
-const FINISHED_MARGIN_MS = 1_000;
+export const FINISHED_MARGIN_MS = 1_000;
+
+/**
+ * A screen that draws the controls itself: the handle it plays and pauses with, and what it draws over the picture. The
+ * picture then fills the place that the screen gives it.
+ */
+export interface OwnReelControls {
+  readonly controlsRef: RefObject<ReelControls | null>;
+  readonly draw: (playback: ReelPlaybackView) => ReactNode;
+}
 
 export interface ReelMoment {
   readonly startMs: number;
@@ -153,8 +163,11 @@ export function ReelEncounter({
   startNow = false,
   positionRef,
   onOpened,
+  onFailed,
   onFinished,
   stageMaxHeight,
+  own,
+  small = false,
   afterEnd,
 }: {
   readonly scope: AccountScope;
@@ -163,11 +176,13 @@ export function ReelEncounter({
   readonly summary?: string | undefined;
   readonly moment?: ReelMoment | undefined;
   readonly active: boolean;
-  /** The person has already pressed Watch somewhere else: it opens at once, without its poster. */
+  /** The person has already pressed Watch somewhere else: it opens and plays at once, without its poster. */
   readonly startNow?: boolean;
   readonly positionRef?: Ref<ReelPositionHandle> | undefined;
   /** Called once the Reel is open, with the revision and length actually playing. */
   readonly onOpened?: ((document: ReelDocument) => void) | undefined;
+  /** Called when the Reel could not be opened. */
+  readonly onFailed?: (() => void) | undefined;
   /**
    * Called once when playback reaches the last second of the Reel. A thread's player uses it to tell the
    * thread its member finished the part; it reads only this player's own playback and nothing is recorded.
@@ -176,6 +191,10 @@ export function ReelEncounter({
   readonly onFinished?: (() => void) | undefined;
   /** The height of the player, so a screen with more on it stays usable. The player fills what it is given. */
   readonly stageMaxHeight?: number | undefined;
+  /** Without it the controls over the picture are this component's own. */
+  readonly own?: OwnReelControls | undefined;
+  /** See `ReelPlayer`. */
+  readonly small?: boolean;
   readonly afterEnd?: ReactNode;
 }) {
   const { state, start } = useReelExposure(scope, assetId);
@@ -192,12 +211,17 @@ export function ReelEncounter({
   const focused = useIsFocused();
   const playing = active && focused && !ended;
   const internalRef = useRef<ReelPositionHandle>(null);
-  const controlsRef = useRef<ReelControls>(null);
+  const ownControls = useRef<ReelControls>(null);
+  const controlsRef = own?.controlsRef ?? ownControls;
   const handle = positionRef ?? internalRef;
   const exposure = state.status === 'ready' ? state.exposure : undefined;
   useEffect(() => {
     if (exposure !== undefined) onOpened?.(exposure.document);
   }, [exposure, onOpened]);
+  const failed = useEffectEvent(() => onFailed?.());
+  useEffect(() => {
+    if (state.status === 'unavailable') failed();
+  }, [state.status]);
   useEffect(() => {
     if (exposure === undefined) return undefined;
     const listener = AppState.addEventListener('change', (next) => {
@@ -235,6 +259,12 @@ export function ReelEncounter({
 
   if (state.status === 'unavailable')
     return <StateBlock title="This Reel isn't available" body="Check your connection, then try again." />;
+  if (state.status === 'opening' && own !== undefined)
+    return (
+      <View role="status" aria-label="Opening the Reel" style={[styles.fills, styles.opening]}>
+        {small ? null : <Spinner size={32} color={content.paper} />}
+      </View>
+    );
   if (state.status === 'opening') return <Skeleton rows={2} label="Opening the Reel" />;
   if (exposure === undefined || watched === undefined)
     return (
@@ -259,8 +289,10 @@ export function ReelEncounter({
       </View>
     );
   return (
-    <View style={styles.player}>
-      <View style={[styles.stage, { height: stageMaxHeight ?? DEFAULT_STAGE_HEIGHT }]}>
+    <View style={own === undefined ? styles.player : styles.fills}>
+      <View
+        style={own === undefined ? [styles.stage, { height: stageMaxHeight ?? DEFAULT_STAGE_HEIGHT }] : styles.fills}
+      >
         <ActivatedReelView
           key={round}
           scope={scope}
@@ -271,9 +303,13 @@ export function ReelEncounter({
           positionRef={handle}
           initialPositionMs={moment?.startMs}
           initialMuted={!preferences.reelSound}
+          initialPlaying={startNow}
+          small={small}
           controls={{ tapToToggle: false, controlsRef }}
         >
-          {(playback) => <CompactControls playback={playback} controls={controlsRef} />}
+          {(playback) =>
+            own === undefined ? <CompactControls playback={playback} controls={controlsRef} /> : own.draw(playback)
+          }
         </ActivatedReelView>
       </View>
       {ended ? (
@@ -346,6 +382,9 @@ const styles = StyleSheet.create({
   },
   posterText: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: spacing[1] },
   player: { gap: spacing[2] },
+  /** A screen with its own controls also decides how big the picture is. */
+  fills: { flex: 1, minHeight: 0, backgroundColor: content.ink },
+  opening: { alignItems: 'center', justifyContent: 'center' },
   stage: { width: '100%', overflow: 'hidden', borderRadius: radius.card, backgroundColor: content.ink },
   controls: {
     position: 'absolute',

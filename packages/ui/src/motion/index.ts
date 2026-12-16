@@ -1,4 +1,5 @@
 export { FadeIn, PopIn, SlideIn, type AppearProps, type SlideInProps } from './appear';
+export { Glide, type GlideProps } from './glide';
 export { lightTick } from './light-tick';
 export { PressScale, usePress, type PressScaleProps } from './press-scale';
 export { Rise, type RiseHandle, type RiseProps } from './rise';

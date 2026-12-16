@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { partLine, partTitle, placeDay, placeWords, type ThreadStanding } from '@knowscroll/client-core';
 import type { PublicPersonRef, ThreadCall, ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
 import { radius, spacing, universe, youColour } from '@knowscroll/design-tokens';
-import { CardButton, RowLink, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
+import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { CallChip } from './call-together';
+import type { PlayingPart } from './next-part-button';
 import { World } from './world';
 
 /** What a thread's card shows and can do, for the card and the panel beside a desktop thread alike. */
@@ -25,10 +26,12 @@ export interface ThreadActions {
   /** The person's own "Hide where I am", and whether it can be changed now. Absent where nobody has a place. */
   readonly hiding:
     { readonly on: boolean; readonly busy: boolean; readonly onChange: (on: boolean) => void } | undefined;
-  /** Where a Scroll of the thread is read. A Reel plays in the thread and has no address. */
-  readonly hrefOf: (episode: ThreadEpisode) => string | undefined;
+  /** The Reel in the thread's player, while there is one. */
+  readonly player?: PlayingPart | undefined;
   /** Reads or watches a part. */
   readonly onOpen: (episode: ThreadEpisode) => void;
+  /** Opens the sheet of a part. */
+  readonly onPart: (episode: ThreadEpisode) => void;
   /** Opens the call before a part. */
   readonly onCall: (part: number) => void;
   /** Offered once the thread has several branches (X04). */
@@ -45,38 +48,6 @@ export type Leaving = (then: () => void) => void;
 export const othersIn = (participants: readonly ThreadParticipant[]): readonly PublicPersonRef[] =>
   participants.filter(({ you, joined }) => !you && joined).map(({ person }) => person);
 
-/** A Scroll is a link to where it is read. A Reel plays in the thread, so it is a button. */
-function PartPress({
-  label,
-  href,
-  onPress,
-  children,
-}: {
-  readonly label: string;
-  readonly href: string | undefined;
-  readonly onPress: () => void;
-  readonly children: ReactNode;
-}) {
-  const focus = useFocusRing('onLight');
-  if (href !== undefined)
-    return (
-      <RowLink label={label} href={href} onPress={onPress} tint={universe.paper2}>
-        {children}
-      </RowLink>
-    );
-  return (
-    <Pressable
-      {...focus.props}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.press, pressed ? styles.pressed : null, focus.style]}
-    >
-      {children}
-    </Pressable>
-  );
-}
-
 function PartRow({
   episode,
   size,
@@ -88,7 +59,8 @@ function PartRow({
   readonly chat: ThreadActions;
   readonly leaving: Leaving;
 }) {
-  const { standing, places, participants, calls, hrefOf, onOpen, onCall } = chat;
+  const { standing, places, participants, calls, onPart, onCall } = chat;
+  const focus = useFocusRing('onLight');
   const call = calls.find((entry) => entry.part === episode.part);
   const next = episode === standing.next;
   const line = partLine(episode, standing, places);
@@ -129,13 +101,16 @@ function PartRow({
         {episode.state === 'unavailable' ? (
           <View style={styles.gone}>{row}</View>
         ) : (
-          <PartPress
-            label={[partTitle(episode), line, updated ? 'Updated' : undefined].filter(Boolean).join('. ')}
-            href={hrefOf(episode)}
-            onPress={() => leaving(() => onOpen(episode))}
+          <Pressable
+            {...focus.props}
+            accessibilityRole="button"
+            accessibilityLabel={[partTitle(episode), line, updated ? 'Updated' : undefined].filter(Boolean).join('. ')}
+            aria-haspopup="dialog"
+            onPress={() => onPart(episode)}
+            style={({ pressed }) => [styles.press, pressed ? styles.pressed : null, focus.style]}
           >
             {row}
-          </PartPress>
+          </Pressable>
         )}
       </View>
       {/* Beside the row and not in it: a press on the chip opens the call, not the part. */}

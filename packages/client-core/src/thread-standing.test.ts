@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
-import { aboutThread, openPartWords, partLine, partTitle, peopleInThread, threadStanding } from './thread-standing';
+import {
+  aboutThread,
+  movedOn,
+  openPartWords,
+  partAbout,
+  partEndWords,
+  partLine,
+  partTitle,
+  peopleInThread,
+  threadStanding,
+} from './thread-standing';
 
 const part = (n: number, over: Partial<ThreadEpisode> = {}): ThreadEpisode => ({
   assetId: `0199a000-0000-7000-8000-00000000000${String(n)}`,
@@ -201,5 +211,76 @@ describe('what a thread is, in one line (D-509)', () => {
     expect(peopleInThread([member(ravi), member(meera), member(asha, { you: true })])).toBe(
       'You, Ravi Menon and Meera Iyer',
     );
+  });
+});
+
+describe('a friend who moves on while the thread is open (D-509)', () => {
+  const who = (n: number, displayName: string) => ({
+    kind: 'person' as const,
+    personId: `0199a000-0000-7000-8000-0000000000a${String(n)}`,
+    handle: `ci.${String(n)}`,
+    displayName,
+  });
+  const [ravi, meera, asha] = [who(1, 'Ravi'), who(2, 'Meera'), who(3, 'Asha')];
+  const at = (person: typeof ravi, on: number, state: 'on' | 'finished' = 'on', you = false): ThreadPlace => ({
+    person,
+    you,
+    part: on,
+    state,
+    day: '2026-12-12',
+  });
+
+  it('is told with the part they are on now', () => {
+    expect(movedOn([at(ravi, 2, 'finished'), at(meera, 1)], [at(ravi, 3), at(meera, 1)])).toEqual({
+      people: [ravi],
+      part: 3,
+      words: 'Ravi moved on to Part 3',
+    });
+  });
+
+  it('is one line for two friends who are on the same part now', () => {
+    const both = movedOn([at(ravi, 1), at(meera, 1)], [at(ravi, 2), at(meera, 2)]);
+    expect(both?.words).toBe('Ravi and Meera moved on to Part 2');
+  });
+
+  it('is about the furthest part when two friends moved to different ones', () => {
+    expect(movedOn([at(ravi, 1), at(meera, 1)], [at(ravi, 2), at(meera, 3)])?.words).toBe('Meera moved on to Part 3');
+  });
+
+  it.each([
+    ['nobody moved', [at(ravi, 2)], [at(ravi, 2)]],
+    ['they finished the part they were on', [at(ravi, 2)], [at(ravi, 2, 'finished')]],
+    ['they went back', [at(ravi, 3)], [at(ravi, 2)]],
+    ['they show where they are from now on', [], [at(ravi, 2)]],
+    ['they hide it from now on', [at(ravi, 2)], []],
+    ['it is the person themself', [at(asha, 1, 'on', true)], [at(asha, 2, 'on', true)]],
+  ])('is nothing when %s', (_why, before, after) => {
+    expect(movedOn(before, after)).toBeUndefined();
+  });
+});
+
+describe('a part on its own sheet, and its end (D-509)', () => {
+  it('says what it is', () => {
+    expect(partAbout(part(2), 3)).toBe('Part 2 of 3 · Scroll');
+    expect(partAbout(part(2, { kind: 'reel' }), 3)).toBe('Part 2 of 3 · Reel');
+    expect(partAbout(part(1, { part: undefined }), 1)).toBe('A Scroll');
+  });
+
+  it('says who else is there, and what the thread can see', () => {
+    const line = (others: string[], thread: 'sees' | 'hidden' | 'unknown' = 'sees') =>
+      partEndWords({ part: 2, others, thread, last: false });
+    expect(line(['Ravi'])).toBe('Ravi is here too. The thread can see you finished Part 2.');
+    expect(line(['Ravi', 'Meera'])).toBe('Ravi and Meera are here too. The thread can see you finished Part 2.');
+    expect(line([])).toBe('The thread can see you finished Part 2.');
+    expect(line(['Ravi'], 'hidden')).toBe('You hide where you are, so the thread isn’t told you finished Part 2.');
+    expect(partEndWords({ part: 3, others: [], thread: 'sees', last: true })).toBe(
+      'The thread can see you finished Part 3. That was the last part.',
+    );
+  });
+
+  it('claims nothing about the thread until it was told', () => {
+    expect(partEndWords({ part: 2, others: ['Ravi'], thread: 'unknown', last: false })).toBe('Ravi is here too.');
+    expect(partEndWords({ part: 2, others: [], thread: 'unknown', last: false })).toBe('');
+    expect(partEndWords({ part: 3, others: [], thread: 'unknown', last: true })).toBe('That was the last part.');
   });
 });

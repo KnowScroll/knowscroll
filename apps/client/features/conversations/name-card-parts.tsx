@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { borderWidth, spacing, talkThemes, universe } from '@knowscroll/design-tokens';
 import { CardButton, Icon, RowLink, Text, useFocusRing, type IconName } from '@knowscroll/ui';
+import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
 import { PartWorldDisc } from '../threads/part-world';
 import { threadHref } from '../threads/thread-links';
 import { FocusHere } from './focus-here';
@@ -152,9 +153,7 @@ export function WayOut({
  * asked is gone, so a screen reader is told the question: a live region does that on the web and on Android, not on iOS.
  */
 export function Question({ words, children }: { readonly words: string; readonly children: ReactNode }) {
-  useEffect(() => {
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
-  }, [words]);
+  useToldToVoiceOver(words);
   return (
     <FocusHere style={styles.question} testID="way-out-question">
       <View accessibilityLiveRegion="polite">

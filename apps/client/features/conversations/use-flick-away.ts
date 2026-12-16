@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, type GestureResponderEvent } from 'react-native';
 import { talkMotion } from '@knowscroll/design-tokens';
 import { useDisplay } from '@knowscroll/ui';
-import { touchPoint } from '../conversations/use-swipe-reply';
+import { touchPoint } from './use-swipe-reply';
 
 /** This far up is away, however slowly. */
 const FAR = 28;
@@ -12,7 +12,7 @@ const FLICK = { far: 8, speed: 0.4 };
 const CLICK_AFTER_MS = 400;
 
 /**
- * Up and away with a finger (D-508). What it is spread on follows the finger up and not down; let go too soon, it comes
+ * Up and away with a finger (D-508, D-509): a chat banner, and the player of a thread. What it is spread on follows the finger up and not down; let go too soon, it comes
  * back. A mouse has the close button. With less motion it does not follow, and a flick still puts it away.
  */
 export function useFlickAway(onAway: () => void) {

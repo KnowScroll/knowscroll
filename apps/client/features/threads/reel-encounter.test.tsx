@@ -1,6 +1,7 @@
+import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
-import { DisplayProvider } from '@knowscroll/ui';
+import { DisplayProvider, type ReelControls } from '@knowscroll/ui';
 import { defaultDevicePreferences } from '../account/device-preferences';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
 import { ReelEncounter } from './reel-encounter';
@@ -11,7 +12,15 @@ let mockFocused = true;
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 const mockViewProps = jest.fn<
   void,
-  [{ active: boolean; initialMuted?: boolean; controls?: { tapToToggle?: boolean; controlsRef: unknown } }]
+  [
+    {
+      active: boolean;
+      initialMuted?: boolean;
+      initialPlaying?: boolean;
+      small?: boolean;
+      controls?: { tapToToggle?: boolean; controlsRef: unknown };
+    },
+  ]
 >();
 const mockToggle = jest.fn();
 const mockSeekBy = jest.fn();
@@ -58,7 +67,7 @@ const json = (body: unknown) =>
 /** How often a Reel was opened on the server: each one is an exposure. */
 let opens = 0;
 
-function fixtureScope(): AccountScope {
+function fixtureScope(there = true): AccountScope {
   return createAccountScope({
     account: { accountId: id(3), universeId: id(4), privacyEpoch: 1, email: 'fixture@threads.test' },
     baseUrl: 'https://fixture.threads.test',
@@ -79,6 +88,7 @@ function fixtureScope(): AccountScope {
       }
       if (path === '/v1/experience/open') {
         opens += 1;
+        if (!there) return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
         return json({
           commandId: body['commandId'],
           exposureId: id(5),
@@ -140,6 +150,7 @@ beforeEach(() => {
   mockFocused = true;
   opens = 0;
   mockViewProps.mockClear();
+  mockToggle.mockClear();
   mockRecorder.discontinuity.mockClear();
 });
 
@@ -153,7 +164,7 @@ describe('a Reel played inside a thread or a snippet viewer', () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
-  it('plays at once where Watch was pressed before it was on the screen, and only once', async () => {
+  it('opens at once where Watch was pressed before it was on the screen, plays, and opens only once', async () => {
     const scope = fixtureScope();
     const now = (
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
@@ -162,9 +173,39 @@ describe('a Reel played inside a thread or a snippet viewer', () => {
     );
     const view = await render(now);
     await waitFor(() => expect(lastActive()).toBe(true));
+    expect(mockViewProps.mock.calls.at(-1)?.[0].initialPlaying).toBe(true);
     expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
     await act(() => view.rerender(now));
     expect(opens).toBe(1);
+  });
+
+  it('leaves the controls to a screen that draws its own, also while it is a small picture', async () => {
+    const own = { controlsRef: createRef<ReelControls>(), draw: jest.fn(() => null) };
+    const small = (is: boolean, scope: AccountScope) => (
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <ReelEncounter scope={scope} assetId={id(6)} title="The edge" active startNow own={own} small={is} />
+      </DisplayProvider>
+    );
+    const scope = fixtureScope();
+    const view = await render(small(false, scope));
+    await waitFor(() => expect(own.draw).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 20000 })));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(mockViewProps.mock.calls.at(-1)?.[0]).toMatchObject({ small: false, controls: { tapToToggle: false } });
+    own.controlsRef.current?.toggle();
+    expect(mockToggle).toHaveBeenCalledTimes(1);
+    await act(() => view.rerender(small(true, scope)));
+    expect(mockViewProps.mock.calls.at(-1)?.[0].small).toBe(true);
+    expect(opens).toBe(1);
+  });
+
+  it('says that the Reel could not be opened', async () => {
+    const failed = jest.fn();
+    await render(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <ReelEncounter scope={fixtureScope(false)} assetId={id(6)} title="The edge" active startNow onFailed={failed} />
+      </DisplayProvider>,
+    );
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
   });
 
   it('opens with sound by default, and muted when "Start Reels with sound" is off', async () => {

@@ -10,6 +10,7 @@ export { scrollPageSurface } from './display/scroll-page-surface';
 export {
   dialogHostSemantics,
   dialogSemantics,
+  linkSemantics,
   radioGroupSemantics,
   radioSemantics,
   toggleSemantics,

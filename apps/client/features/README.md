@@ -100,7 +100,7 @@ until it opens). There is none for the chat or room that is open, and none for a
 (`notices/banner-place.ts`). Which banner is next is client-core's `bannerFor`; `notices/use-banners.ts` reads Talk's inbox, the threads
 and the notices. `notices/banner-card.tsx` draws it: the face, where and "now", who, the first words. It goes after 4 seconds
 (`use-banner-clock.ts`; the time stands still while it is touched, pointed at, focused, or while the app is in the background), by ×, or by
-a flick up (`use-flick-away.ts`). A tap opens the chat, the thread, or the room at the message. While a Scroll is read, two chats already
+a flick up (`conversations/use-flick-away.ts`, which a thread's player uses too). A tap opens the chat, the thread, or the room at the message. While a Scroll is read, two chats already
 share one banner; the reader says so itself (`scroll/reading-now.ts`), because a Scroll read in Explore keeps Explore's address. "Chat
 banners" under Account, Notifications is the device switch for messages and mentions (on by default; it took over from "Room mentions",
 and who had that off has this off); badges stay when it is off. "Room invites" is its own switch, and the invitation card stays when it is

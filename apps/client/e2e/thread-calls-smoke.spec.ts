@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
-import { openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
+import { openPart, openThreadCard, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
@@ -72,7 +72,7 @@ async function lockIn(page: Page, option: number) {
 
 /** Plays Part 2 in the thread's own player to its last second, from its row on the thread card. */
 async function watchPartTwo(page: Page) {
-  await partOpener(await openThreadCard(page), 2).click();
+  await openPart(page, await openThreadCard(page), 2);
   await expect(page.getByTestId('thread-player')).toContainText('CI part 2');
   await playing(page);
 }

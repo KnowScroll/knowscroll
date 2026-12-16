@@ -7,6 +7,7 @@ import { CardButton, CardSheet, printedSurface, Text, useTalkTheme } from '@know
 import { closeThen } from '../../platform/close-then';
 import { CardTile } from '../conversations/card-tile';
 import { CHAT_RAIL_WIDTH } from '../conversations/chat-rail';
+import { playingPartWords } from './next-part-button';
 import { othersIn, PartList, PeopleList, ThreadWaysOut, useAsking, type ThreadActions } from './thread-card-parts';
 import { WorldCluster } from './world-cluster';
 
@@ -26,16 +27,18 @@ export function ThreadCard({
   onClose,
   ...chat
 }: ThreadActions & { readonly visible: boolean; readonly onClose: () => void }) {
-  const { title, about, people, standing, participants, places, episodes, muted, onOpen, onMute, onReport } = chat;
+  const { title, about, people, standing, participants, places, episodes, muted, onOpen, onPart, onMute, onReport } =
+    chat;
   const [asking, setAsking] = useAsking();
   /** A sheet to open once this one has gone: a phone shows only one at a time. */
   const next = useRef<() => void>(undefined);
   const mute = muteWords(muted);
   const leaving = (then: () => void) => closeThen(onClose, then);
-  const report = (person: PublicPersonRef) => {
-    next.current = () => onReport(person);
+  const after = (then: () => void) => {
+    next.current = then;
     onClose();
   };
+  const report = (person: PublicPersonRef) => after(() => onReport(person));
   return (
     <CardSheet
       visible={visible}
@@ -73,7 +76,7 @@ export function ThreadCard({
             )}
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
-          <PartList {...chat} size={40} leaving={leaving} />
+          <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />
           <View style={styles.section}>
             <PeopleList
               participants={participants}
@@ -98,6 +101,8 @@ export function ThreadPanel(chat: ThreadActions) {
   const theme = useTalkTheme();
   const [asking, setAsking] = useAsking();
   const mute = muteWords(muted);
+  // Beside the thread its player is in view, so while your next part plays there this button is for that.
+  const player = chat.player?.episode === standing.next ? chat.player : undefined;
   return (
     <View
       role="complementary"
@@ -120,7 +125,14 @@ export function ThreadPanel(chat: ThreadActions) {
             </View>
           </View>
           <View style={styles.actions}>
-            {standing.next === undefined ? null : (
+            {player !== undefined ? (
+              <CardButton
+                kind="main"
+                icon={player.playing ? 'pause' : 'play'}
+                label={playingPartWords(player)}
+                onPress={player.onToggle}
+              />
+            ) : standing.next === undefined ? null : (
               <CardButton
                 kind="main"
                 icon={standing.next.kind === 'reel' ? 'play' : 'book'}

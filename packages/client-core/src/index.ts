@@ -103,6 +103,10 @@ export {
   partTitle,
   peopleInThread,
   threadStanding,
+  movedOn,
+  partAbout,
+  partEndWords,
+  type MovedOn,
   type ThreadStanding,
 } from './thread-standing';
 export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';

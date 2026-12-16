@@ -1065,3 +1065,41 @@ describe('explicit Reel sound controls', () => {
     await nextApp.unmount();
   });
 });
+
+describe('a Reel as a small picture (D-509)', () => {
+  it('fills it, and leaves the words to its screen', async () => {
+    const player = {
+      currentTime: 0,
+      playing: false,
+      status: 'loading',
+      playbackRate: 1,
+      play: jest.fn(),
+      pause: jest.fn(),
+      replaceAsync: () => new Promise<void>(() => undefined),
+      addListener: () => ({ remove: () => undefined }),
+    } as unknown as VideoPlayer;
+    jest.mocked(useVideoPlayer).mockReturnValue(player);
+    const controlsRef = createRef<ReelControls>();
+    const at = (small: boolean) => (
+      <ReelPlayer
+        title="Fixture Reel"
+        durationMs={30000}
+        active
+        small={small}
+        tapToToggle={false}
+        controlsRef={controlsRef}
+        loadSource={() => new Promise(() => undefined)}
+        onSample={() => undefined}
+        onDiscontinuity={() => undefined}
+        registerEnd={() => () => undefined}
+      />
+    );
+    const view = await renderOn(at(false));
+    const picture = () => screen.getByLabelText('Fixture Reel');
+    expect(picture().props['contentFit']).toBe('contain');
+    expect(screen.getByTestId('reel-waiting')).toBeTruthy();
+    await view.rerender(at(true));
+    expect(picture().props['contentFit']).toBe('cover');
+    expect(screen.queryByTestId('reel-waiting')).toBeNull();
+  });
+});

@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
-import { nextPart, openThreadCard, partOpener, partRow, playing, threadPanel } from './thread-screen-page';
+import { nextPart, openPart, openThreadCard, partRow, playing, threadPanel } from './thread-screen-page';
 
 const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
 
@@ -271,7 +271,7 @@ test('hide where I am removes the place for everyone, writes nothing while it is
 
   // While hidden, opening another part sends nothing.
   const before = world.placeCalls('ravi', 'places/set').length;
-  await partOpener(card, 2).click();
+  await openPart(ravi.page, card, 2);
   await expect(card).toHaveCount(0);
   await expect(ravi.page.getByTestId('thread-player')).toContainText('CI part 2');
   await playing(ravi.page);

@@ -94,6 +94,7 @@ never writes a time of its own.
 | `Rise` (`makeRoom(distance)`) | What stands in it starts lower by that much and glides up: a chat making room for a new message. A distance below 0 starts higher and glides down | Stays where it is |
 | `PressScale` (`row`), `usePress` | A `Pressable` that shrinks under the finger; the hook is for a button whose picture is beside it | Dims, keeps its size |
 | `Travel` (`from`, `to`, `onArrive`) | Carries a face, a world or a reaction to another place on an arc. Hidden from screen readers and not touchable | Fades in at the end |
+| `Glide` (`at`) | A thing that keeps being itself and glides to a new place and size: a world of a thread's header | Is in its place at once |
 | `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
 | `useHeight(onHeight)` | Spread on a view, it tells that view's height in time to move things in the same picture. On the web `onLayout` is one picture late | The same |
 | `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |

@@ -26,7 +26,7 @@ export interface AppearProps {
   /** Its own look and place, but not `transform`: the move sets that. Set `transformOrigin` to grow from a corner. */
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string | undefined;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }
 
 /** How far a piece is from its place, and how big it is, before it arrives. */
