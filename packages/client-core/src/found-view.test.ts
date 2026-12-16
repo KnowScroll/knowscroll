@@ -1,6 +1,6 @@
 import type { TalkSearchHit } from '@knowscroll/contracts';
 import { describe, expect, it } from 'vitest';
-import { foundView } from './found-view';
+import { foundView, peopleOfThread } from './found-view';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number, displayName: string) => ({
@@ -40,6 +40,17 @@ const hit = (patch: Partial<TalkSearchHit> = {}): TalkSearchHit => ({
 });
 const on = (year: number, month: number, day: number) =>
   foundView(hit({ recordedAt: new Date(year, month, day, 9).toISOString() }), now).day;
+
+describe('who is in a thread that was found by its name', () => {
+  const meera = person(12, 'Meera Iyer');
+  const item = (people: (typeof ravi)[]) =>
+    ({ ownPersonId: asha.personId, people }) as unknown as Parameters<typeof peopleOfThread>[0];
+
+  it('names you first', () => {
+    expect(peopleOfThread(item([ravi, asha, meera]))).toBe('you, Ravi Menon and Meera Iyer');
+    expect(peopleOfThread(item([asha]))).toBe('only you');
+  });
+});
 
 describe('what stands beside a found message', () => {
   it('names a friend once when they wrote it in the chat with them', () => {

@@ -46,6 +46,8 @@ export interface ThreadActions {
   /** Offered once the thread has several branches (X04). */
   readonly onMap: (() => void) | undefined;
   readonly onMute: (muted: boolean) => void;
+  /** Looks for words in this thread. */
+  readonly onSearch: () => void;
   /** Opens the sheet that invites a friend. */
   readonly onInvite: () => void;
   readonly onLeave: () => void;

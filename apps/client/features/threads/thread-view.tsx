@@ -20,14 +20,16 @@ import type {
   SendThreadBody,
   ThreadEpisode,
 } from '@knowscroll/contracts';
-import { spacing } from '@knowscroll/design-tokens';
-import { ScreenReaderOnly, Text, useDisplay, type Spot } from '@knowscroll/ui';
+import { layout, spacing } from '@knowscroll/design-tokens';
+import { ScreenReaderOnly, Skeleton, Text, useDisplay, type Spot } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { ChatColumn } from '../conversations/chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
 import { Composer } from '../conversations/composer';
+import { threadHasList } from '../conversations/talk-columns';
+import { useDraft } from '../conversations/use-draft';
 import { useFollowEnd } from '../conversations/use-follow-end';
 import { useFriends } from '../conversations/use-friends';
 import { useReply } from '../conversations/use-reply';
@@ -37,6 +39,8 @@ import { BranchSheets } from '../scenarios/branch-sheets';
 import { useMarkHere } from '../scenarios/use-mark-here';
 import { useScenarioBoard } from '../scenarios/use-scenarios';
 import { useThreadBranches } from '../scenarios/use-thread-branches';
+import { useOpenFound } from '../talk-search/use-open-found';
+import { useStartSearch } from '../talk-search/use-start-search';
 import { CallBar, CallCard } from './call-together';
 import { InviteSheet } from './invite-sheet';
 import { LiveLine, useMovedOn } from './live-line';
@@ -61,17 +65,6 @@ const MIDDLE = 54;
 
 const draftKey = (threadId: string) => `thread.draft.${threadId}`;
 
-/** The unsent text of one thread, kept in the account scope's storage so leaving and coming back keeps it. */
-function useDraft(scope: AccountScope, threadId: string) {
-  const [draft, setDraft] = useState(() => scope.storage.get(draftKey(threadId)) ?? '');
-  const keepDraft = (text: string) => {
-    setDraft(text);
-    if (text === '') scope.storage.remove(draftKey(threadId));
-    else scope.storage.set(draftKey(threadId), text);
-  };
-  return [draft, keepDraft] as const;
-}
-
 const reported = ({ personId, displayName, handle }: PublicPersonRef) => ({ personId, displayName, handle });
 
 export interface ThreadViewProps {
@@ -91,7 +84,8 @@ export interface ThreadViewProps {
  */
 export function ThreadView({ scope, thread, controller, state, title, back, onLeft }: ThreadViewProps) {
   const router = useRouter();
-  const wide = useDisplay().breakpoint === 'desktop';
+  const { breakpoint, width } = useDisplay();
+  const wide = breakpoint === 'desktop';
   useMarkHere(scope, thread.threadId);
   const { episodes, participants } = state;
   const series = state.sequence === 'series';
@@ -117,7 +111,7 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   );
   /** The part opened last on this device, for the branch map (X04). */
   const last = useOwnPlace(scope, thread.threadId);
-  const [draft, keepDraft] = useDraft(scope, thread.threadId);
+  const [draft, keepDraft] = useDraft(scope, draftKey(thread.threadId));
   const [card, setCard] = useState(false);
   // Beside the messages the card lies open already, so a window that grew that wide closes the sheet.
   if (wide && card) setCard(false);
@@ -137,8 +131,16 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   // API says those are on (D-436).
   const madeToOrder = useMadeToOrder();
   const board = useScenarioBoard(scope, thread, madeToOrder);
+  const opening = useOpenFound({ ready: true, openAt: controller.openAt });
+  const search = useStartSearch(scope, threadHasList(width));
   const end = useFollowEnd(
-    [state.messages.length, state.invites.length, board.state.cards.length, answersKey(board.state.cards)].join(':'),
+    [
+      String(opening.waits),
+      state.messages.length,
+      state.invites.length,
+      board.state.cards.length,
+      answersKey(board.state.cards),
+    ].join(':'),
   );
 
   const ownPersonId = participants.find((participant) => participant.you)?.person.personId;
@@ -220,6 +222,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           onCall: setCallPart,
           onMap: madeToOrder && branches.mapOffered ? branches.map.show : undefined,
           onMute: (muted) => void controller.mute(muted),
+          onSearch: () => {
+            setCard(false);
+            search(thread.threadId);
+          },
           onInvite: () => {
             // So the same words are said again for the same friend.
             setInvited(undefined);
@@ -294,25 +300,32 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
         <View style={styles.live}>
           <LiveLine moved={moved} top={reel === undefined ? CHAT_HEADER_ROOM + spacing['1.5'] : spacing[2]} />
         </View>
-        <ThreadMessages
-          state={state}
-          controller={controller}
-          ownPersonId={ownPersonId}
-          episodes={episodes}
-          end={end}
-          under={reel === undefined ? CHAT_HEADER_ROOM : 0}
-          onOpenSnippet={(messageId) => router.push(snippetHref(thread, messageId))}
-          branches={board.state.cards}
-          openedBranches={board.state.opened}
-          onOpenBranch={branches.openBranch}
-          onContinueBranch={branches.scenarios.continueBranch}
-          onRemoveBranch={branches.scenarios.removeBranch}
-          onAsk={branches.scenarios.askFromMessage}
-          onReply={reply.start}
-          onReport={(message) =>
-            setReporting({ kind: 'message', messageId: message.messageId, author: reported(message.author) })
-          }
-        />
+        {opening.waits ? (
+          <View style={styles.waits}>
+            <Skeleton rows={4} label="Loading thread" />
+          </View>
+        ) : (
+          <ThreadMessages
+            state={state}
+            controller={controller}
+            ownPersonId={ownPersonId}
+            episodes={episodes}
+            end={end}
+            opening={opening}
+            under={reel === undefined ? CHAT_HEADER_ROOM : 0}
+            onOpenSnippet={(messageId) => router.push(snippetHref(thread, messageId))}
+            branches={board.state.cards}
+            openedBranches={board.state.opened}
+            onOpenBranch={branches.openBranch}
+            onContinueBranch={branches.scenarios.continueBranch}
+            onRemoveBranch={branches.scenarios.removeBranch}
+            onAsk={branches.scenarios.askFromMessage}
+            onReply={reply.start}
+            onReport={(message) =>
+              setReporting({ kind: 'message', messageId: message.messageId, author: reported(message.author) })
+            }
+          />
+        )}
         {openCall === undefined ? (
           barCall === undefined ? null : (
             <CallBar call={barCall} onOpen={() => setCallPart(barCall.part)} />
@@ -454,6 +467,8 @@ function momentMessage(
 const styles = StyleSheet.create({
   ready: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0, minHeight: 0 },
+  /** Until the message that a search found is there. */
+  waits: { flex: 1, paddingTop: CHAT_HEADER_ROOM + spacing[6], paddingHorizontal: layout.gutter },
   /** The name stands just under the worlds, and not over them as it does over a face. */
   cluster: { paddingBottom: 5 },
   /** Over the header's band, which is for the messages that fade under it. */

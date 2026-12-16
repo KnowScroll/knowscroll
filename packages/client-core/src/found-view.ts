@@ -1,4 +1,5 @@
-import type { TalkSearchHit } from '@knowscroll/contracts';
+import type { TalkSearchHit, ThreadSummary } from '@knowscroll/contracts';
+import { joinNames } from './party-lines';
 import { threadTitleOf } from './thread-inbox';
 
 /** What stands beside the words of a message that a search found. */
@@ -13,6 +14,12 @@ export interface FoundView {
   readonly day: string;
   /** All of it in one line, with the words, for a screen reader. */
   readonly label: string;
+}
+
+/** Who is in a thread, as a line under its name: "you, Ravi Menon and Meera Iyer". */
+export function peopleOfThread({ people, ownPersonId }: Pick<ThreadSummary, 'people' | 'ownPersonId'>): string {
+  const others = people.filter(({ personId }) => personId !== ownPersonId).map(({ displayName }) => displayName);
+  return others.length === 0 ? 'only you' : joinNames(['you', ...others]);
 }
 
 function foundDay(at: Date, now: Date, locale?: string): string {

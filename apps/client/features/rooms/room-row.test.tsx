@@ -51,3 +51,17 @@ describe('a room in Talk’s list', () => {
     expect(screen.getByTestId(rowId)).toBeOnTheScreen();
   });
 });
+
+describe('a room that a search found', () => {
+  it('says that it is a room, with the words marked in its name and no marks', async () => {
+    const words = room.name.slice(0, 3);
+    await wrap(<RoomRow item={item({ notify: 'all', unread: 99, mentions: 2 })} found={words} />);
+    expect(screen.getByTestId('found-words')).toHaveTextContent(words);
+    expect(screen.getByText(/^Room · /)).toBeOnTheScreen();
+    for (const kind of ['mentions', 'count', 'muted']) expect(mark(kind)).toBeNull();
+    await screen.unmount();
+    await wrap(<RoomRow item={item({ room: { ...room, kind: 'private' } })} found={words} />);
+    expect(screen.getByText(/^Private room · /)).toBeOnTheScreen();
+    expect(screen.queryByText('Private')).toBeNull();
+  });
+});

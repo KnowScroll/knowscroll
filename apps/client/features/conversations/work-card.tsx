@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection, EncounterMetadata } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, universe } from '@knowscroll/design-tokens';
 import { CardButton, printedSurface, Tag, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { MarkedText } from '../talk-search/marked-text';
 import { PartWorldBand } from '../threads/part-world-band';
 
 /** Wide enough for its two buttons side by side. With larger text the second goes under the first. */
@@ -19,12 +20,15 @@ export function WorkPaper({
   metadata,
   updated = false,
   note,
+  found,
   children,
 }: {
   readonly assetId: string;
   readonly metadata: EncounterMetadata;
   readonly updated?: boolean;
   readonly note?: string | undefined;
+  /** What a search looked for, to mark it in the note. */
+  readonly found?: string | undefined;
   readonly children?: ReactNode;
 }) {
   const theme = useTalkTheme();
@@ -50,9 +54,9 @@ export function WorkPaper({
           </Text>
         )}
         {note === undefined ? null : (
-          <Text variant="bodyS" color={universe.ink} style={styles.note}>
+          <MarkedText variant="bodyS" color={universe.ink} style={styles.note} found={found}>
             {note}
-          </Text>
+          </MarkedText>
         )}
         {children}
       </View>
@@ -63,6 +67,7 @@ export function WorkPaper({
 export interface WorkCardProps {
   readonly card: ConversationContentProjection;
   readonly note?: string | undefined;
+  readonly found?: string | undefined;
   /** The challenge this card carries, drawn under its buttons (D-245). */
   readonly challenge?: ReactNode;
   /** Starts a thread about it with the other person. Absent when none can be started. */
@@ -75,7 +80,7 @@ export interface WorkCardProps {
  * encounter begins; reading it together makes a thread for the same two people, and starts nothing for either of them.
  * A corrected one opens the updated version; a withdrawn one stays in the chat as a quiet note.
  */
-export function WorkCard({ card, note, challenge, onTogether }: WorkCardProps) {
+export function WorkCard({ card, note, found, challenge, onTogether }: WorkCardProps) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
@@ -93,7 +98,7 @@ export function WorkCard({ card, note, challenge, onTogether }: WorkCardProps) {
   const word = metadata.kind === 'reel' ? 'Reel' : 'Scroll';
   const path = `/${metadata.kind}/${card.target.assetId}`;
   return (
-    <WorkPaper assetId={card.target.assetId} metadata={metadata} updated={corrected} note={note}>
+    <WorkPaper assetId={card.target.assetId} metadata={metadata} updated={corrected} note={note} found={found}>
       <View style={styles.actions}>
         <CardButton
           kind="ink"

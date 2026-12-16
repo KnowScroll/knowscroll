@@ -5,6 +5,7 @@ import { useFocusRing } from '../display/focus-ring';
 import { linkPress } from '../display/link';
 import { currentPageSemantics, linkSemantics } from '../display/semantics';
 import { Icon } from '../icons/icon';
+import type { IconName } from '../icons/icon-paths';
 import { PressScale } from '../motion';
 import { Text, useTypeStyle, type TextProps } from '../text/text';
 import { useTalkTheme } from './talk-theme';
@@ -138,22 +139,32 @@ export function FoundRow({
   );
 }
 
-/** A dark button over the foot of a chat that stands further back: "Back to latest". */
-export function LatestButton({ onPress }: { readonly onPress: () => void }) {
+/** A dark button over the foot of a chat that a search opened further back: "Back to latest". */
+export function FootPill({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly testID: string;
+}) {
   const theme = useTalkTheme();
   const focus = useFocusRing(theme.focusTone);
   return (
     <PressScale
       {...focus.props}
       accessibilityRole="button"
-      accessibilityLabel="Back to latest"
+      accessibilityLabel={label}
       onPress={onPress}
-      testID="back-to-latest"
+      testID={testID}
       style={[styles.latest, theme.name === 'sky' ? null : styles.raised, focus.style]}
     >
-      <Icon name="chevronDown" size={18} color={universe.paper} />
-      <Text variant="uiS" color={universe.paper} numberOfLines={1}>
-        Back to latest
+      <Icon name={icon} size={18} color={universe.paper} />
+      <Text variant="uiS" color={universe.paper} style={styles.who}>
+        {label}
       </Text>
     </PressScale>
   );
@@ -190,7 +201,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[2],
     paddingHorizontal: 18,
-    borderRadius: radius.pill,
+    paddingVertical: spacing[1],
+    borderRadius: 22,
     backgroundColor: universe.ink,
   },
   raised: { boxShadow: '0px 4px 0px 0px rgba(21,48,42,0.3)' },

@@ -11,6 +11,8 @@ export const SEARCH_WAIT_MS = 250;
 const TURN_MS = 2000;
 
 export interface TalkSearchState {
+  /** What is in the field, letter by letter. */
+  readonly typed: string;
   /**
    * `idle`: fewer than two letters. `searching`: the answer to the newest words is on its way, and `hits` are still those of
    * `words`. `too_slow`: the server stopped looking. `failed`: no answer came.
@@ -27,6 +29,8 @@ export interface TalkSearchState {
 }
 
 export interface TalkSearch {
+  /** The one chat or thread it looks in, if it is only one. */
+  readonly within: string | undefined;
   readonly getState: () => TalkSearchState;
   readonly subscribe: (listener: () => void) => () => void;
   /** What is in the field now. It is searched for after a short pause. */
@@ -39,6 +43,7 @@ export interface TalkSearch {
 }
 
 const nothing: TalkSearchState = {
+  typed: '',
   phase: 'idle',
   words: undefined,
   hits: [],
@@ -146,6 +151,7 @@ export function createTalkSearch(options: {
   }
 
   return {
+    within,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -153,6 +159,7 @@ export function createTalkSearch(options: {
     },
     type(typed) {
       const words = searchable(typed);
+      publish({ typed });
       if (stopped || words === wanted) return;
       wanted = words;
       if (words !== undefined) {
@@ -161,7 +168,7 @@ export function createTalkSearch(options: {
       }
       clearTimeout(timer);
       cursor = undefined;
-      publish(nothing);
+      publish({ ...nothing, typed });
     },
     again() {
       if (wanted !== undefined && !stopped) after(0, wanted);

@@ -11,6 +11,7 @@ import {
 import type { DirectConversationRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
 import { useReadingWhileInView } from '../../platform/use-reading-while-in-view';
+import { useStandsBack } from '../talk-search/found-message';
 
 /** How often an open thread asks again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -58,6 +59,6 @@ export function useConversationThread(
     refetchOnReconnect: true,
   });
   useListKeepsUp(scope, reference.conversationId, state.messages.at(-1)?.sequence ?? 0);
-  useReadingWhileInView(controller);
+  useReadingWhileInView(controller, useStandsBack());
   return { controller, state };
 }

@@ -1,12 +1,20 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { borderWidth, spacing } from '@knowscroll/design-tokens';
 import { Text, useTalkTheme } from '@knowscroll/ui';
+import { useColumnSearch } from '../talk-search/column-search';
+import { SearchButton } from '../talk-search/search-button';
+import { SearchColumn } from '../talk-search/search-column';
+import { useStartSearch } from '../talk-search/use-start-search';
 import { StartButton, useStartSomething, type StartSomething } from './start-something';
 import { LIST_COLUMN_WIDTH } from './talk-columns';
 import { TalkList, useTalkLists, type TalkLists } from './talk-list';
 
-/** Talk's list as the first column of a desktop: the title, the + and the rows, which scroll by themselves. */
+/**
+ * Talk's list as the first column of a desktop: the title, search, the + and the rows, which scroll by themselves. While
+ * somebody searches, the results stand in its place, also beside the chats that are opened from them (D-511).
+ */
 export function TalkColumn({
   scope,
   lists,
@@ -22,34 +30,51 @@ export function TalkColumn({
   readonly page?: boolean;
 }) {
   const theme = useTalkTheme();
+  const { search, close, scrolled } = useColumnSearch(scope);
+  const startSearch = useStartSearch(scope, true);
+  // What is different from when this page opened began, or ended, here: then the keyboard's focus goes along.
+  const [shown, setShown] = useState({ search, changed: false });
+  if (shown.search !== search) setShown({ search, changed: true });
   return (
     <View
       role={page ? undefined : 'complementary'}
       aria-label={page ? undefined : 'Conversations'}
       style={[styles.column, { borderRightColor: theme.line }]}
     >
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.top}>
-          <Text variant="heading" heading={page ? 1 : 2} color={theme.text}>
-            Talk
-          </Text>
-          <StartButton start={start} />
-        </View>
-        <TalkList
-          scope={scope}
+      {search !== undefined ? (
+        <SearchColumn
+          search={search}
           lists={lists}
-          currentId={currentId}
-          level={page ? 2 : 3}
-          // On Talk's own page the room beside the column says it, with the ways to begin.
-          empty={
-            page ? null : (
-              <Text variant="notice" color={theme.textQuiet} style={styles.empty}>
-                No chats yet
-              </Text>
-            )
-          }
+          page={page}
+          scrolled={scrolled}
+          justOpened={shown.changed}
+          onClose={close}
         />
-      </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.top}>
+            <Text variant="heading" heading={page ? 1 : 2} color={theme.text} style={styles.title}>
+              Talk
+            </Text>
+            <SearchButton onPress={() => startSearch()} justClosed={shown.changed} />
+            <StartButton start={start} />
+          </View>
+          <TalkList
+            scope={scope}
+            lists={lists}
+            currentId={currentId}
+            level={page ? 2 : 3}
+            // On Talk's own page the room beside the column says it, with the ways to begin.
+            empty={
+              page ? null : (
+                <Text variant="notice" color={theme.textQuiet} style={styles.empty}>
+                  No chats yet
+                </Text>
+              )
+            }
+          />
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -77,6 +102,7 @@ export function TalkInboxPane({
 const styles = StyleSheet.create({
   column: { width: LIST_COLUMN_WIDTH, borderRightWidth: borderWidth.hairline },
   content: { paddingHorizontal: 26, paddingTop: 26, paddingBottom: spacing[8] },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: -spacing[1] },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginHorizontal: -spacing[1] },
+  title: { flex: 1 },
   empty: { paddingTop: spacing[5] },
 });

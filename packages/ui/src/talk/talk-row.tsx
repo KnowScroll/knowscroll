@@ -7,6 +7,7 @@ import { currentPageSemantics, linkSemantics } from '../display/semantics';
 import { Icon } from '../icons/icon';
 import { FadeIn, PopIn, PressScale, Step } from '../motion';
 import { Text } from '../text/text';
+import { FoundText, type FoundPiece } from './found';
 import { passed } from './row-order';
 import { useTalkTheme } from './talk-theme';
 
@@ -18,6 +19,8 @@ export interface TalkRowProps {
   /** A face, a thread's worlds or a room's emblem. */
   readonly leading: ReactNode;
   readonly name: string;
+  /** The name in pieces, with the words in it that somebody searches for. */
+  readonly found?: readonly FoundPiece[] | undefined;
   /** A word beside the name: "Private", "Invited". */
   readonly tag?: string | undefined;
   /** The last words, or the room's own line. */
@@ -45,6 +48,7 @@ export function TalkRow({
   onPress,
   leading,
   name,
+  found,
   tag,
   line,
   time,
@@ -78,14 +82,13 @@ export function TalkRow({
       </View>
       <View style={styles.words} testID={`${testID}-words`}>
         <View style={styles.title}>
-          <Text
+          <FoundText
             variant="rowTitle"
             color={muted && !waits ? theme.textQuiet : theme.text}
             numberOfLines={1}
             style={styles.name}
-          >
-            {name}
-          </Text>
+            pieces={found ?? [{ text: name, found: false }]}
+          />
           {tag === undefined ? null : (
             <View style={[styles.tag, { borderColor: theme.text }]}>
               <Text variant="monoXs" color={theme.text}>

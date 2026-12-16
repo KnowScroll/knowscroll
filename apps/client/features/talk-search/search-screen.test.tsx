@@ -1,0 +1,161 @@
+import type * as React from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { AccountScopeState } from '@knowscroll/client-core';
+import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
+import { DisplayProvider } from '@knowscroll/ui';
+import { ConversationsScreen } from '../conversations/conversations-screen';
+import { SearchScreen } from './search-screen';
+
+const mockRouter = { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof React>('react');
+  return {
+    useRouter: () => mockRouter,
+    useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+  };
+});
+let mockAccount: AccountScopeState = { status: 'signed_out', reason: 'none' };
+jest.mock('../../providers/account-scope', () => ({
+  useAccountScopeIfPresent: () => ({ state: mockAccount, manager: { refresh: jest.fn() } }),
+  useAccountInitial: () => undefined,
+}));
+jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
+jest.mock('../../platform/command-id', () => ({
+  newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
+}));
+
+async function mount(server: ReturnType<typeof talkServer>, node: React.ReactNode, width = 390) {
+  mockAccount = { status: 'signed_in', scope: server.scope };
+  await render(
+    <QueryClientProvider client={server.scope.queryClient}>
+      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>
+    </QueryClientProvider>,
+  );
+}
+async function finish(server: ReturnType<typeof talkServer>) {
+  await screen.unmount();
+  server.scope.end();
+}
+const asked = (server: ReturnType<typeof talkServer>) =>
+  server.requests.filter(({ path }) => path === '/v1/social/search').map(({ body }) => body);
+const field = () => screen.findByLabelText('Search names and messages');
+
+beforeEach(() => Object.values(mockRouter).forEach((one) => 'mockClear' in one && one.mockClear()));
+
+describe('searching Talk on a phone (labelled in-memory server)', () => {
+  it('says what can be found, and that nothing typed is kept, before anything is typed', async () => {
+    const server = talkServer();
+    await mount(server, <SearchScreen />);
+    expect(await screen.findByRole('header', { name: 'Search Talk' })).toBeOnTheScreen();
+    expect(screen.getByText('What you type here isn’t kept. There is no search history.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    await finish(server);
+  });
+
+  it('finds people and threads by name and messages by their words, and opens the chat there', async () => {
+    const server = talkServer();
+    server.bothInThread('Ravi and the tides');
+    server.peerSays('high tide at six');
+    server.peerSays('see you there');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'ravi');
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    expect(screen.getByTestId(`talk-thread-${createdThread.threadId}`)).toBeOnTheScreen();
+    await fireEvent.changeText(await field(), 'tide');
+    const hit = await screen.findByTestId(`found-${id(1001)}`);
+    expect(hit).toHaveTextContent(/high tide at six/);
+    expect(asked(server).at(-1)).toMatchObject({ words: 'tide' });
+    await fireEvent.press(hit);
+    // What was searched for is in no address.
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/conversations\/0199a000[^t]*$/));
+    await finish(server);
+  });
+
+  it('says that there is nothing, and what was not searched', async () => {
+    const server = talkServer();
+    server.peerSays('hello');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'zebra');
+    expect(await screen.findByRole('header', { name: 'Nothing for “zebra”' })).toBeOnTheScreen();
+    expect(screen.getByText('Messages in rooms aren’t searched yet.')).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('says when the messages did not come, and asks again', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    server.failNext('/v1/social/search', 'server');
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'tide');
+    expect(await screen.findByText('Couldn’t search your messages')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('gives more than one page of messages on a press', async () => {
+    const server = talkServer();
+    for (let n = 1; n <= 33; n += 1) server.peerSays(`tide ${String(n)}`);
+    await mount(server, <SearchScreen />);
+    await fireEvent.changeText(await field(), 'tide');
+    expect(await screen.findByText('30+')).toBeOnTheScreen();
+    expect(screen.queryByTestId(`found-${id(1003)}`)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /more/i }));
+    expect(await screen.findByTestId(`found-${id(1003)}`)).toBeOnTheScreen();
+    expect(screen.getByText('33')).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('looks in one chat only, and names it', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    await mount(server, <SearchScreen within={conversation.conversationId} />);
+    const one = await screen.findByLabelText(`Search in ${peer.displayName}`);
+    await fireEvent.changeText(one, 'tide');
+    expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
+    expect(asked(server).at(-1)).toMatchObject({ within: conversation.conversationId });
+    expect(screen.queryByText('Chats, threads and rooms')).toBeNull();
+    await finish(server);
+  });
+});
+
+describe('searching in Talk’s column on a desktop', () => {
+  it('takes the place of the list, and gives it back', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    await mount(server, <ConversationsScreen />, 1440);
+    await screen.findByTestId(`talk-row-${conversation.conversationId}`);
+    await fireEvent.press(screen.getByRole('button', { name: 'Search Talk' }));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(`talk-row-${conversation.conversationId}`)).toBeNull();
+    await fireEvent.changeText(await field(), 'tide');
+    expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close search' }));
+    expect(await screen.findByTestId(`talk-row-${conversation.conversationId}`)).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('stays open, with its results, beside the chat that is opened from it', async () => {
+    const server = talkServer();
+    server.peerSays('high tide at six');
+    await mount(server, <ConversationsScreen />, 1440);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search Talk' }));
+    await fireEvent.changeText(await field(), 'tide');
+    await screen.findByTestId(`found-${id(1001)}`);
+    await screen.unmount();
+    await mount(server, <ConversationsScreen />, 1440);
+    expect(await screen.findByTestId(`found-${id(1001)}`)).toBeOnTheScreen();
+    expect((await field()).props['value']).toBe('tide');
+    await finish(server);
+  });
+
+  it('has no page of its own there: what is typed goes to the column', async () => {
+    const server = talkServer();
+    await mount(server, <SearchScreen />, 1440);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/conversations'));
+    await act(async () => undefined);
+    await finish(server);
+  });
+});

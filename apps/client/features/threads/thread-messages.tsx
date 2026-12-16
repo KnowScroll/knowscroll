@@ -2,9 +2,11 @@ import { StyleSheet, View } from 'react-native';
 import {
   capsuleLabel,
   endsRun,
+  firstAfter,
   groupByDay,
   invitesAfter,
   inviteWords,
+  towards,
   type ContentThreadController,
   type ContentThreadState,
   type OutgoingMessage,
@@ -22,13 +24,16 @@ import type {
 import { spacing } from '@knowscroll/design-tokens';
 import { Button, DateCapsule, MenuRow, TalkBubble, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals, useOpenAt } from '../conversations/chat-scroll';
-import { AwayDivider, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from '../conversations/message-views';
+import { AwayDivider, MissingMessages, NewSinceLine, RemovedMessage, RunTime } from '../conversations/message-views';
 import { hasMouse, TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from '../conversations/talk-message';
 import type { FollowEnd } from '../conversations/use-follow-end';
 import { useMessageJump } from '../conversations/use-message-jump';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { BranchCard } from '../scenarios/branch-card';
 import type { AvailableMessage } from '../scenarios/message-step';
+import { MarkedText } from '../talk-search/marked-text';
+import { useFoundInList } from '../talk-search/use-found-in-list';
+import type { OpenFound } from '../talk-search/use-open-found';
 import { SnippetCard } from './snippet-card';
 
 /** One thing in the thread's timeline: a message, a branch card at the moment it was made, or a friend who was invited. */
@@ -41,15 +46,16 @@ type Entry =
  * The messages with the branch cards among them, in the order they happened. A card goes where its
  * time falls; a tombstone has no time and stays after the message before it. A removed branch stays
  * where it was as a quiet note, so the conversation around it still reads in order. The line about a friend who was invited
- * stands under the message that was the newest then (D-510).
+ * stands under the message that was the newest then (D-510), and waits while that one is missing (`gap`, D-511).
  */
 export function timeline(
   messages: readonly ThreadMessage[],
   cards: readonly ScenarioCard[],
   invites: readonly ThreadInvite[] = [],
   hasOlder = false,
+  gap?: ContentThreadState['gap'],
 ): Entry[] {
-  const lines = invitesAfter(invites, messages, hasOlder);
+  const lines = invitesAfter(invites, messages, hasOlder, gap);
   const linesUnder = (sequence: number): Entry[] =>
     (lines.get(sequence) ?? []).map((invite) => ({ kind: 'invite', invite }));
   const waiting = [...cards].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
@@ -104,6 +110,7 @@ function startedLine(card: ScenarioCard, messages: readonly ThreadMessage[]): st
 function bodyOf(
   message: AvailableMessage,
   mine: boolean,
+  found: string | undefined,
   partOf: (assetId: string) => string | undefined,
   onOpenSnippet: (messageId: string) => void,
   /** Absent while the made-to-order Scrolls are off (D-436): a shared moment then has no What if… under it. */
@@ -118,9 +125,14 @@ function bodyOf(
       <View style={styles.snippet}>
         {note === undefined ? null : (
           <TalkBubble mine={mine} by={message.author.personId} tail={false}>
-            <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable={hasMouse()}>
+            <MarkedText
+              variant="bubble"
+              color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text}
+              selectable={hasMouse()}
+              found={found}
+            >
               {note}
-            </Text>
+            </MarkedText>
           </TalkBubble>
         )}
         <SnippetCard
@@ -168,6 +180,8 @@ export interface ThreadMessagesProps {
   readonly ownPersonId: string | undefined;
   readonly episodes: readonly ThreadEpisode[];
   readonly end: FollowEnd;
+  /** The message that a search opened this thread at, if one did. */
+  readonly opening: OpenFound;
   /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
   readonly under?: number;
   readonly onOpenSnippet: (messageId: string) => void;
@@ -199,6 +213,7 @@ export function ThreadMessages({
   ownPersonId,
   episodes,
   end,
+  opening,
   under = 0,
   onOpenSnippet,
   branches,
@@ -225,11 +240,16 @@ export function ThreadMessages({
     return part === undefined ? undefined : `Part ${String(part)}`;
   };
   const mineOf = (message: ThreadMessage) => message.status === 'available' && message.author.personId === ownPersonId;
-  const awayFrom = firstAwayMessage(state.messages, state.awayAfterSequence);
-  const newSinceFrom = firstAwayMessage(state.messages, state.newSinceSequence);
-  useOpenAt(end, jumper.rowOf, newSinceFrom, under);
-  const jump = (sequence: number) =>
-    void jumper.jump(sequence, { hasOlder: () => controller.getState().hasOlder, loadOlder: controller.loadOlder });
+  const { gap } = state;
+  const awayFrom = firstAfter(state.messages, state.awayAfterSequence, gap);
+  const newSinceFrom = firstAfter(state.messages, state.newSinceSequence, gap);
+  useOpenAt(end, jumper.rowOf, opening.found === undefined ? newSinceFrom : undefined, under);
+  const { wordsIn, foot } = useFoundInList({ opening, end, jumper, under });
+  const jump = (sequence: number) => void jumper.jump(sequence, towards(controller, sequence));
+  /** The first message after the ones that are missing. */
+  const afterHole = (entry: Entry | undefined) =>
+    gap !== undefined && entry?.kind === 'message' && entry.message.sequence === gap.before;
+  const hole = <MissingMessages busy={state.loadingBetween} onShow={() => void controller.loadBetween()} />;
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
     void controller.react(message.messageId, kind, present);
   return (
@@ -239,6 +259,7 @@ export function ThreadMessages({
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
       under={under}
+      foot={foot}
       testID="thread-messages"
     >
       {state.messages.length === 0 && outgoing.length === 0 ? (
@@ -246,102 +267,108 @@ export function ThreadMessages({
           Nothing said yet. Say why you’re sharing it, or let it speak.
         </Text>
       ) : null}
-      {groupByDay(timeline(state.messages, madeToOrder ? branches : [], state.invites, state.hasOlder), timeOf).map(
-        (group) => (
-          <View key={group.key}>
-            <DateCapsule label={capsuleLabel(group.at, now)} />
-            <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
-              {group.items.map((entry, index) => {
-                if (entry.kind === 'branch')
-                  return (
-                    <View key={entry.card.nodeId} role="listitem" style={styles.branch}>
-                      <BranchCard
-                        card={entry.card}
-                        starterIsYou={entry.card.startedBy?.personId === ownPersonId}
-                        openedByYou={openedBranches.includes(entry.card.nodeId)}
-                        startedLine={startedLine(entry.card, state.messages)}
-                        now={now}
-                        onOpen={onOpenBranch}
-                        onRemove={onRemoveBranch}
-                        onContinue={onContinueBranch}
-                      />
-                    </View>
-                  );
-                if (entry.kind === 'invite')
-                  return (
-                    <InviteLine
-                      key={`invite-${entry.invite.person.personId}`}
-                      invite={entry.invite}
-                      ownPersonId={ownPersonId}
-                    />
-                  );
-                const { message } = entry;
-                const mine = mineOf(message);
-                const endTime = runEndTime(entry, group.items[index + 1]);
+      {groupByDay(
+        timeline(state.messages, madeToOrder ? branches : [], state.invites, state.hasOlder, gap),
+        timeOf,
+      ).map((group) => (
+        <View key={group.key}>
+          {afterHole(group.items[0]) ? hole : null}
+          <DateCapsule label={capsuleLabel(group.at, now)} />
+          <View role="list" accessibilityLabel={`Messages in this thread, ${capsuleLabel(group.at, now)}`}>
+            {group.items.map((entry, index) => {
+              if (entry.kind === 'branch')
                 return (
-                  <View
-                    key={message.sequence}
-                    ref={jumper.register(message.sequence)}
-                    collapsable={false}
-                    role="listitem"
-                    style={styles.item}
-                  >
-                    {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
-                    {message.sequence === awayFrom ? <AwayDivider /> : null}
-                    {message.status === 'unavailable' ? (
-                      <RemovedMessage mine={mine} />
-                    ) : (
-                      <Arriving when={!mine && isNew(message.sequence)}>
-                        {mine || !startsRun(group.items[index - 1], entry) ? null : (
-                          <View style={styles.who}>
-                            <Text variant="metaS" color={theme.nameOf(message.author.personId)}>
-                              {message.author.displayName}
-                            </Text>
-                          </View>
-                        )}
-                        <TalkMessage
-                          message={message}
-                          all={state.messages}
-                          wishes={state.wishes}
-                          mine={mine}
-                          group
-                          ownPersonId={ownPersonId}
-                          lit={jumper.lit === message.sequence}
-                          open
-                          body={bodyOf(
-                            message,
-                            mine,
-                            partOf,
-                            onOpenSnippet,
-                            madeToOrder ? (asked) => onAsk(asked, 'what_if') : undefined,
-                            theme,
-                          )}
-                          onReply={onReply}
-                          onReact={react}
-                          onReport={mine ? undefined : onReport}
-                          onJump={jump}
-                          extraRows={(close) =>
-                            madeToOrder ? (
-                              <AskRows
-                                message={message}
-                                onAsk={(asked, kind) => {
-                                  close();
-                                  onAsk(asked, kind);
-                                }}
-                              />
-                            ) : null
-                          }
-                        />
-                      </Arriving>
-                    )}
-                    {endTime === undefined ? null : <RunTime at={endTime} mine={mine} />}
+                  <View key={entry.card.nodeId} role="listitem" style={styles.branch}>
+                    <BranchCard
+                      card={entry.card}
+                      starterIsYou={entry.card.startedBy?.personId === ownPersonId}
+                      openedByYou={openedBranches.includes(entry.card.nodeId)}
+                      startedLine={startedLine(entry.card, state.messages)}
+                      now={now}
+                      onOpen={onOpenBranch}
+                      onRemove={onRemoveBranch}
+                      onContinue={onContinueBranch}
+                    />
                   </View>
                 );
-              })}
-            </View>
+              if (entry.kind === 'invite')
+                return (
+                  <InviteLine
+                    key={`invite-${entry.invite.person.personId}`}
+                    invite={entry.invite}
+                    ownPersonId={ownPersonId}
+                  />
+                );
+              const { message } = entry;
+              const mine = mineOf(message);
+              const next = group.items[index + 1];
+              const endTime = runEndTime(entry, afterHole(next) ? undefined : next);
+              return (
+                <View
+                  key={message.sequence}
+                  ref={jumper.register(message.sequence)}
+                  collapsable={false}
+                  role="listitem"
+                  style={styles.item}
+                >
+                  {index > 0 && afterHole(entry) ? hole : null}
+                  {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
+                  {message.sequence === awayFrom ? <AwayDivider /> : null}
+                  {message.status === 'unavailable' ? (
+                    <RemovedMessage mine={mine} />
+                  ) : (
+                    <Arriving when={!mine && isNew(message.sequence)}>
+                      {mine || !(afterHole(entry) || startsRun(group.items[index - 1], entry)) ? null : (
+                        <View style={styles.who}>
+                          <Text variant="metaS" color={theme.nameOf(message.author.personId)}>
+                            {message.author.displayName}
+                          </Text>
+                        </View>
+                      )}
+                      <TalkMessage
+                        message={message}
+                        all={state.messages}
+                        wishes={state.wishes}
+                        mine={mine}
+                        group
+                        ownPersonId={ownPersonId}
+                        lit={jumper.lit === message.sequence}
+                        open
+                        body={bodyOf(
+                          message,
+                          mine,
+                          wordsIn(message.sequence),
+                          partOf,
+                          onOpenSnippet,
+                          madeToOrder ? (asked) => onAsk(asked, 'what_if') : undefined,
+                          theme,
+                        )}
+                        found={wordsIn(message.sequence)}
+                        onReply={onReply}
+                        onReact={react}
+                        onReport={mine ? undefined : onReport}
+                        onJump={jump}
+                        extraRows={(close) =>
+                          madeToOrder ? (
+                            <AskRows
+                              message={message}
+                              onAsk={(asked, kind) => {
+                                close();
+                                onAsk(asked, kind);
+                              }}
+                            />
+                          ) : null
+                        }
+                      />
+                    </Arriving>
+                  )}
+                  {endTime === undefined ? null : <RunTime at={endTime} mine={mine} />}
+                </View>
+              );
+            })}
           </View>
-        ),
-      )}
+        </View>
+      ))}
       <OutgoingList
         entries={outgoing}
         messages={state.messages}

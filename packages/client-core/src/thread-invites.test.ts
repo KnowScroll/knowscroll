@@ -74,6 +74,17 @@ describe('where the line is', () => {
     // Just before the first one that is here.
     expect(invitesAfter([line(4)], messages, true)).toEqual(new Map([[0, [line(4)]]]));
   });
+  it('waits while it belongs among messages that are missing in between', () => {
+    const gap = { after: 8, before: 20 };
+    const held = [...messages, message(20)];
+    expect(invitesAfter([line(12)], held, false, gap)).toEqual(new Map());
+    expect(invitesAfter([line(8), line(20)], held, false, gap)).toEqual(
+      new Map([
+        [8, [line(8)]],
+        [20, [line(20)]],
+      ]),
+    );
+  });
 });
 
 describe('somebody who has not answered', () => {

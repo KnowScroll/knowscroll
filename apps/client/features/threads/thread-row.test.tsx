@@ -101,3 +101,30 @@ describe('opening a thread from Talk’s list in a phone’s browser (D-509)', (
     expect(screen.getByTestId('chat-face')).toBeOnTheScreen();
   });
 });
+
+describe('a thread that a search found', () => {
+  const found = (width: number) =>
+    render(
+      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
+        <ThreadRow
+          item={summary({
+            people: [asha, { ...asha, personId: id(11), handle: 'ci.me', displayName: 'Me' }],
+            latestMessageSequence: 4,
+          })}
+          found="tide"
+        />
+      </DisplayProvider>,
+    );
+
+  it('says who is in it, with the words marked in its name and no marks', async () => {
+    await found(390);
+    expect(screen.getByTestId('found-words')).toHaveTextContent('Tide');
+    expect(screen.getByText('Thread · you and Asha')).toBeOnTheScreen();
+    expect(screen.queryByTestId(`talk-thread-${id(1)}-dot`, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('counts the people in Talk’s column, which has no room for their names', async () => {
+    await found(1440);
+    expect(screen.getByText('Thread · 2 people')).toBeOnTheScreen();
+  });
+});

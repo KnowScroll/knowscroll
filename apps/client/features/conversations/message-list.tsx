@@ -3,7 +3,9 @@ import {
   capsuleLabel,
   deliveryWord,
   endsRun,
+  firstAfter,
   groupByDay,
+  towards,
   type FriendTyping,
   type RunStep,
   type ThreadController,
@@ -13,10 +15,12 @@ import type { ConversationMessage, MessageReactionKind } from '@knowscroll/contr
 import { spacing } from '@knowscroll/design-tokens';
 import { DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
 import { useRecordingPaused } from '../../providers/use-recording-paused';
+import { useFoundInList } from '../talk-search/use-found-in-list';
+import type { OpenFound } from '../talk-search/use-open-found';
 import { ChallengeBlock } from './challenge-block';
 import { CHAT_HEADER_ROOM } from './chat-header';
 import { Arriving, ChatScroll, FriendTypingRow, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
-import { AwayDivider, firstAwayMessage, NewSinceLine, RemovedMessage, RunTime } from './message-views';
+import { AwayDivider, MissingMessages, NewSinceLine, RemovedMessage, RunTime } from './message-views';
 import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from './talk-message';
 import { rootOfCard, type ThreadRoot } from './thread-roots';
 import type { FollowEnd } from './use-follow-end';
@@ -57,6 +61,8 @@ export interface MessageListProps {
   readonly typing: FriendTyping;
   readonly conversationId: string;
   readonly end: FollowEnd;
+  /** The message that a search opened this chat at, if one did. */
+  readonly opening: OpenFound;
   /** Reports another person's message. */
   readonly onReport: (message: Available) => void;
   /** Starts a reply to a message (the chip waits above the message box). */
@@ -79,6 +85,7 @@ export function MessageList({
   typing,
   conversationId,
   end,
+  opening,
   onReport,
   onReply,
   onTogether,
@@ -96,11 +103,15 @@ export function MessageList({
   const friendTypes = useFriendTyping(typing, conversationId, newestOfTheirs) && !state.ended;
   const ownPersonId = ownPersonIdOf(state);
   const now = new Date();
-  const awayFrom = firstAwayMessage(messages, state.awayAfterSequence);
-  const newSinceFrom = firstAwayMessage(messages, state.newSinceSequence);
-  useOpenAt(end, jumper.rowOf, newSinceFrom, CHAT_HEADER_ROOM);
-  const jump = (sequence: number) =>
-    void jumper.jump(sequence, { hasOlder: () => controller.getState().hasOlder, loadOlder: controller.loadOlder });
+  const { gap } = state;
+  const awayFrom = firstAfter(messages, state.awayAfterSequence, gap);
+  const newSinceFrom = firstAfter(messages, state.newSinceSequence, gap);
+  useOpenAt(end, jumper.rowOf, opening.found === undefined ? newSinceFrom : undefined, CHAT_HEADER_ROOM);
+  const { wordsIn, foot } = useFoundInList({ opening, end, jumper, under: CHAT_HEADER_ROOM });
+  const jump = (sequence: number) => void jumper.jump(sequence, towards(controller, sequence));
+  /** The first message after the ones that are missing. */
+  const afterHole = (message: ConversationMessage | undefined) => gap !== undefined && message?.sequence === gap.before;
+  const hole = <MissingMessages busy={state.loadingBetween} onShow={() => void controller.loadBetween()} />;
   const react = (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) =>
     void controller.react(message.messageId, kind, present);
   return (
@@ -110,6 +121,7 @@ export function MessageList({
       older={{ more: state.hasOlder, loading: state.loadingOlder, load: () => void controller.loadOlder() }}
       offline={state.offline}
       under={CHAT_HEADER_ROOM}
+      foot={foot}
       testID="conversation-messages"
     >
       {messages.length === 0 && outgoing.length === 0 ? (
@@ -119,12 +131,14 @@ export function MessageList({
       ) : null}
       {groupByDay(messages, timeOf).map((group) => (
         <View key={group.key}>
+          {afterHole(group.items[0]) ? hole : null}
           <DateCapsule label={capsuleLabel(group.at, now)} />
           <View role="list" accessibilityLabel={`Messages with ${name}, ${capsuleLabel(group.at, now)}`}>
             {group.items.map((message, index) => {
               const mine = mineOf(message);
               const step = stepOf(message);
-              const lastOfRun = step !== undefined && endsRun(step, stepOf(group.items[index + 1]));
+              const next = group.items[index + 1];
+              const lastOfRun = step !== undefined && endsRun(step, afterHole(next) ? undefined : stepOf(next));
               return (
                 <View
                   key={message.sequence}
@@ -133,6 +147,7 @@ export function MessageList({
                   role="listitem"
                   style={styles.item}
                 >
+                  {index > 0 && afterHole(message) ? hole : null}
                   {message.sequence === newSinceFrom ? <NewSinceLine /> : null}
                   {message.sequence === awayFrom ? <AwayDivider /> : null}
                   {message.status === 'unavailable' ? (
@@ -147,7 +162,15 @@ export function MessageList({
                         ownPersonId={ownPersonId}
                         lit={jumper.lit === message.sequence}
                         open={!state.ended}
-                        body={bodyOf(message, onTogether, state, controller, recordingPaused)}
+                        body={bodyOf(
+                          message,
+                          wordsIn(message.sequence),
+                          onTogether,
+                          state,
+                          controller,
+                          recordingPaused,
+                        )}
+                        found={wordsIn(message.sequence)}
                         onReply={onReply}
                         onReact={react}
                         onReport={mine ? undefined : () => onReport(message)}
@@ -188,6 +211,7 @@ export function MessageList({
 /** What a message says: its words, or the card it shares with a way to read or watch it together. */
 function bodyOf(
   message: Available,
+  found: string | undefined,
   onTogether: MessageListProps['onTogether'],
   state: ThreadState,
   controller: ThreadController,
@@ -203,6 +227,7 @@ function bodyOf(
       <WorkCard
         card={body.content}
         note={body.note}
+        found={found}
         challenge={
           challenge === undefined ? undefined : (
             <ChallengeBlock

@@ -7,6 +7,7 @@ import { layout, spacing, type Breakpoint } from '@knowscroll/design-tokens';
 import { StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
+import { FoundInChat } from '../talk-search/found-message';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatOpening } from './chat-opening';
 import { TalkInboxPane } from './talk-inbox-pane';
@@ -50,47 +51,49 @@ export function ChatPage({
   // open chat keeps its controller, its reads, its socket, its player and any message still being sent.
   return (
     <TalkFrame>
-      <View style={styles.panes}>
-        {withInbox ? <TalkInboxPane scope={state.scope} currentId={currentId} /> : null}
-        <View style={withInbox ? styles.chat : styles.fill}>
-          <ChatOpening chatId={currentId ?? ''}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-            >
-              {state.status === 'signed_in' ? (
-                children(state.scope)
-              ) : (
-                <View style={underChatHeader}>
-                  <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name={name} />
-                  {state.status === 'unavailable' ? (
-                    <StateBlock
-                      tone={tone}
-                      title="Can’t reach your account"
-                      body={`Reconnect to ${reason}.`}
-                      actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
-                    />
-                  ) : (
-                    <StateBlock
-                      tone={tone}
-                      title={`Sign in to ${reason}`}
-                      actions={[
-                        {
-                          label: 'Sign in',
-                          variant: 'primary',
-                          role: 'link',
-                          href: '/welcome',
-                          onPress: () => router.navigate('/welcome'),
-                        },
-                      ]}
-                    />
-                  )}
-                </View>
-              )}
-            </KeyboardAvoidingView>
-          </ChatOpening>
+      <FoundInChat chatId={currentId ?? ''}>
+        <View style={styles.panes}>
+          {withInbox ? <TalkInboxPane scope={state.scope} currentId={currentId} /> : null}
+          <View style={withInbox ? styles.chat : styles.fill}>
+            <ChatOpening chatId={currentId ?? ''}>
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+              >
+                {state.status === 'signed_in' ? (
+                  children(state.scope)
+                ) : (
+                  <View style={underChatHeader}>
+                    <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name={name} />
+                    {state.status === 'unavailable' ? (
+                      <StateBlock
+                        tone={tone}
+                        title="Can’t reach your account"
+                        body={`Reconnect to ${reason}.`}
+                        actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
+                      />
+                    ) : (
+                      <StateBlock
+                        tone={tone}
+                        title={`Sign in to ${reason}`}
+                        actions={[
+                          {
+                            label: 'Sign in',
+                            variant: 'primary',
+                            role: 'link',
+                            href: '/welcome',
+                            onPress: () => router.navigate('/welcome'),
+                          },
+                        ]}
+                      />
+                    )}
+                  </View>
+                )}
+              </KeyboardAvoidingView>
+            </ChatOpening>
+          </View>
         </View>
-      </View>
+      </FoundInChat>
     </TalkFrame>
   );
 }

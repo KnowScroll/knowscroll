@@ -30,7 +30,7 @@ export function ThreadCard({
   ...chat
 }: ThreadActions & { readonly visible: boolean; readonly onClose: () => void }) {
   const { title, about, people, standing, participants, invites, places, episodes, muted } = chat;
-  const { onOpen, onPart, onMute, onInvite, onReport } = chat;
+  const { onOpen, onPart, onMute, onSearch, onInvite, onReport } = chat;
   const [asking, setAsking] = useAsking();
   /** A sheet to open once this one has gone: a phone shows only one at a time. */
   const next = useRef<() => void>(undefined);
@@ -77,6 +77,7 @@ export function ThreadCard({
               />
             )}
             <CardTile {...INVITE} onPress={() => after(onInvite)} />
+            <CardTile icon="search" words="Search" label="Search this thread" onPress={() => leaving(onSearch)} />
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
           <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />
@@ -101,7 +102,8 @@ export function ThreadCard({
 
 /** The thread card, lying flat beside the thread on a desktop (D-509). */
 export function ThreadPanel(chat: ThreadActions) {
-  const { title, about, standing, participants, invites, places, episodes, muted, onOpen, onMute, onInvite } = chat;
+  const { title, about, standing, participants, invites, places, episodes, muted, onOpen, onMute, onSearch, onInvite } =
+    chat;
   const theme = useTalkTheme();
   const [asking, setAsking] = useAsking();
   const mute = muteWords(muted);
@@ -145,6 +147,7 @@ export function ThreadPanel(chat: ThreadActions) {
               />
             )}
             <CardButton icon={INVITE.icon} label={INVITE.words} accessibilityLabel={INVITE.label} onPress={onInvite} />
+            <CardButton round icon="search" label="Search" accessibilityLabel="Search this thread" onPress={onSearch} />
             <CardButton
               round
               icon={mute.icon}

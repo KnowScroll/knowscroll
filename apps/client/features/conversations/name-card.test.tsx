@@ -30,6 +30,7 @@ const act = {
   onClose: jest.fn(),
   onUniverse: jest.fn(),
   onStartThread: jest.fn(),
+  onSearch: jest.fn(),
   onMute: jest.fn(),
   onLeave: jest.fn(),
   onBlock: jest.fn(),
@@ -62,6 +63,9 @@ describe('the card behind a friend’s name', () => {
     expect(screen.getByText('@ravi')).toBeOnTheScreen();
     await press('Mute notifications');
     expect(act.onMute).toHaveBeenCalledWith(true);
+    await press('Search this chat');
+    await waitFor(() => expect(act.onSearch).toHaveBeenCalledTimes(1));
+    expect(act.onClose).toHaveBeenCalled();
     for (const name of ['Visit Ravi Menon’s universe', 'Start thread', 'Leave conversation', 'Report Ravi Menon'])
       expect(screen.getByRole('button', { name })).toBeOnTheScreen();
   });

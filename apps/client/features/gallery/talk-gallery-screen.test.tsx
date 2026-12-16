@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { personColours, talkMotion } from '@knowscroll/design-tokens';
 import { REACTION_LABELS } from '@knowscroll/ui';
 import { placeViews } from '../conversations/talk-test-places';
@@ -22,7 +22,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(17);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(19);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -38,6 +38,15 @@ describe('the Talk gallery', () => {
     expect(top()).toHaveTextContent(/Venkatanarasimharajuvaripeta/);
     for (const key of ['mentions', 'count', 'muted', 'open'])
       expect(screen.getByTestId(`gallery-row-daylight-${key}`)).toBeOnTheScreen();
+  });
+
+  it('has a search, with what is typed marked in a name and in messages', async () => {
+    await render(<TalkGalleryScreen />);
+    const sky = within(screen.getByTestId('talk-gallery-search-sky'));
+    expect(sky.getAllByTestId('found-words').map((mark) => mark.props['children'])).toEqual(['Tide', 'tide', 'Tide']);
+    await fireEvent.changeText(sky.getByLabelText('Search names and messages, sky'), 'bulge');
+    expect(sky.getAllByTestId('found-words')).toHaveLength(1);
+    expect(sky.getByRole('button', { name: 'Back to latest' })).toBeOnTheScreen();
   });
 
   it('has a friend who types, and sends or stops', async () => {

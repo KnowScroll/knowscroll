@@ -24,6 +24,7 @@ const did = {
   onPart: jest.fn(),
   onCall: jest.fn(),
   onMute: jest.fn(),
+  onSearch: jest.fn(),
   onInvite: jest.fn(),
   onLeave: jest.fn(),
   onReport: jest.fn(),
@@ -48,6 +49,7 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   onCall: did.onCall,
   onMap: undefined,
   onMute: did.onMute,
+  onSearch: did.onSearch,
   onInvite: did.onInvite,
   onLeave: did.onLeave,
   onReport: did.onReport,
@@ -78,6 +80,12 @@ describe.each([
   ['the card on a phone', card],
   ['the panel on a desktop', panel],
 ])('a thread in full: %s (D-509)', (_name, show) => {
+  it('searches the thread', async () => {
+    await render(show());
+    await fireEvent.press(screen.getByRole('button', { name: 'Search this thread' }));
+    await waitFor(() => expect(did.onSearch).toHaveBeenCalledTimes(1));
+  });
+
   it('says what the thread is, and who is on which part in words', async () => {
     await render(show());
     expect(screen.getByRole('header', { name: 'Moon & tides' })).toBeTruthy();

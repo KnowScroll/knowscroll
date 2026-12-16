@@ -22,7 +22,7 @@ export interface NameCardProps extends ChatActions {
  * share; and the ways out. It holds everything the old ⋯ menu did. What can't be done has no button.
  */
 export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
-  const { peer, muted, accountDeleted, onUniverse, onStartThread, onMute, onReport } = chat;
+  const { peer, muted, accountDeleted, onUniverse, onStartThread, onSearch, onMute, onReport } = chat;
   const { reducedMotion } = useDisplay();
   const [asking, setAsking] = useState<Asking>();
   const [landed, setLanded] = useState(false);
@@ -92,6 +92,12 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
                 onPress={() => thenSheet(onStartThread)}
               />
             )}
+            <CardTile
+              icon="search"
+              words="Search"
+              label="Search this chat"
+              onPress={() => closeThen(onClose, onSearch)}
+            />
             <CardTile
               icon={muted ? 'bell' : 'bellOff'}
               words={muted ? 'Unmute' : 'Mute'}

@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { talkThemes, universe } from '@knowscroll/design-tokens';
 import { renderOn } from '../test-support/render';
-import { FoundGroup, FoundRow, FoundText, LatestButton, type FoundRowProps } from './found';
+import { FootPill, FoundGroup, FoundRow, FoundText, type FoundRowProps } from './found';
 import { TalkRow } from './talk-row';
 import { TalkThemeProvider } from './talk-theme';
 
@@ -101,7 +101,7 @@ describe('the way back to the newest message', () => {
   it.each(['sky', 'daylight'] as const)('is a dark button with light words (%s)', async (name) => {
     await renderOn(
       <TalkThemeProvider name={name}>
-        <LatestButton onPress={onPress} />
+        <FootPill icon="chevronDown" label="Back to latest" onPress={onPress} testID="back-to-latest" />
       </TalkThemeProvider>,
     );
     const button = screen.getByRole('button', { name: 'Back to latest' });

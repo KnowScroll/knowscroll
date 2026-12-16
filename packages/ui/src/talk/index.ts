@@ -22,6 +22,8 @@ export { CardButton, type CardButtonProps } from './card-button';
 export { CardRow, cardRule, type CardRowProps } from './card-row';
 export { CardField, type CardFieldProps } from './card-field';
 export { TalkGroup, TalkGroupCard, TalkGroupLabel, TalkRow, type TalkRowProps } from './talk-row';
+export { FoundGroup, FoundRow, FoundText, FootPill, type FoundPiece, type FoundRowProps } from './found';
+export { SearchField, type SearchFieldProps } from './search-field';
 export { TalkListLoading, type TalkListLoadingProps } from './talk-list-loading';
 export { TalkButton, type TalkButtonProps } from './talk-button';
 export { TypingDots } from './typing-dots';

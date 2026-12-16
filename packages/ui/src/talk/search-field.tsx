@@ -47,7 +47,7 @@ export function SearchField({
   };
   return (
     <View
-      role="search"
+      accessibilityRole="search"
       testID="search-box"
       style={[styles.field, { backgroundColor: theme.input.fill, borderColor: focused ? theme.focus : 'transparent' }]}
     >
@@ -105,7 +105,9 @@ export function SearchField({
           testID="search-end"
           style={[styles.end, focus.style]}
         >
-          <Icon name="close" size={18} strokeWidth={2.4} color={universe.ink} />
+          <View style={styles.round}>
+            <Icon name="close" size={18} strokeWidth={2.4} color={universe.ink} />
+          </View>
         </PressScale>
       )}
     </View>
@@ -143,16 +145,14 @@ const styles = StyleSheet.create({
   },
   name: { flexShrink: 1 },
   input: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 8, paddingHorizontal: 0 },
-  end: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  end: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  // Smaller than what can be pressed.
+  round: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    // The round ground is smaller than what can be pressed.
-    borderWidth: 4,
-    borderColor: 'transparent',
-    backgroundClip: 'padding-box',
     backgroundColor: 'rgba(21,48,42,0.12)',
-  } as object,
+  },
 });

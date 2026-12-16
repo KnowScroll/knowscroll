@@ -58,3 +58,18 @@ describe('a friend in Talk’s list', () => {
     expect(screen.getByText(`${peer.displayName} left`)).toBeOnTheScreen();
   });
 });
+
+describe('a friend that a search found', () => {
+  it('has the words marked in the name and the @name under it, and no time or marks', async () => {
+    await render(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <PersonRow item={summary()} found={peer.displayName.slice(0, 2).toLowerCase()} />
+      </DisplayProvider>,
+    );
+    expect(screen.getByTestId('found-words')).toHaveTextContent(peer.displayName.slice(0, 2));
+    expect(screen.getByText(`@${peer.handle}`)).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: `${peer.displayName}, @${peer.handle}` })).toBeOnTheScreen();
+    expect(mark('dot')).toBeNull();
+    expect(mark('time')).toBeNull();
+  });
+});

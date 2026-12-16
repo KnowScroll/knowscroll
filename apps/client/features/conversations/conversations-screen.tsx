@@ -8,6 +8,8 @@ import { StateBlock, TalkGround, Text, useDisplay, useTalkTheme } from '@knowscr
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
+import { SearchButton } from '../talk-search/search-button';
+import { useStartSearch } from '../talk-search/use-start-search';
 import { PlanetDisc } from '../universe/dial/dial-art';
 import { EmptyTalk } from './empty-talk-screen';
 import { StartButton, useStartSomething, type StartSomething } from './start-something';
@@ -24,13 +26,19 @@ interface TalkProps {
 /** Talk on a phone and a tablet: the list is the page. */
 function TalkPage({ scope, lists, start }: TalkProps) {
   const look = useTalkListLook();
+  const startSearch = useStartSearch(scope, false);
   return (
     <ScreenFrame
       tone={look.tone}
       backdrop={<TalkGround />}
       title="Talk"
       bodyOffset={spacing[2]}
-      trailing={<StartButton start={start} />}
+      trailing={
+        <View style={styles.buttons}>
+          <SearchButton onPress={() => startSearch()} />
+          <StartButton start={start} />
+        </View>
+      }
     >
       <TalkList scope={scope} lists={lists} empty={<EmptyTalk start={start} />} />
     </ScreenFrame>
@@ -119,6 +127,7 @@ export function ConversationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  buttons: { flexDirection: 'row', gap: spacing[2] },
   desktop: { flex: 1 },
   columns: { flex: 1, minHeight: 0, flexDirection: 'row' },
   beside: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', padding: spacing[8] },

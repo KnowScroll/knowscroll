@@ -150,14 +150,21 @@ export function NewSinceLine() {
   );
 }
 
-/** The sequence of the first message under the divider, if the divider is drawn at all. */
-export function firstAwayMessage(
-  messages: readonly { readonly sequence: number }[],
-  awayAfterSequence: number | undefined,
-): number | undefined {
-  return awayAfterSequence === undefined
-    ? undefined
-    : messages.find((message) => message.sequence > awayAfterSequence)?.sequence;
+/** Messages are missing here, between a place far back that a search opened and the newest ones (D-511). */
+export function MissingMessages({ busy, onShow }: { readonly busy: boolean; readonly onShow: () => void }) {
+  return (
+    <View style={styles.missing} testID="messages-between">
+      <Button
+        label="Show the messages in between"
+        size="sm"
+        variant="space"
+        surface={useTalkTheme().surface}
+        busy={busy}
+        busyLabel="Loading"
+        onPress={onShow}
+      />
+    </View>
+  );
 }
 
 /** A message that was removed keeps its place as a quiet note: nothing of what it said, and nothing of who. */
@@ -327,6 +334,7 @@ export function EndedNote({ children }: { readonly children: string | undefined 
 }
 
 const styles = StyleSheet.create({
+  missing: { alignItems: 'center', marginVertical: spacing[4] },
   away: {
     flexDirection: 'row',
     alignItems: 'center',

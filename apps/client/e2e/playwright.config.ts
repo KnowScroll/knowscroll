@@ -51,6 +51,7 @@ export default defineConfig({
         'a11y-smoke.spec.ts',
         'talk-smoke.spec.ts',
         'talk-reply-react-smoke.spec.ts',
+        'talk-search-smoke.spec.ts',
         'talk-seen-smoke.spec.ts',
         'talk-name-card-smoke.spec.ts',
         'talk-plus-smoke.spec.ts',

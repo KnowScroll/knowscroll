@@ -83,5 +83,12 @@ export function useMessageJump(scrollRef: RefObject<ScrollViewInstance | null>, 
     [lightMessage, reducedMotion, scrollRef],
   );
 
-  return { register, rowOf, jump, lit, flash: reducedMotion ? ('outline' as const) : ('fill' as const) };
+  return {
+    register,
+    rowOf,
+    jump,
+    light: lightMessage,
+    lit,
+    flash: reducedMotion ? ('outline' as const) : ('fill' as const),
+  };
 }

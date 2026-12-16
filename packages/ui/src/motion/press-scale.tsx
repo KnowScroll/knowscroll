@@ -1,4 +1,5 @@
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, type HostInstance, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { pressScale } from '@knowscroll/design-tokens';
 import { ownOpacity } from './own-opacity';
@@ -10,6 +11,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const reducedDim = 0.3;
 
 export interface PressScaleProps extends Omit<PressableProps, 'style'> {
+  readonly ref?: Ref<HostInstance> | undefined;
   /** A whole row: it is wide, so it shrinks less. */
   readonly row?: boolean | undefined;
   /** Its own look, but not `transform`: the press sets that. */
