@@ -1,4 +1,5 @@
 import {
+  MAX_THREAD_FRIENDS,
   ContentThreadCreationSchema,
   CreateContentThreadSchema,
   InviteToThreadSchema,
@@ -288,7 +289,11 @@ export function makeThreadCommands(p: ThreadPorts) {
         async decide(context) {
           const { scope, entered, now } = context;
           const [friend] = await p.threads.friends(scope, entered.owner.accountId, [command.personId]);
-          if (friend === undefined || !invitable(friend) || !hasSeatFor(entered.members, friend.accountId))
+          if (
+            friend === undefined ||
+            !invitable(friend) ||
+            !hasSeatFor(entered.members, friend.accountId, MAX_THREAD_FRIENDS + 1)
+          )
             return refuse('unavailable');
           const seated = entered.members.filter((member) => member.seated).map((member) => member.accountId);
           const others = new Set([...seated, ...(await p.threads.authors(entered.lock))]);

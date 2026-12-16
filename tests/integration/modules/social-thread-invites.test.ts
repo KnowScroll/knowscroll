@@ -1,6 +1,6 @@
 /** Inviting a friend into a thread that has already started, over real PostgreSQL (#1041, D-510). */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { eraseCurrentAccount } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
@@ -31,6 +31,9 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
   });
   afterAll(async () => {
     await database.drop();
+  });
+  beforeEach(() => {
+    clock.now = new Date(morning);
   });
 
   const threads = () => cases.threads;
@@ -409,8 +412,9 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       unwrap(await friendCommand(cases.friends, ravi, kenji, 'remove'));
       expect(await read(kenji, thread)).toMatchObject({ status: 'unavailable' });
       expect((await ready(asha, refs.asha)).invites).toEqual([]);
-      // Friends again (Kenji asks: Ravi asked a moment ago, and can't again so soon). The old invitation stays ended, and a new
+      // Friends again, once a new request can be sent (a week after the first one). The old invitation stays ended, and a new
       // one can be sent.
+      clock.now = new Date('2026-11-01T08:00:00Z');
       await friendsWith(kenji, ravi);
       expect(await read(kenji, thread)).toMatchObject({ status: 'unavailable' });
       unwrap(await invite(ravi, refs.ravi, kenji));
