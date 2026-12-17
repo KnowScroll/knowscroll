@@ -1,5 +1,5 @@
 import { MAX_REACTION_KINDS, type MessageReactionKind } from '@knowscroll/contracts';
-import { isRealReaction } from '../domain/reaction-kind.js';
+import { isRealReaction } from './reaction-kind.js';
 import type { ReactionStore } from './ports.js';
 
 export type ReactionPlan =

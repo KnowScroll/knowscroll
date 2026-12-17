@@ -588,7 +588,7 @@ describe('replies and reactions (real PostgreSQL)', () => {
       const { aRef, bRef } = await begin(a, b);
       const mine = unwrap(await send(a, aRef, text('a message by the person who stays')));
       const theirs = unwrap(await send(b, bRef, text('an answer by the person who leaves'), mine.messageId));
-      unwrap(await react(b, bRef, mine.messageId, 'heart', true));
+      for (const kind of ['heart', '🎉', ':party-parrot:']) unwrap(await react(b, bRef, mine.messageId, kind, true));
       unwrap(await react(a, aRef, theirs.messageId, 'spark', true));
       const cursor = (await snapshot(a, aRef)).catchUpCursor;
 
@@ -629,8 +629,8 @@ describe('replies and reactions (real PostgreSQL)', () => {
       const { aRef, bRef } = await begin(a, b);
       const mine = unwrap(await send(a, aRef, text('written by asha')));
       const theirs = unwrap(await send(b, bRef, text('written by ravi'), mine.messageId));
-      unwrap(await react(a, aRef, theirs.messageId, 'question', true));
-      unwrap(await react(b, bRef, mine.messageId, 'heart', true));
+      unwrap(await react(a, aRef, theirs.messageId, ':party-parrot:', true));
+      unwrap(await react(b, bRef, mine.messageId, '🎉', true));
 
       const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
       const outcome = await withScope(a.authority, (scope) =>
@@ -641,10 +641,10 @@ describe('replies and reactions (real PostgreSQL)', () => {
       expect(outcome.value['conversations']).toMatchObject({
         reactionsGiven: 1,
         reactionsTruncated: false,
-        yourReactions: [{ kind: 'question', on: 'a message from someone else' }],
+        yourReactions: [{ kind: ':party-parrot:', on: 'a message from someone else' }],
       });
       expect(file).not.toContain('written by ravi');
-      expect(file).not.toContain('heart');
+      expect(file).not.toContain('🎉');
       const reply = await withScope(b.authority, (scope) =>
         socialErasure.export!.read(scope, { accountId: b.accountId, reach: (ids) => Promise.resolve(new Set(ids)) }),
       );

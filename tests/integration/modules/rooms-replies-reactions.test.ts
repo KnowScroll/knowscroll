@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { MAX_REACTION_KINDS } from '@knowscroll/contracts';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   hideMessage,
@@ -301,6 +302,28 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       ).rejects.toThrow();
     });
 
+    it('has room for twenty different ones on a message, also when two people give the last one at once (D-516)', async () => {
+      const room = await gathering();
+      const message = unwrap(await say(world, room.asha, room.roomId, room.general, 'Everybody react'));
+      const give = (person: Friend, kind: string) =>
+        reactTo(world, person, room.roomId, room.general, message.messageId, kind);
+      const kinds = async () => new Set((await reactionRows(room.general)).map((row) => row.kind)).size;
+      const some = Array.from({ length: MAX_REACTION_KINDS - 1 }, (_, n) => String.fromCodePoint(0x1f600 + n));
+      for (const kind of some) unwrap(await give(room.asha, kind));
+
+      const answers = await Promise.all([give(room.ravi, '🎉'), give(room.kenji, '🦜')]);
+      expect(answers.map((answer) => answer.kind).sort()).toEqual(['ok', 'refused']);
+      expect(await kinds()).toBe(MAX_REACTION_KINDS);
+
+      expect(await give(room.asha, '🚀')).toEqual({ kind: 'refused', code: 'unavailable' });
+      expect(await give(room.asha, 'heart')).toEqual({ kind: 'refused', code: 'unavailable' });
+      expect(unwrap(await give(room.ravi, some[0]!))).toMatchObject({ changed: true });
+      // One that goes makes room for another.
+      unwrap(await reactTo(world, room.asha, room.roomId, room.general, message.messageId, some[1]!, false));
+      expect(unwrap(await give(room.kenji, '🚀'))).toMatchObject({ changed: true });
+      expect(await kinds()).toBe(MAX_REACTION_KINDS);
+    });
+
     it('refuses a message of another room, an unknown one, a hidden one and a tombstone as `unavailable`', async () => {
       const room = await gathering();
       const other = await gathering();
@@ -362,10 +385,12 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
         status: 'available',
         reactions: [{ kind: 'question', mine: false, people: [room.ravi.person] }],
       });
+      // Nobody else gave this emoji, so it goes with the person.
+      unwrap(await reactTo(world, room.ravi, room.roomId, room.general, message.messageId, ':party-parrot:'));
       unwrap(await friendCommand(world.friends, room.asha, room.ravi, 'block'));
       expect((await availableOf(room.asha, room.roomId, room.general, message.messageId)).reactions).toBeUndefined();
       // Kenji does not read it the same way.
-      expect((await availableOf(room.kenji, room.roomId, room.general, message.messageId)).reactions).toHaveLength(1);
+      expect((await availableOf(room.kenji, room.roomId, room.general, message.messageId)).reactions).toHaveLength(2);
     });
   });
 

@@ -202,7 +202,7 @@ test('reacting with any emoji: from the keys to the + and back, and the friend j
   const menu = page.getByRole('dialog', { name: 'Message options' });
   await page.getByRole('button', { name: /^Options for Ravi/ }).focus();
   await page.keyboard.press('e');
-  await menu.getByRole('button', { name: 'Any other emoji' }).focus();
+  await menu.getByRole('button', { name: 'More emoji' }).focus();
   await page.keyboard.press('Enter');
   await expect(picker(page)).toBeVisible();
   await expect(menu.getByRole('menuitem')).toHaveCount(0);
@@ -251,7 +251,7 @@ for (const viewport of [phone, { width: 320, height: 568 }])
       .getByRole('button')
       .focus();
     await page.keyboard.press('e');
-    const more = page.getByRole('button', { name: 'Any other emoji' });
+    const more = page.getByRole('button', { name: 'More emoji' });
     await expect(more).toBeInViewport({ ratio: 1 });
     await page.waitForTimeout(500);
     const target = await more.boundingBox();

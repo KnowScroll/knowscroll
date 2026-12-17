@@ -3,7 +3,6 @@ import { BlockStateSnapshot } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { StoredSnippetAnchor } from '../../content/public.js';
-import type { MessageReactionKind } from '@knowscroll/contracts';
 import type {
   Counters,
   DiscussionFigures,
@@ -625,7 +624,16 @@ export const discussionStore: DiscussionStore = {
   },
 
   async kindsOn(lock, discussionId, sequence) {
-    const rows = await trxOf(lock)
+    const trx = trxOf(lock);
+    // Those who react share the room's lock, so two could both find one free place. `setReaction` changes this row anyway.
+    await trx
+      .selectFrom('rooms.discussions')
+      .select('discussion_id')
+      .where('discussion_id', '=', discussionId)
+      .where('room_id', '=', lock.roomId)
+      .forNoKeyUpdate()
+      .execute();
+    const rows = await trx
       .selectFrom('rooms.message_reactions')
       .select('kind')
       .distinct()

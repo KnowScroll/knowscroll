@@ -390,10 +390,16 @@ export function ChatMessage(props: ChatMessageProps) {
         held={onReact === undefined ? undefined : given}
         onPick={onReact === undefined ? undefined : react}
         canPick={canGive}
-        emoji={{
-          ...emoji,
-          picker: <ReactionEmoji place={emoji} full={full} onPick={reactWith} onClose={() => menu.current?.leave()} />,
-        }}
+        emoji={
+          onReact === undefined
+            ? undefined
+            : {
+                ...emoji,
+                picker: (
+                  <ReactionEmoji place={emoji} full={full} onPick={reactWith} onClose={() => menu.current?.leave()} />
+                ),
+              }
+        }
         landing={landing?.spot}
         onLeave={() => setHeld((now) => (now === undefined ? undefined : { ...now, leaving: true }))}
         onClose={closeMenu}

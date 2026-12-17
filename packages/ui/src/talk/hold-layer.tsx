@@ -119,11 +119,13 @@ function Held({
   const [menuHeight, setMenuHeight] = useState(USUAL_MENU);
   const [over, setOver] = useState<ReactionKind | undefined>(undefined);
   /** The + was pressed. */
-  const [all, setAll] = useState(false);
+  const [more, setMore] = useState(false);
   /** The chat is coming back: nothing here can be used any more. */
   const [leaving, setLeaving] = useState(false);
   const [flying, setFlying] = useState<{ readonly kind: ReactionKind; readonly from: Spot } | undefined>(undefined);
   const open = !leaving;
+  /** All emoji stand there. When the chat ends meanwhile they go, and what can still be done comes back. */
+  const all = more && emoji !== undefined;
   const choosing = open && !all;
   const leave = () => {
     if (leaving) return;
@@ -137,10 +139,9 @@ function Held({
   const stand = { message: at, window: { width, height }, safe, align };
   const place = holdPlace({ ...stand, menuHeight, reactions: canReact, more: emoji !== undefined });
   /** Where all emoji stand, once they are open, and the message over them. */
-  const among =
-    all && emoji !== undefined
-      ? holdPlace({ ...stand, menuHeight: emoji.height, menuWide: emoji.width, reactions: false })
-      : undefined;
+  const among = all
+    ? holdPlace({ ...stand, menuHeight: emoji.height, menuWide: emoji.width, reactions: false })
+    : undefined;
   const spot = (among ?? place).message;
   const side: ViewStyle = align === 'start' ? { left: at.x } : { right: width - at.x - at.width };
   const corner = align === 'start' ? 'left' : 'right';
@@ -148,7 +149,7 @@ function Held({
   const pick = (kind: ReactionKind) => {
     if (!canReact || leaving) return;
     if (emoji !== undefined && canPick?.(kind) === false) {
-      setAll(true);
+      setMore(true);
       return;
     }
     leave();
@@ -159,7 +160,7 @@ function Held({
     moveTo: (point) => setOver(canReact && choosing ? reactionAt(point, place.picker) : undefined),
     letGo: () => {
       setOver(undefined);
-      if (over === MORE) setAll(true);
+      if (over === MORE) setMore(true);
       else if (over !== undefined) pick(over);
     },
     leave,
@@ -266,7 +267,7 @@ function Held({
                 <ReactionPicker
                   held={held}
                   onPick={pick}
-                  onMore={emoji === undefined ? undefined : () => setAll(true)}
+                  onMore={emoji === undefined ? undefined : () => setMore(true)}
                   size={place.picker.size}
                   over={over}
                   nearest={align === 'start' ? 'spark' : 'question'}

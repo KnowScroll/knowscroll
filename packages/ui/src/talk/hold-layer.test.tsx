@@ -197,7 +197,7 @@ describe('HoldLayer', () => {
     it('opens them in the place of the five and the actions, and keeps the message', async () => {
       await render(layer({ emoji }));
       expect(screen.queryByText('every emoji')).toBeNull();
-      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
       expect(screen.getByText('every emoji')).toBeOnTheScreen();
       expect(screen.getByText('the held message')).toBeOnTheScreen();
       await pass(600);
@@ -208,7 +208,7 @@ describe('HoldLayer', () => {
 
     it('stands at the foot of a phone, as wide as it', async () => {
       await render(layer({ emoji: { ...emoji, width: 366, height: 400, sheet: true } }));
-      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
       expect(screen.getByTestId('hold-emoji')).toHaveStyle({ left: 12, right: 12, bottom: 12 });
     });
 
@@ -236,7 +236,7 @@ describe('HoldLayer', () => {
     it('goes with the rest when the chat comes back', async () => {
       const handle = createRef<HoldHandle>();
       await render(layer({ emoji, ref: handle }));
-      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
       await act(() => handle.current?.leave());
       await pass(600);
       expect(onClose).toHaveBeenCalledTimes(1);

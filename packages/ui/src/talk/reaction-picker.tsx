@@ -71,7 +71,7 @@ export function ReactionPicker({ held, onPick, onMore, size, over, nearest = 'sp
               {...shared}
               accessibilityRole="button"
               aria-haspopup="dialog"
-              accessibilityLabel="Any other emoji"
+              accessibilityLabel="More emoji"
               name="More"
               onPress={onMore}
               testID="react-more"

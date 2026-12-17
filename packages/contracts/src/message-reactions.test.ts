@@ -34,6 +34,11 @@ describe('what a reaction can be (D-147, D-516)', () => {
       expect([kind, taken(kind)]).toEqual([kind, true]);
   });
 
+  // A phone with an older system has to read a chat in which somebody used it. Which ones exist is for the server to say.
+  it('can be an emoji that is newer than the one who reads it', () => {
+    for (const kind of ['\u{1FAFF}', '\u{1F8FF}']) expect([kind, taken(kind)]).toEqual([kind, true]);
+  });
+
   it('is never words, nor two of them', () => {
     for (const kind of [
       'thumbs_up',

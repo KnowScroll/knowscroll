@@ -32,34 +32,34 @@ const theirs = (kind: string): ShownReaction => ({ kind, mine: false, count: 1, 
 const mine = (kind: string): ShownReaction => ({ kind, mine: true, count: 1, others: [] });
 
 const onReact = jest.fn();
-const show = (reactions: readonly ShownReaction[] = [], open = true) =>
-  render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <DevicePreferencesProvider>
-        <AppEmoji>
-          <ChatMessage
-            sequence={1}
-            at={new Date('2026-12-18T08:00:00.000Z')}
-            name="Ravi Menon"
-            mine={false}
-            reactions={reactions}
-            own={elif}
-            body={{ kind: 'text', text: 'we won' }}
-            copyText="we won"
-            lit={false}
-            onReact={open ? onReact : undefined}
-            onJump={jest.fn()}
-          />
-        </AppEmoji>
-      </DevicePreferencesProvider>
-    </DisplayProvider>,
-  );
+const page = (reactions: readonly ShownReaction[], open: boolean) => (
+  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+    <DevicePreferencesProvider>
+      <AppEmoji>
+        <ChatMessage
+          sequence={1}
+          at={new Date('2026-12-18T08:00:00.000Z')}
+          name="Ravi Menon"
+          mine={false}
+          reactions={reactions}
+          own={elif}
+          body={{ kind: 'text', text: 'we won' }}
+          copyText="we won"
+          lit={false}
+          onReact={open ? onReact : undefined}
+          onJump={jest.fn()}
+        />
+      </AppEmoji>
+    </DevicePreferencesProvider>
+  </DisplayProvider>
+);
+const show = (reactions: readonly ShownReaction[] = [], open = true) => render(page(reactions, open));
 const openAll = async () => {
   await fireEvent(screen.getByTestId('bubble-1', { includeHiddenElements: true }), 'keyDown', {
     key: 'e',
     preventDefault: jest.fn(),
   });
-  await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
   await waitFor(() => expect(screen.getByLabelText('cheering blob')).toBeOnTheScreen());
 };
 const gone = () => waitFor(() => expect(screen.queryByLabelText('Message options')).toBeNull());
@@ -89,6 +89,16 @@ describe('a reaction with any emoji (D-516)', () => {
     await fireEvent.changeText(screen.getByLabelText('Search emoji'), 'thumbs up');
     await fireEvent.press(await screen.findByLabelText('thumbs up'));
     expect(onReact).toHaveBeenCalledWith('👍🏽', true);
+  });
+
+  it('goes away when the chat ends meanwhile, and the actions come back', async () => {
+    await show();
+    await openAll();
+    await screen.rerender(page([], false));
+    expect(screen.queryByLabelText('cheering blob')).toBeNull();
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Copy' }));
+    expect(onReact).not.toHaveBeenCalled();
+    expect(mockKept ?? '').not.toContain('blob-cheer');
   });
 
   it('that you gave already stays, and nothing is sent', async () => {

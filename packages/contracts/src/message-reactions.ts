@@ -62,8 +62,11 @@ export const PARTY_EMOJI_CODES = [
 ] as const;
 export type PartyEmojiCode = (typeof PARTY_EMOJI_CODES)[number];
 
-/** A sign that is a picture by itself, or because the colour sign, a skin tone or a joiner follows. */
-const SIGN = String.raw`(?:(?![\p{RI}\p{Emoji_Modifier}])\p{Emoji_Presentation}|\p{Extended_Pictographic}(?=️|\p{Emoji_Modifier}|‍))️?\p{Emoji_Modifier}?`;
+/**
+ * A sign that is a picture by itself, or because the colour sign, a skin tone or a joiner follows. In the range where new emoji
+ * get their places any picture counts, for an older phone does not know yet that a new one stands by itself.
+ */
+const SIGN = String.raw`(?:(?![\p{RI}\p{Emoji_Modifier}])\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FAFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=️|\p{Emoji_Modifier}|‍))️?\p{Emoji_Modifier}?`;
 const JOINED = String.raw`(?:‍\p{Extended_Pictographic}️?\p{Emoji_Modifier}?){0,3}`;
 /** England, Scotland and Wales: the only emoji that are written with letters nobody sees. */
 const TAGGED = String.raw`🏴\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}`;

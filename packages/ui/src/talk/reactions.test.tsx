@@ -160,7 +160,7 @@ describe('ReactionPicker', () => {
     expect(screen.queryByTestId('react-more')).toBeNull();
     await unmount();
     await renderOn(picker({ onMore }));
-    const more = screen.getByRole('button', { name: 'Any other emoji' });
+    const more = screen.getByRole('button', { name: 'More emoji' });
     expect(more).toHaveProp('aria-haspopup', 'dialog');
     await fireEvent.press(more);
     expect(onMore).toHaveBeenCalledTimes(1);

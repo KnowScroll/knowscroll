@@ -97,8 +97,8 @@ export function holdPlace(options: {
   };
 }
 
-/** The reaction a finger is on, or the +. It counts from where a lifted one is drawn down to the message, but not on the message. */
-export function reactionAt(point: Point, picker: PickerPlace): ReactionKind | typeof MORE | undefined {
+/** The reaction a finger is on, or the + (`MORE`). It counts from where a lifted one is drawn down to the message, but not on the message. */
+export function reactionAt(point: Point, picker: PickerPlace): ReactionKind | undefined {
   const { between: gap, sides } = pickerLook;
   if (point.y < picker.top - headroom || point.y >= picker.top + picker.height + apart) return undefined;
   const along = point.x - picker.left - sides + gap / 2;

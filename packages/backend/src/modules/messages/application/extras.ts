@@ -5,7 +5,7 @@ import {
   type PublicPersonRef,
 } from '@knowscroll/contracts';
 import { quotePreview } from '../domain/quote.js';
-import { isOneOfTheFive } from '../domain/reaction-kind.js';
+import { isOneOfTheFive } from './reaction-kind.js';
 import type { ExtrasStore, QuoteRow } from './ports.js';
 
 export type GroupedReactions = { kind: MessageReactionKind; mine: boolean; people: PublicPersonRef[] }[];
