@@ -21,6 +21,16 @@ export interface SearchFieldProps {
   readonly maxLength?: number | undefined;
   /** The cursor starts in it. */
   readonly autoFocus?: boolean;
+  /** The list it searches, when the arrow keys move in it while the cursor stays in the field. */
+  readonly list?:
+    | {
+        readonly id: string;
+        /** The id of the one the keys have reached. */
+        readonly active: string | undefined;
+        /** Says whether it used the key: then the field does nothing with it. */
+        readonly onKey: (key: string) => boolean;
+      }
+    | undefined;
   readonly testID?: string | undefined;
 }
 
@@ -34,6 +44,7 @@ export function SearchField({
   onClose,
   maxLength,
   autoFocus = false,
+  list,
   testID,
 }: SearchFieldProps) {
   const theme = useTalkTheme();
@@ -82,8 +93,18 @@ export function SearchField({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyPress={(event) => {
-          if (event.nativeEvent.key === 'Escape') onClose?.();
+          if (list?.onKey(event.nativeEvent.key) === true) event.preventDefault();
+          else if (event.nativeEvent.key === 'Escape') onClose?.();
         }}
+        {...(list === undefined
+          ? null
+          : {
+              role: 'combobox' as const,
+              'aria-expanded': true,
+              'aria-autocomplete': 'list' as const,
+              'aria-controls': list.id,
+              'aria-activedescendant': list.active,
+            })}
         testID={testID}
         style={[
           styles.input,

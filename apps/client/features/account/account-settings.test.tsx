@@ -272,6 +272,8 @@ describe('P01 Notifications', () => {
       inviteBanners: false,
       chatListHidden: false,
       movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       chatBanners: true,
     });
     await f.app.unmount();
@@ -318,6 +320,8 @@ describe('P01 Accessibility & playback', () => {
       inviteBanners: true,
       chatListHidden: false,
       movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

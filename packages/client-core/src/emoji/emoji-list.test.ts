@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { emojiPieces } from './emoji-pieces';
+import { movingCodeOf } from './moving-emoji';
 import { codeQuery } from './code-query';
-import { emojiGroups, findEmoji, inTone, textOfCode } from './emoji-list';
+import { emojiGroups, findEmoji, inTone, listedOf, movingPicks, textOfCode } from './emoji-list';
 import { PARTY_EMOJI } from './party-emoji';
 
 const all = emojiGroups.flatMap(({ emoji }) => emoji);
@@ -76,4 +77,16 @@ describe('a code while it is typed', () => {
     expect(textOfCode('party-parrot')).toBe(':party-parrot:');
     expect(textOfCode('nope')).toBeUndefined();
   });
+});
+
+test('the ones used last are found again by their text, and an unknown one is left out', () => {
+  expect(listedOf(['🎉', ':party-parrot:', ':gone:']).map(({ name }) => name)).toEqual([
+    'party popper',
+    'party parrot',
+  ]);
+});
+
+test('every emoji of the moving row is known and moves', () => {
+  expect(movingPicks).toHaveLength(32);
+  for (const { text } of movingPicks) expect(movingCodeOf(text), text).toBeDefined();
 });

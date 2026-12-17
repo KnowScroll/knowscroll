@@ -55,7 +55,7 @@ const all = emojiGroups.flatMap(({ emoji }) => emoji);
 const byCode = new Map(all.flatMap((emoji) => emoji.codes.map((code) => [code, emoji] as const)));
 
 /** An emoji in the person's skin tone, if it has tones. */
-export function inTone({ text, tones }: ListedEmoji, tone: SkinTone): string {
+export function inTone({ text, tones }: Pick<ListedEmoji, 'text' | 'tones'>, tone: SkinTone): string {
   if (!tones || tone === 0) return text;
   const [first = '', ...rest] = [...text];
   return [first, TONES[tone], ...(rest[0] === '️' ? rest.slice(1) : rest)].join('');
@@ -87,3 +87,16 @@ export function findEmoji(typed: string, most: number): readonly ListedEmoji[] {
 
 /** What a whole code puts into the text, without its colons: 🎉 for `tada`. */
 export const textOfCode = (code: string): string | undefined => byCode.get(code)?.text;
+
+/** Thirty-two that people use most and that move: they stand together, before the groups. */
+const MOVING = '🎉 ❤️ 🔥 🤯 😂 👍 🚀 😍 🥳 😭 👏 💯 👀 🙏 🌟 💡 ✨ 😎 😱 😴 🤗 🤔 🌈 🐙 🦄 🍕 🎈 🏆 🌋 🛸 👋 🥺'.split(
+  ' ',
+);
+
+const byText = new Map(all.map((emoji) => [emoji.text, emoji]));
+
+/** The emoji of these texts, without those this version does not know. */
+export const listedOf = (texts: readonly string[]): readonly ListedEmoji[] =>
+  texts.flatMap((text) => byText.get(text) ?? []);
+
+export const movingPicks: readonly ListedEmoji[] = listedOf(MOVING);

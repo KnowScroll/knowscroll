@@ -150,6 +150,8 @@ for (const [earlier, appearance] of [
         inviteBanners: true,
         chatListHidden: false,
         movingEmoji: true,
+        emojiTone: 0,
+        lastEmoji: [],
         universeTrial: false,
         universeFrameRate: false,
       });
@@ -184,6 +186,8 @@ test('the covers trial choice an earlier version stored is dropped the next time
       inviteBanners: true,
       chatListHidden: false,
       movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       universeTrial: false,
       universeFrameRate: false,
     });

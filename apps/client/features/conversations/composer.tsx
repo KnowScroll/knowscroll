@@ -1,26 +1,48 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Platform, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from 'react';
+import { BackHandler, Platform, Pressable, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
+import { codeQuery } from '@knowscroll/client-core';
+import type { ListedEmoji } from '@knowscroll/client-core/emoji-list';
 import { borderWidth, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
 import {
   glassBlur,
   Icon,
   lightTick,
+  PopIn,
   PressScale,
   ReplyChip,
   ReplyGone,
+  ScreenReaderOnly,
   SlideIn,
   Text,
+  useDisplay,
   useFocusRing,
   useTalkTheme,
   useTypeStyle,
 } from '@knowscroll/ui';
+import { useDevicePreferences } from '../../providers/device-preferences';
+import { withLastEmoji } from '../account/device-preferences';
+import { BoxEmoji, boxFont } from '../emoji/box-emoji';
+import { EmojiPicker } from '../emoji/emoji-picker';
+import { EmojiSuggestions } from '../emoji/emoji-suggestions';
+import { useEmojiList } from '../emoji/use-emoji-list';
 import { insertMention, mentionedOption, mentionQuery, optionMatches, type MentionOption } from './mention-input';
 import { MentionPicker } from './mention-picker';
 import { useChatSides } from './use-chat-sides';
+import { useMessageBox } from './use-message-box';
 
-const MAX_LENGTH = 2000;
 /** The box while it holds one line, and the round buttons beside it. */
 const BOX = 46;
+/** How many emoji are offered for a code that is being typed. */
+const MOST_OFFERED = 5;
 
 /** The message a reply answers, while its chip waits above the box, or that it was removed meanwhile. */
 export type ReplyTarget = { readonly author: string; readonly preview: string } | 'removed';
@@ -38,7 +60,8 @@ function fitToWords(input: ComponentRef<typeof TextInput> | null) {
  * before it where something can be added, and a cobalt Send that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
  * tall and grows with what is written. Enter sends on the web (Shift+Enter is a new line); on a phone the Send button does.
  * A reply waits as a chip above the field, named for who it answers; its ✕, Esc or sending clears it, and if that message
- * is removed it says so and offers to send without it. A blank message is never sent; the text clears only after Send is
+ * is removed it says so and offers to send without it. The smiley at its right end opens all emoji (D-515), and a colon with two
+ * letters offers those that fit. A blank message is never sent; the text clears only after Send is
  * pressed, and a failed send stays a bubble in the thread, not text to retype.
  */
 export function Composer({
@@ -84,38 +107,96 @@ export function Composer({
   const type = useTypeStyle('bodyS');
   const sendFocus = useFocusRing(theme.focusTone);
   const plusFocus = useFocusRing(theme.focusTone);
+  const smileFocus = useFocusRing('onLight');
+  const { breakpoint } = useDisplay();
+  const { preferences, update } = useDevicePreferences();
   const [focused, setFocused] = useState(false);
-  const [caret, setCaret] = useState(value.length);
-  const [selection, setSelection] = useState<{ start: number; end: number }>();
+  const [picker, setPicker] = useState(false);
+  const [added, setAdded] = useState<{ readonly name: string; readonly count: number }>();
+  const list = useEmojiList(picker || (focused && value.includes(':')));
+  const emojis = typeof list === 'object' ? list : undefined;
+  const message = useMessageBox(value, onChange, (code) => emojis?.textOfCode(code));
+  const { box, caret } = message;
   const [dismissed, setDismissed] = useState<string>();
   const [active, setActive] = useState(0);
   const menuId = useId();
-  const query = mentions === undefined ? undefined : mentionQuery(value, caret);
   const queryKey = `${value}:${caret}`;
+  const asks = focused && dismissed !== queryKey;
+  const query = mentions === undefined ? undefined : mentionQuery(box, caret);
   const matches = mentions?.filter((option) => query !== undefined && optionMatches(option, query.query)) ?? [];
-  const open = focused && query !== undefined && dismissed !== queryKey;
+  const mentioning = asks && query !== undefined;
+  const code = asks && !mentioning ? codeQuery(box, caret) : undefined;
+  const offered = code === undefined ? [] : (emojis?.findEmoji(code.query, MOST_OFFERED) ?? []);
+  const open = mentioning || offered.length > 0;
+  const choices = mentioning ? matches.length : offered.length;
   const selected = mentions === undefined ? undefined : mentionedOption(value, mentions);
-  const activeIndex = Math.min(active, Math.max(0, matches.length - 1));
+  const activeIndex = Math.min(active, Math.max(0, choices - 1));
+  const canPick = mentioning
+    ? matches[activeIndex] !== undefined && matches[activeIndex].disabled !== true
+    : offered.length > 0;
+  const activeId = mentioning ? matches[activeIndex]?.id : offered.length > 0 ? String(activeIndex) : undefined;
+
   const pick = (option: MentionOption) => {
     if (query === undefined || option.disabled === true) return;
-    const next = insertMention(value, query, option.insert);
-    if (next.text.length > MAX_LENGTH) return;
-    onChange(next.text);
-    setCaret(next.caret);
-    setSelection({ start: next.caret, end: next.caret });
+    const next = insertMention(box, query, option.insert);
+    if (!message.write(next.text, next.caret)) return;
     setDismissed(undefined);
     input.current?.focus();
   };
+  /** A phone has the emoji where its keyboard was, so a pick there does not bring the keyboard back. */
+  const sheet = Platform.OS !== 'web' || breakpoint === 'compact' || breakpoint === 'phone';
+  const pickEmoji = (emoji: ListedEmoji, from?: number) => {
+    const stays = picker && sheet;
+    const text = emojis?.inTone(emoji, preferences.emojiTone) ?? emoji.text;
+    if (!message.insert(text, { ...(from === undefined ? {} : { from }), moveCursor: !stays })) return;
+    lightTick();
+    setAdded({ name: emoji.name, count: (added?.count ?? 0) + 1 });
+    update({ lastEmoji: withLastEmoji(preferences.lastEmoji, emoji.text) });
+    if (!stays) input.current?.focus();
+  };
+  const pickActive = () => {
+    const option = matches[activeIndex];
+    const emoji = offered[activeIndex];
+    if (mentioning) {
+      if (option !== undefined) pick(option);
+    } else if (emoji !== undefined) pickEmoji(emoji, code?.start);
+  };
+  const whole = useRef<HostInstance>(null);
+  const closePicker = useCallback((backToBox: boolean) => {
+    setPicker(false);
+    if (backToBox) input.current?.focus();
+  }, []);
+  useCloseOutside(whole, picker, closePicker);
   const text = value.trim();
   const send = () => {
     if (text === '') return;
     lightTick();
+    setPicker(false);
     onSend(text);
   };
+  const words = {
+    fontFamily: boxFont(type.fontFamily),
+    fontSize: type.fontSize,
+    lineHeight: type.lineHeight,
+    paddingLeft: spacing[4],
+    paddingRight: BOX + 2,
+    paddingVertical: 10,
+  };
+  const emojiPicker = (
+    <EmojiPicker
+      list={list}
+      sheet={sheet}
+      last={preferences.lastEmoji}
+      tone={preferences.emojiTone}
+      onTone={(emojiTone) => update({ emojiTone })}
+      onPick={pickEmoji}
+      onClose={() => closePicker(!sheet)}
+    />
+  );
   return (
-    <View style={[styles.box, { paddingHorizontal: sides }]} testID="composer">
+    <View ref={whole} collapsable={false} style={[styles.box, { paddingHorizontal: sides }]} testID="composer">
       <View style={styles.column}>
-        {open ? <MentionPicker id={menuId} options={matches} active={activeIndex} onPick={pick} /> : null}
+        {mentioning ? <MentionPicker id={menuId} options={matches} active={activeIndex} onPick={pick} /> : null}
         {selected === undefined ? null : (
           <View
             accessibilityLiveRegion="polite"
@@ -147,7 +228,10 @@ export function Composer({
                 accessibilityRole="button"
                 accessibilityLabel={plusName}
                 {...(plusOpen === undefined ? null : { 'aria-haspopup': 'menu' as const, 'aria-expanded': plusOpen })}
-                onPress={onPlus}
+                onPress={() => {
+                  setPicker(false);
+                  onPlus();
+                }}
                 testID="composer-plus"
                 style={[
                   styles.plus,
@@ -162,80 +246,115 @@ export function Composer({
               </PressScale>
             </View>
           )}
-          <TextInput
-            ref={input}
-            accessibilityLabel={`Message ${name}`}
-            placeholder={`Message ${name}`}
-            placeholderTextColor={theme.input.placeholder}
-            value={value}
-            onChangeText={(next) => {
-              setCaret(Math.max(0, Math.min(next.length, caret + next.length - value.length)));
-              setSelection(undefined);
-              setActive(0);
-              onChange(next);
-            }}
-            selection={selection}
-            onSelectionChange={(event) => {
-              const next = event.nativeEvent.selection;
-              setCaret(next.end);
-              setSelection(undefined);
-              if (next.start !== next.end) setDismissed(`${value}:${next.end}`);
-            }}
-            aria-haspopup={mentions === undefined ? undefined : 'menu'}
-            aria-autocomplete={mentions === undefined ? undefined : 'list'}
-            aria-controls={open ? menuId : undefined}
-            aria-activedescendant={
-              open && matches[activeIndex] !== undefined ? `${menuId}-${matches[activeIndex].id}` : undefined
-            }
-            multiline
-            rows={1}
-            maxLength={MAX_LENGTH}
-            allowFontScaling={false}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyPress={(event) => {
-              const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
-              if (Platform.OS !== 'web') return;
-              if (key.isComposing === true) return;
-              if (open && key.key === 'Enter' && key.shiftKey === true) {
-                setDismissed(queryKey);
-                return;
-              }
-              if (
-                open &&
-                key.key === 'Tab' &&
-                (key.shiftKey === true || matches[activeIndex] === undefined || matches[activeIndex]?.disabled === true)
-              ) {
-                setDismissed(queryKey);
-                return;
-              }
-              if (open && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(key.key)) {
-                (event as unknown as { preventDefault?: () => void }).preventDefault?.();
-                if (key.key === 'Escape') setDismissed(queryKey);
-                else if (key.key === 'ArrowDown') setActive((activeIndex + 1) % Math.max(matches.length, 1));
-                else if (key.key === 'ArrowUp')
-                  setActive((activeIndex + matches.length - 1) % Math.max(matches.length, 1));
-                else if (matches[activeIndex] !== undefined) pick(matches[activeIndex]);
-              } else if (key.key === 'Escape' && onCancelReply !== undefined && replyTo !== undefined) {
-                (event as unknown as { preventDefault?: () => void }).preventDefault?.();
-                onCancelReply();
-              } else if (key.key === 'Enter' && key.shiftKey !== true) {
-                (event as unknown as { preventDefault?: () => void }).preventDefault?.();
-                send();
-              }
-            }}
-            style={[
-              styles.input,
-              {
-                fontFamily: type.fontFamily,
-                fontSize: type.fontSize,
-                lineHeight: type.lineHeight,
-                backgroundColor: theme.input.fill,
-                color: theme.input.text,
-                borderColor: focused ? theme.focus : theme.input.edge,
-              },
-            ]}
-          />
+          <View style={styles.field}>
+            <TextInput
+              ref={input}
+              accessibilityLabel={`Message ${name}`}
+              placeholder={`Message ${name}`}
+              placeholderTextColor={theme.input.placeholder}
+              value={box}
+              onChangeText={(next) => {
+                setActive(0);
+                message.typed(next);
+              }}
+              selection={message.selection}
+              onSelectionChange={(event) => {
+                const next = event.nativeEvent.selection;
+                message.moved(next);
+                if (next.start !== next.end) setDismissed(`${value}:${next.end}`);
+              }}
+              aria-haspopup="menu"
+              aria-autocomplete="list"
+              aria-controls={open ? menuId : undefined}
+              aria-activedescendant={open && activeId !== undefined ? `${menuId}-${activeId}` : undefined}
+              multiline
+              rows={1}
+              maxLength={message.maxLength}
+              allowFontScaling={false}
+              onFocus={() => {
+                setFocused(true);
+                // The keyboard comes back to where the emoji were.
+                if (sheet) setPicker(false);
+              }}
+              onBlur={() => setFocused(false)}
+              onKeyPress={(event) => {
+                const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                if (Platform.OS !== 'web') return;
+                if (key.isComposing === true) return;
+                if (open && key.key === 'Enter' && key.shiftKey === true) {
+                  setDismissed(queryKey);
+                  return;
+                }
+                if (open && key.key === 'Tab' && (key.shiftKey === true || !canPick)) {
+                  setDismissed(queryKey);
+                  return;
+                }
+                if (open && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(key.key)) {
+                  (event as unknown as { preventDefault?: () => void }).preventDefault?.();
+                  if (key.key === 'Escape') setDismissed(queryKey);
+                  else if (key.key === 'ArrowDown') setActive((activeIndex + 1) % Math.max(choices, 1));
+                  else if (key.key === 'ArrowUp') setActive((activeIndex + choices - 1) % Math.max(choices, 1));
+                  else pickActive();
+                } else if (key.key === 'Escape' && picker) {
+                  (event as unknown as { preventDefault?: () => void }).preventDefault?.();
+                  setPicker(false);
+                } else if (key.key === 'Escape' && onCancelReply !== undefined && replyTo !== undefined) {
+                  (event as unknown as { preventDefault?: () => void }).preventDefault?.();
+                  onCancelReply();
+                } else if (key.key === 'Enter' && key.shiftKey !== true) {
+                  (event as unknown as { preventDefault?: () => void }).preventDefault?.();
+                  send();
+                }
+              }}
+              style={[
+                styles.input,
+                words,
+                {
+                  backgroundColor: theme.input.fill,
+                  color: theme.input.text,
+                  borderColor: focused ? theme.focus : theme.input.edge,
+                },
+              ]}
+            />
+            <BoxEmoji box={input} text={box} style={words} />
+            <Pressable
+              {...smileFocus.props}
+              accessibilityRole="button"
+              accessibilityLabel="Emoji"
+              aria-haspopup="dialog"
+              aria-expanded={picker}
+              onPointerDown={(event) => {
+                // The cursor stays in the box, unless a phone's keyboard has to make room.
+                if (Platform.OS === 'web' && !sheet) event.preventDefault();
+              }}
+              onPress={() => {
+                if (picker) closePicker(true);
+                else {
+                  if (sheet) input.current?.blur();
+                  setPicker(true);
+                }
+              }}
+              testID="composer-emoji"
+              style={[styles.smile, picker ? styles.smileOn : null, smileFocus.style]}
+            >
+              <Icon name="smile" size={24} color={theme.input.text} />
+            </Pressable>
+            {mentioning || offered.length === 0 ? null : (
+              <View style={styles.over}>
+                <EmojiSuggestions
+                  id={menuId}
+                  found={offered}
+                  active={activeIndex}
+                  onPick={(emoji) => pickEmoji(emoji, code?.start)}
+                />
+              </View>
+            )}
+            {sheet ? null : (
+              <PopIn show={picker} style={[styles.over, styles.overRight]}>
+                {emojiPicker}
+              </PopIn>
+            )}
+          </View>
           <PressScale
             {...sendFocus.props}
             accessibilityRole="button"
@@ -254,9 +373,38 @@ export function Composer({
             <Icon name="arrowRight" size={22} color={theme.send.glyph} />
           </PressScale>
         </View>
+        {sheet ? (
+          <SlideIn from="bottom" show={picker}>
+            {emojiPicker}
+          </SlideIn>
+        ) : null}
+        <ScreenReaderOnly>
+          <View accessibilityLiveRegion="polite">
+            {added === undefined ? null : <Text key={added.count} variant="meta">{`${added.name} added`}</Text>}
+          </View>
+        </ScreenReaderOnly>
       </View>
     </View>
   );
+}
+
+/** Closes the emoji when somebody presses anywhere else, and with the Back button of a phone. */
+function useCloseOutside(inside: RefObject<HostInstance | null>, open: boolean, close: (backToBox: boolean) => void) {
+  useEffect(() => {
+    if (!open) return undefined;
+    if (Platform.OS !== 'web') {
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        close(false);
+        return true;
+      });
+      return () => back.remove();
+    }
+    const press = (event: PointerEvent) => {
+      if ((inside.current as unknown as HTMLElement | null)?.contains(event.target as Node) !== true) close(false);
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [inside, open, close]);
 }
 
 const styles = StyleSheet.create({
@@ -274,15 +422,22 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
   },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
-  input: {
-    flex: 1,
-    minHeight: BOX,
-    maxHeight: 140,
-    borderWidth: 2,
-    borderRadius: 24,
-    paddingHorizontal: spacing[4],
-    paddingVertical: 10,
+  field: { flex: 1, minWidth: 0 },
+  input: { width: '100%', minHeight: BOX, maxHeight: 140, borderWidth: 2, borderRadius: 24 },
+  smile: {
+    position: 'absolute',
+    right: 1,
+    bottom: 1,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  smileOn: { backgroundColor: universe.paper2 },
+  /** Over the box and the messages, not between them: nothing moves when it opens. */
+  over: { position: 'absolute', left: 0, bottom: BOX + 10 },
+  overRight: { left: 'auto', right: 0, transformOrigin: '92% 100%' },
   plus: {
     width: BOX,
     height: BOX,

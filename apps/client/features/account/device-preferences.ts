@@ -25,6 +25,10 @@ export interface DevicePreferences {
   readonly chatListHidden: boolean;
   /** Emoji move wherever they are written. Reduced motion stops them too. */
   readonly movingEmoji: boolean;
+  /** The skin tone of the hands and people in the emoji picker: 0 is the yellow one, 5 the darkest. */
+  readonly emojiTone: 0 | 1 | 2 | 3 | 4 | 5;
+  /** The emoji used last here, the newest first, as they stand in a message. */
+  readonly lastEmoji: readonly string[];
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
    * controls (#666). Dark is the default. It replaces D-151's Talk-only `talkTheme`, which is read
@@ -46,6 +50,8 @@ export const defaultDevicePreferences: DevicePreferences = {
   inviteBanners: true,
   chatListHidden: false,
   movingEmoji: true,
+  emojiTone: 0,
+  lastEmoji: [],
   appearance: defaultAppearance,
   universeTrial: false,
   universeFrameRate: false,
@@ -57,6 +63,14 @@ export const textSizeFactor: Readonly<Record<DevicePreferences['textSize'], numb
   larger: 1.15,
   largest: 1.3,
 };
+
+/** More than one row of the picker on any screen. */
+const MOST_LAST_EMOJI = 24;
+const tones = [0, 1, 2, 3, 4, 5] as const;
+
+/** These with one more that was just used, which comes first. */
+export const withLastEmoji = (last: readonly string[], emoji: string): readonly string[] =>
+  [emoji, ...last.filter((one) => one !== emoji)].slice(0, MOST_LAST_EMOJI);
 
 const motionChoices: readonly DevicePreferences['motion'][] = ['device', 'reduce'];
 const textSizeChoices: readonly DevicePreferences['textSize'][] = ['device', 'larger', 'largest'];
@@ -103,6 +117,10 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
     chatListHidden: typeof record.chatListHidden === 'boolean' ? record.chatListHidden : defaults.chatListHidden,
     movingEmoji: typeof record.movingEmoji === 'boolean' ? record.movingEmoji : defaults.movingEmoji,
+    emojiTone: tones.find((tone) => tone === record.emojiTone) ?? defaults.emojiTone,
+    lastEmoji: Array.isArray(record.lastEmoji)
+      ? record.lastEmoji.filter((emoji) => typeof emoji === 'string').slice(0, MOST_LAST_EMOJI)
+      : defaults.lastEmoji,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,
     universeFrameRate:
