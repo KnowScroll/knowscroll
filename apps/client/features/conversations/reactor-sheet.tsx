@@ -88,19 +88,19 @@ export function ReactorSheet({
             />
           </View>
         ))}
-        {theirs.length === 0 ? null : (
-          <View style={[styles.person, styles.rule]}>
-            <Text variant="ui" color={content.ink2} style={styles.add}>
-              Add yours
-            </Text>
-            <View style={styles.kinds}>
-              {theirs.map(({ kind }) => (
-                <KindButton key={kind} kind={kind} does="Add" onPress={() => onReact?.(kind, true)} />
-              ))}
-            </View>
-          </View>
-        )}
       </View>
+      {theirs.length === 0 ? null : (
+        <View style={[styles.person, styles.rule]}>
+          <Text variant="ui" color={content.ink2} style={styles.add}>
+            Add yours
+          </Text>
+          <View style={styles.kinds}>
+            {theirs.map(({ kind }) => (
+              <KindButton key={kind} kind={kind} does="Add" onPress={() => onReact?.(kind, true)} />
+            ))}
+          </View>
+        </View>
+      )}
     </BottomSheet>
   );
 }

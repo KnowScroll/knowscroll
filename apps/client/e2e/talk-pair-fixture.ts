@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
@@ -55,7 +56,7 @@ export interface SharedWork {
   readonly assetId: string;
 }
 
-const KINDS = ['spark', 'mind_blown', 'ha', 'heart', 'question'];
+const isOneOfTheFive = (kind: string) => (MESSAGE_REACTION_KINDS as readonly string[]).includes(kind);
 const cursor = (n: number) => `kcc1_${'A'.repeat(25)}${String(n)}`;
 const historyCursor = (before: number) => `kch1_${'A'.repeat(25)}${String(before)}`;
 const cursorValue = (token: string) => Number(token.replace(/^kcc1_A*/, ''));
@@ -98,29 +99,29 @@ export function pairWorld() {
       original: { status: 'available', author: people[original.author], preview: original.text },
     };
   };
-  const view = (message: Stored, viewer: Who) => ({
+  /** Like the server: emoji reactions only for a page that says it can draw them (D-516). */
+  const reactionsFor = (message: Stored, viewer: Who, emoji: boolean) => {
+    const reactions = [...new Set(message.reactions.map(({ kind }) => kind))]
+      .filter((kind) => emoji || isOneOfTheFive(kind))
+      .sort(compareReactionKinds)
+      .map((kind) => {
+        const by = message.reactions.filter((reaction) => reaction.kind === kind);
+        return {
+          kind,
+          mine: by.some((reaction) => reaction.by === viewer),
+          people: by.map((reaction) => people[reaction.by]),
+        };
+      });
+    return reactions.length === 0 ? {} : { reactions };
+  };
+  const view = (message: Stored, viewer: Who, read: Record<string, unknown>) => ({
     messageId: message.messageId,
     sequence: message.sequence,
     status: 'available',
     author: people[message.author],
     recordedAt: message.recordedAt,
     ...(message.replyTo === null ? {} : { replyTo: quoteOf(message.replyTo) }),
-    ...(message.reactions.length === 0
-      ? {}
-      : {
-          reactions: KINDS.flatMap((kind) => {
-            const by = message.reactions.filter((reaction) => reaction.kind === kind);
-            return by.length === 0
-              ? []
-              : [
-                  {
-                    kind,
-                    mine: by.some((reaction) => reaction.by === viewer),
-                    people: by.map((reaction) => people[reaction.by]),
-                  },
-                ];
-          }),
-        }),
+    ...reactionsFor(message, viewer, read['emojiReactions'] === true),
     body:
       message.shared === undefined
         ? { kind: 'text', text: message.text }
@@ -224,7 +225,7 @@ export function pairWorld() {
                           peer: people[other(who)],
                           latestMessageSequence: newest.sequence,
                           own: { readThroughSequence: newest.sequence, muted: false },
-                          lastMessage: view({ ...newest, reactions: [], replyTo: null }, who),
+                          lastMessage: view({ ...newest, reactions: [], replyTo: null }, who, body),
                         },
                       ],
                 continuation: { kind: 'end' },
@@ -243,7 +244,7 @@ export function pairWorld() {
                 own: { readThroughSequence: readThrough[who], muted: false },
                 ...peerReadFor(who),
                 latestMessageSequence: messages.length,
-                messages: page.map((message) => view(message, who)),
+                messages: page.map((message) => view(message, who, body)),
                 limit,
                 history:
                   messages.length > limit
@@ -266,7 +267,7 @@ export function pairWorld() {
                 conversation: pairConversation(who),
                 limit,
                 requestCursor: body['cursor'],
-                messages: page.map((message) => view(message, who)),
+                messages: page.map((message) => view(message, who, body)),
                 continuation:
                   first !== undefined && first.sequence > 1
                     ? { kind: 'more', cursor: historyCursor(first.sequence) }
@@ -321,7 +322,7 @@ export function pairWorld() {
                 throughChangeSequence: changes,
                 changes: page.map((message) => ({
                   changeSequence: message.changeSequence,
-                  message: view(message, who),
+                  message: view(message, who, body),
                 })),
                 continuation: { kind: 'caught_up', cursor: cursor(changes) },
               },
