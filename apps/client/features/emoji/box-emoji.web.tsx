@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { loadAsync } from 'expo-font';
 import { boxText, messageText } from '@knowscroll/client-core';
@@ -34,7 +34,6 @@ function takeCodes(event: ClipboardEvent) {
  * letter there, and the same text stands over it, unseen and not to be clicked, with a picture at each of those letters.
  */
 export function BoxEmoji({ box, text, style }: BoxEmojiProps) {
-  const [width, setWidth] = useState<number>();
   const layer = useRef<HTMLElement>(null);
   useEffect(() => {
     void loadAsync({ [SPACE]: emojiSpace }).catch(() => undefined);
@@ -60,19 +59,16 @@ export function BoxEmoji({ box, text, style }: BoxEmojiProps) {
   useLayoutEffect(() => {
     const area = box.current as unknown as HTMLTextAreaElement | null;
     if (!some || area === null) return;
-    setWidth(area.clientWidth);
-    if (layer.current !== null) layer.current.style.transform = `translateY(${String(-area.scrollTop)}px)`;
+    if (layer.current === null) return;
+    layer.current.style.width = `${String(area.clientWidth)}px`;
+    layer.current.style.transform = `translateY(${String(-area.scrollTop)}px)`;
   }, [box, some, text]);
   if (!some) return null;
   const size = (style.fontSize ?? 0) * WIDTH;
   const lift = { top: ((style.lineHeight ?? size) - size) / 2, width: size, height: size };
   return (
     <View aria-hidden pointerEvents="none" style={styles.window} testID="box-emoji">
-      <Text
-        ref={layer as never}
-        allowFontScaling={false}
-        style={[style, styles.words, width === undefined ? null : { width }]}
-      >
+      <Text ref={layer as never} allowFontScaling={false} style={[style, styles.words]}>
         {pieces.map((piece, n) =>
           typeof piece === 'string' ? (
             piece

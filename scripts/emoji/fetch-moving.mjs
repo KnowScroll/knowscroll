@@ -4,7 +4,8 @@
  * only to take a newer set: `node scripts/emoji/fetch-moving.mjs`. It needs Google Chrome on this computer.
  *
  * For each: names that nothing reads are dropped and numbers rounded to a thousandth, and `rest` is added, the picture
- * shown while nothing moves. Many begin half empty, so that is the one most like Google's own still emoji. They are kept
+ * shown while nothing moves. Many begin half empty, so that is the one most like Google's own still emoji. `skip` is added
+ * where an emoji flies out of its picture and stays away: played again and again it would be gone half the time. They are kept
  * packed (gzip): 9 MB instead of 64 MB in every checkout and release. The name says `.bin`, so that no server on the way
  * takes it on itself to unpack them.
  */
@@ -50,6 +51,34 @@ function lean(value) {
   );
 }
 
+/**
+ * In 29 of them a formula says "this shape is that other one". The light player has no formulas, so the shape is copied. It needs
+ * the names, so this comes before they are dropped.
+ */
+function copyShapes(animation) {
+  const named = (list, name) => list?.find(({ nm }) => nm === name);
+  const unknown = [];
+  const read = (value, layer, layers) => {
+    if (value === null || typeof value !== 'object') return;
+    if (typeof value.x === 'string' && 'k' in value) {
+      const [, other, group, shape] =
+        /thisComp\.layer\('(.+?)'\)\.content\('(.+?)'\)\.content\('(.+?)'\)\.path;/u.exec(value.x) ?? [];
+      const turn = /= content\('(.+?)'\)\.transform\.rotation;/u.exec(value.x)?.[1];
+      const from =
+        other === undefined
+          ? named(layer.shapes, turn)?.it.find(({ ty }) => ty === 'tr')?.r
+          : named(named(named(layers, other)?.shapes, group)?.it, shape)?.ks;
+      if (from === undefined || (typeof from.x === 'string' && from !== value)) unknown.push(value.x);
+      else Object.assign(value, { a: from.a, k: from.k });
+      delete value.x;
+    }
+    for (const inner of Object.values(value)) read(inner, layer, layers);
+  };
+  for (const { layers } of [animation, ...(animation.assets ?? [])])
+    for (const layer of layers ?? []) read(layer, layer, layers);
+  return unknown;
+}
+
 /** In the page: the picture of the animation that differs least from the still emoji, as a frame number. */
 async function mostLike({ animation, still }) {
   const SIZE = 48;
@@ -78,21 +107,34 @@ async function mostLike({ animation, still }) {
   });
   const pen = box.querySelector('canvas');
   let best = { frame: 0, off: Infinity };
+  const empty = [];
   for (let frame = 0; frame < shown.totalFrames; frame += 2) {
     shown.goToAndStop(frame, true);
     const has = read(pen);
     let off = 0;
+    let covered = 0;
     for (let at = 0; at < has.length; at += 4) {
       const seen = has[at + 3] / 255;
+      if (seen > 0.15) covered += 1;
       const asked = wanted[at + 3] / 255;
       off += Math.abs(seen - asked) * 255;
       for (let part = 0; part < 3; part += 1) off += Math.abs(has[at + part] * seen - wanted[at + part] * asked);
     }
     if (off < best.off) best = { frame, off };
+    if (covered < SIZE * SIZE * 0.04) {
+      if (empty.at(-1)?.[1] === frame - 2) empty.at(-1)[1] = frame;
+      else empty.push([frame, frame]);
+    }
   }
   const perPoint = best.off / (SIZE * SIZE * 4);
+  // A tenth of a second stays at each end, so that it is seen to go and to come.
+  const breath = shown.frameRate / 10;
+  const last = shown.totalFrames;
+  const skip = empty
+    .map(([from, to]) => [from === 0 ? -1 : from + breath, to + 2 >= last ? last : to - breath].map(Math.round))
+    .filter(([from, to]) => to - from > breath);
   shown.destroy();
-  return { rest: best.frame, off: perPoint };
+  return { rest: best.frame, off: perPoint, skip };
 }
 
 const { icons } = await get(LIST, 'json');
@@ -106,6 +148,8 @@ await page.evaluate(player);
 let done = 0;
 let bytes = 0;
 const odd = [];
+const formulas = [];
+let skipping = 0;
 const waiting = icons.map(({ codepoint }) => codepoint);
 const order = [...waiting];
 const next = async () => {
@@ -115,17 +159,21 @@ const next = async () => {
       get(`${FILES}/${code}/emoji.svg`, 'text'),
     ]);
     if (raw === undefined || still === undefined) missing.push(code);
-    else loaded.push({ code, animation: lean(raw), still });
+    else {
+      for (const formula of copyShapes(raw)) formulas.push(`${code}: ${formula}`);
+      loaded.push({ code, animation: lean(raw), still });
+    }
   }
 };
 const loaded = [];
 await Promise.all(Array.from({ length: 10 }, next));
 for (const { code, animation, still } of loaded) {
-  const { rest, off } = await page.evaluate(mostLike, { animation, still });
-  const packed = gzipSync(JSON.stringify({ ...animation, rest }), { level: 9 });
+  const { rest, off, skip } = await page.evaluate(mostLike, { animation, still });
+  const packed = gzipSync(JSON.stringify({ ...animation, rest, ...(skip.length === 0 ? {} : { skip }) }), { level: 9 });
   writeFileSync(join(out, `${code}.bin`), packed);
   bytes += packed.length;
   done += 1;
+  if (skip.length > 0) skipping += 1;
   if (off > 20) odd.push(`${code} ${off.toFixed(0)}`);
 }
 await browser.close();
@@ -135,4 +183,5 @@ writeFileSync(
   `// Made by scripts/emoji/fetch-moving.mjs. Not written by hand.\n/** The moving emoji we have, by the code points of each, the most used first. */\nexport const MOVING_CODES =\n  '${codes.join(' ')}';\n`,
 );
 console.log(`${String(done)} emoji, ${(bytes / 1e6).toFixed(1)} MB. Without a file at Google: ${missing.join(', ') || 'none'}.`);
+console.log(`Out of their picture for a while: ${String(skipping)}. Formulas nobody copied: ${formulas.join(', ') || 'none'}`);
 console.log(`Least like their still emoji, look at these: ${odd.join(', ') || 'none'}`);

@@ -41,8 +41,12 @@ const MOST_BYTES = 128 * 1024 * 1024;
 
 const pageTurn = () => new Promise<void>((done) => setTimeout(done, 0));
 
+/** An animation as `scripts/emoji/fetch-moving.mjs` prepares it. Times are in its own frames. */
 interface Animation {
+  /** Where the emoji is whole. */
   readonly rest?: number;
+  /** Where nothing can be seen for long, because it has flown out of the picture. */
+  readonly skip?: readonly (readonly [number, number])[];
 }
 
 /** The files are packed (gzip). A server on the way may have unpacked one already. */
@@ -77,7 +81,11 @@ async function drawAll(player: EmojiPlayer, animation: Animation, edge: number) 
       rendererSettings: { clearCanvas: true, dpr: 1 },
     });
     const source = box.querySelector('canvas');
-    const count = Math.max(1, Math.round((shown.totalFrames / shown.frameRate) * PICTURES_A_SECOND));
+    const all = Math.max(1, Math.round((shown.totalFrames / shown.frameRate) * PICTURES_A_SECOND));
+    const frames = Array.from({ length: all }, (_, at) => (at / all) * shown.totalFrames).filter(
+      (frame) => animation.skip?.some(([from, to]) => frame > from && frame < to) !== true,
+    );
+    const count = frames.length;
     const sheet = document.createElement('canvas');
     const step = edge + GAP;
     sheet.width = step * Math.min(count, IN_A_ROW);
@@ -85,8 +93,8 @@ async function drawAll(player: EmojiPlayer, animation: Animation, edge: number) 
     const pen = sheet.getContext('2d');
     if (source === null || pen === null) throw new Error('no_canvas');
     let since = performance.now();
-    for (let at = 0; at < count; at += 1) {
-      shown.goToAndStop((at / count) * shown.totalFrames, true);
+    for (const [at, frame] of frames.entries()) {
+      shown.goToAndStop(frame, true);
       const x = (at % IN_A_ROW) * step;
       const y = Math.floor(at / IN_A_ROW) * step;
       const inner = edge - 2 * RIM;
@@ -95,7 +103,11 @@ async function drawAll(player: EmojiPlayer, animation: Animation, edge: number) 
       await pageTurn();
       since = performance.now();
     }
-    const first = Math.round(((animation.rest ?? 0) / shown.totalFrames) * count);
+    const { rest = 0 } = animation;
+    const first = Math.max(
+      0,
+      frames.findIndex((frame) => frame >= rest),
+    );
     shown.destroy();
     const kept: KeptEmoji = {
       draw: (to, size, seconds) => {
@@ -158,7 +170,11 @@ export function createKeeper({
       }
       const loaded = Promise.all([loadPlayer(), read(url).then(unpack)]);
       const work = Promise.all([loaded, line])
-        .then(([[player, animation]]) => drawAll(player, animation, edge))
+        .then(([[player, animation]]) => {
+          // Somebody who scrolls through all emoji passes hundreds of them.
+          if (entry.shown === 0) throw new Error('not_wanted');
+          return drawAll(player, animation, edge);
+        })
         .then(({ kept, bytes }) => {
           entry.bytes = bytes;
           tidy();

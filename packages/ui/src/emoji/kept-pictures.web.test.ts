@@ -70,6 +70,27 @@ test('it starts with its whole picture and goes round', async () => {
   expect(at(2)).toEqual(at(0));
 });
 
+test('a long moment in which nothing can be seen is left out', async () => {
+  const { asked, loadPlayer } = player();
+  const file = () => new TextEncoder().encode(JSON.stringify({ ...animation, skip: [[30, 90]] }));
+  const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(file()) });
+  await keeper.take('a.bin', 64);
+  expect(asked.length).toBeLessThanOrEqual(26);
+  expect(asked.filter((frame) => frame > 30 && frame < 90)).toEqual([]);
+  expect(asked.at(-1)).toBeGreaterThan(110);
+});
+
+test('what nobody waits for any more is not drawn', async () => {
+  const { asked, loadPlayer } = player();
+  const read = jest.fn((_: string) => Promise.resolve(plain()));
+  const keeper = createKeeper({ loadPlayer, read });
+  const passed = keeper.take('a', 64);
+  keeper.drop('a', 64);
+  expect(await passed).toBeUndefined();
+  expect(asked).toEqual([]);
+  expect(await keeper.take('a', 64)).toBeDefined();
+});
+
 test('a file that is not there, or not an animation, is nothing, and can be asked for again', async () => {
   const { loadPlayer } = player();
   const read = jest

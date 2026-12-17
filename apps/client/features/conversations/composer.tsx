@@ -194,7 +194,17 @@ export function Composer({
     />
   );
   return (
-    <View ref={whole} collapsable={false} style={[styles.box, { paddingHorizontal: sides }]} testID="composer">
+    <View
+      ref={whole}
+      collapsable={false}
+      style={[
+        styles.box,
+        { paddingHorizontal: sides },
+        // The messages fade into this colour just above.
+        sheet && picker ? { backgroundColor: theme.ground[2] } : null,
+      ]}
+      testID="composer"
+    >
       <View style={styles.column}>
         {mentioning ? <MentionPicker id={menuId} options={matches} active={activeIndex} onPick={pick} /> : null}
         {selected === undefined ? null : (
@@ -335,9 +345,11 @@ export function Composer({
                 }
               }}
               testID="composer-emoji"
-              style={[styles.smile, picker ? styles.smileOn : null, smileFocus.style]}
+              style={[styles.smile, smileFocus.style]}
             >
-              <Icon name="smile" size={24} color={theme.input.text} />
+              <View style={[styles.face, picker ? styles.faceOn : null]}>
+                <Icon name="smile" size={24} color={theme.input.text} />
+              </View>
             </Pressable>
             {mentioning || offered.length === 0 ? null : (
               <View style={styles.over}>
@@ -434,7 +446,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  smileOn: { backgroundColor: universe.paper2 },
+  face: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  faceOn: { backgroundColor: universe.paper2 },
   /** Over the box and the messages, not between them: nothing moves when it opens. */
   over: { position: 'absolute', left: 0, bottom: BOX + 10 },
   overRight: { left: 'auto', right: 0, transformOrigin: '92% 100%' },

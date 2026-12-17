@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import type * as List from '@knowscroll/client-core/emoji-list';
 
-export type EmojiList = typeof import('@knowscroll/client-core/emoji-list');
+export type EmojiList = typeof List;
 
 let loading: Promise<EmojiList> | undefined;
 let loaded: EmojiList | undefined;
@@ -30,8 +31,7 @@ export function useEmojiList(wanted: boolean): EmojiList | 'failed' | undefined 
     return () => {
       gone = true;
     };
-    // A list that failed is asked for again when it is wanted again, not at once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- A list that failed is asked for again when it is wanted again, not at once.
   }, [wanted]);
   return list;
 }

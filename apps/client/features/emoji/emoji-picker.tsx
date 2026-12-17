@@ -1,8 +1,8 @@
-import { memo, useDeferredValue, useId, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type Role } from 'react-native';
 import type { ListedEmoji, SkinTone } from '@knowscroll/client-core/emoji-list';
 import { borderWidth, spacing, universe } from '@knowscroll/design-tokens';
-import { Emoji, SearchField, Spinner, Text, useFocusRing, useTalkTheme } from '@knowscroll/ui';
+import { Emoji, SearchField, Spinner, TalkThemeProvider, Text, useFocusRing, useTalkTheme } from '@knowscroll/ui';
 import { drawnPieces } from '../../providers/emoji';
 import { CELL, cellAfter, isArrow, pickerRows, rowsInView, type PickerRow, type PickerSection } from './picker-rows';
 import type { EmojiList } from './use-emoji-list';
@@ -53,12 +53,8 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
   const columns = sheet ? Math.max(6, Math.floor((window.width - 2 * SIDE) / PHONE_CELL)) : 8;
 
   const all = typeof list === 'object' ? list : undefined;
-  const { sections, tabs } = useMemo(() => {
-    if (all === undefined) return { sections: [], tabs: [] };
-    if (query !== '') {
-      const found: PickerSection<ListedEmoji> = { name: '', emoji: all.findEmoji(query, MOST_FOUND) };
-      return { sections: [found], tabs: [] };
-    }
+  const { groups, tabs } = useMemo(() => {
+    if (all === undefined) return { groups: [], tabs: [] };
     const used = all.listedOf(lastNow).slice(0, columns);
     const [party, ...others] = all.emojiGroups;
     const shown: (PickerSection<ListedEmoji> & { readonly sign?: string | undefined })[] = [
@@ -68,14 +64,17 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
       ...others.map((group, n) => ({ ...group, sign: GROUP_SIGNS[n + 1] })),
     ];
     return {
-      sections: shown,
+      groups: shown,
       tabs: shown.flatMap(({ name, sign }, at) => (sign === undefined ? [] : [{ name, sign, at }])),
     };
-  }, [all, query, lastNow, columns]);
-  const rows = useMemo(() => pickerRows(sections, columns), [sections, columns]);
+  }, [all, lastNow, columns]);
+  const rows = useMemo(() => {
+    const found = query === '' || all === undefined ? undefined : all.findEmoji(query, MOST_FOUND);
+    return pickerRows(found === undefined ? groups : [{ name: '', emoji: found }], columns);
+  }, [all, query, groups, columns]);
   const chosen = query === '' ? active : (active ?? 0);
-  const inGroup = rows.starts.findLastIndex((start) => start <= scrolled + 4);
-  const tabNow = tabs.findLast(({ at }) => at <= inGroup)?.at;
+  const inGroup = rows.starts.findLastIndex((start) => start < scrolled + CELL);
+  const tabNow = query === '' ? tabs.findLast(({ at }) => at <= inGroup)?.at : undefined;
   const at = (place: number | undefined) => {
     const row = rows.rows.find(
       (one) =>
@@ -87,6 +86,13 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
   const named = pointed ?? (active === undefined && query === '' ? undefined : reached?.emoji);
 
   const goTo = (top: number, animated = false) => scroll.current?.scrollTo({ y: top, animated });
+  /** The group somebody pressed while a search was open: it is gone to once all emoji are there again. */
+  const next = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    if (next.current === undefined || query !== '') return;
+    scroll.current?.scrollTo({ y: rows.starts[next.current] ?? 0, animated: false });
+    next.current = undefined;
+  }, [query, rows]);
   const onKey = (key: string): boolean => {
     if (key === 'Escape') {
       onClose();
@@ -134,26 +140,36 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
             name={name}
             sign={sign}
             current={place === tabNow}
-            onPress={() => goTo(rows.starts[place] ?? 0)}
+            onPress={() => {
+              setActive(undefined);
+              if (query === '') goTo(rows.starts[place] ?? 0);
+              else {
+                next.current = place;
+                setTyped('');
+              }
+            }}
           />
         ))}
       </View>
       <View style={styles.find}>
-        <SearchField
-          label="Search emoji"
-          value={typed}
-          onChange={(next) => {
-            setTyped(next);
-            setActive(undefined);
-            setPointed(undefined);
-            goTo(0);
-            setScrolled(0);
-          }}
-          maxLength={40}
-          autoFocus={!sheet}
-          list={{ id: `${id}-all`, active: reached === undefined ? undefined : `${id}-${String(chosen)}`, onKey }}
-          testID="emoji-search"
-        />
+        {/* The picker is paper in the dark too. */}
+        <TalkThemeProvider name="daylight">
+          <SearchField
+            label="Search emoji"
+            value={typed}
+            onChange={(next) => {
+              setTyped(next);
+              setActive(undefined);
+              setPointed(undefined);
+              goTo(0);
+              setScrolled(0);
+            }}
+            maxLength={40}
+            autoFocus={!sheet}
+            list={{ id: `${id}-all`, active: reached === undefined ? undefined : `${id}-${String(chosen)}`, onKey }}
+            testID="emoji-search"
+          />
+        </TalkThemeProvider>
       </View>
       <ScrollView
         ref={scroll}
@@ -192,6 +208,8 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
                 row={row}
                 id={id}
                 columns={columns}
+                tone={tone}
+                inTone={all.inTone}
                 active={row.kind === 'emoji' && reached?.row === row ? chosen : undefined}
                 onPoint={setPointed}
                 onPick={onPick}
@@ -299,6 +317,8 @@ const Row = memo(function Row({
   row,
   id,
   columns,
+  tone,
+  inTone,
   active,
   onPoint,
   onPick,
@@ -306,6 +326,8 @@ const Row = memo(function Row({
   readonly row: PickerRow<ListedEmoji>;
   readonly id: string;
   readonly columns: number;
+  readonly tone: SkinTone;
+  readonly inTone: EmojiList['inTone'];
   readonly active: number | undefined;
   readonly onPoint: (emoji: ListedEmoji) => void;
   readonly onPick: (emoji: ListedEmoji) => void;
@@ -328,6 +350,7 @@ const Row = memo(function Row({
         <Cell
           key={emoji.text}
           emoji={emoji}
+          text={inTone(emoji, tone)}
           id={`${id}-${String(row.first + n)}`}
           width={`${String(100 / columns)}%`}
           active={active === row.first + n}
@@ -341,6 +364,7 @@ const Row = memo(function Row({
 
 const Cell = memo(function Cell({
   emoji,
+  text,
   id,
   width,
   active,
@@ -348,13 +372,15 @@ const Cell = memo(function Cell({
   onPick,
 }: {
   readonly emoji: ListedEmoji;
+  /** As it goes into the message. */
+  readonly text: string;
   readonly id: string;
   readonly width: `${string}%`;
   readonly active: boolean;
   readonly onPoint: (emoji: ListedEmoji) => void;
   readonly onPick: (emoji: ListedEmoji) => void;
 }) {
-  const [look] = drawnPieces(emoji.text);
+  const [look] = drawnPieces(text);
   return (
     <Pressable
       {...keepsCursor}
