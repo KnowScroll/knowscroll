@@ -52,9 +52,22 @@ async function seriousProblems(page: Page) {
 test('the empty box is one line on the narrowest phone, with the smiley at its end', async ({ browser }) => {
   const { context, page } = await person(browser, pairWorld(), 'asha', { viewport: { width: 320, height: 568 } });
   await expect(smiley(page)).toBeInViewport({ ratio: 1 });
+  // A long name is cut before the smiley, not drawn under it.
+  const hint = page.getByTestId('composer-hint');
+  await expect(hint).toHaveText('Message Ravi fixture');
+  const room = await hint.evaluate((words) => {
+    const { paddingRight } = getComputedStyle(words);
+    return {
+      end: words.getBoundingClientRect().right - parseFloat(paddingRight),
+      cut: getComputedStyle(words).textOverflow,
+    };
+  });
+  expect(room.cut).toBe('ellipsis');
+  expect(room.end).toBeLessThanOrEqual((await smiley(page).boundingBox())?.x ?? 0);
   const height = () => boxOf(page).evaluate((box) => Math.round(box.getBoundingClientRect().height));
   const empty = await height();
   await boxOf(page).fill('a');
+  await expect(hint).toHaveCount(0);
   expect(await height()).toBe(empty);
   expect(empty).toBeLessThan(50);
   await context.close();
