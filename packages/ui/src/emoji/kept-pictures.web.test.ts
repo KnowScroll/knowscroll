@@ -107,8 +107,8 @@ test('a file that is not there, or not an animation, is nothing, and can be aske
 test('what nobody shows any more goes when there is too much, the oldest first', async () => {
   const { loadPlayer } = player();
   const read = jest.fn((_: string) => Promise.resolve(plain()));
-  // One of them is 50 pictures of 64 x 64, 4 bytes a dot.
-  const keeper = createKeeper({ loadPlayer, read, most: 2.5 * 50 * 64 * 64 * 4 });
+  // One of them is 50 pictures of 66 x 66, 4 bytes a dot.
+  const keeper = createKeeper({ loadPlayer, read, most: 2.5 * 50 * 66 * 66 * 4 });
   await keeper.take('a', 64);
   await keeper.take('b', 64);
   keeper.drop('a', 64);

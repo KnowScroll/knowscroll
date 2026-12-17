@@ -1,4 +1,5 @@
 import { PICTURES_A_SECOND } from './picture-clock';
+import { inPlainMemory } from './plain-canvas';
 
 /** The part of lottie-web that is used here. */
 export interface EmojiPlayer {
@@ -34,12 +35,13 @@ const IN_A_ROW = 10;
 const GAP = 2;
 /** The outermost dots are left off: in three of the drawings a shape ends just there, and shows as a thin line. */
 const RIM = 2;
-/** How long drawing may hold up the page before it gets a turn, in milliseconds. */
-const AT_ONCE = 8;
+/** How long drawing may take of each picture the screen shows, in milliseconds. */
+const AT_ONCE = 6;
 /** About forty small emoji and ten big ones. */
 const MOST_BYTES = 128 * 1024 * 1024;
 
-const pageTurn = () => new Promise<void>((done) => setTimeout(done, 0));
+/** The page is painted before more is drawn. In a tab nobody looks at it waits. */
+const pagePainted = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
 
 /** An animation as `scripts/emoji/fetch-moving.mjs` prepares it. Times are in its own frames. */
 interface Animation {
@@ -71,53 +73,65 @@ async function drawAll(player: EmojiPlayer, animation: Animation, edge: number) 
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = `position:fixed;left:-${String(edge * 2)}px;top:0;width:${String(edge)}px;height:${String(edge)}px;pointer-events:none`;
   document.body.append(box);
+  let shown: ReturnType<EmojiPlayer['loadAnimation']> | undefined;
   try {
-    const shown = player.loadAnimation({
-      container: box,
-      renderer: 'canvas',
-      loop: false,
-      autoplay: false,
-      animationData: animation,
-      rendererSettings: { clearCanvas: true, dpr: 1 },
-    });
+    const playing = inPlainMemory(() =>
+      player.loadAnimation({
+        container: box,
+        renderer: 'canvas',
+        loop: false,
+        autoplay: false,
+        animationData: animation,
+        rendererSettings: { clearCanvas: true, dpr: 1 },
+      }),
+    );
+    shown = playing;
     const source = box.querySelector('canvas');
-    const all = Math.max(1, Math.round((shown.totalFrames / shown.frameRate) * PICTURES_A_SECOND));
-    const frames = Array.from({ length: all }, (_, at) => (at / all) * shown.totalFrames).filter(
+    const all = Math.max(1, Math.round((playing.totalFrames / playing.frameRate) * PICTURES_A_SECOND));
+    const frames = Array.from({ length: all }, (_, at) => (at / all) * playing.totalFrames).filter(
       (frame) => animation.skip?.some(([from, to]) => frame > from && frame < to) !== true,
     );
-    const count = frames.length;
-    const sheet = document.createElement('canvas');
     const step = edge + GAP;
-    sheet.width = step * Math.min(count, IN_A_ROW);
-    sheet.height = step * Math.ceil(count / IN_A_ROW);
-    const pen = sheet.getContext('2d');
+    const sheet = document.createElement('canvas');
+    sheet.width = step * Math.min(frames.length, IN_A_ROW);
+    sheet.height = step * Math.ceil(frames.length / IN_A_ROW);
+    const pen = sheet.getContext('2d', { willReadFrequently: true });
     if (source === null || pen === null) throw new Error('no_canvas');
-    let since = performance.now();
-    for (const [at, frame] of frames.entries()) {
-      shown.goToAndStop(frame, true);
-      const x = (at % IN_A_ROW) * step;
-      const y = Math.floor(at / IN_A_ROW) * step;
-      const inner = edge - 2 * RIM;
-      pen.drawImage(source, RIM, RIM, inner, inner, x + RIM, y + RIM, inner, inner);
-      if (performance.now() - since < AT_ONCE) continue;
-      await pageTurn();
-      since = performance.now();
+    const inner = edge - 2 * RIM;
+    const drawFrom = (first: number): number => {
+      const since = performance.now();
+      let at = first;
+      do {
+        playing.goToAndStop(frames[at] ?? 0, true);
+        const x = (at % IN_A_ROW) * step + RIM;
+        const y = Math.floor(at / IN_A_ROW) * step + RIM;
+        pen.drawImage(source, RIM, RIM, inner, inner, x, y, inner, inner);
+        at += 1;
+      } while (at < frames.length && performance.now() - since < AT_ONCE);
+      return at;
+    };
+    for (let at = 0; at < frames.length;) {
+      const from = at;
+      at = inPlainMemory(() => drawFrom(from));
+      await pagePainted();
     }
     const { rest = 0 } = animation;
-    const first = Math.max(
+    const whole = Math.max(
       0,
       frames.findIndex((frame) => frame >= rest),
     );
-    shown.destroy();
     const kept: KeptEmoji = {
       draw: (to, size, seconds) => {
-        const at = (first + Math.round(seconds * PICTURES_A_SECOND)) % count;
+        const at = (whole + Math.round(seconds * PICTURES_A_SECOND)) % frames.length;
+        const x = (at % IN_A_ROW) * step;
+        const y = Math.floor(at / IN_A_ROW) * step;
         to.clearRect(0, 0, size, size);
-        to.drawImage(sheet, (at % IN_A_ROW) * step, Math.floor(at / IN_A_ROW) * step, edge, edge, 0, 0, size, size);
+        to.drawImage(sheet, x, y, edge, edge, 0, 0, size, size);
       },
     };
-    return { kept, bytes: count * edge * edge * 4 };
+    return { kept, bytes: sheet.width * sheet.height * 4 };
   } finally {
+    shown?.destroy();
     box.remove();
   }
 }
