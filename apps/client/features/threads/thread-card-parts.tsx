@@ -13,7 +13,7 @@ import { opacity, radius, spacing, universe, youColour } from '@knowscroll/desig
 import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
-import { CallChip } from './call-together';
+import { CallChip } from './call-chip';
 import type { PlayingPart } from './next-part-button';
 import { World } from './world';
 

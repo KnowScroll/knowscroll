@@ -121,7 +121,7 @@ for (const look of ['dark', 'light'] as const)
     await page.getByTestId('call-option-0').click();
     await page.getByTestId('call-lock').click();
     await expect.poll(() => world.lockOf('asha')).toBe(0);
-    await page.getByTestId('call-close').click();
+    await page.getByTestId('call-away').click();
 
     // Called: there is nothing left to call, and the moment is of the part that is open.
     await plus(page).click();

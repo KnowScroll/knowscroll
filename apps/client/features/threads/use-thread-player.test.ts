@@ -72,13 +72,15 @@ describe('the Reel of an open thread', () => {
     expect(result.current.moment).toBeUndefined();
   });
 
-  it('says that it was put away, until another is watched', async () => {
+  it('says each time that it was put away, and nothing when another is watched', async () => {
     const result = await opened();
-    expect(result.current.putAway).toBe(false);
+    expect(result.current.putAway).toBe(0);
     await act(() => result.current.onClose());
-    expect(result.current).toMatchObject({ reel: undefined, putAway: true });
+    expect(result.current).toMatchObject({ reel: undefined, putAway: 1 });
     expect(result.current.opened).toBe(false);
     await act(() => result.current.watch('part-3'));
-    expect(result.current.putAway).toBe(false);
+    expect(result.current.putAway).toBe(1);
+    await act(() => result.current.onClose());
+    expect(result.current.putAway).toBe(2);
   });
 });

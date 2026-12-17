@@ -1062,20 +1062,17 @@ direct conversations and threads together; a thread row shows its people, the la
   card or a part's sheet, folding the player and the snippet viewer tell nothing. Single-item threads have none of it. No clock time is
   drawn: a place carries a day. Covered by `world-cluster.test.tsx`, `thread-card.test.tsx` and `e2e/thread-party-smoke.spec.ts` (two people in two browser
   contexts; axe at 390 × 844 and 1440 × 900). _Implemented; the places **runtime-verified** on dev (1 Nov, journeys-v3 and dev-check-3), the screens of D-509 not yet._
-- **Call it together (v3 T-E, D-155 to D-157).** `call-together.tsx` draws `CallCard` (T3 frames 4 and 5: a yellow band "CALL IT
-  TOGETHER · BEFORE PART 2", the question, options as a radio group, "n of m have called · answers stay hidden until you call",
-  and Lock it in; keys 1 to 3 choose and Enter locks), the same card locked (the person's own call, and what it waits for) and
-  revealed (a green "CALLED IT!" band with the spark, or an orange "PLOT TWIST!" band with the warm second look and no spark;
-  each option with the initials of who called it, a tick on the right answer, "PLOT TWIST" on the person's own miss, why, and
-  the Scroll's reviewed "The common guess. Source: …" note when the server sends it, never a figure), `CallBar` (a yellow pill above the composer for the first call the person can make,
-  then the first they wait on, then a reveal not yet opened here) and `CallChip` (on a part's row of the thread card).
+- **Call it (D-155 to D-157, D-512).** `call-at-end.tsx` is what `ChatScroll` draws after the last message (`last`): one call, the
+  next one once it has closed, and only its top line while a keyboard leaves no room. `call-card.tsx` draws the card in its five states
+  (open, locked, revealed, covered, closed) with its answers from `call-options.tsx`; keys 1 to 3 choose and Enter locks.
+  `use-call-in-chat.ts` holds which call stands there (`callInChat` in client-core), the pick in it, × and "bring it back", and
+  changes nothing while another screen is in front. `call-chip.tsx` is the chip on a part's row and in its sheet.
   `use-thread-calls.ts` reads the calls (first read, hints, focus, a 20 s poll) only for a series thread and keeps which reveals
-  were opened in the account scope's storage on this device; nothing about that is sent. A pick is sent only while recording is
-  on: paused, the card says so and nothing is sent (D-156). The card shows counts and the person's own pick until the reveal, and
-  no screen holds another member's pick before it: the contract carries picks only in the revealed stage. Covered by
+  were seen and which calls were put away in the account scope's storage on this device; nothing about that is sent. A pick is sent only while recording is
+  on: paused, the card says so and nothing is sent (D-156). No screen holds another member's pick before the reveal: the contract carries picks only in the revealed stage.
   A call whose Scroll was updated after the thread began calling keeps the question the thread called on and says so on the card (`updated`, `callUpdateWords`, D-233).
-  `call-together.test.tsx` and `e2e/thread-calls-smoke.spec.ts` (two people in two browser contexts and a third member; the
-  reveal, a member who hides, paused recording; axe at 390 × 844 and 1440 × 900). _Implemented; **runtime-verified** on dev (1 and 2 Nov, journeys-v3, dev-check-3 and journeys-final: the reveal, together, at 390 and 1440)._
+  Covered by `call-card.test.tsx`, `call-at-end.test.tsx` and `e2e/thread-calls-smoke.spec.ts` (two people in two browser contexts and a third member; the
+  reveal, a member who hides, paused recording, no room, 320 px; axe at 390 × 844 and 1440 × 900). _Implemented; the calls themselves **runtime-verified** on dev (1 and 2 Nov, journeys-v3, dev-check-3 and journeys-final), the card of D-512 not yet._
 - `reel-encounter.tsx` plays a Reel inside a thread. Only an explicit Watch opens and activates an exposure and mounts the ordinary
   `ReelPlayer`: the thread's player mounts it after Watch was pressed and it plays at once (`startNow`), with the buttons of `own` drawn by
   that player; a room's thread page shows the poster with its own Watch. The full-screen `snippet-viewer.tsx` does the same for a

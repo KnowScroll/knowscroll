@@ -7,25 +7,39 @@ export const optionLetter = (option: number): string => String.fromCharCode(65 +
 export const callPartLabel = (call: Pick<ThreadCall, 'part'>): string => `Before Part ${String(call.part)}`;
 
 /**
- * The line under a call, in words (T3 "2 of 4 have called · answers stay hidden until you call"). It counts people who
- * called and says what the person is waiting for, never who is slow and never who picked what before the reveal.
+ * The top line of the card (D-512): what it is, or how it came out for the person. Not what they expected is never a loss.
+ * `covered`: its answers are in and don't show yet, so the line doesn't tell how it came out either.
  */
-export function callSummaryWords(call: ThreadCall): string {
-  const counted =
-    call.called === 0 ? 'Nobody has called yet' : `${String(call.called)} of ${String(call.of)} have called`;
+export function callBandWords(call: ThreadCall, covered = false): string {
+  const before = `before Part ${String(call.part)}`;
+  if (covered) return `Called · ${before}`;
   switch (call.stage) {
     case 'open':
-      return `${counted} · answers stay hidden until you call`;
-    case 'locked':
-      return `${counted} · answers show once everyone who shares where they are has finished Part ${String(call.part)}, or after two days`;
     case 'closed':
-      return call.reason === 'revealed'
-        ? `${counted} · revealed without you`
-        : `${counted} · you started this part, so it is not a guess now`;
+      return `Call it · ${before}`;
+    case 'locked':
+      return `Called · ${before}`;
     case 'revealed':
-      return `${counted} · revealed together`;
+      return call.right ? 'Revealed · you called it' : 'Revealed · a plot twist for you';
   }
 }
+
+/** How many have called. Never who, and never who hasn't. */
+export const callCountWords = ({ called, of }: Pick<ThreadCall, 'called' | 'of'>): string =>
+  called === 0 ? 'Nobody has called yet.' : `${String(called)} of ${String(of)} have called.`;
+
+/**
+ * When the answers show. "Everyone" is only true when every person in the thread shows where they are: the others are not
+ * waited for (D-155). `everyone` is what the list of people says already, so this tells nothing new.
+ */
+export const callWaitWords = ({ part }: Pick<ThreadCall, 'part'>, everyone: boolean): string =>
+  `Answers show once everyone ${everyone ? '' : 'who shares where they are '}has finished Part ${String(part)}, or after two days.`;
+
+/** Why a call can't be made any more. */
+export const callClosedWords = ({ reason }: Pick<Extract<ThreadCall, { stage: 'closed' }>, 'reason'>): string =>
+  reason === 'started'
+    ? 'You started this part, so it isn’t a guess now.'
+    : 'The answers were shown before you called.';
 
 /**
  * What the card says when the part's Scroll has a newer revision than the question it shows (D-233), so a call that does
@@ -48,46 +62,9 @@ export function callTagWords({ stage }: ThreadCall): string | undefined {
   return { open: 'Call it', locked: 'Called', revealed: 'Revealed', closed: undefined }[stage];
 }
 
-/**
- * The bar over the message box (T3 "Call it · 2 of 4 in"). Only a call the person can still act on or
- * is waiting on has one: a closed call has nothing to offer, and a revealed one says so.
- */
-export function callChipWords(call: ThreadCall): string | undefined {
-  switch (call.stage) {
-    case 'open':
-      return `Call it first · ${String(call.called)} of ${String(call.of)} in`;
-    case 'locked':
-      return 'Called · waiting for the party';
-    case 'revealed':
-      return 'Revealed';
-    case 'closed':
-      return undefined;
-  }
-}
-
-/**
- * What the reveal says of the person's own call and of the party: "Called it!" or "Plot twist!", and how many called
- * it right ("+1 for 3 of you"). A wrong call is a twist, never a loss: it shows no minus and no count of misses.
- */
-export function revealWords(call: Extract<ThreadCall, { stage: 'revealed' }>): {
-  title: string;
-  spark: string | undefined;
-} {
-  if (!call.right) return { title: 'Plot twist!', spark: undefined };
-  return {
-    title: 'Called it!',
-    spark: call.rightCount > 1 ? `+1 for ${String(call.rightCount)} of you` : '+1 spark',
-  };
-}
-
 /** A call as this device remembers having opened it: the part and the exact revision, never a pick. */
 export const callKey = (call: Pick<ThreadCall, 'part' | 'assetId' | 'assetRevision'>): string =>
   `${String(call.part)}@${call.assetId}@${String(call.assetRevision)}`;
-
-/** The first revealed call this device has not shown yet: the thread opens it on its own when it arrives. */
-export function unseenReveal(calls: readonly ThreadCall[], seen: ReadonlySet<string>): ThreadCall | undefined {
-  return calls.find((call) => call.stage === 'revealed' && !seen.has(callKey(call)));
-}
 
 /** The reader's own shared place in the thread: a part, and whether they finished it. Absent while they hide or have none. */
 export interface OwnPlace {
@@ -95,33 +72,22 @@ export interface OwnPlace {
   readonly state: 'on' | 'finished';
 }
 
+/** Whether the reader's own shared place says they finished this part: they are on a later one, or finished it. */
+export const finishedPart = (own: OwnPlace | undefined, part: number): boolean =>
+  own !== undefined && (own.part > part || (own.part === part && own.state === 'finished'));
+
 /**
- * The reveal the thread opens by itself (D-389): only one the reader's own shared place says they finished the part of
- * (on a later part, or finished that one), because a member who hides their place or has none does not hold a reveal
- * (D-155) and is not shown it unasked. Of several unseen reveals only the newest (the latest part) opens; the others stay
- * on the bar. Nothing when the reader shares no place.
+ * The reveal the thread opens by itself (D-389): only of a part the reader finished, because a member who hides their
+ * place or has none does not hold a reveal (D-155) and is not shown it unasked. Only the newest of them (the latest part)
+ * opens, and only once; the others stay on their part's row.
  */
-export function revealToOpen(
+export const revealToOpen = (
   calls: readonly ThreadCall[],
   seen: ReadonlySet<string>,
   own: OwnPlace | undefined,
-): ThreadCall | undefined {
-  if (own === undefined) return undefined;
-  const finished = (part: number) => own.part > part || (own.part === part && own.state === 'finished');
-  return calls
-    .filter((call) => call.stage === 'revealed' && !seen.has(callKey(call)) && finished(call.part))
-    .toSorted((left, right) => right.part - left.part)[0];
-}
-
-/**
- * The call the bar above the composer offers: the first one the person can still make, else the first they are waiting
- * on, else the first reveal they have not opened on this device. Nothing once every call is closed or its reveal was
- * seen, so the bar never nags. `seen` is this device's own memory and is never sent.
- */
-export function callForBar(calls: readonly ThreadCall[], seen: ReadonlySet<string>): ThreadCall | undefined {
-  return (
-    calls.find((call) => call.stage === 'open') ??
-    calls.find((call) => call.stage === 'locked') ??
-    unseenReveal(calls, seen)
-  );
-}
+): ThreadCall | undefined => {
+  const [newest] = calls
+    .filter((call) => call.stage === 'revealed' && finishedPart(own, call.part))
+    .toSorted((left, right) => right.part - left.part);
+  return newest === undefined || seen.has(callKey(newest)) ? undefined : newest;
+};

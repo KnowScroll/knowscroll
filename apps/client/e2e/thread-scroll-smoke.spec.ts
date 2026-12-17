@@ -47,9 +47,8 @@ async function closeAll(...contexts: BrowserContext[]) {
   for (const context of contexts) await context.close();
 }
 
-/** Opens the call from the bar above the composer (a phone) and locks an option. */
+/** Locks an option of the call at the end of the chat. */
 async function lockCall(page: Page, option: number) {
-  await page.getByTestId('call-bar').click();
   await expect(page.getByTestId('call-card')).toBeVisible();
   await page.getByTestId(`call-option-${String(option)}`).click();
   await page.getByTestId('call-lock').click();
@@ -110,7 +109,8 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   await expect(asha.page.getByTestId('chat-face')).toBeVisible();
   await asha.page.reload();
   await expect(asha.page.getByTestId('chat-face')).toBeVisible();
-  await expect(asha.page.getByTestId('call-bar')).not.toHaveText(/Revealed/);
+  await expect(asha.page.getByTestId('call-card')).toContainText('CALLED · BEFORE PART 2');
+  await expect(asha.page.getByTestId('call-explain')).toHaveCount(0);
 
   // She reads it through and says so: now everyone who shares has finished, and the call shows to those who locked.
   // Part 2 is hers now, so the round button reads it too.
@@ -120,11 +120,8 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   await finishPart(asha.page, 2);
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 2, state: 'finished' });
   await asha.page.getByRole('button', { name: 'Back to thread' }).click();
-  // Back is a navigation: reload only once the thread is the screen shown, or the reload aborts it.
-  await expect(asha.page.getByTestId('chat-face')).toBeVisible();
-  await asha.page.reload();
-  // The reveal is in the thread when it arrives: there is nothing to tap (D-389).
-  await expect(asha.page.getByTestId('call-card').getByText('PLOT TWIST! · REVEALED TOGETHER')).toBeVisible();
+  // The reveal is in the thread when she is back: there is nothing to tap (D-389).
+  await expect(asha.page.getByTestId('call-card')).toContainText('REVEALED · A PLOT TWIST FOR YOU');
   await expect(asha.page.getByTestId('call-explain')).toHaveText(PARTY_CALL.explain);
   await shot(asha.page, 'thread-scroll-390-revealed');
 
