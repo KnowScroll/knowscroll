@@ -542,6 +542,10 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
   kept on the device. `search-words.ts` has `searchable` (two to 80 letters, on one line), `hasWords` (for names) and `markWords`
   (the pieces of a text, so a screen can mark what was found). `found-view.ts` has the words beside a found message (who, where, which
   day), and `message-gap.ts` what a chat has to know about the messages that are missing in between: `towards` is the way to one of them.
+- `src/emoji/` (D-515): `emojiPieces` cuts a text into words and emoji, `onlyEmoji` says when a message has nothing else, `spokenEmoji` is the text as
+  it is said aloud, and `tidyCut` keeps half a code out of a line that was cut. `box-text.ts` turns a message into the letters of the message box and
+  back, and `code-query.ts` finds the code somebody is typing. `@knowscroll/client-core/emoji-list` is all emoji with their names, groups and skin
+  tones; it is big, so import it late. The `*.generated.ts` files are written by `scripts/emoji/`.
 - `account-scope-socket.ts` subscribes to both `universe` and `inbox`, keeps the highest revision per kind and
   invalidates `scope.queryKey('talk')` (`TALK_QUERY_KEY`) on an inbox hint.
 - `@knowscroll/client-core/talk-fixture` (`src/test-support/talk-fixture.ts`) is a labelled in-memory Talk server for tests (it can fail the next call
