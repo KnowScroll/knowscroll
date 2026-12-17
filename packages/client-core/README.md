@@ -515,7 +515,7 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
   by sequence and kept once, so a hint, a poll and a send answer can arrive in any order, and a removed message never comes back.
   `openAt(sequence, around)` reads the part around a message far back that a search found; what is missing between it and the newest
   messages is `state.gap`, and `loadBetween()` reads it page by page (D-511). `send(body, replyTo?)` names the message a reply answers (kept with the bubble, so a
-  retry names the same one), and `react(messageId, kind, present)` puts one of the five reactions on or takes it off and
+  retry names the same one), and `react(messageId, kind, present)` puts a reaction on (one of the five, an emoji or a party emoji's code, D-516) or takes it off and
   then catches up, so the message comes back with its count. A refused reaction rereads the thread, which says why
   (D-146, D-147). `sendWithoutQuote(commandId)` sends a refused reply (its original was removed before it went) again as a
   plain message under a new command; `liveReplyTarget` says whether a waiting reply's original still stands. The same

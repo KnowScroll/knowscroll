@@ -74,33 +74,37 @@ export function ReactorSheet({
           <Filter key={kind} kind={kind} count={count} chosen={only === kind} onPress={() => setPicked(kind)} />
         ))}
       </ScrollView>
-      <View role="list" accessibilityLabel="People who reacted" style={styles.people}>
-        {reactorsOf(shown, own).map((reactor, index) => (
-          <View
-            key={reactor.you ? 'you' : reactor.person.personId}
-            role="listitem"
-            testID={reactor.you ? 'reactor-you' : `reactor-${reactor.person.personId}`}
-            style={index === 0 ? null : styles.rule}
-          >
-            <ReactorRow
-              reactor={reactor}
-              onTakeBack={reactor.you && onReact !== undefined ? (kind) => onReact(kind, false) : undefined}
-            />
-          </View>
-        ))}
-      </View>
-      {theirs.length === 0 ? null : (
-        <View style={[styles.person, styles.rule]}>
-          <Text variant="ui" color={content.ink2} style={styles.add}>
-            Add yours
-          </Text>
-          <View style={styles.kinds}>
-            {theirs.map(({ kind }) => (
-              <KindButton key={kind} kind={kind} does="Add" onPress={() => onReact?.(kind, true)} />
-            ))}
-          </View>
+      <View style={styles.people}>
+        <View role="list" accessibilityLabel="People who reacted">
+          {reactorsOf(shown, own).map((reactor, index) => (
+            <View
+              key={reactor.you ? 'you' : reactor.person.personId}
+              role="listitem"
+              testID={reactor.you ? 'reactor-you' : `reactor-${reactor.person.personId}`}
+              style={index === 0 ? null : styles.rule}
+            >
+              <ReactorRow
+                reactor={reactor}
+                onTakeBack={reactor.you && onReact !== undefined ? (kind) => onReact(kind, false) : undefined}
+              />
+            </View>
+          ))}
         </View>
-      )}
+        {theirs.length === 0 ? null : (
+          <View style={styles.rule}>
+            <View style={styles.person}>
+              <Text variant="ui" color={content.ink2} style={styles.add}>
+                Add yours
+              </Text>
+              <View style={styles.kinds}>
+                {theirs.map(({ kind }) => (
+                  <KindButton key={kind} kind={kind} does="Add" onPress={() => onReact?.(kind, true)} />
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
+      </View>
     </BottomSheet>
   );
 }
