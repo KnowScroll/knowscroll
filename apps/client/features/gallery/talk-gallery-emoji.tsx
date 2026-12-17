@@ -47,7 +47,11 @@ function Chat({ name, all }: { readonly name: string; readonly all: boolean }) {
       {all ? (
         <View style={styles.all}>
           {Object.keys(partyPictures).map((code) => (
-            <Emoji key={code} look={{ text: `:${code}:`, party: { code, name: code.replaceAll('-', ' ') } }} size={32} />
+            <Emoji
+              key={code}
+              look={{ text: `:${code}:`, party: { code, name: code.replaceAll('-', ' ') } }}
+              size={32}
+            />
           ))}
         </View>
       ) : null}
