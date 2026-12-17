@@ -11,3 +11,13 @@ export function closeThen(close: () => void, run: () => void): void {
   close();
   afterPendingBack(run);
 }
+
+/**
+ * The same for a screen with a field to type in. A sheet gives the focus back as it goes, and would take it out of that
+ * field, so this waits until it has gone: call what it returns from the sheet's `onGone`.
+ */
+export function onceGone(close: () => void, run: () => void): () => void {
+  notePendingBack();
+  close();
+  return () => afterPendingBack(run);
+}

@@ -103,7 +103,8 @@ export interface ThreadRowView {
   readonly at: Date;
 }
 
-function titleOf(item: ThreadSummary): string {
+/** What a thread is called: by its own name, or else by what it was started on. */
+export function threadTitleOf(item: Pick<ThreadSummary, 'name' | 'root'>): string {
   if (item.name !== undefined) return item.name;
   if (item.root.status === 'available') return item.root.metadata.title;
   if (item.root.status === 'corrected') return item.root.current.metadata.title;
@@ -125,7 +126,7 @@ export function threadRowView(item: ThreadSummary): ThreadRowView {
   const last = item.lastMessage;
   const mine = last?.status === 'available' && last.author.personId === item.ownPersonId;
   return {
-    title: titleOf(item),
+    title: threadTitleOf(item),
     subtitle,
     invited,
     unread: invited || (!mine && item.latestMessageSequence > item.own.readThroughSequence),

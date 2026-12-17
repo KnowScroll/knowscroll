@@ -57,6 +57,7 @@ export interface SharedWork {
 
 const KINDS = ['spark', 'mind_blown', 'ha', 'heart', 'question'];
 const cursor = (n: number) => `kcc1_${'A'.repeat(25)}${String(n)}`;
+const historyCursor = (before: number) => `kch1_${'A'.repeat(25)}${String(before)}`;
 const cursorValue = (token: string) => Number(token.replace(/^kcc1_A*/, ''));
 
 export function pairWorld() {
@@ -81,8 +82,8 @@ export function pairWorld() {
   let universeShared = false;
   /** What each person kept, the newest first. */
   const kept: Record<Who, readonly SharedWork[]> = { asha: [], ravi: [] };
-  /** What was asked to be made: the chat, and threads. */
-  const asked = { chats: 0, threads: [] as Record<string, unknown>[] };
+  /** What was asked to be made, the chat and threads, and what was searched for. */
+  const asked = { chats: 0, threads: [] as Record<string, unknown>[], searches: [] as Record<string, unknown>[] };
 
   const contentOf = ({ kind, title, assetId }: SharedWork) => ({
     status: 'available',
@@ -246,7 +247,7 @@ export function pairWorld() {
                 limit,
                 history:
                   messages.length > limit
-                    ? { kind: 'more', cursor: `kch1_${'A'.repeat(25)}${String(messages.length - limit + 1)}` }
+                    ? { kind: 'more', cursor: historyCursor(messages.length - limit + 1) }
                     : { kind: 'end' },
                 catchUpCursor: cursor(changes),
               },
@@ -268,8 +269,37 @@ export function pairWorld() {
                 messages: page.map((message) => view(message, who)),
                 continuation:
                   first !== undefined && first.sequence > 1
-                    ? { kind: 'more', cursor: `kch1_${'A'.repeat(25)}${String(first.sequence)}` }
+                    ? { kind: 'more', cursor: historyCursor(first.sequence) }
                     : { kind: 'end' },
+                ...(before > messages.length ? {} : { newer: historyCursor(before + limit) }),
+              },
+            };
+          }
+          // Newest first, like the server; the words are plain ones, in any case.
+          case '/v1/social/search': {
+            asked.searches.push(body);
+            const words = String(body['words']).toLowerCase();
+            const { conversationId } = pairConversation(who);
+            const here = body['within'] === undefined || body['within'] === conversationId;
+            const hits = messages.filter(({ text }) => here && text.toLowerCase().includes(words)).toReversed();
+            return {
+              json: {
+                version: 'talk-search.v1',
+                readId: body['readId'],
+                scope,
+                status: 'ready',
+                limit: body['limit'],
+                items: hits.slice(0, Number(body['limit'])).map((message) => ({
+                  place: { kind: 'direct', conversation: pairConversation(who), peer: people[other(who)] },
+                  messageId: message.messageId,
+                  sequence: message.sequence,
+                  author: people[message.author],
+                  mine: message.author === who,
+                  recordedAt: message.recordedAt,
+                  excerpt: message.text,
+                  around: historyCursor(message.sequence + 25),
+                })),
+                continuation: { kind: 'end' },
               },
             };
           }

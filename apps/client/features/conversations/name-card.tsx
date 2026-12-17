@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardSheet, Text, Travel, useDisplay, type CardPlace, type Spot } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
+import { closeThen, onceGone } from '../../platform/close-then';
 import { CardTile } from './card-tile';
 import { SharedList, WaysOut, type Asking, type ChatActions } from './name-card-parts';
 import { PersonAvatar } from './person-avatar';
@@ -22,11 +22,11 @@ export interface NameCardProps extends ChatActions {
  * share; and the ways out. It holds everything the old ⋯ menu did. What can't be done has no button.
  */
 export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
-  const { peer, muted, accountDeleted, onUniverse, onStartThread, onMute, onReport } = chat;
+  const { peer, muted, accountDeleted, onUniverse, onStartThread, onSearch, onMute, onReport } = chat;
   const { reducedMotion } = useDisplay();
   const [asking, setAsking] = useState<Asking>();
   const [landed, setLanded] = useState(false);
-  /** A sheet to open once this one has gone: a phone shows only one at a time. */
+  /** What to open once this one has gone: a phone shows only one sheet at a time. */
   const next = useRef<() => void>(undefined);
   const travels = visible && from !== undefined && !landed && !reducedMotion;
   const face = <PersonAvatar person={peer} size={FACE} />;
@@ -92,6 +92,14 @@ export function NameCard({ visible, onClose, from, ...chat }: NameCardProps) {
                 onPress={() => thenSheet(onStartThread)}
               />
             )}
+            <CardTile
+              icon="search"
+              words="Search"
+              label="Search this chat"
+              onPress={() => {
+                next.current = onceGone(onClose, onSearch);
+              }}
+            />
             <CardTile
               icon={muted ? 'bell' : 'bellOff'}
               words={muted ? 'Unmute' : 'Mute'}

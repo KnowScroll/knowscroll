@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Platform,
   type HostInstance,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -25,9 +26,9 @@ function onPage(scroll: ScrollViewInstance) {
 export interface FollowEnd {
   readonly ref: RefObject<ScrollViewInstance | null>;
   readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  readonly onContentSizeChange: () => void;
+  readonly onContentSizeChange: (width?: number, height?: number) => void;
   /** The list itself got lower or higher: the reply bar, a longer message in the box, a phone's keyboard. */
-  readonly onLayout: () => void;
+  readonly onLayout: (event?: LayoutChangeEvent) => void;
   /** The person just sent something: follow it to the end. */
   readonly follow: () => void;
   /** Whether the person is reading the latest now. */
@@ -37,7 +38,20 @@ export interface FollowEnd {
    * `under` is how much of the top a see-through header covers.
    */
   readonly openAt: (row: HostInstance, under: number) => void;
+  /** The newest message is out of view: the reader is further up. */
+  readonly away: boolean;
+  /**
+   * Puts this row in the middle of what can be seen, and leaves the reader there. `under` is as in `openAt`, and `placed` is
+   * called once the row is in its place.
+   */
+  readonly centre: (row: HostInstance, under: number, placed: () => void) => void;
+  /** Brings the reader back to the newest message, and follows it from there. */
+  readonly toLatest: (glide: boolean) => void;
 }
+
+/** Where a list has to stand so that a row is in the middle of what a header leaves of it. */
+const middleOf = (row: { readonly y: number; readonly height: number }, tall: number, under: number): number =>
+  Math.max(0, row.y - under - Math.max(0, (tall - under - row.height) / 2));
 
 /**
  * Keeps the newest message in view for a reader who is already at the end, and leaves a reader
@@ -49,6 +63,15 @@ export interface FollowEnd {
 export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   const ref = useRef<ScrollViewInstance>(null);
   const nearEnd = useRef(!startAtTop);
+  const [away, setAway] = useState(startAtTop);
+  /** How high the list and its content are, as an app is told. */
+  const size = useRef({ list: 0, content: 0 });
+  /** A row that goes to the middle as soon as both are known. */
+  const waiting = useRef<() => void>(undefined);
+  const reads = useCallback((latest: boolean) => {
+    nearEnd.current = latest;
+    setAway(!latest);
+  }, []);
   const toEnd = useCallback(() => {
     if (!nearEnd.current || ref.current === null) return;
     if (Platform.OS === 'web') {
@@ -60,16 +83,22 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
   return useMemo(
     () => ({
       ref,
-      onContentSizeChange: toEnd,
-      onLayout: toEnd,
+      onContentSizeChange: (_width, height) => {
+        size.current.content = height ?? size.current.content;
+        waiting.current?.();
+        toEnd();
+      },
+      onLayout: (event) => {
+        size.current.list = event?.nativeEvent.layout.height ?? size.current.list;
+        waiting.current?.();
+        toEnd();
+      },
       onScroll: (event) => {
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const height = Platform.OS === 'web' && ref.current !== null ? onPage(ref.current).height : contentSize.height;
-        nearEnd.current = contentOffset.y + layoutMeasurement.height >= height - NEAR_END;
+        reads(contentOffset.y + layoutMeasurement.height >= height - NEAR_END);
       },
-      follow: () => {
-        nearEnd.current = true;
-      },
+      follow: () => reads(true),
       atEnd: () => nearEnd.current,
       openAt: (row, under) => {
         const scroll = ref.current;
@@ -80,7 +109,7 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
           const at = (row as unknown as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top;
           const top = at - under;
           if (list.scrollTop + top >= list.scrollHeight - list.clientHeight) return;
-          nearEnd.current = false;
+          reads(false);
           list.scrollTop += top;
           return;
         }
@@ -93,7 +122,55 @@ export function useFollowEnd(changeKey: string, startAtTop = false): FollowEnd {
           () => undefined,
         );
       },
+      away,
+      centre: (row, under, placed) => {
+        const scroll = ref.current;
+        if (scroll === null) return;
+        if (Platform.OS === 'web') {
+          // Read at once, before the first paint, as in `openAt`.
+          const { list, height } = onPage(scroll);
+          const box = (row as unknown as HTMLElement).getBoundingClientRect();
+          const y = box.top - list.getBoundingClientRect().top + list.scrollTop;
+          list.scrollTop = middleOf({ y, height: box.height }, list.clientHeight, under);
+          reads(list.scrollTop + list.clientHeight >= height - NEAR_END);
+          placed();
+          return;
+        }
+        const inner = scroll.getInnerViewRef();
+        if (inner === null) return;
+        nearEnd.current = false;
+        row.measureLayout(
+          inner,
+          (_x, y, _width, height) => {
+            waiting.current = () => {
+              const { list, content } = size.current;
+              if (list === 0 || content === 0) return;
+              waiting.current = undefined;
+              const to = middleOf({ y, height }, list, under);
+              scroll.scrollTo({ y: to, animated: false });
+              reads(to + list >= content - NEAR_END);
+              placed();
+            };
+            waiting.current();
+          },
+          // It is not in the list any more: the reader is at the newest message.
+          () => {
+            reads(true);
+            placed();
+          },
+        );
+      },
+      toLatest: (glide) => {
+        const scroll = ref.current;
+        reads(true);
+        if (scroll === null) return;
+        if (Platform.OS === 'web') {
+          const { list, height } = onPage(scroll);
+          // Its own `scrollTo`: React Native Web puts another one on the element.
+          scroll.scrollTo({ y: Math.max(0, height - list.clientHeight), animated: glide });
+        } else scroll.scrollToEnd({ animated: glide });
+      },
     }),
-    [toEnd],
+    [away, reads, toEnd],
   );
 }

@@ -32,7 +32,9 @@ const names = (entries: ReturnType<typeof timeline>) =>
       ? entry.card.title
       : entry.kind === 'invite'
         ? `${entry.invite.person.displayName} invited`
-        : `message ${String(entry.message.sequence)}`,
+        : entry.kind === 'missing'
+          ? 'missing'
+          : `message ${String(entry.message.sequence)}`,
   );
 
 describe('the thread timeline', () => {
@@ -68,6 +70,25 @@ describe('the thread timeline', () => {
     );
     expect(names(first)).toEqual(['message 1', 'branch 1']);
     expect(names(later)).toEqual(['message 1', 'branch 1', 'message 2']);
+  });
+
+  it('says where messages are missing before a branch made in that time, so what is read in between comes before it', () => {
+    const messages = [message(1, '2026-10-24T10:00:00.000Z'), message(40, '2026-10-25T10:00:00.000Z')];
+    const gap = { after: 1, before: 40 };
+    const cards = [card(1, '2026-10-24T09:00:00.000Z'), card(2, '2026-10-24T18:00:00.000Z')];
+    expect(names(timeline(messages, cards, [], false, gap))).toEqual([
+      'branch 1',
+      'message 1',
+      'missing',
+      'branch 2',
+      'message 40',
+    ]);
+    const removed: ThreadMessage = { messageId: id(40), sequence: 40, status: 'unavailable' };
+    expect(names(timeline([messages[0]!, removed], [], [], false, gap))).toEqual([
+      'message 1',
+      'missing',
+      'message 40',
+    ]);
   });
 
   it('puts the line about a friend who was invited under the message that was the newest then', () => {

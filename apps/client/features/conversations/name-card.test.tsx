@@ -30,6 +30,7 @@ const act = {
   onClose: jest.fn(),
   onUniverse: jest.fn(),
   onStartThread: jest.fn(),
+  onSearch: jest.fn(),
   onMute: jest.fn(),
   onLeave: jest.fn(),
   onBlock: jest.fn(),
@@ -142,6 +143,15 @@ describe('the card behind a friend’s name', () => {
     expect(act.onReport).not.toHaveBeenCalled();
     await screen.rerender(card({ visible: false }));
     await waitFor(() => expect(act.onReport).toHaveBeenCalledTimes(1));
+  });
+
+  it('opens the search of this chat once it has gone, so the cursor can stay in its field', async () => {
+    await render(card());
+    await press('Search this chat');
+    expect(act.onClose).toHaveBeenCalledTimes(1);
+    expect(act.onSearch).not.toHaveBeenCalled();
+    await screen.rerender(card({ visible: false }));
+    await waitFor(() => expect(act.onSearch).toHaveBeenCalledTimes(1));
   });
 
   it('opens what was shared here', async () => {

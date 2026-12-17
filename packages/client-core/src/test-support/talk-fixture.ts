@@ -192,6 +192,35 @@ export function talkServer() {
           ...(before > messages.length ? {} : { newer: cursor('kch1', before + Number(body['limit'])) }),
         };
       }
+      // Newest first, like the server; the words are plain ones, in any case.
+      case '/v1/social/search': {
+        const asked = { version: 'talk-search.v1', readId: body['readId'], scope: scopeEnvelope };
+        const words = String(body['words']).toLowerCase();
+        const here = body['within'] === undefined || body['within'] === conversation.conversationId;
+        const hits = messages
+          .filter((message) => here && message.author !== null)
+          .filter((message) => (message.text ?? message.note ?? '').toLowerCase().includes(words))
+          .toReversed();
+        const from = typeof body['cursor'] === 'string' ? parseCursor(body['cursor']) : 0;
+        const limit = Number(body['limit']);
+        return {
+          ...asked,
+          status: 'ready',
+          limit,
+          items: hits.slice(from, from + limit).map((message) => ({
+            place: { kind: 'direct', conversation, peer: shownPeer() },
+            messageId: message.messageId,
+            sequence: message.sequence,
+            author: message.author,
+            mine: message.author === me,
+            recordedAt: '2026-10-24T08:00:00.000Z',
+            excerpt: message.text ?? message.note,
+            around: cursor('kch1', message.sequence + 25),
+          })),
+          continuation:
+            hits.length > from + limit ? { kind: 'more', cursor: cursor('kts1', from + limit) } : { kind: 'end' },
+        };
+      }
       case '/v1/social/conversations/changes': {
         const after = parseCursor(String(body['cursor']));
         if (after > changeCounter)

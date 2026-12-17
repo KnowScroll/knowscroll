@@ -18,6 +18,7 @@ export function ChatScroll({
   older,
   offline,
   under = 0,
+  foot,
   testID,
   children,
 }: {
@@ -28,6 +29,8 @@ export function ChatScroll({
   readonly offline: boolean;
   /** How much of the top is under a see-through header: the messages scroll under it, and start below it. */
   readonly under?: number | undefined;
+  /** What stands over the foot of the messages: the way back to the newest one. */
+  readonly foot?: ReactNode;
   readonly testID: string;
   readonly children: ReactNode;
 }) {
@@ -72,6 +75,11 @@ export function ChatScroll({
         </Rise>
       </ScrollView>
       <FootBand />
+      {foot === undefined ? null : (
+        <View pointerEvents="box-none" style={styles.foot}>
+          {foot}
+        </View>
+      )}
       <ConnectionPill show={offline} top={Math.max(under, spacing['2.5'])} />
     </View>
   );
@@ -191,6 +199,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: spacing[3], alignItems: 'center' },
   typing: { marginTop: spacing[1], alignSelf: 'flex-start' },
   fromTheirTail: { transformOrigin: 'left bottom' },
   /** From where Send is. */

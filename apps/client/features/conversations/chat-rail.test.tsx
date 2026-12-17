@@ -19,7 +19,7 @@ const card: SharedHere = {
   assetId: '0199a000-0000-7000-8000-000000000101',
   by: 'Ravi',
 };
-const act = { onMute: jest.fn(), onLeave: jest.fn(), onBlock: jest.fn(), onReport: jest.fn() };
+const act = { onSearch: jest.fn(), onMute: jest.fn(), onLeave: jest.fn(), onBlock: jest.fn(), onReport: jest.fn() };
 const rail = (props: Partial<ChatActions> = {}) =>
   render(
     <DisplayProvider value={{ width: 1440, textScale: 1, reducedMotion: true }}>
@@ -52,6 +52,8 @@ describe('the "In this chat" panel', () => {
     expect(onUniverse).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Mute notifications' }));
     expect(act.onMute).toHaveBeenCalledWith(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Search this chat' }));
+    expect(act.onSearch).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Report Ravi' }));
     expect(act.onReport).toHaveBeenCalledTimes(1);
   });

@@ -58,6 +58,8 @@ export { talkFailure, type TalkFailure } from './talk-failure';
 export { blockFriend, findConversation, readInboxPage, type InboxPage } from './talk-inbox';
 export { waitingCount } from './waiting-count';
 export { hasWords, markWords, searchable, type FoundPiece } from './search-words';
+export { foundView, peopleOfThread, type FoundView } from './found-view';
+export { firstAfter, towards } from './message-gap';
 export { createTalkSearch, type TalkSearch, type TalkSearchState } from './talk-search';
 export {
   createConversationThread,

@@ -4,7 +4,7 @@ import { openPartWords } from '@knowscroll/client-core';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardButton, CardSheet, printedSurface, Text, useTalkTheme } from '@knowscroll/ui';
-import { closeThen } from '../../platform/close-then';
+import { closeThen, onceGone } from '../../platform/close-then';
 import { CardTile } from '../conversations/card-tile';
 import { CHAT_RAIL_WIDTH } from '../conversations/chat-rail';
 import { playingPartWords } from './next-part-button';
@@ -30,9 +30,9 @@ export function ThreadCard({
   ...chat
 }: ThreadActions & { readonly visible: boolean; readonly onClose: () => void }) {
   const { title, about, people, standing, participants, invites, places, episodes, muted } = chat;
-  const { onOpen, onPart, onMute, onInvite, onReport } = chat;
+  const { onOpen, onPart, onMute, onSearch, onInvite, onReport } = chat;
   const [asking, setAsking] = useAsking();
-  /** A sheet to open once this one has gone: a phone shows only one at a time. */
+  /** What to open once this one has gone: a phone shows only one sheet at a time. */
   const next = useRef<() => void>(undefined);
   const mute = muteWords(muted);
   const leaving = (then: () => void) => closeThen(onClose, then);
@@ -77,6 +77,14 @@ export function ThreadCard({
               />
             )}
             <CardTile {...INVITE} onPress={() => after(onInvite)} />
+            <CardTile
+              icon="search"
+              words="Search"
+              label="Search this thread"
+              onPress={() => {
+                next.current = onceGone(onClose, onSearch);
+              }}
+            />
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
           <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />
@@ -101,7 +109,8 @@ export function ThreadCard({
 
 /** The thread card, lying flat beside the thread on a desktop (D-509). */
 export function ThreadPanel(chat: ThreadActions) {
-  const { title, about, standing, participants, invites, places, episodes, muted, onOpen, onMute, onInvite } = chat;
+  const { title, about, standing, participants, invites, places, episodes, muted, onOpen, onMute, onSearch, onInvite } =
+    chat;
   const theme = useTalkTheme();
   const [asking, setAsking] = useAsking();
   const mute = muteWords(muted);
@@ -145,6 +154,7 @@ export function ThreadPanel(chat: ThreadActions) {
               />
             )}
             <CardButton icon={INVITE.icon} label={INVITE.words} accessibilityLabel={INVITE.label} onPress={onInvite} />
+            <CardButton round icon="search" label="Search" accessibilityLabel="Search this thread" onPress={onSearch} />
             <CardButton
               round
               icon={mute.icon}

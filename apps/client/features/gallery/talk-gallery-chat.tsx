@@ -84,6 +84,7 @@ function ChatWithCard({ name, long }: { readonly name: TalkThemeName; readonly l
         complete
         onUniverse={close}
         onStartThread={close}
+        onSearch={close}
         onMute={setMuted}
         onLeave={close}
         onBlock={close}

@@ -334,6 +334,16 @@ Related: #1033, D-507.
 A friend is writing: three dots in a bubble of theirs, as high as one line of words. `label` is all a screen reader gets, as words
 ("Ravi Menon is typing"). It only draws; the chat decides when, and wraps it in `PopIn`. With less motion the dots hold still.
 
+### SearchField, FoundGroup, FoundRow, FoundText and FootPill
+
+Related: #1044, D-511.
+
+`SearchField` is where somebody types what they look for in Talk: `label` is its name, `where` shows the one chat that is searched, and
+`onClose` gives it its own × and Escape (without it the × clears what was typed). `FoundRow` is one message that was found, with a
+face, who and where, the day, and about two lines; `FoundGroup` lists such rows, or `TalkRow`s, under a heading with how many there are.
+`FoundText` draws a text whose found pieces are marked (`testID="found-words"`); `TalkRow` takes them for its name as `found`.
+`FootPill` is a dark button over the foot of a chat, like "Back to latest".
+
 ### Keyboard on the web
 
 React Native Web gives a checkbox, radio or switch Enter but reserves Space for button roles. Spread

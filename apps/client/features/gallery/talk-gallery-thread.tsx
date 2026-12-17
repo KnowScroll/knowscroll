@@ -148,6 +148,7 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         onCall={nothing}
         onMap={undefined}
         onMute={setMuted}
+        onSearch={nothing}
         onInvite={() => setInviting(true)}
         onLeave={nothing}
         onReport={nothing}

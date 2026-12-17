@@ -45,6 +45,22 @@ describe('a thread or conversation counts as read only while it is in view (#648
     expect(last(calls)).toBe(true);
   });
 
+  it('is not active while the reader stands at an old message, and is active again at the newest', async () => {
+    const calls: boolean[] = [];
+    const controller = {
+      setActive: (active: boolean) => void calls.push(active),
+      refresh: jest.fn(() => Promise.resolve()),
+    };
+    const view = await renderHook(({ back }: { back: boolean }) => useReadingWhileInView(controller, back), {
+      initialProps: { back: true },
+    });
+    expect(calls).not.toContain(true);
+    await view.rerender({ back: false });
+    expect(last(calls)).toBe(true);
+    await view.rerender({ back: true });
+    expect(last(calls)).toBe(false);
+  });
+
   it('is not active while the app is in the background, and reads again on return', async () => {
     let listener: (state: string) => void = () => undefined;
     const add = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {

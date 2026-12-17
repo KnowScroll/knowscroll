@@ -13,12 +13,22 @@ interface ReadingController {
  * focused one. A screen kept under another (a Scroll opened from a thread) keeps its controller, but nothing that
  * arrives meanwhile may count as read: the position is stored, and the other person can be shown it as "seen"
  * (D-150), so marking it would say the person saw what they did not. Coming back marks what is there, and a return
- * to the foreground reads again.
+ * to the foreground reads again. While the reader stands further back (`standsBack`: a search opened an old message) the newest
+ * ones are not looked at either.
  */
-export function useReadingWhileInView(controller: ReadingController): void {
+export function useReadingWhileInView(controller: ReadingController, standsBack = false): void {
   const focused = useRef(false);
+  const back = useRef(standsBack);
   const foreground = useRef(AppState.currentState === 'active');
-  const sync = useCallback(() => controller.setActive(focused.current && foreground.current), [controller]);
+  const sync = useCallback(
+    () => controller.setActive(focused.current && foreground.current && !back.current),
+    [controller],
+  );
+  useEffect(() => {
+    if (back.current === standsBack) return;
+    back.current = standsBack;
+    sync();
+  }, [standsBack, sync]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;

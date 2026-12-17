@@ -31,6 +31,8 @@ export interface ChatActions {
   readonly onUniverse: (() => void) | undefined;
   /** Absent when no thread can be started. */
   readonly onStartThread: (() => void) | undefined;
+  /** Looks for words in this chat. */
+  readonly onSearch: () => void;
   readonly onMute: (muted: boolean) => void;
   readonly onLeave: () => void;
   readonly onBlock: () => void;

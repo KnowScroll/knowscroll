@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { View, type HostInstance } from 'react-native';
-import { listTime, threadRowView } from '@knowscroll/client-core';
+import { listTime, markWords, peopleOfThread, threadRowView } from '@knowscroll/client-core';
 import type { ThreadSummary } from '@knowscroll/contracts';
-import { TalkRow } from '@knowscroll/ui';
+import { TalkRow, useDisplay } from '@knowscroll/ui';
 import { chatOpens } from '../conversations/chat-opening';
 import { rowName } from '../conversations/person-row';
 import { threadHref } from './thread-links';
@@ -11,23 +11,40 @@ import { WorldStrip } from './world-strip';
 
 /**
  * A thread in Talk's list: the worlds of what it is about, who said what last, and when. Which part it began on is in
- * the row's name; the list doesn't know how far anyone is. Listing it records nothing about anyone.
+ * the row's name; the list doesn't know how far anyone is. Listing it records nothing about anyone. Among what a search found
+ * (`found` is what was searched for) it says who is in it, and has no marks.
  */
-export function ThreadRow({ item, current = false }: { readonly item: ThreadSummary; readonly current?: boolean }) {
+export function ThreadRow({
+  item,
+  current = false,
+  found,
+}: {
+  readonly item: ThreadSummary;
+  readonly current?: boolean;
+  readonly found?: string | undefined;
+}) {
   const router = useRouter();
+  const desktop = useDisplay().breakpoint === 'desktop';
   const worlds = useRef<HostInstance>(null);
   const view = threadRowView(item);
   const href = threadHref(item.thread);
-  const time = listTime(view.at, new Date());
-  const { series } = item;
+  const { series, people } = item;
+  const searched = found !== undefined;
+  const unread = view.unread && !searched;
+  const muted = item.own.muted && !searched;
+  const time = searched ? undefined : listTime(view.at, new Date());
+  // Talk's column has no room for the names.
+  const line = !searched
+    ? view.subtitle
+    : `Thread · ${desktop ? `${String(people.length)} ${people.length === 1 ? 'person' : 'people'}` : peopleOfThread(item)}`;
   return (
     <TalkRow
       label={rowName(
         `Thread ${view.title}`,
         series !== undefined && `part ${String(series.part)} of ${String(series.total)}`,
-        view.unread && 'unread',
-        item.own.muted && 'muted',
-        view.subtitle,
+        unread && 'unread',
+        muted && 'muted',
+        line,
         time,
       )}
       href={href}
@@ -41,10 +58,11 @@ export function ThreadRow({ item, current = false }: { readonly item: ThreadSumm
         </View>
       }
       name={view.title}
-      line={view.subtitle}
+      found={searched ? markWords(view.title, found) : undefined}
+      line={line}
       time={time}
-      unread={view.unread}
-      muted={item.own.muted}
+      unread={unread}
+      muted={muted}
       current={current}
       testID={`talk-thread-${item.thread.threadId}`}
     />

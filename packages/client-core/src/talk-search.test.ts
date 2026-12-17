@@ -87,6 +87,21 @@ describe('the search of Talk', () => {
     expect(search.getState().phase).toBe('ready');
   });
 
+  it('has what is in the field, letter by letter, and knows where it looks', () => {
+    const { search, changed } = setup({ within: id(20) });
+    expect(search.within).toBe(id(20));
+    expect(search.getState().typed).toBe('');
+    search.type('t');
+    expect(search.getState()).toMatchObject({ typed: 't', phase: 'idle' });
+    search.type('tide');
+    changed.mockClear();
+    search.type('tide ');
+    expect(search.getState().typed).toBe('tide ');
+    expect(changed).toHaveBeenCalledTimes(1);
+    search.type('');
+    expect(search.getState().typed).toBe('');
+  });
+
   it('keeps showing the last answer, with its own words, until the next one is there', async () => {
     const { asked, search, type } = setup();
     await type('tide');

@@ -540,7 +540,8 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
 - `createTalkSearch({scope, newId, within?})` (D-511) is one open search: `type` asks 250 ms after the last letter, only the answer to the
   newest words is shown, `more` reads on, `again` tries once more after `too_slow` or `failed`, and `stop` ends it. Nothing typed is
   kept on the device. `search-words.ts` has `searchable` (two to 80 letters, on one line), `hasWords` (for names) and `markWords`
-  (the pieces of a text, so a screen can mark what was found).
+  (the pieces of a text, so a screen can mark what was found). `found-view.ts` has the words beside a found message (who, where, which
+  day), and `message-gap.ts` what a chat has to know about the messages that are missing in between: `towards` is the way to one of them.
 - `account-scope-socket.ts` subscribes to both `universe` and `inbox`, keeps the highest revision per kind and
   invalidates `scope.queryKey('talk')` (`TALK_QUERY_KEY`) on an inbox hint.
 - `@knowscroll/client-core/talk-fixture` (`src/test-support/talk-fixture.ts`) is a labelled in-memory Talk server for tests (it can fail the next call

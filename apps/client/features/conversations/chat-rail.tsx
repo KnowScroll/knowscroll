@@ -13,7 +13,7 @@ export const CHAT_RAIL_WIDTH = 388;
  * It holds the same things, with one box for starting a thread.
  */
 export function ChatRail(chat: ChatActions) {
-  const { peer, muted, accountDeleted, onUniverse, onStartThread, onMute } = chat;
+  const { peer, muted, accountDeleted, onUniverse, onStartThread, onSearch, onMute } = chat;
   const theme = useTalkTheme();
   const [asking, setAsking] = useState<Asking>();
   return (
@@ -50,6 +50,7 @@ export function ChatRail(chat: ChatActions) {
                 testID="chat-rail-visit"
               />
             )}
+            <CardButton icon="search" label="Search" accessibilityLabel="Search this chat" onPress={onSearch} />
             <CardButton
               icon={muted ? 'bell' : 'bellOff'}
               label={muted ? 'Unmute' : 'Mute'}

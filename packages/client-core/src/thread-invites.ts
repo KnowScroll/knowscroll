@@ -5,6 +5,7 @@ import {
   type ThreadMessage,
   type ThreadParticipant,
 } from '@knowscroll/contracts';
+import { isMissing, type Hole } from './message-gap';
 
 /** A piece of a line in the conversation. A name stands out from the words around it. */
 export interface LinePiece {
@@ -30,17 +31,18 @@ export function inviteWords(invite: ThreadInvite, ownPersonId: string | undefine
 
 /**
  * The lines by the message they stand under, 0 for those before every message. A line that belongs among earlier messages
- * which are not read yet is left out until they are.
+ * which are not read yet is left out until they are, also when they are missing in between (`gap`).
  */
 export function invitesAfter(
   invites: readonly ThreadInvite[],
   messages: readonly ThreadMessage[],
   hasOlder: boolean,
+  gap?: Hole,
 ): ReadonlyMap<number, readonly ThreadInvite[]> {
   const places = new Map<number, ThreadInvite[]>();
   const first = messages[0]?.sequence ?? 0;
   for (const invite of invites) {
-    if (hasOlder && invite.afterSequence < first - 1) continue;
+    if ((hasOlder && invite.afterSequence < first - 1) || isMissing(invite.afterSequence, gap)) continue;
     const under = messages.findLast(({ sequence }) => sequence <= invite.afterSequence)?.sequence ?? 0;
     places.set(under, [...(places.get(under) ?? []), invite]);
   }

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { roomRowView } from '@knowscroll/client-core';
+import { markWords, roomRowView } from '@knowscroll/client-core';
 import type { RoomListItem } from '@knowscroll/contracts';
 import { Icon, TalkRow } from '@knowscroll/ui';
 import { ROW_FACE, rowName } from '../conversations/person-row';
@@ -22,19 +22,22 @@ export function roomRowSubtitle(item: RoomListItem): string {
  * A room the person belongs to or was invited to, listed in Talk (D-006 o). Opening it records nothing about anyone. At its end it
  * can show the reader's own marks and nobody else's: "@ N" for unread mentions of them, a count of new messages when they chose
  * All messages ("99+" at the cap), and the bell that is off when they chose Off. The same words are in the row's accessible name.
+ * Among what a search found (`found` is what was searched for) it has none of these marks and says that it is a room.
  */
-export function RoomRow({ item }: { readonly item: RoomListItem }) {
+export function RoomRow({ item, found }: { readonly item: RoomListItem; readonly found?: string | undefined }) {
   const router = useRouter();
   const look = useTalkListLook();
   const href = roomHref(item.room.roomId);
-  const line = roomRowSubtitle(item);
-  const marks = roomRowView(item);
   const isPrivate = item.room.kind === 'private';
+  const kind = isPrivate ? 'Private room' : 'Room';
+  const searched = found !== undefined;
+  const line = searched ? `${kind} · ${roomRowSubtitle(item)}` : roomRowSubtitle(item);
+  const marks: Partial<ReturnType<typeof roomRowView>> = searched ? {} : roomRowView(item);
   return (
     <TalkRow
       label={rowName(
-        `${isPrivate ? 'Private room' : 'Room'} ${item.room.name}`,
-        line,
+        `${kind} ${item.room.name}`,
+        searched ? roomRowSubtitle(item) : line,
         marks.mentions?.label,
         marks.unread?.label,
         marks.muted?.label,
@@ -51,7 +54,8 @@ export function RoomRow({ item }: { readonly item: RoomListItem }) {
         )
       }
       name={item.room.name}
-      tag={item.standing === 'invited' ? 'Invited' : isPrivate ? 'Private' : undefined}
+      found={searched ? markWords(item.room.name, found) : undefined}
+      tag={searched ? undefined : item.standing === 'invited' ? 'Invited' : isPrivate ? 'Private' : undefined}
       line={line}
       mentions={marks.mentions?.text}
       count={marks.unread?.text}

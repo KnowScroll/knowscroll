@@ -1,11 +1,12 @@
 import type * as React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { TextInput } from 'react-native';
+import { AppState, TextInput } from 'react-native';
 import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { capsuleLabel } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
+import { opensAtFound } from '../talk-search/found-message';
 import { ConversationScreen } from './conversation-screen';
 import { openMenu, placeViews } from './talk-test-places';
 
@@ -871,6 +872,81 @@ describe('the header and the card behind the name', () => {
     const server = talkServer();
     await open(server, 1440);
     expect(await screen.findByTestId('chat-rail')).toBeOnTheScreen();
+    await finish(server);
+  });
+});
+
+describe('a chat that a search opened at an old message (D-511)', () => {
+  const long = () => {
+    const server = talkServer();
+    for (let n = 1; n <= 200; n += 1) server.peerSays(n === 12 ? 'the tide was low' : `message ${String(n)}`);
+    return server;
+  };
+  const oldOne = {
+    chatId: conversation.conversationId,
+    messageId: id(1012),
+    sequence: 12,
+    around: `kch1_${'A'.repeat(25)}37`,
+    words: 'tide',
+  };
+
+  it('shows what is around it, with the words marked and the way to what is between', async () => {
+    const server = long();
+    opensAtFound(oldOne);
+    await open(server);
+    expect(await screen.findByText('the tide was low')).toBeOnTheScreen();
+    expect(screen.getByTestId('found-words')).toHaveTextContent('tide');
+    expect(screen.getByText('message 13')).toBeOnTheScreen();
+    expect(screen.getByText('message 200')).toBeOnTheScreen();
+    expect(screen.queryByText('message 100')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the messages in between' }));
+    expect(await screen.findByText('message 60')).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('does not say that the newest messages were read while it stands back there', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    const server = long();
+    opensAtFound(oldOne);
+    await open(server);
+    await screen.findByText('the tide was low');
+    // Long enough for a read mark to have been sent.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(server.readThrough()).toBe(0);
+    await finish(server);
+    const plain = long();
+    await open(plain);
+    await waitFor(() => expect(plain.readThrough()).toBe(200));
+    await finish(plain);
+  });
+
+  it('opens at its end, with a word about it, when the message did not come', async () => {
+    const server = long();
+    server.failNext('/v1/social/conversations/history', 'server');
+    opensAtFound(oldOne);
+    await open(server);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Couldn’t open that message. Try again' }));
+    expect(await screen.findByText('the tide was low')).toBeOnTheScreen();
+    await finish(server);
+  });
+
+  it('is searched from its card on a phone, and in Talk’s column on a desktop', async () => {
+    const server = long();
+    await open(server);
+    await openCard();
+    await fireEvent.press(screen.getByRole('button', { name: 'Search this chat' }));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith(`/conversations/search?in=${conversation.conversationId}`),
+    );
+    await screen.unmount();
+    await open(server, 1440);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search this chat' }));
+    const field = await screen.findByLabelText(`Search in ${peer.displayName}`);
+    await fireEvent.changeText(field, 'tide');
+    await fireEvent.press(await screen.findByTestId(`found-${id(1012)}`));
+    // It is this chat, so it stays open and goes to the message.
+    expect(await screen.findByText('message 13')).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledTimes(1);
     await finish(server);
   });
 });

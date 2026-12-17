@@ -20,7 +20,6 @@ import {
   MessageHover,
   QuoteStrip,
   ReactionChips,
-  Text,
   TalkBubble,
   useDisplay,
   useTalkTheme,
@@ -28,6 +27,7 @@ import {
   type Spot,
   type WindowRect,
 } from '@knowscroll/ui';
+import { MarkedText } from '../talk-search/marked-text';
 import { useChatColumn } from './chat-column';
 import { ReactorSheet } from './reactor-sheet';
 import { useHold } from './use-hold';
@@ -56,6 +56,8 @@ export interface TalkMessageProps {
   /** False once the conversation has ended: it can still be read, nothing more can be said or reacted. */
   readonly open: boolean;
   readonly body: TalkMessageBody;
+  /** A search opened the chat at this message: what was searched for, to mark it in the words (D-511). */
+  readonly found?: string | undefined;
   readonly onReply: (message: AvailableTalkMessage) => void;
   readonly onReact: (message: AvailableTalkMessage, kind: MessageReactionKind, present: boolean) => void;
   /** Reports another person's message; absent for your own. */
@@ -247,13 +249,14 @@ export function TalkMessage(props: TalkMessageProps) {
           testID={copied ? 'held-message' : `bubble-${String(message.sequence)}`}
         >
           {quoted}
-          <Text
+          <MarkedText
             variant="bubble"
             color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text}
             selectable={!copied && hasMouse()}
+            found={props.found}
           >
             {body.text}
-          </Text>
+          </MarkedText>
         </TalkBubble>
       );
     return (

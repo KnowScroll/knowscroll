@@ -14,6 +14,8 @@ import { PlusMenu, Skeleton, StateBlock, useDisplay, type Spot } from '@knowscro
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
+import { useOpenFound } from '../talk-search/use-open-found';
+import { useStartSearch } from '../talk-search/use-start-search';
 import { ChatColumn } from './chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatRail } from './chat-rail';
@@ -30,6 +32,7 @@ import { conversationHasRail } from './talk-columns';
 import { useTalkListLook } from './talk-list-look';
 import { sharedRoots, type ThreadRoot } from './thread-roots';
 import { useCanVisit } from './use-can-visit';
+import { useDraft } from './use-draft';
 import { useFollowEnd } from './use-follow-end';
 import { useReply } from './use-reply';
 import { useRestOfTalk } from './use-rest-of-talk';
@@ -38,17 +41,6 @@ import { useRestOfTalk } from './use-rest-of-talk';
 type StateTone = ReturnType<typeof useTalkListLook>['tone'];
 
 const draftKey = (conversationId: string) => `talk.draft.${conversationId}`;
-
-/** The unsent text of one conversation, kept in the account scope's storage so leaving and coming back keeps it. */
-function useDraft(scope: AccountScope, conversationId: string) {
-  const [draft, setDraft] = useState(() => scope.storage.get(draftKey(conversationId)) ?? '');
-  const keepDraft = (text: string) => {
-    setDraft(text);
-    if (text === '') scope.storage.remove(draftKey(conversationId));
-    else scope.storage.set(draftKey(conversationId), text);
-  };
-  return [draft, keepDraft] as const;
-}
 
 /** What stands under the header until there is a chat to read. */
 function Unready({
@@ -119,7 +111,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
     open?.();
   };
   const reply = useReply(state.messages);
-  const [draft, keepDraft] = useDraft(scope, reference.conversationId);
+  const [draft, keepDraft] = useDraft(scope, draftKey(reference.conversationId));
   /** What the person writes is kept, and the server hears that they write: the friend may see dots (D-507). */
   const write = (text: string) => {
     keepDraft(text);
@@ -127,7 +119,12 @@ export function Thread({ scope, controller, state, reference, writing = false }:
   };
   const tone = useTalkListLook().tone;
   const { width, breakpoint } = useDisplay();
-  const end = useFollowEnd(`${state.phase}:${String(state.messages.length)}:${String(state.outgoing.length)}`);
+  const opening = useOpenFound({ ready: state.phase === 'ready', openAt: controller.openAt });
+  const end = useFollowEnd(
+    [state.phase, opening.waits, state.messages.length, state.outgoing.length].map(String).join(':'),
+  );
+  // From 1024 px Talk's list stands beside the chat, and turns into the results.
+  const search = useStartSearch(scope, breakpoint === 'desktop');
   const leaveToTalk = () => router.replace('/conversations');
   // Talk's list knows who this is before the chat has been read.
   const peer = state.peer ?? (state.phase === 'unavailable' ? undefined : rest.peer);
@@ -155,6 +152,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
           complete: !state.hasOlder,
           onUniverse: canVisit ? () => router.push(`/visit/${encodeURIComponent(peer.handle)}`) : undefined,
           onStartThread: open ? startThread : undefined,
+          onSearch: () => search(reference.conversationId),
           onMute: (muted) => void controller.mute(muted),
           onLeave: () => {
             setCard({ open: false });
@@ -185,7 +183,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
           name={name}
           onOpen={actions === undefined ? undefined : (from) => setCard({ open: true, from })}
         />
-        {ready ? (
+        {ready && !opening.waits ? (
           <>
             <MessageList
               state={state}
@@ -194,6 +192,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
               typing={scope.friendTyping}
               conversationId={reference.conversationId}
               end={end}
+              opening={opening}
               onReport={(message) =>
                 setReporting({ kind: 'message', messageId: message.messageId, author: reportedPerson(message.author) })
               }
@@ -232,7 +231,12 @@ export function Thread({ scope, controller, state, reference, writing = false }:
             )}
           </>
         ) : (
-          <Unready phase={state.phase} tone={tone} onRetry={() => void controller.load()} onLeave={leaveToTalk} />
+          <Unready
+            phase={state.phase === 'ready' ? 'loading' : state.phase}
+            tone={tone}
+            onRetry={() => void controller.load()}
+            onLeave={leaveToTalk}
+          />
         )}
         {actions === undefined ? null : (
           <NameCard
