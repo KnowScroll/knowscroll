@@ -1,7 +1,9 @@
 # The party emoji
 
-Small looping pictures for emoji that have no character of their own (D-515). Each has a still one beside it (`.png`), shown
-under reduced motion and with "Moving emoji" off. The codes and names are in `packages/client-core/src/emoji/party-emoji.ts`.
+Small looping pictures for emoji that have no character of their own (D-515). Each has a still one beside it
+(`…-still.png`), shown under reduced motion and with "Moving emoji" off. Its name is another one because Android tells two
+pictures apart by their names only, not by their endings. The codes and names are in
+`packages/client-core/src/emoji/party-emoji.ts`.
 
 | Files | From | Licence |
 |---|---|---|
