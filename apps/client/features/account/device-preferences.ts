@@ -21,6 +21,8 @@ export interface DevicePreferences {
   readonly chatBanners: boolean;
   /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from the chat banners. */
   readonly inviteBanners: boolean;
+  /** On a desktop, Talk's list beside an open chat was put away (#1055). The button for it is in the chat, not in Account. */
+  readonly chatListHidden: boolean;
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
    * controls (#666). Dark is the default. It replaces D-151's Talk-only `talkTheme`, which is read
@@ -40,6 +42,7 @@ export const defaultDevicePreferences: DevicePreferences = {
   readyNotices: true,
   chatBanners: true,
   inviteBanners: true,
+  chatListHidden: false,
   appearance: defaultAppearance,
   universeTrial: false,
   universeFrameRate: false,
@@ -95,6 +98,7 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
       (choice) => typeof choice === 'boolean',
     )!,
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
+    chatListHidden: typeof record.chatListHidden === 'boolean' ? record.chatListHidden : defaults.chatListHidden,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,
     universeFrameRate:

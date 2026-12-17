@@ -937,7 +937,8 @@ Related: #242.
   `start-thread-sheet.tsx`; `thread-roots.ts` says what was shared here, `work-pick.tsx` draws picking one and `thread-form.tsx` is
   the last step. What begins in Talk itself is behind its + (`start-something.tsx`, D-506): `friend-list.tsx` picks a friend,
   `new-chat-screen.tsx` is writing to one before there is a chat (`createChatStart` in client-core), and `start-from-talk-sheet.tsx`
-  starts a thread from something kept (`kept-works.tsx`). `chat-page.tsx` is the frame of both chat pages. The logic is
+  starts a thread from something kept (`kept-works.tsx`). `chat-page.tsx` is the frame of both chat pages; on a desktop
+  the list in it can be put away (`list-beside.tsx`, D-514). The logic is
   `createConversationThread` in client-core: first a snapshot, then catch-up reads from a cursor. A message the
   person sends shows at once, says "Sending…" only if it takes long, and "Waiting to send" without a connection; it then goes
   once by itself, and after that it is "Didn't send." with Try again and Remove (D-504). A retry reuses the same command ID. The
@@ -1036,7 +1037,7 @@ direct conversations and threads together; a thread row shows its people, the la
 
 - Talk fidelity (v3, #497, D-326 to D-330; status: **implemented** (web smoke over labelled fixtures; native by unit tests only), **runtime-verified** on dev, web, 2 Nov, fidelity-v3: the T3 rows). The Talk list
   (`conversations-screen.tsx`) has THREADS, PEOPLE and ROOMS. It is the first column beside a conversation from 1024 px and beside a thread from
-  1280 px (`conversations/talk-inbox-pane.tsx`, `talk-columns.ts`). A conversation has the "In this chat"
+  1280 px (`conversations/talk-inbox-pane.tsx`, `talk-columns.ts`), unless the person put it away on this device (D-514). A conversation has the "In this chat"
   panel from 1236 px, while its chat keeps 400 px (`chat-rail.tsx`, `shared-here.ts`, D-505). A part is painted as a world from its Scroll's ID (`threads/part-world.tsx`) in the
   header, the thread card and Talk's list. `NewSinceDivider` (`message-views.tsx`) draws "New since you were here" over what came after the
   person's own stored read position. Covered by `talk-smoke.spec.ts` and `thread-party-smoke.spec.ts` (390 and 1440, axe).

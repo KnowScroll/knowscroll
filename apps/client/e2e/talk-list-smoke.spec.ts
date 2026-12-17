@@ -123,3 +123,42 @@ test('on a desktop the list is a column of 360 px that stays where it is while a
   expect(await column.getByRole('link', { name: /^Thread CI Moon and tides/ }).boundingBox()).toEqual(before);
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+test('on a desktop the list beside a chat can be put away, and stays away until it is brought back (#1055)', async ({
+  page,
+}) => {
+  await openTalkList(page, desktop);
+  await page.getByRole('link', { name: /^Ravi fixture/ }).click();
+  const column = page.getByRole('complementary', { name: 'Conversations' }).filter({ visible: true });
+  const hide = page.getByRole('button', { name: 'Hide the chat list' }).filter({ visible: true });
+  const show = page.getByRole('button', { name: /^Show the chat list/ }).filter({ visible: true });
+  const messages = page.getByTestId('conversation-messages').filter({ visible: true });
+  const across = async () => Math.round((await messages.boundingBox())!.width);
+  await expect(hide).toBeVisible();
+  const beside = await across();
+
+  await hide.click();
+  await expect(column).toHaveCount(0);
+  // The chat has the room, and the keyboard goes on from the button that brings the list back.
+  await expect.poll(across).toBe(beside + 360);
+  await expect(show).toBeFocused();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  expect(await seriousViolations(page)).toEqual([]);
+
+  await page.reload();
+  await expect(show).toBeVisible();
+  await expect(column).toHaveCount(0);
+
+  await show.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await column.boundingBox())?.width).toBe(360);
+  await expect.poll(across).toBe(beside);
+  await expect(hide).toBeFocused();
+  await expect(show).toHaveCount(0);
+
+  // A search stands in the list, so it brings the list back too.
+  await hide.click();
+  await expect(column).toHaveCount(0);
+  await page.getByRole('button', { name: 'Search this chat' }).filter({ visible: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Search in Ravi fixture' })).toBeFocused();
+});

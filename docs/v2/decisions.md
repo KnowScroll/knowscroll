@@ -6813,3 +6813,19 @@ Confirmed by: `call-words.test.ts` and `call-in-chat.test.ts` (client-core), `un
 - **If we change it.** `conversations/chat-message.tsx` is the message of every chat. `rooms/room-message-rows.tsx` holds the rows only a room has, and `rooms/room-messages.tsx` the list.
 
 Confirmed by: `room-messages.test.tsx`, `room-replies-reactions.test.tsx`, `room-identity.test.tsx` (the label in every colour), `tokens.test.ts` (the band), `room-discussion.test.ts`, and `rooms-smoke`, `rooms-feed-smoke` and `rooms-posts-smoke` with the other room tests in a browser.
+
+## D-514 · 2026-12-17 · Talk on a desktop: the list beside a chat can be put away (#1020, #1055)
+
+The owner asked for it on 17 December, after looking at Talk v-3 on a desktop. **Amends** D-327 and D-505, where the list always stands beside a chat when there is room.
+
+- **Two buttons.** One in the list's top row, beside search and the +, puts the list away. Then a button stands at the left of the chat's header, where a phone has Back. It brings the list back and says how many other chats wait.
+- **It slides out at the side** and the chat grows into its room. The messages stay where they are read. Under reduced motion it fades and the room is there at once.
+- **Kept on this device**, with the other choices about how this screen looks (D-057): it holds for the next chat or thread and after a reload, and never goes to the server. It is not in Account, because the button is always in view.
+- **Talk's own page always has the list:** there it is the page. Phones, tablets and rooms have no such column.
+- **A search brings it back**, because the results stand in it (D-511).
+- **Banners follow it.** A message in another chat shows no banner while the list is in view (D-508). With the list away nothing would tell the person, so the banner shows.
+- **The panel "In this chat" stays as it was.** It depends on the window alone (D-328), so nothing new appears when the list goes.
+- **The keyboard goes along:** the focus moves to the button that undoes it.
+- **If we change it.** `conversations/list-beside.tsx` holds the choice and the header's button, `hide-list-button.tsx` is the one in the list, and `SideColumn` in `packages/ui` is the move.
+
+Confirmed by: `side-column.test.tsx` (ui), `conversation-screen`, `chat-header`, `banner-place` and `device-preferences` tests (client), and `talk-list-smoke` in a browser at 1440 × 900 with axe.

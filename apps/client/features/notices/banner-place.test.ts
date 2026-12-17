@@ -2,8 +2,8 @@ import { bannerPlace } from './banner-place';
 
 const id = '0199c000-0000-7000-8000-000000000001';
 const other = '0199c000-0000-7000-8000-000000000002';
-const phone = { breakpoint: 'phone', width: 390, reading: false } as const;
-const desktop = { breakpoint: 'desktop', width: 1440, reading: false } as const;
+const phone = { breakpoint: 'phone', width: 390, reading: false, listHidden: false } as const;
+const desktop = { breakpoint: 'desktop', width: 1440, reading: false, listHidden: false } as const;
 
 describe('where the person is, for a banner (D-508)', () => {
   it('knows the chat, the thread or the room that is open', () => {
@@ -34,6 +34,15 @@ describe('where the person is, for a banner (D-508)', () => {
     expect(bannerPlace(`/threads/${id}`, { ...desktop, width: 1100 }).list).toBe(false);
     expect(bannerPlace(`/threads/${id}/read/${other}`, desktop).list).toBe(false);
     expect(bannerPlace(`/rooms/${id}`, desktop).list).toBe(false);
+  });
+
+  it('knows that the person put the list beside a chat away, so it tells them nothing (#1055)', () => {
+    const away = { ...desktop, listHidden: true };
+    expect(bannerPlace(`/conversations/${id}`, away).list).toBe(false);
+    expect(bannerPlace('/conversations/new', away).list).toBe(false);
+    expect(bannerPlace(`/threads/${id}`, away).list).toBe(false);
+    // Talk's own page always has it.
+    expect(bannerPlace('/conversations', away).list).toBe(true);
   });
 
   it('is nowhere special on every other page', () => {

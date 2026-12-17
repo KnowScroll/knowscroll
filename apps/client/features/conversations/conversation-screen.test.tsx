@@ -6,6 +6,8 @@ import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { capsuleLabel } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
+import { DevicePreferencesProvider } from '../../providers/device-preferences';
+import { defaultDevicePreferences } from '../account/device-preferences';
 import { opensAtFound } from '../talk-search/found-message';
 import { ConversationScreen } from './conversation-screen';
 import { openMenu, placeViews } from './talk-test-places';
@@ -42,13 +44,15 @@ jest.mock('../../platform/command-id', () => ({
   newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
 }));
 
-async function open(server: ReturnType<typeof talkServer>, width = 390) {
+async function open(server: ReturnType<typeof talkServer>, width = 390, chatListHidden = false) {
   mockAccount = { status: 'signed_in', scope: server.scope };
   await render(
     <QueryClientProvider client={server.scope.queryClient}>
-      <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
-        <ConversationScreen conversationId={conversation.conversationId} m={conversation.membershipId} r="1" />
-      </DisplayProvider>
+      <DevicePreferencesProvider initial={{ ...defaultDevicePreferences, chatListHidden }}>
+        <DisplayProvider value={{ width, textScale: 1, reducedMotion: true }}>
+          <ConversationScreen conversationId={conversation.conversationId} m={conversation.membershipId} r="1" />
+        </DisplayProvider>
+      </DevicePreferencesProvider>
     </QueryClientProvider>,
   );
 }
@@ -872,6 +876,51 @@ describe('the header and the card behind the name', () => {
     const server = talkServer();
     await open(server, 1440);
     expect(await screen.findByTestId('chat-rail')).toBeOnTheScreen();
+    await finish(server);
+  });
+});
+
+describe('the list beside a chat on a desktop can be put away (#1055)', () => {
+  const list = () => screen.queryByLabelText('Conversations');
+  const hide = () => screen.findByRole('button', { name: 'Hide the chat list' });
+  const show = () => screen.findByRole('button', { name: /^Show the chat list/ });
+
+  it('goes, with a button in the chat to bring it back', async () => {
+    const server = talkServer();
+    await open(server, 1440);
+    await fireEvent.press(await hide());
+    await waitFor(() => expect(list()).toBeNull());
+    expect(screen.queryByRole('button', { name: /^Back to Talk/ })).toBeNull();
+    expect(screen.getByTestId('chat-rail')).toBeOnTheScreen();
+    await fireEvent.press(await show());
+    expect(list()).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Show the chat list/ })).toBeNull();
+    await finish(server);
+  });
+
+  it('stays away in the next chat that is opened', async () => {
+    const server = talkServer();
+    await open(server, 1440, true);
+    expect(await show()).toBeOnTheScreen();
+    expect(list()).toBeNull();
+    await finish(server);
+  });
+
+  it('changes nothing where there is no room for the list anyway', async () => {
+    const server = talkServer();
+    await open(server, 800, true);
+    expect(await screen.findByRole('button', { name: /^Back to Talk/ })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Show the chat list/ })).toBeNull();
+    await finish(server);
+  });
+
+  it('comes back for a search, because the results stand in it', async () => {
+    const server = talkServer();
+    server.peerSays('the tide was low');
+    await open(server, 1440, true);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search this chat' }));
+    expect(await screen.findByLabelText(`Search in ${peer.displayName}`)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Show the chat list/ })).toBeNull();
     await finish(server);
   });
 });

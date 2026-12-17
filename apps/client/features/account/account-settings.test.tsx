@@ -270,6 +270,7 @@ describe('P01 Notifications', () => {
     expect(screen.getByRole('switch', { name: 'Chat banners', checked: true })).toBeOnTheScreen();
     expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({
       inviteBanners: false,
+      chatListHidden: false,
       chatBanners: true,
     });
     await f.app.unmount();
@@ -314,6 +315,7 @@ describe('P01 Accessibility & playback', () => {
       readyNotices: true,
       chatBanners: true,
       inviteBanners: true,
+      chatListHidden: false,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

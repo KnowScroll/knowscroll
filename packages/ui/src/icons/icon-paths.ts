@@ -51,6 +51,8 @@ export const iconShapes = {
   arrowDown: [path('M12 5v14'), path('M6 13l6 6 6-6')],
   close: [path('M6 6l12 12M18 6L6 18')],
   menu: [path('M4 7h16M4 12h16M4 17h16')],
+  /** A page with a column at its left: shows or hides that column. */
+  sideColumn: [{ kind: 'rect', x: 3, y: 5, width: 18, height: 14, rx: 3 }, path('M9.5 5v14')],
   // Encounter actions (same order everywhere: Like · Save · Share · Ask, then More).
   like: [path('M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z')],
   save: [path('M6 3h12v18l-6-4-6 4z')],
