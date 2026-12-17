@@ -117,6 +117,8 @@ test('the picker on a computer: mouse, search, keys, skin tone, and it closes', 
   await expect(search).toBeFocused();
   const cells = picker(page).getByRole('gridcell');
   await expect(cells.first()).toHaveAccessibleName('party parrot');
+  // While it fades in its words are faint.
+  await expect(picker(page).locator('..')).toHaveCSS('opacity', '1');
   expect(await seriousProblems(page)).toEqual([]);
 
   await picker(page).getByRole('gridcell', { name: 'cheering blob' }).click();
@@ -163,6 +165,7 @@ test('the picker on a phone stands where the keyboard was and stays for several'
   if (under === null || over === null) throw new Error('Both can be measured');
   expect(under.y).toBeGreaterThanOrEqual(over.y + over.height);
   expect(under.x + under.width).toBeLessThanOrEqual(phone.width);
+  await expect(picker(page).locator('..')).toHaveCSS('opacity', '1');
   expect(await seriousProblems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Send message' }).tap();
   await expect(picker(page)).toBeHidden();
