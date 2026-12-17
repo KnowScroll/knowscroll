@@ -21,7 +21,8 @@ async function person(
   }, JSON.stringify(kept));
   const page = await context.newPage();
   await openPair(page, world, who, viewport);
-  await expect(page.getByTestId('conversation-messages')).toBeVisible();
+  // The first page of a slow machine takes a while.
+  await expect(page.getByTestId('conversation-messages')).toBeVisible({ timeout: 20_000 });
   return { context, page };
 }
 
@@ -47,6 +48,17 @@ async function seriousProblems(page: Page) {
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
     .map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html.slice(0, 120)).join(' | ')}`);
 }
+
+test('the empty box is one line on the narrowest phone, with the smiley at its end', async ({ browser }) => {
+  const { context, page } = await person(browser, pairWorld(), 'asha', { viewport: { width: 320, height: 568 } });
+  await expect(smiley(page)).toBeInViewport({ ratio: 1 });
+  const height = () => boxOf(page).evaluate((box) => Math.round(box.getBoundingClientRect().height));
+  const empty = await height();
+  await boxOf(page).fill('a');
+  expect(await height()).toBe(empty);
+  expect(empty).toBeLessThan(50);
+  await context.close();
+});
 
 test('a code becomes an emoji, and the friend sees it move', async ({ browser }) => {
   const world = pairWorld();

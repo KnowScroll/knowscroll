@@ -56,6 +56,9 @@ function fitToWords(input: ComponentRef<typeof TextInput> | null) {
   box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
 }
 
+/** On the web a long hint ("Message Priyadarshini …") would wrap and make the empty box taller. It is cut instead. */
+const oneLine = Platform.OS === 'web' ? ({ whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as object) : null;
+
 /**
  * The message box and Send, in the Talk look (D-505): a paper field on the chat's own ground, with no bar, a round glass +
  * before it where something can be added, and a cobalt Send that fades to 45 % while empty, never to a pale tint, and shrinks with a light tick when pressed. The field is one line
@@ -321,6 +324,7 @@ export function Composer({
               style={[
                 styles.input,
                 words,
+                box === '' ? oneLine : null,
                 {
                   backgroundColor: theme.input.fill,
                   color: theme.input.text,
