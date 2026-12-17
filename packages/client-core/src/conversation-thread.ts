@@ -181,7 +181,15 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   }
 
   const history = createChatHistory<ConversationMessage>({
-    page: (cursor) => api.history({ version: VERSION, readId: newId(), conversation, limit: SNAPSHOT_LIMIT, cursor }),
+    page: (cursor) =>
+      api.history({
+        version: VERSION,
+        readId: newId(),
+        conversation,
+        limit: SNAPSHOT_LIMIT,
+        cursor,
+        emojiReactions: true,
+      }),
     changed: (held) => publish({ ...held, outgoing: outgoing.settle(held.messages) }),
     unavailable: () => publish({ phase: 'unavailable' }),
     failed,
@@ -213,7 +221,13 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
   async function load(behind = false): Promise<void> {
     outgoing.own(sender);
     try {
-      const snapshot = await api.read({ version: VERSION, readId: newId(), conversation, limit: SNAPSHOT_LIMIT });
+      const snapshot = await api.read({
+        version: VERSION,
+        readId: newId(),
+        conversation,
+        limit: SNAPSHOT_LIMIT,
+        emojiReactions: true,
+      });
       if (snapshot.status === 'unavailable') {
         publish({ phase: 'unavailable' });
         return;
@@ -253,6 +267,7 @@ export function createConversationThread(options: ThreadOptions): ThreadControll
           conversation,
           limit: CHANGES_LIMIT,
           cursor: catchUpCursor,
+          emojiReactions: true,
         });
         if (page.status === 'unavailable') {
           publish({ phase: 'unavailable' });

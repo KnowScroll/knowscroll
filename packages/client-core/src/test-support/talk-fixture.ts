@@ -4,6 +4,7 @@
  * server's rules that the clients depend on (gapless sequences, idempotent commands, cursors,
  * tombstones that replace a message) and nothing else. Never product data.
  */
+import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
 import { createAccountScope, memoryStore, type AccountScope } from '../account-scope';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -76,20 +77,22 @@ export function talkServer() {
           : { status: 'available', author: original.author, preview: original.text ?? original.note ?? '' },
     };
   };
-  const reactionsOf = (message: StoredMessage) =>
-    ['spark', 'mind_blown', 'ha', 'heart', 'question'].flatMap((kind) => {
-      const by = message.reactions.filter((reaction) => reaction.kind === kind);
-      return by.length === 0
-        ? []
-        : [
-            {
-              kind,
-              mine: by.some((reaction) => reaction.by === 'me'),
-              people: by.map((r) => (r.by === 'me' ? me : peer)),
-            },
-          ];
-    });
-  const view = (message: StoredMessage) =>
+  /** Like the server, only the five for a page that does not say it can draw any other (D-516). */
+  const reactionsOf = (message: StoredMessage, emoji: boolean) => {
+    const kinds = [...new Set(message.reactions.map(({ kind }) => kind))]
+      .filter((kind) => emoji || (MESSAGE_REACTION_KINDS as readonly string[]).includes(kind))
+      .sort(compareReactionKinds)
+      .map((kind) => {
+        const by = message.reactions.filter((reaction) => reaction.kind === kind);
+        return {
+          kind,
+          mine: by.some((reaction) => reaction.by === 'me'),
+          people: by.map((r) => (r.by === 'me' ? me : peer)),
+        };
+      });
+    return kinds.length === 0 ? {} : { reactions: kinds };
+  };
+  const view = (message: StoredMessage, body: Body) =>
     message.author === null
       ? { messageId: message.messageId, sequence: message.sequence, status: 'unavailable' }
       : {
@@ -99,7 +102,7 @@ export function talkServer() {
           author: message.author,
           recordedAt: '2026-10-24T08:00:00.000Z',
           ...(message.replyTo === null ? {} : { replyTo: quoteOf(message.replyTo) }),
-          ...(message.reactions.length === 0 ? {} : { reactions: reactionsOf(message) }),
+          ...reactionsOf(message, body['emojiReactions'] === true),
           body:
             message.text !== null
               ? { kind: 'text', text: message.text }
@@ -166,7 +169,7 @@ export function talkServer() {
           ...(peerRead === undefined || ended ? {} : { peerRead: { throughSequence: peerRead } }),
           ...(ended ? { ended: true } : {}),
           latestMessageSequence: messages.length,
-          messages: messages.slice(-Number(body['limit'])).map(view),
+          messages: messages.slice(-Number(body['limit'])).map((message) => view(message, body)),
           limit: body['limit'],
           history:
             messages.length > Number(body['limit'])
@@ -184,7 +187,7 @@ export function talkServer() {
           conversation,
           limit: body['limit'],
           requestCursor: body['cursor'],
-          messages: page.map(view),
+          messages: page.map((message) => view(message, body)),
           continuation:
             page[0] && page[0].sequence > 1
               ? { kind: 'more', cursor: cursor('kch1', page[0].sequence) }
@@ -241,7 +244,7 @@ export function talkServer() {
           ...(peerRead === undefined || ended ? {} : { peerRead: { throughSequence: peerRead } }),
           fromChangeSequence: after,
           throughChangeSequence: changeCounter,
-          changes: page.map((message) => ({ changeSequence: message.changeSequence, message: view(message) })),
+          changes: page.map((message) => ({ changeSequence: message.changeSequence, message: view(message, body) })),
           continuation:
             last < changeCounter
               ? { kind: 'more', cursor: cursor('kcc1', last) }
@@ -380,7 +383,7 @@ export function talkServer() {
                   latestMessageSequence: messages.length,
                   own: { readThroughSequence: readThrough, muted },
                   ...(ended ? { ended: true } : {}),
-                  lastMessage: view(messages.at(-1)!),
+                  lastMessage: view(messages.at(-1)!, body),
                 },
               ]
             : [],

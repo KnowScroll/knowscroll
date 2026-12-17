@@ -195,7 +195,13 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
   }
 
   const readView = () =>
-    scope.api.rooms.readDiscussion({ version: VERSION, readId: newId(), ...ids, limit: SNAPSHOT_LIMIT });
+    scope.api.rooms.readDiscussion({
+      version: VERSION,
+      readId: newId(),
+      ...ids,
+      limit: SNAPSHOT_LIMIT,
+      emojiReactions: true,
+    });
 
   async function load(replace = false): Promise<void> {
     try {
@@ -229,6 +235,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
           ...ids,
           limit: CHANGES_LIMIT,
           cursor: catchUpCursor,
+          emojiReactions: true,
         });
         if (page.status === 'unavailable') {
           publish({ phase: 'unavailable' });
@@ -427,6 +434,7 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
           ...ids,
           limit: SNAPSHOT_LIMIT,
           cursor,
+          emojiReactions: true,
         });
         if (page.status !== 'ready') {
           publish({ loadingOlder: false });

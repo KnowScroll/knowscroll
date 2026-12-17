@@ -467,6 +467,29 @@ describe('a content thread on the client', () => {
     expect(controller.getState().messages.map((message) => message.status)).toEqual(['available']);
   });
 
+  it('says with every read that this page can draw emoji reactions (D-516)', async () => {
+    const scope = scopeOf({
+      read: () =>
+        Promise.resolve(
+          readyView([text(31, 'newest')], { history: { kind: 'more', cursor: 'kth1_x'.padEnd(30, 'x') } }),
+        ),
+      history: () => Promise.resolve({ status: 'ready', messages: [text(1, 'oldest')], continuation: { kind: 'end' } }),
+      changes: () =>
+        Promise.resolve({
+          status: 'ready',
+          ...people,
+          changes: [],
+          continuation: { kind: 'caught_up', cursor: cursor(1) },
+        }),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    await controller.loadOlder();
+    await controller.refresh();
+    for (const name of ['read', 'history', 'changes'])
+      expect(scope.calls.find((call) => call.name === name)).toMatchObject({ input: { emojiReactions: true } });
+  });
+
   it('reacts with the wanted state, then catches up so the message comes back with the reaction', async () => {
     const stored: ThreadMessage[] = [text(1, 'the far side bulges too')];
     const scope = scopeOf({

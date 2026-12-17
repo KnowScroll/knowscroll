@@ -168,6 +168,17 @@ describe('putting the reader’s reaction on a message', () => {
     ]);
   });
 
+  it('takes any emoji, after the five and always in the same order (D-516)', () => {
+    const before = [held('heart', lena), { kind: '🎉', mine: false, people: [lena] }];
+    const after = withReaction(before, ':party-parrot:', true, asha);
+    expect(after?.map(({ kind, mine }) => [kind, mine])).toEqual([
+      ['heart', false],
+      [':party-parrot:', true],
+      ['🎉', false],
+    ]);
+    expect(withReaction(after, ':party-parrot:', false, asha)).toEqual(before);
+  });
+
   it('takes the reader off, drops a kind nobody holds, and leaves nothing as no field', () => {
     expect(withReaction([held('spark', lena, asha)], 'spark', false, asha)).toEqual([
       { kind: 'spark', mine: false, people: [lena] },

@@ -234,6 +234,7 @@ class ContentThreadSession {
           thread: this.thread,
           limit: SNAPSHOT_LIMIT,
           cursor,
+          emojiReactions: true,
         }),
       changed: (held) => this.publish({ ...held, outgoing: this.outgoing.settle(held.messages) }),
       unavailable: () => this.publish({ phase: 'unavailable' }),
@@ -302,6 +303,7 @@ class ContentThreadSession {
         readId: this.newId(),
         thread: this.thread,
         limit: SNAPSHOT_LIMIT,
+        emojiReactions: true,
       });
       if (view.status === 'unavailable') this.publish({ phase: 'unavailable' });
       else if (view.status === 'invitation') {
@@ -368,6 +370,7 @@ class ContentThreadSession {
           thread: this.thread,
           limit: CHANGES_LIMIT,
           cursor: this.catchUpCursor,
+          emojiReactions: true,
         });
         if (page.status === 'unavailable') {
           this.publish({ phase: 'unavailable' });
