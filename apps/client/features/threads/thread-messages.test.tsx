@@ -187,8 +187,9 @@ describe('a friend who was invited later (D-510)', () => {
   it('has the day it was sent, also when nothing was said that day', async () => {
     await show('off', 'sky', { messages: [text], invites: [{ ...invite, invitedAt: '2026-10-27T12:00:00.000Z' }] });
     expect(screen.getAllByRole('header').map((day) => day.props['children'] as unknown)).toEqual([
-      'Sat 24 Oct',
-      'Tue 27 Oct',
+      // A day of another year has its year too.
+      expect.stringMatching(/^Sat 24 Oct( 2026)?$/u),
+      expect.stringMatching(/^Tue 27 Oct( 2026)?$/u),
     ]);
   });
 });
