@@ -56,8 +56,11 @@ function fitToWords(input: ComponentRef<typeof TextInput> | null) {
   box.style.height = `${String(box.scrollHeight + box.offsetHeight - box.clientHeight)}px`;
 }
 
-/** On the web a long hint ("Message Priyadarshini …") would wrap and make the empty box taller. It is cut instead. */
-const oneLine = Platform.OS === 'web' ? ({ whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as object) : null;
+/**
+ * A browser lets the hint of a text area run on under the smiley, or wraps it and makes the empty box taller. So on the web
+ * the hint is words of ours over the empty box, cut where the smiley begins.
+ */
+const drawsHint = Platform.OS === 'web';
 
 /**
  * The message box and Send, in the Talk look (D-505): a paper field on the chat's own ground, with no bar, a round glass +
@@ -266,7 +269,7 @@ export function Composer({
             <TextInput
               ref={input}
               accessibilityLabel={`Message ${name}`}
-              placeholder={`Message ${name}`}
+              placeholder={drawsHint ? undefined : `Message ${name}`}
               placeholderTextColor={theme.input.placeholder}
               value={box}
               onChangeText={(next) => {
@@ -324,7 +327,6 @@ export function Composer({
               style={[
                 styles.input,
                 words,
-                box === '' ? oneLine : null,
                 {
                   backgroundColor: theme.input.fill,
                   color: theme.input.text,
@@ -332,6 +334,19 @@ export function Composer({
                 },
               ]}
             />
+            {drawsHint && box === '' ? (
+              <View aria-hidden pointerEvents="none" style={styles.hint}>
+                <Text
+                  variant="bodyS"
+                  color={theme.input.placeholder}
+                  numberOfLines={1}
+                  testID="composer-hint"
+                  style={words}
+                >
+                  {`Message ${name}`}
+                </Text>
+              </View>
+            ) : null}
             <BoxEmoji box={input} text={box} style={words} />
             <Pressable
               {...smileFocus.props}
@@ -446,6 +461,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
   field: { flex: 1, minWidth: 0 },
   input: { width: '100%', minHeight: BOX, maxHeight: 140, borderWidth: 2, borderRadius: 24 },
+  /** Inside the edge of the box, where its words begin. */
+  hint: { position: 'absolute', top: 2, left: 2, right: 2 },
   smile: {
     position: 'absolute',
     right: 1,
