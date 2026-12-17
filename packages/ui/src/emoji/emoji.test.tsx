@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { DisplayProvider } from '../display/display';
@@ -57,4 +59,11 @@ test.each([
 test('a code that has no picture here shows nothing broken', async () => {
   await show(<Emoji look={{ text: ':newer:', party: { code: 'newer', name: 'newer' } }} size={26} />);
   expect(screen.queryByLabelText('newer')).toBeNull();
+});
+
+test('no two party pictures have one name on Android, which drops the ending and every sign in between', () => {
+  const pictures = readdirSync(join(__dirname, '../../assets/emoji/party'));
+  const names = pictures.map((file) => file.replace(/\.\w+$/, '').replace(/[^a-z0-9_]/g, ''));
+  expect(pictures).toHaveLength(96);
+  expect(names.filter((name, n) => names.indexOf(name) !== n)).toEqual([]);
 });
