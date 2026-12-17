@@ -15,7 +15,7 @@ export {
 } from './talk-bubble';
 export { ReactionChips, type ChipReaction, type ReactionChipsProps } from './reaction-chips';
 export { ReactionPicker, type ReactionPickerProps } from './reaction-picker';
-export { HoldLayer, type HoldHandle, type HoldLayerProps } from './hold-layer';
+export { HoldLayer, type HeldEmoji, type HoldHandle, type HoldLayerProps } from './hold-layer';
 export type { Point, WindowRect } from './hold-place';
 export { HoldRing } from './hold-ring';
 export { CardButton, type CardButtonProps } from './card-button';
