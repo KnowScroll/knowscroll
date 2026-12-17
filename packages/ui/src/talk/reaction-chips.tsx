@@ -5,7 +5,7 @@ import { useFocusRing } from '../display/focus-ring';
 import { PopIn, type Spot } from '../motion';
 import { Text } from '../text/text';
 import { ReactionGlyph } from './reaction-glyph';
-import { REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-kinds';
+import { useReactionName, type ReactionKind } from './reaction-kinds';
 import { useTalkTheme } from './talk-theme';
 
 const CHIP = 32;
@@ -32,6 +32,17 @@ export interface ReactionChipsProps {
   readonly onPlace?: ((spot: Spot) => void) | undefined;
 }
 
+/** The reactions as they are now, with each one that has just gone still where it was, behind the same neighbour. */
+function withLeaving(now: readonly ChipReaction[], before: readonly ChipReaction[]): ChipReaction[] {
+  const all = [...now];
+  before.forEach((reaction, n) => {
+    if (now.some(({ kind }) => kind === reaction.kind)) return;
+    const neighbour = before[n - 1]?.kind;
+    all.splice(all.findIndex(({ kind }) => kind === neighbour) + 1, 0, reaction);
+  });
+  return all;
+}
+
 /**
  * The reactions on a message, on the lower edge of its bubble. Yours have a cobalt ring. They wrap to a second line, pop
  * in when they come and shrink away when they go.
@@ -43,8 +54,7 @@ export function ReactionChips({ reactions, align, onTakeBack, onWho, landing, on
   const [settled, setSettled] = useState<ReadonlySet<ReactionKind>>(() => new Set(reactions.map(({ kind }) => kind)));
   const now = new Map(reactions.map((reaction) => [reaction.kind, reaction]));
   const before = new Map(drawn.map((reaction) => [reaction.kind, reaction]));
-  if (reactions.some(({ kind, count }) => before.get(kind)?.count !== count))
-    setDrawn(REACTION_KINDS.flatMap((kind) => now.get(kind) ?? before.get(kind) ?? []));
+  if (reactions.some(({ kind, count }) => before.get(kind)?.count !== count)) setDrawn(withLeaving(reactions, drawn));
   // Somebody else's chip stays in sight while yours flies to it, so it does not pop in again when yours lands.
   if (landing !== undefined && (now.get(landing)?.count ?? 0) > 1 && !settled.has(landing))
     setSettled(new Set([...settled, landing]));
@@ -90,13 +100,14 @@ function Chip({
 }) {
   const theme = useTalkTheme();
   const focus = useFocusRing(theme.focusTone);
+  const nameOf = useReactionName();
   const people = count === 1 ? '1 person' : `${String(count)} people`;
   const takesBack = mine && onTakeBack !== undefined;
   return (
     <Pressable
       {...focus.props}
       accessibilityRole="button"
-      accessibilityLabel={`${REACTION_LABELS[kind]}, ${people}${mine ? ', including you' : ''}`}
+      accessibilityLabel={`${nameOf(kind)}, ${people}${mine ? ', including you' : ''}`}
       accessibilityHint={takesBack ? 'Takes back your reaction' : 'Shows who reacted'}
       disabled={leaving}
       onPress={takesBack ? () => onTakeBack(kind) : onWho}

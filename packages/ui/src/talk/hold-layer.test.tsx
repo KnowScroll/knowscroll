@@ -191,6 +191,58 @@ describe('HoldLayer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  describe('with all emoji behind the +', () => {
+    const emoji = { picker: <Text>every emoji</Text>, width: 340, height: 436, sheet: false };
+
+    it('opens them in the place of the five and the actions, and keeps the message', async () => {
+      await render(layer({ emoji }));
+      expect(screen.queryByText('every emoji')).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      expect(screen.getByText('every emoji')).toBeOnTheScreen();
+      expect(screen.getByText('the held message')).toBeOnTheScreen();
+      await pass(600);
+      expect(screen.queryByTestId('reaction-picker', hidden)).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: 'Reply' })).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('stands at the foot of a phone, as wide as it', async () => {
+      await render(layer({ emoji: { ...emoji, width: 366, height: 400, sheet: true } }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      expect(screen.getByTestId('hold-emoji')).toHaveStyle({ left: 12, right: 12, bottom: 12 });
+    });
+
+    it('opens when a finger lets go on the +', async () => {
+      const handle = createRef<HoldHandle>();
+      await render(layer({ emoji, ref: handle }));
+      const { left, top } = StyleSheet.flatten(screen.getByTestId('hold-picker').props.style as object) as {
+        left: number;
+        top: number;
+      };
+      await act(() => handle.current?.moveTo({ x: left + 10 + 5 * 58 + 27, y: top + 34 }));
+      await act(() => handle.current?.letGo());
+      expect(screen.getByText('every emoji')).toBeOnTheScreen();
+      expect(onPick).not.toHaveBeenCalled();
+    });
+
+    it('opens them too for one of the five that cannot be given now, and gives nothing', async () => {
+      await render(layer({ emoji, canPick: (kind) => kind !== 'heart' }));
+      await fireEvent.press(screen.getByRole('togglebutton', { name: 'Heart' }));
+      expect(screen.getByText('every emoji')).toBeOnTheScreen();
+      expect(onPick).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('goes with the rest when the chat comes back', async () => {
+      const handle = createRef<HoldHandle>();
+      await render(layer({ emoji, ref: handle }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Any other emoji' }));
+      await act(() => handle.current?.leave());
+      await pass(600);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('can only be picked from once', async () => {
     await render(layer({}, false));
     await fireEvent.press(screen.getByTestId('react-heart'));

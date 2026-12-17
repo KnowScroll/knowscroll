@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { radius, talkTiming, universe } from '@knowscroll/design-tokens';
 import { useFocusRing } from '../display/focus-ring';
 import { keyboardFocus } from '../display/keyboard-focus';
 import { toggleSemantics } from '../display/semantics';
+import { Icon } from '../icons/icon';
 import { FadeIn, PopIn, useTalkMotion } from '../motion';
 import { Text } from '../text/text';
-import { pickerLook } from './hold-place';
+import { MORE, pickerLook } from './hold-place';
 import { ReactionGlyph } from './reaction-glyph';
 import { REACTION_KINDS, REACTION_LABELS, type ReactionKind } from './reaction-kinds';
 import { useTalkTheme } from './talk-theme';
@@ -16,20 +17,32 @@ export interface ReactionPickerProps {
   /** The reactions the reader already gave: pressed, and picking one takes it back. */
   readonly held: ReadonlySet<ReactionKind>;
   readonly onPick: (kind: ReactionKind) => void;
+  /** Opens all emoji: a + behind the five. Absent where there are only the five. */
+  readonly onMore?: (() => void) | undefined;
   /** One reaction's round target, from `holdPlace`. */
   readonly size: number;
   /** The one under a finger that is still down from holding the message. */
   readonly over?: ReactionKind | undefined;
   /** They pop in one after another, from this one out. */
-  readonly nearest?: ReactionKind | undefined;
+  readonly nearest?: (typeof REACTION_KINDS)[number] | undefined;
 }
 
-/** The five reactions in a pill. The one under the finger, the pointer or the keyboard lifts and shows its name. */
-export function ReactionPicker({ held, onPick, size, over, nearest = 'spark' }: ReactionPickerProps) {
+/** The five reactions in a pill, and a + for any other emoji. The one under the finger, the pointer or the keyboard lifts and shows its name. */
+export function ReactionPicker({ held, onPick, onMore, size, over, nearest = 'spark' }: ReactionPickerProps) {
   const theme = useTalkTheme();
   const [pointed, setPointed] = useState<ReactionKind | undefined>(undefined);
   const lifted = over ?? pointed;
   const first = REACTION_KINDS.indexOf(nearest);
+  /** What the six have in common: when it comes, whether it is lifted, and who points at it. */
+  const place = (key: ReactionKind, index: number, choice: (shared: SharedChoice) => ReactNode) => (
+    <PopIn key={key} delay={Math.abs(index - first) * talkTiming.stagger} style={lifted === key ? styles.front : null}>
+      {choice({
+        size,
+        lifted: lifted === key,
+        onPoint: (on) => setPointed((now) => (on ? key : now === key ? undefined : now)),
+      })}
+    </PopIn>
+  );
   return (
     <View
       role="group"
@@ -37,41 +50,63 @@ export function ReactionPicker({ held, onPick, size, over, nearest = 'spark' }: 
       style={[styles.pill, { backgroundColor: theme.menu.fill, boxShadow: theme.menu.shadow }]}
       testID="reaction-picker"
     >
-      {REACTION_KINDS.map((kind, index) => (
-        <PopIn
-          key={kind}
-          delay={Math.abs(index - first) * talkTiming.stagger}
-          style={lifted === kind ? styles.front : null}
-        >
+      {REACTION_KINDS.map((kind, index) =>
+        place(kind, index, (shared) => (
           <Choice
-            kind={kind}
-            size={size}
-            held={held.has(kind)}
-            lifted={lifted === kind}
-            onPick={() => onPick(kind)}
-            onPoint={(on) => setPointed((now) => (on ? kind : now === kind ? undefined : now))}
-          />
-        </PopIn>
-      ))}
+            {...shared}
+            {...toggleSemantics(held.has(kind))}
+            name={REACTION_LABELS[kind]}
+            ring={held.has(kind)}
+            onPress={() => onPick(kind)}
+            testID={`react-${kind}`}
+          >
+            <ReactionGlyph kind={kind} size={size - 10} />
+          </Choice>
+        )),
+      )}
+      {onMore === undefined
+        ? null
+        : place(MORE, REACTION_KINDS.length, (shared) => (
+            <Choice
+              {...shared}
+              accessibilityRole="button"
+              aria-haspopup="dialog"
+              accessibilityLabel="Any other emoji"
+              name="More"
+              onPress={onMore}
+              testID="react-more"
+            >
+              <View style={[styles.choice, styles.plus, { width: size - 14, height: size - 14 }]}>
+                <Icon name="plus" size={22} color={universe.ink} />
+              </View>
+            </Choice>
+          ))}
     </View>
   );
 }
 
-function Choice({
-  kind,
-  size,
-  held,
-  lifted,
-  onPick,
-  onPoint,
-}: {
-  readonly kind: ReactionKind;
+interface SharedChoice {
   readonly size: number;
-  readonly held: boolean;
   readonly lifted: boolean;
-  readonly onPick: () => void;
   readonly onPoint: (on: boolean) => void;
-}) {
+}
+
+function Choice({
+  size,
+  lifted,
+  onPoint,
+  name,
+  ring = false,
+  children,
+  ...press
+}: SharedChoice &
+  Omit<PressableProps, 'children' | 'style'> & {
+    /** Shown over it while it is lifted. */
+    readonly name: string;
+    /** The reader gave this one. */
+    readonly ring?: boolean;
+    readonly children: ReactNode;
+  }) {
   const theme = useTalkTheme();
   const focus = useFocusRing('onLight');
   const { reduced, timing } = useTalkMotion();
@@ -91,10 +126,9 @@ function Choice({
   return (
     <View style={round}>
       <Pressable
+        accessibilityLabel={name}
+        {...press}
         {...focus.props}
-        {...toggleSemantics(held)}
-        accessibilityLabel={REACTION_LABELS[kind]}
-        onPress={onPick}
         onHoverIn={() => onPoint(true)}
         onHoverOut={() => onPoint(false)}
         onFocus={(event) => {
@@ -105,19 +139,18 @@ function Choice({
           focus.props.onBlur();
           onPoint(false);
         }}
-        testID={`react-${kind}`}
         style={[styles.choice, round, focus.style]}
       >
         <Animated.View
           style={[
             styles.choice,
             round,
-            held ? { borderWidth: 2.5, borderColor: theme.pill.mine } : null,
+            ring ? { borderWidth: 2.5, borderColor: theme.pill.mine } : null,
             lifted ? styles.lifted : null,
             pose,
           ]}
         >
-          <ReactionGlyph kind={kind} size={size - 10} />
+          {children}
         </Animated.View>
       </Pressable>
       <FadeIn
@@ -126,7 +159,7 @@ function Choice({
       >
         <View style={styles.tip} aria-hidden>
           <Text variant="metaS" color={universe.paper} numberOfLines={1}>
-            {REACTION_LABELS[kind]}
+            {name}
           </Text>
         </View>
       </FadeIn>
@@ -144,6 +177,7 @@ const styles = StyleSheet.create({
   },
   front: { zIndex: 1 },
   choice: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  plus: { backgroundColor: universe.paper2 },
   lifted: { backgroundColor: '#FFFFFF', boxShadow: '0px 8px 20px 0px rgba(0,0,0,0.22)' },
   /** Wider than its reaction, so a long name stays on one line over the middle of it. */
   name: { position: 'absolute', left: -40, right: -40, alignItems: 'center', pointerEvents: 'none' },

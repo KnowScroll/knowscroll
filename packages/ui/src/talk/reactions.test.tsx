@@ -1,12 +1,28 @@
+import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { universe } from '@knowscroll/design-tokens';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
+import { EmojiContext } from '../emoji';
 import { expectPressed, renderOn } from '../test-support/render';
 import { ReactionChips, type ChipReaction } from './reaction-chips';
 import { ReactionPicker } from './reaction-picker';
+import { MORE } from './hold-place';
 import { REACTION_KINDS } from './reaction-kinds';
 
+const parrot = { text: ':party-parrot:', party: { code: 'party-parrot', name: 'party parrot' } };
+/** With emoji as the app cuts and says them. */
+const inApp = (children: ReactNode) => (
+  <EmojiContext
+    value={{
+      cut: (text) => [text === parrot.text ? parrot : { text }],
+      say: (text) => (text === parrot.text ? parrot.party.name : text),
+      moving: false,
+    }}
+  >
+    {children}
+  </EmojiContext>
+);
 const chip = (kind: ChipReaction['kind'], count: number, mine = false): ChipReaction => ({ kind, count, mine });
 
 describe('ReactionChips', () => {
@@ -61,6 +77,24 @@ describe('ReactionChips', () => {
       const { hitSlop } = button.props as { hitSlop: { top: number; bottom: number } };
       expect(32 + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  it('draws any other emoji, and says it as the app says emoji (D-516)', async () => {
+    await renderOn(inApp(chips([chip('heart', 1), chip(':party-parrot:', 2, true), chip('🎉', 1)])));
+    expect(screen.getByRole('button', { name: 'party parrot, 2 people, including you' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '🎉, 1 person' })).toBeOnTheScreen();
+    expect(screen.getByTestId('party-party-parrot', { includeHiddenElements: true })).toHaveStyle({ width: 24 });
+    expect(screen.getByText('🎉', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('keeps the place of one that goes between the others', async () => {
+    const order = () =>
+      screen
+        .getAllByTestId(/^reaction-chip-/, { includeHiddenElements: true })
+        .map((one) => (one.props['testID'] as string).replace('reaction-chip-', ''));
+    const { rerender } = await render(at([chip('heart', 1), chip('🎉', 1, true), chip('👍', 1)], {}, false));
+    await rerender(at([chip('spark', 1, true), chip('heart', 1), chip('👍', 1)], {}, false));
+    expect(order()).toEqual(['spark', 'heart', '🎉', '👍']);
   });
 
   it('is nothing without reactions', async () => {
@@ -118,6 +152,24 @@ describe('ReactionPicker', () => {
     expectPressed(screen.getByRole('togglebutton', { name: 'Spark' }), false);
     await fireEvent.press(screen.getByRole('togglebutton', { name: 'Mind blown' }));
     expect(onPick).toHaveBeenCalledWith('mind_blown');
+  });
+
+  it('ends with a + for any other emoji, where there is one to open', async () => {
+    const onMore = jest.fn();
+    const { unmount } = await renderOn(picker());
+    expect(screen.queryByTestId('react-more')).toBeNull();
+    await unmount();
+    await renderOn(picker({ onMore }));
+    const more = screen.getByRole('button', { name: 'Any other emoji' });
+    expect(more).toHaveProp('aria-haspopup', 'dialog');
+    await fireEvent.press(more);
+    expect(onMore).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('lifts the + when a finger is on it', async () => {
+    await renderOn(picker({ onMore: jest.fn(), over: MORE }));
+    expect(screen.getByText('More', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('shows the name of the one under the finger, and of no other', async () => {

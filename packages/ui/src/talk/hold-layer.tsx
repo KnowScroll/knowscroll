@@ -1,4 +1,13 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import {
   Modal,
   Platform,
@@ -7,6 +16,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type HostInstance,
   type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -15,10 +25,10 @@ import { layer, travelDuration } from '@knowscroll/design-tokens';
 import { useDisplay } from '../display/display';
 import { FocusHaloProvider } from '../display/focus-halo';
 import { dialogHostSemantics, dialogSemantics } from '../display/semantics';
-import { FadeIn, PopIn, Travel, useTalkMotion, type Spot } from '../motion';
+import { FadeIn, PopIn, SlideIn, Travel, useTalkMotion, type Spot } from '../motion';
 import { useOverlayHistory } from '../overlay/overlay-history';
 import { usePageInert } from '../overlay/page-inert';
-import { holdPlace, pickerSpot, reactionAt, type Point, type WindowRect } from './hold-place';
+import { holdPlace, MORE, pickerSpot, reactionAt, type Point, type WindowRect } from './hold-place';
 import { ReactionGlyph } from './reaction-glyph';
 import type { ReactionKind } from './reaction-kinds';
 import { ReactionPicker } from './reaction-picker';
@@ -32,7 +42,7 @@ const LIFT = 0.04;
 /** For the message that is held: its finger is still down and never touches the layer itself. */
 export interface HoldHandle {
   readonly moveTo: (point: Point) => void;
-  /** It lifted: the reaction it was on is picked. Anywhere else the menu stays open. */
+  /** It lifted: the reaction it was on is picked, the + opens all emoji. Anywhere else the menu stays open. */
   readonly letGo: () => void;
   /** An action was done: the chat comes back, then `onClose` is called. */
   readonly leave: () => void;
@@ -53,6 +63,10 @@ export interface HoldLayerProps {
   /** The reactions the reader already gave. Absent, with `onPick`, where nothing can be said any more. */
   readonly held?: ReadonlySet<ReactionKind> | undefined;
   readonly onPick?: ((kind: ReactionKind) => void) | undefined;
+  /** False for one that cannot be given now. Then all emoji open in its place, and say why. */
+  readonly canPick?: ((kind: ReactionKind) => boolean) | undefined;
+  /** All emoji, behind a + at the end of the five (D-516). What is picked there closes the menu with `leave`. */
+  readonly emoji?: HeldEmoji | undefined;
   /** Where the picked reaction lands, once its chip has a place. */
   readonly landing?: Spot | undefined;
   /** The chat starts to come back: the message itself can be shown again, under its copy. */
@@ -64,9 +78,17 @@ export interface HoldLayerProps {
   readonly children: ReactNode;
 }
 
+export interface HeldEmoji {
+  readonly picker: ReactNode;
+  readonly width: number;
+  readonly height: number;
+  /** A phone: across the foot of the window. Elsewhere they stand under the message, where the actions were. */
+  readonly sheet: boolean;
+}
+
 /**
  * The menu of a held message. The message lifts out of the dimmed chat, with the five reactions above it and its actions
- * under it. A new reaction flies from its place in the pill to its chip on the message. It is an overlay and not a route,
+ * under it; the + behind the five puts all emoji in their place. A new reaction flies from its place in the pill to its chip on the message. It is an overlay and not a route,
  * like the sheets: Esc, Back and a tap on the dimmed chat close only the menu.
  */
 export function HoldLayer({ at, ...props }: HoldLayerProps) {
@@ -82,6 +104,8 @@ function Held({
   message,
   held,
   onPick,
+  canPick,
+  emoji,
   landing,
   onLeave,
   onClose,
@@ -94,10 +118,13 @@ function Held({
   const safe = useSafeAreaInsets();
   const [menuHeight, setMenuHeight] = useState(USUAL_MENU);
   const [over, setOver] = useState<ReactionKind | undefined>(undefined);
+  /** The + was pressed. */
+  const [all, setAll] = useState(false);
   /** The chat is coming back: nothing here can be used any more. */
   const [leaving, setLeaving] = useState(false);
   const [flying, setFlying] = useState<{ readonly kind: ReactionKind; readonly from: Spot } | undefined>(undefined);
   const open = !leaving;
+  const choosing = open && !all;
   const leave = () => {
     if (leaving) return;
     setLeaving(true);
@@ -107,21 +134,33 @@ function Held({
   usePageInert(open);
 
   const canReact = held !== undefined && onPick !== undefined;
-  const place = holdPlace({ message: at, window: { width, height }, safe, menuHeight, reactions: canReact, align });
+  const stand = { message: at, window: { width, height }, safe, align };
+  const place = holdPlace({ ...stand, menuHeight, reactions: canReact, more: emoji !== undefined });
+  /** Where all emoji stand, once they are open, and the message over them. */
+  const among =
+    all && emoji !== undefined
+      ? holdPlace({ ...stand, menuHeight: emoji.height, menuWide: emoji.width, reactions: false })
+      : undefined;
+  const spot = (among ?? place).message;
   const side: ViewStyle = align === 'start' ? { left: at.x } : { right: width - at.x - at.width };
   const corner = align === 'start' ? 'left' : 'right';
 
   const pick = (kind: ReactionKind) => {
     if (!canReact || leaving) return;
+    if (emoji !== undefined && canPick?.(kind) === false) {
+      setAll(true);
+      return;
+    }
     leave();
     if (!reduced && !held.has(kind)) setFlying({ kind, from: pickerSpot(kind, place.picker) });
     onPick(kind);
   };
   useImperativeHandle(ref, () => ({
-    moveTo: (point) => setOver(canReact && open ? reactionAt(point, place.picker) : undefined),
+    moveTo: (point) => setOver(canReact && choosing ? reactionAt(point, place.picker) : undefined),
     letGo: () => {
       setOver(undefined);
-      if (over !== undefined) pick(over);
+      if (over === MORE) setAll(true);
+      else if (over !== undefined) pick(over);
     },
     leave,
   }));
@@ -142,12 +181,23 @@ function Held({
   useEffect(() => {
     lifted.value = withTiming(open ? 1 : 0, timing(open ? 'pop' : 'exit'));
   }, [lifted, open, timing]);
-  const way = at.y - place.message.top;
+  const way = at.y - spot.top;
+  /** How far the message still is from the place it has over the emoji. */
+  const aside = useSharedValue(0);
+  const before = useRef(spot.top);
+  useLayoutEffect(() => {
+    const from = before.current - spot.top;
+    before.current = spot.top;
+    if (all && from !== 0 && !reduced) {
+      aside.value = from;
+      aside.value = withTiming(0, timing('slide'));
+    }
+  }, [all, aside, reduced, spot.top, timing]);
   const pose = useAnimatedStyle(() => {
     const up = reduced ? 1 : lifted.value;
     return {
       opacity: reduced || !open ? Math.min(1, lifted.value) : 1,
-      transform: [{ translateY: way * (1 - up) }, { scale: 1 + LIFT * up }],
+      transform: [{ translateY: way * (1 - up) + aside.value }, { scale: 1 + LIFT * up }],
     };
   }, [open, reduced, way]);
 
@@ -192,11 +242,11 @@ function Held({
               // As wide as the one in the chat, so its words break in the same places.
               {
                 width: Math.ceil(at.width),
-                top: place.message.top,
-                maxHeight: place.message.maxHeight + 4,
+                top: spot.top,
+                maxHeight: spot.maxHeight + 4,
                 transformOrigin: `${corner} center`,
               },
-              at.height > place.message.maxHeight ? styles.cut : null,
+              at.height > spot.maxHeight ? styles.cut : null,
               pose,
             ]}
           >
@@ -206,7 +256,7 @@ function Held({
           <FocusHaloProvider value={theme.surface === 'dark' ? 'dark' : undefined}>
             {canReact ? (
               <PopIn
-                show={open}
+                show={choosing}
                 testID="hold-picker"
                 style={[
                   styles.piece,
@@ -216,6 +266,7 @@ function Held({
                 <ReactionPicker
                   held={held}
                   onPick={pick}
+                  onMore={emoji === undefined ? undefined : () => setAll(true)}
                   size={place.picker.size}
                   over={over}
                   nearest={align === 'start' ? 'spark' : 'question'}
@@ -223,7 +274,7 @@ function Held({
               </PopIn>
             ) : null}
             <PopIn
-              show={open}
+              show={choosing}
               style={[
                 styles.piece,
                 {
@@ -242,6 +293,25 @@ function Held({
                 actions
               )}
             </PopIn>
+            {emoji === undefined || among === undefined ? null : emoji.sheet ? (
+              <SlideIn
+                from="bottom"
+                distance={emoji.height / 2}
+                show={open}
+                testID="hold-emoji"
+                style={[styles.piece, styles.foot, { bottom: styles.foot.left + safe.bottom }]}
+              >
+                <FocusHere>{emoji.picker}</FocusHere>
+              </SlideIn>
+            ) : (
+              <PopIn
+                show={open}
+                testID="hold-emoji"
+                style={[styles.piece, { left: among.menuLeft, top: among.menuTop, transformOrigin: `${corner} top` }]}
+              >
+                {emoji.picker}
+              </PopIn>
+            )}
           </FocusHaloProvider>
         </View>
         <Pressable
@@ -263,6 +333,19 @@ function Held({
   );
 }
 
+/** The + that was pressed is gone, so the focus goes on to what came for it. A picker under a pointer takes it itself. */
+function FocusHere({ children }: { readonly children: ReactNode }) {
+  const here = useRef<HostInstance>(null);
+  useEffect(() => {
+    if (Platform.OS === 'web') (here.current as unknown as HTMLElement | null)?.focus();
+  }, []);
+  return (
+    <View ref={here} tabIndex={-1} style={noOutline}>
+      {children}
+    </View>
+  );
+}
+
 const rectStyle = ({ x, y, width, height }: WindowRect): ViewStyle => ({ left: x, top: y, width, height });
 
 /** The web blurs the chat under the dim; on a phone the dim alone is drawn. */
@@ -277,6 +360,8 @@ const styles = StyleSheet.create({
   dim: { position: 'absolute' },
   contents: { zIndex: layer.sheet },
   piece: { position: 'absolute' },
+  /** On a phone all emoji stand at its foot, as far from its edges as the menu. */
+  foot: { left: 12, right: 12 },
   /** Over the shadows of the two cards beside it. */
   message: { zIndex: 1 },
   cut: { overflow: 'hidden' },
