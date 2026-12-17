@@ -4,12 +4,14 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
 import { layout, spacing, type Breakpoint } from '@knowscroll/design-tokens';
-import { StateBlock, useDisplay } from '@knowscroll/ui';
+import { SideColumn, StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { TalkFrame } from '../shell/talk-frame';
 import { FoundInChat } from '../talk-search/found-message';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatOpening } from './chat-opening';
+import { ListBesideProvider, useListBesideHere } from './list-beside';
+import { LIST_COLUMN_WIDTH } from './talk-columns';
 import { TalkInboxPane } from './talk-inbox-pane';
 import { useTalkListLook } from './talk-list-look';
 
@@ -22,7 +24,7 @@ export const underChatHeader = {
 
 /**
  * The page of one chat or thread, whether it is there already or begins with the next message: Talk's frame, the list
- * beside it where there is room (D03), and what a person without an account sees.
+ * beside it where there is room (D03) and the person hasn't put it away (#1055), and what a person without an account sees.
  */
 export function ChatPage({
   currentId,
@@ -47,54 +49,61 @@ export function ChatPage({
   const { tone } = useTalkListLook();
   const { width, breakpoint } = useDisplay();
   const withInbox = hasList(width, breakpoint) && state.status === 'signed_in';
+  const list = useListBesideHere(withInbox);
   // The inbox is a sibling before a chat wrapper that is always there, so a resize adds or removes only the inbox: the
   // open chat keeps its controller, its reads, its socket, its player and any message still being sent.
   return (
-    <TalkFrame>
-      <FoundInChat chatId={currentId ?? ''}>
-        <View style={styles.panes}>
-          {withInbox ? <TalkInboxPane scope={state.scope} currentId={currentId} /> : null}
-          <View style={withInbox ? styles.chat : styles.fill}>
-            <ChatOpening chatId={currentId ?? ''}>
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
-              >
-                {state.status === 'signed_in' ? (
-                  children(state.scope)
-                ) : (
-                  <View style={underChatHeader}>
-                    <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name={name} />
-                    {state.status === 'unavailable' ? (
-                      <StateBlock
-                        tone={tone}
-                        title="Can’t reach your account"
-                        body={`Reconnect to ${reason}.`}
-                        actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
-                      />
-                    ) : (
-                      <StateBlock
-                        tone={tone}
-                        title={`Sign in to ${reason}`}
-                        actions={[
-                          {
-                            label: 'Sign in',
-                            variant: 'primary',
-                            role: 'link',
-                            href: '/welcome',
-                            onPress: () => router.navigate('/welcome'),
-                          },
-                        ]}
-                      />
-                    )}
-                  </View>
-                )}
-              </KeyboardAvoidingView>
-            </ChatOpening>
+    <ListBesideProvider value={list}>
+      <TalkFrame>
+        <FoundInChat chatId={currentId ?? ''}>
+          <View style={styles.panes}>
+            {withInbox ? (
+              <SideColumn show={!list.hidden} width={LIST_COLUMN_WIDTH} testID="talk-column">
+                <TalkInboxPane scope={state.scope} currentId={currentId} />
+              </SideColumn>
+            ) : null}
+            <View style={withInbox ? styles.chat : styles.fill}>
+              <ChatOpening chatId={currentId ?? ''}>
+                <KeyboardAvoidingView
+                  behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                  style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+                >
+                  {state.status === 'signed_in' ? (
+                    children(state.scope)
+                  ) : (
+                    <View style={underChatHeader}>
+                      <ChatHeader back={{ waiting: 0, onPress: () => router.replace('/conversations') }} name={name} />
+                      {state.status === 'unavailable' ? (
+                        <StateBlock
+                          tone={tone}
+                          title="Can’t reach your account"
+                          body={`Reconnect to ${reason}.`}
+                          actions={[{ label: 'Reconnect', onPress: () => void manager.refresh() }]}
+                        />
+                      ) : (
+                        <StateBlock
+                          tone={tone}
+                          title={`Sign in to ${reason}`}
+                          actions={[
+                            {
+                              label: 'Sign in',
+                              variant: 'primary',
+                              role: 'link',
+                              href: '/welcome',
+                              onPress: () => router.navigate('/welcome'),
+                            },
+                          ]}
+                        />
+                      )}
+                    </View>
+                  )}
+                </KeyboardAvoidingView>
+              </ChatOpening>
+            </View>
           </View>
-        </View>
-      </FoundInChat>
-    </TalkFrame>
+        </FoundInChat>
+      </TalkFrame>
+    </ListBesideProvider>
   );
 }
 

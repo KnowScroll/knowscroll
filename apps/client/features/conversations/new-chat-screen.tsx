@@ -17,6 +17,7 @@ import { ChatHeader } from './chat-header';
 import { ChatPage, underChatHeader } from './chat-page';
 import { Composer } from './composer';
 import { conversationHref } from './conversation-links';
+import { useChatBack } from './list-beside';
 import { PersonAvatar } from './person-avatar';
 import { useTalkListLook } from './talk-list-look';
 import { useFriends } from './use-friends';
@@ -118,6 +119,7 @@ export function NewChat({ scope, to }: { readonly scope: AccountScope; readonly 
     if (there !== undefined) router.replace(there);
   }, [there, router]);
   const home = () => (router.canGoBack() ? router.back() : router.replace('/conversations'));
+  const back = useChatBack(0, desktop, home);
   return (
     <View style={styles.page}>
       {friends.status === 'loading' || there !== undefined ? (
@@ -146,7 +148,7 @@ export function NewChat({ scope, to }: { readonly scope: AccountScope; readonly 
         </View>
       )}
       <ChatHeader
-        back={desktop ? undefined : { waiting: 0, onPress: home }}
+        back={back}
         face={friend === undefined ? undefined : (size) => <PersonAvatar person={friend.person} size={size} />}
         name={friend?.person.displayName ?? 'New chat'}
       />

@@ -11,6 +11,7 @@ import {
   Text,
   useDisplay,
   useFocusRing,
+  useFocusOnMount,
   usePress,
   useTalkTheme,
   type Spot,
@@ -29,12 +30,16 @@ const SIDE = 84;
 const MOST = 99;
 
 export interface ChatHeaderProps {
-  /** Absent where Talk's list stands beside the chat. */
+  /** Absent while Talk's list stands beside the chat. */
   readonly back?:
     | {
         /** How many other chats have something new. */
         readonly waiting: number;
         readonly onPress: () => void;
+        /** It leaves the chat for Talk, or brings back the list beside the chat that was put away (#1055). */
+        readonly to?: 'talk' | 'list';
+        /** The list was put away just now: the keyboard's focus goes to the button that brings it back. */
+        readonly justNow?: boolean;
       }
     | undefined;
   /** Who or what the chat is with, drawn this many px across. */
@@ -48,22 +53,33 @@ export interface ChatHeaderProps {
   readonly right?: ReactNode;
 }
 
-const backLabel = (waiting: number): string =>
-  waiting === 0 ? 'Back to Talk' : `Back to Talk, ${String(waiting)} ${waiting === 1 ? 'chat' : 'chats'} waiting`;
+const labels = { talk: 'Back to Talk', list: 'Show the chat list' } as const;
+const withWaiting = (label: string, waiting: number): string =>
+  waiting === 0 ? label : `${label}, ${String(waiting)} ${waiting === 1 ? 'chat' : 'chats'} waiting`;
 
-function Back({ waiting, onPress }: NonNullable<ChatHeaderProps['back']>) {
+function Back({ waiting, onPress, to = 'talk', justNow = false }: NonNullable<ChatHeaderProps['back']>) {
   const theme = useTalkTheme();
   const focus = useFocusRing(theme.focusTone);
+  const button = useRef<HostInstance>(null);
+  useFocusOnMount(button, justNow, false);
+  const list = to === 'list';
   return (
     <PressScale
       {...focus.props}
+      ref={button}
       accessibilityRole="button"
-      accessibilityLabel={backLabel(waiting)}
+      accessibilityLabel={withWaiting(labels[to], waiting)}
       onPress={onPress}
-      testID="chat-back"
-      style={[styles.back, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }, glassBlur(), focus.style]}
+      testID={list ? 'chat-show-list' : 'chat-back'}
+      style={[
+        styles.back,
+        list ? styles.toList : null,
+        { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge },
+        glassBlur(),
+        focus.style,
+      ]}
     >
-      <Icon name="back" size={20} strokeWidth={2.6} color={theme.bar.text} />
+      <Icon name={list ? 'sideColumn' : 'back'} size={20} strokeWidth={list ? 2.2 : 2.6} color={theme.bar.text} />
       {waiting === 0 ? null : (
         <Text variant="ui" color={theme.bar.text}>
           {waiting > MOST ? `${String(MOST)}+` : String(waiting)}
@@ -183,5 +199,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,
   },
+  /** Its picture stands in the middle, where an arrow leans to the left. */
+  toList: { gap: 6, paddingLeft: 11 },
   right: { position: 'absolute', right: 14, top: 30 },
 });

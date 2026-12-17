@@ -10,6 +10,7 @@ import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
 import { ChatPage, underChatHeader } from '../conversations/chat-page';
+import { useChatBack } from '../conversations/list-beside';
 import { threadHasList } from '../conversations/talk-columns';
 import { useTalkListLook } from '../conversations/talk-list-look';
 import { useRestOfTalk } from '../conversations/use-rest-of-talk';
@@ -18,12 +19,13 @@ import { threadRefFromParams } from './thread-links';
 import { ThreadView } from './thread-view';
 import { useContentThread } from './use-content-thread';
 
-/** The way back to Talk, with how many other chats wait. None where Talk's list stands beside the thread. */
+/** The way back to Talk, with how many other chats wait. None while Talk's list stands beside the thread. */
 function useBack(waiting: number): ChatHeaderProps['back'] {
   const router = useRouter();
   const { width } = useDisplay();
-  if (threadHasList(width)) return undefined;
-  return { waiting, onPress: () => (router.canGoBack() ? router.back() : router.replace('/conversations')) };
+  return useChatBack(waiting, threadHasList(width), () =>
+    router.canGoBack() ? router.back() : router.replace('/conversations'),
+  );
 }
 
 function OpenThread({ scope, thread }: { readonly scope: AccountScope; readonly thread: ContentThreadRef }) {

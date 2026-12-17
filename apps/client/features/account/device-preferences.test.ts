@@ -10,6 +10,7 @@ describe('device preferences', () => {
       readyNotices: true,
       chatBanners: true,
       inviteBanners: true,
+      chatListHidden: false,
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,
@@ -26,6 +27,7 @@ describe('device preferences', () => {
           readyNotices: false,
           chatBanners: false,
           inviteBanners: false,
+          chatListHidden: true,
           appearance: 'light',
           universeTrial: true,
           universeFrameRate: true,
@@ -41,6 +43,7 @@ describe('device preferences', () => {
       readyNotices: false,
       chatBanners: false,
       inviteBanners: false,
+      chatListHidden: true,
       appearance: 'light',
       universeTrial: true,
       universeFrameRate: true,
@@ -95,6 +98,12 @@ describe('device preferences', () => {
     expect(off).toMatchObject({ inviteBanners: false, chatBanners: true });
   });
 
+  it('start with the list beside a chat (#1055), for a value stored before it could be put away or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).chatListHidden).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ chatListHidden: 'yes' })).chatListHidden).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ chatListHidden: true })).chatListHidden).toBe(true);
+  });
+
   it('read a Universe switch that is not a true or false as off', () => {
     for (const stored of ['yes', 1, null, {}, []]) {
       const read = parseDevicePreferences(JSON.stringify({ universeTrial: stored, universeFrameRate: stored }));
@@ -105,7 +114,13 @@ describe('device preferences', () => {
 
   describe('carrying the Talk theme (D-151) over to Appearance (#666)', () => {
     const before = { motion: 'reduce', textSize: 'larger', reelSound: false, readyNotices: true };
-    const universe = { chatBanners: true, inviteBanners: true, universeTrial: false, universeFrameRate: false };
+    const universe = {
+      chatBanners: true,
+      inviteBanners: true,
+      chatListHidden: false,
+      universeTrial: false,
+      universeFrameRate: false,
+    };
 
     it('turns Paper into Light and keeps every other choice', () => {
       expect(parseDevicePreferences(JSON.stringify({ ...before, talkTheme: 'paper' }))).toEqual({

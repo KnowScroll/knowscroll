@@ -52,6 +52,17 @@ describe('the header of a chat', () => {
     else expect(screen.getByText(shown)).toBeOnTheScreen();
   });
 
+  it.each([
+    [0, 'Show the chat list'],
+    [1, 'Show the chat list, 1 chat waiting'],
+    [3, 'Show the chat list, 3 chats waiting'],
+  ])('brings the list back where it was put away, and says that %i others wait (#1055)', async (waiting, name) => {
+    const onPress = jest.fn();
+    await header({ back: { waiting, onPress, to: 'list' } }, 1440);
+    await fireEvent.press(screen.getByRole('button', { name }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('is read from left to right: Back, then who it is', async () => {
     await header({ back: { waiting: 0, onPress: jest.fn() }, onOpen: jest.fn() });
     expect(screen.getAllByRole('button').map((button) => String(button.props['accessibilityLabel']))).toEqual([

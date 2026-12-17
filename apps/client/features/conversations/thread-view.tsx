@@ -20,6 +20,7 @@ import { ChatColumn } from './chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatRail } from './chat-rail';
 import { Composer } from './composer';
+import { useChatBack } from './list-beside';
 import { MessageList } from './message-list';
 import { EndedNote } from './message-views';
 import { NameCard } from './name-card';
@@ -124,8 +125,10 @@ export function Thread({ scope, controller, state, reference, writing = false }:
     [state.phase, opening.waits, state.messages.length, state.outgoing.length].map(String).join(':'),
   );
   // From 1024 px Talk's list stands beside the chat, and turns into the results.
-  const search = useStartSearch(scope, breakpoint === 'desktop');
+  const hasList = breakpoint === 'desktop';
+  const search = useStartSearch(scope, hasList);
   const leaveToTalk = () => router.replace('/conversations');
+  const back = useChatBack(rest.waiting, hasList, () => (router.canGoBack() ? router.back() : leaveToTalk()));
   // Talk's list knows who this is before the chat has been read.
   const peer = state.peer ?? (state.phase === 'unavailable' ? undefined : rest.peer);
   const ready = state.phase === 'ready';
@@ -173,12 +176,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
     <View style={[styles.ready, styles.row]}>
       <ChatColumn style={styles.main}>
         <ChatHeader
-          // From 1024 px Talk's list stands beside the chat, so there is nothing to go back to.
-          back={
-            breakpoint === 'desktop'
-              ? undefined
-              : { waiting: rest.waiting, onPress: () => (router.canGoBack() ? router.back() : leaveToTalk()) }
-          }
+          back={back}
           face={peer === undefined ? undefined : (size) => <PersonAvatar person={peer} size={size} />}
           name={name}
           onOpen={actions === undefined ? undefined : (from) => setCard({ open: true, from })}

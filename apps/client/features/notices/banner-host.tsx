@@ -6,6 +6,7 @@ import { bannerFor, markNoticesRead, type AccountScope, type Banner } from '@kno
 import { layer, layout, spacing } from '@knowscroll/design-tokens';
 import { SlideIn, useDisplay } from '@knowscroll/ui';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
+import { useDevicePreferences } from '../../providers/device-preferences';
 import { chatOpens } from '../conversations/chat-opening';
 import { conversationHref } from '../conversations/conversation-links';
 import { discussionHref, roomHref } from '../rooms/room-links';
@@ -41,7 +42,8 @@ function SignedInBanners({ scope }: { readonly scope: AccountScope }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { breakpoint, width } = useDisplay();
-  const place = bannerPlace(usePathname(), { breakpoint, width, reading: useIsReading() });
+  const listHidden = useDevicePreferences().preferences.chatListHidden;
+  const place = bannerPlace(usePathname(), { breakpoint, width, reading: useIsReading(), listHidden });
   const { notice, messages, over } = useBanners(scope, place);
   const [stage, setStage] = useState<Stage>({ at: 'empty' });
 
