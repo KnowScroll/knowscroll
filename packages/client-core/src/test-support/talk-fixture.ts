@@ -189,6 +189,7 @@ export function talkServer() {
             page[0] && page[0].sequence > 1
               ? { kind: 'more', cursor: cursor('kch1', page[0].sequence) }
               : { kind: 'end' },
+          ...(before > messages.length ? {} : { newer: cursor('kch1', before + Number(body['limit'])) }),
         };
       }
       case '/v1/social/conversations/changes': {

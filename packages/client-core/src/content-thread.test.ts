@@ -218,6 +218,36 @@ describe('a content thread on the client', () => {
     expect(controller.getState().messages.map((message) => message.sequence)).toEqual([1, 2]);
   });
 
+  it('opens at a message far back that a search found, and goes back to the newest when it is too far behind', async () => {
+    const run = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, n) => text(from + n, `m${String(from + n)}`));
+    const pages: Record<string, object> = {
+      'around 40': { messages: run(26, 55), continuation: { kind: 'more', cursor: 'before 26' }, newer: 'after 55' },
+      'after 55': { messages: run(56, 85), continuation: { kind: 'more', cursor: 'x' }, newer: 'after 85' },
+    };
+    let stale = false;
+    const scope = scopeOf({
+      read: () => Promise.resolve(readyView(run(71, 100), { history: { kind: 'more', cursor: 'before 71' } })),
+      history: (input: { cursor: string }) => Promise.resolve({ status: 'ready', ...pages[input.cursor] }),
+      changes: () =>
+        Promise.resolve(
+          stale
+            ? { status: 'refresh_required' }
+            : { status: 'ready', ...people, changes: [], continuation: { kind: 'caught_up', cursor: cursor(100) } },
+        ),
+    });
+    const controller = createContentThread({ scope, thread, newId });
+    await controller.load();
+    expect(await controller.openAt(40, 'around 40')).toBe(true);
+    expect(controller.getState()).toMatchObject({ gap: { after: 55, before: 71 }, hasOlder: true });
+    await controller.loadBetween();
+    expect(controller.getState().gap).toBeUndefined();
+    expect(controller.getState().messages).toHaveLength(75);
+    stale = true;
+    await controller.refresh();
+    expect(controller.getState().messages).toHaveLength(30);
+  });
+
   it('says unavailable, without a reason, when the server refuses', async () => {
     const scope = scopeOf({ read: () => Promise.reject(unavailable()) });
     const controller = createContentThread({ scope, thread, newId });

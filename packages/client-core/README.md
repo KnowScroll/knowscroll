@@ -511,8 +511,10 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
   from the stored cursor. `send(text)` shows a bubble as `sending`, then `accepted`, `unconfirmed` (the outcome is
   unknown: the same command ID is kept and `retry()` sends it again) or `not_sent` (a definite refusal). It marks
   read, mutes and leaves. When a catch-up page first says `ended`, it rereads the snapshot, so a deleted friend shows
-  as "Deleted account". `mergeMessages` orders by sequence and drops duplicates, so a hint, a poll and a send
-  answer can arrive in any order. `send(body, replyTo?)` names the message a reply answers (kept with the bubble, so a
+  as "Deleted account". Its messages are held by `chat-history.ts` over `held-messages.ts`, which the thread uses too: they are ordered
+  by sequence and kept once, so a hint, a poll and a send answer can arrive in any order, and a removed message never comes back.
+  `openAt(sequence, around)` reads the part around a message far back that a search found; what is missing between it and the newest
+  messages is `state.gap`, and `loadBetween()` reads it page by page (D-511). `send(body, replyTo?)` names the message a reply answers (kept with the bubble, so a
   retry names the same one), and `react(messageId, kind, present)` puts one of the five reactions on or takes it off and
   then catches up, so the message comes back with its count. A refused reaction rereads the thread, which says why
   (D-146, D-147). `sendWithoutQuote(commandId)` sends a refused reply (its original was removed before it went) again as a
@@ -535,6 +537,10 @@ they end with the scope. *Implemented; exercised in browsers locally, not yet on
 - `createSharedLinksSession(scope)`: lists the person's live links and revokes one.
 - `readInboxPage`, `findConversation`, `blockFriend` (Talk's menu), and the formatting helpers in
   `talk-format.ts` (`describeMessage`, `inboxRowView`, `listTime`, `dayLabel`, and `clockTime` and `endsRun` for the time under a run of messages: another author, a pause of five minutes or a new day ends one; `capsuleLabel` for the day capsule: Today, Yesterday, then "Sun 26 Oct", with the year once it is not this year). `talk-reply.ts` has `messagePreview` (the first 120 characters), `quoteView(replyTo, loaded, ownPersonId?)` (a reply's quote: the reader's own copy of the original wins over the server's words, a removed original says so, and the reader's own words are quoted as "You" when `ownPersonId` is given), `heldReactions` and `reactorNames` ("You" first).
+- `createTalkSearch({scope, newId, within?})` (D-511) is one open search: `type` asks 250 ms after the last letter, only the answer to the
+  newest words is shown, `more` reads on, `again` tries once more after `too_slow` or `failed`, and `stop` ends it. Nothing typed is
+  kept on the device. `search-words.ts` has `searchable` (two to 80 letters, on one line), `hasWords` (for names) and `markWords`
+  (the pieces of a text, so a screen can mark what was found).
 - `account-scope-socket.ts` subscribes to both `universe` and `inbox`, keeps the highest revision per kind and
   invalidates `scope.queryKey('talk')` (`TALK_QUERY_KEY`) on an inbox hint.
 - `@knowscroll/client-core/talk-fixture` (`src/test-support/talk-fixture.ts`) is a labelled in-memory Talk server for tests (it can fail the next call

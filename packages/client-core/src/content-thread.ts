@@ -12,7 +12,7 @@ import type {
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
-import { mergeMessages } from './conversation-thread';
+import { createChatHistory, type ChatHistory, type ChatHistoryState } from './chat-history';
 import {
   outgoingFor,
   resendWaiting,
@@ -30,7 +30,7 @@ const CHANGES_LIMIT = 50;
 /** A message the person has sent that the thread has not yet read back in order. */
 export type OutgoingThreadMessage = OutgoingEntry<SendThreadBody>;
 
-export interface ContentThreadState {
+export interface ContentThreadState extends ChatHistoryState<ThreadMessage> {
   /**
    * `invitation`: the person was invited and has not joined; only the invitation is readable.
    * `unavailable`: not a member, removed, or the friendship that invited them ended; the screen says
@@ -47,13 +47,9 @@ export interface ContentThreadState {
   readonly invitedBy: PublicPersonRef | undefined;
   /** The person's own choice: no banner of this thread, and a quieter row in Talk (D-509). */
   readonly muted: boolean;
-  /** Messages the server confirmed, oldest first, tombstones included. */
-  readonly messages: readonly ThreadMessage[];
   readonly outgoing: readonly OutgoingThreadMessage[];
   /** Reactions the person just chose or took back, shown until the message comes back with them. */
   readonly wishes: readonly ReactionWish[];
-  readonly hasOlder: boolean;
-  readonly loadingOlder: boolean;
   /** The last read answer did not arrive; what is shown may be out of date. */
   readonly offline: boolean;
   /** After a lost connection returned with new messages: the sequence the "While you were away" divider follows. */
@@ -81,6 +77,12 @@ export interface ContentThreadController {
   /** Catches up from the last confirmed change, after a hint, a reconnect, a focus or a poll. */
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
+  /**
+   * Reads the messages around one that a search found (`around` comes with it), unless it is there already. Says whether it
+   * is there now. What is missing between it and the newest messages is `gap`, and `loadBetween` reads that.
+   */
+  readonly openAt: (sequence: number, around: string) => Promise<boolean>;
+  readonly loadBetween: () => Promise<void>;
   /**
    * Sends one message once, optionally as a reply. Without a connection it waits and goes once more by itself
    * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed.
@@ -130,6 +132,8 @@ const emptyState: ContentThreadState = {
   wishes: [],
   hasOlder: false,
   loadingOlder: false,
+  gap: undefined,
+  loadingBetween: false,
   offline: false,
   awayAfterSequence: undefined,
   newSinceSequence: undefined,
@@ -153,7 +157,9 @@ export function createContentThread(options: ContentThreadOptions): ContentThrea
     subscribe: (listener) => session.subscribe(listener),
     load: () => session.load(),
     refresh: () => session.refresh(),
-    loadOlder: () => session.loadOlder(),
+    loadOlder: () => session.history.older(),
+    openAt: (sequence, around) => session.history.openAt(sequence, around),
+    loadBetween: () => session.history.between(),
     send: (body, replyTo) => session.send(body, replyTo),
     react: (messageId, kind, present) => session.react(messageId, kind, present),
     retry: (commandId) => session.retry(commandId),
@@ -178,10 +184,11 @@ class ContentThreadSession {
   private readonly outgoing: OutgoingBox<SendThreadBody>;
   private readonly sender: OutgoingOwner<SendThreadBody>;
   private readonly reactions: ReactionWishes;
-  /** Where the next catch-up starts, and where the next page of older messages starts. */
+  /** The messages that are held, and how far back they go. */
+  readonly history: ChatHistory<ThreadMessage>;
   private lostAfter: number | undefined;
+  /** Where the next catch-up starts. */
   private catchUpCursor: string | undefined;
-  private olderCursor: string | undefined;
   private readThrough = 0;
   private readOnce = false;
   private active = false;
@@ -219,6 +226,19 @@ class ContentThreadSession {
       lost: (error) => this.failed(error),
       refused: () => void this.load(),
     };
+    this.history = createChatHistory({
+      page: (cursor) =>
+        this.api.history({
+          version: VERSION,
+          readId: this.newId(),
+          thread: this.thread,
+          limit: SNAPSHOT_LIMIT,
+          cursor,
+        }),
+      changed: (held) => this.publish({ ...held, outgoing: this.outgoing.settle(held.messages) }),
+      unavailable: () => this.publish({ phase: 'unavailable' }),
+      failed: (error) => this.failed(error),
+    });
     this.reactions = createReactionWishes({
       send: ({ messageId, kind, present }) =>
         this.api.react({ version: VERSION, commandId: this.newId(), thread: this.thread, messageId, kind, present }),
@@ -273,7 +293,8 @@ class ContentThreadSession {
 
   // --- Reading ---
 
-  async load(): Promise<void> {
+  /** Reads the thread afresh. What was read further back stays, unless the server said that this device is too far behind. */
+  async load(behind = false): Promise<void> {
     this.outgoing.own(this.sender);
     try {
       const view = await this.api.read({
@@ -292,7 +313,7 @@ class ContentThreadSession {
           offline: false,
         });
       } else {
-        this.applySnapshot(view);
+        this.applySnapshot(view, behind);
         void this.markRead();
         void resendWaiting(this.scope);
       }
@@ -301,13 +322,15 @@ class ContentThreadSession {
     }
   }
 
-  private applySnapshot(view: ReadyThreadView): void {
+  private applySnapshot(view: ReadyThreadView, behind: boolean): void {
     this.snapshots++;
     this.inviteCommands.clear();
-    this.catchUpCursor = view.catchUpCursor;
-    this.olderCursor = view.history.kind === 'more' ? view.history.cursor : undefined;
+    if (behind) this.history.startOver(view);
+    // Older messages may have changed since the last catch-up, and only that tells: it goes on from where it was.
+    const heldMore = !behind && this.history.read(view);
+    if (!heldMore || this.catchUpCursor === undefined) this.catchUpCursor = view.catchUpCursor;
     this.readThrough = view.own.readThroughSequence;
-    const messages = mergeMessages(this.state.messages, view.messages);
+    const { messages } = this.state;
     const newSince = this.readOnce ? {} : this.newSinceOnOpen(view, messages);
     this.readOnce = true;
     this.publish({
@@ -319,9 +342,6 @@ class ContentThreadSession {
       sequence: view.sequence.kind,
       episodes: view.episodes,
       muted: view.own.muted,
-      messages,
-      outgoing: this.outgoing.settle(messages),
-      hasOlder: this.olderCursor !== undefined,
       offline: false,
       ...this.returned(messages),
       ...newSince,
@@ -354,24 +374,19 @@ class ContentThreadSession {
           return;
         }
         if (page.status === 'refresh_required') {
-          await this.load();
+          await this.load(true);
           return;
         }
         if (snapshots !== this.snapshots) continue;
         this.inviteCommands.clear();
-        const messages = mergeMessages(
-          this.state.messages,
-          page.changes.map((change) => change.message),
-        );
+        this.history.changes(page.changes.map((change) => change.message));
         this.catchUpCursor = page.continuation.cursor;
         this.publish({
-          messages,
           participants: page.participants,
           invites: page.invites,
           ...(mutes === this.mutes ? { muted: page.own.muted } : {}),
-          outgoing: this.outgoing.settle(messages),
           offline: false,
-          ...this.returned(messages),
+          ...this.returned(this.state.messages),
         });
         if (page.continuation.kind === 'caught_up') break;
       }
@@ -403,35 +418,6 @@ class ContentThreadSession {
     if (this.state.phase === 'unavailable') return;
     if (this.catchUpCursor === undefined) await this.load();
     else await this.catchUp();
-  }
-
-  async loadOlder(): Promise<void> {
-    const cursor = this.olderCursor;
-    if (cursor === undefined || this.state.loadingOlder) return;
-    this.publish({ loadingOlder: true });
-    try {
-      const page = await this.api.history({
-        version: VERSION,
-        readId: this.newId(),
-        thread: this.thread,
-        limit: SNAPSHOT_LIMIT,
-        cursor,
-      });
-      if (page.status !== 'ready') {
-        this.publish({ loadingOlder: false });
-        if (page.status === 'unavailable') this.publish({ phase: 'unavailable' });
-        return;
-      }
-      this.olderCursor = page.continuation.kind === 'more' ? page.continuation.cursor : undefined;
-      this.publish({
-        messages: mergeMessages(this.state.messages, page.messages),
-        hasOlder: this.olderCursor !== undefined,
-        loadingOlder: false,
-      });
-    } catch (error) {
-      this.publish({ loadingOlder: false });
-      this.failed(error);
-    }
   }
 
   // --- Reading position ---

@@ -20,6 +20,7 @@ import {
 import { readVisitedAssets } from '@knowscroll/backend/modules/experience/nest-providers';
 import {
   conversationUseCases,
+  searchTalk,
   socialUseCases,
   threadGuest,
   threadUseCases,
@@ -62,6 +63,9 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
       fenceRecording: fencePersonalRecording,
     }),
     threads: threadUseCases(threadDeps),
+    search: searchTalk(threadDeps),
+    /** A search the database may spend only `limitMs` on. */
+    hurriedSearch: (limitMs: number) => searchTalk({ ...threadDeps, limitMs }),
     /** What the scenarios module may do inside a thread. */
     guest: threadGuest(threadDeps),
   };

@@ -317,6 +317,19 @@ describe('content threads (real PostgreSQL)', () => {
       if (older.status !== 'ready') throw new Error('CI history');
       expect(older.messages.map((message) => message.sequence)).toEqual([1, 2]);
       expect(older.continuation).toEqual({ kind: 'end' });
+      // Reading on from there gives the newest page again, and after that there is nothing newer.
+      const newer = unwrap(
+        await threads.history(b.authority, {
+          version,
+          readId: randomUUID(),
+          thread: bRef,
+          limit: 3,
+          cursor: older.newer!,
+        }),
+      );
+      if (newer.status !== 'ready') throw new Error('CI history');
+      expect(newer.messages.map((message) => message.sequence)).toEqual([3, 4, 5]);
+      expect(newer.newer).toBeUndefined();
 
       unwrap(await send(a, aRef, text('message 6')));
       const caughtUp = unwrap(

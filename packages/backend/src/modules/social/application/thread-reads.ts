@@ -15,7 +15,7 @@ import {
 import type { z } from 'zod';
 import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { changesCursor, historyCursor } from '../domain/cursors.js';
+import { changesCursor, historyCursor, newerThan } from '../domain/cursors.js';
 import type { ContentRef, MessageRow } from './conversation-ports.js';
 import { DELETED_PERSON } from './deleted-person.js';
 import { refuse, threadEnvelope, type Result } from './ports.js';
@@ -186,6 +186,7 @@ export function makeThreadReads(p: ThreadPorts) {
             requestCursor: query.cursor,
             messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered)),
             continuation: olderThan(rows, position.conversationId),
+            ...newerThan({ position, limit: query.limit, lastSequence: entered.thread.lastSequence }),
           }),
         );
       });

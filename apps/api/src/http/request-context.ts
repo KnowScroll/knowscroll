@@ -55,7 +55,7 @@ function isSocialRequest(request: Pick<Request, 'method' | 'path'>): boolean {
         request.path,
       )) ||
     (request.method === 'POST' &&
-      /^\/v1\/social\/(?:profile|visibility|presence\/preference|read-receipts|typing|visits\/read|friends\/page|requests\/page|people\/lookup|pairs\/read|invites\/(?:resolve|create|revoke)|friends\/(?:request|accept|decline|cancel|remove|block|unblock)|conversations\/(?:start|inbox|read|history|changes|send|send\/read|react|mark-read|mute|leave)|threads\/(?:create|invite|read|history|changes|send|react|respond|mark-read|mute|leave|inbox|snippets\/open|places\/(?:read|set|hide)|calls\/(?:read|lock))|content-shares\/(?:create|revoke|read|list|resolve))\/?$/i.test(
+      /^\/v1\/social\/(?:profile|visibility|presence\/preference|read-receipts|typing|visits\/read|friends\/page|requests\/page|people\/lookup|pairs\/read|search|invites\/(?:resolve|create|revoke)|friends\/(?:request|accept|decline|cancel|remove|block|unblock)|conversations\/(?:start|inbox|read|history|changes|send|send\/read|react|mark-read|mute|leave)|threads\/(?:create|invite|read|history|changes|send|react|respond|mark-read|mute|leave|inbox|snippets\/open|places\/(?:read|set|hide)|calls\/(?:read|lock))|content-shares\/(?:create|revoke|read|list|resolve))\/?$/i.test(
         request.path,
       )) ||
     (request.method === 'POST' && /^\/s\/preview\/?$/i.test(request.path))

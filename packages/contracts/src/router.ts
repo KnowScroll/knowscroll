@@ -3,6 +3,7 @@ import { feedbackContract } from './feedback.js';
 import { operatorContract } from './operator.js';
 import { publicContentSharesContract } from './public-content-shares.js';
 import { conversationsContract } from './conversations.js';
+import { talkSearchContract } from './talk-search.js';
 import { threadsContract } from './threads.js';
 import { roomsContract } from './rooms.js';
 import { noticesContract } from './notices.js';
@@ -73,6 +74,7 @@ export const apiContract: {
   friendPages: typeof friendPagesContract;
   conversations: typeof conversationsContract;
   threads: typeof threadsContract;
+  talkSearch: typeof talkSearchContract;
   rooms: typeof roomsContract;
   notices: typeof noticesContract;
   matchmaker: typeof matchmakerContract;
@@ -145,6 +147,7 @@ export const apiContract: {
   friendPages: friendPagesContract,
   conversations: conversationsContract,
   threads: threadsContract,
+  talkSearch: talkSearchContract,
   rooms: roomsContract,
   notices: noticesContract,
   matchmaker: matchmakerContract,

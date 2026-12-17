@@ -29,6 +29,8 @@ const state = (patch: Partial<ContentThreadState>): ContentThreadState => ({
   hasOlder: false,
   muted: false,
   loadingOlder: false,
+  gap: undefined,
+  loadingBetween: false,
   offline: false,
   awayAfterSequence: undefined,
   newSinceSequence: undefined,

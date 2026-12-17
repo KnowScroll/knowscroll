@@ -51,7 +51,7 @@ const groundHolds = sql<boolean>`(
   )
 )`;
 /** Whether a member's place still stands: the account and its universe are active, and its ground holds. */
-const memberStands = sql<boolean>`(account.status = 'active' and universe.status = 'active' and ${groundHolds})`;
+export const memberStands = sql<boolean>`(account.status = 'active' and universe.status = 'active' and ${groundHolds})`;
 
 export interface MemberColumns {
   account_id: string;
