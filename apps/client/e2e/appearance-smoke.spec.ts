@@ -148,6 +148,7 @@ for (const [earlier, appearance] of [
         appearance,
         chatBanners: true,
         inviteBanners: true,
+        chatListHidden: false,
         universeTrial: false,
         universeFrameRate: false,
       });
@@ -180,6 +181,7 @@ test('the covers trial choice an earlier version stored is dropped the next time
       appearance: 'light',
       chatBanners: true,
       inviteBanners: true,
+      chatListHidden: false,
       universeTrial: false,
       universeFrameRate: false,
     });
