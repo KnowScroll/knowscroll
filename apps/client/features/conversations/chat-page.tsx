@@ -49,7 +49,7 @@ export function ChatPage({
   const { tone } = useTalkListLook();
   const { width, breakpoint } = useDisplay();
   const withInbox = hasList(width, breakpoint) && state.status === 'signed_in';
-  const list = useListBesideHere();
+  const list = useListBesideHere(withInbox);
   // The inbox is a sibling before a chat wrapper that is always there, so a resize adds or removes only the inbox: the
   // open chat keeps its controller, its reads, its socket, its player and any message still being sent.
   return (

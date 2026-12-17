@@ -162,3 +162,31 @@ test('on a desktop the list beside a chat can be put away, and stays away until 
   await page.getByRole('button', { name: 'Search this chat' }).filter({ visible: true }).click();
   await expect(page.getByRole('textbox', { name: 'Search in Ravi fixture' })).toBeFocused();
 });
+
+test('putting the list away takes the keyboard along once, and never again by itself (#1055)', async ({ page }) => {
+  await openTalkList(page, desktop);
+  await page.getByRole('link', { name: /^Ravi fixture/ }).click();
+  const hide = page.getByRole('button', { name: 'Hide the chat list' }).filter({ visible: true });
+  const show = page.getByRole('button', { name: /^Show the chat list/ }).filter({ visible: true });
+  const box = page.getByRole('textbox', { name: 'Message Ravi fixture' }).filter({ visible: true });
+  // Put away and brought back before it has gone.
+  await hide.click();
+  await page.keyboard.press('Enter');
+  await expect(hide).toBeFocused();
+
+  // The window gets too narrow for the list and wide again while the person writes.
+  const narrowAndBack = async () => {
+    await box.focus();
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(page.getByRole('button', { name: /^Back to Talk/ }).filter({ visible: true })).toBeVisible();
+    await page.setViewportSize(desktop);
+  };
+  await narrowAndBack();
+  await expect(hide).toBeVisible();
+  await expect(box).toBeFocused();
+  await hide.click();
+  await expect(show).toBeFocused();
+  await narrowAndBack();
+  await expect(show).toBeVisible();
+  await expect(box).toBeFocused();
+});

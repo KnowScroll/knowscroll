@@ -34,7 +34,8 @@ export function TalkColumn({
   const theme = useTalkTheme();
   const { search, close, scrolledTo, noteScrolled } = useColumnSearch(scope);
   const startSearch = useStartSearch(scope, true);
-  const { moved, hide } = useListBeside();
+  const { justNow, hide } = useListBeside();
+  const back = justNow === 'show';
   // What is different from when this page opened began, or ended, here: then the keyboard's focus goes along.
   const [shown, setShown] = useState({ search, changes: 0 });
   if (shown.search !== search) setShown({ search, changes: shown.changes + 1 });
@@ -52,7 +53,7 @@ export function TalkColumn({
           page={page}
           scrolledTo={scrolledTo}
           noteScrolled={noteScrolled}
-          justOpened={shown.changes > 0 || moved}
+          justOpened={shown.changes > 0 || back}
           onClose={close}
         />
       ) : (
@@ -61,7 +62,7 @@ export function TalkColumn({
             <Text variant="heading" heading={page ? 1 : 2} color={theme.text} style={styles.title}>
               Talk
             </Text>
-            {page ? null : <HideListButton onPress={hide} justShown={moved && shown.changes === 0} />}
+            {page ? null : <HideListButton onPress={hide} justShown={back && shown.changes === 0} />}
             <SearchButton onPress={() => startSearch()} justClosed={shown.changes > 0} />
             <StartButton start={start} />
           </View>

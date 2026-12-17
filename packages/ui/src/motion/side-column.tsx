@@ -17,8 +17,8 @@ const LEAVES_IN = 300;
 
 /**
  * A column at the left of a page that can be put away. It slides out at the side and gives its room back bit by bit, so what
- * stands beside it grows and never jumps, and then it is gone: nothing in it can be reached. Under reduced motion it fades,
- * and its room is there at once.
+ * stands beside it grows and never jumps, and then it is gone: nothing in it can be reached. Under reduced motion it only
+ * fades: its room is there before it comes, and goes once it has gone.
  */
 export function SideColumn({ show, ...props }: SideColumnProps) {
   const [{ present, arrives }, setState] = useState({ present: show, arrives: false });
