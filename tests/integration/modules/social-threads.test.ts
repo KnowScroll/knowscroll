@@ -217,8 +217,10 @@ describe('content threads (real PostgreSQL)', () => {
         status: 'invitation',
         name: 'Black holes',
         invitedBy: { handle: a.person.handle },
-        participantCount: 3,
       });
+      // Nobody in it was invited later, and the invitation says nothing about who else is there.
+      expect((await ready(a, aRef)).invites).toEqual([]);
+      expect(invitation).not.toHaveProperty('participantCount');
       expect(JSON.stringify(invitation)).not.toContain('before you joined');
       // Nothing of the conversation is reachable yet.
       expect(await send(b, bRef, text('hello'))).toEqual({ kind: 'refused', code: 'unavailable' });

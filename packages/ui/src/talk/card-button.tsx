@@ -34,6 +34,8 @@ export interface CardButtonProps {
   /** It stands in a message, which is held for its menu: letting go of that hold is not a press of this. */
   readonly inMessage?: boolean;
   readonly icon?: IconName | undefined;
+  /** Only its icon, in a circle: the words are its name. For a row of buttons that has no room for them all. */
+  readonly round?: boolean;
   /** As wide as the card, and a little higher. */
   readonly wide?: boolean;
   readonly busy?: boolean;
@@ -54,6 +56,7 @@ export function CardButton({
   small = false,
   inMessage = false,
   icon,
+  round = false,
   wide = false,
   busy = false,
   busyLabel,
@@ -81,6 +84,7 @@ export function CardButton({
         styles.button,
         wide ? styles.wide : null,
         small ? styles.small : null,
+        round ? styles.round : null,
         { backgroundColor: look.fill, borderColor: look.line },
         kind === 'main' ? styles.main : null,
         busy || disabled ? styles.busy : null,
@@ -92,11 +96,13 @@ export function CardButton({
       ) : icon === undefined ? null : (
         <Icon name={icon} size={18} color={look.ink} />
       )}
-      <View style={styles.words}>
-        <Text variant={small ? 'uiS' : 'ui'} color={look.ink} align="center">
-          {words}
-        </Text>
-      </View>
+      {round ? null : (
+        <View style={styles.words}>
+          <Text variant={small ? 'uiS' : 'ui'} color={look.ink} align="center">
+            {words}
+          </Text>
+        </View>
+      )}
     </PressScale>
   );
 }
@@ -115,6 +121,7 @@ const styles = StyleSheet.create({
   main: { boxShadow: '0px 4px 0px 0px #1B2FB8' },
   wide: { alignSelf: 'stretch', minHeight: 48 },
   small: { paddingHorizontal: spacing['3.5'] },
+  round: { width: 44, paddingHorizontal: 0 },
   busy: { opacity: opacity.disabled },
   words: { flexShrink: 1 },
 });

@@ -6,6 +6,7 @@ import type {
   PublicPersonRef,
   SendThreadBody,
   ThreadEpisode,
+  ThreadInvite,
   ThreadMessage,
   ThreadParticipant,
 } from '@knowscroll/contracts';
@@ -39,6 +40,8 @@ export interface ContentThreadState {
   readonly name: string | undefined;
   readonly root: ConversationContentProjection | undefined;
   readonly participants: readonly ThreadParticipant[];
+  /** Friends who were invited after the thread began, for the lines that say so among the messages (D-510). */
+  readonly invites: readonly ThreadInvite[];
   readonly sequence: 'single' | 'series';
   readonly episodes: readonly ThreadEpisode[];
   readonly invitedBy: PublicPersonRef | undefined;
@@ -63,6 +66,12 @@ export interface ContentThreadState {
   /** Answering an invitation is in flight. */
   readonly responding: boolean;
 }
+
+/**
+ * What became of an invitation. `refused`: this friend can't be in the thread, and nothing says why. `unconfirmed`: no
+ * answer came; trying again is the same invitation.
+ */
+export type InviteOutcome = 'invited' | 'refused' | 'unconfirmed' | 'failed';
 
 export interface ContentThreadController {
   readonly getState: () => ContentThreadState;
@@ -93,6 +102,8 @@ export interface ContentThreadController {
   readonly setActive: (active: boolean) => void;
   /** Accepts or declines an invitation; joining reads the thread. Returns whether the server accepted. */
   readonly respond: (response: 'join' | 'decline') => Promise<boolean>;
+  /** Invites one friend of this person into the thread, who can read everything already said once they join (D-510). */
+  readonly invite: (personId: string) => Promise<InviteOutcome>;
   /** Mutes or unmutes the thread for this person only. Returns whether the server accepted. */
   readonly mute: (muted: boolean) => Promise<boolean>;
   readonly leave: () => Promise<boolean>;
@@ -109,6 +120,7 @@ const emptyState: ContentThreadState = {
   name: undefined,
   root: undefined,
   participants: [],
+  invites: [],
   sequence: 'single',
   episodes: [],
   invitedBy: undefined,
@@ -149,6 +161,7 @@ export function createContentThread(options: ContentThreadOptions): ContentThrea
     sendWithoutQuote: (commandId) => session.sendWithoutQuote(commandId),
     setActive: (active) => session.setActive(active),
     respond: (response) => session.respond(response),
+    invite: (personId) => session.invite(personId),
     mute: (muted) => session.mute(muted),
     leave: () => session.leave(),
   };
@@ -175,6 +188,15 @@ class ContentThreadSession {
   private syncing: Promise<void> | undefined;
   private syncAgain = false;
   private marking = false;
+  /** Counts the mutes chosen here: an answer that was asked for before one of them says nothing about it. */
+  private mutes = 0;
+  /** Counts the fresh reads: a page of changes that was asked for before one of them knows less. */
+  private snapshots = 0;
+  /**
+   * The command of an invitation whose outcome is unknown, by friend: trying again is the same one. Once the thread was read
+   * again they are let go, since that says who was invited, and the friend may have said no by then.
+   */
+  private readonly inviteCommands = new Map<string, string>();
   private respondIntent: { readonly response: 'join' | 'decline'; readonly commandId: string } | undefined;
 
   constructor(options: ContentThreadOptions) {
@@ -280,6 +302,8 @@ class ContentThreadSession {
   }
 
   private applySnapshot(view: ReadyThreadView): void {
+    this.snapshots++;
+    this.inviteCommands.clear();
     this.catchUpCursor = view.catchUpCursor;
     this.olderCursor = view.history.kind === 'more' ? view.history.cursor : undefined;
     this.readThrough = view.own.readThroughSequence;
@@ -291,6 +315,7 @@ class ContentThreadSession {
       name: view.name,
       root: view.root,
       participants: view.participants,
+      invites: view.invites,
       sequence: view.sequence.kind,
       episodes: view.episodes,
       muted: view.own.muted,
@@ -316,6 +341,7 @@ class ContentThreadSession {
   private async catchUpOnce(): Promise<void> {
     try {
       while (this.catchUpCursor !== undefined) {
+        const { mutes, snapshots } = this;
         const page = await this.api.changes({
           version: VERSION,
           readId: this.newId(),
@@ -331,6 +357,8 @@ class ContentThreadSession {
           await this.load();
           return;
         }
+        if (snapshots !== this.snapshots) continue;
+        this.inviteCommands.clear();
         const messages = mergeMessages(
           this.state.messages,
           page.changes.map((change) => change.message),
@@ -338,6 +366,9 @@ class ContentThreadSession {
         this.catchUpCursor = page.continuation.cursor;
         this.publish({
           messages,
+          participants: page.participants,
+          invites: page.invites,
+          ...(mutes === this.mutes ? { muted: page.own.muted } : {}),
           outgoing: this.outgoing.settle(messages),
           offline: false,
           ...this.returned(messages),
@@ -486,9 +517,37 @@ class ContentThreadSession {
     }
   }
 
+  async invite(personId: string): Promise<InviteOutcome> {
+    const commandId = this.inviteCommands.get(personId) ?? this.newId();
+    try {
+      await this.api.invite({ version: VERSION, commandId, thread: this.thread, personId });
+      this.inviteCommands.delete(personId);
+      await this.catchUp();
+      return 'invited';
+    } catch (error) {
+      const kind = talkFailure(error);
+      if (kind === 'offline') {
+        this.inviteCommands.set(personId, commandId);
+        return 'unconfirmed';
+      }
+      this.inviteCommands.delete(personId);
+      if (kind !== 'unavailable') return 'failed';
+      // They may be in it by now, the thread may be full, or this person may be out of it: reading says what is so.
+      await this.load();
+      return this.invitedByMe(personId) ? 'invited' : 'refused';
+    }
+  }
+
+  /** An earlier try of this person did arrive, though its answer never came. */
+  private invitedByMe(personId: string): boolean {
+    const own = this.state.participants.find(({ you }) => you)?.person.personId;
+    return this.state.invites.some(({ person, by }) => person.personId === personId && by?.personId === own);
+  }
+
   async mute(muted: boolean): Promise<boolean> {
     try {
       await this.api.mute({ version: VERSION, commandId: this.newId(), thread: this.thread, muted });
+      this.mutes++;
       this.publish({ muted });
       return true;
     } catch (error) {

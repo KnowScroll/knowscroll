@@ -275,6 +275,7 @@ async function conversationWithCreate(page: Page, viewport: { width: number; hei
           },
           { person: ravi, role: 'member', joined: false, you: false },
         ],
+        invites: [],
         sequence: { kind: 'single' },
         episodes: [
           {

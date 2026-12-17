@@ -88,6 +88,9 @@ export function InvitationView({
             )}
           </>
         )}
+        <Text variant="meta" color={content.ink}>
+          Once you join, you can read everything already said in this thread.
+        </Text>
         <Text variant="meta" color={content.ink2}>
           Watch or read it in any order, at your own pace. Joining does not tell anyone what you have seen.
         </Text>

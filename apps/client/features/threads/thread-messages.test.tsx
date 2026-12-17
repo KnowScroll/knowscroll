@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ScenarioCard, ThreadMessage } from '@knowscroll/contracts';
 import type { ContentThreadController, ContentThreadState } from '@knowscroll/client-core';
 import { personColourOf, talkThemes } from '@knowscroll/design-tokens';
@@ -60,6 +60,7 @@ const branch: ScenarioCard = {
 
 const state = {
   messages: [text, moment],
+  invites: [],
   outgoing: [],
   episodes: [],
   sequence: 'single',
@@ -146,5 +147,49 @@ describe('a thread in Daylight', () => {
     const older = screen.getByRole('button', { name: 'Earlier messages' });
     await fireEvent(older, 'focus');
     expect(older).toHaveStyle({ outlineColor: talkThemes.daylight.focus });
+  });
+});
+
+describe('a friend who was invited later (D-510)', () => {
+  const kenji = { kind: 'person' as const, personId: id(92), handle: 'ci.kenji', displayName: 'Kenji' };
+  const invite = { person: kenji, by: ravi, afterSequence: 1, invitedAt: '2026-10-24T10:03:00.000Z' };
+  const order = () =>
+    screen.getAllByText(/Why does it cost so much\?|They can read everything|Serving costs/).map((found) => {
+      const words = within(found).queryByText(/They can read everything/) ?? found;
+      return /They can read/.test(String(words.props['children'])) ? 'the line' : 'a message';
+    });
+
+  it('is said in a line under the message that was the newest then', async () => {
+    await show('off', 'sky', { invites: [invite] });
+    const line = screen.getByTestId('invite-line');
+    expect(line).toHaveTextContent('Ravi invited Kenji. They can read everything already said here.');
+    expect(order().length).toBeGreaterThan(1);
+    // It is no message: nothing to react to, to answer or to copy.
+    expect(within(line).queryByRole('button')).toBeNull();
+    expect(screen.getAllByTestId(/^bubble-/)).toHaveLength(1);
+  });
+
+  it('breaks a run of messages, so each side of it has the name and the time again', async () => {
+    const again = { ...text, messageId: id(3), sequence: 2, recordedAt: '2026-10-24T10:01:00.000Z' };
+    await show('off', 'sky', { messages: [text, again], invites: [] });
+    expect(screen.getAllByText('Ravi')).toHaveLength(1);
+    await screen.unmount();
+    await show('off', 'sky', { messages: [text, again], invites: [invite] });
+    expect(screen.getAllByText('Ravi', { exact: true })).not.toHaveLength(1);
+  });
+
+  it('waits for the earlier messages it belongs among', async () => {
+    const late = { ...text, sequence: 40 };
+    await show('off', 'sky', { messages: [late], hasOlder: true, invites: [{ ...invite, afterSequence: 12 }] });
+    expect(screen.queryByTestId('invite-line')).toBeNull();
+  });
+
+  it('has the day it was sent, also when nothing was said that day', async () => {
+    await show('off', 'sky', { messages: [text], invites: [{ ...invite, invitedAt: '2026-10-27T12:00:00.000Z' }] });
+    expect(screen.getAllByRole('header').map((day) => day.props['children'] as unknown)).toEqual([
+      // A day of another year has its year too.
+      expect.stringMatching(/^Sat 24 Oct( 2026)?$/u),
+      expect.stringMatching(/^Tue 27 Oct( 2026)?$/u),
+    ]);
   });
 });

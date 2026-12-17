@@ -38,20 +38,20 @@ const trxOf = (reader: ThreadLock | PersonalScopeTx): Transaction<Database> =>
   'shared' in reader ? sharedTransactionOf(reader.shared) : transactionOf(reader);
 
 /**
- * Whether a member's place still stands: the account and its universe are active and, when a friend's
- * invitation carried the member in, the friendship between the two still has the lineage recorded
- * then (Remove, Block and a new friendship all change it). Written against alias `member`.
+ * Whether the ground of a member's place holds: nobody's invitation carried them in, or the friendship with the person who
+ * invited them still has the lineage recorded then (Remove, Block and a new friendship all change it). Written against alias
+ * `member`.
  */
-const memberStands = sql<boolean>`(
-  account.status = 'active' and universe.status = 'active' and (
-    member.invited_by_account_id is null or exists (
-      select 1 from social.pairs pair
-      where pair.low_account_id = least(member.account_id, member.invited_by_account_id)
-        and pair.high_account_id = greatest(member.account_id, member.invited_by_account_id)
-        and pair.accepted_lineage = member.invited_lineage
-    )
+const groundHolds = sql<boolean>`(
+  member.invited_by_account_id is null or exists (
+    select 1 from social.pairs pair
+    where pair.low_account_id = least(member.account_id, member.invited_by_account_id)
+      and pair.high_account_id = greatest(member.account_id, member.invited_by_account_id)
+      and pair.accepted_lineage = member.invited_lineage
   )
 )`;
+/** Whether a member's place still stands: the account and its universe are active, and its ground holds. */
+const memberStands = sql<boolean>`(account.status = 'active' and universe.status = 'active' and ${groundHolds})`;
 
 export interface MemberColumns {
   account_id: string;
@@ -61,10 +61,13 @@ export interface MemberColumns {
   pending: boolean;
   left_at: Date | null;
   stands: boolean;
+  seated: boolean;
   read_through_sequence: string;
   muted: boolean;
   place_hidden: boolean;
   invited_by_account_id: string | null;
+  invited_at: Date | null;
+  invited_after_sequence: string | null;
   person_id: string;
   handle: string;
   display_name: string;
@@ -87,10 +90,13 @@ export const memberOf = (row: MemberColumns): ThreadMember => ({
   pending: row.pending,
   left: row.left_at !== null,
   stands: row.stands,
+  seated: row.seated,
   readThroughSequence: Number(row.read_through_sequence),
   muted: row.muted,
   placeHidden: row.place_hidden,
   inviterAccountId: row.invited_by_account_id,
+  invitedLater:
+    row.invited_at === null ? null : { at: row.invited_at, afterSequence: Number(row.invited_after_sequence) },
 });
 
 /** The member rows of the given threads with profile, universe and standing; every column is read, none decides access. */
@@ -98,7 +104,9 @@ export function selectMembers(trx: Kysely<Database>, threadIds: readonly string[
   return sql<MemberColumns & { conversation_id: string }>`
     select member.conversation_id, member.account_id, universe.id as universe_id, member.membership_id,
       member.membership_revision, member.pending, member.left_at, ${memberStands} as stands,
+      (member.left_at is null and ${groundHolds}) as seated,
       member.read_through_sequence, member.muted, member.place_hidden, member.invited_by_account_id,
+      member.invited_at, member.invited_after_sequence,
       profile.person_id, profile.handle, profile.display_name
     from social.conversation_members member
     join social.profiles profile on profile.account_id = member.account_id
@@ -299,6 +307,43 @@ export const threadStore: ThreadStore = {
       .execute();
   },
 
+  async authors(lock) {
+    const rows = await sharedTransactionOf(lock.shared)
+      .selectFrom('social.messages')
+      .select('author_account_id')
+      .distinct()
+      .where('conversation_id', '=', lock.threadId)
+      .where('author_account_id', 'is not', null)
+      .execute();
+    return rows.map((row) => row.author_account_id!);
+  },
+
+  async invite(lock, invited) {
+    const place = {
+      pending: true,
+      invited_by_account_id: invited.inviterAccountId,
+      invited_lineage: invited.lineage,
+      invited_at: invited.now,
+      invited_after_sequence: invited.afterSequence,
+    };
+    await sharedTransactionOf(lock.shared)
+      .insertInto('social.conversation_members')
+      .values({
+        conversation_id: lock.threadId,
+        account_id: invited.accountId,
+        membership_id: invited.membershipId,
+        ...place,
+      })
+      .onConflict((conflict) =>
+        conflict.columns(['conversation_id', 'account_id']).doUpdateSet({
+          ...place,
+          left_at: null,
+          membership_revision: sql`social.conversation_members.membership_revision + 1`,
+        }),
+      )
+      .execute();
+  },
+
   async respond(lock, accountId, response, now) {
     await sharedTransactionOf(lock.shared)
       .updateTable('social.conversation_members')
@@ -387,8 +432,9 @@ export const threadStore: ThreadStore = {
       join identity.universes universe on universe.account_id = member.account_id
       where member.account_id = ${accountId}::uuid and member.left_at is null
         and conversation.kind = 'thread' and ${memberStands}
-      -- An invitation is ordered by when the thread began: when the others last talked is not theirs to see yet.
-      order by case when member.pending then thread.created_at else conversation.last_activity_at end desc,
+      -- An invitation is ordered by when it was sent: when the others last talked is not theirs to see yet.
+      order by case when member.pending then coalesce(member.invited_at, thread.created_at)
+        else conversation.last_activity_at end desc,
         conversation.conversation_id asc
       limit ${limit}`.execute(trx);
     const threadIds = listed.rows.map((row) => row.conversation_id);

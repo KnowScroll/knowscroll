@@ -1,6 +1,8 @@
 import {
+  MAX_THREAD_FRIENDS,
   ContentThreadCreationSchema,
   CreateContentThreadSchema,
+  InviteToThreadSchema,
   LeaveThreadSchema,
   MarkThreadReadSchema,
   MuteThreadSchema,
@@ -8,6 +10,7 @@ import {
   RespondToThreadInvitationSchema,
   SendThreadMessageSchema,
   ThreadInvitationResponseAcceptanceSchema,
+  ThreadInviteAcceptanceSchema,
   ThreadLeaveAcceptanceSchema,
   ThreadMuteAcceptanceSchema,
   ThreadMessageAcceptanceSchema,
@@ -20,7 +23,7 @@ import type { z } from 'zod';
 import type { SnippetAnchorInput, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { acceptedReadThrough } from '../domain/conversations.js';
-import { canTakePart, invitable } from '../domain/threads.js';
+import { canTakePart, hasSeatFor, invitable } from '../domain/threads.js';
 import { refuse, type Result } from './ports.js';
 import { planReaction, resolveReplyTarget } from './reactions.js';
 import { inboxOf, makeThreadCommandFrame, ok, participants, takingPart } from './thread-command-frame.js';
@@ -259,6 +262,64 @@ export function makeThreadCommands(p: ThreadPorts) {
               });
             },
             announce: plan.value.changed ? takingPart(entered) : [],
+          });
+        },
+      });
+    },
+
+    /**
+     * Invites one current friend into a thread that has started (D-510). Everybody who takes part sees the line and the name
+     * at once; the friend gets the invitation. Each thing that stands in the way gets the same refusal: not a friend, in the
+     * thread already, no room left, or a block between the friend and somebody who has a place or whose words are
+     * still there. The last one is looked at here and not when a thread starts (D-046), because a friend who comes later can
+     * read what that person already wrote.
+     */
+    invite(
+      authority: PersonalAuthority,
+      input: unknown,
+    ): Promise<Result<z.infer<typeof ThreadInviteAcceptanceSchema>>> {
+      const parsed = InviteToThreadSchema.safeParse(input);
+      if (!parsed.success) return Promise.resolve(refuse('invalid_input'));
+      const command = parsed.data;
+      return inThread(authority, {
+        operation: 'social.thread-invite',
+        command,
+        request: command,
+        acceptance: ThreadInviteAcceptanceSchema,
+        async decide(context) {
+          const { scope, entered, now } = context;
+          const [friend] = await p.threads.friends(scope, entered.owner.accountId, [command.personId]);
+          if (
+            friend === undefined ||
+            !invitable(friend) ||
+            !hasSeatFor(entered.members, friend.accountId, MAX_THREAD_FRIENDS + 1)
+          )
+            return refuse('unavailable');
+          const seated = entered.members.filter((member) => member.seated).map((member) => member.accountId);
+          const others = new Set([...seated, ...(await p.threads.authors(entered.lock))]);
+          const blocked = await p.places.blockedWith(entered.lock, friend.accountId, [...others]);
+          if (blocked.size > 0) return refuse('unavailable');
+          return ok({
+            write: async () => {
+              // Whoever lost a place without leaving may still have these from then.
+              await p.places.remove(entered.lock, friend.accountId);
+              await p.calls.removeOf(entered.lock, friend.accountId);
+              await p.threads.invite(entered.lock, {
+                accountId: friend.accountId,
+                membershipId: p.newId(),
+                inviterAccountId: entered.owner.accountId,
+                lineage: friend.lineage!,
+                afterSequence: entered.thread.lastSequence,
+                now,
+              });
+              return ThreadInviteAcceptanceSchema.parse({
+                ...receiptBase(scope, now, command.commandId),
+                operation: 'thread.invite',
+                thread: threadRefOf(entered),
+                personId: command.personId,
+              });
+            },
+            announce: [...takingPart(entered), { accountId: friend.accountId, universeId: friend.universeId }],
           });
         },
       });

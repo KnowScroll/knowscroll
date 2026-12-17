@@ -29,4 +29,18 @@ describe('CardRow', () => {
     await fireEvent.press(meera);
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  it('is one of a few when only one can be picked', async () => {
+    await renderOn(<CardRow one label="Kenji Mori" checked onPress={jest.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Kenji Mori' })).toBeChecked();
+  });
+
+  it('is no button when it has a note that says why it can’t be picked', async () => {
+    await renderOn(
+      <CardRow label="Meera Iyer" detail="@meera" note="In the thread" leading={<View testID="face" />} />,
+    );
+    expect(screen.getByLabelText('Meera Iyer, @meera. In the thread')).toBeOnTheScreen();
+    expect(screen.getByText('In the thread')).toBeOnTheScreen();
+    for (const role of ['button', 'checkbox', 'radio'] as const) expect(screen.queryByRole(role)).toBeNull();
+  });
 });

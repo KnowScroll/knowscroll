@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ContentThreadViewSchema,
   CreateContentThreadSchema,
+  InviteToThreadSchema,
   LockThreadCallSchema,
   MAX_THREAD_FRIENDS,
   ReactToThreadMessageSchema,
@@ -13,6 +14,8 @@ import {
   ThreadCallLockAcceptanceSchema,
   ThreadCallSchema,
   ThreadCallsSchema,
+  ThreadChangesPageSchema,
+  ThreadInviteSchema,
   ThreadMessageSchema,
   ThreadPlaceAcceptanceSchema,
   ThreadPlaceHiddenAcceptanceSchema,
@@ -116,6 +119,7 @@ describe('what a thread answer can carry', () => {
       thread: ref,
       root: available,
       participants: [{ person, role: 'starter', joined: true, you: true }],
+      invites: [],
       sequence: { kind: 'single' },
       episodes: [{ ...target, kind: 'reel', title: 'The edge', state: 'ready', visited: false }],
       own: { readThroughSequence: 0, muted: false },
@@ -141,6 +145,36 @@ describe('what a thread answer can carry', () => {
         }).success,
       ).toBe(false);
     }
+  });
+  it('has room for a line about each of the nine people, since everybody in it may have been invited later', () => {
+    const invite = (n: number) => ({
+      person: { ...person, personId: id(200 + n) },
+      afterSequence: 0,
+      invitedAt: '2026-10-24T08:00:00.000Z',
+    });
+    const page = (lines: number) => ({
+      version: 'content-thread.v1',
+      readId: id(7),
+      scope,
+      status: 'ready',
+      thread: ref,
+      limit: 50,
+      requestCursor: `kcc1_${'A'.repeat(30)}`,
+      fromChangeSequence: 0,
+      throughChangeSequence: 0,
+      changes: [],
+      participants: Array.from({ length: 9 }, (_, n) => ({
+        person: invite(n).person,
+        role: 'member',
+        joined: true,
+        you: n === 0,
+      })),
+      invites: Array.from({ length: lines }, (_, n) => invite(n)),
+      own: { readThroughSequence: 0, muted: false },
+      continuation: { kind: 'caught_up', cursor: `kcc1_${'A'.repeat(30)}` },
+    });
+    expect(ThreadChangesPageSchema.safeParse(page(9)).success).toBe(true);
+    expect(ThreadChangesPageSchema.safeParse(page(10)).success).toBe(false);
   });
   it('keeps the order and uniqueness of messages, and shows a removed message with nothing in it', () => {
     const text = (sequence: number) => ({
@@ -170,6 +204,63 @@ describe('what a thread answer can carry', () => {
     };
     expect(ThreadSummarySchema.safeParse(summary).success).toBe(true);
     expect(ThreadSummarySchema.safeParse({ ...summary, people: [] }).success).toBe(false);
+  });
+});
+
+describe('inviting a friend later (D-510)', () => {
+  const version = 'content-thread.v1';
+  const invite = { version, commandId: id(90), thread: ref, personId: id(91) };
+  const invitedAt = '2026-10-24T08:00:00.000Z';
+  const line = { person, by: { ...person, personId: id(92) }, afterSequence: 4, invitedAt };
+
+  it('names one person and nothing else', () => {
+    expect(InviteToThreadSchema.safeParse(invite).success).toBe(true);
+    expect(InviteToThreadSchema.safeParse({ ...invite, personId: 'x' }).success).toBe(false);
+    expect(InviteToThreadSchema.safeParse({ ...invite, message: 'come' }).success).toBe(false);
+  });
+
+  it('says whom, by whom, after which message and when, and nothing about the answer', () => {
+    expect(ThreadInviteSchema.safeParse(line).success).toBe(true);
+    // The person who invited them may have left.
+    expect(ThreadInviteSchema.safeParse({ person, afterSequence: 0, invitedAt }).success).toBe(true);
+    for (const extra of [{ accepted: true }, { answeredAt: invitedAt }, { afterSequence: -1 }])
+      expect(ThreadInviteSchema.safeParse({ ...line, ...extra }).success).toBe(false);
+  });
+
+  it('tells an open thread who is in it now, also when no message came', () => {
+    const page = {
+      version,
+      readId: id(93),
+      scope,
+      status: 'ready',
+      thread: ref,
+      limit: 50,
+      requestCursor: `kcc1_${'A'.repeat(30)}`,
+      fromChangeSequence: 0,
+      throughChangeSequence: 0,
+      changes: [],
+      participants: [{ person, role: 'starter', joined: true, you: true }],
+      invites: [line],
+      own: { readThroughSequence: 0, muted: false },
+      continuation: { kind: 'caught_up', cursor: `kcc1_${'A'.repeat(30)}` },
+    };
+    expect(ThreadChangesPageSchema.safeParse(page).success).toBe(true);
+    for (const missing of ['participants', 'invites', 'own'] as const)
+      expect(ThreadChangesPageSchema.safeParse({ ...page, [missing]: undefined }).success).toBe(false);
+  });
+
+  it('shows somebody who was invited no count of the others', () => {
+    const invitation = {
+      version,
+      readId: id(94),
+      scope,
+      status: 'invitation',
+      thread: ref,
+      root: available,
+      invitedBy: person,
+    };
+    expect(ContentThreadViewSchema.safeParse(invitation).success).toBe(true);
+    expect(ContentThreadViewSchema.safeParse({ ...invitation, participantCount: 3 }).success).toBe(false);
   });
 });
 

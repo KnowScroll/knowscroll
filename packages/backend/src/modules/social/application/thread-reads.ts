@@ -16,14 +16,13 @@ import type { z } from 'zod';
 import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
-import { isParticipant } from '../domain/threads.js';
 import type { ContentRef, MessageRow } from './conversation-ports.js';
 import { DELETED_PERSON } from './deleted-person.js';
 import { refuse, threadEnvelope, type Result } from './ports.js';
 import { enterThread, threadRefOf, type EnteredThread } from './thread-gate.js';
 import type { ExtrasContext } from './message-extras.js';
 import type { ThreadLock, ThreadMember, ThreadPorts } from './thread-ports.js';
-import { participantsOf, seriesOfRoots, threadEpisodes, viewThreadMessages } from './thread-view.js';
+import { invitesOf, participantsOf, seriesOfRoots, threadEpisodes, viewThreadMessages } from './thread-view.js';
 
 const ok = <T>(value: T): Result<T> => ({ kind: 'ok', value });
 
@@ -122,7 +121,6 @@ export function makeThreadReads(p: ThreadPorts) {
               ...name,
               root,
               invitedBy: inviterOf(entered.members, entered.own, thread.starterAccountId),
-              participantCount: entered.members.filter(isParticipant).length,
             }),
           );
         const sequence = await threadEpisodes(p, entered.lock, thread.root);
@@ -138,6 +136,7 @@ export function makeThreadReads(p: ThreadPorts) {
             ...name,
             root,
             participants: participantsOf(entered),
+            invites: invitesOf(entered),
             sequence: sequence.sequence,
             episodes: sequence.episodes,
             own: own(entered.own),
@@ -195,7 +194,7 @@ export function makeThreadReads(p: ThreadPorts) {
 
     /**
      * Changes after the caller's last confirmed change: new messages and tombstones in change order, up
-     * to the number the thread had when this read took its lock. A position from the future or from
+     * to the number the thread had when this read took its lock, with who is in the thread now. A position from the future or from
      * another thread is stale.
      */
     async changes(
@@ -235,6 +234,9 @@ export function makeThreadReads(p: ThreadPorts) {
             fromChangeSequence: position.afterChangeSequence,
             throughChangeSequence: through,
             changes,
+            participants: participantsOf(entered),
+            invites: invitesOf(entered),
+            own: own(entered.own),
             continuation:
               rows.length === query.limit && last < through
                 ? { kind: 'more', cursor: cursorAt(last) }
@@ -294,8 +296,11 @@ export function makeThreadReads(p: ThreadPorts) {
             people: pending ? [row.inviter ?? DELETED_PERSON] : row.people,
             latestMessageSequence: pending ? 0 : row.thread.lastSequence,
             own: pending ? { readThroughSequence: 0, muted: row.own.muted } : own(row.own),
-            // Until the person joins, when the others last talked is not theirs to see.
-            lastActivityAt: (pending ? row.thread.createdAt : row.thread.lastActivityAt).toISOString(),
+            // Until the person joins, when the others last talked is not theirs to see: an invitation has its own day.
+            lastActivityAt: (pending
+              ? (row.own.invitedLater?.at ?? row.thread.createdAt)
+              : row.thread.lastActivityAt
+            ).toISOString(),
             ...(last ? { lastMessage: last } : {}),
           };
         });

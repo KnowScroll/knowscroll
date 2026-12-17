@@ -27,7 +27,13 @@ const card = (n: number, createdAt: string, patch: Partial<ScenarioCard> = {}): 
   ...patch,
 });
 const names = (entries: ReturnType<typeof timeline>) =>
-  entries.map((entry) => (entry.kind === 'branch' ? entry.card.title : `message ${String(entry.message.sequence)}`));
+  entries.map((entry) =>
+    entry.kind === 'branch'
+      ? entry.card.title
+      : entry.kind === 'invite'
+        ? `${entry.invite.person.displayName} invited`
+        : `message ${String(entry.message.sequence)}`,
+  );
 
 describe('the thread timeline', () => {
   it('places a branch card where its time falls among the messages', () => {
@@ -62,5 +68,13 @@ describe('the thread timeline', () => {
     );
     expect(names(first)).toEqual(['message 1', 'branch 1']);
     expect(names(later)).toEqual(['message 1', 'branch 1', 'message 2']);
+  });
+
+  it('puts the line about a friend who was invited under the message that was the newest then', () => {
+    const invite = { person, afterSequence: 1, invitedAt: '2026-10-24T10:05:00.000Z' };
+    const messages = [message(1, '2026-10-24T10:00:00.000Z'), message(2, '2026-10-24T10:10:00.000Z')];
+    expect(names(timeline(messages, [], [invite]))).toEqual(['message 1', 'Asha invited', 'message 2']);
+    expect(names(timeline(messages, [], [{ ...invite, afterSequence: 0 }]))[0]).toBe('Asha invited');
+    expect(names(timeline([], [], [invite]))).toEqual(['Asha invited']);
   });
 });

@@ -2478,6 +2478,8 @@ export interface SocialContentThreads {
 export interface SocialConversationMembers {
   account_id: string;
   conversation_id: string;
+  invited_after_sequence: Int8 | null;
+  invited_at: Timestamp | null;
   invited_by_account_id: string | null;
   invited_lineage: string | null;
   left_at: Timestamp | null;

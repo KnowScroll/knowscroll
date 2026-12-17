@@ -51,6 +51,26 @@ describe('the list of friends', () => {
     expect(onPick).toHaveBeenCalledWith(ravi);
   });
 
+  it('gives one of them where only one can be picked', async () => {
+    const { onPick } = await draw({ picked: [ravi.person.personId], one: true });
+    expect(screen.getByLabelText('Your friends')).toHaveProp('role', 'radiogroup');
+    expect(screen.getByRole('radio', { name: 'Ravi Menon, @ravi' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Asha Rao, @asha' })).not.toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Asha Rao, @asha' }));
+    expect(onPick).toHaveBeenCalledWith(asha);
+  });
+
+  it('has those who can’t be picked last, with the reason, and nothing to press', async () => {
+    const noteOf = (personId: string) => (personId === ravi.person.personId ? 'In the thread' : undefined);
+    const { onPick } = await draw({ picked: [], one: true, noteOf });
+    const names = screen.getAllByText(/^(Ravi Menon|Asha Rao)$/).map((name) => name.props['children'] as unknown);
+    expect(names).toEqual(['Asha Rao', 'Ravi Menon']);
+    expect(screen.getByText('In the thread')).toBeOnTheScreen();
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Ravi Menon'));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('leads to inviting a friend when there is none yet', async () => {
     const { onInvite } = await draw({ friends: { status: 'ready', items: [], again: jest.fn() } });
     expect(screen.getByText('You don’t have any friends here yet.')).toBeOnTheScreen();

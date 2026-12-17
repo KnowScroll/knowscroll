@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAnswerInvitation, canTakePart, invitable, isParticipant } from './threads.js';
+import { canAnswerInvitation, canTakePart, hasSeatFor, invitable, isParticipant } from './threads.js';
 
 const joined = { pending: false, left: false, stands: true };
 
@@ -37,5 +37,23 @@ describe('inviting a friend', () => {
     expect(invitable({ lineage: 'a', accountActive: true })).toBe(true);
     expect(invitable({ lineage: null, accountActive: true })).toBe(false);
     expect(invitable({ lineage: 'a', accountActive: false })).toBe(false);
+  });
+});
+
+describe('a seat for one friend more (D-510)', () => {
+  const people = (count: number, seated = true) =>
+    Array.from({ length: count }, (_, index) => ({ accountId: `${String(seated)}-${String(index)}`, seated }));
+
+  it('is there until the thread is full: the person who started it and eight more', () => {
+    expect(hasSeatFor(people(1), 'kenji', 9)).toBe(true);
+    expect(hasSeatFor(people(8), 'kenji', 9)).toBe(true);
+    expect(hasSeatFor(people(9), 'kenji', 9)).toBe(false);
+  });
+  it('is not taken by somebody who left', () => {
+    expect(hasSeatFor([...people(8), ...people(5, false)], 'kenji', 9)).toBe(true);
+  });
+  it('is not given twice to the same person, but again to somebody who left', () => {
+    expect(hasSeatFor([...people(2), { accountId: 'kenji', seated: true }], 'kenji', 9)).toBe(false);
+    expect(hasSeatFor([...people(2), { accountId: 'kenji', seated: false }], 'kenji', 9)).toBe(true);
   });
 });

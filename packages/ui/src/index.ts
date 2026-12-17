@@ -6,6 +6,7 @@ export { useFocusOnMount } from './scroll/reader/focus-on-mount';
 export { keyboardFocus } from './display/keyboard-focus';
 export { linkPress } from './display/link';
 export { printedSurface } from './display/printed';
+export { ScreenReaderOnly } from './display/screen-reader-only';
 export { scrollPageSurface } from './display/scroll-page-surface';
 export {
   dialogHostSemantics,

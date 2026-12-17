@@ -41,12 +41,16 @@ export interface ThreadMember {
   readonly left: boolean;
   /** Account active and, for an invited member, the inviting friendship still stands. */
   readonly stands: boolean;
+  /** Has not left, and the ground of the place still holds even if the account is suspended: it counts for how many fit. */
+  readonly seated: boolean;
   readonly readThroughSequence: number;
   readonly muted: boolean;
   /** The member's own "hide where I am" for this thread (D-065): while true they have no place. */
   readonly placeHidden: boolean;
   /** The friend whose invitation carried this member in; null for the starter and once that friend left or was deleted. */
   readonly inviterAccountId: string | null;
+  /** For somebody invited after the thread began (D-510): when, and the thread's newest message then. Null for the others. */
+  readonly invitedLater: { readonly at: Date; readonly afterSequence: number } | null;
 }
 
 /** A thread with every member that has a row, read under the thread's lock. */
@@ -110,6 +114,23 @@ export interface ThreadStore {
   ): Promise<ThreadLock | undefined>;
   load(lock: ThreadLock, ownAccountId: string): Promise<LoadedThread | undefined>;
   create(lock: ThreadLock, thread: NewThread): Promise<void>;
+  /** Everybody whose words can still be read in the thread, also those who have left it. */
+  authors(lock: ThreadLock): Promise<readonly string[]>;
+  /**
+   * Invites a friend who has no seat in the thread. Somebody who was in it before gets their own row again, with a new
+   * membership revision, so nothing they or their device still hold opens it.
+   */
+  invite(
+    lock: ThreadLock,
+    invited: {
+      readonly accountId: string;
+      readonly membershipId: string;
+      readonly inviterAccountId: string;
+      readonly lineage: string;
+      readonly afterSequence: number;
+      readonly now: Date;
+    },
+  ): Promise<void>;
   /** Joins or declines. The membership reference stays valid either way. */
   respond(lock: ThreadLock, accountId: string, response: 'join' | 'decline', now: Date): Promise<void>;
   /** Ends the caller's place. Members the leaver invited then stand on their own membership. */

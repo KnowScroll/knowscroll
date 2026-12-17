@@ -103,6 +103,9 @@ export const iconShapes = {
   ],
   list: [path('M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01')],
   person: [circle(12, 8, 3.5), path('M5 20c.9-3.5 3.6-5.5 7-5.5s6.1 2 7 5.5')],
+  // Talk v-3: asking somebody else in, and who can read what.
+  personAdd: [circle(9.5, 8, 3.5), path('M2.5 20c.9-3.5 3.6-5.5 7-5.5s6.1 2 7 5.5'), path('M19 8.5v6M16 11.5h6')],
+  eye: [path('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'), circle(12, 12, 3)],
   // The play layer's spark (the V3 Scrolls dock and reveal); the v2.1 export has no star.
   star: [path('M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z', true)],
   // The V3 Ask pill's four-point sparkle (G1, P3): the dock's Ask about this.
