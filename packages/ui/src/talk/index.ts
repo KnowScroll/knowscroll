@@ -6,13 +6,13 @@ export {
   QuoteStrip,
   ReplyChip,
   ReplyGone,
+  CardLight,
   TalkBubble,
   type QuoteStripProps,
   type ReplyChipProps,
   type ReplyGoneProps,
   type TalkBubbleProps,
 } from './talk-bubble';
-export { ReactionBar, ReactionPill, type ReactionBarProps, type ReactionPillProps } from './reaction-pill';
 export { ReactionChips, type ChipReaction, type ReactionChipsProps } from './reaction-chips';
 export { ReactionPicker, type ReactionPickerProps } from './reaction-picker';
 export { HoldLayer, type HoldHandle, type HoldLayerProps } from './hold-layer';

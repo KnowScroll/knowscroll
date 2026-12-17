@@ -15,6 +15,10 @@ const FACES = 2;
 const FACE_OUT = { right: 5, bottom: 4 };
 const FACE_OVER = 5;
 const CHECK = 15;
+/** Where the round edge of a world is on the line to its corner, as a part of the world's size. */
+const EDGE = (1 - Math.SQRT1_2) / 2;
+/** The check stands on that edge, a little outside it. */
+const checkAt = (size: number): number => Math.max(-4, Math.round(size * EDGE) - 10);
 /** The ring around the part that is yours: how far out it stands, and how wide it is. */
 const RING = { out: 4, wide: 2.5 };
 /** Yellow alone does not show on paper or on a light sky. */
@@ -97,7 +101,11 @@ export function World({
         />
       ) : null}
       {done ? (
-        <PopIn arrives={!first.done} style={styles.done} testID="world-done">
+        <PopIn
+          arrives={!first.done}
+          style={[styles.done, { top: checkAt(size), left: checkAt(size) }]}
+          testID="world-done"
+        >
           <Icon name="check" size={10} strokeWidth={3.4} color={universe.ink} />
         </PopIn>
       ) : null}
@@ -147,8 +155,6 @@ const styles = StyleSheet.create({
   },
   done: {
     position: 'absolute',
-    top: -4,
-    left: -4,
     width: CHECK,
     height: CHECK,
     alignItems: 'center',

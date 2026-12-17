@@ -1,12 +1,14 @@
-import type * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { InhabitantStatus, RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
+import { setStringAsync } from 'expo-clipboard';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { InhabitantStatus } from '@knowscroll/client-core';
 import type { RoomMessage, RoomMention } from '@knowscroll/contracts';
-import { DisplayProvider } from '@knowscroll/ui';
+import { talkThemes } from '@knowscroll/design-tokens';
+import { finger, openMenu, placeViews } from '../conversations/talk-test-places';
 import { RoomGround } from './identity/room-ground';
-import { MessageOptionsSheet } from './message-options-sheet';
-import { RoomMessages } from './room-messages';
+import { showRoomMessages } from './room-messages-fixture';
 import { roomMentionOptions } from './room-mentions';
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 
 const id = (n: number) => `0199c000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number, name: string) => ({
@@ -28,9 +30,6 @@ const vega = {
   label: 'AI · Explainer',
 };
 const at = '2026-10-24T08:00:00.000Z';
-const wrap = (node: React.ReactNode, reducedMotion = true) =>
-  render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion }}>{node}</DisplayProvider>);
-
 type Available = Extract<RoomMessage, { status: 'available' }>;
 const say = (
   sequence: number,
@@ -46,49 +45,10 @@ const say = (
   body: { kind: 'text', text: value },
   ...patch,
 });
-const state = (messages: RoomMessage[]): RoomDiscussionState => ({
-  phase: 'ready',
-  view: undefined,
-  messages,
-  outgoing: [],
-  hasOlder: false,
-  loadingOlder: false,
-  offline: false,
-  asking: false,
-});
-const controller = {
-  loadOlder: jest.fn(),
-  retry: jest.fn(),
-  dismiss: jest.fn(),
-} as unknown as RoomDiscussionController;
+const show = (messages: RoomMessage[], more: Parameters<typeof showRoomMessages>[1] = {}) =>
+  showRoomMessages(messages, { ownPersonId: mira.personId, ...more });
 
-async function show(
-  messages: RoomMessage[],
-  props: Partial<React.ComponentProps<typeof RoomMessages>> = {},
-  reducedMotion = true,
-) {
-  const onReact = jest.fn();
-  const onReply = jest.fn();
-  await wrap(
-    <RoomMessages
-      state={state(messages)}
-      controller={controller}
-      ownPersonId={mira.personId}
-      episodes={[]}
-      series={false}
-      scrollRef={{ current: null }}
-      onScroll={() => undefined}
-      onOpenSnippet={() => undefined}
-      onStartThread={() => undefined}
-      onActions={() => undefined}
-      onReact={onReact}
-      onReply={onReply}
-      {...props}
-    />,
-    reducedMotion,
-  );
-  return { onReact, onReply };
-}
+beforeEach(placeViews);
 
 describe('mentions in a message', () => {
   const place = (text: string, token: string): { start: number; length: number } => ({
@@ -128,14 +88,19 @@ describe('mentions in a message', () => {
     expect(screen.queryByLabelText(/^mentions /u)).not.toBeOnTheScreen();
   });
 
-  it('tints a message that names the reader and tags it "Mentions you", with the reader’s own chip in yellow', async () => {
+  it('puts a message that names the reader on a yellow band, and says so to a screen reader once', async () => {
     const text = '@mira did Part 2 say how big the ring would look?';
     const mentions: RoomMention[] = [{ kind: 'person', person: mira, ...place(text, '@mira') }];
     await show([say(1, omar, text, { mentions, mentionsYou: true }), say(2, lena, 'a plain message')]);
-    expect(screen.getAllByLabelText('Mentions you')).toHaveLength(1);
+    expect(screen.getAllByText('Mentions you')).toHaveLength(1);
     expect(screen.getByLabelText('mentions Mira')).toBeOnTheScreen();
-    expect(screen.getByTestId('bubble-tome-1')).toBeOnTheScreen();
-    expect(screen.queryByTestId('bubble-tome-2')).not.toBeOnTheScreen();
+    expect(screen.getAllByTestId('mention-band')).toHaveLength(1);
+    expect(screen.getByTestId('mention-band')).toHaveStyle({
+      backgroundColor: talkThemes.sky.mentionBand,
+      // It reaches the edges of the window, and its message stands where the others do.
+      marginHorizontal: -20,
+      paddingHorizontal: 20,
+    });
   });
 });
 
@@ -176,31 +141,20 @@ describe('a reply in a room', () => {
     expect(screen.getByLabelText('Reply to a message that was removed')).toBeOnTheScreen();
   });
 
-  it('asks to reply when the bubble is dragged right past 56 px, and not on a short drag or a drag down', async () => {
-    const { onReply } = await show([say(1, lena, 'is it dark, then?')], {}, false);
-    const row = screen.getByTestId('swipe-1');
-    const touch = (x: number, y: number) => ({ nativeEvent: { touches: [{ pageX: x, pageY: y }] } });
-    await fireEvent(row, 'touchStart', touch(10, 10));
-    await fireEvent(row, 'touchMove', touch(40, 12));
-    await fireEvent(row, 'touchEnd', touch(40, 12));
-    expect(onReply).not.toHaveBeenCalled();
-    await fireEvent(row, 'touchStart', touch(10, 10));
-    await fireEvent(row, 'touchMove', touch(20, 60));
-    await fireEvent(row, 'touchEnd', touch(20, 60));
-    expect(onReply).not.toHaveBeenCalled();
-    await fireEvent(row, 'touchStart', touch(10, 10));
-    await fireEvent(row, 'touchMove', touch(90, 12));
-    await fireEvent(row, 'touchEnd', touch(90, 12));
-    expect(onReply).toHaveBeenCalledTimes(1);
+  it('asks to reply when the message is dragged right past 56 px, and not on a short drag', async () => {
+    const { onReply } = await show([say(1, lena, 'is it dark, then?')], { reducedMotion: false });
+    const row = screen.getByTestId('message-1');
+    for (const [to, times] of [
+      [40, 0],
+      [90, 1],
+    ] as const) {
+      await fireEvent(row, 'touchStart', finger(10, 10));
+      await fireEvent(row, 'touchMove', finger(20, 11));
+      await fireEvent(row, 'touchMove', finger(to, 12));
+      await fireEvent(row, 'touchEnd', finger(to, 12));
+      expect(onReply).toHaveBeenCalledTimes(times);
+    }
     expect(onReply).toHaveBeenCalledWith(expect.objectContaining({ messageId: id(101) }));
-  });
-
-  it('has no swipe when the room cannot be posted in', async () => {
-    await show([say(1, lena, 'is it dark, then?')], { onReply: undefined });
-    await fireEvent(screen.getByTestId('swipe-1'), 'touchStart', {
-      nativeEvent: { touches: [{ pageX: 0, pageY: 0 }] },
-    });
-    expect(screen.getByTestId('swipe-1')).toBeOnTheScreen();
   });
 });
 
@@ -212,39 +166,31 @@ describe('reactions under a message', () => {
     ],
   });
 
-  it('draws one pill per kind with its count, and says who is among them', async () => {
+  it('draws one chip for each kind with its count, and says who is among them', async () => {
     await show([reacted]);
     expect(screen.getByLabelText('Spark, 2 people, including you')).toBeOnTheScreen();
     expect(screen.getByLabelText('Heart, 1 person')).toBeOnTheScreen();
   });
 
-  it('toggles the reader’s own on a tap: takes it back when it is theirs, adds it when it is not', async () => {
+  it('takes the reader’s own back on a tap, and says who gave anybody else’s', async () => {
     const { onReact } = await show([reacted]);
-    await fireEvent.press(screen.getByTestId('reaction-pill-spark'));
+    await fireEvent.press(screen.getByTestId('reaction-chip-spark'));
     expect(onReact).toHaveBeenLastCalledWith(reacted, 'spark', false);
-    await fireEvent.press(screen.getByTestId('reaction-pill-heart'));
-    expect(onReact).toHaveBeenLastCalledWith(reacted, 'heart', true);
+    onReact.mockClear();
+    await fireEvent.press(screen.getByTestId('reaction-chip-heart'));
+    expect(onReact).not.toHaveBeenCalled();
+    expect(screen.getByText('Omar')).toBeOnTheScreen();
   });
 
-  it('lists who reacted on a long press, "You" first, and your row takes yours back', async () => {
-    const { onReact } = await show([reacted]);
-    await fireEvent(screen.getByTestId('reaction-pill-spark'), 'longPress');
-    expect(screen.getByLabelText('People who reacted')).toBeOnTheScreen();
-    expect(screen.getByText('You')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Take back your Spark' }));
-    expect(onReact).toHaveBeenLastCalledWith(reacted, 'spark', false);
-  });
-
-  it('shows the counts but does not toggle when the room cannot be posted in', async () => {
-    const { onReact } = await show([reacted], { onReact: undefined });
-    expect(screen.getByLabelText('Spark, 2 people, including you')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('reaction-pill-spark'));
+  it('shows the counts but takes nothing back when the room cannot be posted in', async () => {
+    const { onReact } = await show([reacted], { canPost: false });
+    await fireEvent.press(screen.getByLabelText(/^Spark, 2 people/u));
     expect(onReact).not.toHaveBeenCalled();
   });
 });
 
-describe('the message menu with a reply and the five reactions', () => {
-  const inhabitants: InhabitantStatus[] = [
+describe('the menu of a message in a room', () => {
+  const residents = (ask: InhabitantStatus['ask'] = 'available'): InhabitantStatus[] => [
     {
       residentId: 'r1',
       role: 'explainer',
@@ -261,67 +207,91 @@ describe('the message menu with a reply and the five reactions', () => {
       name: 'Rook',
       label: 'AI · Skeptic',
       blurb: 'Pushes back',
-      ask: 'available',
+      ask,
     },
   ];
-  const open = (message: RoomMessage, patch: Partial<React.ComponentProps<typeof MessageOptionsSheet>> = {}) => {
-    const handlers = {
-      onClose: jest.fn(),
-      onStartThread: jest.fn(),
-      onStartTopic: jest.fn(),
-      onAsk: jest.fn(),
-      onUseful: jest.fn(),
-      onHide: jest.fn(),
-      onRemoveAuthor: jest.fn(),
-      onReport: jest.fn(),
-      onReply: jest.fn(),
-      onReact: jest.fn(),
-    };
-    return {
-      handlers,
-      shown: wrap(
-        <MessageOptionsSheet
-          message={message}
-          ownPersonId={mira.personId}
-          inhabitants={inhabitants}
-          canPost
-          {...handlers}
-          {...patch}
-        />,
-      ),
-    };
+  const rows = () =>
+    screen.getAllByTestId(/^menu-(?!card)/u).map((row) => (row.props['testID'] as string).replace('menu-', ''));
+  const closed = () => waitFor(() => expect(screen.queryByLabelText('Message options')).toBeNull());
+  const pick = async (words: string, row: string) => {
+    await openMenu(words);
+    await fireEvent.press(screen.getByTestId(`menu-${row}`));
+    await closed();
   };
 
-  it('puts the five reactions and Reply on top, in Talk’s order, with the reader’s own pressed', async () => {
+  it('has the five reactions, Reply and Copy, then what a room adds, then Report', async () => {
     const message = say(1, lena, 'worth a spark', { reactions: [{ kind: 'ha', mine: true, people: [mira] }] });
-    const { handlers, shown } = open(message);
-    await shown;
-    const kinds = screen.getAllByTestId(/^react-/u).map((node) => String(node.props.testID).replace('react-', ''));
-    expect(kinds).toEqual(['spark', 'mind_blown', 'ha', 'heart', 'question']);
-    await fireEvent.press(screen.getByTestId('react-heart'));
-    expect(handlers.onReact).toHaveBeenLastCalledWith(message, 'heart', true);
-    expect(handlers.onClose).toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('react-ha'));
-    expect(handlers.onReact).toHaveBeenLastCalledWith(message, 'ha', false);
-    await fireEvent.press(screen.getByTestId('option-reply'));
-    expect(handlers.onReply).toHaveBeenCalledWith(message);
+    const { onReact, onReply } = await show([message], { residents: residents() });
+    await openMenu('worth a spark');
+    const order = ['reply', 'copy', 'start-topic', 'ask-about', 'ask-other_side', 'ask-challenge', 'useful', 'report'];
+    expect(rows()).toEqual(order);
+    expect(screen.getByRole('menuitem', { name: 'Ask Vega about this' })).toBeOnTheScreen();
+    expect(screen.getByRole('togglebutton', { name: 'Ha' })).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ checked: true }),
+    );
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Heart' }));
+    expect(onReact).toHaveBeenLastCalledWith(message, 'heart', true);
+    await closed();
+    await pick('worth a spark', 'reply');
+    expect(onReply).toHaveBeenCalledWith(message);
   });
 
-  it('keeps the asks and Useful on a resident’s message beside the reply and reactions', async () => {
-    const message = say(2, vega, 'It is stranger than dark.', { suggestion: 'explanation' });
-    const { shown } = open(message);
-    await shown;
-    expect(screen.getByTestId('react-spark')).toBeOnTheScreen();
-    expect(screen.getByTestId('option-reply')).toBeOnTheScreen();
-    expect(screen.getByTestId('option-ask-challenge')).toBeOnTheScreen();
-    expect(screen.getByTestId('option-useful')).toBeOnTheScreen();
+  it('starts a topic, asks Vega about it, argues the other side, challenges it and marks it useful', async () => {
+    const message = say(1, lena, 'So the Moon alone explains the tides');
+    const calls = await show([message], { residents: residents() });
+    await pick('So the Moon alone explains the tides', 'start-topic');
+    expect(calls.onStartTopic).toHaveBeenCalledWith(message);
+    for (const kind of ['about', 'other_side', 'challenge'] as const) {
+      await pick('So the Moon alone explains the tides', `ask-${kind}`);
+      expect(calls.onAsk).toHaveBeenLastCalledWith(kind, message.messageId);
+    }
+    await pick('So the Moon alone explains the tides', 'useful');
+    expect(calls.onUseful).toHaveBeenLastCalledWith(message.messageId, true);
   });
 
-  it('offers neither reply nor reactions when the room cannot be posted in', async () => {
-    const { shown } = open(say(1, lena, 'hello'), { canPost: false });
-    await shown;
-    expect(screen.queryByTestId('react-spark')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('option-reply')).not.toBeOnTheScreen();
+  it('takes a mark back, and never offers Useful or Report on one’s own message', async () => {
+    const { onUseful } = await show([say(1, lena, 'a clear answer', { usefulByYou: true }), say(2, mira, 'my own')], {
+      residents: residents(),
+    });
+    expect(screen.getByText('You marked this useful')).toBeOnTheScreen();
+    await pick('a clear answer', 'useful');
+    expect(onUseful).toHaveBeenLastCalledWith(id(101), false);
+    await openMenu('my own');
+    expect(rows()).toEqual(['reply', 'copy', 'start-topic', 'ask-about', 'ask-other_side', 'ask-challenge']);
+  });
+
+  it('keeps the asks and Useful on a resident’s answer, which can be reported too', async () => {
+    const answer = say(2, vega, 'It is stranger than dark.', { suggestion: 'explanation' });
+    const { onReport } = await show([answer], { residents: residents() });
+    await openMenu('It is stranger than dark.');
+    expect(rows()).toEqual(expect.arrayContaining(['reply', 'ask-challenge', 'useful', 'report']));
+    await fireEvent.press(screen.getByTestId('menu-report'));
+    expect(onReport).toHaveBeenCalledWith(answer);
+  });
+
+  it('names a resident that cannot be asked now with the reason, and its row does nothing', async () => {
+    const { onAsk } = await show([say(1, lena, 'words')], { residents: residents('resting') });
+    await openMenu('words');
+    expect(screen.getAllByText('Rook is resting for now')).toHaveLength(2);
+    expect(screen.getByTestId('menu-ask-challenge')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('menu-ask-challenge'));
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it('only copies and reports in a room that is closed', async () => {
+    await show([say(1, lena, 'words')], { canPost: false, residents: residents() });
+    await openMenu('words');
+    expect(rows()).toEqual(['copy', 'report']);
+    expect(screen.queryByRole('togglebutton', { name: 'Heart' })).not.toBeOnTheScreen();
+  });
+
+  it('copies the words as they were written, so a name in them still names that person', async () => {
+    const words = '@lena you were half right';
+    const mentions: RoomMention[] = [{ kind: 'person', person: lena, start: 0, length: 5 }];
+    await show([say(1, omar, words, { mentions })]);
+    await pick('@Lena you were half right', 'copy');
+    expect(jest.mocked(setStringAsync)).toHaveBeenLastCalledWith(words);
   });
 });
 
@@ -378,26 +348,8 @@ describe('who the @ menu offers', () => {
 });
 
 describe('the foot of a room’s messages', () => {
-  it('fades into the room’s ground, and is left alone on a page of paper', async () => {
-    await show([say(1, lena, 'hello')]);
-    expect(screen.queryByTestId('foot-band', { includeHiddenElements: true })).toBeNull();
-    await screen.unmount();
-    await wrap(
-      <RoomGround>
-        <RoomMessages
-          state={state([say(1, lena, 'hello')])}
-          controller={controller}
-          ownPersonId={mira.personId}
-          episodes={[]}
-          series={false}
-          scrollRef={{ current: null }}
-          onScroll={jest.fn()}
-          onOpenSnippet={jest.fn()}
-          onStartThread={jest.fn()}
-          onActions={jest.fn()}
-        />
-      </RoomGround>,
-    );
+  it('fades into the room’s ground', async () => {
+    await show([say(1, lena, 'hello')], { around: (node) => <RoomGround>{node}</RoomGround> });
     expect(screen.getByTestId('foot-band', { includeHiddenElements: true })).toBeTruthy();
   });
 });

@@ -1,13 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { InhabitantStatus, RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
+import type { InhabitantStatus } from '@knowscroll/client-core';
 import type { RoomAway, RoomDiscussionSummary, RoomMessage } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AiHere } from './ai-here';
 import { AiNoticeCard } from './ai-notice';
 import { askedLine, topicTitleFrom } from './ask-words';
 import { AwayCard } from './away-card';
-import { MessageOptionsSheet } from './message-options-sheet';
-import { RoomMessages } from './room-messages';
+import { showRoomMessages } from './room-messages-fixture';
 import { StartTopicSheet } from './start-topic-sheet';
 import { topicFigures } from './topic-card';
 import { residentMentionOptions } from './room-mentions';
@@ -102,53 +101,22 @@ describe('a topic’s figures', () => {
 });
 
 describe('a resident’s answer to an ask, and the cards a topic leaves', () => {
-  const state = (messages: RoomMessage[]): RoomDiscussionState => ({
-    phase: 'ready',
-    view: undefined,
-    messages,
-    outgoing: [],
-    hasOlder: false,
-    loadingOlder: false,
-    offline: false,
-    asking: false,
-  });
-  const show = async (messages: RoomMessage[], extra: Partial<React.ComponentProps<typeof RoomMessages>> = {}) => {
-    const onAskAbout = jest.fn();
-    const onOpenTopic = jest.fn();
-    await wrap(
-      <RoomMessages
-        state={state(messages)}
-        controller={{} as RoomDiscussionController}
-        ownPersonId={ravi.personId}
-        episodes={[]}
-        series={false}
-        scrollRef={{ current: null }}
-        onScroll={() => undefined}
-        onOpenSnippet={() => undefined}
-        onStartThread={() => undefined}
-        onActions={() => undefined}
-        canAsk
-        onAskAbout={onAskAbout}
-        onOpenTopic={onOpenTopic}
-        {...extra}
-      />,
-    );
-    return { onAskAbout, onOpenTopic };
-  };
+  const show = (messages: RoomMessage[], more: Parameters<typeof showRoomMessages>[1] = {}) =>
+    showRoomMessages(messages, { ownPersonId: ravi.personId, residents: inhabitants(), ...more });
 
   it('names the asker and the kind above the answer, and offers to challenge it or hear the other side', async () => {
-    const { onAskAbout } = await show([text(1, asha, 'Lensing says it is spread out'), halley]);
+    const { onAsk } = await show([text(1, asha, 'Lensing says it is spread out'), halley]);
     expect(screen.getByTestId('resident-asked')).toHaveTextContent(/Asked by Asha · Challenge/);
     await fireEvent.press(screen.getByTestId(`challenge-${halley.messageId}`));
-    expect(onAskAbout).toHaveBeenCalledWith('challenge', halley.messageId);
+    expect(onAsk).toHaveBeenCalledWith('challenge', halley.messageId);
     await fireEvent.press(screen.getByTestId(`other-side-${halley.messageId}`));
-    expect(onAskAbout).toHaveBeenCalledWith('other_side', halley.messageId);
+    expect(onAsk).toHaveBeenCalledWith('other_side', halley.messageId);
   });
 
   it('turns the buttons off when no resident can be asked now', async () => {
-    const { onAskAbout } = await show([halley], { canAsk: false });
+    const { onAsk } = await show([halley], { residents: inhabitants('resting') });
     await fireEvent.press(screen.getByTestId(`challenge-${halley.messageId}`));
-    expect(onAskAbout).not.toHaveBeenCalled();
+    expect(onAsk).not.toHaveBeenCalled();
   });
 
   it('labels a social acknowledgement as an AI reply without factual challenge controls', async () => {
@@ -202,83 +170,6 @@ describe('a resident’s answer to an ask, and the cards a topic leaves', () => 
     await show([card, { ...text(5, asha, 'useful words'), usefulByYou: true as const } as RoomMessage]);
     expect(screen.getByTestId(`topic-card-${id(400)}`)).not.toHaveTextContent('replies');
     expect(screen.getByText('You marked this useful')).toBeOnTheScreen();
-  });
-});
-
-describe('the message menu', () => {
-  const open = (message: RoomMessage, patch: Partial<React.ComponentProps<typeof MessageOptionsSheet>> = {}) => {
-    const handlers = {
-      onClose: jest.fn(),
-      onStartThread: jest.fn(),
-      onStartTopic: jest.fn(),
-      onAsk: jest.fn(),
-      onUseful: jest.fn(),
-      onHide: jest.fn(),
-      onRemoveAuthor: jest.fn(),
-      onReport: jest.fn(),
-    };
-    return {
-      handlers,
-      shown: wrap(
-        <MessageOptionsSheet
-          message={message}
-          ownPersonId={ravi.personId}
-          inhabitants={inhabitants()}
-          canPost
-          {...handlers}
-          {...patch}
-        />,
-      ),
-    };
-  };
-
-  it('starts a topic from another person’s message, asks the Explainer about it, argues the other side, challenges it and marks it useful', async () => {
-    const message = text(1, asha, 'So the Moon alone explains the tides');
-    const { handlers, shown } = open(message);
-    await shown;
-    expect(screen.getByTestId('option-ask-about')).toHaveTextContent('Ask Nova about this');
-    expect(screen.getByText('Halley argues the opposite.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('option-start-topic'));
-    expect(handlers.onStartTopic).toHaveBeenCalledWith(message);
-    await fireEvent.press(screen.getByTestId('option-ask-about'));
-    expect(handlers.onAsk).toHaveBeenCalledWith('about', message.messageId);
-    await fireEvent.press(screen.getByTestId('option-ask-other_side'));
-    expect(handlers.onAsk).toHaveBeenCalledWith('other_side', message.messageId);
-    await fireEvent.press(screen.getByTestId('option-ask-challenge'));
-    expect(handlers.onAsk).toHaveBeenCalledWith('challenge', message.messageId);
-    await fireEvent.press(screen.getByTestId('option-useful'));
-    expect(handlers.onUseful).toHaveBeenCalledWith(message.messageId, true);
-  });
-
-  it('offers to take a mark back, and never offers Useful on one’s own message', async () => {
-    const marked = { ...text(1, asha, 'words'), usefulByYou: true } as RoomMessage;
-    const { handlers, shown } = open(marked);
-    await shown;
-    await fireEvent.press(screen.getByTestId('option-useful'));
-    expect(handlers.onUseful).toHaveBeenCalledWith(marked.messageId, false);
-  });
-
-  it('leaves Useful off one’s own message, which can still be asked about and started from', async () => {
-    const { shown } = open(text(1, ravi, 'my own words'));
-    await shown;
-    expect(screen.queryByTestId('option-useful')).not.toBeOnTheScreen();
-    expect(screen.getByTestId('option-start-topic')).toBeOnTheScreen();
-    expect(screen.getByTestId('option-ask-challenge')).toBeOnTheScreen();
-  });
-
-  it('names a resident that cannot be asked and the reason, with its button off', async () => {
-    const { handlers, shown } = open(text(1, asha, 'words'), { inhabitants: inhabitants('resting') });
-    await shown;
-    expect(screen.getAllByText('Halley is resting for now.').length).toBeGreaterThan(0);
-    await fireEvent.press(screen.getByTestId('option-ask-challenge'));
-    expect(handlers.onAsk).not.toHaveBeenCalled();
-  });
-
-  it('offers no asking and no topic in a room that is closed, and none on a card a topic left', async () => {
-    const { shown } = open(text(1, asha, 'words'), { canPost: false });
-    await shown;
-    expect(screen.queryByTestId('option-ask-about')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('option-start-topic')).not.toBeOnTheScreen();
   });
 });
 

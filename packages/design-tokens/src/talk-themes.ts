@@ -88,6 +88,8 @@ export interface TalkTheme {
     readonly danger: string;
     readonly shadow: string;
   };
+  /** Behind a message of a room that names the reader: a soft yellow over the whole width of the chat. */
+  readonly mentionBand: string;
   /** Dims the chat while the long-press menu is open. */
   readonly dim: string;
   /** The focus ring of a text field, and what is selected. */
@@ -155,6 +157,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
       shadow: '0px 3px 0px 0px rgba(0,0,0,0.25)',
     },
     menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(0,0,0,0.45), 0px 4px 0px 0px rgba(0,0,0,0.20)' },
+    mentionBand: 'rgba(255,228,77,0.13)',
     dim: 'rgba(2,3,8,0.72)',
     focus: universe.focus,
     focusTone: 'onDark',
@@ -204,6 +207,7 @@ export const talkThemes: Readonly<Record<TalkThemeName, TalkTheme>> = {
       shadow: '0px 2px 0px 0px rgba(21,48,42,0.12), 0px 4px 12px 0px rgba(21,48,42,0.10)',
     },
     menu: { ...menuPaper, shadow: '0px 12px 40px 0px rgba(21,48,42,0.22), 0px 4px 0px 0px rgba(21,48,42,0.16)' },
+    mentionBand: 'rgba(255,228,77,0.38)',
     dim: 'rgba(21,48,42,0.36)',
     focus: universe.cobalt,
     focusTone: 'onLight',

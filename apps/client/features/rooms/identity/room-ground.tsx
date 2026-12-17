@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { content, focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
+import { focusHalo, printed, type FocusHalo, type TalkTheme } from '@knowscroll/design-tokens';
 import { FocusHaloProvider, TalkGround, useTalkTheme } from '@knowscroll/ui';
 import { BandToneContext, type BandTone } from './band-tone';
 
@@ -16,29 +16,9 @@ export function useGroundInk(fallback: string): string {
   return useContext(RoomGroundContext)?.ink ?? fallback;
 }
 
-/** Whether the room has laid its ground here, or this is a plain page of paper. */
-export function useOnRoomGround(): boolean {
-  return useContext(RoomGroundContext) !== undefined;
-}
-
 /** A quiet button reads as plain words on paper; on a room's ground it needs its card, or it would vanish into a dark kit. */
 export function useQuietButton(): 'ghost' | 'default' {
   return useContext(RoomGroundContext) === undefined ? 'ghost' : 'default';
-}
-
-/** What a list paints behind itself: nothing where a room's ground is laid, so it shows through; `fallback` on a plain page. */
-export function useListGround(fallback: string): string {
-  return useContext(RoomGroundContext) === undefined ? fallback : 'transparent';
-}
-
-/**
- * A resident's colour as words on the room's ground: the colour itself where it reads there (4.5:1), the ground's ink where it does
- * not (a pale swatch on paper). The colour stays whole on the edge, the mark and the chip's wash; only words fall back.
- */
-export function useResidentInk(colour: string): string {
-  const ground = useContext(RoomGroundContext)?.ground ?? content.paper2;
-  const ink = useGroundInk(content.ink);
-  return contrastOf(colour, ground) >= 4.5 ? colour : ink;
 }
 
 /**

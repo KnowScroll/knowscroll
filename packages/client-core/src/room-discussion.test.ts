@@ -490,6 +490,41 @@ describe('a room discussion on the client', () => {
     expect(scope.calls.filter((call) => call.name === 'send').at(-1)?.input).not.toHaveProperty('replyTo');
   });
 
+  it('sends a refused reply again as a message of its own, once, in its place, and puts a message that did not go away', async () => {
+    const refusal = new ORPCError('NOT_FOUND', { status: 404, data: problemDetails('NOT_FOUND') });
+    let refuse: Error | undefined = refusal;
+    const scope = scopeOf({
+      readDiscussion: () => Promise.resolve(readyView([text(1, 'soon removed')])),
+      send: () =>
+        refuse === undefined ? Promise.resolve({ messageSequence: 2, replayed: false }) : Promise.reject(refuse),
+      changes: () =>
+        Promise.resolve({ status: 'ready', changes: [], continuation: { kind: 'caught_up', cursor: cursor(2) } }),
+    });
+    const controller = createRoomDiscussion({ scope, roomId, discussionId, newId });
+    await controller.load();
+    await controller.send({ kind: 'text', text: 'my answer' }, id(101));
+    const [refused] = controller.getState().outgoing;
+    expect(refused).toMatchObject({ status: 'not_sent', replyTo: id(101) });
+    refuse = undefined;
+    const first = controller.sendWithoutQuote(refused!.commandId);
+    const second = controller.sendWithoutQuote(refused!.commandId);
+    expect(controller.getState().outgoing).toHaveLength(1);
+    expect(controller.getState().outgoing[0]).toMatchObject({ status: 'sending', body: { text: 'my answer' } });
+    await Promise.all([first, second]);
+    const sends = scope.calls.filter((call) => call.name === 'send').map((call) => call.input as object);
+    expect(sends).toHaveLength(2);
+    expect(sends[1]).toMatchObject({ body: { text: 'my answer' } });
+    expect(sends[1]).not.toHaveProperty('replyTo');
+    expect((sends[1] as { commandId: string }).commandId).not.toBe(refused!.commandId);
+
+    refuse = new TypeError('network');
+    await controller.send({ kind: 'text', text: 'lost on the way' });
+    const lost = controller.getState().outgoing.at(-1);
+    expect(lost).toMatchObject({ status: 'unconfirmed' });
+    controller.dismiss(lost!.commandId);
+    expect(controller.getState().outgoing.map(({ commandId }) => commandId)).not.toContain(lost!.commandId);
+  });
+
   it('shows a reaction at once, sends the wanted state, and lets the server’s copy replace it', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));

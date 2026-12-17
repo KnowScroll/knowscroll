@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import type { OutgoingMessage } from '@knowscroll/client-core';
+import type { OutgoingMessage, QuoteView } from '@knowscroll/client-core';
 import { talkThemes, type TalkThemeName } from '@knowscroll/design-tokens';
 import { DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
 import { EndedNote, OutgoingBubble } from './message-views';
@@ -70,6 +70,29 @@ describe('a message on its way', () => {
     expect(place()).toHaveTextContent('Waiting to send');
     await screen.rerender(bubble('unconfirmed'));
     expect(place()).toHaveTextContent(/Didn’t send\./);
+  });
+
+  it('can go without its quote when it can’t be a reply any more, and says why', async () => {
+    const without = jest.fn();
+    const refused = (answered: Partial<QuoteView>) => (
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <TalkThemeProvider name="sky">
+          <OutgoingBubble
+            entry={{ ...sending('not_sent'), replyTo: 'asked' }}
+            answered={{ messageId: 'asked', sequence: 1, author: undefined, preview: '', ...answered }}
+            onRetry={jest.fn()}
+            onDismiss={jest.fn()}
+            onSendWithoutQuote={without}
+          />
+        </TalkThemeProvider>
+      </DisplayProvider>
+    );
+    await render(refused({}));
+    expect(screen.getByTestId('outgoing-word')).toHaveTextContent(/The message you answered was removed\./u);
+    await screen.rerender(refused({ blocked: true }));
+    expect(screen.getByTestId('outgoing-word')).toHaveTextContent(/You blocked the person you answered\./u);
+    await fireEvent.press(screen.getByRole('button', { name: 'Send without it' }));
+    expect(without).toHaveBeenCalledTimes(1);
   });
 });
 

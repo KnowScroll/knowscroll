@@ -139,6 +139,11 @@ describe('a thread and the made-to-order switch', () => {
       expect(screen.queryByText('What happens at ten times the traffic?')).toBeNull();
       expect(screen.queryByRole('button', { name: 'What if…' })).toBeNull();
       expect(screen.getByText('Why does it cost so much?')).toBeOnTheScreen();
+      // A phone's screen reader is not told of more than there is.
+      expect(screen.getByLabelText(/Why does it cost so much/u)).toHaveProp(
+        'accessibilityActions',
+        ['reply', 'react', 'copy', 'report'].map((name) => expect.objectContaining({ name }) as object),
+      );
       await fireEvent(screen.getByTestId('bubble-1'), 'keyDown', { key: 'e', preventDefault: jest.fn() });
       expect(screen.getByTestId('menu-copy')).toBeOnTheScreen();
       expect(screen.queryByTestId('menu-what-if')).toBeNull();

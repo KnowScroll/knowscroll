@@ -259,6 +259,43 @@ for (const viewport of [phone, desktop])
     });
   }
 
+/** The colour a person sees at the middle of the window: the first one there that is not see-through. */
+const seenInTheMiddle = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .elementsFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+      .map((element) => getComputedStyle(element).backgroundColor)
+      .find((colour) => colour !== 'rgba(0, 0, 0, 0)'),
+  );
+
+for (const [appearance, ground] of [
+  ['dark', SKY],
+  ['light', PAPER],
+] as const)
+  test(`while a page’s code is still on its way, the empty page has the app’s own colour (${appearance})`, async ({
+    page,
+  }) => {
+    await kept(page, { appearance });
+    const world = pairWorld();
+    world.say('ravi', 'are you there?');
+    await openPair(page, world, 'asha', phone, '/conversations');
+    // The chat's own file, which the web build asks for the first time somebody opens a chat.
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    let asked = false;
+    await page.route(/conversationId[^/]*\.js/, async (route) => {
+      asked = true;
+      await held;
+      await route.fallback();
+    });
+    await page.getByRole('link', { name: /^Ravi fixture/ }).click();
+    await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}/);
+    await expect.poll(() => asked).toBe(true);
+    await expect.poll(() => seenInTheMiddle(page)).toBe(ground);
+    arrive();
+    await expect(page.getByRole('textbox', { name: 'Message Ravi fixture' })).toBeVisible();
+  });
+
 test('switching halfway through a Scroll repaints the reader and keeps its place', async ({ page }) => {
   await kept(page, { appearance: 'dark' });
   const served = await encounterFixture(page, 'scroll', {

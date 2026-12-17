@@ -63,7 +63,7 @@ Residents are written for the room (Rooms v6, #964, D-496; V6_P03, V6_P06, V6_P0
 cast row: on its messages (the ring says "resident, AI" to a screen reader), its mention chip, the @ picker's "Living here" and the people
 ("Living here · written for this room", with the footer that residents speak only while someone is here and never message you
 privately). A scene's lines are ordinary resident messages (`trigger: 'scene'`, why-line "Talking it over while you are here"). "Quiet for
-N minutes" stands above the first line. The last line names one person: it is tinted "Mentions you" for them, its time line reads "Asks a
+N minutes" stands above the first line. The last line names one person: it stands on a yellow band for them, its time line reads "Asks a
 person in", and "Residents wait for a person now" stands under it. A welcome's time line reads "The room opened". "Residents are resting
 today" is one line under the header while the room view says so. The words that come from the messages alone are in
 `packages/client-core/src/room-residents.ts`.
@@ -77,12 +77,13 @@ Escape dismisses it. Typing and picking only edit the account-scoped draft; Send
 "To ... · AI" line confirms a resident recipient. Paused, resting, busy and Off states remain visible without changing any
 setting. The menu unmounts with the discussion/account scope; neither its roster nor selection is persisted. Other
 conversation composers receive no mention roster. The server checks and stores the mentions (D-489): the client draws a chip
-in the person's or resident's colour, and tints a message that mentions you with a "Mentions you" tag. D-399 governs the
+in the person's or resident's colour, and draws a message that mentions you on a yellow band (D-513), which a screen reader hears as "Mentions you". D-399 governs the
 related social reply.
 
-Room messages reuse Talk's reply and reaction pieces (D-489): swipe or long-press to reply, the five reactions in the
-press-and-hold menu, a reply quote above the bubble and reaction pills under it. A pill lists up to 50 people in a room (Talk
-lists 9).
+A room's messages are Talk's messages (D-489, D-513): the same bubble, the same menu with the five reactions over it, swipe to
+reply, the chips on the bubble's edge, and the same way of coming in. A chip lists up to 50 people in a room (Talk lists 9).
+What only a room has stands in its own files: the rows it adds to the menu (`rooms/room-message-rows.tsx`), the head of a
+resident's message (`rooms/resident-message.tsx`) and the cards (`rooms/chat-paper.ts` is their paper).
 
 Private rooms (D-497 and D-495, #963): Talk's Rooms section has a "New private room" button that opens `rooms/new-private-room-sheet.tsx` (a name of 1 to 80 characters, a look from five worlds in `rooms/look-picker.tsx`, friends to tick in `rooms/friend-checklist.tsx`, "Make the room"). The ticks stop at 19 (the default limit of 20 less the maker), so a world with a smaller limit may still refuse a long list. A private room's row in Talk says "Private". Its menu is its own (`rooms/room-menu.tsx`, pages in `rooms/private-room-pages.tsx`): the maker has Invite friends, Members (with Remove), Name and look, Pins, Notifications and Leave; another member has Invite friends (only while the maker allows it), Members without Remove, Pins, Notifications and Leave. There is no AI row, no quiet-room prompt, no sky and no residents in the people. General begins "<maker> made this room · invite only". The maker pins and unpins a topic (`rooms/pin-rights.ts`); members see pins and cannot pin. "Leave room" asks first when the person is the last one (leaving deletes the room). The invite page shows a refused invitation in neutral words, because the server refuses for one reason word. The new-room sheet ignores the scrim, Close, Esc and Back while the room is being made or its answer is not known, so a retry is for the same room, and it announces a made room once. After the room is made the sheet offers a link to send (Copy link makes and copies it once) and "Open the room". The Invite friends page has "Or copy a link" (Stop my link for a member, Stop all links (N) for the maker), the maker's menu has Delete room with a confirm, and `/rooms/join` (`rooms/room-link-screen.tsx`) is the page a link opens: the secret is taken from the fragment and removed at once, and Join lands in # general. Not drawn yet: "<name> joined" lines (the contract sends no join time).
 

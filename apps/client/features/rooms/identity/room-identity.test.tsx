@@ -2,11 +2,20 @@ import type * as React from 'react';
 import { StyleSheet, Text as NativeText } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { ROOM_MOTIONS, ROOM_SWATCHES, type RoomIdentity, type RoomKit, type RoomListItem } from '@knowscroll/contracts';
+import { universe } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { BandTag } from './band-tag';
 import { useBandTone } from './band-tone';
 import { RoomBandView } from './room-band';
-import { FALLBACK_RESIDENT_GLYPHS, RoomEmblem, ResidentMark, glyphOfResident, residentColourOf } from './room-emblem';
+import {
+  FALLBACK_RESIDENT_GLYPHS,
+  RoomEmblem,
+  ResidentMark,
+  glyphOfResident,
+  labelColoursOf,
+  residentColourOf,
+} from './room-emblem';
+import { contrastOf } from './room-ground';
 import { ResidentHeader } from '../resident-message';
 import { RoomRow } from '../room-row';
 
@@ -108,25 +117,21 @@ describe('the emblem and the residents’ marks', () => {
     expect(art('emblem').props['aria-hidden']).toBe(true);
   });
 
-  it('puts a mark on each resident that is never a face, and keeps the AI label that carries the meaning', async () => {
-    await wrap(
-      <>
-        <ResidentHeader
-          name="Nova"
-          label="AI · Explainer"
-          suggestion="explanation"
-          trigger={undefined}
-          kit={kit}
-          resident={{ role: 'explainer', colour: 'sun' }}
-        />
-        <ResidentMark kit={kit} resident={{ role: 'skeptic', colour: 'lilac' }} testID="skeptic-mark" />
-      </>,
-    );
-    expect(art('resident-mark')).toBeTruthy();
-    expect(screen.getByLabelText('AI, Explainer')).toBeTruthy();
-    expect(screen.getByText('Nova')).toBeTruthy();
+  it('is drawn for a resident as a picture that is never a face, hidden from screen readers', async () => {
+    await wrap(<ResidentMark kit={kit} resident={{ role: 'skeptic', colour: 'lilac' }} testID="skeptic-mark" />);
     expect(art('skeptic-mark').props['aria-hidden']).toBe(true);
   });
+
+  it.each(Object.entries(ROOM_SWATCHES))(
+    'has an AI label that can be read in %s: ink on a light colour, cream on a dark one',
+    (_name, colour) => {
+      const tag = labelColoursOf(colour);
+      expect(contrastOf(tag.fill, tag.words)).toBeGreaterThanOrEqual(4.5);
+      expect(tag.words).toBe(contrastOf(colour, universe.ink) >= 4.5 ? universe.ink : universe.paper);
+      // Where cream reads on the colour itself, or ink does, the label is exactly that colour.
+      if (contrastOf(colour, tag.words) >= 4.5) expect(tag.fill).toBe(colour.toUpperCase());
+    },
+  );
 
   it('gives a resident the colour its cast row carries on the wire, whatever the room’s palette is', () => {
     expect(residentColourOf('sun')).toBe(ROOM_SWATCHES.sun);
@@ -147,10 +152,19 @@ describe('the emblem and the residents’ marks', () => {
     expect(art('story-mark').props['aria-hidden']).toBe(true);
   });
 
-  it('draws no mark for a room without a face', async () => {
-    await wrap(<ResidentHeader name="Nova" label="AI · Explainer" suggestion={undefined} trigger={undefined} />);
+  it('leaves the name and the label to say who speaks among the messages', async () => {
+    await wrap(
+      <ResidentHeader
+        author={{ name: 'Nova', label: 'AI · Explainer', colour: 'sun' }}
+        suggestion="explanation"
+        trigger={undefined}
+      />,
+    );
     expect(maybeArt('resident-mark')).toBeNull();
+    expect(screen.getByText('Nova')).toBeTruthy();
+    expect(screen.getByText('Explanation')).toBeTruthy();
     expect(screen.getByLabelText('AI, Explainer')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'resident, AI' })).toBeTruthy();
   });
 });
 

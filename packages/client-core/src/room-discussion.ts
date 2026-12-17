@@ -75,6 +75,8 @@ export interface RoomDiscussionController {
   readonly send: (body: SendRoomBody, replyTo?: string) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
   readonly dismiss: (commandId: string) => void;
+  /** Sends the words of a refused reply as a message of its own: what it answered was removed, so it can never go as a reply. */
+  readonly sendWithoutQuote: (commandId: string) => Promise<void>;
   /** Challenges a message, asks for the other side, or asks about it (D-167); the kind chooses the resident. */
   readonly askAbout: (kind: PointedAsk, messageId: string) => Promise<AskOutcome>;
   /**
@@ -459,8 +461,22 @@ export function createRoomDiscussion(options: RoomDiscussionOptions): RoomDiscus
     },
     dismiss(commandId) {
       publish({
-        outgoing: state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
+        outgoing: state.outgoing.filter(
+          (entry) => entry.commandId !== commandId || (entry.status !== 'not_sent' && entry.status !== 'unconfirmed'),
+        ),
       });
+    },
+    async sendWithoutQuote(refusedId) {
+      const entry = state.outgoing.find(({ commandId }) => commandId === refusedId);
+      if (entry?.status !== 'not_sent' || entry.replyTo === undefined) return;
+      const commandId = newId();
+      // In its place among the others: it is the same message, without what it answered.
+      publish({
+        outgoing: state.outgoing.map((other) =>
+          other === entry ? { commandId, body: entry.body, status: 'sending' as const } : other,
+        ),
+      });
+      await attempt(commandId, entry.body, undefined);
     },
     async react(messageId, kind, present) {
       const target = state.messages.find((message) => message.messageId === messageId);

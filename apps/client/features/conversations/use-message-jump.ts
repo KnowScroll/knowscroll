@@ -37,7 +37,6 @@ function scrollToRow(scroll: ScrollViewInstance | null, row: HostInstance | null
  * Jumping from a reply's quote to the original: the list scrolls to it and a yellow light stands round it for a moment.
  * Under reduced motion the list does not glide there, so the light stays for 3 s to show where it went. An original older
  * than what is on screen is looked for in older pages first. Each message row registers its view, keyed by sequence.
- * A room still draws its light as a fill or an outline (`flash`).
  */
 export function useMessageJump(scrollRef: RefObject<ScrollViewInstance | null>, reducedMotion: boolean) {
   const rows = useRef(new Map<number, HostInstance>());
@@ -89,6 +88,5 @@ export function useMessageJump(scrollRef: RefObject<ScrollViewInstance | null>, 
     jump,
     light: lightMessage,
     lit,
-    flash: reducedMotion ? ('outline' as const) : ('fill' as const),
   };
 }

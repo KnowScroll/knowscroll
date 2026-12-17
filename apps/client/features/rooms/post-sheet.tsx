@@ -12,6 +12,7 @@ import { ROOM_POST_TITLE_MAX_CHARS, ROOM_POST_WORDS_MAX_CHARS, ROOM_SOURCE_MAX_C
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
 import { FormField } from './form-field';
+import { closeThen } from '../../platform/close-then';
 import { useKept } from '../saved/use-kept';
 
 type LinkMode = 'kept' | 'source';
@@ -167,10 +168,7 @@ export function PostSheet({
               label="Open it"
               size="sm"
               variant="default"
-              onPress={() => {
-                onOpenExisting(existing);
-                onClose();
-              }}
+              onPress={() => closeThen(onClose, () => onOpenExisting(existing))}
               testID="post-existing-open"
             />
           </View>

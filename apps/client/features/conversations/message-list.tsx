@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import {
+  answeredView,
   capsuleLabel,
   deliveryWord,
   endsRun,
@@ -21,7 +22,8 @@ import { ChallengeBlock } from './challenge-block';
 import { CHAT_HEADER_ROOM } from './chat-header';
 import { Arriving, ChatScroll, FriendTypingRow, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
 import { AwayDivider, MissingMessages, NewSinceLine, RemovedMessage, RunTime } from './message-views';
-import { TalkMessage, type AvailableTalkMessage, type TalkMessageBody } from './talk-message';
+import type { ChatMessageBody } from './chat-message';
+import { TalkMessage, type AvailableTalkMessage } from './talk-message';
 import { rootOfCard, type ThreadRoot } from './thread-roots';
 import type { FollowEnd } from './use-follow-end';
 import { useFriendTyping } from './use-friend-typing';
@@ -198,7 +200,7 @@ export function MessageList({
       ))}
       <OutgoingList
         entries={outgoing}
-        messages={messages}
+        answered={(messageId) => answeredView(messageId, messages, ownPersonId)}
         isNewlySent={isNewlySent}
         onRetry={(commandId) => void controller.retry(commandId)}
         onDismiss={controller.dismiss}
@@ -217,7 +219,7 @@ function bodyOf(
   state: ThreadState,
   controller: ThreadController,
   recordingPaused: boolean,
-): TalkMessageBody {
+): ChatMessageBody {
   const { body } = message;
   if (body.kind === 'text') return { kind: 'text', text: body.text };
   const root = rootOfCard(body.content);

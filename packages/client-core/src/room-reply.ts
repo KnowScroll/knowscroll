@@ -35,6 +35,8 @@ export interface RoomQuoteView {
   /** Undefined when the original is gone: the strip says so and does not jump. */
   readonly author: string | undefined;
   readonly preview: string;
+  /** The original is still there, but the reader blocked who wrote it: no reply to it is taken any more. */
+  readonly blocked?: boolean;
 }
 
 /**
@@ -66,6 +68,22 @@ export function roomQuoteView(
         preview: replyTo.original.preview,
       }
     : gone;
+}
+
+/**
+ * The quote of a reply that is still on its way, from the reader's copy of what it answers. Nothing while that is not loaded,
+ * nor when it is a resident's message the reader keeps away: that one can still be answered.
+ */
+export function roomAnsweredView(
+  messageId: string,
+  loaded: readonly RoomMessage[],
+  ownPersonId: string | undefined,
+): RoomQuoteView | undefined {
+  const original = loaded.find((candidate) => candidate.messageId === messageId);
+  if (original === undefined || original.status === 'muted') return undefined;
+  const { sequence } = original;
+  const view = roomQuoteView({ messageId, sequence, original: { status: 'unavailable' } }, [original], ownPersonId);
+  return original.status === 'blocked' ? { ...view, blocked: true } : view;
 }
 
 /** One run of a message's text: plain words, or the span the server stored as naming someone. */

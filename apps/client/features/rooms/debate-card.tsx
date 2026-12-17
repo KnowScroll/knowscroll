@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { RoomDebate } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Tag, Text } from '@knowscroll/ui';
+import { Banner, printedSurface, Tag, Text } from '@knowscroll/ui';
 import { ChoiceRow } from './choice-row';
 import { closesWords } from './sky-words';
 
@@ -42,7 +42,8 @@ export function DebateCard({
   const counted = debate.sides.every((side) => side.votes !== undefined);
   const total = debate.sides.reduce((sum, side) => sum + (side.votes ?? 0), 0);
   return (
-    <View style={styles.card} testID="debate-card">
+    // Paper on either ground, as the cards among the messages.
+    <View style={styles.card} {...printedSurface()} testID="debate-card">
       <View style={styles.tags}>
         <Tag label="Debate" />
         <Tag label={closed ? 'Closed' : `Closes ${closesWords(debate.closesAt)}`} />

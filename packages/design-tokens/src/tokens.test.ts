@@ -271,6 +271,8 @@ describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
       [`New since on ${ground}`, theme.newSince, ground],
       [`Didn’t send on ${ground}`, theme.danger, ground],
       [`a picked row on ${ground}`, theme.textQuiet, over(theme.selected, ground)],
+      [`a resident’s name on a mention band on ${ground}`, theme.text, over(theme.mentionBand, ground)],
+      [`a quiet line on a mention band on ${ground}`, theme.textQuiet, over(theme.mentionBand, ground)],
       [`a date capsule on ${ground}`, theme.capsule.text, over(theme.capsule.fill, ground)],
       [`the header on ${ground}`, theme.bar.text, over(theme.bar.fill, ground)],
       [`the field on ${ground}`, theme.input.text, over(theme.input.fill, ground)],
@@ -279,6 +281,11 @@ describe('Talk themes (T3 kit, D-145; Daylight, D-503)', () => {
         `${person}’s name on ${ground}`,
         theme.nameOf(person),
         ground,
+      ]),
+      ...people.map((person): [string, string, string] => [
+        `${person}’s name on a mention band on ${ground}`,
+        theme.nameOf(person),
+        over(theme.mentionBand, ground),
       ]),
     ]);
     const onItsOwn: [string, string, string][] = [

@@ -1,17 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import type {
-  AiContributionKind,
-  ResidentColour,
-  ResidentRole,
-  RoomKit,
-  RoomMessageAsk,
-  RoomSpeechTrigger,
-} from '@knowscroll/contracts';
-import { content, spacing } from '@knowscroll/design-tokens';
-import { Button, Text } from '@knowscroll/ui';
+import type { AiAuthor, AiContributionKind, RoomMessageAsk, RoomSpeechTrigger } from '@knowscroll/contracts';
+import { spacing } from '@knowscroll/design-tokens';
+import { TalkButton, Text, useTalkTheme } from '@knowscroll/ui';
 import { AiLabel } from './ai-label';
-import { ResidentMark, residentColourOf } from './identity/room-emblem';
-import { useGroundInk, useQuietButton, useResidentInk } from './identity/room-ground';
+import { residentColourOf } from './identity/room-emblem';
 import { askedLine } from './ask-words';
 
 /** What an AI contribution is, in words: "A counterexample", never a score. */
@@ -42,60 +34,47 @@ export const WHY_WORDS = {
 export const ASKS_IN_WORDS = 'Asks a person in';
 
 /**
- * The head of a resident's message: its name, the AI label that never comes off, what kind of contribution it is and
- * why it spoke: because a member asked ("Asked by Lena · The other side") or, when it spoke on its own, the reason the
- * room's rules named. The name goes first, so a reader sees who is speaking and, beside it, that it is an AI.
+ * The head of a resident's message: its name, the AI label in its colour that never comes off, what kind of contribution it
+ * is and why it spoke: because a member asked ("Asked by Lena · The other side") or, when it spoke on its own, the reason
+ * the room's rules named. The name goes first, so a reader sees who is speaking and, beside it, that it is an AI.
  */
 export function ResidentHeader({
-  name,
-  label,
+  author,
   suggestion,
   trigger,
   asksIn = false,
   ask,
   ownPersonId,
-  kit,
-  resident,
 }: {
-  readonly name: string;
-  readonly label: string;
+  readonly author: Pick<AiAuthor, 'name' | 'label' | 'colour'>;
   readonly suggestion: AiContributionKind | undefined;
   readonly trigger: RoomSpeechTrigger | undefined;
   /** This is the last line of a scene, the one that asks a person in. */
   readonly asksIn?: boolean;
   readonly ask?: RoomMessageAsk | undefined;
   readonly ownPersonId?: string | undefined;
-  /** The room's kit and which resident this is: the mark it wears in this room (D-170). Absent, no mark is drawn. */
-  readonly kit?: RoomKit | undefined;
-  readonly resident?: { readonly role: ResidentRole; readonly colour: ResidentColour } | undefined;
 }) {
-  // Straight on the room's ground (General) these lines take the kit's ink; on a plain page they keep paper's.
-  const ink = useGroundInk(content.ink);
-  const inkSoft = useGroundInk(content.ink2);
-  const nameInk = useResidentInk(resident === undefined ? content.ink : residentColourOf(resident.colour));
+  const theme = useTalkTheme();
   return (
     <View style={styles.head} testID="resident-header">
       <View style={styles.line}>
-        {kit === undefined || resident === undefined ? null : (
-          <ResidentMark kit={kit} resident={resident} testID="resident-mark" />
-        )}
-        <Text variant="ui" color={resident === undefined ? ink : nameInk} testID="resident-name">
-          {name}
+        <Text variant="metaS" color={theme.text} testID="resident-name">
+          {author.name}
         </Text>
-        <AiLabel label={label} ringLabel="resident, AI" />
+        <AiLabel label={author.label} ringLabel="resident, AI" colour={residentColourOf(author.colour)} />
         {suggestion === undefined ? null : (
-          <Text variant="metaS" color={inkSoft}>
+          <Text variant="metaS" color={theme.textQuiet}>
             {KIND_WORDS[suggestion]}
           </Text>
         )}
       </View>
       {trigger === undefined ? null : (
-        <Text variant="metaS" color={inkSoft} testID="resident-why">
+        <Text variant="metaS" color={theme.textQuiet} testID="resident-why">
           {asksIn ? ASKS_IN_WORDS : WHY_WORDS[trigger]}
         </Text>
       )}
       {ask === undefined ? null : (
-        <Text variant="metaS" color={inkSoft} testID="resident-asked">
+        <Text variant="metaS" color={theme.textQuiet} testID="resident-asked">
           {askedLine(ask, ownPersonId)}
         </Text>
       )}
@@ -107,19 +86,17 @@ export function ResidentHeader({
  * The one line a Quieter reader sees in place of a resident's unprompted message. The words are one tap away.
  */
 export function FoldedResident({ name, onShow }: { readonly name: string; readonly onShow: () => void }) {
-  const ink = useGroundInk(content.ink2);
-  const quiet = useQuietButton();
   return (
     <View style={styles.line} testID="resident-folded">
-      <Text variant="metaS" color={ink}>
+      <Text variant="metaS" color={useTalkTheme().textQuiet}>
         {name} added something.
       </Text>
-      <Button label="Show" size="sm" variant={quiet} onPress={onShow} testID="resident-show" />
+      <TalkButton label="Show" small onPress={onShow} testID="resident-show" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: spacing[1] },
+  head: { gap: spacing[0.5], marginTop: spacing[2], marginBottom: spacing[1], marginLeft: 2 },
   line: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
 });
