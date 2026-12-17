@@ -23,7 +23,16 @@ import type {
   RoomTopicTag,
   SendRoomBody,
 } from '@knowscroll/contracts';
-import { BottomSheet, Banner, Button, Skeleton, StateBlock, Text, type ReelPositionHandle } from '@knowscroll/ui';
+import {
+  BottomSheet,
+  Banner,
+  Button,
+  EmojiWords,
+  Skeleton,
+  StateBlock,
+  Text,
+  type ReelPositionHandle,
+} from '@knowscroll/ui';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
@@ -184,7 +193,7 @@ function TopicOrigin({ origin }: { readonly origin: RoomMessage }) {
         </View>
       ) : null}
       <Text variant="bodyS" color={origin.status === 'available' ? content.ink : content.ink2}>
-        {words}
+        <EmojiWords variant="bodyS">{words}</EmojiWords>
       </Text>
     </View>
   );

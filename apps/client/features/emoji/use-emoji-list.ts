@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import type * as List from '@knowscroll/client-core/emoji-list';
+import { fetchEmojiList, type EmojiList } from './load-emoji-list';
 
-export type EmojiList = typeof List;
+export type { EmojiList };
 
 let loading: Promise<EmojiList> | undefined;
 let loaded: EmojiList | undefined;
 
 /** All emoji with their names: a file of its own, fetched once, when somebody first needs it. */
 export function loadEmojiList(): Promise<EmojiList> {
-  loading ??= import('@knowscroll/client-core/emoji-list').then(
+  loading ??= fetchEmojiList().then(
     (list) => (loaded = list),
     (problem: unknown) => {
       loading = undefined;
