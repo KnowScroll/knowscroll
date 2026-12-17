@@ -7,6 +7,7 @@ import {
   type RoomMessage,
   type RoomMessageQuote,
 } from '@knowscroll/contracts';
+import { tidyCut } from './emoji/emoji-pieces';
 import { previewWords } from './talk-reply';
 
 /** A room message that is shown: the only kind that can be replied to or reacted to. */
@@ -65,7 +66,7 @@ export function roomQuoteView(
         messageId: replyTo.messageId,
         sequence: replyTo.sequence,
         author: roomAuthorName(replyTo.original.author, ownPersonId),
-        preview: replyTo.original.preview,
+        preview: tidyCut(replyTo.original.preview),
       }
     : gone;
 }

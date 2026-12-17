@@ -271,6 +271,9 @@ describe('P01 Notifications', () => {
     expect(JSON.parse(mockWrite.mock.calls.at(-1)?.[0] ?? '{}')).toMatchObject({
       inviteBanners: false,
       chatListHidden: false,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       chatBanners: true,
     });
     await f.app.unmount();
@@ -316,6 +319,9 @@ describe('P01 Accessibility & playback', () => {
       chatBanners: true,
       inviteBanners: true,
       chatListHidden: false,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,

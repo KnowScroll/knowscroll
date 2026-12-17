@@ -90,6 +90,10 @@ describe('a topic’s title from the words it began with', () => {
     expect([...long]).toHaveLength(80);
     expect(long.endsWith('…')).toBe(true);
   });
+
+  it('leaves out a party emoji, which a title would show as its code', () => {
+    expect(topicTitleFrom('We did it :party-parrot: at 10:30 🎉')).toBe('We did it at 10:30 🎉');
+  });
 });
 
 describe('a topic’s figures', () => {

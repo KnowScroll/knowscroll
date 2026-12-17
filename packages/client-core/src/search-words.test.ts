@@ -43,6 +43,17 @@ describe('what somebody types into the search', () => {
       { text: '?', found: false },
     ]);
     expect(markWords('nothing here', 'tide')).toEqual([{ text: 'nothing here', found: false }]);
+    // A party emoji is marked whole: half of its code would be words again.
+    expect(markWords('Great :party-parrot: party', 'party')).toEqual([
+      { text: 'Great ', found: false },
+      { text: ':party-parrot:', found: true },
+      { text: ' ', found: false },
+      { text: 'party', found: true },
+    ]);
+    expect(markWords('so :blob-cheer: a tide', 'tide')).toEqual([
+      { text: 'so :blob-cheer: a ', found: false },
+      { text: 'tide', found: true },
+    ]);
     // The longer word first, or "tides" would be marked as "tide" and an "s".
     expect(markWords('the tides', 'tide tides')).toEqual([
       { text: 'the ', found: false },

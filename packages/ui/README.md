@@ -347,6 +347,18 @@ face, who and where, the day, and about two lines; `FoundGroup` lists such rows,
 `FoundText` draws a text whose found pieces are marked (`testID="found-words"`); `TalkRow` takes them for its name as `found`.
 `FootPill` is a dark button over the foot of a chat, like "Back to latest".
 
+### Emoji, EmojiWords and BigEmoji
+
+Related: #1057, D-515.
+
+`EmojiWords` goes inside a `Text` with the same `variant` and draws the emoji of its words; every place that shows what somebody
+wrote uses it. `BigEmoji` is a message with only emoji, and `Emoji` is one in a square of any size. What is an emoji, where its
+file is and whether it moves comes from `EmojiContext`, which the app fills (`apps/client/providers/emoji.tsx`); without it words stay words.
+
+On the web `kept-pictures.ts` plays each moving emoji once and keeps its pictures, `picture-clock.ts` is the one clock that shows them, 25 a
+second, and `in-view.ts` lets those off the screen rest. `plain-canvas.ts` keeps the player's drawing off the graphics card, which held up
+the page. A phone shows its own still emoji, and the party ones moving. The pictures and their licences: `assets/emoji/README.md`.
+
 ### Keyboard on the web
 
 React Native Web gives a checkbox, radio or switch Enter but reserves Space for button roles. Spread

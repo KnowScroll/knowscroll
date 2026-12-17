@@ -96,6 +96,7 @@ export const iconShapes = {
   corrected: [path('M4 20h4L19 9l-4-4L4 16z')],
   lock: [{ kind: 'rect', x: 5, y: 11, width: 14, height: 10, rx: 2 }, path('M8 11V8a4 4 0 0 1 8 0v3')],
   shield: [path('M12 3l8 3v6c0 4.5-3.5 8-8 9-4.5-1-8-4.5-8-9V6z')],
+  smile: [circle(12, 12, 9), path('M8.5 14.2c1.8 2.4 5.2 2.4 7 0M9 9.6v.2M15 9.6v.2')],
   plus: [path('M12 5v14M5 12h14')],
   minus: [path('M5 12h14')],
   search: [circle(11, 11, 7), path('M20 20l-4-4')],

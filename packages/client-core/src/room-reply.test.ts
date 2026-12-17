@@ -78,6 +78,9 @@ describe('the quote of a reply', () => {
     expect(
       roomQuoteView(quote(1, { status: 'available', author: asha, preview: 'my question' }), [], asha.personId),
     ).toMatchObject({ author: 'You', preview: 'my question' });
+    expect(
+      roomQuoteView(quote(1, { status: 'available', author: asha, preview: 'so :party-par…' }), [], undefined),
+    ).toMatchObject({ preview: 'so…' });
   });
 
   it('reads as removed when the original is gone, in the server’s copy or the reader’s own', () => {

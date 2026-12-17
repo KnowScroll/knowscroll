@@ -21,7 +21,16 @@ import {
 } from '@knowscroll/client-core';
 import type { MessageReactionKind, RoomDiscussionSummary, RoomMessage, ThreadEpisode } from '@knowscroll/contracts';
 import { radius, spacing } from '@knowscroll/design-tokens';
-import { DateCapsule, ScreenReaderOnly, TalkBubble, TalkButton, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import {
+  DateCapsule,
+  EmojiWords,
+  ScreenReaderOnly,
+  TalkBubble,
+  TalkButton,
+  Text,
+  useDisplay,
+  useTalkTheme,
+} from '@knowscroll/ui';
 import { hasMouse, type ChatMessageBody } from '../conversations/chat-message';
 import { Arriving, ChatScroll, newestKey, OutgoingList, useArrivals } from '../conversations/chat-scroll';
 import { RemovedMessage, RunTime } from '../conversations/message-views';
@@ -386,7 +395,7 @@ function bodyOf(
             tail={false}
           >
             <Text variant="bubble" color={mine ? theme.bubbleOwn.text : theme.bubbleOther.text} selectable={hasMouse()}>
-              {body.note}
+              <EmojiWords variant="bubble">{body.note}</EmojiWords>
             </Text>
           </TalkBubble>
         )}

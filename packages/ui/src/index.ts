@@ -1,5 +1,6 @@
 export { DisplayProvider, DisplayRoot, useDisplay, type Display } from './display/display';
 export { Text, useTypeStyle, type TextProps } from './text/text';
+export { stillComposing } from './display/composing';
 export { FocusHaloProvider } from './display/focus-halo';
 export { useFocusRing } from './display/focus-ring';
 export { useFocusOnMount } from './scroll/reader/focus-on-mount';
@@ -67,5 +68,6 @@ export {
   type ReelPositionHandle,
 } from './media/reel-player';
 export { ReelProgress, formatClock, type ReelProgressProps } from './media/reel-progress';
+export * from './emoji';
 export * from './talk';
 export * from './motion';

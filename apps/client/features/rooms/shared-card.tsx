@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ReelAsk } from '@knowscroll/client-core';
 import type { ConversationContentProjection, RoomReelState } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
-import { CardButton, Tag, Text } from '@knowscroll/ui';
+import { CardButton, EmojiWords, Tag, Text } from '@knowscroll/ui';
 import { useChatPaper } from './chat-paper';
 import { ReelRequest } from './reel-cards';
 
@@ -53,7 +53,7 @@ export function SharedCard({
       )}
       {note === undefined ? null : (
         <Text variant="bodyS" color={universe.ink}>
-          {note}
+          <EmojiWords variant="bodyS">{note}</EmojiWords>
         </Text>
       )}
       <View style={styles.actions}>

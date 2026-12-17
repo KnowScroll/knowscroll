@@ -102,6 +102,13 @@ published on 2026-10-19 and is not adopted the same day).
 | @types/three | 0.186.0 | 2026-09-11 | MIT (dev only) |
 | expo-gl | 58.0.3 | 2026-10-01 | MIT (D-100: the native canvas for three.js; the version in `bundledNativeModules.json`, `~58.0.3`; its `react-native-reanimated` peer is optional and unused) |
 
+Emoji in Talk (D-515, #1057):
+
+| Package | Version | Published | Licence |
+|---|---|---|---|
+| lottie-web | 5.13.0 | 2025-05-21 | MIT (plays Google's moving emoji on the web. Only its light canvas build is used, in a file of its own that is loaded late, about 55 KB packed. It has no formulas, so nothing in a file is run as code) |
+| emojibase-data | 18.0.0 | 2026-10-16 | MIT (dev only: names and groups for `scripts/emoji/build-list.mjs`. The app has the list that script writes. Its `emojibase` peer is not used) |
+
 Client data (S1.4, #227; not part of Expo's bundled modules):
 
 | Package | Version | Published | Licence | Peer notes |

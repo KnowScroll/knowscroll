@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { personColours, talkMotion } from '@knowscroll/design-tokens';
 import { REACTION_LABELS } from '@knowscroll/ui';
+import { AppEmoji } from '../../providers/emoji';
 import { placeViews } from '../conversations/talk-test-places';
 import { TalkGalleryScreen, talkGalleryMarker } from './talk-gallery-screen';
 
@@ -22,7 +23,7 @@ describe('the Talk gallery', () => {
 
   it('shows Talk’s two grounds with a chat on each, and what a message can look like there', async () => {
     await render(<TalkGalleryScreen />);
-    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(21);
+    expect(screen.getAllByTestId('talk-ground', { includeHiddenElements: true })).toHaveLength(23);
     for (const name of ['sky', 'daylight']) {
       expect(screen.getByTestId(`talk-gallery-${name}`)).toBeOnTheScreen();
       expect(screen.getByTestId(`talk-gallery-messages-${name}`)).toBeOnTheScreen();
@@ -48,6 +49,17 @@ describe('the Talk gallery', () => {
     await fireEvent.changeText(sky.getByLabelText('Search names and messages, sky'), 'bulge');
     expect(sky.getAllByTestId('found-words')).toHaveLength(1);
     expect(sky.getByRole('button', { name: 'Back to latest' })).toBeOnTheScreen();
+  });
+
+  it('has emoji among words, alone and big, and every party emoji', async () => {
+    await render(
+      <AppEmoji>
+        <TalkGalleryScreen />
+      </AppEmoji>,
+    );
+    const sky = within(screen.getByTestId('talk-gallery-emoji-sky'));
+    expect(sky.getAllByTestId('big-emoji')).toHaveLength(3);
+    expect(sky.getAllByTestId('party-blob-cheer')).toHaveLength(2);
   });
 
   it('has a friend who types, and sends or stops', async () => {

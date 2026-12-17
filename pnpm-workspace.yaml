@@ -101,6 +101,10 @@ catalog:
   react-native-svg: 15.16.0
   # The space views (D-100): three.js on a DOM canvas on the web and on expo-gl on native.
   three: 0.186.1
+  # Plays Google's moving emoji (D-515). Only the light canvas build is loaded, late, and only on the web.
+  lottie-web: 5.13.0
+  # The names and groups of all emoji, for scripts/emoji/build-list.mjs only: the app has the list that script writes.
+  emojibase-data: 18.0.0
   '@types/three': 0.186.0
   '@types/react': 19.3.0
   # Client data (not part of Expo's bundled modules; the oRPC client entries are listed with the

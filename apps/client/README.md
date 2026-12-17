@@ -956,6 +956,10 @@ Related: #242.
   opens the same sheet as Start a thread and creates a thread for the same two people (D-149, D-505). The thread's messages
   (`features/threads/thread-messages.tsx`) use the same message, and its menu adds What if... and Another perspective.
   Not drawn yet: the Talk list in the new look, the party and places (T-D).
+- `features/emoji/` (D-515, #1057; *implemented, browser-tested over labelled fixtures*): the picker (`emoji-picker.tsx`; `picker-rows.ts` places its rows, and only those in view
+  are drawn), the list over the box while a code is typed (`emoji-suggestions.tsx`), and the pictures over the message box (`box-emoji.web.tsx`). `use-message-box.ts` in `features/conversations/`
+  turns the message into what stands in the box and back. The big list of names is a late file (`load-emoji-list.ts`). `providers/emoji.tsx` says what is an emoji in every text of the
+  app and where its file is: `public/assets/emoji/google-1/`, made by `scripts/emoji/fetch-moving.mjs`.
 - SEEN and Light (v3 T-C, D-150, D-151; *implemented, runtime-verified on the fixture stack; seen on dev, 2 Nov, fidelity-v3: SEEN under the last bubble*): under the
   person's own latest message `message-list.tsx` draws "13:15 · Sent", or "13:15 · Seen" once client-core's
   `peerReadThrough` (from the snapshot and every catch-up page, present only while both people share) reaches it

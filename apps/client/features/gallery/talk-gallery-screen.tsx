@@ -48,6 +48,7 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { first } from './gallery-params';
 import { Banners } from './talk-gallery-banner';
 import { CardBoxAndMenu, HeaderAndCard } from './talk-gallery-chat';
+import { Emojis } from './talk-gallery-emoji';
 import { ListRows } from './talk-gallery-list';
 import { Call } from './talk-gallery-call';
 import { Search } from './talk-gallery-search';
@@ -398,6 +399,9 @@ export function TalkGalleryScreen() {
         </Section>
         <Section title="A friend who types">
           <FriendTypes />
+        </Section>
+        <Section title="Emoji">
+          <Emojis />
         </Section>
         <Section title="Search">
           <Search />

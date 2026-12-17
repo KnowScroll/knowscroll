@@ -5,6 +5,8 @@ import type { ConversationContentProjection } from '@knowscroll/contracts';
 import { clockTime, type OutgoingMessage, type QuoteView } from '@knowscroll/client-core';
 import { borderWidth, content, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
 import {
+  BigEmoji,
+  EmojiWords,
   Button,
   FadeIn,
   Icon,
@@ -18,6 +20,7 @@ import {
   useDisplay,
   useTalkTheme,
 } from '@knowscroll/ui';
+import { bigEmoji } from '../../providers/emoji';
 import { useChatSides } from './use-chat-sides';
 import { WorkPaper } from './work-card';
 
@@ -239,18 +242,26 @@ export function OutgoingBubble({
   const failed = status === 'unconfirmed' || status === 'not_sent';
   const answerGone =
     status === 'not_sent' && replyTo !== undefined && answered !== undefined && answered.author === undefined;
+  const big = entry.body.kind === 'text' ? bigEmoji(entry.body.text) : undefined;
+  const quote =
+    answered?.author === undefined ? null : (
+      <QuoteStrip onOwnBubble author={answered.author} preview={answered.preview} onJump={undefined} />
+    );
   return (
     <View style={styles.sending} testID="outgoing-message">
       {entry.body.kind === 'text' ? (
         <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-words">
-          <TalkBubble mine failed={failed}>
-            {answered?.author === undefined ? null : (
-              <QuoteStrip onOwnBubble author={answered.author} preview={answered.preview} onJump={undefined} />
-            )}
-            <Text variant="bubble" color={failed ? theme.text : theme.bubbleOwn.text}>
-              {entry.body.text}
-            </Text>
-          </TalkBubble>
+          {big !== undefined && quote === null ? null : (
+            <TalkBubble mine failed={failed} tail={big === undefined}>
+              {quote}
+              {big === undefined ? (
+                <Text variant="bubble" color={failed ? theme.text : theme.bubbleOwn.text}>
+                  <EmojiWords variant="bubble">{entry.body.text}</EmojiWords>
+                </Text>
+              ) : null}
+            </TalkBubble>
+          )}
+          {big === undefined ? null : <BigEmoji looks={big} mine />}
         </View>
       ) : entry.shows === undefined ? null : (
         <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-card">

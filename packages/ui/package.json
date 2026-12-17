@@ -17,6 +17,7 @@
     "@knowscroll/scroll-model": "workspace:*",
     "expo-clipboard": "catalog:",
     "expo-haptics": "catalog:",
+    "lottie-web": "catalog:",
     "react": "catalog:",
     "react-native": "catalog:",
     "react-native-gesture-handler": "catalog:",

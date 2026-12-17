@@ -257,4 +257,13 @@ describe('what a banner says', () => {
     expect(words).toHaveLength(160);
     expect(words).toMatch(/…$/);
   });
+
+  it('never has half a party emoji, and says its name', () => {
+    const { words } = messageBannerWords(banner({ words: `${'x'.repeat(150)} :party-parrot: and more` }));
+    expect(words).toBe(`${'x'.repeat(150)}…`);
+    expect(messageBannerWords(banner({ words: 'great :party-parrot:' }))).toMatchObject({
+      words: 'great :party-parrot:',
+      action: 'Ravi: great party parrot. Open the chat',
+    });
+  });
 });

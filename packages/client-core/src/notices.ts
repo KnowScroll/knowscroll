@@ -4,6 +4,7 @@ import type { AccountScope } from './account-scope';
 import { NOW_MS, type BannerWords } from './message-banners';
 import { roomListKey } from './room';
 import { listTime } from './talk-format';
+import { spokenEmoji, tidyCut } from './emoji/emoji-pieces';
 
 const VERSION = 'notices.v1' as const;
 
@@ -103,14 +104,14 @@ export function noticeBannerWords(notice: Notice, now: Date = new Date()): Banne
     };
   }
   const lead = `${noticeActorName(notice)} mentioned you`;
-  const words = notice.preview === undefined ? undefined : `“${notice.preview}”`;
+  const words = notice.preview === undefined ? undefined : `“${tidyCut(notice.preview)}”`;
   const made = new Date(notice.createdAt);
   const when = now.getTime() - made.getTime() > NOW_MS ? listTime(made, now) : 'now';
   return {
     label: `${notice.room.name} · ${when}`,
     lead,
     words,
-    action: `${words === undefined ? `${lead}.` : `${lead}: ${words}`} Open ${notice.room.name} at the message`,
+    action: `${words === undefined ? `${lead}.` : `${lead}: ${spokenEmoji(words)}`} Open ${notice.room.name} at the message`,
   };
 }
 
