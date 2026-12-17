@@ -1,10 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, View, type HostInstance } from 'react-native';
-import { capsuleLabel, clockTime, type ShownReaction } from '@knowscroll/client-core';
+import { capsuleLabel, clockTime, spokenEmoji, type ShownReaction } from '@knowscroll/client-core';
 import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import { radius, spacing } from '@knowscroll/design-tokens';
 import {
+  BigEmoji,
   HoldLayer,
   CardLight,
   HoldRing,
@@ -22,6 +23,7 @@ import {
   type Spot,
   type WindowRect,
 } from '@knowscroll/ui';
+import { bigEmoji } from '../../providers/emoji';
 import { MarkedText } from '../talk-search/marked-text';
 import { useChatColumn } from './chat-column';
 import { ReactorSheet } from './reactor-sheet';
@@ -230,6 +232,7 @@ export function ChatMessage(props: ChatMessageProps) {
     }
   };
 
+  const big = body.kind === 'text' ? bigEmoji(body.text) : undefined;
   const words = (copied: boolean) => ({
     variant: 'bubble' as const,
     color: mine ? theme.bubbleOwn.text : theme.bubbleOther.text,
@@ -248,7 +251,7 @@ export function ChatMessage(props: ChatMessageProps) {
           onLongPress={() => undefined}
         />
       );
-    if (body.kind === 'text')
+    if (body.kind === 'text' && big === undefined)
       return (
         <TalkBubble
           mine={mine}
@@ -268,13 +271,22 @@ export function ChatMessage(props: ChatMessageProps) {
         </TalkBubble>
       );
     return (
-      <View style={styles.card}>
+      <View
+        style={[styles.card, big !== undefined && mine ? styles.end : null]}
+        testID={big === undefined ? undefined : copied ? 'held-message' : `bubble-${String(sequence)}`}
+      >
         {quoted === null ? null : (
           <TalkBubble mine={mine} by={by} edge={edge} tail={false}>
             {quoted}
           </TalkBubble>
         )}
-        {copied ? <Still>{body.node}</Still> : body.node}
+        {big !== undefined ? (
+          <BigEmoji looks={big} mine={mine} />
+        ) : body.kind === 'text' ? null : copied ? (
+          <Still>{body.node}</Still>
+        ) : (
+          body.node
+        )}
         <CardLight lit={lit && !copied} />
       </View>
     );
@@ -292,7 +304,7 @@ export function ChatMessage(props: ChatMessageProps) {
       {body.kind === 'text' ? (
         <View
           accessible={Platform.OS !== 'web'}
-          accessibilityLabel={`${spoken}: ${body.text}`}
+          accessibilityLabel={`${spoken}: ${spokenEmoji(body.text)}`}
           accessibilityActions={actions}
           onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
         >

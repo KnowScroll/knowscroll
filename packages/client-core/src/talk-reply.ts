@@ -5,6 +5,7 @@ import {
   type PublicPersonRef,
 } from '@knowscroll/contracts';
 import type { ReactionWish } from './reaction-wishes';
+import { tidyCut } from './emoji/emoji-pieces';
 
 /** What both a direct message and a thread message look like to the parts of Talk that quote and react to them. */
 export type QuotableMessage =
@@ -35,7 +36,7 @@ const PREVIEW_LENGTH = 120;
 export function previewWords(text: string): string {
   const words = text.replace(/\s+/gu, ' ').trim();
   const letters = [...words];
-  return letters.length <= PREVIEW_LENGTH ? words : `${letters.slice(0, PREVIEW_LENGTH - 1).join('')}…`;
+  return letters.length <= PREVIEW_LENGTH ? words : tidyCut(`${letters.slice(0, PREVIEW_LENGTH - 1).join('')}…`);
 }
 
 /** The first words of a message: its text, or a card's note, or nothing for a card with none. */
@@ -79,7 +80,7 @@ export function quoteView(replyTo: MessageQuote, loaded: readonly QuotableMessag
         messageId: replyTo.messageId,
         sequence: replyTo.sequence,
         author: nameOf(replyTo.original.author),
-        preview: replyTo.original.preview,
+        preview: tidyCut(replyTo.original.preview),
       }
     : { messageId: replyTo.messageId, sequence: replyTo.sequence, author: undefined, preview: '' };
 }

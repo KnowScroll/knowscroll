@@ -68,11 +68,11 @@ export function spokenEmoji(text: string): string {
   return said;
 }
 
-/** A text that was cut short (`…`) in the middle of a party emoji's code, without that half. */
+const isHalf = (fits: (code: string) => boolean) => PARTY_EMOJI.some(({ code }) => fits(code));
+
+/** A text that was cut short (`…`) in the middle of a party emoji's code, without that half. For previews, never for a message. */
 export function tidyCut(text: string): string {
-  const half = /\s*:([a-z-]+)…$/u.exec(text);
-  const start = half?.[1];
-  return half === null || start === undefined || !PARTY_EMOJI.some(({ code }) => code.startsWith(start))
-    ? text
-    : `${text.slice(0, half.index)}…`;
+  return text
+    .replace(/\s*:([a-z-]+)…$/u, (cut, half: string) => (isHalf((code) => code.startsWith(half)) ? '…' : cut))
+    .replace(/^…([a-z-]+):\s*/u, (cut, half: string) => (isHalf((code) => code.endsWith(half)) ? '…' : cut));
 }

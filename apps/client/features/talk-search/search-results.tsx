@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  tidyCut,
   foundView,
   hasWords,
   markWords,
@@ -92,7 +93,7 @@ function Hit({ hit, words, now, oneChat }: { hit: TalkSearchHit; words: string; 
       who={who}
       where={where}
       day={day}
-      pieces={markWords(hit.excerpt, words)}
+      pieces={markWords(tidyCut(hit.excerpt), words)}
       current={here?.found?.messageId === messageId}
       testID={`found-${messageId}`}
     />

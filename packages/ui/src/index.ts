@@ -67,5 +67,6 @@ export {
   type ReelPositionHandle,
 } from './media/reel-player';
 export { ReelProgress, formatClock, type ReelProgressProps } from './media/reel-progress';
+export * from './emoji';
 export * from './talk';
 export * from './motion';

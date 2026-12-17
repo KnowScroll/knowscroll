@@ -4,6 +4,7 @@ import { borderWidth, radius, spacing, universe } from '@knowscroll/design-token
 import { useFocusRing } from '../display/focus-ring';
 import { linkPress } from '../display/link';
 import { currentPageSemantics, linkSemantics } from '../display/semantics';
+import { EmojiWords } from '../emoji';
 import { Icon } from '../icons/icon';
 import type { IconName } from '../icons/icon-paths';
 import { PressScale } from '../motion';
@@ -30,7 +31,9 @@ export function FoundText({
             {piece.text}
           </NativeText>
         ) : (
-          piece.text
+          <EmojiWords key={n} variant={text.variant}>
+            {piece.text}
+          </EmojiWords>
         ),
       )}
     </Text>

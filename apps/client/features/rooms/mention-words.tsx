@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text as NativeText } from 'react-native';
 import { mentionSpans } from '@knowscroll/client-core';
 import type { RoomMention } from '@knowscroll/contracts';
+import { EmojiWords } from '@knowscroll/ui';
 import { mentionChipOf, type MentionChip } from '@knowscroll/design-tokens';
 import { residentColourOf } from './identity/room-emblem';
 
@@ -66,9 +67,14 @@ export function mentionedWords(
     readonly ownPersonId: string | undefined;
   },
 ): ReactNode {
-  if (mentions === undefined || mentions.length === 0) return text;
+  if (mentions === undefined || mentions.length === 0) return <EmojiWords variant="bubble">{text}</EmojiWords>;
   return mentionSpans(text, mentions).map((span, index) => {
-    if (span.kind === 'words') return span.text;
+    if (span.kind === 'words')
+      return (
+        <EmojiWords key={`words-${String(index)}`} variant="bubble">
+          {span.text}
+        </EmojiWords>
+      );
     const look = chipLook(span.mention, context);
     return (
       <NativeText

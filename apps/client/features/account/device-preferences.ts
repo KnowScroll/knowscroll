@@ -23,6 +23,8 @@ export interface DevicePreferences {
   readonly inviteBanners: boolean;
   /** On a desktop, Talk's list beside an open chat was put away (#1055). The button for it is in the chat, not in Account. */
   readonly chatListHidden: boolean;
+  /** Emoji move wherever they are written. Reduced motion stops them too. */
+  readonly movingEmoji: boolean;
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
    * controls (#666). Dark is the default. It replaces D-151's Talk-only `talkTheme`, which is read
@@ -43,6 +45,7 @@ export const defaultDevicePreferences: DevicePreferences = {
   chatBanners: true,
   inviteBanners: true,
   chatListHidden: false,
+  movingEmoji: true,
   appearance: defaultAppearance,
   universeTrial: false,
   universeFrameRate: false,
@@ -99,6 +102,7 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     )!,
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
     chatListHidden: typeof record.chatListHidden === 'boolean' ? record.chatListHidden : defaults.chatListHidden,
+    movingEmoji: typeof record.movingEmoji === 'boolean' ? record.movingEmoji : defaults.movingEmoji,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,
     universeFrameRate:

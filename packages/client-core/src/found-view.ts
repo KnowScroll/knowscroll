@@ -1,6 +1,7 @@
 import type { TalkSearchHit, ThreadSummary } from '@knowscroll/contracts';
 import { joinNames } from './party-lines';
 import { threadTitleOf } from './thread-inbox';
+import { spokenEmoji, tidyCut } from './emoji/emoji-pieces';
 
 /** What stands beside the words of a message that a search found. */
 export interface FoundView {
@@ -49,6 +50,6 @@ export function foundView(hit: TalkSearchHit, now: Date, oneChat = false): Found
     who,
     where,
     day,
-    label: `${[where === undefined ? who : `${who} ${where}`, day].join(', ')}: ${hit.excerpt}`,
+    label: `${[where === undefined ? who : `${who} ${where}`, day].join(', ')}: ${spokenEmoji(tidyCut(hit.excerpt))}`,
   };
 }

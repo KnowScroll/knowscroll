@@ -98,10 +98,12 @@ describe('a text that was cut short', () => {
     expect(tidyCut('We did it :party-par…')).toBe('We did it…');
     expect(tidyCut('We did it :party-parrot:…')).toBe('We did it :party-parrot:…');
     expect(tidyCut('We did it :p…')).toBe('We did it…');
+    expect(tidyCut('…ty-parrot: we did it')).toBe('…we did it');
   });
 
   test('other words stay', () => {
-    for (const text of ['at 10:3…', 'see: th…', 'a :zzz…', 'whole', ':party-parrot']) expect(tidyCut(text)).toBe(text);
+    for (const text of ['at 10:3…', 'see: th…', '…he said: no', 'a :zzz…', 'whole', ':party-parrot'])
+      expect(tidyCut(text)).toBe(text);
   });
 });
 

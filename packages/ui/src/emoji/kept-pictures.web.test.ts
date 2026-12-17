@@ -1,0 +1,116 @@
+import { DecompressionStream } from 'node:stream/web';
+import { TextDecoder, TextEncoder } from 'node:util';
+import { gzipSync } from 'node:zlib';
+import { createKeeper, edgeFor, type EmojiPlayer } from './kept-pictures';
+
+// Every browser has these; the one the tests run in does not.
+Object.assign(globalThis, { DecompressionStream, TextDecoder, TextEncoder });
+
+const drawn = jest.fn();
+const pen = { clearRect: jest.fn(), drawImage: drawn };
+const animation = { ip: 0, op: 120, fr: 60, rest: 60 };
+
+/** A player that notes which pictures it was asked to draw. */
+function player() {
+  const asked: number[] = [];
+  const ended = jest.fn();
+  const load: EmojiPlayer['loadAnimation'] = ({ container }) => {
+    container.append(document.createElement('canvas'));
+    return { totalFrames: 120, frameRate: 60, goToAndStop: (frame) => asked.push(frame), destroy: ended };
+  };
+  return { asked, ended, loadPlayer: () => Promise.resolve({ loadAnimation: load }) };
+}
+
+beforeEach(() => {
+  drawn.mockClear();
+  jest
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockImplementation(() => pen as unknown as CanvasRenderingContext2D);
+});
+afterEach(() => jest.restoreAllMocks());
+
+const packed = () => new Uint8Array(gzipSync(JSON.stringify(animation)));
+const plain = () => new TextEncoder().encode(JSON.stringify(animation));
+
+test('an emoji is drawn once, 25 pictures a second, whoever asks', async () => {
+  const { asked, ended, loadPlayer } = player();
+  const read = jest.fn(() => Promise.resolve(plain()));
+  const keeper = createKeeper({ loadPlayer, read });
+  const [one, two] = await Promise.all([keeper.take('a.bin', 64), keeper.take('a.bin', 64)]);
+  expect(one).toBe(two);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(asked).toHaveLength(50);
+  expect(asked[0]).toBe(0);
+  expect(asked[25]).toBeCloseTo(60);
+  expect(ended).toHaveBeenCalledTimes(1);
+  expect(document.querySelectorAll('[data-emoji-drawing]')).toHaveLength(0);
+});
+
+test('a file that a server left packed is unpacked here', async () => {
+  const { asked, loadPlayer } = player();
+  const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(packed()) });
+  await keeper.take('a.bin', 64);
+  expect(asked).toHaveLength(50);
+});
+
+test('it starts with its whole picture and goes round', async () => {
+  const { loadPlayer } = player();
+  const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(plain()) });
+  const kept = await keeper.take('a.bin', 64);
+  const at = (seconds: number) => {
+    drawn.mockClear();
+    kept?.draw(pen as unknown as CanvasRenderingContext2D, 64, seconds);
+    const [, x, y] = drawn.mock.calls[0] as number[];
+    return [x, y];
+  };
+  // Ten pictures a row: the 25th stands in the third row, at the sixth place.
+  // Two empty dots between them, or the edge of one would show at the edge of the next.
+  expect(at(0)).toEqual([5 * 66, 2 * 66]);
+  expect(at(1)).toEqual([0, 0]);
+  expect(at(2)).toEqual(at(0));
+});
+
+test('a file that is not there, or not an animation, is nothing, and can be asked for again', async () => {
+  const { loadPlayer } = player();
+  const read = jest
+    .fn<Promise<Uint8Array<ArrayBuffer>>, []>()
+    .mockRejectedValueOnce(new Error('404'))
+    .mockResolvedValueOnce(new TextEncoder().encode('<!doctype html>'))
+    .mockResolvedValue(plain());
+  const keeper = createKeeper({ loadPlayer, read });
+  expect(await keeper.take('a.bin', 64)).toBeUndefined();
+  expect(await keeper.take('a.bin', 64)).toBeUndefined();
+  expect(await keeper.take('a.bin', 64)).toBeDefined();
+});
+
+test('what nobody shows any more goes when there is too much, the oldest first', async () => {
+  const { loadPlayer } = player();
+  const read = jest.fn((_: string) => Promise.resolve(plain()));
+  // One of them is 50 pictures of 64 x 64, 4 bytes a dot.
+  const keeper = createKeeper({ loadPlayer, read, most: 2.5 * 50 * 64 * 64 * 4 });
+  await keeper.take('a', 64);
+  await keeper.take('b', 64);
+  keeper.drop('a', 64);
+  keeper.drop('b', 64);
+  await keeper.take('c', 64);
+  read.mockClear();
+  await keeper.take('b', 64);
+  expect(read).not.toHaveBeenCalled();
+  await keeper.take('a', 64);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+test('what is in view never goes', async () => {
+  const { loadPlayer } = player();
+  const read = jest.fn((_: string) => Promise.resolve(plain()));
+  const keeper = createKeeper({ loadPlayer, read, most: 1 });
+  await keeper.take('a', 64);
+  await keeper.take('b', 64);
+  read.mockClear();
+  await keeper.take('a', 64);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('three sizes are enough', () => {
+  expect([26, 52, 64, 65, 80, 116, 152, 400].map(edgeFor)).toEqual([64, 64, 64, 96, 96, 160, 160, 160]);
+});

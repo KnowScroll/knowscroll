@@ -4,6 +4,7 @@ import { borderWidth, radius, spacing, talkMotion, universe } from '@knowscroll/
 import { useFocusRing } from '../display/focus-ring';
 import { linkPress } from '../display/link';
 import { currentPageSemantics, linkSemantics } from '../display/semantics';
+import { EmojiWords } from '../emoji';
 import { Icon } from '../icons/icon';
 import { FadeIn, PopIn, PressScale, Step } from '../motion';
 import { Text } from '../text/text';
@@ -99,7 +100,7 @@ export function TalkRow({
         </View>
         <FadeIn key={line} arrives={line !== firstLine}>
           <Text variant="rowLine" color={waits ? theme.text : theme.textQuiet} numberOfLines={1}>
-            {line}
+            <EmojiWords variant="rowLine">{line}</EmojiWords>
           </Text>
         </FadeIn>
       </View>

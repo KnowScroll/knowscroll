@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { borderWidth, breakpoints, radius, spacing, talkTiming, universe } from '@knowscroll/design-tokens';
+import { EmojiWords, useEmoji } from '../emoji';
 import { IconButton } from '../actions/icon-button';
 import { useDisplay } from '../display/display';
 import { useFocusRing } from '../display/focus-ring';
@@ -136,10 +137,11 @@ export function QuoteStrip({ onOwnBubble, author, preview, onJump, onLongPress }
   const theme = useTalkTheme();
   const look = onOwnBubble ? theme.quoteOnOwn : theme.quoteOnOther;
   const focus = useFocusRing('onLight');
+  const { say } = useEmoji();
   const removed = author === undefined;
   const label = removed
     ? 'Reply to a message that was removed'
-    : `Reply to ${author}: ${preview}.${onJump === undefined ? '' : ' Go to the original message'}`;
+    : `Reply to ${author}: ${say(preview)}.${onJump === undefined ? '' : ' Go to the original message'}`;
   const body = (
     <>
       <View style={[styles.quoteBar, { backgroundColor: look.bar }]} />
@@ -149,7 +151,7 @@ export function QuoteStrip({ onOwnBubble, author, preview, onJump, onLongPress }
         </Text>
         {removed ? null : (
           <Text variant="meta" color={look.text} numberOfLines={1}>
-            {preview === '' ? 'A shared Reel or Scroll' : preview}
+            <EmojiWords variant="meta">{preview === '' ? 'A shared Reel or Scroll' : preview}</EmojiWords>
           </Text>
         )}
       </View>
@@ -198,7 +200,7 @@ export function ReplyChip({ author, preview, onCancel }: ReplyChipProps) {
           {`Replying to ${author}`}
         </Text>
         <Text variant="meta" color={theme.bar.text} numberOfLines={1}>
-          {preview === '' ? 'A shared Reel or Scroll' : preview}
+          <EmojiWords variant="meta">{preview === '' ? 'A shared Reel or Scroll' : preview}</EmojiWords>
         </Text>
       </View>
       <CancelReply onCancel={onCancel} />

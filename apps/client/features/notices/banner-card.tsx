@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View, type HostInstance, type ViewStyle } from 'react-native';
 import { manyBannerWords, messageBannerWords, noticeBannerWords, type Banner } from '@knowscroll/client-core';
 import { radius, space, spacing } from '@knowscroll/design-tokens';
-import { Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
+import { EmojiWords, Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
 import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { useFlickAway } from '../conversations/use-flick-away';
@@ -103,7 +103,7 @@ export function BannerCard({
           </Text>
           {words.words === undefined ? null : (
             <Text variant="meta" color={space.label2} numberOfLines={2}>
-              {words.words}
+              <EmojiWords variant="meta">{words.words}</EmojiWords>
             </Text>
           )}
         </View>

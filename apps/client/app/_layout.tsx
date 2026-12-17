@@ -10,6 +10,7 @@ import { paintAppearance } from '../platform/appearance-page';
 import { PageSafeArea } from '../platform/page-safe-area';
 import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
+import { AppEmoji } from '../providers/emoji';
 import { fontFamilies } from '../theme/fonts';
 import { registerPictureFonts } from '../theme/picture-fonts';
 
@@ -44,15 +45,17 @@ export default function RootLayout() {
       <DisplayRoot>
         <DevicePreferencesProvider>
           <PreferredDisplay>
-            <PreferredAppearance>
-              <AccountScopeProvider>
-                <StatusBar style="auto" />
-                <ThemeProvider value={navigation}>
-                  <Stack screenOptions={{ headerShown: false }} />
-                </ThemeProvider>
-                <BannerHost />
-              </AccountScopeProvider>
-            </PreferredAppearance>
+            <AppEmoji>
+              <PreferredAppearance>
+                <AccountScopeProvider>
+                  <StatusBar style="auto" />
+                  <ThemeProvider value={navigation}>
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </ThemeProvider>
+                  <BannerHost />
+                </AccountScopeProvider>
+              </PreferredAppearance>
+            </AppEmoji>
           </PreferredDisplay>
         </DevicePreferencesProvider>
       </DisplayRoot>

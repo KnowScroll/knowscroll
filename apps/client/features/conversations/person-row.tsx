@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { View, type HostInstance } from 'react-native';
-import { inboxRowView, listTime, markWords } from '@knowscroll/client-core';
+import { spokenEmoji, inboxRowView, listTime, markWords } from '@knowscroll/client-core';
 import type { DirectConversationSummary } from '@knowscroll/contracts';
 import { TalkRow } from '@knowscroll/ui';
 import { chatOpens } from './chat-opening';
@@ -13,7 +13,10 @@ export const ROW_FACE = 46;
 
 /** The name of a row, from everything it has to say. */
 export const rowName = (...parts: readonly (string | false | undefined)[]): string =>
-  parts.filter((part) => part !== false && part !== undefined && part !== '').join(', ');
+  parts
+    .filter((part): part is string => part !== false && part !== undefined && part !== '')
+    .map(spokenEmoji)
+    .join(', ');
 
 /**
  * A chat with a friend in Talk's list: their face, the last words and when. Listing it records nothing about anyone. Among what
