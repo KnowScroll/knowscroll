@@ -664,3 +664,5 @@ export {
   type MatchmakerChange,
   type SetMatchmakerOptIn,
 } from './matchmaker';
+export { codeQuery, type CodeQuery } from './emoji/code-query';
+export { emojiPieces, onlyEmoji, spokenEmoji, tidyCut, type EmojiPiece } from './emoji/emoji-pieces';
