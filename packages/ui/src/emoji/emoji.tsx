@@ -23,11 +23,15 @@ export function Emoji({ look, size }: { readonly look: EmojiLook; readonly size:
     );
   }
   return moving && look.moving !== undefined ? (
-    <MovingEmoji text={look.text} url={look.moving} size={size} />
+    // Another one, or another size, begins anew with its still emoji.
+    <MovingEmoji key={`${look.moving} ${String(size)}`} text={look.text} url={look.moving} size={size} />
   ) : (
     <StillEmoji text={look.text} size={size} />
   );
 }
+
+/** One message can hold a thousand emoji. After this many of those that move, the rest of its emoji are letters. */
+const MOST_MOVING = 30;
 
 /**
  * The words of a text with its emoji drawn, inside a `Text` of the same type role. An emoji that does not move stays a letter
@@ -37,8 +41,12 @@ export function EmojiWords({ variant, children }: { readonly variant: TypeRole; 
   const { cut, moving } = useEmoji();
   const { fontSize } = useTypeStyle(variant);
   const size = Math.round(fontSize * 1.5);
-  const isLetter = ({ party, moving: url }: EmojiLook) => party === undefined && (!moving || url === undefined);
-  const pieces = cut(children).map((piece) => (typeof piece !== 'string' && isLetter(piece) ? piece.text : piece));
+  const all = cut(children);
+  const moves = (piece: string | EmojiLook) => moving && typeof piece !== 'string' && piece.moving !== undefined;
+  const drawn = new Set(all.flatMap((piece, n) => (moves(piece) ? [n] : [])).slice(0, MOST_MOVING));
+  const pieces = all.map((piece, n) =>
+    typeof piece === 'string' || piece.party !== undefined || drawn.has(n) ? piece : piece.text,
+  );
   if (pieces.every((piece) => typeof piece === 'string')) return children;
   return pieces.map((piece, n) =>
     typeof piece === 'string' ? (

@@ -28,7 +28,7 @@ export function FoundText({
       {pieces.map((piece, n) =>
         piece.found ? (
           <NativeText key={n} allowFontScaling={false} style={[styles.mark, { fontFamily }]} testID="found-words">
-            {piece.text}
+            <EmojiWords variant="uiS">{piece.text}</EmojiWords>
           </NativeText>
         ) : (
           <EmojiWords key={n} variant={text.variant}>

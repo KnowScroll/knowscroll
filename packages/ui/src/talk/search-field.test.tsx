@@ -39,6 +39,21 @@ describe('the search field of Talk', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('steers a list with its keys, but not while a Japanese keyboard is still making a word', async () => {
+    const onKey = jest.fn(() => true);
+    const preventDefault = jest.fn();
+    await renderOn(<Field list={{ id: 'all', active: undefined, onKey }} />);
+    const press = (nativeEvent: object) => fireEvent(field(), 'keyPress', { nativeEvent, preventDefault });
+    await press({ key: 'Enter', isComposing: true });
+    // Safari says so of the Enter that ends the word.
+    await press({ key: 'Enter', isComposing: false, keyCode: 229 });
+    expect(onKey).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+    await press({ key: 'Enter', isComposing: false, keyCode: 13 });
+    expect(onKey).toHaveBeenCalledWith('Enter');
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the one chat it searches, which its name says', async () => {
     await renderOn(
       <Field

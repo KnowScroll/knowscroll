@@ -119,7 +119,7 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     movingEmoji: typeof record.movingEmoji === 'boolean' ? record.movingEmoji : defaults.movingEmoji,
     emojiTone: tones.find((tone) => tone === record.emojiTone) ?? defaults.emojiTone,
     lastEmoji: Array.isArray(record.lastEmoji)
-      ? record.lastEmoji.filter((emoji) => typeof emoji === 'string').slice(0, MOST_LAST_EMOJI)
+      ? [...new Set(record.lastEmoji.filter((emoji) => typeof emoji === 'string'))].slice(0, MOST_LAST_EMOJI)
       : defaults.lastEmoji,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,

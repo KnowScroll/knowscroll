@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 import { radius, spacing, universe } from '@knowscroll/design-tokens';
+import { stillComposing } from '../display/composing';
 import { useFocusRing } from '../display/focus-ring';
 import { Icon } from '../icons/icon';
 import { PressScale } from '../motion';
@@ -93,6 +94,7 @@ export function SearchField({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyPress={(event) => {
+          if (stillComposing(event.nativeEvent)) return;
           if (list?.onKey(event.nativeEvent.key) === true) event.preventDefault();
           else if (event.nativeEvent.key === 'Escape') onClose?.();
         }}

@@ -39,6 +39,12 @@ test('a party emoji stands in the words as a picture with a name', async () => {
   expect(screen.getByTestId('line')).toHaveTextContent(/^We did it\s+today$/u);
 });
 
+test('in a text with very many, the first thirty move and the rest are letters', async () => {
+  await show(line('🎉'.repeat(200)));
+  expect(screen.getByTestId('line').children.filter((child) => typeof child !== 'string')).toHaveLength(30);
+  expect(screen.getByTestId('line')).toHaveTextContent(new RegExp('🎉{170}$', 'u'));
+});
+
 test.each([
   ['with the switch off', { moving: false }],
   ['with less motion', { reducedMotion: true }],

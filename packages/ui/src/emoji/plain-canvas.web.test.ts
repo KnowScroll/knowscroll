@@ -1,19 +1,16 @@
 import { inPlainMemory } from './plain-canvas';
 
 const asked: unknown[] = [];
-const own = HTMLCanvasElement.prototype.getContext;
-const note = function (this: HTMLCanvasElement, _kind: string, setting?: unknown) {
-  asked.push(setting);
-  return null;
-};
+const getContext = () => Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value as unknown;
 
 beforeEach(() => {
   asked.length = 0;
-  HTMLCanvasElement.prototype.getContext = note as typeof own;
+  jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((_kind: string, setting?: unknown) => {
+    asked.push(setting);
+    return null;
+  });
 });
-afterAll(() => {
-  HTMLCanvasElement.prototype.getContext = own;
-});
+afterEach(() => jest.restoreAllMocks());
 
 test('a canvas made inside stays in ordinary memory, and one made later does not', () => {
   const made = inPlainMemory(() => document.createElement('canvas').getContext('2d'));
@@ -23,10 +20,11 @@ test('a canvas made inside stays in ordinary memory, and one made later does not
 });
 
 test('all is as before when the drawing fails', () => {
+  const before = getContext();
   expect(() =>
     inPlainMemory(() => {
       throw new Error('broken file');
     }),
   ).toThrow('broken file');
-  expect(HTMLCanvasElement.prototype.getContext).toBe(note);
+  expect(getContext()).toBe(before);
 });

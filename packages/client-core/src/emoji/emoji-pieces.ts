@@ -68,11 +68,35 @@ export function spokenEmoji(text: string): string {
   return said;
 }
 
+const written = (piece: EmojiPiece): string => (piece.kind === 'party' ? `:${piece.code}:` : piece.text);
+
+/** The text in at most this many characters, ended with `…` when something was left out, and never with half an emoji. */
+export function cutShort(text: string, most: number): string {
+  if ([...text].length <= most) return text;
+  let kept = '';
+  let room = most - 1;
+  for (const piece of emojiPieces(text)) {
+    const characters = [...written(piece)];
+    if (characters.length > room) {
+      if (piece.kind === 'words') kept += characters.slice(0, room).join('');
+      break;
+    }
+    kept += written(piece);
+    room -= characters.length;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
 const isHalf = (fits: (code: string) => boolean) => PARTY_EMOJI.some(({ code }) => fits(code));
 
-/** A text that was cut short (`…`) in the middle of a party emoji's code, without that half. For previews, never for a message. */
+/**
+ * A text that the server cut short (`…`) in the middle of a party emoji's code, without that half. For previews, never for a
+ * message. "…left: look" is words, so a first half must be longer than a common word or have a hyphen.
+ */
 export function tidyCut(text: string): string {
   return text
     .replace(/\s*:([a-z-]+)…$/u, (cut, half: string) => (isHalf((code) => code.startsWith(half)) ? '…' : cut))
-    .replace(/^…([a-z-]+):\s*/u, (cut, half: string) => (isHalf((code) => code.endsWith(half)) ? '…' : cut));
+    .replace(/^…([a-z-]+):\s*/u, (cut, half: string) =>
+      (half.length > 4 || half.includes('-')) && isHalf((code) => code.endsWith(half)) ? '…' : cut,
+    );
 }

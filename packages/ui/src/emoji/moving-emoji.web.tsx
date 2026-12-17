@@ -8,7 +8,7 @@ import { StillEmoji } from './still-emoji';
 const keeper = createKeeper({
   loadPlayer: () => import('lottie-web/build/player/lottie_light_canvas').then((player) => player.default),
   read: async (url) => {
-    const answer = await fetch(url);
+    const answer = await fetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!answer.ok) throw new Error('no_emoji');
     return new Uint8Array(await answer.arrayBuffer());
   },
@@ -37,7 +37,7 @@ export function MovingEmoji({
     if (place === null || pen === null || pen === undefined) return;
     const edge = edgeFor(dots);
     let gone = false;
-    let taken = false;
+    let taken: ReturnType<typeof keeper.take> | undefined;
     let kept: KeptEmoji | undefined;
     let inView = false;
     let start: number | undefined;
@@ -57,12 +57,12 @@ export function MovingEmoji({
         stop = undefined;
         return;
       }
-      if (taken) {
+      if (taken !== undefined) {
         run();
         return;
       }
-      taken = true;
-      void keeper.take(url, edge).then((pictures) => {
+      taken = keeper.take(url, edge);
+      void taken.pictures.then((pictures) => {
         if (gone || pictures === undefined) return;
         kept = pictures;
         pictures.draw(pen, dots, 0);
@@ -74,7 +74,7 @@ export function MovingEmoji({
       gone = true;
       leave();
       stop?.();
-      if (taken) keeper.drop(url, edge);
+      taken?.drop();
     };
   }, [url, dots]);
   return (

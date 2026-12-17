@@ -55,13 +55,19 @@ export function BoxEmoji({ box, text, style }: BoxEmojiProps) {
   }, [box]);
   const pieces = drawnPieces(messageText(text));
   const some = pieces.some((piece) => typeof piece === 'object' && piece.party !== undefined);
-  // A bar beside the words makes the lines shorter, where a browser draws one.
+  // As wide as the words in the box: a browser's bar beside them, and the size of the window, change where the lines end.
   useLayoutEffect(() => {
     const area = box.current as unknown as HTMLTextAreaElement | null;
-    if (!some || area === null) return;
-    if (layer.current === null) return;
-    layer.current.style.width = `${String(area.clientWidth)}px`;
-    layer.current.style.transform = `translateY(${String(-area.scrollTop)}px)`;
+    if (!some || area === null) return undefined;
+    const fit = () => {
+      if (layer.current === null) return;
+      layer.current.style.width = `${String(area.clientWidth)}px`;
+      layer.current.style.transform = `translateY(${String(-area.scrollTop)}px)`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(area);
+    return () => watch.disconnect();
   }, [box, some, text]);
   if (!some) return null;
   const size = (style.fontSize ?? 0) * WIDTH;

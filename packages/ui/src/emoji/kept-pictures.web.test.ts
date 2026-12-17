@@ -36,7 +36,7 @@ test('an emoji is drawn once, 25 pictures a second, whoever asks', async () => {
   const { asked, ended, loadPlayer } = player();
   const read = jest.fn(() => Promise.resolve(plain()));
   const keeper = createKeeper({ loadPlayer, read });
-  const [one, two] = await Promise.all([keeper.take('a.bin', 64), keeper.take('a.bin', 64)]);
+  const [one, two] = await Promise.all([keeper.take('a.bin', 64).pictures, keeper.take('a.bin', 64).pictures]);
   expect(one).toBe(two);
   expect(read).toHaveBeenCalledTimes(1);
   expect(asked).toHaveLength(50);
@@ -49,14 +49,14 @@ test('an emoji is drawn once, 25 pictures a second, whoever asks', async () => {
 test('a file that a server left packed is unpacked here', async () => {
   const { asked, loadPlayer } = player();
   const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(packed()) });
-  await keeper.take('a.bin', 64);
+  await keeper.take('a.bin', 64).pictures;
   expect(asked).toHaveLength(50);
 });
 
 test('it starts with its whole picture and goes round', async () => {
   const { loadPlayer } = player();
   const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(plain()) });
-  const kept = await keeper.take('a.bin', 64);
+  const kept = await keeper.take('a.bin', 64).pictures;
   const at = (seconds: number) => {
     drawn.mockClear();
     kept?.draw(pen as unknown as CanvasRenderingContext2D, 64, seconds);
@@ -74,7 +74,7 @@ test('a long moment in which nothing can be seen is left out', async () => {
   const { asked, loadPlayer } = player();
   const file = () => new TextEncoder().encode(JSON.stringify({ ...animation, skip: [[30, 90]] }));
   const keeper = createKeeper({ loadPlayer, read: () => Promise.resolve(file()) });
-  await keeper.take('a.bin', 64);
+  await keeper.take('a.bin', 64).pictures;
   expect(asked.length).toBeLessThanOrEqual(26);
   expect(asked.filter((frame) => frame > 30 && frame < 90)).toEqual([]);
   expect(asked.at(-1)).toBeGreaterThan(110);
@@ -85,10 +85,33 @@ test('what nobody waits for any more is not drawn', async () => {
   const read = jest.fn((_: string) => Promise.resolve(plain()));
   const keeper = createKeeper({ loadPlayer, read });
   const passed = keeper.take('a', 64);
-  keeper.drop('a', 64);
-  expect(await passed).toBeUndefined();
+  passed.drop();
+  expect(await passed.pictures).toBeUndefined();
   expect(asked).toEqual([]);
-  expect(await keeper.take('a', 64)).toBeDefined();
+  expect(await keeper.take('a', 64).pictures).toBeDefined();
+});
+
+test('a file that is slow to come holds up no other', async () => {
+  const { loadPlayer } = player();
+  const read = (url: string) => (url === 'slow' ? new Promise<never>(() => undefined) : Promise.resolve(plain()));
+  const keeper = createKeeper({ loadPlayer, read });
+  void keeper.take('slow', 64);
+  expect(await keeper.take('a', 64).pictures).toBeDefined();
+});
+
+test('somebody whose own try failed takes nothing from the next one who asks', async () => {
+  const { loadPlayer } = player();
+  const read = jest
+    .fn<Promise<Uint8Array<ArrayBuffer>>, []>()
+    .mockRejectedValueOnce(new Error('no net'))
+    .mockResolvedValue(plain());
+  const keeper = createKeeper({ loadPlayer, read });
+  const failed = keeper.take('a', 64);
+  expect(await failed.pictures).toBeUndefined();
+  const next = keeper.take('a', 64);
+  failed.drop();
+  failed.drop();
+  expect(await next.pictures).toBeDefined();
 });
 
 test('a file that is not there, or not an animation, is nothing, and can be asked for again', async () => {
@@ -99,9 +122,9 @@ test('a file that is not there, or not an animation, is nothing, and can be aske
     .mockResolvedValueOnce(new TextEncoder().encode('<!doctype html>'))
     .mockResolvedValue(plain());
   const keeper = createKeeper({ loadPlayer, read });
-  expect(await keeper.take('a.bin', 64)).toBeUndefined();
-  expect(await keeper.take('a.bin', 64)).toBeUndefined();
-  expect(await keeper.take('a.bin', 64)).toBeDefined();
+  expect(await keeper.take('a.bin', 64).pictures).toBeUndefined();
+  expect(await keeper.take('a.bin', 64).pictures).toBeUndefined();
+  expect(await keeper.take('a.bin', 64).pictures).toBeDefined();
 });
 
 test('what nobody shows any more goes when there is too much, the oldest first', async () => {
@@ -109,15 +132,15 @@ test('what nobody shows any more goes when there is too much, the oldest first',
   const read = jest.fn((_: string) => Promise.resolve(plain()));
   // One of them is 50 pictures of 66 x 66, 4 bytes a dot.
   const keeper = createKeeper({ loadPlayer, read, most: 2.5 * 50 * 66 * 66 * 4 });
-  await keeper.take('a', 64);
-  await keeper.take('b', 64);
-  keeper.drop('a', 64);
-  keeper.drop('b', 64);
-  await keeper.take('c', 64);
+  const [a, b] = [keeper.take('a', 64), keeper.take('b', 64)];
+  await Promise.all([a.pictures, b.pictures]);
+  a.drop();
+  b.drop();
+  await keeper.take('c', 64).pictures;
   read.mockClear();
-  await keeper.take('b', 64);
+  await keeper.take('b', 64).pictures;
   expect(read).not.toHaveBeenCalled();
-  await keeper.take('a', 64);
+  await keeper.take('a', 64).pictures;
   expect(read).toHaveBeenCalledTimes(1);
 });
 
@@ -125,10 +148,10 @@ test('what is in view never goes', async () => {
   const { loadPlayer } = player();
   const read = jest.fn((_: string) => Promise.resolve(plain()));
   const keeper = createKeeper({ loadPlayer, read, most: 1 });
-  await keeper.take('a', 64);
-  await keeper.take('b', 64);
+  await keeper.take('a', 64).pictures;
+  await keeper.take('b', 64).pictures;
   read.mockClear();
-  await keeper.take('a', 64);
+  await keeper.take('a', 64).pictures;
   expect(read).not.toHaveBeenCalled();
 });
 

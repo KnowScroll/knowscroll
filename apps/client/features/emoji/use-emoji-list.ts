@@ -18,11 +18,20 @@ export function loadEmojiList(): Promise<EmojiList> {
   return loading;
 }
 
-/** The list once `wanted` is true and it is there. `failed`: it could not be fetched, and the next one who wants it tries again. */
-export function useEmojiList(wanted: boolean): EmojiList | 'failed' | undefined {
+/**
+ * The list, once something wants it (`wantedBy` is its name) and it is there. `failed`: it could not be fetched. Whatever wants
+ * it next tries again, and until then nothing is said to have failed.
+ */
+export function useEmojiList(wantedBy: string | undefined): EmojiList | 'failed' | undefined {
   const [list, setList] = useState<EmojiList | 'failed' | undefined>(loaded);
+  const [asked, setAsked] = useState(wantedBy);
+  if (asked !== wantedBy) {
+    setAsked(wantedBy);
+    if (list === 'failed') setList(undefined);
+  }
+  const there = typeof list === 'object';
   useEffect(() => {
-    if (!wanted || typeof list === 'object') return undefined;
+    if (wantedBy === undefined || there) return undefined;
     let gone = false;
     loadEmojiList().then(
       (here) => gone || setList(here),
@@ -31,7 +40,6 @@ export function useEmojiList(wanted: boolean): EmojiList | 'failed' | undefined 
     return () => {
       gone = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- A list that failed is asked for again when it is wanted again, not at once.
-  }, [wanted]);
+  }, [wantedBy, there]);
   return list;
 }

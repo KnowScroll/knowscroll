@@ -17,6 +17,13 @@ describe('what stands in the message box', () => {
   });
 });
 
+describe('a letter of the kind we use for them, from somewhere else', () => {
+  it('never becomes a party emoji that nobody wrote', () => {
+    expect(messageText(boxText('a\u{e000}b'))).toBe('a\u{fffd}b');
+    expect(messageText(boxText('\u{e02f}:blob-cheer:'))).toBe('\u{fffd}:blob-cheer:');
+  });
+});
+
 describe('a whole code', () => {
   const known = (code: string) => (code === 'tada' ? '🎉' : undefined);
 

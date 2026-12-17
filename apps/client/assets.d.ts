@@ -1,5 +1,4 @@
 /// <reference types="expo/types" />
-/// <reference path="../../packages/ui/src/assets.d.ts" />
 
 /** Metro resolves a font import to an asset module ID. */
 declare module '*.ttf' {

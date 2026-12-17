@@ -12,4 +12,5 @@ under reduced motion and with "Moving emoji" off. The codes and names are in `pa
 **Changed by us:** in pictures with more than 60 steps some steps were left out, to halve the file.
 
 **Before adding one:** only blobs of the official servers are free to use. None that shows a known character, or the figure of
-a real person. A code never changes once people have used it, and none may be one of Slack's (a test checks that).
+a real person. A code never changes once people have used it, and none may be one that Slack
+made for itself (a test checks that).

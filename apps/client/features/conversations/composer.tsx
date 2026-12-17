@@ -22,6 +22,7 @@ import {
   ReplyGone,
   ScreenReaderOnly,
   SlideIn,
+  stillComposing,
   Text,
   useDisplay,
   useFocusRing,
@@ -112,8 +113,9 @@ export function Composer({
   const { preferences, update } = useDevicePreferences();
   const [focused, setFocused] = useState(false);
   const [picker, setPicker] = useState(false);
-  const [added, setAdded] = useState<{ readonly name: string; readonly count: number }>();
-  const list = useEmojiList(picker || (focused && value.includes(':')));
+  const [told, setTold] = useState<{ readonly words: string; readonly count: number }>();
+  // From the first moment in the box, so that a code that is typed fast finds its emoji.
+  const list = useEmojiList(picker ? 'picker' : focused ? 'box' : undefined);
   const emojis = typeof list === 'object' ? list : undefined;
   const message = useMessageBox(value, onChange, (code) => emojis?.textOfCode(code));
   const { box, caret } = message;
@@ -148,9 +150,10 @@ export function Composer({
   const pickEmoji = (emoji: ListedEmoji, from?: number) => {
     const stays = picker && sheet;
     const text = emojis?.inTone(emoji, preferences.emojiTone) ?? emoji.text;
-    if (!message.insert(text, { ...(from === undefined ? {} : { from }), moveCursor: !stays })) return;
+    const fits = message.insert(text, { ...(from === undefined ? {} : { from }), moveCursor: !stays });
+    setTold({ words: fits ? `${emoji.name} added` : 'The message is full', count: (told?.count ?? 0) + 1 });
+    if (!fits) return;
     lightTick();
-    setAdded({ name: emoji.name, count: (added?.count ?? 0) + 1 });
     update({ lastEmoji: withLastEmoji(preferences.lastEmoji, emoji.text) });
     if (!stays) input.current?.focus();
   };
@@ -288,9 +291,8 @@ export function Composer({
               }}
               onBlur={() => setFocused(false)}
               onKeyPress={(event) => {
-                const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
-                if (Platform.OS !== 'web') return;
-                if (key.isComposing === true) return;
+                const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean };
+                if (Platform.OS !== 'web' || stillComposing(key)) return;
                 if (open && key.key === 'Enter' && key.shiftKey === true) {
                   setDismissed(queryKey);
                   return;
@@ -392,7 +394,11 @@ export function Composer({
         ) : null}
         <ScreenReaderOnly>
           <View accessibilityLiveRegion="polite">
-            {added === undefined ? null : <Text key={added.count} variant="meta">{`${added.name} added`}</Text>}
+            {told === undefined ? null : (
+              <Text key={told.count} variant="meta">
+                {told.words}
+              </Text>
+            )}
           </View>
         </ScreenReaderOnly>
       </View>

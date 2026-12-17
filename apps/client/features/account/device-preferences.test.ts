@@ -59,6 +59,17 @@ describe('device preferences', () => {
     });
   });
 
+  it('keep the emoji used last, each once and not too many, and only a skin tone there is', () => {
+    const kept = (lastEmoji: unknown, emojiTone: unknown = 3) =>
+      parseDevicePreferences(JSON.stringify({ lastEmoji, emojiTone }));
+    expect(kept(['🎉', 7, '🎉', null, ':party-parrot:'])).toMatchObject({
+      lastEmoji: ['🎉', ':party-parrot:'],
+      emojiTone: 3,
+    });
+    expect(kept(Array.from({ length: 90 }, (_, n) => `:${String(n)}:`)).lastEmoji).toHaveLength(24);
+    expect(kept('🎉', 9)).toMatchObject({ lastEmoji: [], emojiTone: 0 });
+  });
+
   it('fall back to the default for anything missing, misspelt or damaged', () => {
     expect(parseDevicePreferences('not json')).toEqual(defaultDevicePreferences);
     expect(parseDevicePreferences('7')).toEqual(defaultDevicePreferences);

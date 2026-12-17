@@ -22,7 +22,7 @@ const messages = [
   '❤️🔥🤯👏🏽',
 ];
 
-function Chat({ name }: { readonly name: string }) {
+function Chat({ name, all }: { readonly name: string; readonly all: boolean }) {
   const theme = useTalkTheme();
   return (
     <View style={styles.chat} testID={`talk-gallery-emoji-${name}`}>
@@ -44,20 +44,22 @@ function Chat({ name }: { readonly name: string }) {
           </View>
         );
       })}
-      <View style={styles.all}>
-        {Object.keys(partyPictures).map((code) => (
-          <Emoji key={code} look={{ text: `:${code}:`, party: { code, name: code.replaceAll('-', ' ') } }} size={32} />
-        ))}
-      </View>
+      {all ? (
+        <View style={styles.all}>
+          {Object.keys(partyPictures).map((code) => (
+            <Emoji key={code} look={{ text: `:${code}:`, party: { code, name: code.replaceAll('-', ' ') } }} size={32} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Emoji among words, alone and big, and every party emoji (D-515), on both grounds. */
+/** Emoji among words, and alone and big, on both grounds, and every party emoji once (D-515). */
 export function Emojis() {
   return (['sky', 'daylight'] as const).map((name) => (
     <TalkThemeProvider key={name} name={name}>
-      <Chat name={name} />
+      <Chat name={name} all={name === 'sky'} />
     </TalkThemeProvider>
   ));
 }

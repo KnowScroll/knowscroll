@@ -1,12 +1,12 @@
 import { useState } from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
 import { Composer } from './composer';
 
-jest.mock('../emoji/load-emoji-list', () => ({
-  fetchEmojiList: () => Promise.resolve(jest.requireActual<object>('@knowscroll/client-core/emoji-list')),
-}));
+const mockFetchList = jest.fn(() => Promise.resolve(jest.requireActual<object>('@knowscroll/client-core/emoji-list')));
+jest.mock('../emoji/load-emoji-list', () => ({ fetchEmojiList: () => mockFetchList() }));
 
 let mockKept: string | null = null;
 jest.mock('../../platform/device-preferences-store', () => ({
@@ -45,6 +45,34 @@ const openAll = async () => {
 beforeEach(() => {
   onSend.mockClear();
   mockKept = null;
+});
+
+// First, because the list is fetched once for the whole app.
+it('says when the emoji could not be loaded, and tries again when they are opened again', async () => {
+  mockFetchList.mockRejectedValueOnce(new Error('no net'));
+  await render(<Box />);
+  await fireEvent.press(screen.getByLabelText('Emoji'));
+  await waitFor(() => expect(screen.getByText(/The emoji did not load/)).toBeOnTheScreen());
+  await fireEvent(box(), 'focus');
+  await waitFor(() => expect(screen.queryByTestId('emoji-picker')).toBeNull());
+  await openAll();
+  expect(screen.queryByText(/The emoji did not load/)).toBeNull();
+});
+
+it('does not send with the Enter that only ends a word on a Japanese keyboard', async () => {
+  const original = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  try {
+    await render(<Box first="つき" />);
+    const enter = (nativeEvent: object) => fireEvent(box(), 'keyPress', { nativeEvent, preventDefault: jest.fn() });
+    await enter({ key: 'Enter', isComposing: true });
+    await enter({ key: 'Enter', isComposing: false, keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
+    await enter({ key: 'Enter', isComposing: false, keyCode: 13 });
+    expect(onSend).toHaveBeenCalledWith('つき');
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
+  }
 });
 
 describe('typing a code', () => {
@@ -125,6 +153,7 @@ describe('the picker', () => {
     await openAll();
     await fireEvent.press(screen.getByLabelText('cheering blob'));
     expect(text()).toBe(full);
+    expect(screen.getByText('The message is full')).toBeOnTheScreen();
   });
 
   it('gives its place to the keyboard when the box is pressed', async () => {

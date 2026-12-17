@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { emojiPieces, onlyEmoji, spokenEmoji, tidyCut } from './emoji-pieces';
+import { cutShort, emojiPieces, onlyEmoji, spokenEmoji, tidyCut } from './emoji-pieces';
 import { PARTY_EMOJI } from './party-emoji';
 
 const words = (text: string) => ({ kind: 'words', text });
@@ -102,8 +102,31 @@ describe('a text that was cut short', () => {
   });
 
   test('other words stay', () => {
-    for (const text of ['at 10:3…', 'see: th…', '…he said: no', 'a :zzz…', 'whole', ':party-parrot'])
+    for (const text of [
+      'at 10:3…',
+      'see: th…',
+      '…he said: no',
+      '…yes: that',
+      '…left: it',
+      'a :zzz…',
+      'whole',
+      ':party-parrot',
+    ])
       expect(tidyCut(text)).toBe(text);
+  });
+});
+
+describe('making a text short', () => {
+  test('leaves a short one alone and ends a long one with …', () => {
+    expect(cutShort('short', 5)).toBe('short');
+    expect(cutShort('far too long', 8)).toBe('far too…');
+    expect(cutShort('longer', 5)).toBe('long…');
+  });
+
+  test('never leaves half an emoji', () => {
+    expect(cutShort('We did it :party-parrot: today', 20)).toBe('We did it…');
+    expect(cutShort('family 👨‍👩‍👧 here', 10)).toBe('family…');
+    expect(cutShort('ab😀cd', 4)).toBe('ab😀…');
   });
 });
 
@@ -113,5 +136,13 @@ describe('the party emoji', () => {
     expect(new Set(codes).size).toBe(codes.length);
     for (const code of codes) expect(code).toMatch(/^[a-z]+(-[a-z]+)*$/);
     for (const { name } of PARTY_EMOJI) expect(name).toMatch(/^[a-z ]+$/);
+  });
+
+  // Those Slack has in common with everybody are in the list, where every code must be different (`emoji-list.test.ts`).
+  test('none has the code of one that Slack made for itself', () => {
+    const slack =
+      'bowtie squirrel glitch_crab piggy cubimal_chick dusty_stick slack slack_call pride thumbsup_all shipit simple_smile';
+    const theirs = slack.split(' ').map((code) => code.replaceAll('_', '-'));
+    expect(PARTY_EMOJI.filter(({ code }) => theirs.includes(code))).toEqual([]);
   });
 });

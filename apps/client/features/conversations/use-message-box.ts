@@ -45,9 +45,12 @@ export function useMessageBox(
       const caret = Math.max(0, Math.min(next.length, range.end + next.length - box.length));
       const turned = turnCode(next, caret, emojiOf);
       if (inBox(fromBox(turned.text)) !== next && write(turned.text, turned.caret)) return;
+      const message = fromBox(next);
+      // The box counts letters itself. Only a pasted letter that stands for a long code gets past that.
+      if (message.length > MAX_LENGTH && message.length > value.length) return;
       setRange(at(caret));
       setSelection(undefined);
-      onChange(fromBox(next));
+      onChange(message);
     },
     moved: (next: Range): void => {
       setRange(next);

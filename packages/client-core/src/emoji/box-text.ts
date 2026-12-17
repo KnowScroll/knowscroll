@@ -15,7 +15,10 @@ const LETTERS = new RegExp(
  */
 export const boxText = (message: string): string =>
   emojiPieces(message)
-    .map((piece) => (piece.kind === 'party' ? (letterOf.get(piece.code) ?? '') : piece.text))
+    // Such a letter from somewhere else (a font of icons) means nothing here, and must not become an emoji.
+    .map((piece) =>
+      piece.kind === 'party' ? (letterOf.get(piece.code) ?? '') : piece.text.replace(LETTERS, '\u{fffd}'),
+    )
     .join('');
 
 /** What the box holds, as a message: every blank letter is a code again. */

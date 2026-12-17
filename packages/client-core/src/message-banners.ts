@@ -5,6 +5,7 @@ import type {
   PublicPersonRef,
   ThreadSummary,
 } from '@knowscroll/contracts';
+import { cutShort, spokenEmoji } from './emoji/emoji-pieces';
 import { describeMessage, inboxRowView } from './talk-format';
 import { threadMessageWords, threadRowView } from './thread-inbox';
 
@@ -178,24 +179,23 @@ export interface BannerWords {
 
 /** More than this is not read in a few seconds, by eye or by ear. */
 const WORDS_MAX = 160;
-const clip = (words: string): string =>
-  words.length > WORDS_MAX ? `${words.slice(0, WORDS_MAX - 1).trimEnd()}…` : words;
 const ended = (words: string): string => (/[.!?…]$/u.test(words) ? words : `${words}.`);
 
 export function messageBannerWords(banner: MessageBanner): BannerWords {
   const name = banner.from.displayName;
-  const words = clip(banner.words.replace(/\s+/gu, ' ').trim());
+  const words = cutShort(banner.words.replace(/\s+/gu, ' ').trim(), WORDS_MAX);
+  const said = ended(spokenEmoji(words));
   return banner.thread === undefined
     ? {
         label: 'Talk · now',
         lead: name,
         words,
-        action: `${name}: ${ended(words)} Open the chat`,
+        action: `${name}: ${said} Open the chat`,
       }
     : {
         label: `${banner.thread} · now`,
         lead: name,
         words,
-        action: `${name} in ${banner.thread}: ${ended(words)} Open the thread`,
+        action: `${name} in ${banner.thread}: ${said} Open the thread`,
       };
 }

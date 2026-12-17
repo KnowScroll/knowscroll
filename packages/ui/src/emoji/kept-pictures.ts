@@ -136,6 +136,13 @@ async function drawAll(player: EmojiPlayer, animation: Animation, edge: number) 
   }
 }
 
+/** What somebody who shows an emoji gets. They call `drop` when they show it no longer. */
+interface Taken {
+  /** Its pictures, once they are drawn, or nothing if they cannot be. */
+  readonly pictures: Promise<KeptEmoji | undefined>;
+  readonly drop: () => void;
+}
+
 interface Entry {
   readonly work: Promise<KeptEmoji | undefined>;
   bytes: number;
@@ -170,25 +177,43 @@ export function createKeeper({
     }
   };
 
+  /** One after the other. Those that are there are drawn first, so a slow file holds up nobody. */
+  const inLine = <T>(draw: () => Promise<T>): Promise<T> => {
+    const turn = line.then(draw);
+    line = turn.catch(() => undefined);
+    return turn;
+  };
+  const takenFrom = (entry: Entry): Taken => {
+    entry.shown += 1;
+    let holds = true;
+    return {
+      pictures: entry.work,
+      drop: () => {
+        if (holds) entry.shown -= 1;
+        holds = false;
+        tidy();
+      },
+    };
+  };
+
   return {
-    /** Its pictures, once they are drawn, or nothing if they cannot be. Every `take` ends with a `drop`. */
-    take(url: string, edge: number): Promise<KeptEmoji | undefined> {
+    take(url: string, edge: number): Taken {
       const name = nameOf(url, edge);
       const there = entries.get(name);
       if (there !== undefined) {
-        there.shown += 1;
         // The last one asked for is the last one to go.
         entries.delete(name);
         entries.set(name, there);
-        return there.work;
+        return takenFrom(there);
       }
-      const loaded = Promise.all([loadPlayer(), read(url).then(unpack)]);
-      const work = Promise.all([loaded, line])
-        .then(([[player, animation]]) => {
-          // Somebody who scrolls through all emoji passes hundreds of them.
-          if (entry.shown === 0) throw new Error('not_wanted');
-          return drawAll(player, animation, edge);
-        })
+      const work = Promise.all([loadPlayer(), read(url).then(unpack)])
+        .then(([player, animation]) =>
+          inLine(() => {
+            // Somebody who scrolls through all emoji passes hundreds of them.
+            if (entry.shown === 0) throw new Error('not_wanted');
+            return drawAll(player, animation, edge);
+          }),
+        )
         .then(({ kept, bytes }) => {
           entry.bytes = bytes;
           tidy();
@@ -198,15 +223,9 @@ export function createKeeper({
           if (entries.get(name) === entry) entries.delete(name);
           return undefined;
         });
-      const entry: Entry = { work, bytes: 0, shown: 1 };
-      line = work;
+      const entry: Entry = { work, bytes: 0, shown: 0 };
       entries.set(name, entry);
-      return work;
-    },
-    drop(url: string, edge: number): void {
-      const entry = entries.get(nameOf(url, edge));
-      if (entry !== undefined) entry.shown = Math.max(0, entry.shown - 1);
-      tidy();
+      return takenFrom(entry);
     },
   };
 }
