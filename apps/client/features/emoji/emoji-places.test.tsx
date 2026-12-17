@@ -51,7 +51,7 @@ describe('a message in a chat', () => {
     expect(screen.getByLabelText(/^Asha, .*: We did it party parrot today$/)).toBeOnTheScreen();
     await fireEvent(screen.getByTestId('message-1'), 'keyDown', { key: 'e', preventDefault: jest.fn() });
     await fireEvent.press(screen.getByTestId('menu-copy'));
-    await act(async () => undefined);
+    await act(() => Promise.resolve());
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith('We did it :party-parrot: today');
   });
 

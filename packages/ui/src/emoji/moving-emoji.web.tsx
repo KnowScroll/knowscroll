@@ -29,7 +29,8 @@ export function MovingEmoji({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
-  const dots = Math.round(size * Math.min(3, globalThis.devicePixelRatio || 1));
+  // Two dots a point are enough for something that moves. Three, as a phone has, would take twice the memory.
+  const dots = Math.round(size * Math.min(2, globalThis.devicePixelRatio || 1));
   useEffect(() => {
     const place = canvas.current;
     const pen = place?.getContext('2d');

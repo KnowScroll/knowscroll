@@ -93,7 +93,7 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
     scroll.current?.scrollTo({ y: rows.starts[next.current] ?? 0, animated: false });
     next.current = undefined;
   }, [query, rows]);
-  const onKey = (key: string): boolean => {
+  const onKey = (key: string, inGrid = false): boolean => {
     if (key === 'Escape') {
       onClose();
       return true;
@@ -103,7 +103,8 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
       return true;
     }
     // Left and Right move the cursor in what is typed, until Up or Down has gone into the emoji.
-    if (!isArrow(key) || (active === undefined && (key === 'ArrowLeft' || key === 'ArrowRight'))) return false;
+    if (!isArrow(key) || (!inGrid && active === undefined && (key === 'ArrowLeft' || key === 'ArrowRight')))
+      return false;
     const next = cellAfter(rows, active === undefined && query !== '' ? 0 : active, key);
     setActive(next);
     setPointed(undefined);
@@ -200,7 +201,18 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
             role="grid"
             nativeID={`${id}-all`}
             accessibilityLabel={query === '' ? 'All emoji' : 'Emoji that fit'}
-            style={{ height: rows.height + SIDE }}
+            {...(Platform.OS === 'web' ? { tabIndex: 0 as const } : null)}
+            aria-activedescendant={reached === undefined ? undefined : `${id}-${String(chosen)}`}
+            // Reached with Tab, the keys start at the first emoji that can be seen.
+            onFocus={() => {
+              const top = rowsInView(rows, scrolled, seen).find((row) => row.kind === 'emoji' && row.top >= scrolled);
+              if (active === undefined && top?.kind === 'emoji') setActive(top.first);
+            }}
+            onKeyDown={(event) => {
+              const { key } = event.nativeEvent;
+              if (key !== 'Escape' && onKey(key === ' ' ? 'Enter' : key, true)) event.preventDefault();
+            }}
+            style={[{ height: rows.height + SIDE }, noOutline]}
           >
             {rowsInView(rows, scrolled, seen).map((row) => (
               <Row
@@ -252,6 +264,9 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
     </View>
   );
 }
+
+/** The emoji the keys have reached shows where the focus is. */
+const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
 function GroupButton({
   name,

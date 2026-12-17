@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { DevicePreferencesProvider } from '../../providers/device-preferences';
 import { Composer } from './composer';
@@ -131,7 +131,6 @@ describe('the picker', () => {
     await render(<Box />);
     await openAll();
     await fireEvent(box(), 'focus');
-    await act(async () => undefined);
     await waitFor(() => expect(screen.queryByTestId('emoji-picker')).toBeNull());
   });
 });
