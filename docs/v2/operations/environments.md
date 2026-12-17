@@ -338,6 +338,8 @@ one too). For v2 nothing is built in deploy:
   workflow hashes the tar itself and compares (m4).
 - It streams the tar to `deploy <world> <sha>` (or runs `promote` if the server holds it), then
   requires `/health` on `app.` and `backend.` to report the commit, the world and that artifact.
+  `ssh -C` packs the tar on the way only (about 130 MB becomes 20, #1053): the server receives and
+  hashes the same bytes.
 
 v1 commits are built from source as before.
 

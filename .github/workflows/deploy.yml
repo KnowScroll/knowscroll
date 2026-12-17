@@ -245,7 +245,8 @@ jobs:
           if [ "$PRESENT" = true ]; then
             ssh knowscroll "promote $WORLD $SHA" < /dev/null
           else
-            ssh knowscroll "deploy $WORLD $SHA" < "$RUNNER_TEMP/release/release-$SHA.tar"
+            # -C packs the tar on the way only (about 130 MB becomes 20): the server gets and hashes the same bytes.
+            ssh -C knowscroll "deploy $WORLD $SHA" < "$RUNNER_TEMP/release/release-$SHA.tar"
           fi
 
       - name: Check it from outside
