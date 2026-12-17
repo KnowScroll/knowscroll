@@ -1,6 +1,6 @@
 /** Labelled fixtures for idea-room tests: the real use cases over the test database, no HTTP. */
 import { randomUUID } from 'node:crypto';
-import { ROOM_STARS_PER_DAY_DEFAULT } from '@knowscroll/contracts';
+import { ROOM_STARS_PER_DAY_DEFAULT, type MessageReactionKind } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { catalogueOf } from './catalogue.js';
@@ -646,19 +646,26 @@ export const replyTo = (
     body: { kind: 'text', text },
   });
 
-/** Puts one of the five reactions on a message, or takes it off (`present: false`), under a fresh command ID unless one is given. */
+/** Puts a reaction on a message, or takes it off (`present: false`), under a fresh command ID unless one is given. */
 export const reactTo = (
   world: RoomWorld,
   person: Friend,
   roomId: string,
   discussionId: string,
   messageId: string,
-  kind: 'spark' | 'mind_blown' | 'ha' | 'heart' | 'question',
+  kind: MessageReactionKind,
   present = true,
   commandId: string = randomUUID(),
 ) => world.rooms.react(person.authority, { version, commandId, roomId, discussionId, messageId, kind, present });
 
-export const readDiscussion = async (world: RoomWorld, person: Friend, roomId: string, discussionId: string) =>
+/** Reads a discussion as a page of today does; `emojiReactions: false` as one that was open before D-516. */
+export const readDiscussion = async (
+  world: RoomWorld,
+  person: Friend,
+  roomId: string,
+  discussionId: string,
+  emojiReactions = true,
+) =>
   unwrap(
     await world.rooms.readDiscussion(person.authority, {
       version,
@@ -666,6 +673,7 @@ export const readDiscussion = async (world: RoomWorld, person: Friend, roomId: s
       roomId,
       discussionId,
       limit: 50,
+      ...(emojiReactions ? { emojiReactions } : {}),
     }),
   );
 

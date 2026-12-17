@@ -261,6 +261,46 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       expect(await reactionRows(room.general)).toHaveLength(2);
     });
 
+    it('takes any emoji there is, and a page that cannot draw one is sent the five only (D-516)', async () => {
+      const room = await gathering();
+      const message = unwrap(await say(world, room.asha, room.roomId, room.general, 'We won'));
+      const start = (await view(room.asha, room.roomId, room.general)).catchUpCursor;
+      for (const kind of ['🎉', ':party-parrot:', 'heart'])
+        unwrap(await reactTo(world, room.ravi, room.roomId, room.general, message.messageId, kind));
+      expect(await reactTo(world, room.ravi, room.roomId, room.general, message.messageId, '🇫🇺')).toEqual({
+        kind: 'refused',
+        code: 'unavailable',
+      });
+      const shown = await availableOf(room.asha, room.roomId, room.general, message.messageId);
+      expect(shown.reactions?.map((group) => group.kind)).toEqual(['heart', ':party-parrot:', '🎉']);
+
+      const older = await readDiscussion(world, room.asha, room.roomId, room.general, false);
+      const seen =
+        older.status === 'ready' ? older.messages.find((item) => item.messageId === message.messageId) : undefined;
+      expect(seen).toMatchObject({ reactions: [{ kind: 'heart', mine: false, people: [room.ravi.person] }] });
+      const changes = async (emojiReactions?: true) =>
+        unwrap(
+          await world.rooms.changes(room.asha.authority, {
+            version,
+            readId: randomUUID(),
+            roomId: room.roomId,
+            discussionId: room.general,
+            cursor: start,
+            limit: 50,
+            ...(emojiReactions ? { emojiReactions } : {}),
+          }),
+        );
+      expect(JSON.stringify(await changes(true))).toContain(':party-parrot:');
+      expect(JSON.stringify(await changes())).not.toContain(':party-parrot:');
+      // The table itself holds no words either, whatever a later version of the server lets through.
+      await expect(
+        sql`insert into rooms.message_reactions (discussion_id, message_sequence, account_id, kind, reacted_at)
+          values (${room.general}::uuid, ${message.messageSequence}, ${room.kenji.accountId}::uuid, 'thumbs_up', now())`.execute(
+          world.db,
+        ),
+      ).rejects.toThrow();
+    });
+
     it('refuses a message of another room, an unknown one, a hidden one and a tombstone as `unavailable`', async () => {
       const room = await gathering();
       const other = await gathering();

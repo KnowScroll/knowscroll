@@ -328,9 +328,10 @@ describe('replies, reactions and mentions on room messages', () => {
     expect(SendRoomMessageSchema.safeParse({ ...command, body: text, replyTo: 'not-an-id' }).success).toBe(false);
   });
 
-  it('reacts with one of the five kinds, present or not', () => {
+  it('reacts with one of the five kinds or an emoji, present or not', () => {
     const react = { ...command, messageId: id(20), kind: 'heart' as const, present: true };
     expect(ReactToRoomMessageSchema.safeParse(react).success).toBe(true);
+    expect(ReactToRoomMessageSchema.safeParse({ ...react, kind: '🎉' }).success).toBe(true);
     expect(ReactToRoomMessageSchema.safeParse({ ...react, kind: 'thumbs_up' }).success).toBe(false);
     expect(ReactToRoomMessageSchema.safeParse({ ...react, present: undefined }).success).toBe(false);
     expect(Object.keys(roomsContract)).toContain('react');

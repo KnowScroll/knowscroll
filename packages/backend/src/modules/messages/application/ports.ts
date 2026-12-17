@@ -28,6 +28,8 @@ export interface ReactionKey {
 export interface ReactionStore<L> extends MessageRefStore<L> {
   /** Whether the person holds this reaction on this message now. */
   hasReaction(lock: L, reaction: ReactionKey): Promise<boolean>;
+  /** The different reactions on this message, whoever gave them. */
+  kindsOn(lock: L, scopeId: string, sequence: number): Promise<readonly MessageReactionKind[]>;
   /** Puts the reaction on or takes it off. The caller has already seen that the state differs. */
   setReaction(lock: L, reaction: ReactionKey & { readonly present: boolean; readonly now: Date }): Promise<void>;
 }

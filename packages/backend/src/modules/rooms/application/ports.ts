@@ -541,6 +541,8 @@ export interface DiscussionStore {
   messagesAt(lock: RoomLock, discussionId: string, sequences: readonly number[]): Promise<readonly MessageRow[]>;
   /** Whether the person holds this reaction on this message now. `scopeId` is the discussion. */
   hasReaction(lock: RoomLock, reaction: ReactionKey): Promise<boolean>;
+  /** The different reactions on this message, whoever gave them: at most twenty (D-516). */
+  kindsOn(lock: RoomLock, discussionId: string, sequence: number): Promise<readonly MessageReactionKind[]>;
   /**
    * Puts the reaction on or takes it off, and gives the message a fresh change number so catch-up carries it again.
    * The caller has already seen that the state differs.

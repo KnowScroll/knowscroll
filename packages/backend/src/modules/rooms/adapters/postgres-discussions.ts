@@ -624,6 +624,17 @@ export const discussionStore: DiscussionStore = {
     return row !== undefined;
   },
 
+  async kindsOn(lock, discussionId, sequence) {
+    const rows = await trxOf(lock)
+      .selectFrom('rooms.message_reactions')
+      .select('kind')
+      .distinct()
+      .where('discussion_id', '=', discussionId)
+      .where('message_sequence', '=', String(sequence))
+      .execute();
+    return rows.map((row) => row.kind);
+  },
+
   async setReaction(lock, reaction) {
     const trx = trxOf(lock);
     const where = { discussion_id: reaction.scopeId, message_sequence: String(reaction.sequence) };
@@ -667,7 +678,7 @@ export const discussionStore: DiscussionStore = {
       .execute();
     return rows.map((row) => ({
       sequence: Number(row.message_sequence),
-      kind: row.kind as MessageReactionKind,
+      kind: row.kind,
       accountId: row.account_id,
     }));
   },

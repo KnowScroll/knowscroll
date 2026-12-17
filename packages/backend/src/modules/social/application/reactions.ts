@@ -17,6 +17,7 @@ export interface ReactionPlan {
 const asReactionStore = (store: ConversationStore): ReactionStore<SharedLock> => ({
   messageRef: (lock, scopeId, messageId) => store.messageRef(lock, scopeId, messageId),
   hasReaction: (lock, { scopeId, ...reaction }) => store.hasReaction(lock, { conversationId: scopeId, ...reaction }),
+  kindsOn: (lock, scopeId, sequence) => store.kindsOn(lock, scopeId, sequence),
   setReaction: (lock, { scopeId, ...reaction }) => store.setReaction(lock, { conversationId: scopeId, ...reaction }),
 });
 

@@ -1,5 +1,11 @@
-import { MESSAGE_REACTION_KINDS, type MessageReactionKind, type PublicPersonRef } from '@knowscroll/contracts';
+import {
+  compareReactionKinds,
+  MAX_REACTION_KINDS,
+  type MessageReactionKind,
+  type PublicPersonRef,
+} from '@knowscroll/contracts';
 import { quotePreview } from '../domain/quote.js';
+import { isOneOfTheFive } from '../domain/reaction-kind.js';
 import type { ExtrasStore, QuoteRow } from './ports.js';
 
 export type GroupedReactions = { kind: MessageReactionKind; mine: boolean; people: PublicPersonRef[] }[];
@@ -23,6 +29,8 @@ export interface MessageExtras<Author> {
 export interface ExtrasContext {
   readonly scopeId: string;
   readonly viewerAccountId: string;
+  /** Whether the page that asked can draw emoji reactions. One that was open before D-516 can't, and gets the five only. */
+  readonly emojiReactions: boolean;
 }
 
 /** The fields of a stored message that extras need. */
@@ -56,13 +64,19 @@ export async function readExtras<R, Author>(
     ),
   ]);
   const reactions = new Map<number, GroupedReactions>();
-  for (const kind of MESSAGE_REACTION_KINDS) {
+  const kinds = [...new Set(reactionRows.map((row) => row.kind))]
+    .filter((kind) => context.emojiReactions || isOneOfTheFive(kind))
+    .sort(compareReactionKinds);
+  for (const kind of kinds) {
     for (const row of reactionRows.filter((candidate) => candidate.kind === kind)) {
       const forMessage = reactions.get(row.sequence) ?? [];
       const group = forMessage.find((entry) => entry.kind === kind);
       const mine = row.accountId === context.viewerAccountId;
-      if (group === undefined) forMessage.push({ kind, mine, people: [row.person] });
-      else {
+      if (group === undefined) {
+        // Two people can add the last ones at the same moment. A page could not read a message with more.
+        if (forMessage.length === MAX_REACTION_KINDS) continue;
+        forMessage.push({ kind, mine, people: [row.person] });
+      } else {
         group.people.push(row.person);
         group.mine ||= mine;
       }

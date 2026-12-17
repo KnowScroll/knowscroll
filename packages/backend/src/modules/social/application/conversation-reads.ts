@@ -126,7 +126,7 @@ export function makeConversationReads(p: ConversationPorts) {
             ...(peerRead === undefined ? {} : { peerRead }),
             ...(conversation.closed ? { ended: true } : {}),
             latestMessageSequence: conversation.lastSequence,
-            messages: await viewMessages(p, entered.reader, rows, extrasContext(entered)),
+            messages: await viewMessages(p, entered.reader, rows, extrasContext(entered, query)),
             limit: query.limit,
             history: olderThan(rows, conversation.conversationId),
             catchUpCursor: changesCursor.encode({
@@ -173,7 +173,7 @@ export function makeConversationReads(p: ConversationPorts) {
             conversation: refOf(entered),
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewMessages(p, entered.reader, rows, extrasContext(entered)),
+            messages: await viewMessages(p, entered.reader, rows, extrasContext(entered, query)),
             continuation: olderThan(rows, position.conversationId),
             ...newerThan({ position, limit: query.limit, lastSequence: entered.conversation.lastSequence }),
           }),
@@ -215,7 +215,7 @@ export function makeConversationReads(p: ConversationPorts) {
           after: position.afterChangeSequence,
           limit: query.limit,
         });
-        const views = await viewMessages(p, entered.reader, rows, extrasContext(entered));
+        const views = await viewMessages(p, entered.reader, rows, extrasContext(entered, query));
         const changes = rows.map((row, index) => ({ changeSequence: row.changeSequence, message: views[index]! }));
         const through = conversation.lastChangeSequence;
         const last = changes.at(-1)?.changeSequence ?? position.afterChangeSequence;
@@ -298,9 +298,13 @@ function summary(row: InboxRow, messages: readonly ConversationMessage[]) {
 
 /** The older-history continuation after a page that starts at `rows[0]`. */
 /** Reactions and reply quotes are read for this conversation, as its caller may see them. */
-const extrasContext = (entered: EnteredConversation): ExtrasContext => ({
+const extrasContext = (
+  entered: EnteredConversation,
+  query: { readonly emojiReactions?: true | undefined },
+): ExtrasContext => ({
   conversationId: entered.conversation.conversationId,
   viewerAccountId: entered.owner.accountId,
+  emojiReactions: query.emojiReactions === true,
 });
 
 function olderThan(rows: readonly MessageRow[], conversationId: string) {

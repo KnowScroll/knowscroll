@@ -32,9 +32,13 @@ const own = (member: { readThroughSequence: number; muted: boolean }) => ({
 });
 
 /** Reactions and reply quotes are read for this thread, as its caller may see them. */
-const extrasContext = (entered: EnteredThread): ExtrasContext => ({
+const extrasContext = (
+  entered: EnteredThread,
+  query: { readonly emojiReactions?: true | undefined },
+): ExtrasContext => ({
   conversationId: entered.thread.threadId,
   viewerAccountId: entered.owner.accountId,
+  emojiReactions: query.emojiReactions === true,
 });
 
 /** The older-history continuation after a page that starts at `rows[0]`. */
@@ -141,7 +145,7 @@ export function makeThreadReads(p: ThreadPorts) {
             episodes: sequence.episodes,
             own: own(entered.own),
             latestMessageSequence: thread.lastSequence,
-            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered)),
+            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query)),
             limit: query.limit,
             history: olderThan(rows, thread.threadId),
             catchUpCursor: changesCursor.encode({
@@ -184,7 +188,7 @@ export function makeThreadReads(p: ThreadPorts) {
             thread: threadRefOf(entered),
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered)),
+            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query)),
             continuation: olderThan(rows, position.conversationId),
             ...newerThan({ position, limit: query.limit, lastSequence: entered.thread.lastSequence }),
           }),
@@ -219,7 +223,7 @@ export function makeThreadReads(p: ThreadPorts) {
           after: position.afterChangeSequence,
           limit: query.limit,
         });
-        const views = await viewThreadMessages(p, entered.lock, rows, extrasContext(entered));
+        const views = await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query));
         const changes = rows.map((row, index) => ({ changeSequence: row.changeSequence, message: views[index]! }));
         const through = thread.lastChangeSequence;
         const last = changes.at(-1)?.changeSequence ?? position.afterChangeSequence;

@@ -4,10 +4,9 @@ import {
   ConversationContentRefSchema,
   ConversationScopeSchema,
   ConversationTextSchema,
-  MESSAGE_REACTION_KINDS,
-  MessageReactionKindSchema,
 } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
+import { DrawsEmojiReactions, MAX_REACTION_KINDS, MessageReactionKindSchema } from './message-reactions.js';
 import { ResidentColourSchema, RoomIdentitySchema, RoomKitDraftSchema } from './room-identity.js';
 import {
   LeaveQuestionSchema,
@@ -997,11 +996,11 @@ export const RoomReactionSchema = z.strictObject({
   mine: z.boolean(),
   people: z.array(PublicPersonRefSchema).min(1).max(ROOM_REACTION_PEOPLE_MAX),
 });
-/** Each kind at most once, in the order of `MESSAGE_REACTION_KINDS`; a message with none omits the field. */
+/** Each kind at most once, in the order of `compareReactionKinds`; a message with none omits the field. */
 export const RoomReactionsSchema = z
   .array(RoomReactionSchema)
   .min(1)
-  .max(MESSAGE_REACTION_KINDS.length)
+  .max(MAX_REACTION_KINDS)
   .refine((items) => new Set(items.map((item) => item.kind)).size === items.length);
 
 /**
@@ -1195,6 +1194,7 @@ export const RoomMessageAcceptanceSchema = z.strictObject({
 
 export const ReadDiscussionSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   roomId: UuidSchema,
   discussionId: UuidSchema,
   limit: Limit,
@@ -1273,6 +1273,7 @@ export type DiscussionView = z.infer<typeof DiscussionViewSchema>;
 
 export const ReadDiscussionHistorySchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   roomId: UuidSchema,
   discussionId: UuidSchema,
   limit: Limit,
@@ -1299,6 +1300,7 @@ export const DiscussionHistoryPageSchema = z.discriminatedUnion('status', [
 
 export const ReadDiscussionChangesSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   roomId: UuidSchema,
   discussionId: UuidSchema,
   limit: Limit,
@@ -1625,7 +1627,7 @@ export const UsefulAcceptanceSchema = z.strictObject({
 });
 
 /**
- * Puts one of the five reactions on a message of a discussion, or takes it off. The wanted state is the command, so a
+ * Puts one reaction on a message of a discussion, or takes it off. The wanted state is the command, so a
  * repeat is accepted without a change. Only people react, and a member needs the standing to send. Conversation, never evidence.
  */
 export const ReactToRoomMessageSchema = z.strictObject({

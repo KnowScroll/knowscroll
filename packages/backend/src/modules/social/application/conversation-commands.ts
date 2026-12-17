@@ -231,7 +231,7 @@ export function makeConversationCommands(p: ConversationPorts) {
     },
 
     /**
-     * Puts one of the five reactions on a message of this conversation, or takes it off. The wanted state
+     * Puts one reaction on a message of this conversation, or takes it off. The wanted state
      * is the command, so a repeat is accepted without a change; a change gives the message a fresh
      * change number, and both people's inboxes hear of it. Not consumption evidence for anyone.
      */
