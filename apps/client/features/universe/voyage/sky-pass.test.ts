@@ -10,17 +10,24 @@ interface MadeProgram {
   readonly program: object;
   readonly diagnostics?: { readonly runnable: boolean };
 }
-function standIn(compile: (programs: MadeProgram[]) => void = (programs) => programs.push({ program: {} })) {
+function standIn(
+  compile: (programs: MadeProgram[]) => void = (programs) => programs.push({ program: {} }),
+  context: object = {},
+) {
   const programs: MadeProgram[] = [];
   const quadPrograms: string[] = [];
+  /** How many samples each picture the pass drew into had, when it was drawn into. */
+  const targetSamples: number[] = [];
   let compiles = 0;
-  const gl = { LINK_STATUS: 35714, getProgramParameter: () => true };
+  const gl = { LINK_STATUS: 35714, getProgramParameter: () => true, ...context };
   const renderer = {
     autoClear: true,
     info: { programs },
     getContext: () => gl,
     getDrawingBufferSize: (into: THREE.Vector2) => into.set(200, 100),
-    setRenderTarget: () => undefined,
+    setRenderTarget: (target: THREE.WebGLRenderTarget | null) => {
+      if (target !== null) targetSamples.push(target.samples);
+    },
     compile: () => {
       compiles += 1;
       compile(programs);
@@ -34,6 +41,7 @@ function standIn(compile: (programs: MadeProgram[]) => void = (programs) => prog
   return {
     renderer: renderer as unknown as THREE.WebGLRenderer,
     quadPrograms,
+    targetSamples,
     compiles: () => compiles,
   };
 }
@@ -110,5 +118,24 @@ describe('the sky pass picks its program', () => {
     const pass = createSkyPass();
     pass.draw(renderer, SPACE, [HOLE], SIZE);
     expect(quadPrograms).toEqual(['ring']);
+  });
+});
+
+describe('the picture the sky is drawn into', () => {
+  it('is multisampled on the web, as smooth as the screen', () => {
+    const { renderer, targetSamples } = standIn();
+    const pass = createSkyPass();
+    pass.draw(renderer, SPACE, [], SIZE);
+    pass.draw(renderer, SPACE, [PLAIN], SIZE);
+    expect(targetSamples).toEqual([4, 4]);
+  });
+
+  it('is a plain one in the phone app, whose expo-gl cannot make a multisampled one (#1061)', () => {
+    // expo-gl's context is the one with `endFrameEXP`; its `renderbufferStorageMultisample` throws "isn't implemented yet".
+    const { renderer, targetSamples } = standIn(undefined, { endFrameEXP: () => undefined });
+    const pass = createSkyPass();
+    pass.draw(renderer, SPACE, [], SIZE);
+    pass.draw(renderer, SPACE, [HOLE], SIZE);
+    expect(targetSamples).toEqual([0, 0]);
   });
 });
