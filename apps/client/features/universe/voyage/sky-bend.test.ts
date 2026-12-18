@@ -19,6 +19,8 @@ function recorder() {
   const calls: Drawn[] = [];
   const renderer = {
     autoClear: true,
+    // A browser's context: the pass reads it once, to know how smooth its picture of the sky can be.
+    getContext: () => ({}),
     getDrawingBufferSize: (into: THREE.Vector2) => into.set(SIZE.width, SIZE.height),
     setRenderTarget: () => {},
     render(scene: THREE.Object3D, camera: THREE.Camera) {
