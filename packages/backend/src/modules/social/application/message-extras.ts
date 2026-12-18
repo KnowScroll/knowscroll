@@ -13,6 +13,7 @@ export type MessageExtras = SharedExtras<PublicPersonRef>;
 export interface ExtrasContext {
   readonly conversationId: string;
   readonly viewerAccountId: string;
+  readonly emojiReactions: boolean;
 }
 
 /**
@@ -28,7 +29,11 @@ export function readExtras(
   return readSharedExtras(
     store,
     reader,
-    { scopeId: context.conversationId, viewerAccountId: context.viewerAccountId },
+    {
+      scopeId: context.conversationId,
+      viewerAccountId: context.viewerAccountId,
+      emojiReactions: context.emojiReactions,
+    },
     rows.filter((row) => row.author !== null),
   );
 }

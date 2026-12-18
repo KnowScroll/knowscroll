@@ -1,6 +1,9 @@
 import type { Spot } from '../motion';
 import { REACTION_KINDS, type ReactionKind } from './reaction-kinds';
 
+/** The last place in the pill: the + that opens all emoji. */
+export const MORE = '+';
+
 /** A rectangle in the window, from its top left corner. */
 export interface WindowRect {
   readonly x: number;
@@ -14,13 +17,13 @@ export interface Point {
   readonly y: number;
 }
 
-/** The pill of five reactions, as the boards draw it. */
+/** The pill of reactions, as the boards draw it. */
 export const pickerLook = { choice: 54, smallest: 44, between: 4, sides: 10, ends: 7, lift: 20, grow: 1.32 } as const;
 /** The least space between the menu and the edge of the window, and between its three parts. */
 const edge = 12;
 const apart = 12;
 /** The card with the actions. */
-const menuWide = 270;
+const actionsWide = 270;
 /** What the lifted reaction and its name need above the pill. */
 const headroom = 40;
 
@@ -31,6 +34,8 @@ export interface PickerPlace {
   readonly height: number;
   /** One reaction's round target. */
   readonly size: number;
+  /** Whether the + stands behind the five. */
+  readonly more: boolean;
 }
 
 export interface HoldPlace {
@@ -56,13 +61,18 @@ export function holdPlace(options: {
   readonly menuHeight: number;
   /** False where nothing can be said any more: there are only actions. */
   readonly reactions: boolean;
+  /** Any other emoji can be given too, so the pill ends with a +. */
+  readonly more?: boolean;
+  /** How wide the card under the message is. The card with the actions has its own width. */
+  readonly menuWide?: number;
   readonly align: 'start' | 'end';
 }): HoldPlace {
-  const { message, window, safe, menuHeight, reactions, align } = options;
+  const { message, window, safe, menuHeight, reactions, more = false, menuWide = actionsWide, align } = options;
   const { choice, smallest, between: gap, sides, ends } = pickerLook;
-  const room = window.width - 2 * edge - 2 * sides - 4 * gap;
-  const size = between(smallest, Math.floor(room / 5), choice);
-  const width = 5 * size + 4 * gap + 2 * sides;
+  const places = REACTION_KINDS.length + (more ? 1 : 0);
+  const room = window.width - 2 * edge - 2 * sides - (places - 1) * gap;
+  const size = between(smallest, Math.floor(room / places), choice);
+  const width = places * size + (places - 1) * gap + 2 * sides;
   const height = size + 2 * ends;
 
   const highest = safe.top + edge + (reactions ? headroom + height + apart : 0);
@@ -71,13 +81,15 @@ export function holdPlace(options: {
   const top = between(highest, message.y, Math.max(highest, lowestEnd - maxHeight));
 
   const wanted = align === 'start' ? message.x : message.x + message.width - width;
-  const left = between(edge, wanted, Math.max(edge, window.width - edge - width));
+  // Six targets do not get smaller than a finger needs, so on the narrowest phone they stand nearer to its edges.
+  const margin = Math.min(edge, (window.width - width) / 2);
+  const left = between(margin, wanted, window.width - margin - width);
   const menuTop = top + maxHeight + apart;
   const menuWidth = Math.min(menuWide, window.width - 2 * edge);
   const menuWanted = align === 'start' ? message.x : message.x + message.width - menuWidth;
   return {
     message: { top, maxHeight },
-    picker: { left, top: top - apart - height, width, height, size },
+    picker: { left, top: top - apart - height, width, height, size, more },
     menuTop,
     menuLeft: between(edge, menuWanted, window.width - edge - menuWidth),
     menuWidth,
@@ -85,18 +97,21 @@ export function holdPlace(options: {
   };
 }
 
-/** The reaction a finger is on. It counts from where a lifted one is drawn down to the message, but not on the message. */
+/** The reaction a finger is on, or the + (`MORE`). It counts from where a lifted one is drawn down to the message, but not on the message. */
 export function reactionAt(point: Point, picker: PickerPlace): ReactionKind | undefined {
   const { between: gap, sides } = pickerLook;
   if (point.y < picker.top - headroom || point.y >= picker.top + picker.height + apart) return undefined;
   const along = point.x - picker.left - sides + gap / 2;
-  return along < 0 ? undefined : REACTION_KINDS[Math.floor(along / (picker.size + gap))];
+  if (along < 0) return undefined;
+  const place = Math.floor(along / (picker.size + gap));
+  return picker.more && place === REACTION_KINDS.length ? MORE : REACTION_KINDS[place];
 }
 
 /** Where a picked reaction is drawn when it sets off: lifted, and bigger. */
 export function pickerSpot(kind: ReactionKind, picker: PickerPlace): Spot {
   const { between: gap, sides, ends, lift, grow } = pickerLook;
   const size = (picker.size - 10) * grow;
-  const middle = picker.left + sides + REACTION_KINDS.indexOf(kind) * (picker.size + gap) + picker.size / 2;
+  const middle =
+    picker.left + sides + (REACTION_KINDS as readonly string[]).indexOf(kind) * (picker.size + gap) + picker.size / 2;
   return { x: middle - size / 2, y: picker.top + ends + picker.size / 2 - lift - size / 2, size };
 }

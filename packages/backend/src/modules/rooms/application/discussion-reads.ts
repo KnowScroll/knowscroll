@@ -35,10 +35,11 @@ import { inhabitantsOf, roomSummary } from './view.js';
 /**
  * Who is reading: their account, their AI level (Off hides what residents say on their own) and the room's cast.
  */
-const viewerOf = (entered: EnteredRoom) => ({
+const viewerOf = (entered: EnteredRoom, query: { readonly emojiReactions?: true | undefined }) => ({
   accountId: entered.owner.accountId,
   aiLevel: entered.member?.aiLevel ?? 'lively',
   cast: entered.standing.room.cast,
+  emojiReactions: query.emojiReactions === true,
 });
 
 /**
@@ -229,7 +230,7 @@ export function makeDiscussionReads(p: RoomPorts) {
                   scope,
                   lock,
                   [originFound.message],
-                  viewerOf(entered),
+                  viewerOf(entered, query),
                   originFound.discussionId,
                 );
           const debate =
@@ -280,7 +281,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             inhabitants: asks.inhabitants,
             ...(asks.yourAsk === undefined ? {} : { yourAsk: asks.yourAsk }),
             latestMessageSequence: discussion.lastSequence,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId),
             limit: query.limit,
             history:
               oldest && oldest.sequence > 1
@@ -332,7 +333,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             status: 'ready',
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId),
             continuation:
               oldest && oldest.sequence > 1
                 ? {
@@ -373,7 +374,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             after: position.afterChangeSequence,
             limit: query.limit,
           });
-          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId);
+          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId);
           const last = rows.at(-1);
           const next = changesCursor.encode({
             discussionId: discussion.discussionId,

@@ -46,6 +46,8 @@ export interface Reader {
   readonly aiLevel: AiLevel;
   /** The room's cast, for the names residents go by. */
   readonly cast: readonly CastMember[];
+  /** Whether their page can draw emoji reactions (D-516). */
+  readonly emojiReactions: boolean;
 }
 
 /** What a page of messages needs besides the rows, read once for the whole page. */

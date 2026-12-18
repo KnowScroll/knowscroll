@@ -282,6 +282,29 @@ describe('conversation thread (labelled in-memory server)', () => {
     expect(server.reactionsOn(1)).toEqual([{ kind: 'heart', by: 'peer' }]);
   });
 
+  it('asks for emoji reactions with every read, so they are there after opening, going back and catching up', async () => {
+    const { server, thread } = setup();
+    for (let index = 1; index <= 40; index++) server.peerSays(`m${String(index)}`);
+    server.peerReacts(1, '🎉');
+    server.peerReacts(40, ':party-parrot:');
+    await thread.load();
+    await thread.loadOlder();
+    server.peerReacts(20, '👍🏽');
+    await thread.refresh();
+    const reacted = thread
+      .getState()
+      .messages.flatMap((message) =>
+        message.status === 'available' && message.reactions !== undefined
+          ? [[message.sequence, message.reactions.map(({ kind }) => kind)]]
+          : [],
+      );
+    expect(reacted).toEqual([
+      [1, ['🎉']],
+      [20, ['👍🏽']],
+      [40, [':party-parrot:']],
+    ]);
+  });
+
   it('reads again, and shows nothing wrong, when a reaction is refused', async () => {
     const { server, thread } = setup();
     server.peerSays('hello');

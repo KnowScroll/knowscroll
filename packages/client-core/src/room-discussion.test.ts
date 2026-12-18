@@ -611,6 +611,10 @@ describe('a room discussion on the client', () => {
     await controller.load();
     await controller.loadOlder();
     expect(controller.getState().messages.map((message) => message.sequence)).toEqual([1, 2, 31, 32]);
+    await controller.refresh();
+    // Every one of the three reads says that this page can draw emoji reactions (D-516).
+    for (const name of ['readDiscussion', 'history', 'changes'])
+      expect(scope.calls.find((call) => call.name === name)).toMatchObject({ input: { emojiReactions: true } });
 
     // Ravi was blocked: nothing about it is a change to catch up on, so a catch-up shows no difference...
     current = [blocked(31), text(32, 'newer')];

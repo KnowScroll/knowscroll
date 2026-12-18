@@ -8,9 +8,9 @@ import {
   ConversationScopeSchema,
   ConversationTextSchema,
   MessageExtrasShape,
-  MessageReactionKindSchema,
 } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
+import { DrawsEmojiReactions, MessageReactionKindSchema } from './message-reactions.js';
 import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { socialPost } from './social-problems.js';
@@ -263,6 +263,7 @@ export const ContentThreadCreationSchema = z.strictObject({
 
 export const ReadContentThreadSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
 });
@@ -311,6 +312,7 @@ export type ContentThreadView = z.infer<typeof ContentThreadViewSchema>;
 
 export const ReadThreadHistorySchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
   cursor: ConversationHistoryCursorSchema,
@@ -347,6 +349,7 @@ export const ThreadHistoryPageSchema = z.discriminatedUnion('status', [
 
 export const ReadThreadChangesSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
   cursor: ConversationChangesCursorSchema,
@@ -403,7 +406,7 @@ export const ThreadMessageAcceptanceSchema = z.strictObject({
   ]),
 });
 
-/** Puts one of the five reactions on a message of the thread, or takes it off (`present` is the wanted state). */
+/** Puts one reaction on a message of the thread, or takes it off (`present` is the wanted state). */
 export const ReactToThreadMessageSchema = z.strictObject({
   ...Command,
   thread: ContentThreadRefSchema,

@@ -132,8 +132,9 @@ Block end it for both people without saying why.
   original's sequence (a composite foreign key keeps it inside the conversation). A page of messages carries
   each reply's quote (`replyTo`: the original's author and first words, or `unavailable` once it was removed),
   read when the page is built.
-- **Reactions** (D-147, D-148). Five fixed kinds (`spark`, `mind_blown`, `ha`, `heart`, `question`); one row per
-  person, kind and message, so adding and removing are idempotent. `react` states the wanted state (`present`):
+- **Reactions** (D-147, D-148, D-516). A kind is one of five words (`spark`, `mind_blown`, `ha`, `heart`, `question`), an
+  emoji, or the code of a party emoji; at most 20 kinds on a message, counted under the conversation's lock. A read carries
+  emoji only when it asks with `emojiReactions`. One row per person, kind and message, so adding and removing are idempotent. `react` states the wanted state (`present`):
   a repeat is accepted and changes nothing, even under a new command ID. A change gives the message the
   conversation's next change number, so the changes feed carries it again with its reactions, and both inboxes
   hear a hint. It moves neither the message sequence nor the conversation's activity time. A page shows each kind

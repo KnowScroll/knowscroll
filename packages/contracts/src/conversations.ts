@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LocalId } from '@knowscroll/scroll-model';
 import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
+import { DrawsEmojiReactions, MAX_REACTION_KINDS, MessageReactionKindSchema } from './message-reactions.js';
 import { EncounterMetadataSchema } from './navigation.js';
 import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
@@ -105,14 +106,6 @@ export const ChallengeCardSchema = z.discriminatedUnion('stage', [
 ]);
 export type ChallengeCard = z.infer<typeof ChallengeCardSchema>;
 /**
- * The five reactions of Talk (T3: Spark, Mind blown, Ha, Heart, Question). The set is closed and
- * has no emoji keyboard: a client draws each kind itself. A person can hold one of each kind on a
- * message, so the kinds are independent of one another.
- */
-export const MESSAGE_REACTION_KINDS = ['spark', 'mind_blown', 'ha', 'heart', 'question'] as const;
-export const MessageReactionKindSchema = z.enum(MESSAGE_REACTION_KINDS);
-export type MessageReactionKind = z.infer<typeof MessageReactionKindSchema>;
-/**
  * One kind of reaction on a message, as the reader sees it: the people who put it there (without
  * anyone the reader blocked) and whether the reader is one of them. The pill shows the number of
  * people and "tap to see who" lists them (T3 kit); no time and no other reaction detail is carried.
@@ -122,11 +115,11 @@ export const MessageReactionSchema = z.strictObject({
   mine: z.boolean(),
   people: z.array(PublicPersonRefSchema).min(1).max(9),
 });
-/** Each kind at most once, in the order of `MESSAGE_REACTION_KINDS`; a message with none omits the field. */
+/** Each kind at most once, in the order of `compareReactionKinds`; a message with none omits the field. */
 export const MessageReactionsSchema = z
   .array(MessageReactionSchema)
   .min(1)
-  .max(MESSAGE_REACTION_KINDS.length)
+  .max(MAX_REACTION_KINDS)
   .refine((items) => new Set(items.map((item) => item.kind)).size === items.length);
 /**
  * The message a reply answers, in the same conversation. `original` is read when the page is built:
@@ -281,6 +274,7 @@ export const ConversationInboxSchema = z.discriminatedUnion('status', [
 ]);
 export const ReadDirectConversationSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   conversation: DirectConversationRefSchema,
   limit: Limit,
 });
@@ -315,6 +309,7 @@ export const DirectConversationSnapshotSchema = z.discriminatedUnion('status', [
 ]);
 export const ReadConversationHistorySchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   conversation: DirectConversationRefSchema,
   limit: Limit,
   cursor: ConversationHistoryCursorSchema,
@@ -349,6 +344,7 @@ export const ConversationHistoryPageSchema = z.discriminatedUnion('status', [
 ]);
 export const ReadConversationChangesSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   conversation: DirectConversationRefSchema,
   limit: Limit,
   cursor: ConversationChangesCursorSchema,

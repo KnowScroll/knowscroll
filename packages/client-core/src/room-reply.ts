@@ -1,5 +1,5 @@
 import {
-  MESSAGE_REACTION_KINDS,
+  compareReactionKinds,
   type MessageReactionKind,
   type PublicPersonRef,
   type RoomAuthor,
@@ -114,7 +114,7 @@ type Reactions = NonNullable<Available['reactions']>;
 
 /**
  * The reactions of a message once the reader's own is added or taken back, for showing it before the server answers.
- * Kinds stay in the order of the five; a kind nobody holds is dropped, and a message left with none has no reactions.
+ * The five stay first and any other emoji follows; a kind nobody holds is dropped, and a message left with none has no reactions.
  * The server's copy replaces this one as soon as the catch-up reads it.
  */
 export function withReaction(
@@ -123,13 +123,14 @@ export function withReaction(
   present: boolean,
   reader: PublicPersonRef,
 ): Reactions | undefined {
-  const next = MESSAGE_REACTION_KINDS.flatMap((candidate) => {
-    const current = reactions?.find((reaction) => reaction.kind === candidate);
-    if (candidate !== kind) return current === undefined ? [] : [current];
-    const others = (current?.people ?? []).filter((person) => person.personId !== reader.personId);
-    const people = present ? [...others, reader] : others;
-    return people.length === 0 ? [] : [{ kind: candidate, mine: present, people }];
-  });
+  const others = (reactions?.find((reaction) => reaction.kind === kind)?.people ?? []).filter(
+    (person) => person.personId !== reader.personId,
+  );
+  const people = present ? [...others, reader] : others;
+  const next = [
+    ...(reactions ?? []).filter((reaction) => reaction.kind !== kind),
+    ...(people.length === 0 ? [] : [{ kind, mine: present, people }]),
+  ].sort((first, second) => compareReactionKinds(first.kind, second.kind));
   return next.length === 0 ? undefined : next;
 }
 

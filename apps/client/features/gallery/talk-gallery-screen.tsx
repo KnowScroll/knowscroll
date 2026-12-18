@@ -118,6 +118,12 @@ function Grounds() {
   );
 }
 
+/** How many others gave each, under the gallery's message. */
+const THEIRS: ReadonlyMap<ReactionKind, number> = new Map([
+  ['ha', 2],
+  [':party-parrot:', 1],
+]);
+
 /** What a message can look like, with the pieces that stand round it (D-504). */
 function MessageStates({ name }: { readonly name: TalkThemeName }) {
   const theme = useTalkTheme();
@@ -127,7 +133,7 @@ function MessageStates({ name }: { readonly name: TalkThemeName }) {
   return (
     <View style={[styles.chat, styles.states]} testID={`talk-gallery-messages-${name}`}>
       <TalkGround />
-      <ReactionPicker held={given} onPick={toggle} size={50} nearest="spark" />
+      <ReactionPicker held={given} onPick={toggle} onMore={() => toggle('🎉')} size={50} nearest="spark" />
       <View style={styles.theirs}>
         <TalkBubble mine={false} lit>
           <Text variant="bubble" color={theme.bubbleOther.text}>
@@ -135,11 +141,13 @@ function MessageStates({ name }: { readonly name: TalkThemeName }) {
           </Text>
         </TalkBubble>
         <ReactionChips
-          reactions={REACTION_KINDS.filter((kind) => kind === 'ha' || given.has(kind)).map((kind) => ({
-            kind,
-            count: kind === 'ha' ? (given.has(kind) ? 3 : 2) : 1,
-            mine: given.has(kind),
-          }))}
+          reactions={[...REACTION_KINDS, '🎉', ':party-parrot:']
+            .filter((kind) => THEIRS.has(kind) || given.has(kind))
+            .map((kind) => ({
+              kind,
+              count: (THEIRS.get(kind) ?? 0) + (given.has(kind) ? 1 : 0),
+              mine: given.has(kind),
+            }))}
           align="start"
           onTakeBack={toggle}
           onWho={() => undefined}

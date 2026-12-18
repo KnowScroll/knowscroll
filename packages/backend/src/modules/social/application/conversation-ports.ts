@@ -174,6 +174,12 @@ export interface ConversationStore {
       readonly kind: MessageReactionKind;
     },
   ): Promise<boolean>;
+  /** The different reactions on this message, whoever gave them: at most twenty (D-516). */
+  kindsOn(
+    reader: ConversationReader,
+    conversationId: string,
+    sequence: number,
+  ): Promise<readonly MessageReactionKind[]>;
   /**
    * Puts the reaction on or takes it off, and gives the message the conversation's next change number so
    * catch-up carries it. The caller has already seen that the state differs. Does not move the

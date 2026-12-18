@@ -1,7 +1,12 @@
 /** Replies and reactions (T3 Talk) over real PostgreSQL, in direct conversations and in content threads. */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ContentThreadRef, DirectConversationRef, MessageReactionKind } from '@knowscroll/contracts';
+import {
+  MAX_REACTION_KINDS,
+  type ContentThreadRef,
+  type DirectConversationRef,
+  type MessageReactionKind,
+} from '@knowscroll/contracts';
 import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
@@ -85,16 +90,30 @@ describe('replies and reactions (real PostgreSQL)', () => {
     present: boolean,
     commandId = randomUUID(),
   ) => talkOf.react(actor.authority, { version: direct, commandId, conversation, messageId, kind, present });
-  async function snapshot(actor: Friend, conversation: DirectConversationRef) {
+  /** A page of today, which can draw emoji reactions; `false` reads as one that was open before D-516. */
+  async function snapshot(actor: Friend, conversation: DirectConversationRef, emojiReactions = true) {
     const found = unwrap(
-      await talkOf.read(actor.authority, { version: direct, readId: randomUUID(), conversation, limit: 50 }),
+      await talkOf.read(actor.authority, {
+        version: direct,
+        readId: randomUUID(),
+        conversation,
+        limit: 50,
+        ...(emojiReactions ? { emojiReactions } : {}),
+      }),
     );
     if (found.status !== 'ready') throw new Error('CI snapshot unavailable');
     return found;
   }
   const changes = async (actor: Friend, conversation: DirectConversationRef, cursor: string) => {
     const page = unwrap(
-      await talkOf.changes(actor.authority, { version: direct, readId: randomUUID(), conversation, limit: 50, cursor }),
+      await talkOf.changes(actor.authority, {
+        version: direct,
+        readId: randomUUID(),
+        conversation,
+        limit: 50,
+        cursor,
+        emojiReactions: true,
+      }),
     );
     if (page.status !== 'ready') throw new Error('CI changes unavailable');
     return page;
@@ -255,6 +274,62 @@ describe('replies and reactions (real PostgreSQL)', () => {
       );
     });
 
+    it('takes any emoji there is, and a page that cannot draw one is sent the five only (D-516)', async () => {
+      const { a, b } = await seedFriends(database.db, friendsOf);
+      const { aRef, bRef } = await begin(a, b);
+      const message = unwrap(await send(a, aRef, text('we won')));
+      const start = (await snapshot(a, aRef)).catchUpCursor;
+      for (const kind of ['🎉', ':party-parrot:', 'heart', '👨‍👩‍👧‍👦', '🏴󠁧󠁢󠁳󠁣󠁴󠁿', '1️⃣', '👍🏽'])
+        expect(unwrap(await react(b, bRef, message.messageId, kind, true))).toMatchObject({ changed: true });
+      unwrap(await react(a, aRef, message.messageId, '🎉', true));
+      // Two letters of a flag that is no country's are words, so the server turns them away though they have the shape of a flag.
+      expect(await react(b, bRef, message.messageId, '🇫🇺', true)).toEqual({ kind: 'refused', code: 'unavailable' });
+
+      const kindsOf = (found: Awaited<ReturnType<typeof snapshot>>['messages'][number] | undefined) => {
+        if (found?.status !== 'available') throw new Error('CI message');
+        return found.reactions?.map((reaction) => [reaction.kind, reaction.mine, reaction.people.length]);
+      };
+      const all = [
+        ['heart', false, 1],
+        ['1️⃣', false, 1],
+        [':party-parrot:', false, 1],
+        ['🎉', true, 2],
+        ['🏴󠁧󠁢󠁳󠁣󠁴󠁿', false, 1],
+        ['👍🏽', false, 1],
+        ['👨‍👩‍👧‍👦', false, 1],
+      ];
+      expect(kindsOf((await snapshot(a, aRef)).messages[0])).toEqual(all);
+      expect(kindsOf((await changes(a, aRef, start)).changes.at(-1)?.message)).toEqual(all);
+      expect(kindsOf((await snapshot(a, aRef, false)).messages[0])).toEqual([['heart', false, 1]]);
+      unwrap(await react(b, bRef, message.messageId, ':party-parrot:', false));
+      expect(await reactionRows(aRef.conversationId)).toHaveLength(all.length);
+
+      // The table itself holds no words either, whatever a later version of the server lets through.
+      const row = (kind: string) =>
+        database.db
+          .insertInto('social.message_reactions')
+          .values({
+            conversation_id: aRef.conversationId,
+            message_sequence: '1',
+            account_id: a.accountId,
+            kind,
+            reacted_at: new Date(),
+          })
+          .execute();
+      for (const kind of ['thumbs_up', 'a 🎉', ':Party:', '7', '']) await expect(row(kind), kind).rejects.toThrow();
+    });
+
+    it('has room for twenty different ones on a message, and the twentieth can be joined (D-516)', async () => {
+      const { a, b } = await seedFriends(database.db, friendsOf);
+      const { aRef, bRef } = await begin(a, b);
+      const message = unwrap(await send(a, aRef, text('everybody react')));
+      const twenty = Array.from({ length: MAX_REACTION_KINDS }, (_, index) => String.fromCodePoint(0x1f600 + index));
+      for (const kind of twenty) unwrap(await react(a, aRef, message.messageId, kind, true));
+      expect(await react(b, bRef, message.messageId, '🎉', true)).toEqual({ kind: 'refused', code: 'unavailable' });
+      expect(unwrap(await react(b, bRef, message.messageId, twenty.at(-1)!, true))).toMatchObject({ changed: true });
+      expect(await reactionRows(aRef.conversationId)).toHaveLength(MAX_REACTION_KINDS + 1);
+    });
+
     it('carries a reaction in the changes feed in order, and tells the other person’s inbox', async () => {
       const { a, b } = await seedFriends(database.db, friendsOf);
       const { aRef, bRef } = await begin(a, b);
@@ -371,9 +446,15 @@ describe('replies and reactions (real PostgreSQL)', () => {
     present: boolean,
     commandId = randomUUID(),
   ) => threads.react(actor.authority, { version: threadVersion, commandId, thread, messageId, kind, present });
-  async function threadView(actor: Friend, thread: ContentThreadRef) {
+  async function threadView(actor: Friend, thread: ContentThreadRef, emojiReactions = true) {
     const found = unwrap(
-      await threads.read(actor.authority, { version: threadVersion, readId: randomUUID(), thread, limit: 50 }),
+      await threads.read(actor.authority, {
+        version: threadVersion,
+        readId: randomUUID(),
+        thread,
+        limit: 50,
+        ...(emojiReactions ? { emojiReactions } : {}),
+      }),
     );
     if (found.status !== 'ready') throw new Error('CI thread unavailable');
     return found;
@@ -414,6 +495,12 @@ describe('replies and reactions (real PostgreSQL)', () => {
       const first = seen.messages[0];
       expect(first?.status === 'available' && first.reactions?.[0]?.people).toHaveLength(2);
       expect(reply.messageSequence).toBe(2);
+
+      unwrap(await threadReact(b, bRef, original.messageId, ':party-parrot:', true));
+      const kinds = (found: Awaited<ReturnType<typeof threadView>>) =>
+        found.messages[0]?.status === 'available' && found.messages[0].reactions?.map((reaction) => reaction.kind);
+      expect(kinds(await threadView(a, aRef))).toEqual(['mind_blown', ':party-parrot:']);
+      expect(kinds(await threadView(a, aRef, false))).toEqual(['mind_blown']);
       // A person who never joined, and one who is outside, cannot react.
       expect(await threadReact(other.c, cRef, original.messageId, 'spark', true)).toEqual({
         kind: 'refused',
@@ -501,7 +588,7 @@ describe('replies and reactions (real PostgreSQL)', () => {
       const { aRef, bRef } = await begin(a, b);
       const mine = unwrap(await send(a, aRef, text('a message by the person who stays')));
       const theirs = unwrap(await send(b, bRef, text('an answer by the person who leaves'), mine.messageId));
-      unwrap(await react(b, bRef, mine.messageId, 'heart', true));
+      for (const kind of ['heart', '🎉', ':party-parrot:']) unwrap(await react(b, bRef, mine.messageId, kind, true));
       unwrap(await react(a, aRef, theirs.messageId, 'spark', true));
       const cursor = (await snapshot(a, aRef)).catchUpCursor;
 
@@ -542,8 +629,8 @@ describe('replies and reactions (real PostgreSQL)', () => {
       const { aRef, bRef } = await begin(a, b);
       const mine = unwrap(await send(a, aRef, text('written by asha')));
       const theirs = unwrap(await send(b, bRef, text('written by ravi'), mine.messageId));
-      unwrap(await react(a, aRef, theirs.messageId, 'question', true));
-      unwrap(await react(b, bRef, mine.messageId, 'heart', true));
+      unwrap(await react(a, aRef, theirs.messageId, ':party-parrot:', true));
+      unwrap(await react(b, bRef, mine.messageId, '🎉', true));
 
       const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 10_000 });
       const outcome = await withScope(a.authority, (scope) =>
@@ -554,10 +641,10 @@ describe('replies and reactions (real PostgreSQL)', () => {
       expect(outcome.value['conversations']).toMatchObject({
         reactionsGiven: 1,
         reactionsTruncated: false,
-        yourReactions: [{ kind: 'question', on: 'a message from someone else' }],
+        yourReactions: [{ kind: ':party-parrot:', on: 'a message from someone else' }],
       });
       expect(file).not.toContain('written by ravi');
-      expect(file).not.toContain('heart');
+      expect(file).not.toContain('🎉');
       const reply = await withScope(b.authority, (scope) =>
         socialErasure.export!.read(scope, { accountId: b.accountId, reach: (ids) => Promise.resolve(new Set(ids)) }),
       );

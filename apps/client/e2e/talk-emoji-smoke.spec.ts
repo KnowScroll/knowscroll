@@ -4,7 +4,8 @@ import { openPair, pairWorld, type PairWorld, type Who } from './talk-pair-fixtu
 
 /**
  * Emoji in Talk, in the production export (D-515): typing a code, the picker with a mouse, a keyboard and a finger, copying,
- * what the other one sees, that they move and stand still when asked to, and axe. Labelled HTTP fixtures, no backend.
+ * what the other one sees, that they move and stand still when asked to, reacting with any of them (D-516), and axe.
+ * Labelled HTTP fixtures, no backend.
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
@@ -15,7 +16,7 @@ async function person(
   who: Who,
   { viewport = desktop, kept = {} }: { viewport?: typeof phone; kept?: Record<string, unknown> } = {},
 ) {
-  const context = await browser.newContext({ viewport, hasTouch: viewport === phone });
+  const context = await browser.newContext({ viewport, hasTouch: viewport.width < 600 });
   await context.addInitScript((value) => {
     if (localStorage.getItem('ks.device.preferences') === null) localStorage.setItem('ks.device.preferences', value);
   }, JSON.stringify(kept));
@@ -190,6 +191,80 @@ test('the picker on a phone stands where the keyboard was and stays for several'
   ).toHaveCount(2);
   await context.close();
 });
+
+test('reacting with any emoji: from the keys to the + and back, and the friend joins it from who reacted', async ({
+  browser,
+}) => {
+  const world = pairWorld();
+  const won = world.say('ravi', 'we won the quiz', { minutesAgo: 2 });
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  const menu = page.getByRole('dialog', { name: 'Message options' });
+  await page.getByRole('button', { name: /^Options for Ravi/ }).focus();
+  await page.keyboard.press('e');
+  await menu.getByRole('button', { name: 'More emoji' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(picker(page)).toBeVisible();
+  await expect(menu.getByRole('menuitem')).toHaveCount(0);
+  // The whole picker is in the window, under the message it is for.
+  const held = page.getByTestId('held-message');
+  await expect(picker(page).locator('..')).toHaveCSS('opacity', '1');
+  await page.waitForTimeout(400);
+  const [over, under] = [await held.boundingBox(), await picker(page).boundingBox()];
+  if (over === null || under === null) throw new Error('Both can be measured');
+  expect(under.y).toBeGreaterThanOrEqual(over.y + over.height - 2);
+  expect(under.y + under.height).toBeLessThanOrEqual(desktop.height);
+  expect(await seriousProblems(page)).toEqual([]);
+
+  const search = picker(page).getByRole('combobox', { name: 'Search emoji' });
+  await expect(search).toBeFocused();
+  await search.fill('party parrot');
+  await search.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect.poll(() => world.reactionsOn(won)).toEqual(['asha::party-parrot:']);
+  const chip = page.getByRole('button', { name: 'party parrot, 1 person, including you' });
+  await expect(chip.getByTestId('party-party-parrot')).toBeVisible();
+
+  const ravi = await person(browser, world, 'ravi', { viewport: phone });
+  await ravi.page.getByRole('button', { name: 'party parrot, 1 person' }).tap();
+  await ravi.page.getByRole('button', { name: 'Add your party parrot' }).tap();
+  await expect.poll(() => world.reactionsOn(won)).toEqual(['asha::party-parrot:', 'ravi::party-parrot:']);
+  await ravi.page.keyboard.press('Escape');
+  await expect(ravi.page.getByRole('button', { name: 'party parrot, 2 people, including you' })).toBeVisible();
+
+  await chip
+    .or(page.getByRole('button', { name: /^party parrot, 2 people/ }))
+    .first()
+    .click();
+  await expect.poll(() => world.reactionsOn(won)).toEqual(['ravi::party-parrot:']);
+  await ravi.context.close();
+  await asha.context.close();
+});
+
+for (const viewport of [phone, { width: 320, height: 568 }])
+  test(`on a phone of ${String(viewport.width)} px the + and all emoji are within reach`, async ({ browser }) => {
+    const world = pairWorld();
+    const won = world.say('ravi', 'we won the quiz', { minutesAgo: 2 });
+    const { context, page } = await person(browser, world, 'asha', { viewport });
+    await page
+      .getByTestId(`message-hover-${String(won)}`)
+      .getByRole('button')
+      .focus();
+    await page.keyboard.press('e');
+    const more = page.getByRole('button', { name: 'More emoji' });
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(500);
+    const target = await more.boundingBox();
+    expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await more.click();
+    await expect(picker(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('held-message')).toBeInViewport();
+    await expect(picker(page).locator('xpath=ancestor::*[@data-testid="hold-emoji"]')).toHaveCSS('opacity', '1');
+    expect(await seriousProblems(page)).toEqual([]);
+    await picker(page).getByRole('gridcell', { name: 'cheering blob' }).first().click();
+    await expect.poll(() => world.reactionsOn(won)).toEqual(['asha::blob-cheer:']);
+    await context.close();
+  });
 
 test('with moving emoji off they stand still, and nothing of them is fetched', async ({ browser }) => {
   const world = pairWorld();

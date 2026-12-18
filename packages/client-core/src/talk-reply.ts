@@ -1,5 +1,5 @@
 import {
-  MESSAGE_REACTION_KINDS,
+  compareReactionKinds,
   type MessageQuote,
   type MessageReactionKind,
   type PublicPersonRef,
@@ -105,7 +105,7 @@ export interface ShownReaction {
 }
 
 /**
- * The reactions on a message with what the reader just chose counted in, always in the order of the five. Their own
+ * The reactions on a message with what the reader just chose counted in: the five first, then any other emoji. Their own
  * tap shows at once; the server's answer takes its place when the chat has been read again.
  */
 export function shownReactions(
@@ -113,9 +113,11 @@ export function shownReactions(
   wishes: readonly ReactionWish[],
   ownPersonId: string | undefined,
 ): ShownReaction[] {
-  return MESSAGE_REACTION_KINDS.flatMap((kind) => {
+  const wished = wishes.filter((wish) => wish.messageId === message.messageId);
+  const kinds = new Set([...(message.reactions ?? []), ...wished].map(({ kind }) => kind));
+  return [...kinds].sort(compareReactionKinds).flatMap((kind) => {
     const kept = message.reactions?.find((reaction) => reaction.kind === kind);
-    const wish = wishes.find((candidate) => candidate.messageId === message.messageId && candidate.kind === kind);
+    const wish = wished.find((candidate) => candidate.kind === kind);
     const held = kept?.mine ?? false;
     const mine = wish?.present ?? held;
     const count = (kept?.people.length ?? 0) + Number(mine) - Number(held);

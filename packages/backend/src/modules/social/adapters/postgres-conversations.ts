@@ -242,6 +242,17 @@ export function conversationStore(readContent: ReadContent): ConversationStore {
       return row !== undefined;
     },
 
+    async kindsOn(reader, conversationId, sequence) {
+      const rows = await trxOf(reader)
+        .selectFrom('social.message_reactions')
+        .select('kind')
+        .distinct()
+        .where('conversation_id', '=', conversationId)
+        .where('message_sequence', '=', String(sequence))
+        .execute();
+      return rows.map((row) => row.kind);
+    },
+
     async setReaction(lock, reaction) {
       const trx = trxOf(lock);
       const where = { conversation_id: reaction.conversationId, message_sequence: String(reaction.sequence) };

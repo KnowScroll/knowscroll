@@ -190,6 +190,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
         return { sequence: ref.sequence, removed: ref.removed || blocked };
       },
       hasReaction: (lock, reaction) => p.discussions.hasReaction(lock, reaction),
+      kindsOn: (lock, discussionId, sequence) => p.discussions.kindsOn(lock, discussionId, sequence),
       setReaction: (lock, reaction) => p.discussions.setReaction(lock, reaction),
     };
   }
@@ -517,7 +518,7 @@ export function makeDiscussionCommands(p: RoomPorts) {
     },
 
     /**
-     * Puts one of the five reactions on a message of a discussion, or takes it off. The wanted state is the command, so a
+     * Puts one reaction on a message of a discussion, or takes it off. The wanted state is the command, so a
      * repeat (a retry, a second tap, another device) is accepted without a change; a change gives the message a fresh change
      * number, so everyone's catch-up reads it again. It needs the standing to send and a message that is shown to the caller.
      * Only people react. It is conversation: no evidence for anyone.

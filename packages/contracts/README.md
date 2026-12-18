@@ -1052,8 +1052,11 @@ contacts, messages or availability as real activity. Missing features stay expli
 
 Replies and reactions (v3 T-B, D-146 to D-148): `send` takes an optional `replyTo` (a message ID of the same
 conversation or thread; any other ID is refused as unavailable), and `react` (`/v1/social/conversations/react`,
-`/v1/social/threads/react`) puts one of the five `MESSAGE_REACTION_KINDS` on a message or takes it off: `present` is
-the wanted state, so a repeat is accepted with `changed: false`. An available message may carry `replyTo` (the
+`/v1/social/threads/react`) puts a reaction on a message or takes it off: `present` is
+the wanted state, so a repeat is accepted with `changed: false`. Its `kind` (`message-reactions.ts`, D-516) is one of the five
+`MESSAGE_REACTION_KINDS`, one emoji, or the code of a party emoji (`PARTY_EMOJI_CODES`). Emoji reactions are in an answer only
+when the request said `emojiReactions: true`, so a page that cannot draw them never gets one; a message holds at most
+`MAX_REACTION_KINDS` = 20 kinds, in the order of `compareReactionKinds`. An available message may carry `replyTo` (the
 original's author and first words, or `unavailable`) and `reactions` (each kind once: whether the reader is one and the
 people, never a time; people the reader blocked are left out). A reaction advances the message's change number, so
 `changes` sends it again. The thread contract reuses the same shapes.
@@ -1484,7 +1487,7 @@ Rooms v6 (#964) adds two speech triggers: `scene` (one line of a short exchange 
 
 Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
 ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
-state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
+state of one reaction (`MessageReactionKindSchema`, the same as in Talk, with `emojiReactions` on the reads), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
 says whether anything `changed`. An available `RoomMessage` may carry `reactions` (each kind once, with the reader's own mark and
 up to `ROOM_REACTION_PEOPLE_MAX` = 50 people, none the reader blocked; Talk lists 9), `replyTo` (a quote of the original's
 author, which may be a resident, and its first 120 characters, or `unavailable`), `mentions` (up to `ROOM_MENTIONS_MAX` = 10, each

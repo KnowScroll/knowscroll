@@ -100,6 +100,24 @@ describe('the reactions shown on a message', () => {
     ]);
   });
 
+  it('put any other emoji after the five, always in the same order (D-516)', () => {
+    const party = {
+      messageId: 'm1',
+      reactions: [
+        { kind: ':party-parrot:', mine: false, people: [peer] },
+        { kind: '🎉', mine: false, people: [peer] },
+      ],
+    };
+    const wishes = [wish('👍🏽', true), wish('🎉', true), wish('heart', true), wish(':blob-cheer:', true)];
+    expect(shownReactions(party, wishes, me.personId).map(({ kind, mine, count }) => [kind, mine, count])).toEqual([
+      ['heart', true, 1],
+      [':blob-cheer:', true, 1],
+      [':party-parrot:', false, 1],
+      ['🎉', true, 2],
+      ['👍🏽', true, 1],
+    ]);
+  });
+
   it('leave a kind out when the last person takes it back, and do not count a wish twice', () => {
     const own = { messageId: 'm1', reactions: [{ kind: 'ha' as const, mine: true, people: [me] }] };
     expect(shownReactions(own, [wish('ha', false)], me.personId)).toEqual([]);

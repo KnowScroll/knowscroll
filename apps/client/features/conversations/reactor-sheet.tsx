@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { ShownReaction } from '@knowscroll/client-core';
 import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, REACTION_LABELS, ReactionGlyph, Text, toggleSemantics, useFocusRing } from '@knowscroll/ui';
+import { BottomSheet, ReactionGlyph, Text, toggleSemantics, useFocusRing, useReactionName } from '@knowscroll/ui';
 import { PersonAvatar } from './person-avatar';
 
 const ART = 26;
@@ -17,7 +17,7 @@ interface Reactor {
 
 const nameless: PublicPersonRef = { kind: 'person', personId: '', handle: '', displayName: 'You' };
 
-/** Each person once: you first, then the others by name. Kinds stay in the order of the five. */
+/** Each person once: you first, then the others by name. Kinds stay in the order they have on the message. */
 function reactorsOf(reactions: readonly ShownReaction[], own: PublicPersonRef | undefined): Reactor[] {
   const kindsOf = (has: (reaction: ShownReaction) => boolean) => reactions.filter(has).map(({ kind }) => kind);
   const others = new Map(reactions.flatMap((reaction) => reaction.others).map((person) => [person.personId, person]));
@@ -36,13 +36,14 @@ function reactorsOf(reactions: readonly ShownReaction[], own: PublicPersonRef | 
 
 /**
  * Who reacted to a message: everyone, or the people behind one kind. It names only the people the reader may see (the
- * server left out anyone they blocked) and carries no time. Your own row takes yours back.
+ * server left out anyone they blocked) and carries no time. Your own row takes yours back, and at the foot you can add
+ * yours to what others gave: an emoji somebody found does not have to be looked for again (D-516).
  */
 export function ReactorSheet({
   visible,
   reactions,
   own,
-  onTakeBack,
+  onReact,
   onClose,
 }: {
   readonly visible: boolean;
@@ -50,7 +51,7 @@ export function ReactorSheet({
   /** The reader, for the letter on their face. A chat they never wrote in does not hold it yet. */
   readonly own: PublicPersonRef | undefined;
   /** Absent where nothing can be said any more. */
-  readonly onTakeBack: ((kind: MessageReactionKind) => void) | undefined;
+  readonly onReact: ((kind: MessageReactionKind, present: boolean) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const [picked, setPicked] = useState<MessageReactionKind | undefined>(undefined);
@@ -58,6 +59,7 @@ export function ReactorSheet({
   // The last one of the chosen kind may be taken back while the sheet is open.
   const only = reactions.some(({ kind }) => kind === picked) ? picked : undefined;
   const shown = only === undefined ? reactions : reactions.filter(({ kind }) => kind === only);
+  const theirs = onReact === undefined ? [] : shown.filter(({ mine }) => !mine);
   const total = reactions.reduce((sum, { count }) => sum + count, 0);
   return (
     <BottomSheet visible={visible} title="Reactions" onClose={onClose}>
@@ -72,17 +74,36 @@ export function ReactorSheet({
           <Filter key={kind} kind={kind} count={count} chosen={only === kind} onPress={() => setPicked(kind)} />
         ))}
       </ScrollView>
-      <View role="list" accessibilityLabel="People who reacted" style={styles.people}>
-        {reactorsOf(shown, own).map((reactor, index) => (
-          <View
-            key={reactor.you ? 'you' : reactor.person.personId}
-            role="listitem"
-            testID={reactor.you ? 'reactor-you' : `reactor-${reactor.person.personId}`}
-            style={index === 0 ? null : styles.rule}
-          >
-            <ReactorRow reactor={reactor} onTakeBack={reactor.you ? onTakeBack : undefined} />
+      <View style={styles.people}>
+        <View role="list" accessibilityLabel="People who reacted">
+          {reactorsOf(shown, own).map((reactor, index) => (
+            <View
+              key={reactor.you ? 'you' : reactor.person.personId}
+              role="listitem"
+              testID={reactor.you ? 'reactor-you' : `reactor-${reactor.person.personId}`}
+              style={index === 0 ? null : styles.rule}
+            >
+              <ReactorRow
+                reactor={reactor}
+                onTakeBack={reactor.you && onReact !== undefined ? (kind) => onReact(kind, false) : undefined}
+              />
+            </View>
+          ))}
+        </View>
+        {theirs.length === 0 ? null : (
+          <View style={styles.rule}>
+            <View style={styles.person}>
+              <Text variant="ui" color={content.ink2} style={styles.add}>
+                Add yours
+              </Text>
+              <View style={styles.kinds}>
+                {theirs.map(({ kind }) => (
+                  <KindButton key={kind} kind={kind} does="Add" onPress={() => onReact?.(kind, true)} />
+                ))}
+              </View>
+            </View>
           </View>
-        ))}
+        )}
       </View>
     </BottomSheet>
   );
@@ -102,12 +123,13 @@ function Filter({
   readonly onPress: () => void;
 }) {
   const focus = useFocusRing('onLight');
+  const nameOf = useReactionName();
   const ink = chosen ? content.paper : content.ink;
   return (
     <Pressable
       {...focus.props}
       {...toggleSemantics(chosen)}
-      accessibilityLabel={`${kind === undefined ? 'All' : REACTION_LABELS[kind]}, ${String(count)}`}
+      accessibilityLabel={`${kind === undefined ? 'All' : nameOf(kind)}, ${String(count)}`}
       onPress={onPress}
       style={[styles.filter, { backgroundColor: chosen ? content.ink : content.paper2 }, focus.style]}
     >
@@ -127,6 +149,7 @@ function ReactorRow({
   readonly onTakeBack: ((kind: MessageReactionKind) => void) | undefined;
 }) {
   const focus = useFocusRing('onLight');
+  const nameOf = useReactionName();
   const [first, ...more] = kinds;
   const words = (
     <>
@@ -149,7 +172,7 @@ function ReactorRow({
       <Pressable
         {...focus.props}
         accessibilityRole="button"
-        accessibilityLabel={`Take back your ${REACTION_LABELS[first]}`}
+        accessibilityLabel={`Take back your ${nameOf(first)}`}
         onPress={() => onTakeBack(first)}
         style={[styles.person, focus.style]}
       >
@@ -160,28 +183,39 @@ function ReactorRow({
   return (
     <View style={styles.person}>
       {words}
-      {kinds.map((kind) =>
-        onTakeBack === undefined ? (
-          <View key={kind} role="img" accessible accessibilityLabel={REACTION_LABELS[kind]}>
-            <ReactionGlyph kind={kind} size={ART} />
-          </View>
-        ) : (
-          <TakeBack key={kind} kind={kind} onPress={() => onTakeBack(kind)} />
-        ),
-      )}
+      <View style={[styles.kinds, onTakeBack === undefined ? styles.still : null]}>
+        {kinds.map((kind) =>
+          onTakeBack === undefined ? (
+            <View key={kind} role="img" accessible accessibilityLabel={nameOf(kind)}>
+              <ReactionGlyph kind={kind} size={ART} />
+            </View>
+          ) : (
+            <KindButton key={kind} kind={kind} does="Take back" onPress={() => onTakeBack(kind)} />
+          ),
+        )}
+      </View>
     </View>
   );
 }
 
-function TakeBack({ kind, onPress }: { readonly kind: MessageReactionKind; readonly onPress: () => void }) {
+function KindButton({
+  kind,
+  does,
+  onPress,
+}: {
+  readonly kind: MessageReactionKind;
+  readonly does: 'Take back' | 'Add';
+  readonly onPress: () => void;
+}) {
   const focus = useFocusRing('onLight');
+  const nameOf = useReactionName();
   return (
     <Pressable
       {...focus.props}
       accessibilityRole="button"
-      accessibilityLabel={`Take back your ${REACTION_LABELS[kind]}`}
+      accessibilityLabel={`${does} your ${nameOf(kind)}`}
       onPress={onPress}
-      style={[styles.takeBack, focus.style]}
+      style={[styles.kind, focus.style]}
     >
       <ReactionGlyph kind={kind} size={ART} />
     </Pressable>
@@ -203,5 +237,9 @@ const styles = StyleSheet.create({
   rule: { borderTopWidth: borderWidth.hairline, borderTopColor: content.rule },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing['1.5'], minHeight: 64, borderRadius: radius.md },
   words: { flex: 1, minWidth: 0, marginLeft: spacing['1.5'] },
-  takeBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  /** Somebody can give many: they go on under each other, and the name keeps its room. */
+  kinds: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1, maxWidth: '64%' },
+  still: { gap: spacing['1.5'], paddingVertical: spacing[2] },
+  add: { flex: 1 },
+  kind: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
 });

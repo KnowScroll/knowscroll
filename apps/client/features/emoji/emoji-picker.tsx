@@ -12,8 +12,11 @@ const GROUP_SIGNS = ['🎉', '😀', '👋', '🐻', '🍔', '⚽', '🚗', '�
 const TONE_NAMES = ['yellow', 'light', 'medium light', 'medium', 'medium dark', 'dark'] as const;
 const HAND: Pick<ListedEmoji, 'text' | 'tones'> = { text: '✋', tones: true };
 
-const WIDTH = 340;
+export const PICKER_WIDTH = 340;
 const HEIGHT = 436;
+/** Beside a pointer: its whole height, or what a low window leaves. */
+export const pickerHeight = (window: { readonly height: number }): number =>
+  Math.min(HEIGHT, Math.max(260, window.height - 220));
 const SIDE = 10;
 const MOST_FOUND = 96;
 /** An emoji takes about this much of the width of a phone. */
@@ -26,18 +29,25 @@ const keepsCursor =
 export interface EmojiPickerProps {
   /** `undefined` while it loads. */
   readonly list: EmojiList | 'failed' | undefined;
-  /** A phone: as wide as the screen, under the message box, where the keyboard was. */
+  /** A phone: as wide as the place it stands in, and no search field takes the focus. */
   readonly sheet: boolean;
+  /** How high it is. Without one: on a phone as high as its keyboard, elsewhere `pickerHeight`. */
+  readonly height?: number | undefined;
   /** The ones used last on this device, the newest first, as they stand in a message. */
   readonly last: readonly string[];
   readonly tone: SkinTone;
   readonly onTone: (tone: SkinTone) => void;
   readonly onPick: (emoji: ListedEmoji) => void;
   readonly onClose: () => void;
+  /** Said at the foot of a phone's picker while no emoji is named there. */
+  readonly hint?: string | undefined;
+  /** Said at the foot instead of anything else, and read out: why the one that was picked was not taken. */
+  readonly note?: string | undefined;
 }
 
 /** All emoji (D-515): the groups at the top, a search, and at the foot the name of the one pointed at and the skin tone. */
-export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }: EmojiPickerProps) {
+export function EmojiPicker(props: EmojiPickerProps) {
+  const { list, sheet, last, tone, onTone, onPick, onClose, hint = 'Pick as many as you like', note } = props;
   const theme = useTalkTheme();
   const id = useId();
   const window = useWindowDimensions();
@@ -129,8 +139,8 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
       style={[
         styles.panel,
         sheet
-          ? [styles.sheet, { height: Math.min(340, Math.round(window.height * 0.42)) }]
-          : { width: WIDTH, height: Math.min(HEIGHT, Math.max(260, window.height - 220)) },
+          ? [styles.sheet, { height: props.height ?? Math.min(340, Math.round(window.height * 0.42)) }]
+          : { width: PICKER_WIDTH, height: props.height ?? pickerHeight(window) },
         { backgroundColor: theme.menu.fill, boxShadow: theme.menu.shadow },
       ]}
     >
@@ -249,9 +259,17 @@ export function EmojiPicker({ list, sheet, last, tone, onTone, onPick, onClose }
           </View>
         ) : (
           <>
-            <Text variant="meta" color={theme.menu.quiet} numberOfLines={1} style={styles.grows}>
-              {named === undefined ? (sheet ? 'Pick as many as you like' : 'Point at an emoji') : `:${named.code}:`}
-            </Text>
+            {note === undefined ? (
+              <Text variant="meta" color={theme.menu.quiet} numberOfLines={1} style={styles.grows}>
+                {named === undefined ? (sheet ? hint : 'Point at an emoji') : `:${named.code}:`}
+              </Text>
+            ) : (
+              <View role="alert" style={[styles.grows, styles.note]}>
+                <Text variant="meta" color={theme.menu.text}>
+                  {note}
+                </Text>
+              </View>
+            )}
             <FootButton
               role="button"
               label={`Skin tone: ${TONE_NAMES[tone]}`}
@@ -448,6 +466,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     borderTopWidth: borderWidth.hairline,
   },
+  note: { paddingVertical: 6 },
   tones: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', marginLeft: -8 },
   hand: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

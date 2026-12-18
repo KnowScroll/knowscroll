@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { MessageReactionKindSchema } from '@knowscroll/contracts';
 import { emojiPieces } from './emoji-pieces';
 import { movingCodeOf } from './moving-emoji';
 import { codeQuery } from './code-query';
@@ -23,6 +24,17 @@ describe('the list of all emoji', () => {
       return pieces.length !== 1 || pieces[0]?.kind === 'words';
     });
     expect(odd.map(({ name }) => name)).toEqual([]);
+  });
+
+  test('each one, in every skin tone, can be a reaction, and is one that exists', () => {
+    // The server's own check (`reaction-kind.ts` in the backend). It is newer than some browsers, so it is not in the contract.
+    const exists = new RegExp(String.raw`^\p{RGI_Emoji}$`, 'v');
+    const refused = all
+      .flatMap((emoji) => ([0, 1, 2, 3, 4, 5] as const).map((tone) => inTone(emoji, tone)))
+      .filter(
+        (kind) => !MessageReactionKindSchema.safeParse(kind).success || !(kind.startsWith(':') || exists.test(kind)),
+      );
+    expect([...new Set(refused)]).toEqual([]);
   });
 
   test('a skin tone goes to those that have tones, and to nothing else', () => {

@@ -1,4 +1,4 @@
-import { holdPlace, pickerSpot, reactionAt, type WindowRect } from './hold-place';
+import { holdPlace, MORE, pickerSpot, reactionAt, type WindowRect } from './hold-place';
 
 const phone = { width: 390, height: 844 };
 const safe = { top: 0, bottom: 0 };
@@ -65,6 +65,22 @@ describe('where the hold menu goes', () => {
     expect(picker.size).toBeGreaterThanOrEqual(44);
   });
 
+  it('has room for a sixth place, the + for any other emoji, on a 320 px phone too', () => {
+    expect(place(theirs(400), { more: true }).picker).toMatchObject({ left: 14, size: 54, width: 6 * 54 + 5 * 4 + 20 });
+    const { picker } = place(theirs(400), { more: true, window: { width: 320, height: 568 } });
+    expect(picker.size).toBeGreaterThanOrEqual(44);
+    expect(picker.left).toBeGreaterThanOrEqual(8);
+    expect(picker.left + picker.width).toBeLessThanOrEqual(312);
+  });
+
+  it('puts all emoji where the actions were, and lifts the message as far as they need', () => {
+    const low = place(theirs(780), { reactions: false, menuHeight: 436, menuWide: 340 });
+    expect(low.menuTop + 436).toBe(844 - 12);
+    expect(low.message.top + low.message.maxHeight + 12).toBe(low.menuTop);
+    expect(low.menuWidth).toBe(340);
+    expect(place(mine(100), { reactions: false, menuHeight: 436, menuWide: 340, align: 'end' }).menuLeft).toBe(34);
+  });
+
   it('takes no room for reactions where none can be given', () => {
     expect(place(theirs(20), { reactions: false }).message.top).toBe(20);
   });
@@ -89,6 +105,13 @@ describe('the reaction under a finger', () => {
     expect(reactionAt({ x: middle(1), y: picker.top + 200 }, picker)).toBeUndefined();
     expect(reactionAt({ x: picker.left + picker.width + 30, y: picker.top + 34 }, picker)).toBeUndefined();
     expect(reactionAt({ x: middle(1), y: picker.top - 120 }, picker)).toBeUndefined();
+  });
+
+  it('is the + on the sixth place, where there is one', () => {
+    const six = place(theirs(400), { more: true }).picker;
+    const last = { x: six.left + six.width - 10 - six.size / 2, y: six.top + 34 };
+    expect(reactionAt(last, six)).toBe(MORE);
+    expect(reactionAt({ x: middle(5), y: picker.top + 34 }, picker)).toBeUndefined();
   });
 
   it('starts its flight from where it was lifted to', () => {

@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, View, type HostInstance } from 'react-native';
 import { capsuleLabel, clockTime, spokenEmoji, type ShownReaction } from '@knowscroll/client-core';
-import type { MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
+import { MAX_REACTION_KINDS, type MessageReactionKind, type PublicPersonRef } from '@knowscroll/contracts';
 import { radius, spacing } from '@knowscroll/design-tokens';
 import {
   BigEmoji,
@@ -24,6 +24,7 @@ import {
   type WindowRect,
 } from '@knowscroll/ui';
 import { bigEmoji } from '../../providers/emoji';
+import { ReactionEmoji, useHeldEmoji } from '../emoji/reaction-emoji';
 import { MarkedText } from '../talk-search/marked-text';
 import { useChatColumn } from './chat-column';
 import { ReactorSheet } from './reactor-sheet';
@@ -125,7 +126,7 @@ interface Held {
 /**
  * One message of a chat, whoever may write there: the bubble with its quote and reactions, and every way to act on it.
  * Holding it, a right-click, the ⋯ button, the E key and a screen reader's custom actions open the menu with the five
- * reactions, Reply, Copy, the rows of its own chat and Report; a finger can slide on to a reaction without lifting. A swipe
+ * reactions and a + for any other emoji (D-516), Reply, Copy, the rows of its own chat and Report; a finger can slide on to a reaction without lifting. A swipe
  * right (touch only), the R key and the Reply row ask to reply. One tap on your own reaction takes it off, a tap on anybody
  * else's says who (D-504). The quote jumps to the original. What cannot be done here is not offered, and a message with
  * nothing to offer has no menu. Reacting and replying never record anything about what the reader has seen.
@@ -136,11 +137,14 @@ export function ChatMessage(props: ChatMessageProps) {
   const theme = useTalkTheme();
   const { reducedMotion } = useDisplay();
   const column = useChatColumn();
+  const emoji = useHeldEmoji();
   const place = useRef<HostInstance>(null);
   const menu = useRef<HoldHandle>(null);
   const [held, setHeld] = useState<Held | undefined>(undefined);
   const [landing, setLanding] = useState<{ kind: MessageReactionKind; spot?: Spot } | undefined>(undefined);
   const [who, setWho] = useState(false);
+  /** A reaction was refused, because the message has twenty different ones. */
+  const [full, setFull] = useState(false);
 
   const openMenu = (byFinger = false) =>
     place.current?.measureInWindow((x, y, width, height) => {
@@ -165,6 +169,7 @@ export function ChatMessage(props: ChatMessageProps) {
         };
   const closeMenu = () => {
     setHeld(undefined);
+    setFull(false);
     setLanding(undefined);
     if (held?.replying === true) onReply?.();
   };
@@ -177,6 +182,12 @@ export function ChatMessage(props: ChatMessageProps) {
   const swipe = useSwipeToReply({ enabled: onReply !== undefined, reducedMotion, onReply: () => onReply?.() });
 
   const given = new Set(reactions.filter((reaction) => reaction.mine).map(({ kind }) => kind));
+  /** A message takes twenty different reactions. One that is there can always be joined, and taken back. */
+  const canGive = (kind: MessageReactionKind) => {
+    const can = reactions.length < MAX_REACTION_KINDS || reactions.some((reaction) => reaction.kind === kind);
+    setFull(!can);
+    return can;
+  };
   if (who && reactions.length === 0) setWho(false);
   const offers =
     onReply !== undefined || onReact !== undefined || copyText !== '' || onReport !== undefined || rows !== undefined;
@@ -188,7 +199,13 @@ export function ChatMessage(props: ChatMessageProps) {
     if (present && !reducedMotion) setLanding({ kind });
     onReact?.(kind, present);
   };
-  const takeBack = onReact === undefined ? undefined : (kind: MessageReactionKind) => onReact(kind, false);
+  /** One of all emoji. It pops up on the message; only the five fly there, from their place in the pill. */
+  const reactWith = (kind: MessageReactionKind) => {
+    if (!canGive(kind)) return false;
+    if (!given.has(kind)) onReact?.(kind, true);
+    menu.current?.leave();
+    return true;
+  };
   const copy = () => void Clipboard.setStringAsync(copyText);
   const jump = quote === undefined || quote.author === undefined ? undefined : () => onJump(quote.sequence);
   const actions = [
@@ -357,7 +374,7 @@ export function ChatMessage(props: ChatMessageProps) {
         <ReactionChips
           reactions={reactions}
           align={mine ? 'end' : 'start'}
-          onTakeBack={takeBack}
+          onTakeBack={onReact === undefined ? undefined : (kind) => onReact(kind, false)}
           onWho={() => setWho(true)}
           landing={landing?.kind}
           onPlace={(spot) => setLanding((now) => (now === undefined ? undefined : { ...now, spot }))}
@@ -372,6 +389,17 @@ export function ChatMessage(props: ChatMessageProps) {
         message={draw(true)}
         held={onReact === undefined ? undefined : given}
         onPick={onReact === undefined ? undefined : react}
+        canPick={canGive}
+        emoji={
+          onReact === undefined
+            ? undefined
+            : {
+                ...emoji,
+                picker: (
+                  <ReactionEmoji place={emoji} full={full} onPick={reactWith} onClose={() => menu.current?.leave()} />
+                ),
+              }
+        }
         landing={landing?.spot}
         onLeave={() => setHeld((now) => (now === undefined ? undefined : { ...now, leaving: true }))}
         onClose={closeMenu}
@@ -417,7 +445,7 @@ export function ChatMessage(props: ChatMessageProps) {
         visible={who}
         reactions={reactions}
         own={props.own}
-        onTakeBack={takeBack}
+        onReact={onReact}
         onClose={() => setWho(false)}
       />
     </View>

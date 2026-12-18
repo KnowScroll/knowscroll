@@ -20,6 +20,8 @@ export interface ExtrasReader {
   readonly accountId: string;
   readonly aiLevel: AiLevel;
   readonly cast: readonly CastMember[];
+  /** Whether their page can draw emoji reactions (D-516). */
+  readonly emojiReactions: boolean;
 }
 
 /** Display name, then person ID, compared by code point: a neutral order that says nothing about who reacted first (D-147). */
@@ -116,7 +118,7 @@ export function readRoomExtras(
   return readExtras(
     extrasStore(p, scope, lock, reader),
     undefined,
-    { scopeId: discussionId, viewerAccountId: reader.accountId },
+    { scopeId: discussionId, viewerAccountId: reader.accountId, emojiReactions: reader.emojiReactions },
     available,
   );
 }
