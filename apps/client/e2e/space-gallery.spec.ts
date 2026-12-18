@@ -234,6 +234,28 @@ test.describe('the birth of a star', () => {
   });
 });
 
+/**
+ * The Universe stage over the labelled sample (#811), as the Android flow `maestro/voyage.yaml` flies it. The flow runs only
+ * on a pull request labelled `run-native`, so this keeps its names in the required checks: since #875 the new look calls a
+ * system "a star" in every word, and the flow waited for "a system" until #1061.
+ */
+test.describe('the voyage over the sample universe', () => {
+  test('names its places as the Android flow waits for them, and a tap on a star shows its planets', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/gallery-space?scene=voyage&motion=full');
+    await expect(page.getByTestId('ks-space-gallery')).toBeVisible({ timeout: 30_000 });
+    const star = page.getByRole('button', { name: 'Sample system one, a star', exact: true });
+    await expect(star).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('ks-voyage-failure')).toHaveCount(0);
+    await star.click();
+    await expect(page.getByRole('button', { name: /^Sample planet .*, a planet$/ }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+});
+
 /** The two maps of a planet (#811): SVG over labelled sample data, nothing to draw with WebGL. */
 test.describe('the maps of a planet', () => {
   const open = async (page: Page, query: string): Promise<void> => {
