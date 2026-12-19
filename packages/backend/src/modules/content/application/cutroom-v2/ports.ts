@@ -140,7 +140,10 @@ export interface CutroomV2Ledger {
    * engine ran and that has none, `UNREPORTED_REEL_COST_USD`.
    */
   totalCostUsd(): Promise<number>;
-  /** The newest `count` attempts of this world whose engine ran (the job ended), newest first: when each ended and whether a Reel was published. */
+  /**
+   * The newest `count` requests this world sent (never an adopted test cut) whose engine ran or that the engine turned away, newest first: when
+   * each ended (or was turned away) and whether a Reel was published.
+   */
   lastRan(count: number): Promise<readonly { readonly finishedAt: Date; readonly published: boolean }[]>;
 }
 

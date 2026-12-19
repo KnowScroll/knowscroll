@@ -288,12 +288,14 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     },
 
     async lastRan(count) {
+      // Requests the world sent (never an adopted test cut) that ran the engine or that the engine turned away: both are paid or used a take.
       const { rows } = await sql<{
         finished_at: Date;
         published: boolean;
-      }>`select finished_at, asset_id is not null as published
-        from content.cutroom_v2_attempts where job_status is not null
-        order by finished_at desc, reserved_at desc limit ${count}::int`.execute(db);
+      }>`select coalesce(a.finished_at, a.reserved_at) as finished_at, a.asset_id is not null as published
+        from content.cutroom_v2_attempts a join content.cutroom_v2_orders o on o.id = a.order_id
+        where a.origin = 'sent' and not o.fixture and (a.job_status is not null or a.state = 'refused')
+        order by coalesce(a.finished_at, a.reserved_at) desc, a.reserved_at desc limit ${count}::int`.execute(db);
       return rows.map((row) => ({ finishedAt: row.finished_at, published: row.published }));
     },
 

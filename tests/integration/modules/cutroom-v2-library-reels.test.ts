@@ -330,6 +330,18 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
       expect(posted()).toBe(6);
     });
 
+    it('counts requests the engine turned away toward the five in a row, so a bad token stops it for the day', async () => {
+      await twins(6);
+      fake.setPostMode('conflict');
+      for (let n = 0; n < 5; n++)
+        expect(await orders().orderNextLibraryReel(limits)).toEqual({
+          kind: 'refused',
+          code: 'engine_request_conflict',
+        });
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'capped', code: 'failures' });
+      expect(posted()).toBe(5);
+    });
+
     it('is not stopped by failures of yesterday: it picks up on the next UTC day by itself', async () => {
       await twins(6);
       for (let n = 0; n < 5; n++) await failedJob();

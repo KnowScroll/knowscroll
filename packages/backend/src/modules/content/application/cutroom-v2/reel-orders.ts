@@ -188,7 +188,7 @@ export function makeReelOrders(ports: CutroomV2Ports, now: () => Date = () => ne
       if ((await ports.ledger.attemptsSentOn(utcDay(now()))) >= limits.dailyCap)
         return { kind: 'capped', code: 'daily' };
       if ((await ports.ledger.totalCostUsd()) >= limits.spendCapUsd) return { kind: 'capped', code: 'spend' };
-      // D-464's brake: jobs in a row that ran the engine and made no Reel, all of them today, stop the library until the next UTC day.
+      // D-464's brake: sent requests in a row that ran the engine or were turned away and made no Reel, all today, stop the library until the next UTC day.
       const recent = await ports.ledger.lastRan(LIBRARY_FAILURE_STREAK);
       if (
         recent.length === LIBRARY_FAILURE_STREAK &&
