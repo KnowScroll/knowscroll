@@ -119,14 +119,14 @@ export const howThingsWorkRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How the click of a pen pushes its tip out and pulls it back in. Name the parts the page names: a button, two cams, a guide pin, a spring and the ink cartridge. Explain that the cams give two steady positions, one with the tip in and one with it out, and that each press moves the pen from one to the other. Do not describe how any one brand builds its pen, and do not go into the habit of pen clicking.',
+      'How the click of a pen pushes its tip out and pulls it back in. Name the parts the page names: a button, two cams, a guide pin, a spring and the ink cartridge. Explain that the cams give two steady positions, one with the tip in and one with it out, and that each press moves the pen from one to the other. End with the pen’s short history as the page gives it: patented in 1888, not marketed until sixty years later, and one company’s claim to the first retractable ballpoint tip in 1950. Do not describe how any one brand builds its pen, and keep out the habit of pen clicking.',
     pages: ['https://en.wikipedia.org/wiki/Retractable_pen'],
     scrollV3: {
       shape: 'mechanism',
       sections: [
         'What is inside: a button, two cams, a guide pin, a spring and the ink cartridge',
-        'Two steady positions: tip pulled in, or tip pushed out and held there',
-        'Each press of the button moves the pen from one position to the other',
+        'Two steady positions, and each press of the button moves the pen from one to the other',
+        'A short history: patented in 1888, marketed about sixty years later, and a claim for 1950',
       ],
       pictures: [
         {
@@ -340,7 +340,7 @@ export const howThingsWorkRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'What makes a polygon regular, and what happens as sides are added one at a time. A regular polygon has equal sides and equal angles, all its corners lie on one circle, and the turns at its corners always add up to one full turn. Show that more sides bring the inside angle ever closer to a straight line and the shape ever closer to a circle, without reaching it, using the figure the page gives for ten thousand sides. Do not say that a circle is a polygon with infinitely many sides.',
+      'What makes a polygon regular, and what happens as sides are added one at a time. A regular polygon has equal sides and equal angles, all its corners lie on one circle, and the turns at its corners always add up to one full turn. Show that more sides bring the inside angle ever closer to a straight line and the shape ever closer to a circle, without reaching it, using the figure the page gives for 10,000 sides. Do not say that a circle is a polygon with infinitely many sides.',
     pages: ['https://en.wikipedia.org/wiki/Regular_polygon'],
     scrollV3: {
       shape: 'argument',
@@ -406,12 +406,12 @@ export const howThingsWorkRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How far away the Moon is and how that is known to within millimetres. The average distance is about 384,000 km, roughly thirty Earth widths, and it changes through the month because the orbit is not a circle. Explain the method: laser light is sent from Earth to mirrors left on the Moon and the time it takes to return is measured. Say that the Moon is moving away by a few centimetres a year. Do not call the distance fixed.',
+      'How far away the Moon is and how that is known to within millimetres. The average distance is about 384,399 km, roughly 30 times Earth’s diameter, and it changes through the month because the orbit is not a circle. Explain the method: laser light is sent from Earth to mirrors left on the Moon and the time it takes to return is measured. Say that the Moon is moving away by a few centimetres a year. Do not call the distance fixed.',
     pages: ['https://en.wikipedia.org/wiki/Lunar_distance'],
     scrollV3: {
       shape: 'argument',
       sections: [
-        'The average distance is about 384,000 km, roughly thirty times the width of Earth',
+        'The average distance is about 384,399 km, roughly 30 times Earth’s diameter',
         'It changes through the month, by more than 30,000 km from the mean',
         'Timing laser light sent to mirrors on the Moon gives the distance to within millimetres',
       ],
@@ -424,7 +424,7 @@ export const howThingsWorkRecipes = {
         {
           kind: 'statement',
           purpose:
-            'A short labelled list of three: the average distance is about 384,000 km, roughly 1.3 light-seconds; the actual distance changes with the Moon’s orbit; the Moon is moving away at about 3.8 cm a year.',
+            'A short labelled list of three: the average distance is about 384,399 km, roughly 1.3 light-seconds; the actual distance changes with the Moon’s orbit; the Moon is moving away at about 3.8 cm a year.',
         },
       ],
       misconception: { kind: 'none' },

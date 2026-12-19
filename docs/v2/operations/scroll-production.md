@@ -422,7 +422,7 @@ is inside one batch; the kit batches are all done, the last (Earth & sky) with t
 
 Batches 11 to 14 (#1065, D-518) bring the library to 82 recipes, 7 systems, 24 planets and 77 facets. They are new recipes for new planets, so first run
 `content catalogue sync --dry-run` and `content catalogue sync` (see "The topic catalogue"); each of the four planets becomes servable once it has three released Scrolls over two facets.
-None is in a series, so there is nothing for `admit-continuity` to admit, but run `content readmit-coverage` after the release. The History batch is held for a person by the release policy (every History topic is sensitive); How things work is an ordinary system. The Flannan Isles brief keeps to documented facts and says the cause was never established, so check that Scroll for any supernatural claim and for the logbook entries and the poem's chair and meal, which its page says were later inventions.
+None is in a series, so there is nothing for `admit-continuity` to admit, but run `content readmit-coverage` after the release. Every Scroll of the four batches is held for a person by the release policy: every History topic is sensitive, and How things work is a system the owner has not decided on, so it is sensitive by default. The Flannan Isles brief keeps to what its page offers (the superintendent's conclusion given as his own view, not as a proven cause), so check that Scroll for any supernatural claim, any log book entry and any claim about bodies, which no offered passage states.
 
 One batch, the exact command (the first batch of three recipes, number 2; nothing is sent by the dry run):
 

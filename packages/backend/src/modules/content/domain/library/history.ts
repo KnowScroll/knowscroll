@@ -214,20 +214,20 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How Norway left its union with Sweden in 1905 without a war. Tell it in order: the quarrel over foreign policy and Norway’s own consuls, the vote of the Storting on 7 June, the vote of the people on 13 August, the talks in Karlstad, and Sweden’s recognition on 26 October. Say plainly that troops stood on both sides of the border while the talks went on. Do not say the outcome was certain, and do not give the size of either army.',
+      'How Norway left its union with Sweden in 1905 by negotiation. Tell it in order: the quarrel over foreign policy and Norway’s own consuls, the vote of the Storting on 7 June, the vote of the people on 13 August, and Sweden’s recognition of Norway on 26 October, followed by a Danish prince taking the Norwegian throne on 18 November. Mention the months of tension and the fear of war that came before it. Do not say the outcome was certain, and give no detail of the talks themselves.',
     pages: ['https://en.wikipedia.org/wiki/Dissolution_of_the_union_between_Norway_and_Sweden'],
     scrollV3: {
       shape: 'story',
       sections: [
         'The union and its quarrel: a shared king and foreign policy, and Norwegian anger over consuls',
-        'June to October 1905: the Storting votes, the people vote, and the two countries talk',
-        'Sweden recognises Norway on 26 October, and a Danish prince becomes king in November',
+        'June to October 1905: the Storting votes, the people vote, and the two governments negotiate',
+        'Sweden recognises Norway on 26 October, and Prince Carl of Denmark takes the throne on 18 November',
       ],
       pictures: [
         {
           kind: 'flow',
           purpose:
-            'The year in order: on 7 June the Storting votes to dissolve the union; on 13 August the people vote; from 31 August delegates talk in Karlstad; on 26 October King Oscar II gives up his claim and Sweden recognises Norway. Four steps.',
+            'The year in order: on 7 June the Storting votes to dissolve the union; on 13 August the people vote; the two governments negotiate; on 26 October King Oscar II gives up his claim and Sweden recognises Norway. Four steps.',
         },
         {
           kind: 'statement',
@@ -246,25 +246,25 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'The disappearance of the three keepers of the Flannan Isles lighthouse in December 1900, told only from what is documented. Say who was there, how the dark light was first noticed, and what the relief party found on 26 December: the gate and door closed, the clock unwound, the lamps cleaned and no one on the island. Give the inquiry’s view that a huge wave at the west landing was the most likely cause, and say plainly that no bodies were found and the cause was never established. Do not offer any supernatural cause, and say that the tales of ghosts, spies and sea serpents were implausible stories that followed, and that the log book entries often quoted were later additions.',
+      'The disappearance of the three keepers of the Flannan Isles lighthouse in December 1900, told only from what is documented. Say who was there, how the dark light was first noticed, and what the relief party found on 26 December: the gate and door closed, the clock unwound, the lamps cleaned and no one on the island. Give the superintendent’s conclusion as his own view of what most likely happened, a huge sea at the west landing, and not as a proven cause; the page calls the disappearance mysterious. Do not offer any supernatural explanation, do not quote log book entries and do not retell tales of ghosts, spies or sea serpents.',
     pages: ['https://en.wikipedia.org/wiki/Flannan_Isles_Lighthouse'],
     scrollV3: {
       shape: 'story',
       sections: [
-        'Three keepers on a remote rock: a passing steamer sees the light dark in mid-December 1900',
+        'Three keepers disappear from a remote lighthouse in December 1900, under mysterious circumstances',
         'On 26 December the relief party finds the gate and door closed, the clock unwound and no one there',
-        'The inquiry names a huge wave at the west landing as most likely, but the cause was never established',
+        'The superintendent’s inquiry concludes that an extra large sea at the west landing swept the men away',
       ],
       pictures: [
         {
           kind: 'flow',
           purpose:
-            'What happened in order, from the documents: on 15 December a steamer notes that the light is not working; bad weather delays the relief ship until 26 December; the relief keeper finds the gate and door closed, the clock unwound and no keepers; the damage at the west landing shows the force of recent storms; the superintendent’s inquiry names a huge wave there as the most likely cause.',
+            'What happened in order, from the documents: on 15 December a steamer notes that the light is not working; bad weather delays the relief ship until 26 December; the relief keeper finds the gate and door closed, the clock unwound and no keepers; the damage at the west landing shows the force of recent storms; the superintendent’s inquiry concludes that an extra large sea swept the men away.',
         },
         {
           kind: 'statement',
           purpose:
-            'A short labelled list of two kinds: what is documented, namely three keepers, a closed gate and door, an unwound clock, storm damage at the west landing and no bodies; what is not known, namely what exactly happened to them.',
+            'A short labelled list of three things the relief party found: the lamps were clean and full; a set of oilskins was left indoors, so a keeper had perhaps gone out without them; at the west landing a box was broken, iron railings were bent and a very heavy rock had moved.',
         },
       ],
       misconception: { kind: 'none' },
@@ -307,7 +307,7 @@ export const historyRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How a student, Alex Tew, tried to pay for university by selling a million pixels of a web page at one dollar each, in blocks of one hundred pixels. Tell it in order: the idea in August 2005, the slow start with friends and family, the press attention that followed, the last thousand pixels sold by auction, and the total the page states. Mention the attack and ransom demand during the auction and that many of the links stopped working later. Do not give his profit and do not call it a lasting success.',
+      'How a student, Alex Tew, tried to pay for university by selling a million pixels of a web page at one dollar each, in blocks of 100 pixels. Tell it in order: the idea in August 2005, the slow start with friends and family, the press attention that followed, the last thousand pixels sold by auction, and the total the page states. Mention the attack and ransom demand during the auction and that many of the links stopped working later. Do not give his profit and do not call it a lasting success.',
     pages: ['https://en.wikipedia.org/wiki/The_Million_Dollar_Homepage'],
     scrollV3: {
       shape: 'story',

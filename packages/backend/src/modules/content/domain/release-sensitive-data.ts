@@ -37,14 +37,7 @@ export const SENSITIVE_SYSTEMS: Readonly<Record<string, readonly SensitiveCatego
  * The systems the owner decided are ordinary. The catalogue is data now (D-419): a system a release adds is in neither list until the owner
  * decides it here, and a Scroll of its topics waits for a person (`unknown_topic`) until then, so a new system is never released unread by default.
  */
-export const ORDINARY_SYSTEMS: readonly string[] = [
-  'earth',
-  'space',
-  'machine-learning',
-  'computing',
-  // #1065, D-518: everyday machines, structures and measurements. The words of each Scroll are still scanned.
-  'how-things-work',
-];
+export const ORDINARY_SYSTEMS: readonly string[] = ['earth', 'space', 'machine-learning', 'computing'];
 
 /**
  * The keys of a stored Scroll document whose values are not the Scroll's words: its identity, versions, measures, integrity hash and the references one part
