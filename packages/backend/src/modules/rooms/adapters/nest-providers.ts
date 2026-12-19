@@ -101,7 +101,7 @@ import { makeSummarise, type SummarisePorts } from '../application/summarise.js'
 import { makeWatch } from '../application/watch.js';
 import { makeQuestions } from '../application/questions.js';
 import { makeReelFeed, type ReelFeed } from '../application/reel-feed.js';
-import type { ReelEngine } from '../application/reel-ports.js';
+import type { LibraryReels, ReelEngine } from '../application/reel-ports.js';
 import { makeReels } from '../application/reels.js';
 import {
   castDueQueue,
@@ -642,12 +642,15 @@ export function engineLifecycleProviders(tokens: {
 export function composeReelFeed(deps: {
   readonly db: Kysely<Database>;
   readonly engine: ReelEngine;
+  /** Content's library ordering (#1063, D-517); left out, a turn orders nothing for the library. */
+  readonly library?: LibraryReels | null;
   readonly logEvent?: LogEvent;
   readonly now?: () => Date;
 }): ReelFeed {
   return makeReelFeed({
     store: reelFeedStore(deps.db),
     engine: deps.engine,
+    library: deps.library ?? null,
     now: deps.now ?? (() => new Date()),
     logEvent: deps.logEvent ?? (() => undefined),
   });
@@ -663,7 +666,14 @@ export function roomsReelFeedProviders(tokens: { readonly database: symbol; read
       provide: RUN_REEL_FEED,
       inject: [tokens.database, ORDER_REEL_FOR_RECIPE, tokens.logEvent],
       useFactory: (db: Kysely<Database>, orders: ReelOrders | null, logEvent: LogEvent): RunReelFeed | null =>
-        orders === null ? null : composeReelFeed({ db, engine: orders, logEvent }),
+        orders === null
+          ? null
+          : composeReelFeed({
+              db,
+              engine: orders,
+              library: { orderNext: (limits) => orders.orderNextLibraryReel(limits) },
+              logEvent,
+            }),
     },
   ];
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import { CutroomV2ResultSchema } from '../../domain/cutroom-v2/result.js';
+import { UNREPORTED_REEL_COST_USD } from '../../domain/cutroom-v2/spend.js';
 import type {
   AttemptMove,
   AttemptRecord,
@@ -270,6 +271,32 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
         join content.cutroom_v2_orders o on o.id = a.order_id
         where o.recipe_key = ${recipeKey} order by a.reserved_at desc, a.take desc limit 1`.execute(db);
       return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
+    },
+
+    async attemptsSentOn(day) {
+      const { rows } = await sql<{ n: string }>`select count(*) as n from content.cutroom_v2_attempts
+        where origin = 'sent' and (reserved_at at time zone 'UTC')::date = ${day}::date`.execute(db);
+      return Number(rows[0]?.n ?? 0);
+    },
+
+    async totalCostUsd() {
+      // An attempt whose engine ran and that has no cost (a failed job) counts at the estimate, or a failing engine would never reach a cap.
+      const { rows } = await sql<{ total: string }>`select coalesce(sum(coalesce(cost_usd,
+          case when job_status is not null then ${UNREPORTED_REEL_COST_USD}::numeric else 0 end)), 0) as total
+        from content.cutroom_v2_attempts`.execute(db);
+      return Number(rows[0]?.total ?? 0);
+    },
+
+    async lastRan(count) {
+      // Requests the world sent (never an adopted test cut) that ran the engine or that the engine turned away: both are paid or used a take.
+      const { rows } = await sql<{
+        finished_at: Date;
+        published: boolean;
+      }>`select coalesce(a.finished_at, a.reserved_at) as finished_at, a.asset_id is not null as published
+        from content.cutroom_v2_attempts a join content.cutroom_v2_orders o on o.id = a.order_id
+        where a.origin = 'sent' and not o.fixture and (a.job_status is not null or a.state = 'refused')
+        order by coalesce(a.finished_at, a.reserved_at) desc, a.reserved_at desc limit ${count}::int`.execute(db);
+      return rows.map((row) => ({ finishedAt: row.finished_at, published: row.published }));
     },
 
     async list() {
