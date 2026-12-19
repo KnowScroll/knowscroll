@@ -203,15 +203,17 @@ ks_v2_rooms_reel_world_daily_cap: { dev: 20 }
 # Reel for the oldest admitted factual Scroll that has none, when no room asked for one, one job at a time: ks_v2_library_reel_enabled
 # (KS_LIBRARY_REEL_ENABLED; needs the world in ks_cutroom_v2_worlds, or the worker refuses to start), at most ks_v2_library_reel_daily_cap attempts sent
 # in a UTC day (KS_LIBRARY_REEL_DAILY_CAP), and ks_v2_library_reel_spend_cap_usd (KS_LIBRARY_REEL_SPEND_CAP_USD) as the most every cutroom-v2 attempt of
-# the world may have cost in all, and ks_v2_library_reel_takes (KS_LIBRARY_REEL_TAKES) as the most attempts that ran the engine for one Scroll. The spend
+# the world may have cost in all, and ks_v2_library_reel_takes (KS_LIBRARY_REEL_TAKES) as the most attempts that ran the engine for one Scroll (dev: 4, so
+# stars-colour-brightness, which used 3 under the old rule, gets one more; a Scroll whose cut failed is not tried again the same UTC day, so every Scroll gets its
+# first take before any gets a second). The spend
 # cap is the owner's $30 plus the $1.81 that dev had already spent on cutroom-v2 before 19 Dec 2026, since the cap counts every attempt of the world. To
-# stop: set ks_v2_library_reel_enabled to 0 (or the world out of the map) and deploy; a job already running still ends and is published. A world not
+# stop: set ks_v2_library_reel_enabled to 0 (or the world out of the map), apply the worlds_v2 role and restart the worker; a job already running still ends and is published. A world not
 # listed gets 0, 0, 0 and 2, which orders nothing.
 ks_v2_reels_publish_unapproved: { dev: 1 }
 ks_v2_library_reel_enabled: { dev: 1 }
 ks_v2_library_reel_daily_cap: { dev: 60 }
 ks_v2_library_reel_spend_cap_usd: { dev: 31.8 }
-ks_v2_library_reel_takes: { dev: 2 }
+ks_v2_library_reel_takes: { dev: 4 }
 # Per-process memory for the v2 units, inside the world's slice (MemoryMax 1536M above).
 ks_v2_services:
   api: { memory_high: 600M, memory_max: 800M }
