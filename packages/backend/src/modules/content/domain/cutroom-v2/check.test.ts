@@ -192,6 +192,42 @@ describe('checking a cutroom-v2 result', () => {
   });
 });
 
+describe('publishing a cut the engine did not approve (D-517)', () => {
+  const unapproved = { ...good(), approved: false, blocking_fails: ['blank'] } as CutroomV2Result;
+  it('leaves out the two findings about the engine’s verdict when the world’s switch is on', () => {
+    expect(checkResult(unapproved, expected)).toEqual(['result_not_approved', 'result_blocking_fails']);
+    expect(checkResult(unapproved, { ...expected, publishUnapproved: true })).toEqual([]);
+    expect(checkResult(unapproved, { ...expected, publishUnapproved: false })).toEqual([
+      'result_not_approved',
+      'result_blocking_fails',
+    ]);
+  });
+
+  it('still refuses every other finding with the switch on', () => {
+    const on = { ...expected, publishUnapproved: true };
+    for (const [change, code] of [
+      [{ id: 'job-2' }, 'result_job_mismatch'],
+      [{ request_id: 'ks-ci-1' }, 'result_request_mismatch'],
+      [{ status: 'failed' }, 'result_not_done'],
+      [{ title: 'x'.repeat(241) }, 'result_title'],
+      [{ facts: [] }, 'fact_sheet_mismatch'],
+      [{ shots: [] }, 'shots_end'],
+    ] as const)
+      expect(checkResult({ ...unapproved, ...change } as CutroomV2Result, on), code).toContain(code);
+    const shots = good().shots;
+    expect(checkResult({ ...unapproved, shots: [shots[0]!, { ...shots[1]!, lines: [] }, shots[2]!] }, on)).toEqual([
+      'shot_without_lines',
+    ]);
+  });
+
+  it('does not change what is checked of the file', () => {
+    expect(checkClaimedMedia(unapproved)).toEqual([]);
+    expect(checkClaimedMedia({ ...unapproved, mp4: { ...unapproved.mp4, bytes: 64 * 1024 * 1024 + 1 } })).toEqual([
+      'media_size',
+    ]);
+  });
+});
+
 describe('checking the file of a result', () => {
   it('refuses before copying what the result itself says is over 64 MiB or outside 20 to 120 seconds (D-486)', () => {
     expect(checkClaimedMedia(good())).toEqual([]);

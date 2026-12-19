@@ -680,11 +680,20 @@ export const jobWiring: Provider[] = [
       // The Reel queue (#966, v6 5.7): every minute, follow what cutroom-v2 holds, post the Reels made and the failures, and order the oldest
       // queued recipe when the engine holds nothing. Served wherever the worker holds the engine's settings; with the world's switch off
       // it only follows, so a job that was running when the switch was turned off still ends, is published and is posted (and none is left
-      // holding the engine for the whole world), and it orders nothing.
+      // holding the engine for the whole world), and it orders nothing. With the library switch on (#1063, D-517) a turn that ordered nothing for
+      // a room gives the oldest library Scroll that has no Reel its Reel, under the library's daily cap, spend cap and takes.
       ...(runReelFeed !== null
         ? [
             jobConsumer(reelFeedQueue, async () => {
-              await runReelFeed({ mayOrder: config.roomReel.enabled });
+              await runReelFeed({
+                mayOrder: config.roomReel.enabled,
+                libraryMayOrder: config.libraryReel.enabled,
+                libraryLimits: {
+                  dailyCap: config.libraryReel.dailyCap,
+                  spendCapUsd: config.libraryReel.spendCapUsd,
+                  takes: config.libraryReel.takes,
+                },
+              });
             }),
           ]
         : []),
