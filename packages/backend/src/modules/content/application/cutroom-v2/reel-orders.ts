@@ -1,3 +1,4 @@
+import { LIBRARY_FAILURE_STREAK } from '../../domain/cutroom-v2/spend.js';
 import { makeFollow, type FollowResult } from './follow.js';
 import { isOpen, makeOrder, type OrderResult } from './order.js';
 import type { AttemptRecord, CutroomV2Ports } from './ports.js';
@@ -65,7 +66,7 @@ export interface LibraryReelLimits {
 /**
  * What one turn of library ordering came to, a closed set without request bytes, job ids or engine words. `ordered` is a job placed for
  * `recipeKey`; `in_progress` is a recipe that already had an attempt under way (it was followed); `busy`, `engine_down` and `held` mean
- * nothing was sent and the next turn asks again; `capped` is a limit reached; `none` is no Scroll left that needs a Reel.
+ * nothing was sent and the next turn asks again; `refused` is a request the engine itself turned away, which ends the turn; `capped` is a limit reached; `none` is no Scroll left that needs a Reel.
  */
 export type LibraryReelOutcome =
   | { readonly kind: 'ordered'; readonly recipeKey: string }
@@ -73,7 +74,9 @@ export type LibraryReelOutcome =
   | { readonly kind: 'busy' }
   | { readonly kind: 'engine_down' }
   | { readonly kind: 'held'; readonly recipeKey?: string }
-  | { readonly kind: 'capped'; readonly code: 'daily' | 'spend' }
+  /** The engine turned the request away (a bad token, a bad request): nothing more is tried this turn. `code` is for logs and never shown. */
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'capped'; readonly code: 'daily' | 'spend' | 'failures' }
   | { readonly kind: 'none' };
 
 /** The refusals of an order that are about the Scroll and so do not pass when asked again. */
@@ -185,10 +188,21 @@ export function makeReelOrders(ports: CutroomV2Ports, now: () => Date = () => ne
       if ((await ports.ledger.attemptsSentOn(utcDay(now()))) >= limits.dailyCap)
         return { kind: 'capped', code: 'daily' };
       if ((await ports.ledger.totalCostUsd()) >= limits.spendCapUsd) return { kind: 'capped', code: 'spend' };
+      // D-464's brake: jobs in a row that ran the engine and made no Reel, all of them today, stop the library until the next UTC day.
+      const recent = await ports.ledger.lastRan(LIBRARY_FAILURE_STREAK);
+      if (
+        recent.length === LIBRARY_FAILURE_STREAK &&
+        recent.every((attempt) => !attempt.published && utcDay(attempt.finishedAt) === utcDay(now()))
+      )
+        return { kind: 'capped', code: 'failures' };
       for (const recipeKey of await ports.worldFacts.libraryCandidates(limits.takes)) {
         const answer = await orderOne(recipeKey);
         switch (answer.kind) {
           case 'refused':
+            // A refusal about the Scroll is passed over. One by the engine (`engine_...`) means a request was sent and saved: end the turn, or a
+            // bad token or request would send one for every Scroll and use every Scroll's takes.
+            if (answer.code.startsWith('engine_')) return { kind: 'refused', code: answer.code };
+            continue;
           case 'failed_today':
           case 'already_published':
             continue;
@@ -196,8 +210,13 @@ export function makeReelOrders(ports: CutroomV2Ports, now: () => Date = () => ne
             return { kind: 'ordered', recipeKey };
           case 'in_progress':
             // Finished or sent earlier and not yet published (a held copy, a late answer): nothing else looks at it, so look now.
-            await followAttempt(answer.attemptId);
-            return { kind: 'in_progress', recipeKey };
+            // If it is still held and nothing is in flight, it must not stall the rest: go on to the next Scroll.
+            if (
+              (await followAttempt(answer.attemptId)).kind === 'published' ||
+              (await ports.ledger.inFlight()) !== undefined
+            )
+              return { kind: 'in_progress', recipeKey };
+            continue;
           case 'busy':
           case 'engine_down':
             return { kind: answer.kind };

@@ -308,6 +308,8 @@ describe('the Reel queue feed, for a Reel of every library Scroll (#1063, D-517)
       [{ kind: 'none' }, 'library_none'],
       [{ kind: 'capped', code: 'daily' }, 'library_capped_daily'],
       [{ kind: 'capped', code: 'spend' }, 'library_capped_spend'],
+      [{ kind: 'capped', code: 'failures' }, 'library_capped_failures'],
+      [{ kind: 'refused', code: 'engine_unauthorized' }, 'library_refused'],
     ];
     for (const [answer, outcome] of answers) {
       const logEvent = vi.fn();

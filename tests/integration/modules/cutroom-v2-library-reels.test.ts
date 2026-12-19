@@ -223,13 +223,22 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
     it('counts a request the engine turned away as a take, so a Scroll it keeps refusing is not sent again for ever', async () => {
       const [only] = await twins(1);
       fake.setPostMode('conflict');
-      // The engine turns the request away each time: the answer is skipped, and after two takes nothing more is sent.
-      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
-      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
+      // The engine turns the request away each time: the turn ends with its answer, and after two takes nothing more is sent.
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'refused', code: 'engine_request_conflict' });
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'refused', code: 'engine_request_conflict' });
       expect(posted()).toBe(2);
       expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
       expect(posted()).toBe(2);
       expect(await ledger().latestOfRecipe(only!.key)).toMatchObject({ state: 'refused', take: 2, jobStatus: null });
+    });
+
+    it('ends the turn at once when the engine turns a request away: one request goes out, not one for every Scroll', async () => {
+      await twins(5);
+      fake.setPostMode('conflict');
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'refused', code: 'engine_request_conflict' });
+      expect(posted()).toBe(1);
+      const attempts = await sql<{ n: string }>`select count(*) as n from content.cutroom_v2_attempts`.execute(db());
+      expect(Number(attempts.rows[0]!.n)).toBe(1);
     });
   });
 
@@ -280,6 +289,66 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
       expect(await ledger().attemptsSentOn(today)).toBe(1);
       expect(await ledger().attemptsSentOn(new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10))).toBe(0);
     });
+  });
+
+  describe('a failing engine', () => {
+    /** Orders the next Scroll and ends its job as failed (no cost on record). */
+    async function failedJob(later = 0) {
+      expect(await orders(later).orderNextLibraryReel(limits)).toMatchObject({ kind: 'ordered' });
+      await failNewest();
+    }
+
+    it('reaches the spend cap although a failed job has no cost on record: each counts at $0.6', async () => {
+      await twins(4);
+      await failedJob();
+      await failedJob();
+      expect(await ledger().totalCostUsd()).toBeCloseTo(1.2, 4);
+      expect(await orders().orderNextLibraryReel({ ...limits, spendCapUsd: 1 })).toEqual({
+        kind: 'capped',
+        code: 'spend',
+      });
+      expect(posted()).toBe(2);
+    });
+
+    it('stops after five failed jobs in a row, for the rest of the UTC day', async () => {
+      await twins(6);
+      for (let n = 0; n < 5; n++) await failedJob();
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'capped', code: 'failures' });
+      expect(posted()).toBe(5);
+    });
+
+    it('is not stopped when a job in between made a Reel', async () => {
+      await twins(6);
+      await failedJob();
+      await failedJob();
+      expect(await orders().orderNextLibraryReel(limits)).toMatchObject({ kind: 'ordered' });
+      await publishNewest();
+      await failedJob();
+      await failedJob();
+      // The last five that ran the engine hold a published one: the streak is broken.
+      expect(await orders().orderNextLibraryReel(limits)).toMatchObject({ kind: 'ordered' });
+      expect(posted()).toBe(6);
+    });
+
+    it('is not stopped by failures of yesterday: it picks up on the next UTC day by itself', async () => {
+      await twins(6);
+      for (let n = 0; n < 5; n++) await failedJob();
+      expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'capped', code: 'failures' });
+      expect(await orders(2 * DAY_MS).orderNextLibraryReel(limits)).toMatchObject({ kind: 'ordered' });
+    });
+  });
+
+  it('goes on to the next Scroll when the oldest one has a finished attempt that is held (its file is not there yet)', async () => {
+    const [first, second] = await twins(2);
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: first!.key });
+    const job = [...fake.jobs.values()].at(-1)!;
+    const sent = JSON.parse(fake.posts.at(-1)!) as { facts: { id: string; text: string }[] };
+    // The job is done and its result is there, but the engine has no file to serve: the copy is held, and nothing is in flight.
+    fake.finish(job.id, { result: resultFor({ jobId: job.id, requestId: job.requestId ?? '' }, sent.facts, clip) });
+    expect(await orders().followOpen()).toMatchObject({ outcome: { kind: 'waiting', code: 'mp4_absent' } });
+    expect(await ledger().inFlight()).toBeUndefined();
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: second!.key });
+    expect(posted()).toBe(2);
   });
 
   it('publishes a cut the engine did not approve once the world allows it, so the Scroll has its Reel', async () => {

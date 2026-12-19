@@ -135,8 +135,13 @@ export interface CutroomV2Ledger {
   list(): Promise<readonly { readonly order: OrderRecord; readonly attempts: readonly AttemptRecord[] }[]>;
   /** How many attempts of this world were sent (reserved for a send) on the UTC day `YYYY-MM-DD`, whichever their recipe and whatever came of them. */
   attemptsSentOn(day: string): Promise<number>;
-  /** The cost in US dollars of every attempt of this world that has one recorded, test cuts and failed jobs included. */
+  /**
+   * The cost in US dollars of every attempt of this world, test cuts and failed jobs included: its recorded cost, or, for an attempt whose
+   * engine ran and that has none, `UNREPORTED_REEL_COST_USD`.
+   */
   totalCostUsd(): Promise<number>;
+  /** The newest `count` attempts of this world whose engine ran (the job ended), newest first: when each ended and whether a Reel was published. */
+  lastRan(count: number): Promise<readonly { readonly finishedAt: Date; readonly published: boolean }[]>;
 }
 
 /** What an answer of cutroom-v2 can be to a read: found, not there, or not reachable (nothing is known). */

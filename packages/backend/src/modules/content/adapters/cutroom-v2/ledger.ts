@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import { CutroomV2ResultSchema } from '../../domain/cutroom-v2/result.js';
+import { UNREPORTED_REEL_COST_USD } from '../../domain/cutroom-v2/spend.js';
 import type {
   AttemptMove,
   AttemptRecord,
@@ -279,9 +280,21 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
     },
 
     async totalCostUsd() {
-      const { rows } = await sql<{ total: string }>`select coalesce(sum(cost_usd), 0) as total
+      // An attempt whose engine ran and that has no cost (a failed job) counts at the estimate, or a failing engine would never reach a cap.
+      const { rows } = await sql<{ total: string }>`select coalesce(sum(coalesce(cost_usd,
+          case when job_status is not null then ${UNREPORTED_REEL_COST_USD}::numeric else 0 end)), 0) as total
         from content.cutroom_v2_attempts`.execute(db);
       return Number(rows[0]?.total ?? 0);
+    },
+
+    async lastRan(count) {
+      const { rows } = await sql<{
+        finished_at: Date;
+        published: boolean;
+      }>`select finished_at, asset_id is not null as published
+        from content.cutroom_v2_attempts where job_status is not null
+        order by finished_at desc, reserved_at desc limit ${count}::int`.execute(db);
+      return rows.map((row) => ({ finishedAt: row.finished_at, published: row.published }));
     },
 
     async list() {
