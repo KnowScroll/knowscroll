@@ -109,4 +109,4 @@ running job is resumed from its checkpoints).
   full job with model calls and the review's frame gates; recheck the peak after the first real jobs.
 - `TasksMax=2048` is an estimate (the first job was cut off at 512): read the unit's `pids.peak` after the first real jobs.
 - `CUTROOM_VOICE_MODELS` is the bake-off's passing models (cutroom-v2#96, D-462).
-- `CUTROOM_APPROVAL=render` (`ks_cutroom_v2_approval`, cutroom-v2 D34, #211) makes the engine keep a cut whatever its review says; KnowScroll records the verdict and, on dev, publishes the cut anyway (D-517).
+- `CUTROOM_APPROVAL=render` (`ks_cutroom_v2_approval`, cutroom-v2 D34, #211) approves a cut when it plays (its format gate passes, and its length gate when a length was asked), whatever its review says: one cut, no fix round. The review and the gates are still recorded, and KnowScroll keeps the verdict as it came; on dev it publishes the cut (D-517).
