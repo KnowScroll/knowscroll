@@ -30,7 +30,16 @@ describe('the cutroom2 operator commands’ configuration', () => {
       ffprobePath: '/usr/bin/ffprobe',
       origin: 'http://127.0.0.1:8798',
       token,
+      publishUnapproved: false,
     });
+  });
+
+  it('reads the switch that publishes a cut the engine did not approve (D-517), off unless it is 1', () => {
+    expect(readCutroomV2Config({ ...inputs, KS_REELS_PUBLISH_UNAPPROVED: '1' }).publishUnapproved).toBe(true);
+    expect(readCutroomV2Config({ ...inputs, KS_REELS_PUBLISH_UNAPPROVED: '0' }).publishUnapproved).toBe(false);
+    expect(problemsOf({ ...inputs, KS_REELS_PUBLISH_UNAPPROVED: 'yes' })).toEqual([
+      expect.stringMatching(/^KS_REELS_PUBLISH_UNAPPROVED: /),
+    ]);
   });
 
   it('refuses a live world, an address that is not plain loopback http, a short or odd token, and names no value', () => {

@@ -5740,7 +5740,7 @@ at 3 until new pages can be found). **Adds** a provider (Serper) and two tables 
 
 ## D-466 · 2026-12-10 · Only a cut that passes cutroom-v2's review is published (#906)
 
-**Keeps** CF-64's label.
+**Keeps** CF-64's label. **Amended by** D-517: a world may publish a playable cut that was not approved.
 
 - **The owner's words** (10 December): "Publish only cuts that pass cutroom-v2's review. Quality work continues in cutroom-v2 in parallel."
 - **Passes** means cutroom-v2's result says `approved: true`: its review approved the selected cut, no blocking gate failed and the review found no fact error. KnowScroll's own checks still apply on top: the claims, the format and the checksum.
@@ -6863,3 +6863,19 @@ Confirmed by: tests in `packages/client-core/src/emoji/` and `packages/ui/src/em
 - **Not built.** Choosing your own five. A notification for a reaction (D-147 stands).
 
 Confirmed by: `message-reactions.test.ts` (contracts), `reactions.test.ts` (messages), `social-replies-reactions.test.ts` and `rooms-replies-reactions.test.ts` (a page that does not ask, the 21st, two at once, the order, a made-up emoji, a blocked person's, export and deletion), `emoji-reactions.test.tsx` and `reactor-sheet.test.tsx` (client), and `talk-emoji-smoke` in a browser with two people at 1440 × 900, 390 × 844 and 320 × 568 with axe.
+
+## D-517 · 2026-12-19 · A Reel for every library Scroll, and playable cuts are published (#1063)
+
+**Amends** D-466 (only an approved cut is published). **Builds on** D-500 (the worker's Reel queue) and D-464 (the spend limit for Reels is cutroom-v2's own).
+
+The owner's words (19 December 2026): every library Scroll gets a Reel, and the quality checks that refuse Reels are off for the MVP ("we can make better later"), with $30 to spend on dev. Dev had made 6 orders and published none of them: every cut was refused for not being approved, so nobody saw a Reel.
+
+- **A world may publish a cut that was not approved.** `KS_REELS_PUBLISH_UNAPPROVED` is `0` or `1` (default `0`). With `1`, the result's `approved` and `blocking_fails` are no longer findings. Every other finding stays as it was: job and request, done, title, fact sheet, shots, lines, size, length, picture and sound profile, faststart and checksum. Follow, import and publish all read the same findings, so they agree. The Reel's provenance and the ledger keep the engine's true verdict. The worker and the operator's `cutroom2` commands read it. On the server it is on in dev only (`ks_v2_reels_publish_unapproved`).
+- **The worker gives a Scroll its Reel.** With `KS_LIBRARY_REEL_ENABLED=1` a turn of the Reel queue that ordered nothing for a room orders the Reel of the oldest admitted factual Scroll that has none. A room's request keeps its priority, and one job runs at a time. A Scroll counts when its twin is an admitted factual `scroll-document.v3` at its current revision, not held at the review gate, its recipe is not retired, its explanation unit has no admitted Reel (an old Cutroom Reel counts), and it has had fewer than `KS_LIBRARY_REEL_TAKES` (2) attempts that ran the engine or that the engine turned away. Each goes through the same order as a room's request, so every check of an order applies, and a Scroll that order refuses is passed over for that turn.
+- **Three limits, all read by the worker.** `KS_LIBRARY_REEL_DAILY_CAP`: the most attempts of the world sent in one UTC day, whoever ordered them. `KS_LIBRARY_REEL_SPEND_CAP_USD`: the most that all cutroom-v2 attempts of the world may have cost in all, test cuts and failed jobs included. Dev has $31.8: the owner's $30 plus the $1.81 dev had spent before 19 December. A cap of 0 orders nothing. The worker refuses to start with the switch on and no engine.
+- **To stop it,** set `ks_v2_library_reel_enabled` to 0 and deploy. A job already running still ends and is published. Spend is still logged and shown in #906.
+- **cutroom-v2 settles approval by itself too.** The cutroom_v2 role writes `CUTROOM_APPROVAL=render` (cutroom-v2 D34, #211), so the engine returns a film when its own judges would have turned it away.
+- **What this costs.** Weak or wrong Reels can be published on dev until the quality checks come back. A cut that was refused earlier stays refused: its attempt carries its code, and nothing is published for it afterwards.
+- **If we change it.** Turning the switch back to `0` brings back D-466 for new cuts. Reels published meanwhile stay, and are withdrawn like any other asset.
+
+Confirmed by: `check.test.ts`, `reel-feed.test.ts` and `processes.test.ts` (backend), `cutroom-v2-import.test.ts` and `cutroom-v2-library-reels.test.ts` (integration).

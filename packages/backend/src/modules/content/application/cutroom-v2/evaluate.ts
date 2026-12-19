@@ -15,8 +15,11 @@ const HOLDS: ReadonlySet<string> = new Set([
 ]);
 export const isHold = (code: string): boolean => HOLDS.has(code);
 
-/** Findings of the stored result against what was asked and what the engine says of the file; the first is the code recorded. Pure. */
-export function findingsOf(order: OrderRecord, attempt: AttemptRecord): readonly string[] {
+/**
+ * Findings of the stored result against what was asked and what the engine says of the file; the first is the code recorded. Pure.
+ * `publishUnapproved` is the world's switch (D-517): the engine's own verdict (not approved, blocking fails) is then not a finding.
+ */
+export function findingsOf(order: OrderRecord, attempt: AttemptRecord, publishUnapproved = false): readonly string[] {
   const { result } = attempt;
   if (result === null || attempt.jobId === null) return ['no_result'];
   return [
@@ -27,6 +30,7 @@ export function findingsOf(order: OrderRecord, attempt: AttemptRecord): readonly
       research: order.research,
       suppliedFacts: order.facts,
       fixture: attempt.fixture,
+      publishUnapproved,
     }),
   ];
 }

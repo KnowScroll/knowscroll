@@ -1,4 +1,10 @@
-import type { ReelFollowOutcome, ReelOpenFollow, ReelOrderOutcome } from '../../content/public.js';
+import type {
+  LibraryReelLimits,
+  LibraryReelOutcome,
+  ReelFollowOutcome,
+  ReelOpenFollow,
+  ReelOrderOutcome,
+} from '../../content/public.js';
 import type { ReelRequestState } from '../domain/reels.js';
 
 /** An exact revision of a library asset, as a request names a Scroll and a Reel. */
@@ -92,4 +98,12 @@ export interface ReelEngine {
   follow(attemptId: string): Promise<ReelFollowOutcome>;
   /** Looks at whatever attempt the ledger holds in flight, whoever ordered it. */
   followOpen(): Promise<ReelOpenFollow>;
+}
+
+/**
+ * What the feed asks of Content to give a Scroll that has no Reel one, when no room asked (#1063, D-517): the library's own ordering, under
+ * the limits the turn passes. Content reads its own tables; Rooms reads none of them. Costs only reads unless it answers `ordered`.
+ */
+export interface LibraryReels {
+  orderNext(limits: LibraryReelLimits): Promise<LibraryReelOutcome>;
 }

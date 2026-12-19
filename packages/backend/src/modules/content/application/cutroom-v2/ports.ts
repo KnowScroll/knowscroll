@@ -133,6 +133,10 @@ export interface CutroomV2Ledger {
   /** The newest take of the newest order of a recipe. */
   latestOfRecipe(recipeKey: string): Promise<AttemptRecord | undefined>;
   list(): Promise<readonly { readonly order: OrderRecord; readonly attempts: readonly AttemptRecord[] }[]>;
+  /** How many attempts of this world were sent (reserved for a send) on the UTC day `YYYY-MM-DD`, whichever their recipe and whatever came of them. */
+  attemptsSentOn(day: string): Promise<number>;
+  /** The cost in US dollars of every attempt of this world that has one recorded, test cuts and failed jobs included. */
+  totalCostUsd(): Promise<number>;
 }
 
 /** What an answer of cutroom-v2 can be to a read: found, not there, or not reachable (nothing is known). */
@@ -225,6 +229,13 @@ export interface CutroomV2World {
   recipeOf(key: string): Promise<RecipeFacts | undefined>;
   /** The Scroll's current revision when it is admitted, served (not held at the review gate) and a factual document v3. */
   twinOf(assetId: string): Promise<TwinNow | undefined>;
+  /**
+   * The recipes a Reel may be ordered for without anyone asking (#1063, D-517), oldest admitted Scroll first. A recipe is listed when it is
+   * not retired, its Scroll is admitted, served (not held at the review gate) and a factual document v3 at its current revision, the
+   * recipe's explanation unit has no admitted Reel (an old Cutroom one counts), and fewer than `takes` of its attempts ran the engine or
+   * were turned away by it. A unit is listed once, under its first recipe.
+   */
+  libraryCandidates(takes: number): Promise<readonly string[]>;
   /** `true` when this database may hold fixtures (named `ks_it_*` or `knowscroll_fixture_*`). */
   fixtureDatabase(): Promise<boolean>;
 }
@@ -238,6 +249,11 @@ export interface CutroomV2Ports {
   readonly worldFacts: CutroomV2World;
   readonly sha256: (text: string) => string;
   readonly newId: () => string;
+  /**
+   * `KS_REELS_PUBLISH_UNAPPROVED` (D-517): a playable cut is published whatever the engine's verdict was. Follow, import and publish all
+   * read it through `findingsOf`, so they agree. The verdict is still recorded as it came.
+   */
+  readonly publishUnapproved: boolean;
   /** A dispatch younger than this may be an order still being sent; `follow` leaves it alone. The POST timeout plus a margin. */
   readonly dispatchGraceMs: number;
   /** Records a catalogued event after the effect committed. */

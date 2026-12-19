@@ -272,6 +272,18 @@ export function postgresCutroomV2Ledger(db: Kysely<Database>, newId: () => strin
       return rows[0] === undefined ? undefined : readAttempt(rows[0].id);
     },
 
+    async attemptsSentOn(day) {
+      const { rows } = await sql<{ n: string }>`select count(*) as n from content.cutroom_v2_attempts
+        where origin = 'sent' and (reserved_at at time zone 'UTC')::date = ${day}::date`.execute(db);
+      return Number(rows[0]?.n ?? 0);
+    },
+
+    async totalCostUsd() {
+      const { rows } = await sql<{ total: string }>`select coalesce(sum(cost_usd), 0) as total
+        from content.cutroom_v2_attempts`.execute(db);
+      return Number(rows[0]?.total ?? 0);
+    },
+
     async list() {
       const orders = await sql<OrderRow>`select * from content.cutroom_v2_orders order by created_at`.execute(db);
       const attempts = await sql<AttemptRow>`${attemptSelect} order by a.order_id, a.take`.execute(db);

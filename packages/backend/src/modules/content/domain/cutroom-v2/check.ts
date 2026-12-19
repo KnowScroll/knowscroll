@@ -9,6 +9,11 @@ export interface ResultExpectation {
   readonly suppliedFacts: readonly { readonly id: string; readonly text: string }[];
   /** A test cut (D-467): its `approved` is recorded and ignored, and an old cut that has no request id is accepted. */
   readonly fixture: boolean;
+  /**
+   * The world publishes a playable cut whatever the engine's verdict (`KS_REELS_PUBLISH_UNAPPROVED`, D-517, amending D-466). The
+   * verdict is still recorded as it came; only the two findings about it are left out. Every other finding stays.
+   */
+  readonly publishUnapproved?: boolean | undefined;
 }
 
 /** The profile of the copied file as ffprobe measured it. */
@@ -40,8 +45,10 @@ export function checkResult(result: CutroomV2Result, expected: ResultExpectation
   if (result.request_id !== expected.requestId && !(expected.fixture && result.request_id === null))
     found.add('result_request_mismatch');
   if (result.status !== 'done') found.add('result_not_done');
-  if (!expected.fixture && !result.approved) found.add('result_not_approved');
-  if (!expected.fixture && result.blocking_fails.length > 0) found.add('result_blocking_fails');
+  if (!expected.fixture && expected.publishUnapproved !== true) {
+    if (!result.approved) found.add('result_not_approved');
+    if (result.blocking_fails.length > 0) found.add('result_blocking_fails');
+  }
   if (result.title.length < 1 || result.title.length > 240) found.add('result_title');
 
   const known = new Map(result.facts.map((fact) => [fact.id, fact]));

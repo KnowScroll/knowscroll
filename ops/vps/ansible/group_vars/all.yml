@@ -196,6 +196,22 @@ ks_v2_supply_scenario_thread_daily_cap: { dev: 5 }
 ks_v2_rooms_reel_person_daily_cap: { dev: 2 }
 ks_v2_rooms_reel_room_daily_cap: { dev: 3 }
 ks_v2_rooms_reel_world_daily_cap: { dev: 20 }
+# A Reel for every library Scroll (#1063, D-517; the owner's MVP request of 19 Dec 2026, amending D-466 and building on D-464 and D-500). Two things, both
+# dev only for now. (1) ks_v2_reels_publish_unapproved (KS_REELS_PUBLISH_UNAPPROVED, the worker and the operator's `cutroom2` commands): a playable cut is
+# published whatever cutroom-v2's own verdict was, so its `approved` and blocking fails are recorded as they came but no longer refuse it; every other
+# check of the result and the file stays. Weak or wrong Reels can be published on dev until the quality checks come back. (2) The worker also orders a
+# Reel for the oldest admitted factual Scroll that has none, when no room asked for one, one job at a time: ks_v2_library_reel_enabled
+# (KS_LIBRARY_REEL_ENABLED; needs the world in ks_cutroom_v2_worlds, or the worker refuses to start), at most ks_v2_library_reel_daily_cap attempts sent
+# in a UTC day (KS_LIBRARY_REEL_DAILY_CAP), and ks_v2_library_reel_spend_cap_usd (KS_LIBRARY_REEL_SPEND_CAP_USD) as the most every cutroom-v2 attempt of
+# the world may have cost in all, and ks_v2_library_reel_takes (KS_LIBRARY_REEL_TAKES) as the most attempts that ran the engine for one Scroll. The spend
+# cap is the owner's $30 plus the $1.81 that dev had already spent on cutroom-v2 before 19 Dec 2026, since the cap counts every attempt of the world. To
+# stop: set ks_v2_library_reel_enabled to 0 (or the world out of the map) and deploy; a job already running still ends and is published. A world not
+# listed gets 0, 0, 0 and 2, which orders nothing.
+ks_v2_reels_publish_unapproved: { dev: 1 }
+ks_v2_library_reel_enabled: { dev: 1 }
+ks_v2_library_reel_daily_cap: { dev: 60 }
+ks_v2_library_reel_spend_cap_usd: { dev: 31.8 }
+ks_v2_library_reel_takes: { dev: 2 }
 # Per-process memory for the v2 units, inside the world's slice (MemoryMax 1536M above).
 ks_v2_services:
   api: { memory_high: 600M, memory_max: 800M }
@@ -238,6 +254,9 @@ ks_cutroom_v2_memory_max: 3584M
 # CUTROOM_VOICE_MODELS: the voice engines to try, in order. Allowed names are listed in cutroom-v2 src/config.ts.
 # The bake-off's passing models, in the owner's order (D-462, cutroom-v2#96): needs a cutroom-v2 commit that knows them.
 ks_cutroom_v2_voice_models: [gemini-tts, mai, eleven-v4-turbo, heygen-paid, qwen-tts]
+# CUTROOM_APPROVAL: how cutroom-v2 settles a cut's approval (cutroom-v2 D34, cutroom-v2#211). `render` keeps the cut whatever the review says, so the
+# engine still returns a film when its own judges would have turned it away; KnowScroll records the verdict it gives (D-517).
+ks_cutroom_v2_approval: render
 # Worlds whose worker reads KS_CUTROOM_V2_URL and KS_CUTROOM_V2_TOKEN (a drop-in of the worker unit only). It takes
 # effect at that worker's next restart (the next deploy); Ansible never restarts a ks2-* unit.
 ks_cutroom_v2_worlds: [dev]

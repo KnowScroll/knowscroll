@@ -19,7 +19,11 @@ import {
   type Environment,
 } from './environment.js';
 import { OPERATOR_WORLDS, operatorAddressMatcher } from '../../modules/identity/public.js';
-import { cutroomV2TokenVariable, cutroomV2UrlVariable } from './cutroom-v2-variables.js';
+import {
+  cutroomV2TokenVariable,
+  cutroomV2UrlVariable,
+  reelsPublishUnapprovedVariable,
+} from './cutroom-v2-variables.js';
 import { checkReleaseIdentity, type ReleaseIdentity } from './release.js';
 
 /** Connection settings for one process's PostgreSQL pool. `url` is a credential: never log it. */
@@ -171,6 +175,18 @@ export interface RoomReelSettings {
   readonly worldDailyCap: number;
 }
 
+/**
+ * A Reel for every library Scroll (#1063, D-517; the worker alone reads these). With `enabled`, the Reel queue's turn orders the oldest
+ * admitted factual Scroll that has no Reel, when no room asked for one, while the world's cutroom-v2 attempts are under `dailyCap` for the
+ * UTC day and their cost is under `spendCapUsd`. Each Scroll may have `takes` attempts that ran the engine. Off by default; caps of 0 order nothing.
+ */
+export interface LibraryReelSettings {
+  readonly enabled: boolean;
+  readonly dailyCap: number;
+  readonly spendCapUsd: number;
+  readonly takes: number;
+}
+
 /** The operator sign-in command (`dist/operator.js`), refused unless enabled outside live. */
 export interface OperatorConfig {
   readonly world: string;
@@ -268,6 +284,8 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly roomRestingDeleteDays: number;
   /** The same "Make it a Reel" settings as the API reads them, so a mistyped limit fails both processes. The worker places the orders. */
   readonly roomReel: RoomReelSettings;
+  /** Whether the worker orders a Reel for every library Scroll, and the limits (#1063, D-517). */
+  readonly libraryReel: LibraryReelSettings;
   /**
    * cutroom-v2's address, the Bearer token and the folders its files are copied into, present only where `KS_CUTROOM_V2_URL` and
    * `KS_CUTROOM_V2_TOKEN` are both set (on the server, the worker unit's drop-in reads them from the cutroom-v2 secrets file). The token is a
@@ -278,6 +296,8 @@ export interface WorkerConfig extends ReleaseIdentity {
     readonly token: string;
     readonly mediaRoot: string;
     readonly ffprobePath: string;
+    /** `KS_REELS_PUBLISH_UNAPPROVED` (D-517): publish a playable cut whatever the engine's verdict was. */
+    readonly publishUnapproved: boolean;
   };
   readonly database: DatabaseSettings;
   readonly shutdownGraceMs: number;
@@ -623,6 +643,18 @@ function roomReelSettings(parsed: {
     worldDailyCap: parsed.KS_ROOMS_REEL_WORLD_DAILY_CAP,
   };
 }
+
+/**
+ * A Reel for every library Scroll (#1063, D-517): the switch, the most orders of one UTC day, the most the world's cutroom-v2 attempts may have
+ * cost in all (US dollars; the cap counts every attempt of the world), and how many attempts that ran the engine one Scroll may have.
+ */
+const libraryReelVariables = {
+  KS_LIBRARY_REEL_ENABLED: z.enum(['0', '1']).default('0'),
+  KS_LIBRARY_REEL_DAILY_CAP: z.coerce.number().int().min(0).max(1_000).default(0),
+  KS_LIBRARY_REEL_SPEND_CAP_USD: z.coerce.number().min(0).max(100_000).default(0),
+  KS_LIBRARY_REEL_TAKES: z.coerce.number().int().min(1).max(10).default(2),
+};
+const libraryReelVariableNames = Object.keys(libraryReelVariables);
 
 const roomResidentAllowanceVariables = {
   KS_ROOMS_RESIDENT_TURNS_PER_MESSAGE: allowanceRate(0.34),
@@ -1284,6 +1316,8 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_MATCHMAKER_ROOMS_PER_NIGHT: positiveInteger(5, 100),
         KS_ROOMS_RESTING_DELETE_DAYS: positiveInteger(60, 3650),
         ...roomReelVariables,
+        ...libraryReelVariables,
+        KS_REELS_PUBLISH_UNAPPROVED: reelsPublishUnapprovedVariable,
         KS_CUTROOM_V2_URL: cutroomV2UrlVariable.optional(),
         KS_CUTROOM_V2_TOKEN: cutroomV2TokenVariable.optional(),
         KS_MEDIA_ROOT: z.string().regex(/^\//).optional(),
@@ -1325,6 +1359,8 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         'KS_MATCHMAKER_ROOMS_PER_NIGHT',
         'KS_ROOMS_RESTING_DELETE_DAYS',
         ...roomReelVariableNames,
+        ...libraryReelVariableNames,
+        'KS_REELS_PUBLISH_UNAPPROVED',
         'KS_CUTROOM_V2_URL',
         'KS_CUTROOM_V2_TOKEN',
         'KS_MEDIA_ROOT',
@@ -1371,6 +1407,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
       parsed.KS_ROOMS_REEL_ENABLED === '1' && parsed.KS_CUTROOM_V2_URL === undefined,
       'KS_ROOMS_REEL_ENABLED: needs_cutroom_v2',
     ],
+    [
+      parsed.KS_LIBRARY_REEL_ENABLED === '1' && parsed.KS_CUTROOM_V2_URL === undefined,
+      'KS_LIBRARY_REEL_ENABLED: needs_cutroom_v2',
+    ],
   ]);
   return {
     ...release,
@@ -1412,6 +1452,12 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     },
     roomRestingDeleteDays: parsed.KS_ROOMS_RESTING_DELETE_DAYS,
     roomReel: roomReelSettings(parsed),
+    libraryReel: {
+      enabled: parsed.KS_LIBRARY_REEL_ENABLED === '1',
+      dailyCap: parsed.KS_LIBRARY_REEL_DAILY_CAP,
+      spendCapUsd: parsed.KS_LIBRARY_REEL_SPEND_CAP_USD,
+      takes: parsed.KS_LIBRARY_REEL_TAKES,
+    },
     ...(parsed.KS_CUTROOM_V2_URL === undefined ||
     parsed.KS_CUTROOM_V2_TOKEN === undefined ||
     parsed.KS_MEDIA_ROOT === undefined
@@ -1422,6 +1468,7 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
             token: parsed.KS_CUTROOM_V2_TOKEN,
             mediaRoot: parsed.KS_MEDIA_ROOT,
             ffprobePath: parsed.KS_FFPROBE_PATH,
+            publishUnapproved: parsed.KS_REELS_PUBLISH_UNAPPROVED === '1',
           },
         }),
     database: databaseSettings(parsed, `knowscroll-worker-${release.world}`, parsed.KS_DB_POOL_MAX),

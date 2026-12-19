@@ -48,6 +48,40 @@ export function postgresCutroomV2World(db: Kysely<Database>): CutroomV2World {
       };
     },
 
+    async libraryCandidates(takes) {
+      // Code recipes live in TypeScript and stored ones in `content.recipes`: the book lists both. One recipe per unit, the first.
+      const seen = new Set<string>();
+      const recipes = (await recipeBookOf(db).all()).filter((recipe) => {
+        if (recipe.status === 'retired' || seen.has(recipe.explanationUnitId)) return false;
+        seen.add(recipe.explanationUnitId);
+        return true;
+      });
+      if (recipes.length === 0) return [];
+      const listed = JSON.stringify(
+        recipes.map((recipe) => ({ key: recipe.key, asset_id: recipe.assetId, unit: recipe.explanationUnitId })),
+      );
+      const { rows } = await sql<{ key: string }>`select l.key
+        from jsonb_to_recordset(${listed}::jsonb) as l(key text, asset_id uuid, unit text)
+        join content.assets a on a.id = l.asset_id and a.kind = 'scroll' and a.status = 'admitted'
+        join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
+        join content.asset_provenance p on p.asset_id = r.asset_id and p.revision = r.revision
+        where r.document_version = 'scroll-document.v3' and p.provenance_version = 'scroll-provenance.v3'
+          and r.document->'framing'->>'kind' = 'factual' and r.explanation_unit_id = l.unit
+          and ${notUnderReview('r.asset_id', 'r.revision')}
+          and not exists (select 1 from content.assets reel
+            join content.asset_revisions rr on rr.asset_id = reel.id and rr.revision = reel.revision
+            where reel.kind = 'reel' and reel.status = 'admitted' and rr.explanation_unit_id = l.unit
+              and rr.document_version = 'reel-document.v1'
+              and coalesce((rr.document ->> 'fixture')::boolean, false) = false
+              and (rr.document ->> 'durationMs') ~ '^[0-9]{4,7}$'
+              and ${notUnderReview('rr.asset_id', 'rr.revision')})
+          and (select count(*) from content.cutroom_v2_attempts t
+            join content.cutroom_v2_orders o on o.id = t.order_id
+            where o.recipe_key = l.key and (t.job_status is not null or t.state = 'refused')) < ${takes}::int
+        order by a.created_at, a.id, l.key`.execute(db);
+      return rows.map((row) => row.key);
+    },
+
     async fixtureDatabase() {
       const { rows } = await sql<{ name: string }>`select current_database() as name`.execute(db);
       return /^(ks_it_|knowscroll_fixture_)/.test(rows[0]?.name ?? '');

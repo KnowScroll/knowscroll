@@ -52,6 +52,30 @@ export type ReelOpenFollow =
   | { readonly kind: 'none' }
   | { readonly kind: 'followed'; readonly attemptId: string; readonly outcome: ReelFollowOutcome };
 
+/** What the world allows of ordering a Reel for a library Scroll nobody asked for (#1063, D-517). */
+export interface LibraryReelLimits {
+  /** The most attempts of this world sent in one UTC day, whoever ordered them. */
+  readonly dailyCap: number;
+  /** The most the world's cutroom-v2 attempts may have cost in all, in US dollars. */
+  readonly spendCapUsd: number;
+  /** The most attempts one Scroll may have that ran the engine (or that it turned away). */
+  readonly takes: number;
+}
+
+/**
+ * What one turn of library ordering came to, a closed set without request bytes, job ids or engine words. `ordered` is a job placed for
+ * `recipeKey`; `in_progress` is a recipe that already had an attempt under way (it was followed); `busy`, `engine_down` and `held` mean
+ * nothing was sent and the next turn asks again; `capped` is a limit reached; `none` is no Scroll left that needs a Reel.
+ */
+export type LibraryReelOutcome =
+  | { readonly kind: 'ordered'; readonly recipeKey: string }
+  | { readonly kind: 'in_progress'; readonly recipeKey: string }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'engine_down' }
+  | { readonly kind: 'held'; readonly recipeKey?: string }
+  | { readonly kind: 'capped'; readonly code: 'daily' | 'spend' }
+  | { readonly kind: 'none' };
+
 /** The refusals of an order that are about the Scroll and so do not pass when asked again. */
 const FINAL_REFUSALS: readonly string[] = [
   'too_few_facts',
@@ -128,26 +152,60 @@ export function makeReelOrders(ports: CutroomV2Ports, now: () => Date = () => ne
     const attempt = await ports.ledger.readAttempt(attemptId);
     return { ...outcome, engineRan: attempt !== undefined && attempt.jobStatus !== null };
   };
+  const orderOne = async (recipeKey: string): Promise<ReelOrderOutcome> => {
+    const last = await ports.ledger.latestOfRecipe(recipeKey);
+    if (
+      last !== undefined &&
+      closedAfterRun(last) &&
+      last.finishedAt !== null &&
+      utcDay(last.finishedAt) === utcDay(now())
+    )
+      return { kind: 'failed_today' };
+    const result = await order({ recipeKey });
+    const asset =
+      result.kind === 'refused' && result.code === 'already_published'
+        ? (await ports.ledger.latestOfRecipe(recipeKey))?.asset
+        : undefined;
+    return outcomeOfOrder(result, {
+      kind: 'already_published',
+      reel: asset === null || asset === undefined ? undefined : { assetId: asset.assetId, revision: asset.revision },
+    });
+  };
   return {
     /** Orders the Reel of a library recipe from its twin Scroll's current facts. Spends at most one job, only when it answers `placed`. */
-    async order(recipeKey: string): Promise<ReelOrderOutcome> {
-      const last = await ports.ledger.latestOfRecipe(recipeKey);
-      if (
-        last !== undefined &&
-        closedAfterRun(last) &&
-        last.finishedAt !== null &&
-        utcDay(last.finishedAt) === utcDay(now())
-      )
-        return { kind: 'failed_today' };
-      const result = await order({ recipeKey });
-      const asset =
-        result.kind === 'refused' && result.code === 'already_published'
-          ? (await ports.ledger.latestOfRecipe(recipeKey))?.asset
-          : undefined;
-      return outcomeOfOrder(result, {
-        kind: 'already_published',
-        reel: asset === null || asset === undefined ? undefined : { assetId: asset.assetId, revision: asset.revision },
-      });
+    order: orderOne,
+    /**
+     * Orders the Reel of the oldest library Scroll that has none, when no room asked for one (#1063, D-517). Nothing is sent while an attempt is
+     * in flight or a limit is reached. Candidates are the world's (`libraryCandidates`); each goes through the same `order` as a room's request, so
+     * every check of an order applies, and a candidate it refuses for good or that failed earlier today is skipped for this turn. The first
+     * other answer ends the turn. Spends at most one job, only when it answers `ordered`; every other path reads the database.
+     */
+    async orderNextLibraryReel(limits: LibraryReelLimits): Promise<LibraryReelOutcome> {
+      if ((await ports.ledger.inFlight()) !== undefined) return { kind: 'busy' };
+      if ((await ports.ledger.attemptsSentOn(utcDay(now()))) >= limits.dailyCap)
+        return { kind: 'capped', code: 'daily' };
+      if ((await ports.ledger.totalCostUsd()) >= limits.spendCapUsd) return { kind: 'capped', code: 'spend' };
+      for (const recipeKey of await ports.worldFacts.libraryCandidates(limits.takes)) {
+        const answer = await orderOne(recipeKey);
+        switch (answer.kind) {
+          case 'refused':
+          case 'failed_today':
+          case 'already_published':
+            continue;
+          case 'placed':
+            return { kind: 'ordered', recipeKey };
+          case 'in_progress':
+            // Finished or sent earlier and not yet published (a held copy, a late answer): nothing else looks at it, so look now.
+            await followAttempt(answer.attemptId);
+            return { kind: 'in_progress', recipeKey };
+          case 'busy':
+          case 'engine_down':
+            return { kind: answer.kind };
+          case 'held':
+            return { kind: 'held', recipeKey };
+        }
+      }
+      return { kind: 'none' };
     },
     follow: followAttempt,
     /** Looks at the one sent attempt that may still be running in this world, whoever ordered it, so that nothing is left holding the engine. */

@@ -24,7 +24,7 @@ export async function importCut(ports: CutroomV2Ports, attemptId: string): Promi
   if (order === undefined || attempt.result === null || attempt.jobId === null)
     return { kind: 'refused', code: 'no_result', codes: ['no_result'] };
   const { result } = attempt;
-  const findings = findingsOf(order, attempt);
+  const findings = findingsOf(order, attempt, ports.publishUnapproved);
   if (findings.length > 0) {
     await ports.ledger.recordPublishCode(attempt.id, findings[0]!);
     return { kind: 'refused', code: findings[0]!, codes: findings };

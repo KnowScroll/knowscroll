@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
-import type { ReelFollowOutcome, ReelOpenFollow, ReelOrderOutcome } from '../../content/public.js';
+import type {
+  LibraryReelLimits,
+  LibraryReelOutcome,
+  ReelFollowOutcome,
+  ReelOpenFollow,
+  ReelOrderOutcome,
+} from '../../content/public.js';
 import { REEL_MAKING_PATIENCE_MS, REEL_QUEUE_PATIENCE_MS } from '../domain/reels.js';
 import { makeReelFeed } from './reel-feed.js';
-import type { LiveReel, ReelEngine, ReelFeedStore, Settled } from './reel-ports.js';
+import type { LibraryReels, LiveReel, ReelEngine, ReelFeedStore, Settled } from './reel-ports.js';
 
 const T0 = new Date('2026-12-12T10:00:00Z');
 const reelOf = { assetId: '00000000-0000-4000-8000-000000000001', assetRevision: 1 };
@@ -264,5 +270,116 @@ describe('the Reel queue feed', () => {
     expect(calls).toEqual([]);
     expect(order).not.toHaveBeenCalled();
     expect(follow).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Reel queue feed, for a Reel of every library Scroll (#1063, D-517)', () => {
+  const limits: LibraryReelLimits = { dailyCap: 60, spendCapUsd: 31.8, takes: 2 };
+  const libraryOf = (answer: LibraryReelOutcome = { kind: 'ordered', recipeKey: 'lib' }) => {
+    const orderNext = vi.fn((_limits: LibraryReelLimits) => Promise.resolve(answer));
+    const library: LibraryReels = { orderNext };
+    return { library, orderNext };
+  };
+  const libraryFeed = (store: ReelFeedStore, engine: ReelEngine, library: LibraryReels, logEvent: LogEvent = vi.fn()) =>
+    makeReelFeed({ store, engine, library, now: () => T0, logEvent });
+  const on = { mayOrder: true, libraryMayOrder: true, libraryLimits: limits } as const;
+
+  it('orders for the library when the engine is idle and no room has asked, with the limits of the turn, and logs only the kind', async () => {
+    const { store, calls } = world([]);
+    const { engine, order } = engineOf({});
+    const { library, orderNext } = libraryOf();
+    const logEvent = vi.fn();
+    await libraryFeed(store, engine, library, logEvent)(on);
+    expect(orderNext).toHaveBeenCalledTimes(1);
+    expect(orderNext).toHaveBeenCalledWith(limits);
+    expect(order).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+    expect(logEvent).toHaveBeenCalledWith('rooms.reel_fed', { outcome: 'library_ordered', count: 1 });
+    // Nothing of the order leaves the log: no recipe key, no job.
+    expect(JSON.stringify(logEvent.mock.calls)).not.toContain('lib"');
+  });
+
+  it('logs every answer of the library by its kind, and a cap by which one it was', async () => {
+    const answers: [LibraryReelOutcome, string][] = [
+      [{ kind: 'busy' }, 'library_busy'],
+      [{ kind: 'engine_down' }, 'library_engine_down'],
+      [{ kind: 'held', recipeKey: 'lib' }, 'library_held'],
+      [{ kind: 'in_progress', recipeKey: 'lib' }, 'library_in_progress'],
+      [{ kind: 'none' }, 'library_none'],
+      [{ kind: 'capped', code: 'daily' }, 'library_capped_daily'],
+      [{ kind: 'capped', code: 'spend' }, 'library_capped_spend'],
+    ];
+    for (const [answer, outcome] of answers) {
+      const logEvent = vi.fn();
+      await libraryFeed(world([]).store, engineOf({}).engine, libraryOf(answer).library, logEvent)(on);
+      expect(logEvent).toHaveBeenCalledWith('rooms.reel_fed', { outcome, count: 1 });
+    }
+  });
+
+  it('puts a queued room request first: it is ordered, and the library is not asked', async () => {
+    const { store, calls } = world([queued('a')]);
+    const { engine, order } = engineOf({ order: () => ({ kind: 'placed', attemptId: 'attempt-1' }) });
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(store, engine, library)(on);
+    expect(order).toHaveBeenCalledWith('a');
+    expect(calls).toEqual(['making:a:attempt-1']);
+    expect(orderNext).not.toHaveBeenCalled();
+  });
+
+  it('does not ask the library while a room request waits on a busy engine', async () => {
+    const { store } = world([queued('a')]);
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(store, engineOf({ order: () => ({ kind: 'busy' }) }).engine, library)(on);
+    expect(orderNext).not.toHaveBeenCalled();
+  });
+
+  it('asks the library after a room request ended without an order, unless another room request still waits', async () => {
+    const refuse = engineOf({ order: () => ({ kind: 'refused', code: 'too_few_facts' }) });
+    const alone = libraryOf();
+    await libraryFeed(world([queued('a')]).store, refuse.engine, alone.library)(on);
+    expect(alone.orderNext).toHaveBeenCalledTimes(1);
+    const crowded = libraryOf();
+    await libraryFeed(world([queued('a', 30), queued('b', 5)]).store, refuse.engine, crowded.library)(on);
+    expect(crowded.orderNext).not.toHaveBeenCalled();
+  });
+
+  it('orders nothing for the library while the engine holds a job', async () => {
+    const { store } = world([making('a', 'attempt-1')]);
+    const { engine } = engineOf({ follow: () => ({ kind: 'running' }) });
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(store, engine, library)(on);
+    expect(orderNext).not.toHaveBeenCalled();
+    // The same for a job nobody asked for: the ledger's open attempt keeps the engine.
+    const held = engineOf({ followOpen: () => ({ kind: 'followed', attemptId: 'x', outcome: { kind: 'running' } }) });
+    const second = libraryOf();
+    await libraryFeed(world([]).store, held.engine, second.library)(on);
+    expect(second.orderNext).not.toHaveBeenCalled();
+  });
+
+  it('orders nothing for the library when the switch is off, whatever else the turn does', async () => {
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(world([]).store, engineOf({}).engine, library)();
+    await libraryFeed(world([]).store, engineOf({}).engine, library)({ mayOrder: true, libraryLimits: limits });
+    await libraryFeed(world([]).store, engineOf({}).engine, library)({ libraryMayOrder: false, libraryLimits: limits });
+    expect(orderNext).not.toHaveBeenCalled();
+  });
+
+  it('orders nothing for the library without limits or without a library port', async () => {
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(world([]).store, engineOf({}).engine, library)({ libraryMayOrder: true });
+    expect(orderNext).not.toHaveBeenCalled();
+    await expect(
+      feed(world([]).store, engineOf({}).engine)({ libraryMayOrder: true, libraryLimits: limits }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('lets the library order when the room switch is off, and still follows what the engine holds first', async () => {
+    const { store, calls } = world([making('a', 'attempt-1'), queued('b')]);
+    const { engine, order } = engineOf({ follow: () => ({ kind: 'failed', code: 'not_approved', engineRan: true }) });
+    const { library, orderNext } = libraryOf();
+    await libraryFeed(store, engine, library)({ mayOrder: false, libraryMayOrder: true, libraryLimits: limits });
+    expect(calls).toEqual(['failed:a:not_approved:ran']);
+    expect(order).not.toHaveBeenCalled();
+    expect(orderNext).toHaveBeenCalledTimes(1);
   });
 });

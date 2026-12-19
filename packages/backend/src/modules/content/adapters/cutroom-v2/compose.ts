@@ -20,6 +20,8 @@ export interface CutroomV2Settings {
   readonly mediaRoot: string;
   readonly ffprobePath?: string | undefined;
   readonly logEvent?: LogEvent | undefined;
+  /** `KS_REELS_PUBLISH_UNAPPROVED` (D-517): publish a playable cut whatever the engine's verdict was. Default: no. */
+  readonly publishUnapproved?: boolean | undefined;
   /** Tests only: how old a dispatch must be before `follow` may call it unknown. Default: the POST's timeout plus a margin. */
   readonly dispatchGraceMs?: number | undefined;
   /** Tests only: the POST's own timeout. */
@@ -43,6 +45,7 @@ function cutroomV2PortsOf(db: Kysely<Database>, settings: CutroomV2Settings): Cu
     worldFacts: postgresCutroomV2World(db),
     sha256,
     newId: randomUUID,
+    publishUnapproved: settings.publishUnapproved === true,
     dispatchGraceMs: settings.dispatchGraceMs ?? POST_TIMEOUT_MS + DISPATCH_MARGIN_MS,
     emit: (_event, job) =>
       settings.logEvent?.('content.cutroom_v2_job_finished', {

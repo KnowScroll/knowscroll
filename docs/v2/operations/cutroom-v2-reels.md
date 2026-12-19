@@ -75,6 +75,17 @@ Since Rooms v6 the worker also orders. A member of a room asks for the Reel of a
 - **The worker needs the engine's settings.** It reads `KS_CUTROOM_V2_URL` and `KS_CUTROOM_V2_TOKEN` from the drop-in `/etc/systemd/system/ks2-worker@dev.service.d/cutroom-v2.conf`, which the `cutroom_v2` role writes (`--tags cutroom_v2`). With the switch on and no drop-in the worker refuses to start. Restart it after the role runs.
 - **Spend.** A room's Reel costs the same, about $0.3 to $0.6, and its cost is on its attempt like any other. After rooms have ordered on dev, report how many Reels and what they cost from `cutroom2 status` (`totalCostUsd`), in #906 as for every real job.
 
+## Reels for every Scroll (#1063, D-517)
+
+On dev the worker also orders a Reel for a Scroll nobody asked for, and publishes a cut the engine did not approve. Both are the owner's MVP request of 19 December 2026 (D-517, amending D-466): a Reel for every library Scroll now, better ones later.
+
+- **What is ordered.** When a turn of `rooms.reel-feed` has ordered nothing for a room and the engine holds nothing, the worker orders the Reel of the oldest admitted factual Scroll that has none. A room's request always goes first. A Scroll is left out when its recipe is retired, it is held at the review gate, its explanation unit already has a Reel (an old Cutroom one counts), or it has had `KS_LIBRARY_REEL_TAKES` (2) attempts that ran the engine or that the engine turned away. A Scroll the order refuses (too few facts, no twin) is passed over, and one whose job failed after the engine ran waits until the next UTC day. It goes through the same code as `cutroom2 order`, so one job at a time still holds and your own order may be refused as `engine_busy`.
+- **Cuts that are published.** With `KS_REELS_PUBLISH_UNAPPROVED=1` a finished cut is published when the result and the file pass every check except cutroom-v2's own verdict. `cutroom2 status` still shows `approved` as the engine gave it, and so does the Reel's provenance. An attempt that was refused earlier for `result_not_approved` stays refused: only new cuts are published. The cutroom-v2 service itself runs with `CUTROOM_APPROVAL=render` (`ks_cutroom_v2_approval`).
+- **Limits.** `KS_LIBRARY_REEL_DAILY_CAP` (60 on dev) attempts sent in a UTC day, whoever ordered them, and `KS_LIBRARY_REEL_SPEND_CAP_USD` (31.8 on dev) in all, counted over every attempt of the world. Dev's figure is the owner's $30 plus the $1.81 spent before 19 December. They are `ks_v2_library_reel_daily_cap` and `ks_v2_library_reel_spend_cap_usd` in `ops/vps/ansible/group_vars/all.yml`.
+- **See it.** The feed logs `rooms.reel_fed` with `library_ordered`, `library_in_progress`, `library_busy`, `library_engine_down`, `library_held`, `library_none`, `library_capped_daily` or `library_capped_spend`. Never request bytes, result text or tokens.
+- **Stop it.** Set `ks_v2_library_reel_enabled` to 0 (Ansible, then restart the worker). A job already at the engine is still followed and published. To also refuse unapproved cuts again, set `ks_v2_reels_publish_unapproved` to 0.
+- **Spend.** Every real job still gets its line in #906 (the recipe, the attempt, `approved`, the cost, the Reel). Read the total from `cutroom2 status` (`totalCostUsd`): it is the figure the spend cap is held against.
+
 ## Status and cost
 
 ```sh

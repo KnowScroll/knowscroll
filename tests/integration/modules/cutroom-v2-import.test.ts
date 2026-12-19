@@ -68,9 +68,10 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
   });
 
   const db = () => database.db;
-  const operator = (world = 'ci', handle = db()) =>
+  const operator = (world = 'ci', handle = db(), publishUnapproved = false) =>
     composeCutroomV2Operator(handle, {
       world,
+      publishUnapproved,
       origin: fake.url,
       token: fake.token,
       mediaRoot,
@@ -613,6 +614,67 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
         result_json: null,
         outcome_code: 'cost_not_reported',
       });
+    });
+  });
+
+  describe('a cut the engine did not approve, in a world that publishes it (D-517)', () => {
+    const verdict = { approved: false, blocking_fails: ['same_view'] };
+
+    it('is refused with the switch off and published with it on, whose provenance and ledger keep the true verdict', async () => {
+      const off = await sentAttempt();
+      fake.finish(off.jobId, { result: resultOf(off.jobId, off.requestId, verdict) });
+      const before = await reelsOf();
+      expect(await operator().follow({ attemptId: off.attemptId })).toMatchObject({
+        kind: 'closed',
+        code: 'result_not_approved',
+      });
+      expect(await reelsOf()).toEqual(before);
+
+      const on = await sentAttempt();
+      fake.finish(on.jobId, { result: resultOf(on.jobId, on.requestId, verdict) });
+      const followed = await operator('ci', db(), true).follow({ attemptId: on.attemptId });
+      expect(followed).toMatchObject({ kind: 'published', coverage: 'admitted' });
+      if (followed.kind !== 'published') return;
+      expect(await attempt(on.attemptId)).toMatchObject({
+        job_status: 'done',
+        approved: false,
+        asset_id: followed.assetId,
+        publish_code: null,
+      });
+      const provenance = await db()
+        .selectFrom('content.asset_provenance')
+        .select('provenance')
+        .where('asset_id', '=', followed.assetId)
+        .where('revision', '=', followed.revision)
+        .executeTakeFirstOrThrow();
+      expect(provenance.provenance).toMatchObject({ result: { approved: false }, jobId: on.jobId, fixture: false });
+      // The same attempt is not published twice, and the import and publish commands agree with follow.
+      expect(await operator('ci', db(), true).publish({ attemptId: on.attemptId })).toMatchObject({
+        kind: 'published',
+        created: false,
+      });
+    });
+
+    it('keeps every other check: a result whose shots do not tile, or that answers another request, is refused with the switch on', async () => {
+      const bad = await sentAttempt();
+      fake.finish(bad.jobId, {
+        result: resultOf(bad.jobId, bad.requestId, {
+          ...verdict,
+          shots: resultOf(bad.jobId, bad.requestId).shots.slice(0, 5),
+        }),
+      });
+      const before = await reelsOf();
+      expect(await operator('ci', db(), true).follow({ attemptId: bad.attemptId })).toMatchObject({
+        kind: 'closed',
+        code: 'shots_end',
+      });
+      const other = await sentAttempt();
+      fake.finish(other.jobId, { result: resultOf(other.jobId, 'ks-ci-other', verdict) });
+      expect(await operator('ci', db(), true).follow({ attemptId: other.attemptId })).toMatchObject({
+        kind: 'closed',
+        code: 'result_request_mismatch',
+      });
+      expect(await reelsOf()).toEqual(before);
     });
   });
 
