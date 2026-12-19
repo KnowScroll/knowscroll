@@ -23,7 +23,7 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
   keeps the certificates decided against them valid (see "Rules for editing the plan"). A system or planet may carry a `question` (#976, D-490):
   one sentence ending in "?", the owner's approved text, which a galaxy's black hole shows; `content catalogue sync` stores it, and a node that
   names none keeps the question the catalogue holds. Today the Machine learning and Computing nodes of the plan carry theirs; the other systems have none yet.
-- `earth.ts`, `space.ts`, `machine-learning.ts`, `human-body.ts`, `computing.ts`, `history.ts`: one
+- `earth.ts`, `space.ts`, `machine-learning.ts`, `human-body.ts`, `computing.ts`, `history.ts`, `how-things-work.ts`: one
   system each, with its planets, facets and recipes. The record key of a recipe is the operator key
   (`content produce-scroll --topic <key>`).
 - `continuity.ts`: which recipes form a series (ordered, 2 to 4 parts, one planet) and which are
@@ -45,7 +45,7 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
   authoring source of `content.system_closeness`. `closeness.test.ts` checks every pair of the plan has exactly one.
 - `index.ts`: assembles the systems and the `RECIPES` record. `../../production/topics.ts` is a thin
   index over it.
-- `library.test.ts`: the plan's acceptance rules (50 to 70 recipes, at least 22 interactive over all
+- `library.test.ts`: the plan's acceptance rules (50 to 90 recipes, raised from 70 for the 15 recipes of #1065, at least 22 interactive over all
   six kinds, at least three recipes and two facets per planet, a recipe for every facet, unique identities,
   allowlisted pages). `serving.test.ts` covers the serving rules.
 
@@ -77,6 +77,17 @@ Two recipes share a facet in three places (`similar-users` and `latent-factors` 
 `rewards`; `precision-recall` and `roc-threshold` on `tradeoffs`), so these recipes' explanation units are named by the recipe key
 (`machine-learning-<planet>-<recipe-key>-v1`), not by the facet. Their plans name only today's six picture kinds; the research notes found
 that some pictures (a loop between an agent and its environment, a curve, a scatter, cells of a table) would be drawn better by new kinds.
+
+A seventh system, How things work, and a second History planet were added in #1065 (D-518): 15 recipes, each planned as a document v3 Scroll from the start, so the library holds 82 recipes, 24 planets and 77 facets. How things work names no `sceneFamily` and no `haze`: both are assigned from its id (`amber` for the haze, which Earth also has; a seventh system must share one, D-102, D-419). Each recipe's key is its facet's last part, and none is in a series or a related move.
+
+| Planet | Facets and recipes (key = facet) | Pages |
+|---|---|---|
+| `how-things-work.everyday-mechanisms` | `soap-pump`, `retractable-pen`, `lockstitch`, `pumped-storage` | Soap dispenser and Check valve; Retractable pen; Lockstitch; Pumped-storage hydroelectricity |
+| `how-things-work.forces-at-work` | `arches`, `apparent-weight`, `floating-ice`, `angle-of-repose` | Arch and Centring; Apparent weight; Iceberg; Angle of repose |
+| `how-things-work.shapes-and-distances` | `regular-polygons`, `longitude`, `earth-moon-distance` | Regular polygon; Longitude; Lunar distance |
+| `history.true-stories` | `dissolution-1905`, `flannan-isles`, `red-paperclip`, `million-dollar-homepage` | the page of each event |
+
+No recipe of #1065 names a myth: the Apparent weight page does not say that a lift makes a person heavier is a common wrong belief, and a source for a myth needs a person's review. The Flannan Isles brief keeps to documented facts, says the cause was never established and offers no supernatural cause.
 
 **Marking a recipe changes nothing a reader is served.** The recipe's current v1 or v2 revision keeps serving until a v3 revision
 is produced, read and released; the release policy releases a v3 that replaces a served v1 or v2 when every check passes. Until

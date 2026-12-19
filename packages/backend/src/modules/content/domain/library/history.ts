@@ -1,8 +1,8 @@
 import type { LibrarySystem, SystemRecipes } from './plan.js';
 
 /**
- * History: one planet, the Industrial Revolution, told as a mix of agreed facts and live debate.
- * Recipes name no dates or statistics unless the research pages support them.
+ * History: the Industrial Revolution, told as a mix of agreed facts and live debate, and True stories (#1065, D-518), four events told
+ * from what is documented. Recipes name no dates or statistics unless the research pages support them.
  */
 export const historySystem = {
   id: 'history',
@@ -29,6 +29,28 @@ export const historySystem = {
         {
           id: 'history.industrial-revolution.interpretation',
           meaning: 'Historians disagree about why and when Western Europe pulled ahead.',
+        },
+      ],
+    },
+    {
+      id: 'history.true-stories',
+      meaning: 'Real events told in order from what is documented, with what is not known said plainly.',
+      facets: [
+        {
+          id: 'history.true-stories.dissolution-1905',
+          meaning: 'Norway and Sweden ended their union in 1905 by talks, not war.',
+        },
+        {
+          id: 'history.true-stories.flannan-isles',
+          meaning: 'Three lighthouse keepers vanished in 1900, and what is documented about it.',
+        },
+        {
+          id: 'history.true-stories.red-paperclip',
+          meaning: 'A blogger traded one red paperclip up to a house in fourteen swaps.',
+        },
+        {
+          id: 'history.true-stories.million-dollar-homepage',
+          meaning: 'A student sold a million pixels of a web page to pay for university.',
         },
       ],
     },
@@ -178,6 +200,132 @@ export const historyRecipes = {
           kind: 'grid',
           purpose:
             'A comparison of three views of when the divergence began: rows the traditional dating, the dating around 1700 and the California school; columns when it began and what each leans on. Traditional: as early as the 16th (or even 15th) century, with Europe on a trajectory of higher growth since then, pointing to the early modern era. Around 1700: grain wages diverging more sharply from the early 18th century. California school: the period of most rapid divergence was the 19th century, because the surge in productivity came with the Industrial Revolution, citing nutrition data and European trade deficits.',
+        },
+      ],
+      misconception: { kind: 'none' },
+    },
+  },
+  'dissolution-1905': {
+    explanationUnitId: 'history-true-stories-dissolution-1905-v1',
+    assetId: '7731990a-f2ae-4f87-bcd7-f72a9d151b26',
+    systemId: system,
+    topicId: 'history.true-stories',
+    facetId: 'history.true-stories.dissolution-1905',
+    interactive: false,
+    interactiveKind: null,
+    brief:
+      'How Norway left its union with Sweden in 1905 without a war. Tell it in order: the quarrel over foreign policy and Norway’s own consuls, the vote of the Storting on 7 June, the vote of the people on 13 August, the talks in Karlstad, and Sweden’s recognition on 26 October. Say plainly that troops stood on both sides of the border while the talks went on. Do not say the outcome was certain, and do not give the size of either army.',
+    pages: ['https://en.wikipedia.org/wiki/Dissolution_of_the_union_between_Norway_and_Sweden'],
+    scrollV3: {
+      shape: 'story',
+      sections: [
+        'The union and its quarrel: a shared king and foreign policy, and Norwegian anger over consuls',
+        'June to October 1905: the Storting votes, the people vote, and the two countries talk',
+        'Sweden recognises Norway on 26 October, and a Danish prince becomes king in November',
+      ],
+      pictures: [
+        {
+          kind: 'flow',
+          purpose:
+            'The year in order: on 7 June the Storting votes to dissolve the union; on 13 August the people vote; from 31 August delegates talk in Karlstad; on 26 October King Oscar II gives up his claim and Sweden recognises Norway. Four steps.',
+        },
+        {
+          kind: 'statement',
+          purpose: 'A short labelled list of two: 368,208 votes for ending the union; 184 votes against.',
+        },
+      ],
+      misconception: { kind: 'none' },
+    },
+  },
+  'flannan-isles': {
+    explanationUnitId: 'history-true-stories-flannan-isles-v1',
+    assetId: '6cd4b973-bfae-49db-87b5-75fea8d30203',
+    systemId: system,
+    topicId: 'history.true-stories',
+    facetId: 'history.true-stories.flannan-isles',
+    interactive: false,
+    interactiveKind: null,
+    brief:
+      'The disappearance of the three keepers of the Flannan Isles lighthouse in December 1900, told only from what is documented. Say who was there, how the dark light was first noticed, and what the relief party found on 26 December: the gate and door closed, the clock unwound, the lamps cleaned and no one on the island. Give the inquiry’s view that a huge wave at the west landing was the most likely cause, and say plainly that no bodies were found and the cause was never established. Do not offer any supernatural cause, and say that the tales of ghosts, spies and sea serpents were implausible stories that followed, and that the log book entries often quoted were later additions.',
+    pages: ['https://en.wikipedia.org/wiki/Flannan_Isles_Lighthouse'],
+    scrollV3: {
+      shape: 'story',
+      sections: [
+        'Three keepers on a remote rock: a passing steamer sees the light dark in mid-December 1900',
+        'On 26 December the relief party finds the gate and door closed, the clock unwound and no one there',
+        'The inquiry names a huge wave at the west landing as most likely, but the cause was never established',
+      ],
+      pictures: [
+        {
+          kind: 'flow',
+          purpose:
+            'What happened in order, from the documents: on 15 December a steamer notes that the light is not working; bad weather delays the relief ship until 26 December; the relief keeper finds the gate and door closed, the clock unwound and no keepers; the damage at the west landing shows the force of recent storms; the superintendent’s inquiry names a huge wave there as the most likely cause.',
+        },
+        {
+          kind: 'statement',
+          purpose:
+            'A short labelled list of two kinds: what is documented, namely three keepers, a closed gate and door, an unwound clock, storm damage at the west landing and no bodies; what is not known, namely what exactly happened to them.',
+        },
+      ],
+      misconception: { kind: 'none' },
+    },
+  },
+  'red-paperclip': {
+    explanationUnitId: 'history-true-stories-red-paperclip-v1',
+    assetId: '250f8a36-dd15-4717-b74b-7884af230472',
+    systemId: system,
+    topicId: 'history.true-stories',
+    facetId: 'history.true-stories.red-paperclip',
+    interactive: false,
+    interactiveKind: null,
+    brief:
+      'How a Canadian blogger, Kyle MacDonald, swapped one red paperclip for a house in fourteen online trades over about a year. Tell it in steps: the first trade on 14 July 2005, a few of the middle trades, and the last, a film role for a house in Kipling, Saskatchewan, on 12 July 2006. Say what the house later became. Do not say that anyone can repeat it, and do not give values for the things traded.',
+    pages: ['https://en.wikipedia.org/wiki/One_red_paperclip'],
+    scrollV3: {
+      shape: 'story',
+      sections: [
+        'The idea comes from a children’s game called Bigger, Better, and a single red paperclip',
+        'Fourteen trades in about a year, from a fish-shaped pen to a snow globe and a film role',
+        'The last trade gets a house in Kipling, Saskatchewan, and the story brings many copycats',
+      ],
+      pictures: [
+        {
+          kind: 'flow',
+          purpose:
+            'The chain of trades in order, six steps at most: a red paperclip for a fish-shaped pen; the pen for a hand-sculpted doorknob; the doorknob for a camp stove; the stove for a generator; some trades later, a film role; the film role for a house.',
+        },
+      ],
+      misconception: { kind: 'none' },
+    },
+  },
+  'million-dollar-homepage': {
+    explanationUnitId: 'history-true-stories-million-dollar-homepage-v1',
+    assetId: '44cd42aa-2d8f-464b-a780-3a64215a88b9',
+    systemId: system,
+    topicId: 'history.true-stories',
+    facetId: 'history.true-stories.million-dollar-homepage',
+    interactive: false,
+    interactiveKind: null,
+    brief:
+      'How a student, Alex Tew, tried to pay for university by selling a million pixels of a web page at one dollar each, in blocks of one hundred pixels. Tell it in order: the idea in August 2005, the slow start with friends and family, the press attention that followed, the last thousand pixels sold by auction, and the total the page states. Mention the attack and ransom demand during the auction and that many of the links stopped working later. Do not give his profit and do not call it a lasting success.',
+    pages: ['https://en.wikipedia.org/wiki/The_Million_Dollar_Homepage'],
+    scrollV3: {
+      shape: 'story',
+      sections: [
+        'A student’s plan: a grid of a million pixels, sold in blocks of 100 at $1 a pixel',
+        'A slow start with friends and family, then press coverage brings buyers',
+        'The last 1,000 pixels go to auction, and the gross total is $1,037,100',
+      ],
+      pictures: [
+        {
+          kind: 'flow',
+          purpose:
+            'The story in order: the site goes live on 26 August 2005; friends and family buy the first 4,700 pixels; a press release is picked up by the BBC; the last 1,000 pixels are auctioned on eBay from 1 January 2006; the winning bid is $38,100 and the gross total is $1,037,100.',
+        },
+        {
+          kind: 'statement',
+          purpose:
+            'A short labelled list of two things that went wrong: during the auction an attack and a ransom demand left the site unreachable for a week; by 2017 many of its links no longer worked.',
         },
       ],
       misconception: { kind: 'none' },
