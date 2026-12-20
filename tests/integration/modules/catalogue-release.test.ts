@@ -140,6 +140,9 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
     });
 
     it('holds the closeness scores of the library plan, every pair introduced in release 1, as the snapshot reads them', async () => {
+      // Release 1 holds the six first systems; the pairs of a later system (How things work, #1065) come with the release that adds it.
+      const first = new Set(RELEASE_1_PLAN.map((system) => system.id));
+      const firstPairs = SYSTEM_CLOSENESS.filter(({ a, b }) => first.has(a) && first.has(b));
       const rows = await db()
         .selectFrom('content.system_closeness')
         .select(['system_a', 'system_b', 'score', 'introduced_in'])
@@ -147,11 +150,11 @@ describe('The topic catalogue as data (labelled CI fixtures, real PostgreSQL)', 
         .orderBy('system_b')
         .execute();
       expect(rows.map((row) => ({ a: row.system_a, b: row.system_b, score: Number(row.score) }))).toEqual(
-        [...SYSTEM_CLOSENESS].sort((x, y) => `${x.a} ${x.b}`.localeCompare(`${y.a} ${y.b}`)),
+        [...firstPairs].sort((x, y) => `${x.a} ${x.b}`.localeCompare(`${y.a} ${y.b}`)),
       );
       expect(rows.every((row) => row.introduced_in === 1)).toBe(true);
       const stored = await readCatalogueIn(db());
-      for (const { a, b, score } of SYSTEM_CLOSENESS) {
+      for (const { a, b, score } of firstPairs) {
         expect(stored.closeness(a, b)).toBe(score);
         expect(stored.closeness(b, a)).toBe(score);
         expect(releaseOne().closeness(a, b)).toBe(score);

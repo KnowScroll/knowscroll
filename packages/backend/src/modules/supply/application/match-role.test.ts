@@ -7,8 +7,8 @@ const everything = shortlistTopics(catalogue, 'anything at all');
 
 describe('what the model is shown to match a request to a topic (D-419)', () => {
   it('is the whole of a small catalogue, one item per system, as the prompt always was', () => {
-    // 17 -> 20: three new Machine learning topics (#895, D-481).
-    expect(everything).toHaveLength(20);
+    // 17 -> 20: three new Machine learning topics (#895, D-481); 20 -> 24: four topics of #1065 (D-518).
+    expect(everything).toHaveLength(24);
     const items = catalogueItems(everything);
     expect(items.map((item) => item.ref)).toEqual(catalogue.systems().map((system) => `catalogue:${system.id}`));
     const earth = JSON.parse(items.find((item) => item.ref === 'catalogue:earth')!.text) as {

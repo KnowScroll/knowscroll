@@ -415,6 +415,14 @@ is inside one batch; the kit batches are all done, the last (Earth & sky) with t
 | 8 | Machine learning, recommender systems (#895, D-481) | `filtering-approaches`, `similar-users`, `latent-factors`, `cold-start` | `filtering-approaches,similar-users,latent-factors,cold-start` |
 | 9 | Machine learning, reinforcement learning (#895, D-481) | `reinforcement-loop`, `exploration-exploitation`, `discounted-reward`, `reward-hacking` | `reinforcement-loop,exploration-exploitation,discounted-reward,reward-hacking` |
 | 10 | Machine learning, model evaluation (#895, D-481) | `confusion-matrix`, `precision-recall`, `roc-threshold`, `accuracy-paradox` | `confusion-matrix,precision-recall,roc-threshold,accuracy-paradox` |
+| 11 | How things work, everyday mechanisms (#1065, D-518) | `soap-pump`, `retractable-pen`, `lockstitch`, `pumped-storage` | `soap-pump,retractable-pen,lockstitch,pumped-storage` |
+| 12 | How things work, forces at work (#1065, D-518) | `arches`, `apparent-weight`, `floating-ice`, `angle-of-repose` | `arches,apparent-weight,floating-ice,angle-of-repose` |
+| 13 | How things work, shapes and distances (#1065, D-518) | `regular-polygons`, `longitude`, `earth-moon-distance` | `regular-polygons,longitude,earth-moon-distance` |
+| 14 | History, true stories (#1065, D-518) | `dissolution-1905`, `flannan-isles`, `red-paperclip`, `million-dollar-homepage` | `dissolution-1905,flannan-isles,red-paperclip,million-dollar-homepage` |
+
+Batches 11 to 14 (#1065, D-518) bring the library to 82 recipes, 7 systems, 24 planets and 77 facets. They are new recipes for new planets, so first run
+`content catalogue sync --dry-run` and `content catalogue sync` (see "The topic catalogue"); each of the four planets becomes servable once it has three released Scrolls over two facets.
+None is in a series, so there is nothing for `admit-continuity` to admit, but run `content readmit-coverage` after the release. Every Scroll of the four batches is held for a person by the release policy: every History topic is sensitive, and How things work is a system the owner has not decided on, so it is sensitive by default. The Flannan Isles brief keeps to what its page offers (the superintendent's conclusion given as his own view, not as a proven cause), so check that Scroll for any supernatural claim, any log book entry and any claim about bodies, which no offered passage states.
 
 One batch, the exact command (the first batch of three recipes, number 2; nothing is sent by the dry run):
 

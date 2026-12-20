@@ -27,9 +27,13 @@ describe('library series and related moves', () => {
     }
   });
 
-  it('has a series in every system', () => {
+  it('has a series in every system but How things work, whose recipes are separate explanations with no continuity entries (#1065, D-518)', () => {
     const systems = new Set(LIBRARY_SERIES.map((series) => RECIPES[series.parts[0]!].systemId));
-    expect([...systems].sort()).toEqual(LIBRARY_SYSTEMS.map((system) => system.id).sort());
+    expect([...systems].sort()).toEqual(
+      LIBRARY_SYSTEMS.map((system) => system.id)
+        .filter((id) => id !== 'how-things-work')
+        .sort(),
+    );
   });
 
   it('gives each recipe at most one related move, never to itself or to a series neighbour', () => {
