@@ -119,14 +119,14 @@ export const howThingsWorkRecipes = {
     interactive: false,
     interactiveKind: null,
     brief:
-      'How the click of a pen pushes its tip out and pulls it back in. Name the parts the page names: a button, two cams, a guide pin, a spring and the ink cartridge. Explain that the cams give two steady positions, one with the tip in and one with it out, and that each press moves the pen from one to the other. End with the pen’s short history as the page gives it: patented in 1888, not marketed until sixty years later, and one company’s claim to the first retractable ballpoint tip in 1950. Do not describe how any one brand builds its pen, and keep out the habit of pen clicking.',
+      'How the click of a pen pushes its tip out and pulls it back in. Name the parts the page names: a button, two cams, a guide pin, a spring and the ink cartridge. Explain that the cams give two steady positions, one with the tip in and one with it out, and that each press moves the pen from one to the other. End with what holds the tip out and what brings it back: the pen locks the tip at the bottom of the housing when it comes out, and the spring’s tension pulls the cartridge back in. Leave out the pen’s history and every date: the page credits an 1888 patent to the retractable pen, but that patent is usually described as the first ballpoint pen (#1065). Do not describe how any one brand builds its pen, and keep out the habit of pen clicking.',
     pages: ['https://en.wikipedia.org/wiki/Retractable_pen'],
     scrollV3: {
       shape: 'mechanism',
       sections: [
         'What is inside: a button, two cams, a guide pin, a spring and the ink cartridge',
         'Two steady positions, and each press of the button moves the pen from one to the other',
-        'A short history: patented in 1888, marketed about sixty years later, and a claim for 1950',
+        'What holds the tip out and what brings it back: the lock at the bottom of the housing and the spring',
       ],
       pictures: [
         {
