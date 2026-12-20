@@ -240,9 +240,10 @@ ks_cutroom_v2_repo: https://github.com/KnowScroll/cutroom-v2
 # check, short fact ids), #108 (max_seconds up to 120), #115-#121 (review quality, one Lyria purchase) and
 # #126-#128 (spoken carried labels, mirror-parable numbers, selection by error counts), and since #1063 everything up to
 # cutroom-v2#212: the language model choice (#139), template rules and checks (#141-#208), the D33 pass at 15 of 30
-# (#210) and D34 (#212, CUTROOM_APPROVAL above). Moving it creates a new release folder and moves `current`; the running service keeps the old
+# (#210), D34 (#212, CUTROOM_APPROVAL above) and #214 (a low-poly plan keeps its host first; a review answer closed one brace early
+# is read). Moving it creates a new release folder and moves `current`; the running service keeps the old
 # code until an operator restarts it.
-ks_cutroom_v2_commit: e907f8dc8abe73e38fd331703a7d717ee7392127
+ks_cutroom_v2_commit: 6f53e2edf7a68e106abd1a88b0fe3d009b6a54d7
 ks_cutroom_v2_root: /srv/knowscroll/cutroom-v2
 # Loopback only (the service has no other bind). 8797 is the old Cutroom's.
 ks_cutroom_v2_port: 8798
