@@ -6896,3 +6896,14 @@ Confirmed by: `check.test.ts`, `reel-feed.test.ts` and `processes.test.ts` (back
 - **After the merge, on dev:** `content catalogue sync`, then `content produce-library --only <the 15 keys>`, read and release, then `readmit-coverage`. The Reel queue of #1063 then makes their Reels.
 
 Confirmed by: `library.test.ts`, `closeness.test.ts`, `picture-styles.test.ts` (backend and scroll-model), `continuity.test.ts`, `release-policy.test.ts`, `snapshot.test.ts` and `assign-looks.test.ts`.
+
+## D-519 · 2026-12-20 · A Reel order needs three of the twin's facts, not six (#1063)
+
+**Amends** D-465 (a Reel's facts are its twin Scroll's claims) and D-517 (a Reel for every library Scroll). **Builds on** the owner's words of D-517: the checks that refuse Reels are off for the MVP.
+
+- **What was found.** A live test of "Make it a Reel" in a dev room (20 December) was refused for the lockstitch Scroll: the card offered no Reel and the ask answered `unavailable`. The order needed six documented or synthesis claims of the twin (`MIN_ORDER_FACTS`), and lockstitch has five. Three of dev's 70 admitted Scrolls have five (lockstitch, apparent weight, the causes of the Industrial Revolution), so neither a room nor the library queue could ever give them a Reel: the queue passes over a Scroll refused for too few facts. The same test with a Scroll of seven facts was queued and made.
+- **What.** `MIN_ORDER_FACTS` is 3, the floor cutroom-v2 itself keeps for an order with no research (`MIN_SUPPLIED_FOR_NO_RESEARCH`). Every other rule of the order stays: only documented and synthesis claims are sent, at most 48, and a research order sends none.
+- **What this costs.** A Reel written from three to five facts has fewer facts to spread over its six to eight shots, so it may repeat a fact or stay short. The engine's writer also fails a job when fewer than three of the supplied facts pass its own checks, so with exactly three, one fact it drops ends a paid job with no Reel. Otherwise the spend is the same as any other Reel.
+- **If we change it.** Raise `MIN_ORDER_FACTS` again. A Reel published meanwhile stays, and is withdrawn like any other asset.
+
+Confirmed by: `cutroom-v2-order.test.ts` (the floor) and `rooms-reels.test.ts` (a room's ask for a Scroll under it), both integration.

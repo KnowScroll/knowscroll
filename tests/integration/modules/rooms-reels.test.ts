@@ -565,7 +565,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       await setTwinClaims(
         db(),
         { assetId: made.assetId, revision: 1, unit: made.recipe.explanationUnitId },
-        claimsOf(3),
+        claimsOf(2),
       );
       await feed()();
       expect(posted()).toBe(0);
@@ -775,7 +775,8 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
     it('shows no button, and refuses, when a Scroll has too few facts for a Reel', async () => {
       const where = await room(2);
       const [asha, ravi] = where.people as [Friend, Friend];
-      const thin = await scroll(3);
+      // Two facts: under the order's floor of three (D-519).
+      const thin = await scroll(2);
       const messageId = await share(where, asha, thin.assetId);
       expect(await stateOf(where, ravi, messageId)).toBeUndefined();
       expect(await requestReel(where, ravi, messageId)).toEqual({ kind: 'refused', code: 'unavailable' });
