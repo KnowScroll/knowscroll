@@ -565,7 +565,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       await setTwinClaims(
         db(),
         { assetId: made.assetId, revision: 1, unit: made.recipe.explanationUnitId },
-        claimsOf(3),
+        claimsOf(2),
       );
       await feed()();
       expect(posted()).toBe(0);

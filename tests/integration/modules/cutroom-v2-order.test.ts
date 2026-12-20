@@ -147,28 +147,26 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       expect(fake.calls.slice(-2)).toEqual(['GET /health', 'POST /reels']);
     });
 
-    it('sends only documented and synthesis claims, and refuses too_few_facts under six, sending nothing and keeping no order', async () => {
+    it('sends only documented and synthesis claims, and refuses too_few_facts under three, sending nothing and keeping no order', async () => {
       const { key } = await twinOf(
-        claimsOf(8, [
+        claimsOf(6, [
           'documented',
+          'interpretation',
           'interpretation',
           'synthesis',
           'interpretation',
-          'documented',
-          'documented',
           'interpretation',
-          'documented',
         ]),
       );
       const before = { posts: posts(), orders: await orderCount() };
       expect(await operator().order({ recipeKey: key })).toEqual({ kind: 'refused', code: 'too_few_facts' });
       expect(posts()).toBe(before.posts);
       expect(await orderCount()).toBe(before.orders);
-      // Five of the eight rest on a statement the Scroll documents or synthesises; one more makes six.
-      const six = await twinOf(claimsOf(6, ['documented', 'synthesis']));
-      const ordered = await operator().order({ recipeKey: six.key });
+      // Two of the six rest on a statement the Scroll documents or synthesises; three such claims are enough (D-519).
+      const three = await twinOf(claimsOf(3, ['documented', 'synthesis']));
+      const ordered = await operator().order({ recipeKey: three.key });
       expect(ordered).toMatchObject({ kind: 'accepted' });
-      expect((JSON.parse(fake.posts.at(-1)!) as { facts: unknown[] }).facts).toHaveLength(6);
+      expect((JSON.parse(fake.posts.at(-1)!) as { facts: unknown[] }).facts).toHaveLength(3);
     });
 
     it('leaves out a claim the engine cannot take as it is, and never cuts one', async () => {
