@@ -122,7 +122,7 @@ jobs:
         id: choose
         if: github.event_name == 'pull_request'
         env:
-          KS_QUEUED_BRANCH: dev
+          KS_QUEUED_BRANCH: claude/738-plan-demo-base
         run: node scripts/checks/plan.mjs
 
   integrity:
