@@ -1,6 +1,6 @@
 # Removing the v1 and v2 Scrolls from a database
 
-Use this to take every `scroll-document.v1` and `scroll-document.v2` Scroll out of dev, so the library can be written again in document v3. The command is `content cleanup-old-scrolls`, in the worker release (#791, [D-437](../decisions.md)). The owner asked for it on 23 November: "yes on dev delete on db old and create all new scrolls from scratch you can completely clean dev db as needed just keep the accounts".
+Use this to take every `scroll-document.v1` and `scroll-document.v2` Scroll out of dev, so the library can be written again in document v3. The command is `content cleanup-old-scrolls`, in the worker release (#791, [D-437](../decisions/D-437.md)). The owner asked for it on 23 November: "yes on dev delete on db old and create all new scrolls from scratch you can completely clean dev db as needed just keep the accounts".
 
 It runs only in the worlds `local`, `ci` and `dev`. In `stage` and `production` it refuses with `world_not_allowed` before it reads the database settings. Those need the owner's own word, in another change.
 

@@ -24,4 +24,4 @@ For a new issue, capture the user's goal and the actual behavior. Record the rev
 
 ## Handoff
 
-On the issue or PR leave the worktree branch and commit, what you verified, the remaining uncertainty and the next useful command. Preserve owner decisions in the binding decision log. For historical comparisons, consult the [archive](../../archive/README.md).
+On the issue or PR leave the worktree branch and commit, what you verified, the remaining uncertainty and the next useful command. Preserve owner decisions in the binding [decision log](../decisions.md). For historical comparisons, consult the [archive](../../archive/README.md).

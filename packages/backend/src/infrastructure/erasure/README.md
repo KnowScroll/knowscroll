@@ -105,7 +105,7 @@ so the personal stores need no step of their own. See `docs/v2/operations/scroll
 The recording lifecycle witness (Pause and Resume, #388) records that a root elected the lifecycle
 for its current epoch. It holds the epoch, account and origin (birth or Clear), and no registry
 digest. Adding a personal store changes only that module's declaration and its migration. The
-history is in `docs/v2/decisions.md` (D-050).
+history is in `docs/v2/decisions/D-050.md`.
 
 ## Failure and recovery
 
