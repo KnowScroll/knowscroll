@@ -48,6 +48,13 @@ test('a decision file with an addendum reads as one excerpt', () => {
   assert.deepEqual(decisionProblems(decisionFiles(checkout)), []);
 });
 
+test('a Windows checkout with CRLF line ends reads the same', () => {
+  const text = entry('D-001', 'First', 'Original');
+  const checkout = logOf({ 'D-001.md': text.replaceAll('\n', '\r\n') });
+  assert.equal(decisionLog(checkout), text);
+  assert.deepEqual(decisionProblems(decisionFiles(checkout)), []);
+});
+
 test('refuses a second file for one number, whatever it is called', () => {
   for (const name of ['D-0007.md', 'D-007-other-title.md', 'D-007 copy.md', 'd-007.md']) {
     const problems = decisionProblems([{ name, text: entry('D-007', 'Twin') }]);

@@ -13,7 +13,11 @@ export function decisionFiles(root) {
     .filter((name) => !name.startsWith('.')) // Finder and external drives leave hidden files
     .map((name) => ({ name, number: Number(FILE_NAME.exec(name)?.[1] ?? 0) }))
     .sort((a, b) => a.number - b.number || a.name.localeCompare(b.name))
-    .map(({ name }) => ({ name, text: readFileSync(resolve(directory, name), 'utf8') }));
+    .map(({ name }) => ({
+      name,
+      // A Windows checkout may have CRLF line ends.
+      text: readFileSync(resolve(directory, name), 'utf8').replaceAll('\r\n', '\n'),
+    }));
 }
 
 /** The whole log as one text, lowest number first. */
