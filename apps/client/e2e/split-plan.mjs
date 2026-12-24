@@ -95,7 +95,8 @@ export function assertSameTests(expected, actual, what) {
 /** times.json from list-reporter output: each test over ten seconds, and per file the average of the others. */
 export function timesFrom(logs) {
   const seconds = new Map();
-  const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+  // Colour codes, as the runner writes them or as `gh run view --log` prints them (`^[`).
+  const ansi = new RegExp(`(?:${String.fromCharCode(27)}|\\^\\[)\\[[0-9;]*m`, 'g');
   const passed = /[✓✘]\s+\d+ \[([^\]]+)\] › (?:e2e\/)?([^:]+):\d+:\d+ › (.*) \((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/;
   for (const log of logs) {
     for (const line of log.split('\n')) {

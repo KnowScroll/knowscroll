@@ -109,7 +109,8 @@ test('reads every test of a JSON report, with its describe titles and whether it
 test('records each test over ten seconds and the average of the others from a job log', () => {
   const log = [
     '2026-01-01T00:00:00.0000000Z   \u001b[32m✓\u001b[39m    1 [production] › e2e/a.spec.ts:3:1 › group › long (1.2m)',
-    '2026-01-01T00:00:00.0000000Z   ✓    2 [production] › e2e/a.spec.ts:9:1 › quick (800ms)',
+    // As `gh run view --job <id> --log` prints it.
+    'client e2e (1/8)\tUNKNOWN STEP\t2026-01-01T00:00:00.0000000Z   ^[[32m✓^[[39m    2 [production] › e2e/a.spec.ts:9:1 › quick ^[[2m(800ms)^[[22m',
     '2026-01-01T00:00:00.0000000Z   ✓    3 [production] › e2e/a.spec.ts:12:1 › middling (draws (twice)) (3.2s)',
     '2026-01-01T00:00:00.0000000Z   -    4 [production] › e2e/a.spec.ts:20:1 › skipped',
   ].join('\n');
