@@ -1,5 +1,5 @@
 // Run by "pnpm install" (the root "prepare" script): makes Git use this folder for hooks. It changes
-// only this repository's `core.hooksPath`, and never fails an install.
+// only this repository's `core.hooksPath`, only when nothing else sets one, and never fails an install.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -11,9 +11,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
+/** The value Git uses, wherever it is set: system, the person's own config, this repository. */
 function configured() {
   try {
-    return git('config', '--local', '--get', 'core.hooksPath');
+    return git('config', '--get', 'core.hooksPath');
   } catch {
     return '';
   }
@@ -31,7 +32,11 @@ function install() {
   if (realpathSync(git('rev-parse', '--show-toplevel')) !== realpathSync(root)) return;
   const current = configured();
   if (current === HOOKS) return;
-  if (current || hasOwnHooks()) {
+  if (current) {
+    console.warn('Git hooks: core.hooksPath is already ' + current + ', so ' + HOOKS + ' is not turned on.');
+    return;
+  }
+  if (hasOwnHooks()) {
     console.warn('Git hooks: this repository already has hooks of its own, so ' + HOOKS + ' is not turned on.');
     return;
   }

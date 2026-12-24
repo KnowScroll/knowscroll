@@ -61,21 +61,37 @@ async function loadTools(root) {
     };
     const [prettier, eslint, typescript] = await Promise.all(['prettier', 'eslint', 'typescript-eslint'].map(load));
     return { prettier, ESLint: eslint.ESLint, typescript };
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isMissingTool(error)) return undefined;
+    throw error;
   }
 }
 
-async function unformatted({ prettier }, root, files) {
-  const found = [];
-  for (const { path, text } of files) {
+/** A package that is not installed: the one reason to let a commit pass unchecked. */
+const isMissingTool = (error) => error?.code === 'MODULE_NOT_FOUND' || error?.code === 'ERR_MODULE_NOT_FOUND';
+
+/** Runs `check` on each file on its own, so that one file it cannot read does not hide the others. */
+async function eachFile(files, check) {
+  const problems = [];
+  for (const file of files) {
+    try {
+      problems.push(...(await check(file)));
+    } catch (error) {
+      if (isMissingTool(error)) throw error;
+      problems.push(file.path + ': cannot be checked: ' + error.message.split('\n')[0]);
+    }
+  }
+  return problems;
+}
+
+function unformatted({ prettier }, root, files) {
+  return eachFile(files, async ({ path, text }) => {
     const filepath = join(root, path);
     const info = await prettier.getFileInfo(filepath, { ignorePath: join(root, '.prettierignore') });
-    if (info.ignored || !info.inferredParser) continue;
+    if (info.ignored || !info.inferredParser) return [];
     const options = await prettier.resolveConfig(filepath);
-    if (!(await prettier.check(text, { ...options, filepath }))) found.push(path);
-  }
-  return found;
+    return (await prettier.check(text, { ...options, filepath })) ? [] : [path];
+  });
 }
 
 /** The workspace's rules without the ones that need types (those take minutes and run in CI). */
@@ -88,17 +104,19 @@ async function lintProblems({ ESLint, typescript }, root, files) {
       { linterOptions: { reportUnusedDisableDirectives: 'off' } },
     ],
   });
-  const problems = [];
-  for (const { path, text } of files.filter((file) => LINTED.test(file.path))) {
-    const filePath = join(root, path);
-    if (await eslint.isPathIgnored(filePath)) continue;
-    for (const result of await eslint.lintText(text, { filePath })) {
-      for (const message of result.messages) {
-        problems.push(path + ':' + message.line + ': ' + message.message + ' (' + (message.ruleId ?? 'parse') + ')');
-      }
-    }
-  }
-  return problems;
+  return eachFile(
+    files.filter((file) => LINTED.test(file.path)),
+    async ({ path, text }) => {
+      const filePath = join(root, path);
+      if (await eslint.isPathIgnored(filePath)) return [];
+      const results = await eslint.lintText(text, { filePath });
+      return results.flatMap((result) =>
+        result.messages.map(
+          (message) => path + ':' + message.line + ': ' + message.message + ' (' + (message.ruleId ?? 'parse') + ')',
+        ),
+      );
+    },
+  );
 }
 
 function refuse(title, entries, advice) {
@@ -121,7 +139,7 @@ async function main() {
   }
   const tools = await loadTools(root);
   if (!tools) {
-    console.error('pre-commit: dependencies are not installed (pnpm install), so format and lint were not checked.');
+    warnNotChecked();
     return;
   }
   const format = await unformatted(tools, root, files);
@@ -130,9 +148,14 @@ async function main() {
   if (lint.length) refuse('lint errors:', lint, 'Fix them, then "git add" the files.');
 }
 
+function warnNotChecked() {
+  console.error('pre-commit: dependencies are not installed (pnpm install), so format and lint were not checked.');
+}
+
 try {
   await main();
 } catch (error) {
-  // A broken check must not block work: CI runs the same rules.
-  console.error('pre-commit: the check itself failed, so it was skipped: ' + error.message);
+  // ESLint loads its plugins late, so a missing one only shows here.
+  if (isMissingTool(error)) warnNotChecked();
+  else refuse('the check itself failed, so nothing is proven:', [error.message], 'Fix the cause, then commit again.');
 }

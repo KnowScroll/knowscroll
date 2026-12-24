@@ -50,6 +50,32 @@ test('allows clean code, a disable comment for a typed rule, and files nothing f
   assert.doesNotMatch(result.output, /not checked|skipped|left to CI/);
 });
 
+test('refuses a file it cannot parse, by name, and still checks the others', () => {
+  const work = workspace();
+  write(work, 'packages/x/data.json', '<<<<<<< ours\n{ "a": 1 }\n=======\n{ "a": 2 }\n>>>>>>> theirs\n');
+  git(work, 'add', 'packages/x/data.json');
+  const result = commit(work, 'packages/x/src/a.ts', 'export const answer   =   "42"\n');
+  assert.notEqual(result.status, 0, result.output);
+  assert.match(result.output, /packages\/x\/data\.json: cannot be checked/);
+  assert.match(result.output, /packages\/x\/src\/a\.ts/);
+});
+
+test('lets the commit pass with a warning when a plugin of the lint settings is not installed', () => {
+  const work = workspace();
+  write(work, 'eslint.config.js', "import 'eslint-plugin-that-is-not-installed';\nexport default [];\n");
+  const result = commit(work, 'packages/x/src/a.ts', 'export const a = 1;\n');
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /dependencies are not installed/);
+});
+
+test('refuses when the check itself breaks for another reason', () => {
+  const work = workspace();
+  write(work, 'eslint.config.js', 'export default [ this is not JavaScript\n');
+  const result = commit(work, 'packages/x/src/a.ts', 'export const a = 1;\n');
+  assert.notEqual(result.status, 0, result.output);
+  assert.match(result.output, /cannot be checked|the check itself failed/);
+});
+
 test('leaves format and lint of a very large commit to CI', () => {
   const work = workspace();
   for (let index = 0; index < 41; index += 1) write(work, 'packages/x/src/f' + index + '.ts', 'export const  a = 1\n');

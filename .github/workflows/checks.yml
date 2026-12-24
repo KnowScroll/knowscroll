@@ -162,6 +162,8 @@ jobs:
         run: pnpm format:check
       - name: Lint (typed)
         run: pnpm lint
+      - name: Format and lint in the pre-commit hook
+        run: node --test .githooks/staged-tools.test.mjs
       - name: Typecheck
         run: pnpm typecheck
       - name: Import boundaries (dependency-cruiser)

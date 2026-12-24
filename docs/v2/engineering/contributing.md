@@ -44,16 +44,16 @@ Rules live in `AGENTS.md`: the root one, and a short one in each busy folder. Ke
 
 ## Git hooks
 
-`pnpm install` sets `core.hooksPath` to `.githooks` (not in CI, and not over hooks you already have).
+`pnpm install` sets `core.hooksPath` to `.githooks` (not in CI, and not over hooks or a `core.hooksPath` you already have).
 
 - `pre-push` refuses any update of `main` and any push that is not a fast-forward. Only `scripts/promote.sh live`, run by hand in a terminal, may move `main`.
-- `pre-commit` looks at staged files only: obvious secrets and env files, then format and lint. It changes nothing. Full checks stay in CI.
+- `pre-commit` looks at staged files only: obvious secrets and env files, then format and lint. It changes nothing. A file it cannot check is refused; it lets a commit pass unchecked only when Node or a dependency is not installed. Full checks stay in CI.
 - A branch older than these hooks has no `.githooks` folder, so it has no hooks until it merges `dev`.
 - Test them with `node --test .githooks/hooks.test.mjs .githooks/staged-tools.test.mjs`.
 
 ## Fixed waits in tests
 
-`node scripts/fixed-waits.mjs` counts `waitForTimeout` calls and hand-made sleeps in tests. A file may not have more than its number in `scripts/fixed-waits.json`. Wait for the condition instead. After you remove waits, run it with `--write` to lower the number.
+`node scripts/fixed-waits.mjs` counts `waitForTimeout` calls and sleeps in tests. Each file must have exactly its number in `scripts/fixed-waits.json`, and the number only goes down. Wait for the condition instead. After you remove waits, run it with `--write` and commit the lower number.
 
 ## Providers and money
 
