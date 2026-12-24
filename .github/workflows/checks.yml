@@ -103,6 +103,12 @@ jobs:
         run: node --test .claude/hooks/refuse-main-update.test.mjs
       - name: Browser test splitter (no test lost, doubled or misnamed)
         run: node --test apps/client/e2e/split.test.mjs
+      - name: Git hooks refuse what they must and allow what they may
+        run: node --test .githooks/hooks.test.mjs
+      - name: Fixed waits in tests only go down
+        run: |
+          node --test scripts/fixed-waits.test.mjs
+          node scripts/fixed-waits.mjs
       - name: Server deploy tool decisions (ks plan, release tree and backup script tests)
         run: node --test ops/vps/tool/plan.test.ts ops/vps/tool/tree.test.ts ops/vps/backup/scripts.test.ts
       - name: v2.1 design export matches its recorded SHA-256 list
