@@ -42,14 +42,51 @@ function depthIn(loops: readonly Loop[], point: { x: number; y: number }): numbe
   return nearest;
 }
 
-/** The deepest point of the land on a grid of 0.5 band units. */
+/** The grid's lines across one side of the land: every 0.5 band units from the lowest value. */
+function gridLines(values: readonly number[]): number[] {
+  const lines: number[] = [];
+  for (let at = Math.min(...values); at < Math.max(...values); at += 0.5) lines.push(at);
+  return lines;
+}
+
+/** Room for rounding, so a block that could hold the deepest point is never skipped. */
+const ROUNDING = 1e-6;
+
+/**
+ * The deepest point of the land on a grid of 0.5 band units. Grid points are searched in blocks, and a block that cannot
+ * beat the best found is skipped whole: the signed distance to the outline (negative in the sea) changes by no more than
+ * the distance moved, so no point of a block is deeper than its middle one plus the block's reach. The answer is the one
+ * a visit to every grid point gives.
+ */
 function deepestOf(loops: readonly Loop[]): number {
-  const xs = loops.flatMap((loop) => loop.filter((_, at) => at % 2 === 0));
-  const ys = loops.flatMap((loop) => loop.filter((_, at) => at % 2 === 1));
+  const xs = gridLines(loops.flatMap((loop) => loop.filter((_, at) => at % 2 === 0)));
+  const ys = gridLines(loops.flatMap((loop) => loop.filter((_, at) => at % 2 === 1)));
   let deepest = 0;
-  for (let y = Math.min(...ys); y < Math.max(...ys); y += 0.5)
-    for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.5)
-      if (insideLoops(loops, { x, y })) deepest = Math.max(deepest, depthIn(loops, { x, y }));
+  /** The grid points in columns `left` to `right` and rows `top` to `bottom`, the far ends not included. */
+  function search(left: number, right: number, top: number, bottom: number): void {
+    if (left >= right || top >= bottom) return;
+    const column = (left + right) >> 1;
+    const row = (top + bottom) >> 1;
+    const point = { x: xs[column]!, y: ys[row]! };
+    const reach = Math.hypot(
+      Math.max(point.x - xs[left]!, xs[right - 1]! - point.x),
+      Math.max(point.y - ys[top]!, ys[bottom - 1]! - point.y),
+    );
+    const depth = depthIn(loops, point);
+    if (depth + reach + ROUNDING <= deepest) return;
+    const onLand = insideLoops(loops, point);
+    if (onLand) deepest = Math.max(deepest, depth);
+    else if (reach - depth + ROUNDING <= deepest) return;
+    if (right - left === 1 && bottom - top === 1) return;
+    if (right - left >= bottom - top) {
+      search(left, column, top, bottom);
+      search(column, right, top, bottom);
+    } else {
+      search(left, right, top, row);
+      search(left, right, row, bottom);
+    }
+  }
+  search(0, xs.length, 0, ys.length);
   return deepest;
 }
 
