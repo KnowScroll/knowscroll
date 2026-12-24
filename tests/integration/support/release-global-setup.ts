@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import type { TestProject } from 'vitest/node';
 import { TEST_DATABASE_PREFIX, databaseUrl, quoteIdentifier, withAdmin } from './admin.js';
 import { startReleaseProcess } from './processes.js';
-import { skipCrashSafety } from './throwaway-server.js';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -16,7 +15,6 @@ declare module 'vitest' {
  * still migrates an empty database itself and checks what the command says.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  await skipCrashSafety();
   const template = `${TEST_DATABASE_PREFIX}release_${randomBytes(4).toString('hex')}_template`;
   const drop = () =>
     withAdmin(async (client) => {

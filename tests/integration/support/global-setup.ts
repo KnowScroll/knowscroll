@@ -11,7 +11,6 @@ import {
 import { loadMigrations } from '@knowscroll/migrations';
 import { TEST_DATABASE_PREFIX, databaseUrl, quoteIdentifier, withAdmin } from './admin.js';
 import { testQueues } from './queues.js';
-import { skipCrashSafety } from './throwaway-server.js';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -27,7 +26,6 @@ declare module 'vitest' {
  * isolated and start from the exact production schema.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  await skipCrashSafety();
   const runPrefix = `${TEST_DATABASE_PREFIX}${randomBytes(4).toString('hex')}_`;
   const template = `${runPrefix}template`;
   await withAdmin((client) => client.query(`create database ${quoteIdentifier(template)}`));
