@@ -21,4 +21,4 @@ pnpm exec eslint --max-warnings 0 <files>
 pnpm exec prettier --check <files>
 ```
 
-Web and native bundles read this package from `dist/`: run `pnpm --filter @knowscroll/contracts build` before you bundle.
+Web and native bundles read this package from `dist/`: run `pnpm --filter '@knowscroll/contracts...' build` before you bundle.

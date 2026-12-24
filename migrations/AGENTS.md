@@ -12,10 +12,12 @@ Reviewed SQL, applied in order. Read [README.md](README.md) up to "Historical ro
 
 ## After a schema change
 
-CI compares `packages/backend/src/infrastructure/postgres/database.generated.ts` byte for byte. Regenerate it from a disposable database that has every migration:
+CI compares `packages/backend/src/infrastructure/postgres/database.generated.ts` byte for byte. Regenerate it with an empty disposable database:
 
 ```sh
-DATABASE_URL=<disposable database> pnpm --filter @knowscroll/backend db:types
+pnpm --filter '@knowscroll/api...' build
+KS_WORLD=ci DATABASE_URL=<that database> node apps/api/dist/migrate.js
+DATABASE_URL=<that database> pnpm --filter @knowscroll/backend db:types
 ```
 
 ## Test what you changed
