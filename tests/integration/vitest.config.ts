@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { workspaceSources } from '../../vitest.workspace-sources.js';
 
@@ -18,6 +19,10 @@ const shared = {
   hookTimeout: 60_000,
 };
 
+// On a hosted runner these files mostly wait for PostgreSQL, so every core gets a worker; Vitest's own default leaves
+// one out, which a person's machine keeps.
+const moduleTests = { ...shared, ...(process.env['CI'] === 'true' ? { maxWorkers: availableParallelism() } : {}) };
+
 export default defineConfig({
   plugins: [workspaceSources()],
   test: {
@@ -25,7 +30,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          ...shared,
+          ...moduleTests,
           name: 'integration',
           include: ['**/*.test.ts'],
           exclude: ['**/node_modules/**', 'release/**', 'evaluation/**', 'simulation/**', 'load/**'],
@@ -33,7 +38,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { ...shared, name: 'role-evaluation', include: ['evaluation/**/*.test.ts'] },
+        test: { ...moduleTests, name: 'role-evaluation', include: ['evaluation/**/*.test.ts'] },
       },
       {
         extends: true,
