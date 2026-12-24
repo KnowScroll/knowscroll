@@ -23,26 +23,23 @@ const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
 const assetTransform = createRequire(import.meta.url).resolve('jest-expo/src/preset/assetFileTransformer.js');
 const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnorePatterns;
 
+/** The built-ins the number-heavy code reads in its loops (see the top of this file). */
+const hotBuiltIns = [
+  'Array',
+  'Float32Array',
+  'Float64Array',
+  'Infinity',
+  'Int32Array',
+  'Math',
+  'Number',
+  'Uint16Array',
+  'Uint32Array',
+  'Uint8Array',
+];
+
 const shared = {
   rootDir: '.',
-  sandboxInjectedGlobals: [
-    'Array',
-    'Float32Array',
-    'Float64Array',
-    'Infinity',
-    'Int32Array',
-    'Map',
-    'Math',
-    'Number',
-    'Object',
-    'Set',
-    'String',
-    'Symbol',
-    'Uint16Array',
-    'Uint32Array',
-    'Uint8Array',
-    'WeakMap',
-  ],
+  sandboxInjectedGlobals: hotBuiltIns,
   resolver: '<rootDir>/../../packages/ui/jest.resolver.cjs',
   moduleNameMapper: {
     '^@knowscroll/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
@@ -68,6 +65,9 @@ export default {
       ...shared,
       displayName: 'native',
       preset: 'jest-expo',
+      // Babel's array destructuring reads `Symbol` twice each time. Not on the web: react-native-svg's web build
+      // declares a `class Symbol`, which would clash with the local name.
+      sandboxInjectedGlobals: [...hotBuiltIns, 'Symbol'],
       testMatch: [
         '<rootDir>/features/**/*.test.{ts,tsx}',
         '<rootDir>/platform/**/*.test.{ts,tsx}',
