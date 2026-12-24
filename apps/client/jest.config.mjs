@@ -12,6 +12,11 @@ const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')
  *   files), like Vitest and tsc do through `@knowscroll/source`;
  * - oRPC and three.js ship ES modules only, so they go through jest-expo's own Babel transform;
  * - Reanimated's worklets resolve to their JavaScript form (`packages/ui/jest.resolver.cjs`), so it runs for real.
+ *
+ * And one for speed: the built-ins that number-heavy code reads in its loops are handed to every module as local names
+ * (`sandboxInjectedGlobals`). A test runs inside a `vm` context, where each look-up of a global costs a microsecond or
+ * more, so a pixel loop calling `Math.max` took hundreds of times as long as it does anywhere else. They are the same
+ * objects, so nothing behaves differently. Do not add one that a test replaces (`Date`, `performance`, timers).
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
 /** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
@@ -20,6 +25,24 @@ const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnoreP
 
 const shared = {
   rootDir: '.',
+  sandboxInjectedGlobals: [
+    'Array',
+    'Float32Array',
+    'Float64Array',
+    'Infinity',
+    'Int32Array',
+    'Map',
+    'Math',
+    'Number',
+    'Object',
+    'Set',
+    'String',
+    'Symbol',
+    'Uint16Array',
+    'Uint32Array',
+    'Uint8Array',
+    'WeakMap',
+  ],
   resolver: '<rootDir>/../../packages/ui/jest.resolver.cjs',
   moduleNameMapper: {
     '^@knowscroll/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
