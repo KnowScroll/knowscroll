@@ -88,6 +88,6 @@ export function decisionExcerpt(source, sections, id) {
   const excerpts = sections.flatMap((section, index) =>
     section.id === id ? [source.slice(section.offset, sections[index + 1]?.offset ?? source.length).trim()] : [],
   );
-  if (!excerpts.length) throw new Error('Unknown decision ' + id + '. Search headings in docs/v2/decisions.md.');
+  if (!excerpts.length) throw new Error('Unknown decision ' + id + '. Search headings in docs/v2/decisions/.');
   return excerpts.join('\n\n');
 }

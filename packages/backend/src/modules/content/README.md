@@ -1082,7 +1082,7 @@ after the intent, the attempt is reconciled by lookup; after the POST, `follow` 
 is not ready (Cutroom down, the pool unreachable, the video not readable yet, the Scroll not published
 here yet) is reported with a code and changes nothing.
 
-Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
+Related: `docs/v2/decisions/D-041.md`, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
 
 ## Reels from cutroom-v2 (#911, #912, #906, D-459, D-464 to D-474)
 
@@ -1152,7 +1152,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
 `adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).
 
-Related: `docs/v2/decisions.md` D-459 to D-474, D-486 and D-500 (Reels from rooms).
+Related: `docs/v2/decisions/` D-459 to D-474, D-486 and D-500 (Reels from rooms).
 
 ## Shareable content for Social (D-042)
 
