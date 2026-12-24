@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { SCOPE_HEADER, scopeClaimOf, type InteractionEvent } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { cutroomFixture, fixtureRunId } from '../support/cutroom-fixture.js';
 import { apiClient } from '../support/api-client.js';
@@ -23,7 +23,7 @@ import { textCapabilities } from '../support/scroll.js';
 /** Actual installed backend parsers, operator, API/range boundary and durable evidence, through
  * deployed release trees. Evidence: CI fixtures + generated video + real PostgreSQL, no provider. */
 describe('Reel journey in the installed release trees', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let fixture: Awaited<ReturnType<typeof cutroomFixture>>;
   let root: string;
@@ -43,10 +43,7 @@ describe('Reel journey in the installed release trees', () => {
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'ks-release-reel-'));
     fixture = await cutroomFixture(root);
-    database = await createEmptyDatabase('release_reel');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_reel');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'reel-fixture', poolMax: 3, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

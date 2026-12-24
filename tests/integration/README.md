@@ -26,8 +26,16 @@ them at dev, the owner's databases or the shared Reel pool.
 [support/global-setup.ts](support/global-setup.ts) builds a template with all registered migrations,
 the pg-boss schema and fixture queues. Each ordinary test file calls `createTestDatabase()` to clone
 it, then drops its clone. Helpers create/drop only names with the `ks_it_*` prefix; the PostgreSQL
-service itself must still be disposable. Release fixtures start the deployed trees against empty
-fixture databases and stop only the processes they started.
+service itself must still be disposable. When `CI` is `true`, the setup also turns `fsync`,
+`full_page_writes` and `synchronous_commit` off on that server
+([support/throwaway-server.ts](support/throwaway-server.ts)); no test here crashes PostgreSQL.
+
+Release test files run side by side, four at a time. Each owns its database, its processes and, through
+[support/processes.ts](support/processes.ts), ports from its worker's own block.
+[support/release-global-setup.ts](support/release-global-setup.ts) runs the deployed `migrate.js` once
+into a template that the files clone; `boot.test.ts` and the refusal cases still start from an empty
+database. Release fixtures stop only the processes they started. The two canary files read in real time,
+because the server bounds what a reader may claim by the clock, so each takes about two minutes.
 
 [support/queues.ts](support/queues.ts) labels fixture queues. Seeded records and fake providers are
 also fixtures. They must not become product data, observed user activity or provider evidence.

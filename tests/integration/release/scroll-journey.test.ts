@@ -13,7 +13,7 @@ import {
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { recordingPerson } from '../support/recording-person.js';
 import {
@@ -39,7 +39,7 @@ const proseCanary = 'Glance towards the Sun';
 const blockCanary = 'intro-look-up';
 
 describe('the thin journey through the built API, worker and operator command', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let worker: ReleaseProcess;
@@ -82,9 +82,7 @@ describe('the thin journey through the built API, worker and operator command', 
   }
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_scroll');
-    const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' });
-    expect(await migrate.exited()).toBe(0);
+    database = await createMigratedDatabase('release_scroll');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'knowscroll-it-fixtures', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },
