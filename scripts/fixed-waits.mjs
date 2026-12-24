@@ -1,8 +1,8 @@
-// Counts the fixed waits in tests and refuses a file that has more than the committed count, so the
-// number only goes down. A fixed wait is too long on a fast machine and too short on a busy one.
+// Counts the fixed waits in tests and refuses a file whose count differs from the committed one. The
+// committed count is only ever lowered, so the number only goes down. A fixed wait is too long on a fast machine and too short on a busy one.
 //
 //   node scripts/fixed-waits.mjs           check (CI)
-//   node scripts/fixed-waits.mjs --write   lower the baseline after removing waits
+//   node scripts/fixed-waits.mjs --write   lower the baseline after removing waits (commit it)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -10,13 +10,29 @@ import { fileURLToPath } from 'node:url';
 
 export const BASELINE = 'scripts/fixed-waits.json';
 const TEST_FILE = /(\.(test|spec)\.tsx?$)|^apps\/client\/e2e\/.*\.ts$|^tests\/.*\.ts$/;
-const WAITS = [
-  // Playwright.
-  /\bwaitForTimeout\(/g,
-  // A hand-made sleep: new Promise((resolve) => setTimeout(resolve, 20)). A delay of 0, or none, only
-  // yields to the event loop and is not counted.
-  /new Promise(?:<[^>]*>)?\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\{?\s*(?:globalThis\.)?setTimeout\(\s*\1\s*,(?!\s*0\s*\))/g,
-];
+// A delay of 0, or none, only yields to the event loop and is not counted.
+const DELAY = String.raw`,(?!\s*0\s*[,)])`;
+// A hand-made sleep: new Promise((resolve) => setTimeout(resolve, 20)), with or without `reject`, and
+// with the call wrapped: setTimeout(() => resolve(), 20).
+const SLEEP = new RegExp(
+  String.raw`new Promise(?:<[^>]*>)?\(\s*\(?\s*(\w+)\s*(?:,\s*\w+\s*)?\)?\s*=>\s*\{?\s*` +
+    String.raw`(?:(?:globalThis|window)\.)?setTimeout\(\s*` +
+    String.raw`(?:\1|\(\s*\)\s*=>\s*\{?\s*\1\((?:[^()]|\([^()]*\))*\)\s*;?\s*\}?)\s*` +
+    DELAY,
+  'g',
+);
+// Playwright, and the hand-made sleep.
+const WAITS = [/\bwaitForTimeout\(/g, SLEEP];
+
+/** Calls of Node's ready-made sleep, under whatever name the file imported it. */
+function timerPromises(text) {
+  const imports = text.matchAll(/import\s+(\{[^}]*\}|(?:\*\s+as\s+)?\w+)\s+from\s+['"](?:node:)?timers\/promises['"]/g);
+  return [...imports].flatMap(([, clause]) => {
+    if (!clause.startsWith('{')) return [clause.split(/\s+/).at(-1) + String.raw`\.setTimeout`];
+    const named = /\bsetTimeout\b(?:\s+as\s+(\w+))?/.exec(clause);
+    return named ? [named[1] ?? 'setTimeout'] : [];
+  });
+}
 
 const ADVICE = `Wait for the thing itself, not for a length of time:
   browser  await expect(locator).toBeVisible()   await expect.poll(() => value).toBe(expected)
@@ -25,7 +41,10 @@ const ADVICE = `Wait for the thing itself, not for a length of time:
   a timer  jest.useFakeTimers() / vi.useFakeTimers(), then advance the clock`;
 
 export function countWaits(text) {
-  return WAITS.reduce((total, pattern) => total + (text.match(pattern)?.length ?? 0), 0);
+  const imported = timerPromises(text).map(
+    (name) => new RegExp(String.raw`(?<![.\w])${name}\(\s*(?!0\s*[,)])[^\s)]`, 'g'),
+  );
+  return [...WAITS, ...imported].reduce((total, pattern) => total + (text.match(pattern)?.length ?? 0), 0);
 }
 
 /** `{ path: count }` for the test files that have at least one fixed wait. */
@@ -69,8 +88,10 @@ export function main(root, args, print = console.log) {
     writeFileSync(file, JSON.stringify(counts, null, 2) + '\n');
     print(`Wrote ${BASELINE}: ${sum(counts)} fixed waits.`);
   } else if (under.length) {
-    print('Fewer fixed waits. Lower the baseline with "node scripts/fixed-waits.mjs --write":');
-    print(describe(under).join('\n'));
+    // A count left too high would let the removed waits come back.
+    print(['Fewer fixed waits than the baseline:', ...describe(under), ''].join('\n'));
+    print('Good. Now lower the baseline with --write and commit it: node scripts/fixed-waits.mjs --write');
+    return 1;
   } else print(`Fixed waits: ${sum(counts)}, none added.`);
   return 0;
 }

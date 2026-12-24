@@ -83,6 +83,7 @@
   "tests/integration/infrastructure/transaction-guard.test.ts": 1,
   "tests/integration/modules/cartographer-churn.test.ts": 1,
   "tests/integration/modules/composer-buffers.test.ts": 1,
+  "tests/integration/modules/content-recipes.test.ts": 1,
   "tests/integration/modules/cutroom-v2-order.test.ts": 1,
   "tests/integration/modules/formation-presentation.test.ts": 1,
   "tests/integration/modules/keep-position-target.test.ts": 1,
@@ -99,6 +100,7 @@
   "tests/integration/modules/recording-fresh-lifecycle.test.ts": 1,
   "tests/integration/modules/recording-pipeline.test.ts": 2,
   "tests/integration/modules/recording-policy.test.ts": 1,
+  "tests/integration/modules/release-policy.test.ts": 1,
   "tests/integration/modules/rooms-away.test.ts": 1,
   "tests/integration/modules/rooms-campfire.test.ts": 4,
   "tests/integration/modules/rooms-erasure.test.ts": 1,
@@ -113,6 +115,7 @@
   "tests/integration/release/conversations-http.test.ts": 2,
   "tests/integration/release/formation-http.test.ts": 1,
   "tests/integration/release/identity-journey.test.ts": 1,
+  "tests/integration/release/keep-http.test.ts": 1,
   "tests/integration/release/scroll-journey.test.ts": 1,
   "tests/integration/release/spike-journey.test.ts": 3,
   "tests/integration/support/processes.ts": 1
