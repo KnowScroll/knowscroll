@@ -18,6 +18,7 @@
         "app/**/*.tsx",
         "platform/**/*.web.ts",
         "e2e/*.spec.ts",
+        "e2e/split.mjs",
         "features/emoji/box-emoji.web.tsx",
         "features/encounter/encounter-overlay.web.tsx",
         "features/encounter/gestures/reel-gesture-stage.web.tsx",
