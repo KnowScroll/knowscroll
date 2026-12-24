@@ -1,0 +1,2 @@
+# Shell hooks do not run with Windows line ends.
+* text eol=lf

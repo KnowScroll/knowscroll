@@ -15,6 +15,7 @@ case "${1:-}" in
   live) from=stage from_host=backend.stage.knowscroll.space to=main ;;
   *) echo "usage: scripts/promote.sh stage|live" >&2; exit 2 ;;
 esac
+[ "$to" != main ] || [ -t 0 ] || { echo "refused: run \"scripts/promote.sh live\" yourself, in a terminal" >&2; exit 2; }
 
 health=$(curl -fsS "https://$from_host/health") || { echo "$from is not healthy; nothing to promote" >&2; exit 1; }
 sha=$(printf '%s' "$health" | sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')
@@ -31,4 +32,6 @@ checks=$(gh run list --workflow checks.yml --commit "$sha" --json conclusion --j
 [ "$checks" -gt 0 ] || { echo "refused: checks have not passed on $sha" >&2; exit 1; }
 
 echo "Promoting $sha ($from → $to)${artifact:+, artifact $artifact}"
+# The pre-push hook (.githooks) refuses every update of main except the commit named here.
+[ "$to" != main ] || export KS_PROMOTE_LIVE_SHA="$sha"
 git push origin "$sha:refs/heads/$to"
