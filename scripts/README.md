@@ -8,7 +8,7 @@ Package scripts, hosted workflows and the operation runbooks are its callers.
 
 | Entry point | Caller and effects | Check or recovery |
 | --- | --- | --- |
-| `pnpm issue-context 679` or `pnpm issue-context new "short symptom"` | Contributors; reads tracked files and optionally GitHub, prints reading pointers. Creates no issue or branch. | `node --test scripts/issue-context/*.test.mjs`; [usage](../docs/v2/engineering/issue-context.md) includes offline mode. |
+| `pnpm issue-context 679` or `pnpm issue-context new "short symptom"` | Contributors; reads tracked files and optionally GitHub, prints reading pointers. Creates no issue or branch. Its test also checks the [decision log](../docs/v2/decisions.md) file names and headings. | `node --test scripts/issue-context/*.test.mjs`; [usage](../docs/v2/engineering/issue-context.md) includes offline mode. |
 | `pnpm lint` | Contributors and CI; runs typed ESLint in separate processes so the whole tree fits in memory. It checks every part even when one fails. | Exit 0 only when every part passes; `--fix` is forwarded to every part and edits files. |
 | `node scripts/build-cutroom-wire.mjs` | Backend build; compiles pinned wire schemas into backend `dist/`, preserving source bytes. | Build and integrity CI verify it; never edit the vendored schema to fix generated output. |
 | `node scripts/check-library-sources.mjs --only seasons,tides` | Operator source check; imports the built backend and fetches public pages through the production research policy. No model call or database write. | Prints counts/refusal codes and failed URLs; exit 1 if a recipe fails. Wait between requests rather than bypassing fetch policy. |

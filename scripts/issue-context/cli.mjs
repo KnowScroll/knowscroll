@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { decisionLog } from './decisions.mjs';
 import { decisionExcerpt, headings, owners, ranked, readingPaths, section } from './lookup.mjs';
 
 const repo = 'KnowScroll/knowscroll';
@@ -180,7 +181,7 @@ function main(args) {
   }
   const root = git(['rev-parse', '--show-toplevel']);
   const head = git(['rev-parse', 'HEAD'], root);
-  const source = readFileSync(resolve(root, 'docs/v2/decisions.md'), 'utf8');
+  const source = decisionLog(root);
   const sections = headings(source);
   if (args[0] === 'decision') {
     if (args.length !== 2) throw new Error(help);

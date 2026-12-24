@@ -1,6 +1,6 @@
 # Legacy content (frozen v1 data)
 
-These files are data from the v1 implementation, kept because they are bound to real history. They are not loaded by v2 code. See `docs/v2/decisions.md` D-005.
+These files are data from the v1 implementation, kept because they are bound to real history. They are not loaded by v2 code. See `docs/v2/decisions/D-005.md`.
 
 | Path | Contents | Rule |
 |---|---|---|
