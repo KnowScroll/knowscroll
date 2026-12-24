@@ -22,8 +22,24 @@ Fetch the latest `dev` before starting an issue. Open the PR with `--base dev`. 
 
 ## CI contract
 
-- `.github/workflows/checks.yml` (workflow name `checks`) runs (D-440) on pull requests, on each merge queue candidate (`merge_group`), on pushes to `dev`, `stage` and `main`, and on manual dispatch. A newer push to a pull request cancels its older run; merge group, push and dispatch runs are never cancelled. A push run of a commit that a merge group, push or dispatch run of this repository already passed skips every job but `integrity` and passes; pull request runs are never taken as proof, and a re-run checks everything. `deploy.yml` and `scripts/promote.sh` require a **successful `checks` run on the exact commit**; never rename the file.
-- `backend` and `client` are gates that pass only when all their parts passed: the backend's unit tests and two parts of its integration tests; `client build` (the two exports), the client tests in parts, and the browser smoke on eight machines (`client e2e (i/8)`). The browser tests are shared out by recorded time ([`e2e/split.mjs`](../../../apps/client/e2e/README.md)).
+- `.github/workflows/checks.yml` (workflow name `checks`) runs (D-440) on pull requests, on each merge queue candidate (`merge_group`), on pushes to `dev`, `stage` and `main`, and on manual dispatch. A newer push to a pull request cancels its older run; merge group, push and dispatch runs are never cancelled. A push run of a commit that a merge group, push or dispatch run of this repository already passed skips every job but `integrity` and passes; pull request runs are never taken as proof, and a re-run of a push run checks everything. `deploy.yml` and `scripts/promote.sh` require a **successful `checks` run on the exact commit**; never rename the file.
+- `backend` and `client` are gates that pass only when all their parts passed: the backend's unit tests and two parts of its integration tests; `client build` (the two exports), the client tests in parts, and the browser smoke on up to eight machines (`client e2e (i/n)`). The browser tests are shared out by recorded time ([`e2e/split.mjs`](../../../apps/client/e2e/README.md)).
+### What a pull request runs
+
+A pull request into `dev` runs only the checks its change can affect; the merge queue (on for `dev`) then runs everything on the exact commit that lands, so **some failures show only in the queue**. The `plan` job decides ([`scripts/checks/decide.mjs`](../../../scripts/checks/decide.mjs)) and says what it chose, and why, in its log and job summary. Which side a workspace package is on comes from the manifests.
+
+| The change | Runs |
+|---|---|
+| Only text (`docs/**`, `*.md`) and deploy files no check reads (`ops/vps/ansible/` except the Caddy files) | `integrity`, the format check |
+| Backend side (`apps/api`, `apps/worker`, `packages/backend`, `migrations`, `tests/integration`, a document a test reads) | every backend job and `static`; `simulation` unless only modules the lab does not exercise changed; no client job |
+| Client side (`apps/client`, `packages/ui`, `client-core`, `design-tokens`) | `static`, `client`; of the backend only the tests that read the whole repository |
+| Both sides | both of the above |
+| Anything used by both sides (`contracts`, `scroll-model`, `scene-core`), a manifest, lockfile, configuration, workflow, `scripts/`, the plan itself, or a path no rule knows | everything |
+
+- On the client side, when only `apps/client` source changed, jest runs the tests related to the changed files plus those that read files or the route tree at run time. The browser smoke runs the specs of the changed folders and of the folders that import them ([`scripts/checks/browser-areas.mjs`](../../../scripts/checks/browser-areas.mjs)); a shared folder runs all of them.
+- Merge group, dispatch and non-reused push runs, and pull requests into any other branch, always run everything. A plan that fails writes nothing, which also runs everything; a gate accepts a skipped part only when a successful plan said to skip it.
+- A required check that failed only in the queue: read the merge group run, fix on the pull request, queue again.
+
 - A deploy that fails with "no successful push, merge group or dispatch checks run" looked before GitHub listed the finished run. Re-run that deploy (`gh run rerun <id>`) and confirm the commit with `/health`.
 - To deploy a feature branch to dev, dispatch `checks` on it first, because a feature branch has no push run: `gh workflow run checks.yml --ref <branch>`, then, once it passed, `gh workflow run deploy.yml --ref dev -f ref=<sha>`.
 - Never a self-hosted runner (fork PRs could run code on the server); `deploy.yml` never runs on pull requests; a running deploy is never cancelled (that could cut an SSH session mid-migration); GitHub replaces an older *pending* deploy with the newest. On `dev`, a push deploy whose commit is no longer the head of `dev` when its checks have passed stops before its first SSH step, so merges that land close together deploy once (D-440). Actions are pinned by commit SHA.
