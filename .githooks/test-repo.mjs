@@ -18,6 +18,8 @@ export const environment = {
   ...Object.fromEntries(inherited),
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: join(scratch, 'no-global-config'),
+  // Git may talk to folders only, so no test can reach a real remote.
+  GIT_ALLOW_PROTOCOL: 'file',
   GIT_AUTHOR_NAME: 'Test',
   GIT_AUTHOR_EMAIL: 'test@example.invalid',
   GIT_COMMITTER_NAME: 'Test',

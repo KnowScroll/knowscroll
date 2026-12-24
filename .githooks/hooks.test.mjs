@@ -1,7 +1,7 @@
 // Run with `node --test .githooks/hooks.test.mjs`. Needs only Git and Node.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isEnvFile, secretsIn } from './secrets.mjs';
@@ -89,12 +89,53 @@ test('pre-push lets the live promotion through only for the commit it names', ()
   assert.notEqual(back.status, 0, back.output);
 });
 
-test('promote.sh is the one caller that names the commit, and only from a terminal', () => {
+/**
+ * An environment with no way out of the machine, whatever a script does: `git push`, `gh`, `curl` and
+ * `ssh` are stubs that only write the call down, and nothing of the person's own logins is reachable.
+ * `curl` answers as a healthy world that runs `sha`, and `gh` says the checks passed.
+ */
+function noWayOut(sha) {
+  const bin = folder('stubs');
+  const log = join(bin, 'calls');
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const stub = (name, body) => writeFileSync(join(bin, name), '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+  const record = (name) => `echo "${name} $*" >> "${log}"`;
+  stub('git', `case " $* " in *" push "*) ${record('git')}; exit 1 ;; esac\nexec "${realGit}" "$@"`);
+  stub('curl', `${record('curl')}; echo '{"commit":"${sha}"}'`);
+  stub('gh', `${record('gh')}; echo 1`);
+  stub('ssh', `${record('ssh')}; exit 1`);
+  const env = {
+    PATH: bin + ':' + process.env.PATH,
+    HOME: folder('home'),
+    GH_TOKEN: '',
+    GITHUB_TOKEN: '',
+    GIT_SSH_COMMAND: 'false',
+    http_proxy: 'http://127.0.0.1:9',
+    https_proxy: 'http://127.0.0.1:9',
+  };
+  return { env, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') };
+}
+
+test('promote.sh updates main only when a person runs it in a terminal', () => {
+  const { work } = repository();
+  commitFile(work, 'release.txt', 'tested\n');
+  git(work, '-c', 'core.hooksPath=/dev/null', 'push', '--quiet', 'origin', 'feature:dev', 'feature:stage');
   const script = readFileSync(join(ROOT, 'scripts/promote.sh'), 'utf8');
+  write(work, 'scripts/promote.sh', script);
+  const { env, calls } = noWayOut(git(work, 'rev-parse', 'HEAD'));
+  const promote = (world) => run(work, 'sh', ['scripts/promote.sh', world], env);
+
+  // No terminal here, so `live` stops before it asks anything of anyone.
+  const live = promote('live');
+  assert.doesNotMatch(calls(), /push/);
+  assert.equal(live.status, 2, live.output);
+  assert.match(live.output, /in a terminal/);
+
+  // The control: `stage` runs through to its push, so the stubs do see one.
+  const stage = promote('stage');
+  assert.notEqual(stage.status, 0, stage.output);
+  assert.match(calls(), /git push origin [0-9a-f]{40}:refs\/heads\/stage/);
   assert.match(script, /KS_PROMOTE_LIVE_SHA="\$sha"/);
-  const result = run(ROOT, 'sh', ['scripts/promote.sh', 'live']);
-  assert.equal(result.status, 2);
-  assert.match(result.output, /in a terminal/);
 });
 
 test('pre-push gives the same reason as the Claude hook', () => {
@@ -165,6 +206,18 @@ const secrets = {
   'a MiniMax key': 'sk-' + 'cp-' + long(110),
   'a Slack token': 'xox' + 'b-1234567890-' + long(24),
   'a Google key': 'AIza' + long(35),
+  'an older OpenAI key': 'sk-' + long(48),
+  'an npm token': 'np' + 'm_' + long(36),
+  'a Stripe key': 'sk_' + 'live_' + long(40),
+  'a restricted Stripe key': 'rk_' + 'live_' + long(40),
+  'a webhook secret': 'whs' + 'ec_' + long(32),
+  'a GitLab token': 'glp' + 'at-' + long(20),
+  'a Hugging Face token': 'h' + 'f_' + long(34),
+  'a Slack app token': 'xa' + 'pp-1-A0123456789-1234567890123-' + long(64),
+  'a Slack webhook': 'https://hooks.slack.com/' + 'services/T01234567/B01234567/' + long(24),
+  'a database URL': 'postgres://' + 'app:' + long(20) + '@db.acme.io:5432/app',
+  'a Redis URL': 'rediss://' + ':' + long(20) + '@cache.acme.io',
+  'a URL with a private address': 'mysql://' + 'root:' + long(12) + '@10.2.3.4/shop',
 };
 
 test('every secret shape is found, with its line and without the secret', () => {
@@ -184,9 +237,21 @@ test('labelled fakes, examples and ordinary names are not secrets', () => {
     '-----BEGIN ' + 'PRIVATE KEY----- is how a key starts',
     'className="task-' + 'a-very-long-name-1'.repeat(4) + '"',
     'DATABASE_URL, MINIMAX_API_KEY',
+    'npm_config_cache, hf_mult_motion_control, whsec_test',
+    'postgres://postgres:postgres@localhost:5432/postgres',
+    'postgres://app:S3cretValue9@127.0.0.1:5432/app and postgres://app:S3cretValue9@db:5432/app',
+    'postgres://app:S3cretValue9@db.internal/app, redis://app:S3cretValue9@cache.test',
+    'postgresql://user:password@db.acme.io/app',
+    'postgres://app:${DB_PASSWORD}@db.acme.io/app postgres://app:<password>@db.acme.io/app',
+    'postgres://db.acme.io/app and https://user@acme.io/a:b@c',
   ]) {
     assert.deepEqual(secretsIn('notes.md', text), [], text);
   }
+});
+
+test('a local database URL does not hide a real one further down', () => {
+  const text = 'postgres://postgres:postgres@localhost/a\n' + secrets['a database URL'] + '\n';
+  assert.match(secretsIn('config.ts', text).join(), /^config\.ts:2: looks like a database address/);
 });
 
 test('env files are refused by name; example files are not', () => {
@@ -247,14 +312,15 @@ test('pre-commit in a merge checks only what differs from both sides', () => {
   assert.equal(merged.status, 0, merged.output);
 });
 
-/** Runs the installer of a fresh copy and returns the core.hooksPath it left. */
-function install({ prepare = () => {}, env = {}, git: isCheckout = true } = {}) {
+/** Runs the installer of a fresh copy and returns the core.hooksPath it left in the repository. */
+function install({ prepare = () => {}, env = {}, git: isCheckout = true, said = () => {} } = {}) {
   const work = folder('install');
   if (isCheckout) git(work, 'init', '--quiet');
   cpSync(HOOKS, join(work, '.githooks'), { recursive: true });
   prepare(work);
   const result = run(work, process.execPath, ['.githooks/install.mjs'], env);
   assert.equal(result.status, 0, result.output);
+  said(result.output);
   return isCheckout ? run(work, 'git', ['config', '--local', '--get', 'core.hooksPath']).output.trim() : '';
 }
 
@@ -275,6 +341,16 @@ test('the installer leaves a repository that has hooks of its own', () => {
   const own = (work) => git(work, 'config', 'core.hooksPath', 'my-hooks');
   assert.equal(install({ prepare: own }), 'my-hooks');
   assert.equal(install({ prepare: (work) => write(work, '.git/hooks/pre-commit', '#!/bin/sh\n') }), '');
+});
+
+test('the installer leaves a core.hooksPath set outside the repository, and says so in one line', () => {
+  const config = join(folder('config'), 'gitconfig');
+  writeFileSync(config, '[core]\n\thooksPath = /their/hooks\n');
+  for (const env of [{ GIT_CONFIG_GLOBAL: config }, { GIT_CONFIG_NOSYSTEM: '0', GIT_CONFIG_SYSTEM: config }]) {
+    let output = '';
+    assert.equal(install({ env, said: (text) => (output = text) }), '', Object.keys(env).join());
+    assert.match(output, /^Git hooks: core\.hooksPath is already \/their\/hooks, so \.githooks is not turned on\.\n$/);
+  }
 });
 
 test('the installer leaves a repository that only contains a copy of this one', () => {
