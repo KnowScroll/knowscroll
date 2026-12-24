@@ -8,7 +8,7 @@ a browser assertion is not evidence of a real provider, personal activity or dev
 In CI, `client build` builds both exports once, and each `client e2e` machine (up to eight) installs
 Chromium and runs its own part of them (`node e2e/split.mjs run i/n`); the required `client` check
 passes only when every part did (D-440). Locally, `pnpm --filter @knowscroll/client test:web` runs the whole suite. To focus that configured suite, use
-`pnpm --filter @knowscroll/client exec playwright test -c e2e/playwright.config.ts --project production account-smoke.spec.ts`.
+`pnpm --filter @knowscroll/client exec playwright test -c e2e/playwright.config.ts --project=production account-smoke.spec.ts`.
 The build prerequisites still apply. The config refuses focused-only tests, uses one worker and
 has zero retries; keep those assertions and failure visibility intact.
 
