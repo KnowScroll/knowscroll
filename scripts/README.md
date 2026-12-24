@@ -18,7 +18,8 @@ Package scripts, hosted workflows and the operation runbooks are its callers.
 
 The examples use authored recipe names and local output paths, not live requests or credentials.
 `KS_DEV_ROOT` must name the dedicated data directory. The release builder needs GNU tar; read
-[the release workflow](../.github/workflows/checks.yml) for its build prerequisites and environment.
+[the release workflow](../.github/workflows/checks.yml) (job `release`) for its build prerequisites
+and environment.
 
 ## Where to read next
 
