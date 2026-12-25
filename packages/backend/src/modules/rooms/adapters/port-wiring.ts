@@ -23,6 +23,7 @@ import type {
 } from '../../content/public.js';
 import type { ReadVisitedAssets } from '../../experience/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
+import { gateSnippetAnchors } from '../../messages/public.js';
 import type {
   CheckPersonalOwnerActive,
   FenceAccountPair,
@@ -111,7 +112,6 @@ import { watchStore } from './postgres-watch.js';
 import { questionStore } from './postgres-questions.js';
 import { debateStore, skyStore } from './postgres-sky.js';
 import { summaryStore } from './postgres-summaries.js';
-import { gateSnippetAnchors } from './snippet-audience.js';
 
 /** What every room use case needs from the rest of the system, chosen by the composition root. */
 export interface RoomsDeps {

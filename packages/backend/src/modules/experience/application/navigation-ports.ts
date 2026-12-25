@@ -41,6 +41,7 @@ import type {
   ReleaseComposerBuffer,
   RequestBufferPreparation,
 } from '../../composer/public.js';
+import type { ReadActivityStatistics } from '../../evidence/public.js';
 import type { CommandPorts, JsonValue, NewExposure } from './ports.js';
 export const OfferRegionConstraintSchema = z.strictObject({
   version: z.literal('offer-region-constraint.v1'),
@@ -168,6 +169,8 @@ export interface NavigationPorts extends CommandPorts {
   readonly resolveContinuityLink: ResolveContinuityLink;
   readonly readAttribution: ReadEncounterAttribution;
   readonly readPrepared: ReadPreparedEvidenceInput;
+  /** The person's activity per topic alone: what the format leaning reads, without the rest of the prepared input. */
+  readonly readTopicStatistics: ReadActivityStatistics;
   readonly compose: ComposeEncounter;
   readonly persistDecision: PersistComposerDecision;
   /**

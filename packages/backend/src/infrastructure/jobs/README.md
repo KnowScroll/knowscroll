@@ -13,7 +13,7 @@ pg-boss is the only work outbox (blueprint §19). Owns: the `pgboss` schema.
 | `deleteJobPayloads(scope, queues)` | Erasure: deletes one universe's queued, active, retained and dead-lettered payloads from the named queues. |
 
 The complete declaration list is [releaseQueues](../../job-queues.ts); the worker's
-[consumer registry](../../../../../apps/worker/src/jobs.ts) shows which feature gates apply.
+[consumer registry](../../../../../apps/worker/src/jobs.ts) lists the files under `modules/` that show which feature gates apply.
 Examples of declared work: `evidence.apply-action` and `evidence.project-scroll-reading` (evidence module),
 `identity.sweep-sign-in-records` (identity; scheduled every 15 minutes: deletes expired sign-in links
 and long-ended sessions), `reasoning.purge-expired-requests` (reasoning; scheduled every 15 minutes:

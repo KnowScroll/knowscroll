@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { ReelDocumentSchema } from '@knowscroll/contracts';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
@@ -10,13 +10,12 @@ import { admitReelCoverage } from '../../application/admit-reel-coverage.js';
 import { coverageHeadPorts } from '../coverage-store.js';
 import { notUnderReview } from '../review-gate-sql.js';
 import { inAdmissionTransaction } from '../postgres-store.js';
+import { sha256 } from '../sha256.js';
 
 const ATTRIBUTION_VERSION = 'reel-twin-taxonomy.v1';
 /** A test cut with no Scroll has no planet: it is attributed to none. */
 const NO_TOPIC = 'test-cut';
 const TEST_CUT_LABEL = '[Test cut] ';
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
-
 /** The reading facts a Reel carries: its duration, no blocks (same shape as every other Reel). */
 const readingFactsOf = (durationMs: number) => ({
   v: 2,

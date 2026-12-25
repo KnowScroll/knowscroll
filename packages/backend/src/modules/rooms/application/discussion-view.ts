@@ -4,15 +4,14 @@ import {
   type RoomMention,
   type RoomMessage,
   type RoomReelState,
-  type ThreadEpisode,
 } from '@knowscroll/contracts';
-import type { SequenceUnit, StoredSnippetAnchor } from '../../content/public.js';
+import type { StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { snippetCard } from '../../social/public.js';
 import type { CastMember } from '../domain/residents/cast.js';
 import { residentAuthorOf } from './view.js';
 import type { AiLevel } from '../domain/membership.js';
-import { extrasOf } from '../../messages/public.js';
+import { contentKey, extrasOf, sequenceEpisodes, type Episodes } from '../../messages/public.js';
 import { titlesFor } from './discussion-titles.js';
 import { readReelStates } from './reel-view.js';
 import { readRoomExtras, type RoomExtras } from './room-extras.js';
@@ -27,8 +26,6 @@ import type {
   StoredMention,
   TopicTag,
 } from './ports.js';
-
-const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
 /** A message nobody can read any more: a deleted account's, kept so the numbering stays whole. */
 const isTombstone = (row: MessageRow): boolean =>
@@ -113,7 +110,7 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
   if (row.reelCard !== null && row.content !== null) {
     // A card the Reel queue posted: no author and no words. Who asked is named only while that person has a profile, is still in the room
     // and is not blocked by the reader.
-    const content = cards.get(keyOf(row.content)) ?? { status: 'unavailable' as const, target: row.content };
+    const content = cards.get(contentKey(row.content)) ?? { status: 'unavailable' as const, target: row.content };
     const askerId = row.reelAskedBy;
     const asker =
       askerId === null || !lookups.reelAskersHere.has(askerId) || blocked.has(askerId)
@@ -204,7 +201,7 @@ export function viewRoomMessage(row: MessageRow, lookups: ViewLookups, reader: R
         };
   }
   if (row.content === null) return { ...identity, status: 'unavailable' };
-  const content = cards.get(keyOf(row.content)) ?? { status: 'unavailable' as const, target: row.content };
+  const content = cards.get(contentKey(row.content)) ?? { status: 'unavailable' as const, target: row.content };
   const note = row.note === null ? {} : { note: row.note };
   const anchor = snippets.get(row.messageId);
   return anchor === undefined
@@ -229,7 +226,7 @@ export async function viewRoomMessages(
     lock,
     withContent.map((row) => row.messageId),
   );
-  const refs = new Map(withContent.map((row) => [keyOf(row.content!), row.content!]));
+  const refs = new Map(withContent.map((row) => [contentKey(row.content!), row.content!]));
   const cards = refs.size === 0 ? [] : await p.readContent(scope, [...refs.values()]);
   const asks = await p.ai.askedFor(
     lock,
@@ -281,7 +278,7 @@ export async function viewRoomMessages(
   const mentions = new Map<number, StoredMention[]>();
   for (const mention of mentionRows)
     mentions.set(mention.sequence, [...(mentions.get(mention.sequence) ?? []), mention]);
-  const cardsByKey = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const cardsByKey = new Map(cards.map((card) => [contentKey(card.target), card]));
   const reels = await readReelStates(p, scope, lock, shown, cardsByKey);
   const lookups: ViewLookups = {
     authors,
@@ -300,47 +297,15 @@ export async function viewRoomMessages(
   return rows.map((row) => viewRoomMessage(row, lookups, viewer));
 }
 
-function episodeOf(
-  unit: SequenceUnit,
-  card: ContentCard | undefined,
-  visited: ReadonlySet<string>,
-  inSeries: boolean,
-): ThreadEpisode {
-  const metadata =
-    card?.status === 'available' ? card.metadata : card?.status === 'corrected' ? card.current.metadata : undefined;
-  return {
-    assetId: unit.assetId,
-    assetRevision: unit.assetRevision,
-    kind: unit.kind,
-    ...(inSeries && unit.part !== undefined ? { part: unit.part } : {}),
-    title: metadata?.title ?? 'No longer available',
-    state: card?.status === 'available' ? 'ready' : card?.status === 'corrected' ? 'corrected' : 'unavailable',
-    visited: visited.has(unit.assetId),
-  };
-}
-
-/**
- * The discussion's episodes: the declared series its root belongs to, by part, or the root alone.
- * `visited` is the caller's own history only (they activated that content); it says nothing of what
- * another member has seen and is never a grade. A unit that is corrected or withdrawn says so;
- * nothing is substituted for it.
- */
+/** The discussion's episodes (`sequenceEpisodes`), read on the caller's own transaction. */
 export async function discussionEpisodes(
   p: RoomPorts,
   scope: PersonalScopeTx,
   root: ContentRef,
-): Promise<
-  { sequence: { kind: 'single' } | { kind: 'series'; total: number }; episodes: ThreadEpisode[] } | undefined
-> {
-  const sequence = await p.readSequence(scope, root);
-  if (sequence === undefined) return undefined;
-  const units = sequence.kind === 'single' ? [sequence.unit] : sequence.units;
-  const cards = await p.readContent(scope, units);
-  const byKey = new Map(cards.map((card) => [keyOf(card.target), card]));
-  const visited = await p.readVisited(scope, [...new Set(units.map((unit) => unit.assetId))]);
-  const inSeries = sequence.kind === 'series';
-  return {
-    sequence: inSeries ? { kind: 'series', total: units.length } : { kind: 'single' },
-    episodes: units.map((unit) => episodeOf(unit, byKey.get(keyOf(unit)), visited, inSeries)),
-  };
+): Promise<Episodes | undefined> {
+  return sequenceEpisodes({
+    sequence: () => p.readSequence(scope, root),
+    cards: (units) => p.readContent(scope, units),
+    visited: (assetIds) => p.readVisited(scope, assetIds),
+  });
 }

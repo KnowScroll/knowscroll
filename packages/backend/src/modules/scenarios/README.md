@@ -186,7 +186,7 @@ read that takes no lock, on the same transaction. No model call or network wait 
 
 `apps/api/src/http/scenarios.controller.ts` serves `POST /v1/social/scenarios/{draft,draft/read,choose,list,remove}`
 through the same session, `Origin` and `X-KS-Scope` pipeline as the other Social routes. The worker runs
-the three consumers (`apps/worker/src/jobs.ts`). Spend is bounded by `KS_SUPPLY_SCENARIO_DAILY_CAP` and
+the three consumers (`apps/worker/src/modules/scenarios.ts`). Spend is bounded by `KS_SUPPLY_SCENARIO_DAILY_CAP` and
 `KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP` (API only; dev values are in Ansible), and by the reasoning harness's own
 budgets for the Planner and the card's writer.
 

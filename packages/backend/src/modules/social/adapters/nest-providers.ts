@@ -20,6 +20,7 @@ import {
   type ValidateSnippetAnchor,
 } from '../../content/public.js';
 import { READ_VISITED_ASSETS, type ReadVisitedAssets } from '../../experience/public.js';
+import { gateSnippetAnchors } from '../../messages/public.js';
 import { makeConversationCommands } from '../application/conversation-commands.js';
 import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
@@ -37,7 +38,6 @@ import { makeContentShares } from '../application/content-shares.js';
 import type { ConversationPorts } from '../application/conversation-ports.js';
 import { conversationStore } from './postgres-conversations.js';
 import { shareStore } from './postgres-shares.js';
-import { gateSnippetAnchors } from './snippet-audience.js';
 import { makeReadRoster } from '../application/rosters.js';
 import { makeInvites } from '../application/invites.js';
 import { rosterStore } from './postgres-rosters.js';

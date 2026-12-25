@@ -31,6 +31,8 @@ import {
   CONCEPT_CATALOGUE_VERSION,
   type CoverageCommand,
 } from '@knowscroll/backend/modules/content';
+import { READ_ACTIVITY_STATISTICS } from '@knowscroll/backend/modules/evidence';
+import { activityProviders } from '@knowscroll/backend/modules/evidence/nest-providers';
 import { composerProviders } from '@knowscroll/backend/modules/composer/nest-providers';
 import { READ_COMPOSER_CONTEXT, READ_INTEREST_CONTEXT } from '@knowscroll/backend/modules/personal-context';
 import { READ_OWN_REGION_CONSTRAINT } from '@knowscroll/backend/modules/geography';
@@ -85,6 +87,14 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
       [READ_COMPOSER_CONTEXT, c.readComposerContext],
       [READ_INTEREST_CONTEXT, c.readInterestContext],
       [CHECK_ASSET_AUDIENCE, openToEveryone],
+      [
+        READ_ACTIVITY_STATISTICS,
+        buildFromProviders(
+          activityProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
+          READ_ACTIVITY_STATISTICS,
+          new Map(),
+        ),
+      ],
       ...contentProviders().map((x) => [x.provide, x.useValue] as const),
       ...composerProviders({ isOperator: () => false }).map((x) => [x.provide, x.useValue] as const),
       ...identityScopeOwnerProviders().map((x) => [x.provide, x.useValue] as const),
@@ -361,6 +371,32 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
       scrollOnly.kind === 'accepted' && scrollOnly.value.status === 'available' && 'alternate' in scrollOnly.value,
     ).toBe(false);
     expect(await effects(person)).toEqual(before);
+    // A person whose own activity leans to Reels on this topic is shown the Reel first.
+    const watcher = await seedPerson(database.db);
+    const watched = await place(watcher, 'earth.seasons.elsewhere');
+    await database.db
+      .insertInto('evidence.topic_context')
+      .values({
+        universe_id: watcher.universeId,
+        privacy_epoch: 1,
+        topic_id: 'earth.seasons',
+        channel_values: JSON.stringify({ q: 1, L: 0, B: 0, S: 0, H: 0, R: 0 }),
+        activity: 1,
+        evaluated_at: new Date(),
+        reel_measured: 4,
+        reel_qualified: 4,
+        scroll_measured: 4,
+        scroll_qualified: 1,
+      })
+      .execute();
+    expect(await previewWith(watcher, watched, withReels, true)).toMatchObject({
+      kind: 'accepted',
+      value: {
+        status: 'available',
+        encounter: { assetId: reel.assetId },
+        alternate: { assetId: a.assetId },
+      },
+    });
     // Open the Reel exactly: the offer is the Reel, and its region record names the Scroll whose coverage binds it.
     const outcome = await ready(person, open(target, reel, withReels));
     expect(outcome.offer).toMatchObject({ assetId: reel.assetId, metadata: { kind: 'reel' } });

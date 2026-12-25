@@ -236,7 +236,8 @@ only free-text names it writes. They are never operations, and code checks each 
 opaque cue for each catalogue system that Personal Context holds a qualified unit for and that is
 not established, at most `EMERGING_LIMITS.dust` (16), the first by system ID, so a reader who is gathering
 toward more systems sees the same cues on every read and never an error. A cue has no label, topic or count. Its ID is derived from the universe, epoch and
-system, so it is stable between reads and names nothing. The read never enqueues anything. A
+system, so it is stable between reads and names nothing. It reads the places' outline and Personal Context's
+qualified counts (`READ_TOPIC_UNITS`), never the whole snapshot (#1069). The read never enqueues anything. A
 selective Clear removes the evidence and so the cue. Map visits and suggestions never create one.
 
 ## Place concepts (D-214)
@@ -245,7 +246,8 @@ selective Clear removes the evidence and so the cue. Map visits and suggestions 
 catalogue topic of each established factual planet of the caller's universe, with the geography revisions it was read
 against. It exists so the Universe can set a landmark, which `play` keeps against a Scroll's topic, on that topic's
 planet (D-084, D-089). A topic is a public catalogue id, so the answer adds nothing personal beyond which planets exist,
-which the snapshot already says. It is a read of the same stored places (no write, no cartography request, no model); it
+which the snapshot already says. It is a read of the same stored places, cut down to the fields it uses
+(`GeographyStore.outline`: no routes or aliases; no write, no cartography request, no model); it
 holds nothing from play and `play` never imports this module (D-180). _Implemented; runtime-verified on dev (2 Nov, fidelity-v3: the waiting landmark names its planet and stands on it once formed) and locally
 (`tests/integration/modules/play.test.ts`)._
 

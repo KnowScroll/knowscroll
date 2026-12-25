@@ -88,11 +88,12 @@ export function makeRegionEncounters(p: NavigationPorts, navigate: NavigateEncou
           const lean =
             twins.length > 1
               ? formatLeaning(
-                  await p.readPrepared(scope, {
-                    evaluatedAt: p.now().toISOString(),
-                    topicIds: [region.constraint.topicId],
-                    candidates: [],
-                  }),
+                  {
+                    topics: await p.readTopicStatistics(scope, {
+                      evaluatedAt: p.now().toISOString(),
+                      topicIds: [region.constraint.topicId],
+                    }),
+                  },
                   region.constraint.topicId,
                 )
               : undefined;

@@ -5,6 +5,7 @@ import type {
   ReadReelForScroll,
   ResolveSnippetAnchor,
   ValidateSnippetAnchor,
+  ReadShareableContent,
 } from '../../../content/public.js';
 import type { ReadVisitedAssets } from '../../../experience/public.js';
 import type { ReadGeographySceneInput } from '../../../geography/public.js';
@@ -20,7 +21,6 @@ import type { RequestFriendshipIfAllowed } from '../../../social/public.js';
 import type { LogEvent } from '../../../../infrastructure/observability/index.js';
 import type { ReelCaps } from '../../domain/reels.js';
 import type { CastDueJob, CastPassJob, PurgeRoomJob, SceneDueJob, ScenePassJob, SummariseJob } from '../../events.js';
-import type { ReadContent } from './content.js';
 import type { LinkStore, RoomStore } from './rooms.js';
 import type { DiscussionStore, QuestionStore } from './discussions.js';
 import type { PresenceStore, ChannelStore, PositionStore, SummaryStore } from './presence-and-catch-up.js';
@@ -73,7 +73,7 @@ export interface RoomPorts {
   readonly blockers: BlockersLookup;
   /** Leaves in-app notices inside the caller's transaction, and counts a person's unread mentions by room. */
   readonly notices: Notices;
-  readonly readContent: ReadContent;
+  readonly readContent: ReadShareableContent;
   /** The library Reels under a topic, for Watch together (v3 R-10). */
   readonly readReels: ReadLibraryReels;
   /** Whether a Reel can be made of a library Scroll, and the Reel the library already holds of it ("Make it a Reel", #966). */
