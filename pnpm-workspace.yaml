@@ -105,6 +105,8 @@ catalog:
   lottie-web: 5.13.0
   # The names and groups of all emoji, for scripts/emoji/build-list.mjs only: the app has the list that script writes.
   emojibase-data: 18.0.0
+  # Google's woff2 encoder as WebAssembly: writes the web's copies of the bundled TTF fonts (packages/design-tokens)
+  wawoff2: 2.0.1
   '@types/three': 0.186.0
   '@types/react': 19.3.0
   # Client data (not part of Expo's bundled modules; the oRPC client entries are listed with the
