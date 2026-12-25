@@ -117,11 +117,17 @@ path when supplied. A client that does not declare `scroll-document.v2` is never
 
 Related: #238, D-417.
 
-`createUniverseSceneSession({ scope, capabilities })` is the one way to read a map. `universe-scene.ts` is its door,
-`universe-sky-session.ts` the session, `universe-scene-shared.ts` its state types, limits and structural checks. The
-capability declaration must name the looks and `scene-sky.v1` (the `UniverseSceneCapabilities` type); a caller that gets
-past the type without them is given a session that says `unavailable`/`scope_unavailable` and reads nothing. The server
-still serves a whole map to a client without the sky; this package no longer has a reader for that.
+`createUniverseSceneSession({ scope, capabilities })` is the one way to read a map. `universe-scene.ts` is its door and
+`universe-scene-shared.ts` its state types, limits and structural checks. The session is split by topic:
+
+- `universe-sky-session.ts`: the life cycle (start, pause, refresh, dispose), when to load and what to publish.
+- `-held.ts`: the one object the parts share, and the rules for taking a read into it and letting systems go.
+- `-sky.ts` reads the sky; `-places.ts` reads geography, manifest and chunks; `-load.ts` turns those into loaded systems.
+- `-compose.ts`: the loaded systems as the `geography` and `snapshot` of the state.
+
+The capability declaration must name the looks and `scene-sky.v1` (the `UniverseSceneCapabilities` type); a caller that
+gets past the type without them is given a session that says `unavailable`/`scope_unavailable` and reads nothing. The
+server still serves a whole map to a client without the sky; this package no longer has a reader for that.
 
 Supply the actual AccountScope; no new wire method or credential handle is needed. Construction requires synchronous
 `scope.onEnd`, otherwise the session refuses before any work. `start()`/`resume()` attach one QueryObserver under
