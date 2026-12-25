@@ -23,4 +23,4 @@ pnpm exec eslint --max-warnings 0 <files>
 pnpm exec prettier --check <files>
 ```
 
-`release/` tests need built release trees and run in CI.
+`release/` tests need built release trees and run in CI. Their files run side by side, each with its own database, processes and ports: share nothing between them.

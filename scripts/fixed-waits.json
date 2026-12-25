@@ -111,12 +111,12 @@
   "tests/integration/modules/social-conversations.test.ts": 6,
   "tests/integration/modules/supply-gaps.test.ts": 2,
   "tests/integration/modules/watchdog.test.ts": 1,
-  "tests/integration/release/canary-operator.test.ts": 1,
   "tests/integration/release/conversations-http.test.ts": 2,
   "tests/integration/release/formation-http.test.ts": 1,
   "tests/integration/release/identity-journey.test.ts": 1,
   "tests/integration/release/keep-http.test.ts": 1,
   "tests/integration/release/scroll-journey.test.ts": 1,
   "tests/integration/release/spike-journey.test.ts": 3,
+  "tests/integration/support/canary-world.ts": 1,
   "tests/integration/support/processes.ts": 1
 }
