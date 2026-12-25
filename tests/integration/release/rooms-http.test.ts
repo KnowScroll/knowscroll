@@ -12,7 +12,7 @@ import {
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { writeRoomCast } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedFriends, talkCases, type Friend } from '../support/talk.js';
@@ -32,7 +32,7 @@ const look = {
 type Person = Friend & { tokens: Awaited<ReturnType<typeof seedKeepSessions>> };
 
 describe('rooms over the installed API (disposable accounts)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let db: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -45,10 +45,7 @@ describe('rooms over the installed API (disposable accounts)', () => {
   const sockets: Socket[] = [];
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('rooms_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('rooms_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-rooms-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

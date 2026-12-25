@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OperatorPanelsSchema, type CreateContentRequest } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import {
   freePort,
@@ -21,7 +21,7 @@ import { textCapabilities } from '../support/scroll.js';
  * bearer callers; the operator is named by `KS_OPERATOR_ACCOUNTS`.
  */
 describe('operator routes in the installed release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -47,10 +47,7 @@ describe('operator routes in the installed release', () => {
   }
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_operator');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_operator');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'operator-http-fixture', poolMax: 3, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },
