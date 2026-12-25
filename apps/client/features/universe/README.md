@@ -14,6 +14,8 @@ What a person has read, shown as places: regions on planets, planets round stars
    - `simple/`: the plain lists, when 3D is off (Simple drawing), fails, or the device is short of memory. Always kept: it is also how a screen reader reaches every place.
 5. **Taps are buttons, not raycasts.** Every place on screen is a named button of at least 48 points laid over the canvas at the place's projected point; the canvas is hidden from assistive technology. Land not reached yet is drawn grey and is never named, counted, tapped or read out. In the trial look the names are not the only way to a region with a finger: one hidden press layer under them (planet stop and ground, `voyage-stage.tsx`) works out which _opened_ region's land is under a tap from the last frame's `regionAt` and focuses it as its name would, so a tap that misses the name still lands on the region; the sea and land not reached answer no region, and it is no new focusable or named element.
 
+**The glass sheets over the sky** (a spark's, a friend's card, "While you were away", "Your ship", a system's finds) are built on `glass-sheet.tsx`: the dialog, its head with Close, and, by its `keyboard` prop, taking the keyboard on the web and hearing Escape.
+
 ## The ladder (the trial look)
 
 `voyage/ladder.ts` holds the stops (`'outer' | 'web' | 'supercluster' | 'cluster' | 'universe' | 'star' | 'planet' | 'ground'`; for a universe whose stars have groups `supercluster` and `cluster` take the place of `universe`, see "The supercluster and cluster stops" below), what each stop shows (`STOPS`) and how a view maps onto one (`stopOf`, `targetOf`). The stored camera did not change: the stop follows from `focusId` and `landed`.
