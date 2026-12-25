@@ -1200,7 +1200,7 @@ Social threads read three things from Content through `public.ts`, never through
 
 | Port | Where it runs | Used for |
 | --- | --- | --- |
-| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
+| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`, and `.many(scope, roots)` for a list) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
 | `VALIDATE_SNIPPET_ANCHOR` (`validateSnippetAnchor(scope, target, anchor)`) | inside the caller's shared transaction | send: the target is the current admitted revision; a Reel range is at least a second and inside the duration; a passage has a stable block, a valid text range and the quote hash; a block has its id, type and version and a settings snapshot that scroll-model accepts, with personal values only if confirmed |
 | `RESOLVE_SNIPPET_ANCHOR` (`resolveSnippetAnchor(scope, stored)`) | inside the caller's shared transaction | open: the same anchor while the revision is current; a Scroll anchor re-pointed through `deriveAnchorMap` and `repointLocator` (`mapped`, with settings reset when the block changed); `changed` for a corrected Reel or a passage that is gone; `unavailable` when withdrawn |
 

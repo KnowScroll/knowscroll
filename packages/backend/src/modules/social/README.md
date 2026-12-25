@@ -147,7 +147,7 @@ Block end it for both people without saying why.
   the exact (conversation, sequence) pair that statement returned, so a message that commits in between can never
   make a row say "N messages" and show message N+1. A cursor with a time no date can hold is treated as no cursor.
 - **A thread row says its part (D-330; implemented).** The thread list's `series` is read from the root's declared series
-  (`seriesOfRoots`, the same `readSequence` the thread view uses): the part the thread started on and the number of
+  (`seriesOfRoots`, one `readSequences` call for the whole page, giving each root what the thread view's `readSequence` gives): the part the thread started on and the number of
   parts. It is absent for a single Scroll or Reel and for a series of one. It is shared metadata, never anyone's progress.
   Follow-up: `seriesOfRoots` reads one sequence per distinct root (up to 50 per list); batch it into one query if the
   list grows.

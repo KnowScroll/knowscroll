@@ -1,5 +1,6 @@
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import type {
+  ContentSequence,
   ReadContentSequence,
   ReadScrollPlayFacts,
   ResolveSnippetAnchor,
@@ -202,6 +203,12 @@ export interface CallStore {
   markRevealed(lock: ThreadLock, call: CallKey): Promise<void>;
 }
 
+/** Content's `ReadContentSequence` for many roots at once: each root's answer, in the order asked. */
+export type ReadContentSequences = (
+  scope: PersonalScopeTx,
+  roots: readonly ContentRef[],
+) => Promise<readonly (ContentSequence | undefined)[]>;
+
 export interface ThreadPorts extends SocialPorts {
   conversations: ConversationStore;
   threads: ThreadStore;
@@ -210,6 +217,7 @@ export interface ThreadPorts extends SocialPorts {
   /** The thread a command lands on: derived from the starter and the command, so a retry finds it. */
   threadIdFor(accountId: string, commandId: string): string;
   readSequence: ReadContentSequence;
+  readSequences: ReadContentSequences;
   readVisited: ReadVisitedAssets;
   validateSnippet: ValidateSnippetAnchor;
   resolveSnippet: ResolveSnippetAnchor;

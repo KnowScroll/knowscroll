@@ -23,7 +23,7 @@ import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
 import { makePlaces } from '../application/thread-places.js';
 import { makeThreadCalls } from '../application/thread-calls.js';
-import type { ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
+import type { ReadContentSequences, ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
 import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
 import { callStore } from './postgres-thread-calls.js';
@@ -217,9 +217,12 @@ export function refreshVisitPublication(deps: {
   return makeRefreshVisit(ports);
 }
 
+/** What content provides under `READ_CONTENT_SEQUENCE`: the one-root read, and `many` for a list of roots. */
+type SequenceReader = ReadContentSequence & { readonly many: ReadContentSequences };
+
 interface ThreadDeps extends SocialDeps {
   readContent: ReadShareableContent;
-  readSequence: ReadContentSequence;
+  readSequence: SequenceReader;
   readVisited: ReadVisitedAssets;
   validateSnippet: ValidateSnippetAnchor;
   resolveSnippet: ResolveSnippetAnchor;
@@ -234,6 +237,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
     calls: callStore,
     threadIdFor,
     readSequence: deps.readSequence,
+    readSequences: deps.readSequence.many,
     readVisited: deps.readVisited,
     validateSnippet: deps.validateSnippet,
     resolveSnippet: deps.resolveSnippet,
@@ -309,7 +313,7 @@ function threadDepsOf(
   fencePair: FenceAccountPair,
   fenceOwn: FenceOwnAccount,
   readContent: ReadShareableContent,
-  readSequence: ReadContentSequence,
+  readSequence: SequenceReader,
   readVisited: ReadVisitedAssets,
   validateSnippet: ValidateSnippetAnchor,
   resolveSnippet: ResolveSnippetAnchor,
