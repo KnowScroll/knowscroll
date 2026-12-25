@@ -458,24 +458,40 @@ export async function readActiveSession(db: Kysely<Database>, tokenHash: string)
   return row === undefined ? undefined : { ...row, client: row.client as SessionClient };
 }
 
+/** The sessions that still hold: unrevoked and unexpired, with an active account and universe. */
+function sessionsThatHold(db: Kysely<Database>) {
+  return db
+    .selectFrom('identity.sessions as session')
+    .innerJoin('identity.accounts as account', 'account.id', 'session.account_id')
+    .innerJoin('identity.universes as universe', 'universe.account_id', 'session.account_id')
+    .select(['session.id as sessionId', 'session.account_id as accountId'])
+    .where('session.revoked_at', 'is', null)
+    .where('session.expires_at', '>', sql<Date>`now()`)
+    .where('account.status', '=', 'active')
+    .where('universe.status', '=', 'active');
+}
+
 /** Whether a session is still unrevoked and unexpired and its account and universe active. */
 export async function sessionStillValid(
   db: Kysely<Database>,
   session: { readonly sessionId: string; readonly accountId: string },
 ): Promise<boolean> {
-  const row = await db
-    .selectFrom('identity.sessions as session')
-    .innerJoin('identity.accounts as account', 'account.id', 'session.account_id')
-    .innerJoin('identity.universes as universe', 'universe.account_id', 'session.account_id')
-    .select('session.id')
+  const row = await sessionsThatHold(db)
     .where('session.id', '=', session.sessionId)
     .where('session.account_id', '=', session.accountId)
-    .where('session.revoked_at', 'is', null)
-    .where('session.expires_at', '>', sql<Date>`now()`)
-    .where('account.status', '=', 'active')
-    .where('universe.status', '=', 'active')
     .executeTakeFirst();
   return row !== undefined;
+}
+
+/** Which of these sessions still hold, each with its account: one statement, however many are asked. */
+export async function sessionsStillValid(
+  db: Kysely<Database>,
+  sessionIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await sessionsThatHold(db)
+    .where('session.id', '=', sql<string>`any(${sessionIds}::uuid[])`)
+    .execute();
+  return new Map(rows.map((row) => [row.sessionId, row.accountId]));
 }
 
 /**

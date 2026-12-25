@@ -284,6 +284,10 @@ export const ROOM_USE_CASES = Symbol('rooms.useCases');
 export type ReadRoomMembership = (accountId: string, roomId: string) => Promise<boolean>;
 export const READ_ROOM_MEMBERSHIP = Symbol('rooms.readRoomMembership');
 
+/** The same lookup for the many listeners of one room: which of these accounts are current members now, in one read. */
+export type ReadRoomMembersAmong = (accountIds: readonly string[], roomId: string) => Promise<ReadonlySet<string>>;
+export const READ_ROOM_MEMBERS_AMONG = Symbol('rooms.readRoomMembersAmong');
+
 /**
  * The worker's consumer of `rooms.contribute`: one member's ask of an AI inhabitant becomes at most
  * one labelled message. It acts as a system actor for the asker's universe and epoch and rechecks

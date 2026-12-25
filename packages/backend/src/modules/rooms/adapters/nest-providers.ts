@@ -121,6 +121,7 @@ import {
   PURGE_ROOM,
   READ_ENGINE_STANDING,
   READ_REPORTABLE_ROOM_MESSAGE,
+  READ_ROOM_MEMBERS_AMONG,
   READ_ROOM_MEMBERSHIP,
   ROOM_USE_CASES,
   RUN_CAST_PASS,
@@ -151,7 +152,7 @@ import { channelStore } from './postgres-channels.js';
 import { holdCast } from './typing-holds.js';
 import { positionStore } from './postgres-positions.js';
 import { presenceStore } from './postgres-presence.js';
-import { readRoomMembership } from './membership-reads.js';
+import { readRoomMembersAmong, readRoomMembership } from './membership-reads.js';
 import { readNoticeSubjects } from './notice-subjects.js';
 import { readEngineStanding } from './engine-standing.js';
 import { discussionStore } from './postgres-discussions.js';
@@ -700,6 +701,11 @@ export function roomsProviders(tokens: {
       provide: READ_ROOM_MEMBERSHIP,
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>) => readRoomMembership(db),
+    },
+    {
+      provide: READ_ROOM_MEMBERS_AMONG,
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>) => readRoomMembersAmong(db),
     },
     {
       provide: ROOM_USE_CASES,

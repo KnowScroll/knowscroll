@@ -83,7 +83,7 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/app.module.ts` | Composition root: binds every token (database, `withPersonalScope`, job port, callers) and lists controllers and the gateway |
 | `src/routes.ts` | Explicit route index (every controller) |
 | `src/http/*.controller.ts` | Thin handlers: caller → use case → typed outcome → response or problem |
-| `src/http/callers.ts` | The AuthenticatedCaller port (`resolve` from the request's or handshake's headers, and `sessionValid` for long-lived sockets) and its production adapter over identity's sessions (D-022): authority = account + universe + current epoch, re-read on every request; a web session only as its cookie, a native one only as a bearer token; revoked/expired → nothing (401). The CI-only `test-bearer` adapter (sessions always valid) is refused unless `NODE_ENV=test` in a `ci` or `local` world |
+| `src/http/callers.ts` | The AuthenticatedCaller port (`resolve` from the request's or handshake's headers, and `sessionValid` and `signedIn` for long-lived sockets) and its production adapter over identity's sessions (D-022): authority = account + universe + current epoch, re-read on every request; a web session only as its cookie, a native one only as a bearer token; revoked/expired → nothing (401). The CI-only `test-bearer` adapter (sessions always valid) is refused unless `NODE_ENV=test` in a `ci` or `local` world |
 | `src/http/auth.controller.ts` | `/auth/sign-in` (202 for every well-formed address), `/auth/redeem` (web: sets the HttpOnly SameSite=Lax session cookie, origin required; native: the bearer token once; a session the device still presents is revoked: account switch), `/auth/session`, `/auth/sign-out` (revokes and drops the account's sockets, clears the cookie) |
 | `src/http/auth-credentials.ts` | Credentials from headers (bearer wins over the cookie), the session cookie's attributes, `originGuard` (cookie-authenticated POST/PUT/PATCH/DELETE must carry `Origin: KS_PUBLIC_ORIGIN`; any foreign `Origin` is refused, 403 `ORIGIN_NOT_ALLOWED`), `noStoreForAuth`, the client address behind Caddy |
 | `src/http/auth-rate-limit.ts` | In-process limits of the sign-in routes per client address and per process (the per-address link limit is identity's, in the database) |
@@ -395,7 +395,7 @@ available" page with status 200, naming nobody. A read failure renders a "try ag
 
 `scope.gateway.ts` subscribes the new `inbox` scope (named by the caller's universe ID) and acks it with
 the member's `inbox_heads` revision. A `room` scope (v3 R-1, named by a room's ID) is subscribed only by a current member of
-that room (`READ_ROOM_MEMBERSHIP`, read again on every relayed hint: a room scope skips the authorisation cache, so a removed member hears nothing more at once) and acks revision 0; its
+that room (`READ_ROOM_MEMBERSHIP`). Every relayed room hint reads the sessions and the memberships of all its listeners again (`READ_LIVE_SESSIONS`, `READ_ROOM_MEMBERS_AMONG`): two reads however many listen, and no authorisation cache, so a removed member hears nothing more at once. A subscription is acked with revision 0; its
 hints (a message sent, a presence lease starting or ending, someone leaving) carry the commit time in milliseconds.
 `RoomsController` also serves `POST /v1/rooms/preferences` (a member's own AI level, keep-out choice, notification setting and notice mark; a
 command) and `POST /v1/rooms/presence` (`here` or `away`; not a command). v3 R-3 (D-167 to D-169) adds `POST /v1/rooms/topics/list` (the

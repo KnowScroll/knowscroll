@@ -3,6 +3,7 @@ import type {
   EndOtherSessions,
   EndSession,
   ListSessions,
+  ReadLiveSessions,
   ResolveSession,
   SessionValid,
   SignOut,
@@ -31,6 +32,13 @@ export function makeSessionValid(ports: SessionPorts): SessionValid {
     readonly accountId: string;
   }): Promise<boolean> {
     return ports.sessionStillValid(session);
+  };
+}
+
+/** `readLiveSessions`: `sessionValid` for many sessions, in one read (none when nothing is asked). Read-only. */
+export function makeReadLiveSessions(ports: SessionPorts): ReadLiveSessions {
+  return async function readLiveSessions(sessionIds) {
+    return sessionIds.length === 0 ? new Map<string, string>() : ports.sessionsStillValid(sessionIds);
   };
 }
 
