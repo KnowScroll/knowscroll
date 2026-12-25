@@ -298,6 +298,13 @@ test('a required job skips only when a plan that succeeded said so', () => {
     const condition = new RegExp(`\n  ${job}:\n(?:    .*\n)*?    if: (.*)\n`).exec(workflow)[1];
     assert.ok(condition.includes(`!(needs.plan.result == 'success' && needs.plan.outputs.${job} == 'skip')`), job);
   }
+  // `static` always runs; on the word of such a plan it leaves out its steps after the format check.
+  const fromStatic = workflow.slice(workflow.indexOf('\n  static:\n') + 1);
+  const steps = [...fromStatic.slice(0, fromStatic.indexOf('\n\n')).matchAll(/\n {8}if: (.*)/g)];
+  assert.ok(steps.length > 0, 'static');
+  for (const [, condition] of steps) {
+    assert.equal(condition, "${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}");
+  }
 });
 
 // The shell around the decision, on a throwaway repository.

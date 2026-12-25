@@ -27,6 +27,7 @@ import type { UniverseMapSession, UniverseViewState } from './universe-session';
 import type { OuterStop } from './voyage/outer/outer-stop';
 import type { OuterFriends } from './voyage/outer/use-outer-friends';
 import type { SearchAnswer } from './voyage/search-sky';
+import { CLIPPED, useKeepInPlace } from './voyage/keep-in-place';
 import { VoyageStage } from './voyage/voyage-stage';
 
 /** Out of reach of assistive technology while a map covers the stage. */
@@ -170,6 +171,7 @@ export function UniverseStage({
   const responder = useMemo(() => cameraResponder(session), [session]);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const voyageRoot = useRef<ComponentRef<typeof View>>(null);
+  useKeepInPlace(voyageRoot, voyage);
   useEffect(() => {
     // `aria-hidden` alone leaves the stage's tab stops and key handler reachable: on the web the stage is `inert`.
     if (Platform.OS !== 'web') return;
@@ -234,7 +236,7 @@ export function UniverseStage({
             onSize({ width, height });
           }
         }}
-        style={styles.stage}
+        style={[styles.stage, CLIPPED]}
       >
         <VoyageStage
           {...sceneProps}

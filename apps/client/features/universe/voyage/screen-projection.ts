@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ViewSize } from './voyage-chains';
 
-/** A world point on screen, in layout points from the top left; `behind` is true when it lies past the camera's far plane. */
+/** A world point on screen, in layout points from the top left; `behind` is true when it lies past the camera's far plane or its depth is not a number. */
 export interface ScreenPoint {
   readonly x: number;
   readonly y: number;
@@ -22,7 +22,7 @@ const right = new THREE.Vector3();
 const pointOf = (ndc: THREE.Vector3, size: ViewSize): ScreenPoint => ({
   x: (ndc.x * 0.5 + 0.5) * size.width,
   y: (-ndc.y * 0.5 + 0.5) * size.height,
-  behind: ndc.z >= 1,
+  behind: !(ndc.z < 1),
 });
 
 /**
@@ -64,11 +64,15 @@ export const projectDisc = (
   return behind ? null : disc;
 };
 
-/** Where a screen point is in normalised device coordinates (-1 to 1, y up): the inverse of {@link projectToScreen}'s scaling. */
+/**
+ * Where a screen point is in normalised device coordinates (-1 to 1, y up): the inverse of {@link projectToScreen}'s scaling.
+ * A view with no width or height has no scale to undo: every point is taken to be at the middle (0, 0), so nothing is culled
+ * for want of a size, as before the anchors shared this module.
+ */
 export const ndcOfScreen = (
   at: { readonly x: number; readonly y: number },
   size: ViewSize,
-): { x: number; y: number } => ({
-  x: (at.x / size.width) * 2 - 1,
-  y: 1 - (at.y / size.height) * 2,
-});
+): { x: number; y: number } =>
+  size.width > 0 && size.height > 0
+    ? { x: (at.x / size.width) * 2 - 1, y: 1 - (at.y / size.height) * 2 }
+    : { x: 0, y: 0 };

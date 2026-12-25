@@ -276,6 +276,19 @@ describe('Content coverage sidecars (real PostgreSQL, CI fixtures only)', () => 
       sql`delete from content.coverage_revisions where asset_id=${f.command.assetId}::uuid`.execute(database.db),
     ).rejects.toMatchObject({ code: '23514' });
   });
+  it('refuses to read a stored mapping that is not the one its hash was taken of', async () => {
+    const f = await fixture();
+    await admission()(review(f.command));
+    // Revisions cannot be changed, so the damaged one is a second row with the first one's hash, and the head moves to it.
+    await sql`insert into content.coverage_revisions(asset_id,asset_revision,revision,status,mapping_sha256,command_sha256,semantic_review_reference,mapping)
+      select asset_id,asset_revision,2,status,mapping_sha256,command_sha256,semantic_review_reference,
+        jsonb_set(mapping,'{bindings,0,requiredBlockIds}','["violet-eye"]')
+      from content.coverage_revisions where asset_id=${f.command.assetId}::uuid and revision=1`.execute(database.db);
+    await sql`update content.coverage_heads set revision=2 where asset_id=${f.command.assetId}::uuid`.execute(
+      database.db,
+    );
+    await expect(read(f.command)).rejects.toThrow('CONTENT_COVERAGE_STORED_HASH_INVALID');
+  });
   it('rolls a failed append back and blocks correction while a personal consumer holds current SHARE authority', async () => {
     const f = await fixture();
     const ports = makeCoverageAdmissionPorts(database.db, fixtureAuthority);

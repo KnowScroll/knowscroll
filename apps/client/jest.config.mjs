@@ -17,6 +17,9 @@ const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')
  * (`sandboxInjectedGlobals`). A test runs inside a `vm` context, where each look-up of a global costs a microsecond or
  * more, so a pixel loop calling `Math.max` took hundreds of times as long as it does anywhere else. They are the same
  * objects, so nothing behaves differently. Do not add one that a test replaces (`Date`, `performance`, timers).
+ *
+ * Writing a test: spy on a method of one of these (`jest.spyOn(Math, 'random')`) and do not replace the object
+ * (`global.Math = ...`): a module that is already loaded keeps the first one.
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
 /** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
