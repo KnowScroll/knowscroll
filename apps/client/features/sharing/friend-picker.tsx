@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { AvailabilityWord, ShareState, ShareTarget } from '@knowscroll/client-core';
-import { borderWidth, content, radius, spacing, target as targetSize } from '@knowscroll/design-tokens';
-import { Banner, Icon, Skeleton, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
+import { borderWidth, content, spacing, target as targetSize } from '@knowscroll/design-tokens';
+import { Banner, Icon, Skeleton, Text, useFocusRing } from '@knowscroll/ui';
 import { PersonAvatar } from '../conversations/person-avatar';
+import { useInputStyle } from './form-parts';
 import { PersonLine } from './person-line';
 import { GroupLabel } from './step-header';
 
@@ -76,7 +77,7 @@ export interface FriendPickerProps {
  */
 export function FriendPicker({ targets, selected, locked, onSelect, availabilityOf }: FriendPickerProps) {
   const [query, setQuery] = useState('');
-  const searchType = useTypeStyle('bodyS');
+  const searchStyle = useInputStyle();
   const needle = query.trim().toLowerCase();
   const visible = targets.items.filter((entry) =>
     `${entry.person.displayName} ${entry.person.handle}`.toLowerCase().includes(needle),
@@ -112,10 +113,7 @@ export function FriendPicker({ targets, selected, locked, onSelect, availability
           value={query}
           onChangeText={setQuery}
           allowFontScaling={false}
-          style={[
-            styles.input,
-            { fontFamily: searchType.fontFamily, fontSize: searchType.fontSize, lineHeight: searchType.lineHeight },
-          ]}
+          style={searchStyle}
         />
       )}
       {group('Recent', recent)}
@@ -147,14 +145,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOn: { backgroundColor: content.accent },
-  input: {
-    minHeight: 48,
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    color: content.ink,
-    backgroundColor: content.paper,
-  },
 });

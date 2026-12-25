@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
@@ -11,7 +10,7 @@ import type { ContentThreadRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
 import { useReadingWhileInView } from '../../platform/use-reading-while-in-view';
 import { useStandsBack } from '../talk-search/found-message';
-import { RESULT_UNREAD } from '../result-unread';
+import { usePoll } from '../use-poll';
 
 /** How often an open thread asks again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -28,18 +27,7 @@ export function useContentThread(
 ): { readonly controller: ContentThreadController; readonly state: ContentThreadState } {
   const [controller] = useState(() => createContentThread({ scope, thread, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'content-thread', thread.threadId),
-    queryFn: async () => {
-      await controller.refresh();
-      return Date.now();
-    },
-    notifyOnChangeProps: RESULT_UNREAD,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'content-thread', thread.threadId), () => controller.refresh(), POLL_MS);
   useReadingWhileInView(controller, useStandsBack());
   return { controller, state };
 }

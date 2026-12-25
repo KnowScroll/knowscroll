@@ -49,8 +49,8 @@ an account or epoch that has ended. Browsing, offers and social activity never s
 reading. Keep play results out of recording and recommendation.
 
 Keep a change from redrawing more than it changes. The screen of a chat, a thread or a room does not hold the message
-box's draft: [draft-composer.tsx](conversations/draft-composer.tsx) does. A query that only keeps a controller fresh passes
-[`RESULT_UNREAD`](result-unread.ts). Words that count on a clock are read with `useSteadyReading`
+box's draft: [draft-composer.tsx](conversations/draft-composer.tsx) does. A query that only keeps a controller fresh is
+[`usePoll`](use-poll.ts). Words that count on a clock are read with `useSteadyReading`
 ([use-steady-clock.ts](rooms/use-steady-clock.ts)), which draws only when they change. `typing-renders`, `poll-renders` and
 `rooms/watch-renders` tests count the draws. A controller still publishes each read, so an idle chat is drawn once per
 poll; that is what turns "Today" into "Yesterday" there.

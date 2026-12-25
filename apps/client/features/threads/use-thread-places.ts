@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
@@ -9,7 +8,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
-import { RESULT_UNREAD } from '../result-unread';
+import { usePoll } from '../use-poll';
 
 /** How often an open thread asks for the places again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -25,17 +24,6 @@ export function useThreadPlaces(
 ): { readonly controller: ThreadPlacesController; readonly state: ThreadPlacesState } {
   const [controller] = useState(() => createThreadPlaces({ scope, thread, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'thread-places', thread.threadId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    notifyOnChangeProps: RESULT_UNREAD,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'thread-places', thread.threadId), () => controller.load(), POLL_MS);
   return { controller, state };
 }
