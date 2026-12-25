@@ -128,9 +128,9 @@ module.exports = {
     {
       name: 'public-surface-is-framework-free',
       comment:
-        'public.ts and events.ts are the small framework-free cross-module surface: no adapters, no Nest/Kysely/pg/pg-boss, no infrastructure except the pure queue declarations.',
+        'public.ts, the files under public/ and events.ts are the small framework-free cross-module surface: no adapters, no Nest/Kysely/pg/pg-boss, no infrastructure except the pure queue declarations.',
       severity: 'error',
-      from: { path: `${anyLayered}/(?:public|events)\\.ts$` },
+      from: { path: [`${anyLayered}/(?:public|events)\\.ts$`, `${anyLayered}/public/`] },
       to: {
         path: ['/adapters/', thirdPartyInfrastructure, '^packages/backend/src/infrastructure/'],
         pathNot: '^packages/backend/src/infrastructure/jobs/queues\\.ts$',
