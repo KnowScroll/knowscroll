@@ -198,12 +198,12 @@ export async function seriesOfRoots(
   roots: readonly ContentRef[],
 ): Promise<Map<string, { part: number; total: number }>> {
   const found = new Map<string, { part: number; total: number }>();
-  for (const root of roots) {
-    const sequence = await p.readSequence(scope, root);
+  const sequences = await p.readSequences(scope, roots);
+  for (const [index, root] of roots.entries()) {
+    const sequence = sequences[index];
     if (sequence?.kind !== 'series' || sequence.units.length < 2) continue;
     const unit = sequence.units.find((candidate) => candidate.assetId === root.assetId);
-    if (unit !== undefined)
-      found.set(`${root.assetId}:${String(root.assetRevision)}`, { part: unit.part, total: sequence.units.length });
+    if (unit !== undefined) found.set(keyOf(root), { part: unit.part, total: sequence.units.length });
   }
   return found;
 }

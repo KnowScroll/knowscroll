@@ -4,6 +4,7 @@ import {
   READ_EXACT_ENCOUNTER,
   READ_OFFER_ENCOUNTER,
   READ_CONTINUATIONS,
+  READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_ATTRIBUTION,
@@ -12,6 +13,7 @@ import {
   type ReadExactEncounter,
   type ReadOfferEncounter,
   type ReadContinuations,
+  type ReadNextLinks,
   type ReadSeriesTotal,
   type ResolveContinuityLink,
   type ReadEncounterAttribution,
@@ -95,7 +97,7 @@ import {
 import { readNotInterested } from './not-interested-store.js';
 import { readSessionCovers, recordCoverOpened, recordCoverPasses } from './cover-outcomes-store.js';
 import { readMetUnitIds } from './met-unit-ids.js';
-import { readRecentExposures } from './resume-store.js';
+import { readRecentOpenings } from './resume-store.js';
 import { readVisitedAssets } from './visited-assets.js';
 import { makeReadResume } from '../application/read-resume.js';
 import { insertExposure, markExposureActivated } from './postgres-store.js';
@@ -263,8 +265,9 @@ export function navigationProviders(
     },
     {
       provide: READ_RESUME,
-      inject: [NAVIGATION_PORTS],
-      useFactory: (p: NavigationPorts) => makeReadResume({ ...p, readRecentExposures, readVisitedAssets }),
+      inject: [NAVIGATION_PORTS, READ_NEXT_LINKS],
+      useFactory: (p: NavigationPorts, readNextLinks: ReadNextLinks) =>
+        makeReadResume({ ...p, readRecentOpenings, readNextLinks, readVisitedAssets }),
     },
     // A system's Reels and Scrolls (#697) read the same own map as a region's, so they are mounted with it.
     ...(options.region

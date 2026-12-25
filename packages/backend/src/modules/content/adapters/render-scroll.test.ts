@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseDocumentV3 } from '@knowscroll/scroll-model';
-import { canRenderScroll, isScrollDocumentV3 } from './render-scroll.js';
+import {
+  negotiate,
+  negotiateV2,
+  negotiateV3,
+  parseDocument,
+  parseDocumentV2,
+  parseDocumentV3,
+} from '@knowscroll/scroll-model';
+import { canRenderOutline, canRenderScroll, isScrollDocumentV3, renderOutlineOf } from './render-scroll.js';
 
 /** scroll-model's labelled CI fixtures: a Scroll v1, a v2 with a stage and a document v3. Not product content. */
 const fixture = (name: string): unknown =>
@@ -128,5 +135,53 @@ describe('whether a client can be given a stored Scroll document', () => {
     expect(isScrollDocumentV3(v3)).toBe(true);
     expect(isScrollDocumentV3(v2)).toBe(false);
     expect(isScrollDocumentV3(null)).toBe(false);
+  });
+
+  it('decides from the outline exactly what negotiation decides from the whole document', () => {
+    /** The verdict of scroll-model itself, on the whole parsed document. */
+    const negotiated = (stored: unknown, capabilities: unknown): boolean => {
+      const [one, two, three] = [parseDocument(stored), parseDocumentV2(stored), parseDocumentV3(stored)];
+      if (one.kind === 'valid') return negotiate(one.document, capabilities).kind === 'negotiated';
+      if (two.kind === 'valid') return negotiateV2(two.document, capabilities).kind === 'negotiated';
+      return three.kind === 'valid' && negotiateV3(three.document, capabilities).kind === 'negotiated';
+    };
+    const documents = [
+      ...['weight-other-worlds', 'spring-neap-tides', 'attention-slowly'].map(fixture),
+      ...['seasons-stage-ci', 'scale-chart-blocks-ci', 'sort-fork-blocks-ci'].map(fixture),
+      ...['seasons-v3-ci', 'fence-v3-ci', 'broad-street-v3-ci'].map(fixture),
+      v3WithCurve,
+      { ...(v3 as object), sections: [] },
+      {},
+      null,
+    ];
+    const schemas = ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3'];
+    const blocks = [
+      declaring().blocks,
+      { fallback: [1], paragraph: [1], subheading: [1] },
+      { paragraph: [1] },
+      { fallback: [2], paragraph: [1], subheading: [1] },
+    ];
+    const pictureKinds = [undefined, [], ['curve'], ['statement', 'flow', 'cycle', 'grid', 'chart', 'plan', 'curve']];
+    const clients: unknown[] = [null, 'everything', { documentSchemas: [], blocks: {} }];
+    for (let mask = 1; mask < 2 ** schemas.length; mask += 1)
+      for (const declared of blocks)
+        for (const kinds of pictureKinds)
+          clients.push({
+            documentSchemas: schemas.filter((_, index) => mask & (1 << index)),
+            blocks: declared,
+            ...(kinds === undefined ? {} : { pictureKinds: kinds }),
+          });
+    const verdicts = { yes: 0, no: 0 };
+    for (const [index, document] of documents.entries()) {
+      const outline = renderOutlineOf(document);
+      for (const client of clients) {
+        const expected = negotiated(document, client);
+        verdicts[expected ? 'yes' : 'no'] += 1;
+        const decided = outline !== undefined && canRenderOutline(outline, client);
+        expect(decided, `${String(index)} ${JSON.stringify(client)}`).toBe(expected);
+      }
+    }
+    expect(verdicts.yes).toBeGreaterThan(100);
+    expect(verdicts.no).toBeGreaterThan(100);
   });
 });

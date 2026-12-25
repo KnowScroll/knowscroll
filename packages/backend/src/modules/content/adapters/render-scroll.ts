@@ -25,6 +25,12 @@ const CACHE_LIMIT = 32;
 
 type Parsed = ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3 | undefined;
 
+/** All that decides which clients can be given a valid stored document: its schema and, for a v3, the kinds of its pictures. */
+export interface RenderOutline {
+  readonly schemaVersion: NonNullable<Parsed>['schemaVersion'];
+  readonly pictureKinds: readonly string[];
+}
+
 /** Whether a stored document is a `scroll-document.v2`, by its declared schema. */
 export function isScrollDocumentV2(stored: unknown): boolean {
   return (stored as { schemaVersion?: unknown } | null)?.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION;
@@ -45,15 +51,35 @@ function parseStored(stored: unknown): Parsed {
   return parsed.kind === 'valid' ? parsed.document : undefined;
 }
 
+/** The outline of a stored document, or `undefined` when it does not parse, so no client can be given it. */
+export function renderOutlineOf(stored: unknown): RenderOutline | undefined {
+  const document = parseStored(stored);
+  if (document === undefined) return undefined;
+  const pictures = document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION ? document.pictures : [];
+  return {
+    schemaVersion: document.schemaVersion,
+    pictureKinds: [...new Set(pictures.map((picture) => picture.kind))],
+  };
+}
+
+/**
+ * Whether a client declaring `capabilities` can be given the document this is the outline of. The rule stays in scroll-model: its
+ * negotiation is given a document that holds the outline and nothing else (`render-scroll.test.ts` checks that it decides the same).
+ */
+export function canRenderOutline(outline: RenderOutline, capabilities: unknown): boolean {
+  const { schemaVersion, pictureKinds } = outline;
+  const bare: unknown = { schemaVersion, sections: [], pictures: pictureKinds.map((kind) => ({ kind })) };
+  if (schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION)
+    return negotiateV3(bare as ScrollDocumentV3, capabilities).kind === 'negotiated';
+  if (schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION)
+    return negotiateV2(bare as ScrollDocumentV2, capabilities).kind === 'negotiated';
+  return negotiate(bare as ScrollDocument, capabilities).kind === 'negotiated';
+}
+
 /** Whether a client declaring `capabilities` can be given this stored Scroll document at all. */
 export function canRenderScroll(stored: unknown, capabilities: unknown): boolean {
-  const document = parseStored(stored);
-  if (document === undefined) return false;
-  if (document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION)
-    return negotiateV3(document, capabilities).kind === 'negotiated';
-  if (document.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION)
-    return negotiateV2(document, capabilities).kind === 'negotiated';
-  return negotiate(document, capabilities).kind === 'negotiated';
+  const outline = renderOutlineOf(stored);
+  return outline !== undefined && canRenderOutline(outline, capabilities);
 }
 
 /**

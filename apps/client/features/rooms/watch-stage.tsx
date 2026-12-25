@@ -26,7 +26,7 @@ import {
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { ActivatedReelView } from '../reel/activated-reel-view';
 import { useReelExposure, type ReelExposure } from '../threads/reel-encounter';
-import { steadyClock, useSteadyNow } from './use-steady-clock';
+import { steadyClock, useSteadyReading } from './use-steady-clock';
 
 /** After the player is moved to the shared clock, it is left alone this long, so a slow seek is never chased. */
 const SEEK_COOLDOWN_MS = 3_000;
@@ -107,13 +107,12 @@ function Invitation({
   session,
   state,
   controller,
-  line,
 }: {
   readonly session: WatchSessionView;
   readonly state: RoomWatchState;
   readonly controller: RoomWatchController;
-  readonly line: string;
 }) {
+  const line = useSteadyReading((now) => positionWords(session, now - state.receivedAt));
   const count = watchingLine(session);
   return (
     <View style={styles.fill} testID="watch-invitation">
@@ -162,17 +161,19 @@ function Chrome({
   controller,
   playback,
   controls,
-  line,
-  shared,
 }: {
   readonly session: WatchSessionView;
   readonly state: RoomWatchState;
   readonly controller: RoomWatchController;
   readonly playback: ReelPlaybackView;
   readonly controls: RefObject<ReelControls | null>;
-  readonly line: string;
-  readonly shared: number;
 }) {
+  const line = useSteadyReading((now) => positionWords(session, now - state.receivedAt));
+  // In whole percents, which is all the bar draws.
+  const percent = useSteadyReading((now) => {
+    const share = clockMs(session, now - state.receivedAt) / session.reel.durationMs;
+    return Math.round(Math.max(0, Math.min(1, share)) * 100);
+  });
   const lastSeek = useRef(-SEEK_COOLDOWN_MS);
   const { playing, positionMs } = playback;
   useEffect(() => {
@@ -183,7 +184,6 @@ function Chrome({
     controls.current?.seekBy(seconds);
   }, [playing, positionMs, session, state.receivedAt, controls]);
   const count = watchingLine(session);
-  const share = Math.max(0, Math.min(1, shared / session.reel.durationMs));
   return (
     <View style={styles.chrome} pointerEvents="box-none">
       <View style={styles.top} pointerEvents="box-none">
@@ -199,7 +199,7 @@ function Chrome({
           {session.reel.title}
         </Text>
         <View accessible accessibilityRole="progressbar" accessibilityLabel={line} style={styles.bar}>
-          <View style={[styles.barFill, { width: `${String(Math.round(share * 100))}%` }]} />
+          <View style={[styles.barFill, { width: `${String(percent)}%` }]} />
         </View>
         <Text variant="metaS" color={content.paper} testID="watch-line">
           {line}
@@ -304,10 +304,13 @@ function JoinedStage({
   const { state: opened, start } = useReelExposure(scope, session.reel.assetId);
   // Behind a screen pushed over the room the Reel is paused and records nothing; leaving General takes the stage away altogether.
   const focused = useIsFocused();
-  const now = useSteadyNow(true);
-  const since = now - state.receivedAt;
-  const phase = watchPhaseNow(session, since);
-  const line = positionWords(session, since);
+  // Of the shared clock this stage draws only the count before the first frame and then whether the Reel is on, so it is drawn
+  // again only when that changes. The words and the bar over the picture are the chrome's.
+  const shown = useSteadyReading((now) => {
+    const since = now - state.receivedAt;
+    const phase = watchPhaseNow(session, since);
+    return phase === 'starting' ? positionWords(session, since) : phase;
+  });
   // The person's place among the watchers does not end by itself: it stays until they leave, the session ends or they leave the room.
   // So when this stage goes away while they are still in (they opened another channel, or left the room) their place is given up.
   // After a Leave that was pressed here the controller no longer holds the session as joined, so nothing is sent twice.
@@ -336,7 +339,7 @@ function JoinedStage({
         testID="watch-unavailable"
       />
     );
-  if (phase === 'over')
+  if (shown === 'over')
     return (
       <Waiting
         session={session}
@@ -347,13 +350,13 @@ function JoinedStage({
         testID="watch-ended"
       />
     );
-  if (phase === 'starting')
+  if (shown !== 'playing')
     return (
       <Waiting
         session={session}
         state={state}
         controller={controller}
-        heading={line}
+        heading={shown}
         body={opened.status === 'ready' ? 'You’re in. It starts for everyone together.' : 'Opening the Reel…'}
         testID="watch-starting"
       />
@@ -372,8 +375,6 @@ function JoinedStage({
       controller={controller}
       exposure={opened.exposure}
       focused={focused}
-      line={line}
-      shared={clockMs(session, since)}
     />
   );
 }
@@ -390,8 +391,6 @@ function Player({
   controller,
   exposure,
   focused,
-  line,
-  shared,
 }: {
   readonly scope: AccountScope;
   readonly session: WatchSessionView;
@@ -399,12 +398,10 @@ function Player({
   readonly controller: RoomWatchController;
   readonly exposure: ReelExposure;
   readonly focused: boolean;
-  readonly line: string;
-  readonly shared: number;
 }) {
   const { preferences } = useDevicePreferences();
   const controlsRef = useRef<ReelControls>(null);
-  const [startAt] = useState(() => Math.max(0, shared));
+  const [startAt] = useState(() => Math.max(0, clockMs(session, steadyClock() - state.receivedAt)));
   return (
     <ActivatedReelView
       scope={scope}
@@ -418,15 +415,7 @@ function Player({
       controls={{ tapToToggle: false, controlsRef }}
     >
       {(playback) => (
-        <Chrome
-          session={session}
-          state={state}
-          controller={controller}
-          playback={playback}
-          controls={controlsRef}
-          line={line}
-          shared={shared}
-        />
+        <Chrome session={session} state={state} controller={controller} playback={playback} controls={controlsRef} />
       )}
     </ActivatedReelView>
   );
@@ -453,8 +442,6 @@ export function WatchStage({
   const { height, width } = useWindowDimensions();
   // The Reel is opened on this device only when this device's own Join was accepted, not because the server says the person is in.
   const joinedHere = session.youIn && state.joinedHere.includes(session.sessionId);
-  const now = useSteadyNow(!joinedHere);
-  const since = now - state.receivedAt;
   const stageHeight = Math.round(Math.max(STAGE_MIN, Math.min(STAGE_MAX, height * STAGE_SHARE)));
   const wide = width >= layout.measureDesktop + spacing[8];
   return (
@@ -470,7 +457,7 @@ export function WatchStage({
         {joinedHere ? (
           <JoinedStage key={session.sessionId} scope={scope} session={session} state={state} controller={controller} />
         ) : (
-          <Invitation session={session} state={state} controller={controller} line={positionWords(session, since)} />
+          <Invitation session={session} state={state} controller={controller} />
         )}
       </View>
       <View style={wide ? undefined : styles.notices}>

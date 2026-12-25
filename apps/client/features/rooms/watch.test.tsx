@@ -16,7 +16,10 @@ import { WatchStage } from './watch-stage';
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 const mockNow = { current: 0 };
-jest.mock('./use-steady-clock', () => ({ useSteadyNow: () => mockNow.current, steadyClock: () => mockNow.current }));
+jest.mock('./use-steady-clock', () => ({
+  useSteadyReading: (read: (now: number) => unknown) => read(mockNow.current),
+  steadyClock: () => mockNow.current,
+}));
 const mockStart = jest.fn();
 const mockExposure: { current: object } = { current: { status: 'idle' } };
 const mockUseExposure = jest.fn();

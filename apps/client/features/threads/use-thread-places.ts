@@ -9,6 +9,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { RESULT_UNREAD } from '../result-unread';
 
 /** How often an open thread asks for the places again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -30,6 +31,7 @@ export function useThreadPlaces(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     staleTime: 0,
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
