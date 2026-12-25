@@ -350,6 +350,74 @@ describe('one read of a system or a whole map', () => {
   );
 });
 
+const labelIn = (state: UniverseSceneState, objectId: string) =>
+  state.geography?.objects.find((o) => o.id === objectId)?.label;
+/**
+ * A small map where the read of system 1 is still out when a refresh reads the whole map, and reads it newer than its
+ * own sky: system 1 is renamed between the two. `finish` lets the system read be answered and waits until the session
+ * is idle. With `behind`, its answers come from a copy that is as old as that sky.
+ */
+async function overtakenSystemRead({ behind = false } = {}) {
+  const world = skyWorld(6),
+    asked = deferred(),
+    release = deferred();
+  let hold = false,
+    rename = false,
+    atSky: Partial<SkyWorld['w']> = {};
+  const copy = () => ({
+    geography: world.w.geography,
+    sceneRevision: world.w.sceneRevision,
+    revisionOf: [...world.w.revisionOf],
+    labelOf: [...world.w.labelOf],
+  });
+  const h = harness(world, async (call, fallback) => {
+    const selection = call.body['selection'] as { kind: string; systemId?: string } | undefined;
+    const places = call.path.endsWith('/geography/read');
+    if (rename && places && selection?.kind === 'universe') {
+      rename = false;
+      atSky = copy();
+      world.w.touch(1, 'Renamed again');
+    }
+    if (selection?.systemId !== systemId(1)) return fallback();
+    if (hold && places) {
+      hold = false;
+      asked.resolve(undefined);
+      await release.promise;
+    }
+    if (!behind) return fallback();
+    const now = copy();
+    Object.assign(world.w, atSky);
+    const reply = fallback();
+    Object.assign(world.w, now);
+    return reply;
+  });
+  const s = h.make();
+  s.start();
+  await s.refresh();
+  // One changed system is read by itself.
+  world.w.touch(1, 'Renamed once');
+  hold = true;
+  void s.refresh();
+  await asked.promise;
+  // With three more changed, the map is read whole while that read is still out.
+  for (const index of [2, 3, 4]) world.w.touch(index, `Changed ${index}`);
+  rename = true;
+  const whole = new Promise<void>((resolve) => {
+    const stop = s.subscribe(() => {
+      if (s.getState().status !== 'ready' || labelIn(s.getState(), systemId(1)) !== 'Renamed again') return;
+      stop();
+      resolve();
+    });
+  });
+  const refreshed = s.refresh();
+  await whole;
+  const finish = async () => {
+    release.resolve(undefined);
+    await refreshed;
+  };
+  return { h, s, finish };
+}
+
 describe('reads that disagree with each other', () => {
   it.each(['revision', 'relation', 'order'])(
     'refuses %s pages of a system before asking for its manifest, and reads it again',
@@ -502,6 +570,23 @@ describe('reads that disagree with each other', () => {
     expect(s.getState()).toMatchObject({ status: 'unavailable', reason: 'refresh_required' });
     expect(s.getState().snapshot).toEqual(before);
     expect(s.getState().sky?.sceneRevision).toBe(20);
+  });
+
+  it('does not let an older read of one system replace a newer read of the whole map', async () => {
+    const { s, finish } = await overtakenSystemRead({ behind: true });
+    await finish();
+    expect(labelIn(s.getState(), systemId(1))).toBe('Renamed again');
+    expect(loadedIds(s)).toContain(systemId(1));
+    expect(s.getState().failedSystemIds).toBeUndefined();
+  });
+
+  // What happens today, not what should: the sky read the whole map asks for is merged into the run that asks, so it
+  // never happens, and it still counts as that refresh's one. A fix for that changes this expectation.
+  it('counts a whole map read newer than its sky as the refresh’s one automatic sky read', async () => {
+    const { h, s, finish } = await overtakenSystemRead();
+    await finish();
+    expect(s.getState().status).toBe('ready');
+    expect(h.only('/scenes/sky/read')).toHaveLength(3);
   });
 });
 

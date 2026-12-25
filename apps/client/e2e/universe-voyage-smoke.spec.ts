@@ -1399,6 +1399,9 @@ test.describe('the ship’s sheet and Recentre', () => {
 /** A square of the page's picture round a point, as the bytes of a PNG: two of them differ when anything in it moved. */
 const lookAt = (page: Page, at: { x: number; y: number }, half = 20): Promise<Buffer> =>
   page.screenshot({ clip: { x: at.x - half, y: at.y - half, width: 2 * half, height: 2 * half } });
+/** Waits for the still frame to be drawn: whether the square at `at` looks as it did `before`. */
+const looksAs = (page: Page, at: { x: number; y: number }, before: Buffer) =>
+  expect.poll(async () => (await lookAt(page, at)).equals(before), { timeout: 15_000 });
 
 test.describe('the ship with reduced motion', () => {
   test('a drag, and the keys, move the ship on screen, and a ship let go in empty sky stays where it was put', async ({
@@ -1421,22 +1424,21 @@ test.describe('the ship with reduced motion', () => {
     await page.mouse.down();
     await page.mouse.move(there.x, there.y, { steps: 8 });
     // The hand has not let go: the ship is already under it, in the still frame.
-    expect((await lookAt(page, there)).equals(thereBefore)).toBe(false);
-    expect((await lookAt(page, home)).equals(homeBefore)).toBe(false);
+    await looksAs(page, there, thereBefore).toBe(false);
+    await looksAs(page, home, homeBefore).toBe(false);
     await shot(page, 'musts-drag-2-held');
     await page.mouse.up();
     // Let go in empty sky it stays: where the hand put it, offered back by "Recentre".
     const recentre = page.getByRole('button', { name: 'Recentre the ship', exact: true });
     await expect(recentre).toBeVisible();
-    const placed = await lookAt(page, there);
-    expect(placed.equals(thereBefore)).toBe(false);
+    await looksAs(page, there, thereBefore).toBe(false);
     await shot(page, 'musts-drag-3-let-go');
 
     // Recentre draws the still frame again with the ship home.
     await recentre.click();
     await expect(recentre).toHaveCount(0);
-    expect((await lookAt(page, there)).equals(thereBefore)).toBe(true);
-    expect((await lookAt(page, home)).equals(homeBefore)).toBe(true);
+    await looksAs(page, there, thereBefore).toBe(true);
+    await looksAs(page, home, homeBefore).toBe(true);
     await shot(page, 'musts-drag-4-recentred');
 
     // A key moves it a fixed step a press (22 points), in the same still frame.
@@ -1444,8 +1446,8 @@ test.describe('the ship with reduced motion', () => {
     const right = { x: home.x + 3 * 22, y: home.y };
     const rightBefore = await lookAt(page, right);
     for (let press = 0; press < 3; press++) await page.keyboard.press('d');
-    expect((await lookAt(page, home)).equals(homeBefore)).toBe(false);
-    expect((await lookAt(page, right)).equals(rightBefore)).toBe(false);
+    await looksAs(page, home, homeBefore).toBe(false);
+    await looksAs(page, right, rightBefore).toBe(false);
     await shot(page, 'musts-keys-1-after-d');
   });
 });
