@@ -27,6 +27,7 @@ import {
   makeEndOtherSessions,
   makeEndSession,
   makeListSessions,
+  makeReadLiveSessions,
   makeResolveSession,
   makeSessionValid,
   makeSignOut,
@@ -41,6 +42,7 @@ import {
   PEEK_SIGN_IN_LINK,
   READ_ACCOUNT_ADDRESS,
   READ_ACCOUNT_UNIVERSE,
+  READ_LIVE_SESSIONS,
   READ_UNIVERSE_ACCESS,
   REDEEM_SIGN_IN,
   REQUEST_SIGN_IN,
@@ -79,6 +81,7 @@ import {
   readUniverseAccess,
   replaceCommandSessions,
   sessionStillValid,
+  sessionsStillValid,
 } from './postgres-store.js';
 import { cryptoSecrets } from './secrets.js';
 
@@ -183,6 +186,7 @@ export function identityUseCases(deps: {
   const sessionPorts: SessionPorts = {
     readActiveSession: (tokenHash) => readActiveSession(deps.db, tokenHash),
     sessionStillValid: (session) => sessionStillValid(deps.db, session),
+    sessionsStillValid: (sessionIds) => sessionsStillValid(deps.db, sessionIds),
     revokeSessions: makeRevokeSessions(deps.db),
     listLiveSessions: (accountId) => listLiveSessions(deps.db, accountId),
     secrets: cryptoSecrets,
@@ -219,6 +223,7 @@ export function identityUseCases(deps: {
     }),
     resolveSession: makeResolveSession(sessionPorts),
     sessionValid: makeSessionValid(sessionPorts),
+    readLiveSessions: makeReadLiveSessions(sessionPorts),
     signOut: makeSignOut(sessionPorts),
     listSessions: makeListSessions(sessionPorts),
     endSession: makeEndSession(sessionPorts),
@@ -273,6 +278,7 @@ export function signInProviders(tokens: { readonly useCases: symbol }) {
     pick(REDEEM_SIGN_IN, 'redeemSignIn'),
     pick(RESOLVE_SESSION, 'resolveSession'),
     pick(SESSION_VALID, 'sessionValid'),
+    pick(READ_LIVE_SESSIONS, 'readLiveSessions'),
     pick(SIGN_OUT, 'signOut'),
     pick(LIST_SESSIONS, 'listSessions'),
     pick(END_SESSION, 'endSession'),

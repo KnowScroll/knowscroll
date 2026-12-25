@@ -32,7 +32,7 @@ universe leaves identity alone.
   (`READ_ACCOUNT_ADDRESS`): the address of an active account, used by the Operator module to decide who may
   look (#248); never for display, mail or logs.
 - Sign-in use cases (tokens `REQUEST_SIGN_IN`, `PEEK_SIGN_IN_LINK`, `REDEEM_SIGN_IN`,
-  `RESOLVE_SESSION`, `SESSION_VALID`, `SIGN_OUT`, `SWEEP_SIGN_IN_RECORDS`) and
+  `RESOLVE_SESSION`, `SESSION_VALID`, `READ_LIVE_SESSIONS`, `SIGN_OUT`, `SWEEP_SIGN_IN_RECORDS`) and
   `IssueOperatorSignIn`, with their typed results; `CheckPersonalAccountDisposable` (whether the account's address is disposable, read inside a locked
   personal root, for Supply's rule that a test account feeds no shared supply, D-413, D-414) and `ListDisposableAddresses` (disposable addresses by prefix and domain, for the
   canary's cleanup of its own accounts); `OPERATOR_WORLDS`, `operatorAddressMatcher`;
@@ -62,6 +62,7 @@ universe leaves identity alone.
 | `redeemSignIn({token, commandId, client, codeVerifier?})` | `POST /auth/redeem` | Possession of an unexpired, unconsumed link, and for a native link its verifier. One transaction (below). Unknown, expired, consumed-by-another-command, bound to another client (a native link needs its verifier; the web redeems only links without a challenge), operator links this world refuses (no operator sign-in, or an address outside its pattern), or a replay whose session has ended → `link_invalid` (400 `SIGN_IN_LINK_INVALID`, one answer for each). A suspended account → `account_unavailable`. Every refusal rolls everything back: a refused redemption consumes nothing (review m1). |
 | `resolveSession(token)` | every authenticated request | Session unrevoked and unexpired, account and universe active; returns the account, its universe and the **current** privacy epoch (re-read every time, never remembered from sign-in). |
 | `sessionValid({sessionId, accountId})` | sockets | The same session checks for a socket's session, on every subscribe and re-authorisation. |
+| `readLiveSessions(sessionIds)` | sockets | The same checks for all the listeners of a room in one read: each session that still holds, with its account. Nothing is remembered between hints. |
 | `signOut({sessionId, accountId, everywhere, reason?})` | `POST /auth/sign-out`; an account switch on a device (`replaced`) | One transaction: revoke the session (or all live sessions of the account) and `revokeAccountSockets` in the same transaction, so every API process drops the account's sockets on commit. |
 | `issueOperatorSignIn({email})` | `dist/operator.js issue-sign-in` | Allow-listed worlds only (below). The address must match the world's pattern (`address_not_allowed`); finds or creates a **disposable** account, refuses an address that signed up by mail (`not_disposable`), writes a receipt, an operator link and the audit row, returns the link to print. |
 | `sweepSignInRecords()` | pg-boss `identity.sweep-sign-in-records`, every 15 minutes (worker) | Deletes links a day past expiry and sessions 30 days after they ended, and retires exports (a ready file at its expiry, a build stuck for half an hour as failed, receipts after 30 days), in transactions of at most 500 rows chosen `FOR UPDATE SKIP LOCKED` (never waits on or deadlocks with a sign-in; review m12). |
@@ -182,7 +183,7 @@ refused outside `NODE_ENV=test` in a `ci`/`local` world.
   and gets the same account with a fresh session.
 - A lock wait beyond the timeout, a deadlock or a statement timeout: retryable 503, nothing written.
 - A refused redemption (suspended account, stale receipt) writes nothing: the link stays usable.
-- A lost access-revocation notice: the gateway rechecks `sessionValid` on every subscribe and
+- A lost access-revocation notice: the gateway rechecks the session on every subscribe and
   relayed hint and makes every socket authenticate again after a relay reconnect.
 - Rate limits: per API process 10 sign-in requests and 30 peeks or redemptions per client per 15
   minutes (an IPv6 client is its /64, an IPv4-mapped address its IPv4); taken first, so a
