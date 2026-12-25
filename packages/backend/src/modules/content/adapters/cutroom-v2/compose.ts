@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import type { LogEvent } from '../../../../infrastructure/observability/index.js';
+import { sha256 } from '../sha256.js';
 import { makeCutroomV2Operator, type CutroomV2Operator } from '../../application/cutroom-v2/operator.js';
 import type { CutroomV2Ports } from '../../application/cutroom-v2/ports.js';
 import { makeReelOrders, type ReelOrders } from '../../application/cutroom-v2/reel-orders.js';
@@ -10,8 +11,6 @@ import { postgresCutroomV2Ledger } from './ledger.js';
 import { cutroomV2Media } from './media.js';
 import { postgresCutroomV2Publisher } from './publisher.js';
 import { postgresCutroomV2World } from './world.js';
-
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export interface CutroomV2Settings {
   readonly world: string;

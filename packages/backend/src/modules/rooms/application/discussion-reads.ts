@@ -10,8 +10,8 @@ import {
   type RoomInhabitantStatusSchema,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
+import { openedAnchor } from '../../messages/public.js';
 import { askDecision, hourBefore, utcDayStart } from '../domain/residents/contribution.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
 import { roomAcceptsPosts, roomTakesMessage } from '../domain/membership.js';
@@ -61,24 +61,6 @@ async function postFigures(
 const UNANSWERED_ASK_MEMORY_MS = 10 * 60 * 1000;
 
 type InhabitantStatus = z.infer<typeof RoomInhabitantStatusSchema>;
-
-/** The words an opened passage or block banner shows come from the stored snippet, not from the corrected revision. */
-function openedAnchor(
-  resolved: Extract<SnippetResolution, { status: 'ready' }>['anchor'],
-  stored: StoredSnippetAnchor,
-) {
-  if (resolved.kind === 'scroll_passage' && stored.kind === 'scroll_passage')
-    return { ...resolved, quote: stored.quote };
-  if (resolved.kind === 'scroll_block' && stored.kind === 'scroll_block') {
-    const settings = resolved.snapshot === undefined ? undefined : stored.settings;
-    return {
-      ...resolved,
-      ...(stored.label === '' ? {} : { label: stored.label }),
-      ...(settings === undefined || settings.description === '' ? {} : { description: settings.description }),
-    };
-  }
-  return resolved;
-}
 
 /** The title of the content's current revision, or nothing when it cannot be shown (withdrawn meanwhile). */
 async function currentTitle(p: RoomPorts, scope: PersonalScopeTx, location: ContentRef): Promise<string | undefined> {

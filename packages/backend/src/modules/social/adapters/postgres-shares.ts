@@ -1,10 +1,9 @@
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
-import type { PersonalScopeTx } from '../../identity/public.js';
+import type { ReadShareableContent } from '../../content/public.js';
 import type { ContentCard, ContentRef, ShareRow, ShareStore } from '../application/conversation-ports.js';
 
-type ReadContent = (scope: PersonalScopeTx, refs: readonly ContentRef[]) => Promise<readonly ContentCard[]>;
 type ReadPublicContent = (refs: readonly ContentRef[]) => Promise<readonly ContentCard[]>;
 
 const shareOf = (row: {
@@ -31,7 +30,7 @@ const shareOf = (row: {
 /** Postgres share-link rows (migration 0056). Only a token's hash is ever stored or compared. */
 export function shareStore(
   db: Kysely<Database>,
-  readContent: ReadContent,
+  readContent: ReadShareableContent,
   readPublicContent: ReadPublicContent,
 ): ShareStore {
   return {
