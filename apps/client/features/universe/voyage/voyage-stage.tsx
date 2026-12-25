@@ -72,7 +72,7 @@ import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf, type GalaxyWorldData } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
 import { galaxyAtHeart, GalaxyFallDoorContext, heartPressable, useFallDoorState } from './galaxy/galaxy-fall-door';
-import { GalaxyFallStage } from './galaxy/galaxy-fall-stage';
+import { GalaxyFallStageOnDemand } from './galaxy/load-galaxy-fall';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
@@ -742,7 +742,8 @@ export function VoyageStage({
       ) : null}
       {/* The fall into a black hole: its marks, its inside and its way out over the sky. Nothing without the door. */}
       {fallDoor !== null && momentScope !== undefined && outer !== null ? (
-        <GalaxyFallStage
+        <GalaxyFallStageOnDemand
+          own={momentOwn}
           door={fallDoor}
           at={fallAt}
           resting={!flying}

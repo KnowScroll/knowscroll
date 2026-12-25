@@ -863,7 +863,7 @@ export function UniverseSurface({
         question={null}
         inStack
         onClose={outer.store.leaveHeart}
-        {...(fallDoor === null ? {} : { onFall: fallDoor.begin })}
+        {...(fallDoor !== null && fall.ready ? { onFall: fallDoor.begin } : {})}
       />
     ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>

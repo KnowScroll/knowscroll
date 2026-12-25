@@ -10,6 +10,25 @@ describe('the door between the black hole’s card and the fall', () => {
     expect(door.getState()).toBe(NO_FALL);
   });
 
+  it('is ready only while a layer answers, so the card offers "Fall in" only where a press is heard', () => {
+    const door = createFallDoor();
+    const heard = jest.fn();
+    door.subscribe(heard);
+    expect(door.getState().ready).toBe(false);
+    door.answer({ begin: () => undefined, back: () => false });
+    expect(door.getState().ready).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    // Nothing changes for a listener when the layer only answers anew, or says what runs.
+    door.answer({ begin: () => undefined, back: () => false });
+    door.tell({ running: false, words: null });
+    expect(heard).toHaveBeenCalledTimes(1);
+    door.tell({ running: true, words: WORDS });
+    expect(door.getState()).toEqual({ ready: true, running: true, words: WORDS });
+    door.answer(null);
+    expect(door.getState()).toBe(NO_FALL);
+    expect(heard).toHaveBeenCalledTimes(3);
+  });
+
   it('passes "Fall in" and Back to the layer that answers, and Back is the fall’s only when it says so', () => {
     const door = createFallDoor();
     const begin = jest.fn();

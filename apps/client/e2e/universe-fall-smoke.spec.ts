@@ -64,11 +64,30 @@ async function toCard(page: Page, size: { width: number; height: number }): Prom
 
 /** Presses "Skip" until the inside stands (the plunge is the last step it goes ahead from). */
 async function skipToInside(page: Page): Promise<void> {
-  for (let tries = 0; tries < 8 && (await leave(page).count()) === 0; tries += 1) {
-    if (await skip(page).count()) await skip(page).click({ timeout: 10_000 });
-    else await page.waitForTimeout(250);
+  for (let presses = 0; presses < 8; presses += 1) {
+    await expect(skip(page).or(leave(page))).toBeVisible({ timeout: 30_000 });
+    if (await leave(page).isVisible()) return;
+    try {
+      await skip(page).click({ timeout: 10_000 });
+    } catch (error) {
+      // Each step also ends by itself: the plunge can run out as the press is on its way, and "Skip" goes with it.
+      if (!(await leave(page).isVisible())) throw error;
+    }
   }
   await expect(leave(page)).toBeVisible({ timeout: 30_000 });
+}
+
+/** The file the fall's stage comes in: the export names it after its module. */
+const FALL_CODE = /\/galaxy-fall-stage-[\da-f]+\.js$/;
+
+/** Every request for the fall's code. While `arrives` says no it fails, as it would offline or after a newer deploy. */
+async function fallCodeRequests(page: Page, arrives: () => boolean = () => true): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route(FALL_CODE, (route) => {
+    asked.push(route.request().url());
+    return arrives() ? route.continue() : route.abort();
+  });
+  return asked;
 }
 
 for (const [label, size] of [
@@ -179,3 +198,81 @@ for (const [label, size] of [
     });
   });
 }
+
+test.describe('the fall’s code, fetched on demand', () => {
+  test('where it does not arrive the card offers no fall and the Universe works on; a later visit to the hole gets it, once', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    let arrives = false;
+    const asked = await fallCodeRequests(page, () => arrives);
+    await toCard(page, { width: 390, height: 844 });
+    // Asked for as the Universe came and again at the hole, and not to be had: the card is the one with no fall in it.
+    await expect.poll(() => asked.length).toBeGreaterThanOrEqual(2);
+    await expect(fallIn(page)).toHaveCount(0);
+    await expect(card(page)).not.toContainText('Fall in');
+    // The Universe works on: the card closes, and the hole is still a button.
+    await card(page).getByRole('button', { name: 'Close' }).click();
+    await expect(card(page)).toHaveCount(0);
+    await at(page, 'Galaxy');
+    await expect(topic(page, 'CI planet 2')).toBeInViewport();
+    // The connection is back: the next visit to the hole gets the code, and the fall plays.
+    arrives = true;
+    await hole(page).click();
+    await expect(card(page)).toBeVisible();
+    await expect(fallIn(page)).toBeVisible();
+    const fetched = asked.length;
+    await fallIn(page).click();
+    await expect(layer(page)).toBeVisible();
+    await backTo(page, 'CI system 0').click();
+    await expect(layer(page)).toHaveCount(0);
+    await expect(card(page)).toBeVisible();
+    // Once it is here, leaving the hole and coming back fetches nothing.
+    await card(page).getByRole('button', { name: 'Close' }).click();
+    await at(page, 'Galaxy');
+    await hole(page).click();
+    await expect(fallIn(page)).toBeVisible();
+    expect(asked).toHaveLength(fetched);
+  });
+
+  test('it is fetched once though the stage goes and comes back, and never where Simple drawing stands', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const asked = await fallCodeRequests(page);
+    await openVoyage(page, [], { size: { width: 1440, height: 900 }, groups: true, galaxy: true });
+    await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+    // The new look with a galaxy fetches it: without this the check below could pass by looking for the wrong file.
+    await expect.poll(() => asked.length).toBe(1);
+    const simpleDrawing = async () => {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByRole('switch', { name: 'Simple drawing', exact: true }).click();
+    };
+    // On and off again: the voyage stage goes and comes back, and has the code already.
+    await simpleDrawing();
+    await page.getByRole('button', { name: 'Return to map', exact: true }).click();
+    await expect(page.getByTestId('voyage-stage')).toHaveCount(0);
+    await simpleDrawing();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('voyage-stage')).toBeVisible();
+    await expect(heading(page, 'CI supercluster B')).toBeVisible();
+    // Simple drawing is remembered on the device: the page opens as the plain lists, and asks for nothing of the fall's.
+    await simpleDrawing();
+    await page.getByRole('button', { name: 'Return to map', exact: true }).click();
+    await expect(page.getByTestId('universe-simple')).toBeVisible();
+    expect(asked).toHaveLength(1);
+    await page.reload();
+    await expect(page.getByTestId('universe-simple')).toBeVisible({ timeout: 60_000 });
+    expect(asked).toHaveLength(1);
+  });
+
+  test('it is not fetched in the old look, which has no fall', async ({ page }) => {
+    test.setTimeout(300_000);
+    const asked = await fallCodeRequests(page);
+    await openVoyage(page, [], { size: { width: 390, height: 844 }, trial: false, groups: true, galaxy: true });
+    await expect(page.getByTestId('universe-map')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
+    await expect(page.getByTestId('voyage-stage')).toHaveCount(0);
+    expect(asked).toEqual([]);
+  });
+});

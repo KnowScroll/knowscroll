@@ -4,6 +4,8 @@ import type { GalaxyWords } from './galaxy-words';
 
 /** What the surface needs to know of the fall while it runs: that it does, and what the header says meanwhile. */
 export interface FallDoorState {
+  /** The stage's layer answers: its code has come and it is mounted. The card offers "Fall in" only then. */
+  readonly ready: boolean;
   /** A fall is on (from "Fall in" to the moment the camera is let go): the card, the chips and the rail are put away. */
   readonly running: boolean;
   /** The header's words inside the black hole; null where the header says what it always does. */
@@ -35,11 +37,11 @@ export interface GalaxyFallDoor {
   /** The stage's layer says how it answers, and takes it back (null) as it goes. */
   readonly answer: (answers: FallAnswers | null) => void;
   /** The stage's layer says whether a fall runs and what the header says; a listener hears only a change. */
-  readonly tell: (state: FallDoorState) => void;
+  readonly tell: (state: Pick<FallDoorState, 'running' | 'words'>) => void;
 }
 
 /** A door nobody answers at, for a screen that has none: the surface reads it in the same way. */
-export const NO_FALL: FallDoorState = { running: false, words: null };
+export const NO_FALL: FallDoorState = { ready: false, running: false, words: null };
 
 const sameWords = (a: GalaxyWords | null, b: GalaxyWords | null): boolean =>
   a === b || (a !== null && b !== null && a.title === b.title && a.line === b.line && a.back === b.back);
@@ -48,6 +50,10 @@ export function createFallDoor(): GalaxyFallDoor {
   let answers: FallAnswers | null = null;
   let state = NO_FALL;
   const listeners = new Set<() => void>();
+  const become = (next: FallDoorState): void => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
   return {
     begin: () => answers?.begin(),
     close: () => answers?.back() === true,
@@ -58,18 +64,14 @@ export function createFallDoor(): GalaxyFallDoor {
     },
     answer: (next) => {
       answers = next;
+      // Nobody answers any more (the stage went): nothing runs.
       if (next === null) {
-        // Nobody answers any more (the stage went): nothing runs.
-        if (state !== NO_FALL) {
-          state = NO_FALL;
-          for (const listener of listeners) listener();
-        }
-      }
+        if (state !== NO_FALL) become(NO_FALL);
+      } else if (!state.ready) become({ ...state, ready: true });
     },
     tell: (next) => {
       if (next.running === state.running && sameWords(next.words, state.words)) return;
-      state = next;
-      for (const listener of listeners) listener();
+      become({ ready: state.ready, running: next.running, words: next.words });
     },
   };
 }
