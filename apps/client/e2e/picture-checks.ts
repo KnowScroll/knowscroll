@@ -110,17 +110,36 @@ export async function installPictureChecks(page: Page): Promise<void> {
       const filledLine = (el: Element): boolean =>
         !(['path', 'line', 'polyline'].includes(el.tagName) && getComputedStyle(el).fill === 'none');
       /**
-       * The parts a text could be lying on, each with a box no hit on it falls outside of. Asking the browser what is at a
-       * point is the costly part, so it is asked only for a text near one of these.
+       * How far outside its box a shape can be hit, in screen px; endless when that cannot be told. A hit is on the fill,
+       * which is inside the box, or on the stroke. A stroke reaches from its line no further than half its width times the
+       * larger of the miter limit (a sharp corner) and √2 (a square cap), and the matrix to the screen stretches that by no
+       * more than the root of the sum of the squares of a, b, c and d, however it turns, mirrors or squashes. At least 1,
+       * for a stroke that does not scale with the drawing (`vector-effect`); 2 px more for rounding.
        */
-      const solids = [...svg.querySelectorAll<SVGGraphicsElement>('[data-ob]')]
-        .filter((el) => op(el) > 0.15 && filledLine(el))
-        .map((el) => {
-          const box = el.getBoundingClientRect();
-          // a stroke is hit too, and a sharp corner of one reaches past its width (the default miter limit is 4)
-          const reach = (parseFloat(getComputedStyle(el).strokeWidth) || 1) * (el.getScreenCTM()?.a ?? 1) * 4 + 2;
-          return { part: el.closest('[data-part]')?.getAttribute('data-part') ?? null, box, reach };
-        });
+      const reachOf = (el: Element): number => {
+        // what a `use` draws is in a tree of its own, whose strokes cannot be read here
+        if (!(el instanceof SVGGraphicsElement) || el.tagName === 'use') return Infinity;
+        const m = el.getScreenCTM();
+        if (m === null) return Infinity;
+        const cs = getComputedStyle(el);
+        // a width that is not in px is relative to something else
+        const width = cs.strokeWidth.endsWith('px') ? parseFloat(cs.strokeWidth) : Infinity;
+        const past = (Math.max(parseFloat(cs.strokeMiterlimit), Math.SQRT2) * width) / 2;
+        const reach = past * Math.max(1, Math.hypot(m.a, m.b, m.c, m.d)) + 2;
+        return Number.isFinite(reach) ? reach : Infinity;
+      };
+      /**
+       * The parts a text could be lying on, each with its box and reach. Asking the browser what is at a point is the costly
+       * part, so it is asked only for a text within reach of one of these. A point is never answered with a group around
+       * the shape it hits, so the elements marked are the ones to measure.
+       */
+      const solids = [svg, ...svg.querySelectorAll('[data-ob]')]
+        .filter((el) => el.hasAttribute('data-ob') && op(el) > 0.15 && filledLine(el))
+        .map((el) => ({
+          part: el.closest('[data-part]')?.getAttribute('data-part') ?? null,
+          box: el.getBoundingClientRect(),
+          reach: reachOf(el),
+        }));
       const mayLieOnAPart = (r: DOMRect, own: string | null): boolean => {
         // a text that leaves the drawing may lie on anything on the page
         if (r.left < sr.left || r.right > sr.right || r.top < sr.top || r.bottom > sr.bottom) return true;

@@ -27,6 +27,14 @@ const runs = [
 ] as const;
 type Run = (typeof runs)[number];
 
+/**
+ * What one sweep of the board covers: its samples, and their whole and quarter positions. A sample or a state added on
+ * purpose changes them: set the numbers to the ones the failing assertion received.
+ */
+const SAMPLES = 46;
+const POSITIONS = 586;
+const positionsOf = (states: number): number => (states - 1) * 4 + 1;
+
 interface Bridge {
   samples(): { key: string; kind: string; states: number }[];
 }
@@ -62,7 +70,15 @@ for (const style of STYLES) {
       const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
       // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the
       // newer kinds, which all have a drawer now (the real samples of the picture kinds fixture, and authored ones for the forms of links, slots, exchange and amounts that they lack).
-      expect(samples.length).toBeGreaterThanOrEqual(17 + 15 + 7);
+      expect(
+        samples.filter((s) => !(s.states >= 1)).map((s) => s.key),
+        'samples with no state',
+      ).toEqual([]);
+      expect(samples.length, 'samples on the board (one added on purpose? set SAMPLES)').toBe(SAMPLES);
+      expect(
+        samples.reduce((sum, s) => sum + positionsOf(s.states), 0),
+        'positions of the samples (a state added on purpose? set POSITIONS)',
+      ).toBe(POSITIONS);
       expect(new Set(samples.map((s) => s.kind))).toEqual(
         new Set([
           'cycle',
@@ -86,12 +102,15 @@ for (const style of STYLES) {
         for (const { position, fault } of swept.faults)
           faults.push(`${style} ${run.label} ${key} pos ${position}: ${fault}`);
         drawn += swept.drawn;
+        // a sample that fell back stops there, and is among the faults; every other one is drawn at every position
+        if (!swept.faults.some(({ fault }) => fault.startsWith('fallback')))
+          expect(swept.drawn, `${style} ${run.label} ${key}: positions drawn`).toBe(positionsOf(states));
         // the drawing is the style's: the root names it, and it is not today's renderer
         if (swept.drawn > 0) expect(swept.style, `${key}: the style the drawing names`).toBe(style);
       }
-      expect(drawn).toBeGreaterThan(150);
       expect([...new Set(faults)], 'faults of the drawings').toEqual([]);
       expect(errors, 'page and console errors').toEqual([]);
+      expect(drawn, 'positions drawn in all').toBe(POSITIONS);
     });
   }
 }
