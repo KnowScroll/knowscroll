@@ -84,8 +84,9 @@ async function advance(ms: number) {
   for (let passed = 0; passed < ms; passed += 100) {
     const asked = mockUnanswered.splice(0);
     await act(() => jest.advanceTimersByTimeAsync(100));
-    await act(async () => {
+    await act(() => {
       for (const answer of asked) answer();
+      return Promise.resolve();
     });
   }
 }
