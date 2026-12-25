@@ -12,6 +12,7 @@ import type { DirectConversationRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
 import { useReadingWhileInView } from '../../platform/use-reading-while-in-view';
 import { useStandsBack } from '../talk-search/found-message';
+import { RESULT_UNREAD } from '../result-unread';
 
 /** How often an open thread asks again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -53,6 +54,7 @@ export function useConversationThread(
       await controller.refresh();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     staleTime: 0,
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
