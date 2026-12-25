@@ -28,7 +28,7 @@ Phones ship the three TTF files. The web app loads their WOFF2 copies (`apps/cli
 pnpm --filter @knowscroll/design-tokens run fonts:web
 ```
 
-`src/web-fonts.test.ts` fails if a committed WOFF2 is not what that command writes, or is not the same font as its TTF (every table and every glyph outline).
+`src/web-fonts.test.ts` fails if a committed WOFF2 is not the same font as its TTF (every table and every glyph outline).
 
 The other `.woff2` files are the latin subset of the Google Fonts distribution (fetched 2026-12-09 from the Google Fonts CSS API, `fonts.gstatic.com`; licences from the `google/fonts` repository), unmodified. They are for the picture styles (`packages/ui/src/scroll/picture/styled/`): they are not in the root layout's `useFonts`, which would delay every screen, but loaded when a styled picture needs them (`apps/client/theme/picture-fonts.ts`). Characters outside the latin subset fall back to the page's serif or sans-serif.
 

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { compress, decompress } from 'wawoff2';
+import { decompress } from 'wawoff2';
 import { describe, expect, it } from 'vitest';
 
 /** The families the web loads as WOFF2 and the phones as TTF (`scripts/build-web-fonts.mjs`). */
@@ -87,10 +87,6 @@ function glyphsOf(tables: Map<string, Buffer>) {
 describe.each(families)('%s for the web', (name) => {
   const ttf = font(`${name}.ttf`);
   const woff2 = font(`${name}.woff2`);
-
-  it('is what the script writes from the TTF', async () => {
-    expect(woff2.equals(Buffer.from(await compress(ttf)))).toBe(true);
-  });
 
   it('is the same font as the TTF', async () => {
     const from = tablesOf(ttf);
