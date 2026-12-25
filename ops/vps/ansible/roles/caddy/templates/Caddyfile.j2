@@ -76,7 +76,19 @@
 		}
 		root * /srv/knowscroll/{{ w.name }}/current/web
 		header Cache-Control "public, max-age=31536000, immutable"
+{% if w.name in ks_missing_asset_no_store_worlds %}
+		# A missing file must not be remembered for a year (#1069). pass_thru hands on only what file_server has no
+		# file for; it is still the same empty 404, with no-store. An existing file's answer ends at file_server.
+		route {
+			file_server {
+				pass_thru
+			}
+			header Cache-Control "no-store"
+			error 404
+		}
+{% else %}
 		file_server
+{% endif %}
 	}
 {% if w.name in ks_v2_live_pictures_worlds %}
 	# #895 (D-480): the sandboxed frame of the live code pictures. The app frames this one file (frame-src above) as

@@ -140,6 +140,9 @@ answers carry their own headers (`default-src 'none'`, no framing, `no-referrer`
 `roles/caddy/files/live-frame-content-security-policy.txt` (scripts from itself only, no network, no frames, `sandbox allow-scripts`, framed by its own origin) without
 `X-Frame-Options`. With the list empty the rendered Caddyfile is byte for byte what it was.
 
+A file under `/assets/` or `/_expo/` is cached for a year (`immutable`). In a world listed in `ks_missing_asset_no_store_worlds`
+(dev only, #1069) a missing one still answers 404, with `Cache-Control: no-store`; elsewhere that 404 carries the one-year value too.
+
 ### Operator sign-in on dev or stage (D-007)
 
 A disposable test account is signed in with a one-time link minted on the server (never in live:
