@@ -342,6 +342,12 @@ export type ResolveSession = (token: string) => Promise<ActiveSession | undefine
 /** Use case: whether a session that authenticated a socket still holds. */
 export type SessionValid = (session: { readonly sessionId: string; readonly accountId: string }) => Promise<boolean>;
 
+/**
+ * Use case: which of these sessions still hold now, asked in one read for the many sockets of a room. The answer maps
+ * each one that holds to its account; a session that is missing from it does not hold.
+ */
+export type ReadLiveSessions = (sessionIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+
 /** Why sessions end: the person signed out (here or everywhere), or another sign-in replaced it. */
 export type SessionEndReason = 'signed_out' | 'signed_out_everywhere' | 'replaced';
 
@@ -368,6 +374,7 @@ export const PEEK_SIGN_IN_LINK = Symbol('identity.peekSignInLink');
 export const REDEEM_SIGN_IN = Symbol('identity.redeemSignIn');
 export const RESOLVE_SESSION = Symbol('identity.resolveSession');
 export const SESSION_VALID = Symbol('identity.sessionValid');
+export const READ_LIVE_SESSIONS = Symbol('identity.readLiveSessions');
 export const SIGN_OUT = Symbol('identity.signOut');
 export const SWEEP_SIGN_IN_RECORDS = Symbol('identity.sweepSignInRecords');
 
