@@ -1,6 +1,6 @@
 /**
  * The rows of a private room's invite links (migration 0144) as the use cases read them. The store that reads and writes them is
- * `LinkStore`, with the room's other stores in `ports.ts`. A link names its secret only by the secret's SHA-256, in hex.
+ * `LinkStore`, with the room's other stores in `ports/`. A link names its secret only by the secret's SHA-256, in hex.
  */
 
 export interface LinkRow {
