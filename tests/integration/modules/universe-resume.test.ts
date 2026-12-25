@@ -308,6 +308,10 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
     await readPart(after, corrected);
     expect(await resumeOf(before)).toMatchObject({ assetId: pair.two.assetId, part: 2, total: 2 });
     expect(await resumeOf(after)).toBeNull();
+    // Nor does the opening of revision 2 count as a newer opening of revision 1, for someone who has opened both.
+    await readPart(before, parts.one);
+    await readPart(before, corrected);
+    expect(await resumeOf(before)).toMatchObject({ assetId: parts.two.assetId, total: 3 });
   });
 
   it('looks at the newest eight openings: an eighth later one puts the series out of sight', async () => {
