@@ -17,6 +17,7 @@
       "entry": [
         "app/**/*.tsx",
         "platform/**/*.web.ts",
+        "theme/app-font-files.web.ts",
         "e2e/*.spec.ts",
         "e2e/split.mjs",
         "features/emoji/box-emoji.web.tsx",
