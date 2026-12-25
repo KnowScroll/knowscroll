@@ -580,13 +580,12 @@ describe('reads that disagree with each other', () => {
     expect(s.getState().failedSystemIds).toBeUndefined();
   });
 
-  // What happens today, not what should: the sky read the whole map asks for is merged into the run that asks, so it
-  // never happens, and it still counts as that refresh's one. A fix for that changes this expectation.
-  it('counts a whole map read newer than its sky as the refresh’s one automatic sky read', async () => {
+  it('reads the sky once more after a whole map read newer than it', async () => {
     const { h, s, finish } = await overtakenSystemRead();
     await finish();
-    expect(s.getState().status).toBe('ready');
-    expect(h.only('/scenes/sky/read')).toHaveLength(3);
+    await vi.waitFor(() => expect(s.getState().sky?.sceneRevision).toBe(h.world.w.sceneRevision));
+    await settled(s);
+    expect(h.only('/scenes/sky/read')).toHaveLength(4);
   });
 });
 
