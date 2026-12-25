@@ -34,6 +34,27 @@ TSDoc on public operations and important contracts covers purpose, inputs, outpu
 
 Every package and backend module has a README covering purpose and ownership, public entry points and dependency direction, how it takes part in a real journey, configuration and runtime responsibilities, CI verification, important failure and recovery behaviour, and links to related contracts and decisions. Backend module READMEs also name their tables, use cases, jobs, notices, lock order and erasure ownership. Organise READMEs by behaviour, not by issue number, and mark each capability as planned, implemented or runtime-verified.
 
+## Instructions for coding agents
+
+Rules live in `AGENTS.md`: the root one, and a short one in each busy folder. Keep each one short.
+
+- Codex reads the files from the repository root down to the folder it starts in. Started at the root, it reads a folder's file only when told to, so the root file tells it.
+- Claude Code reads the `CLAUDE.md` beside each file, whose only line is `@AGENTS.md`. When you add an `AGENTS.md`, add that `CLAUDE.md` too.
+- Gemini CLI reads the name set in `.gemini/settings.json`, and a folder's file when it opens a file there.
+
+## Git hooks
+
+`pnpm install` sets `core.hooksPath` to `.githooks` (not in CI, and not over hooks or a `core.hooksPath` you already have).
+
+- `pre-push` refuses any update of `main` and any push that is not a fast-forward. Only `scripts/promote.sh live`, run by hand in a terminal, may move `main`.
+- `pre-commit` looks at staged files only: obvious secrets and env files, then format and lint. It changes nothing. A file it cannot check is refused; it lets a commit pass unchecked only when Node or a dependency is not installed. Full checks stay in CI.
+- A branch older than these hooks has no `.githooks` folder, so it has no hooks until it merges `dev`.
+- Test them with `node --test .githooks/hooks.test.mjs .githooks/staged-tools.test.mjs`.
+
+## Fixed waits in tests
+
+`node scripts/fixed-waits.mjs` counts `waitForTimeout` calls and sleeps in tests. Each file must have exactly its number in `scripts/fixed-waits.json`, and the number only goes down. Wait for the condition instead. After you remove waits, run it with `--write` and commit the lower number.
+
 ## Providers and money
 
 - **MiniMax:** use it as much as the work needs until the token plan's 5-hour window limit is reached; then continue with other work and resume after the window resets. Scroll writing uses `MiniMax-M3.1-Flash`; check the response's `model` field, because unknown model names are silently served by another model (D-031). Calls run only in workers or operator commands, never in the client, an HTTP handler or a database transaction.
@@ -42,7 +63,7 @@ Every package and backend module has a README covering purpose and ownership, pu
 
 ## Environments and safety
 
-- Never update `main` and never deploy production; only the owner or XZNON promote to live. The agent acts as the owner's GitHub account (`Legend101Zz`), so this rests on discipline plus `.claude/hooks/refuse-main-update.mjs`, which loads only for sessions started inside a checkout. A main-targeted PR may be prepared, never merged.
+- Never update `main` and never deploy production; only the owner or XZNON promote to live. The agent acts as the owner's GitHub account (`Legend101Zz`), so this rests on discipline plus two local guards: the `pre-push` hook (every tool, in checkouts that have it) and `.claude/hooks/refuse-main-update.mjs` (Claude sessions started inside a checkout). A main-targeted PR may be prepared, never merged.
 - `dev` deploys on push; `stage` moves only by `scripts/promote.sh stage`. The v2 dev database may be dumped to the SSD and recreated (D-030). Never touch the owner's Mac database, the v1 databases, production media or `knowscroll_pool` rows directly.
 - Never print, echo, cat or interpolate a secret into any command, log, issue or report: that includes `.env` values, `/etc/knowscroll/**` env files and anything derived from them, such as a `DATABASE_URL` with a password. Name variables, not values. A provider response can carry a third party's credential (a presigned URL): redact at the recording boundary (CF-10).
 - No provider credentials in the client, Git, logs or evidence.

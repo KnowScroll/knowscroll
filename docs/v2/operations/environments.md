@@ -427,7 +427,7 @@ v2's units in that world if they run, and a `systemctl` failure leads to the rol
 
 ### Promote (`scripts/promote.sh stage`)
 
-Unchanged: dev's healthy commit is fast-forwarded to `stage` if `checks` passed on it. The push runs
+Dev's healthy commit is fast-forwarded to `stage` if a merge group, push or dispatch run of `checks` passed on it (a pull request run is no proof). The push runs
 deploy.yml, which reuses the server's copy (`promote`) and checks that stage reports the same
 artifact hash as the tested release. The script now also prints dev's artifact.
 
