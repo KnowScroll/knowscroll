@@ -2,13 +2,20 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ActiveDwellPayloadSchema, BlockInteractionPayloadSchema, type InteractionEvent } from '@knowscroll/contracts';
+import {
+  ActiveDwellPayloadSchema,
+  BlockInteractionPayloadSchema,
+  OBSERVATION_LIMITS,
+  type InteractionEvent,
+} from '@knowscroll/contracts';
 import type { EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { projectScrollReadingQueue } from '@knowscroll/backend/modules/evidence';
+import { capturing } from '../load/measure.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo, coverage, dwell, event, openActive, type OpenedFixture } from '../support/observations.js';
+import { pauseAndResume, recordingPerson } from '../support/recording-person.js';
 import { admitStarter, scrollUseCases, starterSource } from '../support/scroll.js';
 
 const StoredEnvelope = z.strictObject({
@@ -69,6 +76,13 @@ describe('observation intake (real database)', () => {
   async function setup(): Promise<{ person: FixturePerson; exposure: OpenedFixture }> {
     const person = await seedPerson(database.db);
     return { person, exposure: await openActive(useCases, person, starter) };
+  }
+
+  /** Stores `count` old observations of the exposure without going through the intake. */
+  async function fill(person: FixturePerson, exposure: OpenedFixture, count: number): Promise<void> {
+    await sql`insert into evidence.observations (universe_id, id, event_id, session_id, device_sequence, exposure_id, seq, asset_id, asset_revision, schema_version, kind, instrumentation_version, occurred_at, received_at, payload, privacy_epoch)
+      select ${person.universeId}::uuid, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, ${exposure.exposureId}::uuid, n, ${exposure.assetId}::uuid, ${exposure.assetRevision}, 'interaction.v1', 'scroll.active_dwell', 1, now(), now(), '{"activeIntervalsMs":[]}'::jsonb, 1
+      from generate_series(1, ${count}::int) as n`.execute(database.db);
   }
 
   it('refuses Reel playback for a Scroll exposure without storing evidence or work', async () => {
@@ -335,13 +349,155 @@ describe('observation intake (real database)', () => {
 
   it("refuses the rest of an exposure's events once its intake limit is reached", async () => {
     const { person, exposure } = await setup();
-    await sql`insert into evidence.observations (universe_id, id, event_id, session_id, device_sequence, exposure_id, seq, asset_id, asset_revision, schema_version, kind, instrumentation_version, occurred_at, received_at, payload, privacy_epoch)
-      select ${person.universeId}::uuid, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, ${exposure.exposureId}::uuid, n, ${exposure.assetId}::uuid, ${exposure.assetRevision}, 'interaction.v1', 'scroll.active_dwell', 1, now(), now(), '{"activeIntervalsMs":[]}'::jsonb, 1
-      from generate_series(1, 1000) as n`.execute(database.db);
+    await fill(person, exposure, 1000);
     const result = await ingest(person, [event(exposure, dwell([0, 500]))]);
     if (result.kind === 'ingested')
       expect(result.results[0]).toMatchObject({ status: 'rejected', reason: 'exposure_event_limit' });
     expect(await observationCount(person.universeId, exposure.exposureId)).toBe(1000);
+  });
+
+  /** Each answer as one word: the status, or why the event was refused. */
+  const verdicts = (result: Awaited<ReturnType<typeof ingest>>): string[] => {
+    if (result.kind !== 'ingested') throw new Error(`fixture batch was not ingested: ${result.kind}`);
+    return result.results.map((entry) => (entry.status === 'rejected' ? entry.reason : entry.status));
+  };
+  const storedSequences = async (exposure: OpenedFixture): Promise<number[]> =>
+    (
+      await database.db
+        .selectFrom('evidence.observations')
+        .select('seq')
+        .where('exposure_id', '=', exposure.exposureId)
+        .orderBy('seq')
+        .execute()
+    ).map((row) => row.seq);
+
+  it('sends as many statements for a full batch as for one event, new or retried', async () => {
+    const { person, exposure } = await setup();
+    const statements = async (events: readonly InteractionEvent[]) => {
+      const { value, queries } = await capturing(() => ingest(person, events));
+      expect(value).toMatchObject({ kind: 'ingested', rejected: 0 });
+      return queries.map((query) => query.text.trim().split(/\s+/u).slice(0, 3).join(' '));
+    };
+    const batch = (size: number) => Array.from({ length: size }, () => event(exposure, dwell([0, 500])));
+    const one = batch(1);
+    const full = batch(OBSERVATION_LIMITS.maxEventsPerBatch);
+    const forOne = await statements(one);
+    expect(forOne.length).toBeGreaterThan(5);
+    expect(await statements(full)).toEqual(forOne);
+    expect(await statements(full)).toEqual(await statements(one));
+    expect(await observationCount(person.universeId)).toBe(one.length + full.length);
+  });
+
+  it('decides repeats inside one batch against the events before them', async () => {
+    const { person, exposure } = await setup();
+    const first = event(exposure, dwell([0, 500]));
+    const otherContent = { ...first, payload: { activeIntervalsMs: [[0, 400]] } } as InteractionEvent;
+    const otherCase = { ...first, eventId: first.eventId.toUpperCase() };
+    const tooOld = event(exposure, dwell([0, 500]), {
+      occurredAt: new Date(Date.now() - 8 * 24 * 3_600_000).toISOString(),
+    });
+    const events = [first, first, otherContent, otherCase, tooOld, { ...tooOld, occurredAt: first.occurredAt }];
+    const result = await ingest(person, events);
+    expect(verdicts(result)).toEqual([
+      'accepted',
+      'duplicate',
+      'lineage_mismatch',
+      'lineage_mismatch',
+      'too_old',
+      // A refused event stored nothing, so its ID is still free.
+      'accepted',
+    ]);
+    expect(result).toMatchObject({ accepted: 2, duplicates: 1, rejected: 3 });
+    if (result.kind === 'ingested')
+      expect(result.results.map((entry) => entry.eventId)).toEqual(events.map((entry) => entry.eventId));
+    expect(await storedSequences(exposure)).toEqual([1, 2]);
+  });
+
+  it('cuts at the intake limit in the middle of a batch, for that exposure only', async () => {
+    const { person, exposure } = await setup();
+    const other = await openActive(useCases, person, starter);
+    await fill(person, exposure, 998);
+    const next = () => event(exposure, dwell([0, 500]));
+    const first = next();
+    const events = [first, event(other, dwell([0, 500])), next(), next(), first, event(other, dwell([0, 500])), next()];
+    expect(verdicts(await ingest(person, events))).toEqual([
+      'accepted',
+      'accepted',
+      'accepted',
+      'exposure_event_limit',
+      'duplicate',
+      'accepted',
+      'exposure_event_limit',
+    ]);
+    expect((await storedSequences(exposure)).slice(-3)).toEqual([998, 999, 1000]);
+    expect(await storedSequences(other)).toEqual([1, 2]);
+    expect(await projectionJobs(person.universeId)).toBe(2);
+  });
+
+  it('stores nothing of a batch that fails on a later event, and reads no stored event for a refused one', async () => {
+    const { person, exposure } = await setup();
+    const broken = event(exposure, dwell([0, 500]));
+    await ingest(person, [broken]);
+    await sql`update evidence.observations set payload = jsonb_set(payload, '{recording,v}', '9') where event_id = ${broken.eventId}::uuid`.execute(
+      database.db,
+    );
+    const fresh = () => event(exposure, dwell([0, 500]));
+    await expect(ingest(person, [fresh(), broken, fresh()])).rejects.toThrow();
+    expect(await storedSequences(exposure)).toEqual([1]);
+    expect(await projectionJobs(person.universeId)).toBe(1);
+    expect(verdicts(await ingest(person, [{ ...broken, exposureId: randomUUID() }, fresh()]))).toEqual([
+      'exposure_unknown',
+      'accepted',
+    ]);
+  });
+
+  it('accepts a recorder session only for its own exposure and generation, and never on the legacy route', async () => {
+    const recorded = await scrollUseCases(database, { recording: true });
+    try {
+      const person = await recordingPerson(database);
+      const open = async (recordingGeneration: number) => {
+        const exposure = await openActive(recorded, person, starter, { activate: false });
+        const sessionId = randomUUID();
+        const activated = await recorded.activateExposure(person.authority, {
+          commandId: sessionId,
+          exposureId: exposure.exposureId,
+          recordingGeneration,
+        });
+        expect(activated.kind).toBe('activated');
+        return { exposure, sessionId };
+      };
+      const send = (recordingGeneration: number, events: readonly InteractionEvent[]) =>
+        recorded.ingestObservations(person.authority, {
+          version: 'observation-batch.v2',
+          recordingGeneration,
+          instrumentationVersion: 1,
+          events,
+        });
+      const [a, b] = [await open(1), await open(1)];
+      const from = (exposure: OpenedFixture, sessionId: string) => event(exposure, dwell([0, 500]), { sessionId });
+      expect(
+        verdicts(
+          await send(1, [
+            from(a.exposure, a.sessionId),
+            from(a.exposure, b.sessionId),
+            from(b.exposure, b.sessionId.toUpperCase()),
+            from(b.exposure, randomUUID()),
+          ]),
+        ),
+      ).toEqual(['accepted', 'lineage_mismatch', 'accepted', 'lineage_mismatch']);
+      expect(verdicts(await ingest(person, [from(a.exposure, a.sessionId), from(a.exposure, randomUUID())]))).toEqual([
+        'lineage_mismatch',
+        'accepted',
+      ]);
+      await pauseAndResume(database, person);
+      const c = await open(3);
+      expect(verdicts(await send(3, [from(a.exposure, a.sessionId), from(c.exposure, c.sessionId)]))).toEqual([
+        'lineage_mismatch',
+        'accepted',
+      ]);
+    } finally {
+      await recorded.close();
+    }
   });
 
   it('refuses a batch from an older privacy epoch and one that is too large, writing nothing', async () => {

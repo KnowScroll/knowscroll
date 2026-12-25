@@ -16,6 +16,7 @@ export function ActivatedReelView({
   onMutedChange,
   positionRef,
   controls,
+  small,
   retainedGrant,
   renderStage,
   children,
@@ -35,6 +36,8 @@ export function ActivatedReelView({
   readonly positionRef?: Ref<ReelPositionHandle>;
   /** Leave play and pause to the screen: `{ tapToToggle: false, controlsRef }`. */
   readonly controls?: ReelPlayerControlProps;
+  /** See `ReelPlayer`. */
+  readonly small?: boolean | undefined;
   readonly retainedGrant?: {
     active(): boolean;
     get(): { path: string; expiresAt: string } | undefined;
@@ -68,6 +71,7 @@ export function ActivatedReelView({
       initialPlaying={initialPlaying}
       onMutedChange={onMutedChange}
       positionRef={positionRef}
+      small={small}
       {...controls}
       onSample={sample}
       onDiscontinuity={discontinuity}

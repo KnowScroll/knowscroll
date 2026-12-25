@@ -6,10 +6,12 @@ import {
   apiContract,
   OwnPresencePreferenceSchema,
   OwnReadReceiptsSchema,
+  OwnTypingSchema,
   PresencePreferenceAcceptanceSchema,
   ReadReceiptsAcceptanceSchema,
   SharingVisibilityAcceptanceSchema,
   SharingVisibilitySchema,
+  TypingAcceptanceSchema,
   VisitorWorldSnapshotSchema,
 } from '@knowscroll/contracts';
 import { VISIBILITY_USE_CASES, type SocialResult, type VisibilityUseCases } from '@knowscroll/backend/modules/social';
@@ -36,9 +38,9 @@ function answer<T extends Scoped>(caller: Caller, schema: z.ZodType<T>, result: 
 }
 
 /**
- * `/v1/social/visibility`, `/v1/social/presence/preference`, `/v1/social/read-receipts` and
+ * `/v1/social/visibility`, `/v1/social/presence/preference`, `/v1/social/read-receipts`, `/v1/social/typing` and
  * `/v1/social/visits/read`: what a person lets friends see, whether the people they talk with see how far
- * they have read, and a friend's visit. Handlers only map outcomes; every use case rechecks
+ * they have read and that they are writing, and a friend's visit. Handlers only map outcomes; every use case rechecks
  * authority itself. Nothing here is cached, and a visit answer for someone who may not see the
  * universe is the same `unavailable` snapshot whatever the reason.
  */
@@ -129,6 +131,31 @@ export class VisibilityController {
         accepted.commandId !== input.commandId ||
         accepted.baseReadReceiptsRevision !== input.expectedReadReceiptsRevision
       )
+        throw socialProblem('INTERNAL');
+      return accepted;
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.sharing.typing)
+  typingRoute(@Req() request: Request) {
+    return implement(apiContract.sharing.typing).handler(async () => {
+      const caller = admittedCaller(request);
+      return answer(caller, OwnTypingSchema, await this.useCases.readOwnTyping(authorityOf(caller)));
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.sharing.setTyping)
+  setTypingRoute(@Req() request: Request) {
+    return implement(apiContract.sharing.setTyping).handler(async ({ input }) => {
+      const caller = admittedCaller(request);
+      const accepted = answer(
+        caller,
+        TypingAcceptanceSchema,
+        await this.useCases.setTyping(authorityOf(caller), input),
+      );
+      if (accepted.commandId !== input.commandId || accepted.baseTypingRevision !== input.expectedTypingRevision)
         throw socialProblem('INTERNAL');
       return accepted;
     });

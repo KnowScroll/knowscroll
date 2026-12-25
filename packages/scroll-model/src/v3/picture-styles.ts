@@ -21,7 +21,7 @@ export type PictureStyleId = (typeof PICTURE_STYLE_IDS)[number];
 
 /**
  * The fixed style of each topic of today's catalogue. Fixed so a reader never sees a topic change its look. The topics of
- * one system all differ, and no style is used more than three times (twenty topics over nine styles; D-481).
+ * one system all differ, and no style is used more than three times (twenty-four topics over nine styles; D-481, D-518).
  */
 const STYLE_OF_CATALOGUE_TOPIC: Readonly<Record<string, PictureStyleId>> = {
   'earth.seasons': 'notebook',
@@ -46,6 +46,12 @@ const STYLE_OF_CATALOGUE_TOPIC: Readonly<Record<string, PictureStyleId>> = {
   'computing.browsers': 'blueprint',
   'computing.algorithms': 'mix',
   'history.industrial-revolution': 'riso',
+  // The four topics of #1065 (D-518). History's second topic takes ink, the one style that suits History and was used once; the
+  // three How things work topics take the plain drawing styles that suit machines, forces and measures (blueprint, chalk, sketch).
+  'history.true-stories': 'ink',
+  'how-things-work.everyday-mechanisms': 'blueprint',
+  'how-things-work.forces-at-work': 'chalk',
+  'how-things-work.shapes-and-distances': 'sketch',
 };
 
 /** The topics the fixed table names, for tests that check it against the catalogue. */
@@ -59,6 +65,7 @@ const SUITS_OF_SYSTEM: Readonly<Record<string, readonly PictureStyleId[]>> = {
   'human-body': ['sketch', 'cutout', 'engraving', 'notebook'],
   computing: ['blueprint', 'riso'],
   history: ['ink', 'riso', 'engraving', 'notebook'],
+  'how-things-work': ['blueprint', 'chalk', 'sketch', 'ink'],
 };
 
 /** The styles that suit the system of a topic id: the part before its first dot. */

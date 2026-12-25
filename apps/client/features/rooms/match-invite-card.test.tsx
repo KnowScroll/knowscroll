@@ -95,9 +95,8 @@ describe('the card for a room you were matched into (V6_P02)', () => {
     const { scope, queryClient } = scopeOf(() => Promise.resolve(answered(true)));
     await show(scope, queryClient, invite());
     const card = screen.getByLabelText('A room for you: Black Hole Hours');
-    expect(within(card).getByText('Matched by KnowScroll')).toBeOnTheScreen();
     expect(within(card).getByText('New room')).toBeOnTheScreen();
-    expect(within(card).getByText('Matched · 5 readers · 2 said yes')).toBeOnTheScreen();
+    expect(within(card).getByText('Matched by KnowScroll · 5 readers')).toBeOnTheScreen();
     expect(within(card).getByText('Black Hole Hours')).toBeOnTheScreen();
     expect(within(card).getByText(/^For five people who keep reading about black holes/)).toBeOnTheScreen();
     expect(within(card).getByText('Lena and Omar are in. 2 more invited.')).toBeOnTheScreen();

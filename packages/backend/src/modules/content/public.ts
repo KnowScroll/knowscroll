@@ -467,10 +467,13 @@ export const READ_REEL_FOR_SCROLL = Symbol('content.readReelForScroll');
  * and `follow` (one job at a time in the world, `engine_busy`, `already_published`, `too_few_facts`, `twin_missing`, `recipe_unknown`,
  * `engine_down`; the copy, the checks and the publication), sharing the operator's ledger, plus `followOpen` (looks at whatever attempt the
  * ledger holds in flight, whoever ordered it) and one rule of its own: a recipe whose last attempt ended today after the engine finished
- * is not ordered again until the next UTC day (`failed_today`). Bound only by the worker, and only where
+ * is not ordered again until the next UTC day (`failed_today`), and `orderNextLibraryReel` (#1063, D-517), which orders the Reel of the oldest
+ * library Scroll that has none under a daily cap, a spend cap and a number of takes. Bound only by the worker, and only where
  * cutroom-v2 is configured: its token never reaches the API. A worker without cutroom-v2 binds `null`.
  */
 export type {
+  LibraryReelLimits,
+  LibraryReelOutcome,
   ReelFollowOutcome,
   ReelOpenFollow,
   ReelOrderOutcome,
@@ -711,6 +714,15 @@ export type ReadOfferEncounter = (
   request: EncounterRef & { readonly capabilities: unknown },
 ) => Promise<{ readonly encounter: EncounterSnapshot; readonly cover?: OfferCover } | undefined>;
 export type ReadContinuations = (scope: PersonalScopeTx, source: EncounterRef) => Promise<readonly ContinuityLink[]>;
+/**
+ * The `next` link of each of these exact revisions that {@link ReadContinuations} would give, all of them in one read and in no order;
+ * a revision without one is left out.
+ */
+export type ReadNextLinks = (
+  scope: PersonalScopeTx,
+  sources: readonly EncounterRef[],
+) => Promise<readonly Pick<ContinuityLink, 'source' | 'target'>[]>;
+export const READ_NEXT_LINKS = Symbol('content.readNextLinks');
 export type ResolveContinuityLink = (
   scope: PersonalScopeTx,
   expected: {
@@ -1206,6 +1218,13 @@ export type ContentSequence =
  */
 export type ReadContentSequence = (scope: PersonalScopeTx, root: ContentRef) => Promise<ContentSequence | undefined>;
 export const READ_CONTENT_SEQUENCE = Symbol('content.readContentSequence');
+
+/** Port: `ReadContentSequence` for many roots at once: each root's answer, in the order asked. */
+export type ReadContentSequences = (
+  scope: PersonalScopeTx,
+  roots: readonly ContentRef[],
+) => Promise<readonly (ContentSequence | undefined)[]>;
+export const READ_CONTENT_SEQUENCES = Symbol('content.readContentSequences');
 
 /** Minimized current immutable facts, bounded by canonical document validation. No rendering grant. */
 export type KeepPositionTarget =

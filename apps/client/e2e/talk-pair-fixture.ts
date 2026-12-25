@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
+import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
 /**
@@ -42,12 +44,21 @@ interface Stored {
   author: Who;
   recordedAt: string;
   text: string;
+  /** A shared Reel or Scroll; its words are then the note. */
+  shared?: SharedWork;
   replyTo: number | null;
   reactions: { kind: string; by: Who }[];
 }
 
-const KINDS = ['spark', 'mind_blown', 'ha', 'heart', 'question'];
+export interface SharedWork {
+  readonly kind: 'reel' | 'scroll';
+  readonly title: string;
+  readonly assetId: string;
+}
+
+const isOneOfTheFive = (kind: string) => (MESSAGE_REACTION_KINDS as readonly string[]).includes(kind);
 const cursor = (n: number) => `kcc1_${'A'.repeat(25)}${String(n)}`;
+const historyCursor = (before: number) => `kch1_${'A'.repeat(25)}${String(before)}`;
 const cursorValue = (token: string) => Number(token.replace(/^kcc1_A*/, ''));
 
 export function pairWorld() {
@@ -67,6 +78,19 @@ export function pairWorld() {
     sharing.asha.shared && sharing.ravi.shared ? { peerRead: { throughSequence: sharedThrough[other(who)] } } : {};
   const find = (sequence: number) => messages.find((message) => message.sequence === sequence)!;
 
+  /** Threads both are in, for Talk's list and "Shared here". */
+  const threads: { name: string; root: SharedWork; unread: number }[] = [];
+  let universeShared = false;
+  /** What each person kept, the newest first. */
+  const kept: Record<Who, readonly SharedWork[]> = { asha: [], ravi: [] };
+  /** What was asked to be made, the chat and threads, and what was searched for. */
+  const asked = { chats: 0, threads: [] as Record<string, unknown>[], searches: [] as Record<string, unknown>[] };
+
+  const contentOf = ({ kind, title, assetId }: SharedWork) => ({
+    status: 'available',
+    target: { assetId, assetRevision: 1 },
+    metadata: { kind, title, summary: 'An authored summary.', language: 'en' },
+  });
   const quoteOf = (sequence: number) => {
     const original = find(sequence);
     return {
@@ -75,36 +99,44 @@ export function pairWorld() {
       original: { status: 'available', author: people[original.author], preview: original.text },
     };
   };
-  const view = (message: Stored, viewer: Who) => ({
+  /** Like the server: emoji reactions only for a page that says it can draw them (D-516). */
+  const reactionsFor = (message: Stored, viewer: Who, emoji: boolean) => {
+    const reactions = [...new Set(message.reactions.map(({ kind }) => kind))]
+      .filter((kind) => emoji || isOneOfTheFive(kind))
+      .sort(compareReactionKinds)
+      .map((kind) => {
+        const by = message.reactions.filter((reaction) => reaction.kind === kind);
+        return {
+          kind,
+          mine: by.some((reaction) => reaction.by === viewer),
+          people: by.map((reaction) => people[reaction.by]),
+        };
+      });
+    return reactions.length === 0 ? {} : { reactions };
+  };
+  const view = (message: Stored, viewer: Who, read: Record<string, unknown>) => ({
     messageId: message.messageId,
     sequence: message.sequence,
     status: 'available',
     author: people[message.author],
     recordedAt: message.recordedAt,
     ...(message.replyTo === null ? {} : { replyTo: quoteOf(message.replyTo) }),
-    ...(message.reactions.length === 0
-      ? {}
-      : {
-          reactions: KINDS.flatMap((kind) => {
-            const by = message.reactions.filter((reaction) => reaction.kind === kind);
-            return by.length === 0
-              ? []
-              : [
-                  {
-                    kind,
-                    mine: by.some((reaction) => reaction.by === viewer),
-                    people: by.map((reaction) => people[reaction.by]),
-                  },
-                ];
-          }),
-        }),
-    body: { kind: 'text', text: message.text },
+    ...reactionsFor(message, viewer, read['emojiReactions'] === true),
+    body:
+      message.shared === undefined
+        ? { kind: 'text', text: message.text }
+        : {
+            kind: 'content',
+            content: contentOf(message.shared),
+            ...(message.text === '' ? {} : { note: message.text }),
+          },
   });
 
   const world = {
     messages,
+    asked,
     /** A message by `who`, `minutesAgo` minutes ago, optionally answering the one with this sequence. */
-    say(who: Who, text: string, options: { replyTo?: number; minutesAgo?: number } = {}) {
+    say(who: Who, text: string, options: { replyTo?: number; minutesAgo?: number; shared?: SharedWork } = {}) {
       const sequence = messages.length + 1;
       messages.push({
         sequence,
@@ -113,6 +145,7 @@ export function pairWorld() {
         author: who,
         recordedAt: new Date(Date.now() - (options.minutesAgo ?? 0) * 60_000).toISOString(),
         text,
+        ...(options.shared === undefined ? {} : { shared: options.shared }),
         replyTo: options.replyTo ?? null,
         reactions: [],
       });
@@ -127,6 +160,18 @@ export function pairWorld() {
         : message.reactions.filter((reaction) => !(reaction.kind === kind && reaction.by === who));
       message.changeSequence = ++changes;
       return true;
+    },
+    /** Both are in this thread, about this work. */
+    inThread(name: string, root: SharedWork, unread = 0) {
+      threads.push({ name, root, unread });
+    },
+    /** What this person has in Keep, the newest first: what they can share into the chat. */
+    keeps(who: Who, works: readonly SharedWork[]) {
+      kept[who] = works;
+    },
+    /** Each lets the other visit their universe; without it a visit is refused. */
+    shareUniverses() {
+      universeShared = true;
     },
     /** Turns a person's own SEEN switch on or off, as their Account page would. */
     setSeen(who: Who, shared: boolean) {
@@ -180,7 +225,7 @@ export function pairWorld() {
                           peer: people[other(who)],
                           latestMessageSequence: newest.sequence,
                           own: { readThroughSequence: newest.sequence, muted: false },
-                          lastMessage: view({ ...newest, reactions: [], replyTo: null }, who),
+                          lastMessage: view({ ...newest, reactions: [], replyTo: null }, who, body),
                         },
                       ],
                 continuation: { kind: 'end' },
@@ -199,11 +244,11 @@ export function pairWorld() {
                 own: { readThroughSequence: readThrough[who], muted: false },
                 ...peerReadFor(who),
                 latestMessageSequence: messages.length,
-                messages: page.map((message) => view(message, who)),
+                messages: page.map((message) => view(message, who, body)),
                 limit,
                 history:
                   messages.length > limit
-                    ? { kind: 'more', cursor: `kch1_${'A'.repeat(25)}${String(messages.length - limit + 1)}` }
+                    ? { kind: 'more', cursor: historyCursor(messages.length - limit + 1) }
                     : { kind: 'end' },
                 catchUpCursor: cursor(changes),
               },
@@ -222,11 +267,40 @@ export function pairWorld() {
                 conversation: pairConversation(who),
                 limit,
                 requestCursor: body['cursor'],
-                messages: page.map((message) => view(message, who)),
+                messages: page.map((message) => view(message, who, body)),
                 continuation:
                   first !== undefined && first.sequence > 1
-                    ? { kind: 'more', cursor: `kch1_${'A'.repeat(25)}${String(first.sequence)}` }
+                    ? { kind: 'more', cursor: historyCursor(first.sequence) }
                     : { kind: 'end' },
+                ...(before > messages.length ? {} : { newer: historyCursor(before + limit) }),
+              },
+            };
+          }
+          // Newest first, like the server; the words are plain ones, in any case.
+          case '/v1/social/search': {
+            asked.searches.push(body);
+            const words = String(body['words']).toLowerCase();
+            const { conversationId } = pairConversation(who);
+            const here = body['within'] === undefined || body['within'] === conversationId;
+            const hits = messages.filter(({ text }) => here && text.toLowerCase().includes(words)).toReversed();
+            return {
+              json: {
+                version: 'talk-search.v1',
+                readId: body['readId'],
+                scope,
+                status: 'ready',
+                limit: body['limit'],
+                items: hits.slice(0, Number(body['limit'])).map((message) => ({
+                  place: { kind: 'direct', conversation: pairConversation(who), peer: people[other(who)] },
+                  messageId: message.messageId,
+                  sequence: message.sequence,
+                  author: people[message.author],
+                  mine: message.author === who,
+                  recordedAt: message.recordedAt,
+                  excerpt: message.text,
+                  around: historyCursor(message.sequence + 25),
+                })),
+                continuation: { kind: 'end' },
               },
             };
           }
@@ -248,14 +322,67 @@ export function pairWorld() {
                 throughChangeSequence: changes,
                 changes: page.map((message) => ({
                   changeSequence: message.changeSequence,
-                  message: view(message, who),
+                  message: view(message, who, body),
                 })),
                 continuation: { kind: 'caught_up', cursor: cursor(changes) },
               },
             };
           }
+          case '/v1/social/friends/page':
+            return {
+              json: {
+                version: 'friend-pages.v2',
+                requestId: body['requestId'],
+                scope,
+                filter: body['filter'],
+                snapshotRevision: 1,
+                items: [
+                  {
+                    state: 'friends',
+                    peer: people[other(who)],
+                    pairRevision: 1,
+                    availability: { state: 'unknown' },
+                  },
+                ],
+              },
+            };
+          case '/v1/social/conversations/start':
+            asked.chats += 1;
+            return {
+              json: { ...receipt(body), operation: 'conversation.start', peerPersonId: people[other(who)].personId },
+            };
+          case '/v1/social/threads/create':
+            asked.threads.push(body);
+            return {
+              json: {
+                version: 'content-thread.v1',
+                scope,
+                commandId: body['commandId'],
+                recordedAt: new Date().toISOString(),
+                replayed: false,
+                outcome: 'accepted',
+                operation: 'thread.create',
+                thread: { threadId: id(440), membershipId: id(441), membershipRevision: 1 },
+              },
+            };
           case '/v1/social/conversations/send': {
-            const sent = body['body'] as { text: string };
+            const sent = body['body'] as
+              | { kind: 'text'; text: string }
+              | { kind: 'content'; target: { assetId: string; assetRevision: number }; note?: string };
+            if (sent.kind === 'content') {
+              const shared = kept[who].find(({ assetId }) => assetId === sent.target.assetId);
+              if (shared === undefined) return problem;
+              const sequence = world.say(who, sent.note ?? '', { shared });
+              return {
+                json: {
+                  ...receipt(body),
+                  operation: 'message.send',
+                  messageId: id(1000 + sequence),
+                  messageSequence: sequence,
+                  sent: { kind: 'content', target: sent.target },
+                },
+              };
+            }
             const answered = body['replyTo'];
             const original = answered === undefined ? undefined : messages.find((m) => m.messageId === answered);
             if (answered !== undefined && original === undefined) return problem;
@@ -270,6 +397,27 @@ export function pairWorld() {
               },
             };
           }
+          case '/v1/saved':
+            return {
+              json: {
+                pagination: 'saved-page.v1',
+                consistency: 'live',
+                scope,
+                filter: 'all',
+                limit: 20,
+                revision: 1,
+                items: kept[who].map(({ kind, title, assetId }, n) => ({
+                  savedEntryId: id(700 + n),
+                  assetId,
+                  assetRevision: 1,
+                  savedAt: new Date(Date.now() - n * 60_000).toISOString(),
+                  kind,
+                  availability: 'available',
+                  metadata: { kind, title, summary: 'An authored summary.', language: 'en' },
+                })),
+                continuation: { status: 'end' },
+              },
+            };
           case '/v1/social/conversations/react': {
             const target = messages.find((message) => message.messageId === body['messageId']);
             if (target === undefined) return problem;
@@ -307,6 +455,8 @@ export function pairWorld() {
                 shared: sharing[who].shared,
               },
             };
+          case '/v1/social/typing':
+            return { json: { version: 'sharing.v1', scope, typingRevision: 1, shared: true } };
           case '/v1/social/threads/inbox':
             return {
               json: {
@@ -316,7 +466,34 @@ export function pairWorld() {
                 status: 'ready',
                 limit: body['limit'],
                 viewRevision: 1,
-                items: [],
+                items: threads.map(({ name, root, unread }, n) => ({
+                  thread: { threadId: id(400 + n), membershipId: id(420 + n), membershipRevision: 1 },
+                  name,
+                  root: contentOf(root),
+                  state: 'joined',
+                  ownPersonId: people[who].personId,
+                  people: [people[other(who)]],
+                  latestMessageSequence: unread,
+                  own: { readThroughSequence: 0, muted: false },
+                  lastActivityAt: new Date(Date.now() - 86_400_000).toISOString(),
+                })),
+              },
+            };
+          case '/v1/social/visits/read':
+            return {
+              json: {
+                version: 'sharing.v1',
+                scope,
+                target: body['target'],
+                capabilities: body['capabilities'],
+                ...(universeShared
+                  ? {
+                      status: 'available',
+                      owner: people[other(who)],
+                      authority: { pairRevision: 3, publishedProjectionRevision: 1 },
+                      projection: { presentation: 'list.v1', systems: [] },
+                    }
+                  : { status: 'unavailable' }),
               },
             };
           case '/v1/privacy/recording/read':
@@ -330,7 +507,9 @@ export function pairWorld() {
               },
             };
           default:
-            return { status: 404, json: {} };
+            // What else Talk's list reads: rooms, notices and matching, and there is none of it. Unanswered, the list would
+            // say that some of it didn't load (D-506).
+            return isInboxPath(path) ? { json: emptyInbox(path, body, scope.accountId) } : { status: 404, json: {} };
         }
       };
     },
@@ -341,7 +520,7 @@ export function pairWorld() {
 export type PairWorld = ReturnType<typeof pairWorld>;
 
 /** Signs the page in as `who` and answers its requests from the shared world. */
-export async function openPair(page: Page, world: PairWorld, who: Who, viewport: { width: number; height: number }) {
+export async function servePair(page: Page, world: PairWorld, who: Who, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
   await page.route('**/auth/session', (route) =>
     route.fulfill({ json: { account: accounts[who], client: 'web', expiresAt: '2099-10-24T00:00:00.000Z' } }),
@@ -352,5 +531,16 @@ export async function openPair(page: Page, world: PairWorld, who: Who, viewport:
     const path = new URL(request.url()).pathname;
     return route.fulfill(answer(path, (request.postDataJSON() ?? {}) as Record<string, unknown>));
   });
-  await page.goto(pairAddress(who));
+}
+
+/** The same, and opens their chat or another address. */
+export async function openPair(
+  page: Page,
+  world: PairWorld,
+  who: Who,
+  viewport: { width: number; height: number },
+  address = pairAddress(who),
+) {
+  await servePair(page, world, who, viewport);
+  await page.goto(address);
 }

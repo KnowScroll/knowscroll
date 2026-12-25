@@ -24,7 +24,7 @@ type Recording = 'collecting' | 'paused';
  * A labelled fake of the Talk calls a challenge uses: the conversation read, the changes feed, send and the pick lock.
  * It keeps one challenge card for the person and answers the stage that follows their own pick. Never product data.
  */
-function fakeTalk(options: { recording?: Recording } = {}) {
+function fakeTalk(options: { recording?: Recording; farBack?: boolean } = {}) {
   const requests: { name: string; input: Record<string, unknown> }[] = [];
   const state: { pick?: number; stale: number; failNext: Error[]; recording: Recording; refreshed: number } = {
     stale: 0,
@@ -60,10 +60,10 @@ function fakeTalk(options: { recording?: Recording } = {}) {
         conversation,
         peer,
         own: { readThroughSequence: 1, muted: false },
-        latestMessageSequence: 1,
-        messages: [message()],
+        latestMessageSequence: options.farBack === true ? 99 : 1,
+        messages: options.farBack === true ? [{ ...message(), messageId: id(1099), sequence: 99 }] : [message()],
         limit: 30,
-        history: { kind: 'end' },
+        history: options.farBack === true ? { kind: 'more', cursor: 'before 99' } : { kind: 'end' },
         catchUpCursor: `kcc1_${'A'.repeat(25)}1`,
       }),
     changes: (input: Record<string, unknown>) =>
@@ -80,6 +80,15 @@ function fakeTalk(options: { recording?: Recording } = {}) {
         changes: [{ changeSequence: 2, message: message() }],
         continuation: { kind: 'caught_up', cursor: `kcc1_${'A'.repeat(25)}2` },
       }),
+    history: (input: Record<string, unknown>) => {
+      requests.push({ name: 'history', input });
+      return Promise.resolve({
+        status: 'ready',
+        messages: [message()],
+        continuation: { kind: 'end' },
+        newer: 'after 1',
+      });
+    },
     markRead: () => Promise.resolve({ acceptedThroughSequence: 1 }),
     lockChallenge: (input: Record<string, unknown>) => {
       requests.push({ name: 'lockChallenge', input });
@@ -146,6 +155,17 @@ describe('a challenge card in a conversation, on the client', () => {
       stage: 'locked',
       option: 1,
     });
+  });
+
+  it('shows the pick on a card far back as well, which a fresh read of the newest messages doesn’t bring', async () => {
+    const server = fakeTalk({ farBack: true });
+    const thread = createConversationThread({ scope: server.scope, conversation, newId });
+    await thread.load();
+    await thread.openAt(1, 'around 1');
+    await thread.lockChallenge(id(1001), 2);
+    expect(server.requests.filter((request) => request.name === 'history')).toHaveLength(2);
+    const [card] = thread.getState().messages;
+    expect(card).toMatchObject({ sequence: 1, body: { challenge: { stage: 'locked', option: 2 } } });
   });
 
   it('sends nothing while recording is paused, and says so on that card', async () => {

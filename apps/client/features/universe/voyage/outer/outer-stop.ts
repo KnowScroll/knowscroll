@@ -135,6 +135,14 @@ export const OuterStopContext = createContext<OuterStop | null>(null);
 /** The screen's outer stop, or null: every branch the outer stop adds checks for it. */
 export const useOuterStop = (): OuterStop | null => useContext(OuterStopContext);
 
+/**
+ * Whether the stage draws the web stop: the surface says `hasWeb` (your own Universe, 3D drawn, a star on the map), but the web
+ * stop is the outer stop's neighbour and lives in its store, so with no store (a friend's Universe, the gallery, the trial off)
+ * there is none, whatever `hasWeb` says. Everything that follows the web (its distances, its rail, the group stops) reads this,
+ * never `hasWeb` alone.
+ */
+export const webStopOf = (outer: OuterStop | null, hasWeb: boolean): boolean => outer !== null && hasWeb;
+
 const noop = () => () => undefined;
 const getAway = () => AWAY;
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { projectDisc, projectToScreen } from './screen-projection';
+import { ndcOfScreen, projectBody, projectDisc, projectToScreen } from './screen-projection';
 
 const size = { width: 400, height: 800 };
 
@@ -74,5 +74,83 @@ describe('projectDisc', () => {
     const centre = new THREE.Vector3(1, 2, -10);
     projectDisc(centre, 1, camera(), size);
     expect(centre.toArray()).toEqual([1, 2, -10]);
+  });
+});
+
+/** The projection the anchors, the renderer and the sky bend each wrote out by hand before they shared this module. */
+const byHand = (centre: THREE.Vector3, radius: number, view: THREE.Camera, box: { width: number; height: number }) => {
+  const point = centre.clone();
+  const edge = point.clone().addScaledVector(new THREE.Vector3().setFromMatrixColumn(view.matrixWorld, 0), radius);
+  point.project(view);
+  edge.project(view);
+  const x = (point.x * 0.5 + 0.5) * box.width;
+  return {
+    ndc: { x: point.x, y: point.y },
+    x,
+    y: (-point.y * 0.5 + 0.5) * box.height,
+    radiusPx: Math.abs((edge.x * 0.5 + 0.5) * box.width - x),
+    behind: point.z >= 1,
+  };
+};
+
+type Triple = readonly [number, number, number];
+
+describe('the shared projection against the hand-written one it replaced', () => {
+  const boxes = [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+    { width: 320, height: 568 },
+  ];
+  const posed = (box: { width: number; height: number }, at: Triple, look: Triple, fov: number) => {
+    const view = new THREE.PerspectiveCamera(fov, box.width / box.height, 0.1, 2000);
+    view.position.set(...at);
+    view.lookAt(...look);
+    view.updateMatrixWorld(true);
+    return view;
+  };
+  const poses: { at: Triple; look: Triple; fov: number }[] = [
+    { at: [0, 0, 0], look: [0, 0, -1], fov: 60 },
+    { at: [40, 25, 90], look: [0, 0, 0], fov: 45 },
+    { at: [-12, 60, 8], look: [3, -2, -20], fov: 70 },
+    { at: [5, 5, 5], look: [-30, 10, -40], fov: 35 },
+  ];
+  const centres: Triple[] = [
+    [0, 0, -30],
+    [12, -4, -80],
+    [-60, 20, 15],
+    [3, 3, 3],
+    [200, 0, -400],
+    [0, 0, 100],
+  ];
+
+  it('gives the same place, radius and depth side to within 0.01 px, and the same device coordinates', () => {
+    let compared = 0;
+    for (const box of boxes)
+      for (const pose of poses) {
+        const view = posed(box, pose.at, pose.look, pose.fov);
+        for (const centre of centres)
+          for (const radius of [0.5, 4]) {
+            const world = new THREE.Vector3(...centre);
+            const old = byHand(world, radius, view, box);
+            const now = projectBody(world, radius, view, box);
+            expect(Math.abs(now.x - old.x)).toBeLessThan(0.01);
+            expect(Math.abs(now.y - old.y)).toBeLessThan(0.01);
+            expect(Math.abs(now.radiusPx - old.radiusPx)).toBeLessThan(0.01);
+            expect(now.behind).toBe(old.behind);
+            const ndc = ndcOfScreen(now, box);
+            expect(Math.abs(ndc.x - old.ndc.x)).toBeLessThan(1e-4);
+            expect(Math.abs(ndc.y - old.ndc.y)).toBeLessThan(1e-4);
+            expect(projectDisc(world, radius, view, box) === null).toBe(old.behind);
+            compared++;
+          }
+      }
+    expect(compared).toBe(boxes.length * poses.length * centres.length * 2);
+  });
+
+  it('answers for a centre behind the camera, which the disc does not', () => {
+    const view = camera();
+    const behind = projectBody(new THREE.Vector3(0, 0, 50), 1, view, size);
+    expect(behind.behind).toBe(true);
+    expect(projectDisc(new THREE.Vector3(0, 0, 50), 1, view, size)).toBeNull();
   });
 });

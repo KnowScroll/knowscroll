@@ -34,7 +34,7 @@ import type {
   MarkCoverageDirty,
   ReadCoverageDirty,
   ReadCoverageInputs,
-  ReadExplorationSnapshot,
+  ReadTopicUnits,
   ReadFacetFirstReads,
   ReadTrustedCoverage,
   TrustedCoverageQuery,
@@ -120,6 +120,11 @@ export interface GeographyView {
   readonly objects: readonly Place[];
   readonly routes: readonly Route[];
   readonly aliases: readonly GeographyAlias[];
+}
+/** The stored places cut down to what they are and which concept they stand for, with the map's revisions. */
+export interface GeographyOutline {
+  readonly state: GeographyState;
+  readonly places: readonly Pick<Place, 'id' | 'kind' | 'truthStatus' | 'conceptId'>[];
 }
 /**
  * What an incremental evaluation read (D-416): the topics whose supports its facts hold, the personal scope revision it
@@ -305,6 +310,8 @@ export interface GeographyStore {
   state(scope: PersonalScopeTx): Promise<GeographyState>;
   writeState(scope: PersonalScopeTx, state: GeographyState): Promise<void>;
   view(scope: PersonalScopeTx): Promise<GeographyView>;
+  /** The same places as `view`, in the same order and bound, without their other fields or any route or alias. */
+  outline(scope: PersonalScopeTx): Promise<GeographyOutline>;
   /** How many places and relations are stored, each up to 1001. One indexed count, never the rows. */
   structure(scope: PersonalScopeTx): Promise<StructureCounts>;
   /** The stored places with these semantic keys, by the unique (universe, epoch, key) index, with their last support. */
@@ -498,7 +505,7 @@ export interface EmergingPorts extends Pick<
   GeographyPorts,
   'catalogue' | 'withScope' | 'ownerActive' | 'store' | 'hash' | 'now'
 > {
-  readonly readSnapshot: ReadExplorationSnapshot;
+  readonly readTopicUnits: ReadTopicUnits;
 }
 export type ReadOwnPlaceConcepts = (
   authority: PersonalAuthority,

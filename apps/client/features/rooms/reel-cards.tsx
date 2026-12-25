@@ -13,8 +13,9 @@ import type {
   RoomReelCard,
   RoomReelState,
 } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing, status } from '@knowscroll/design-tokens';
-import { Button, Tag, Text } from '@knowscroll/ui';
+import { borderWidth, content, spacing, status } from '@knowscroll/design-tokens';
+import { CardButton, Tag, Text } from '@knowscroll/ui';
+import { useChatPaper } from './chat-paper';
 
 const titleOf = (card: ConversationContentProjection): string | undefined =>
   card.status === 'available'
@@ -48,13 +49,22 @@ export function ReelRequest({
   return (
     <View style={styles.request} testID="reel-request">
       {reel.state === 'can_ask' && onAsk !== undefined ? (
-        <Button label="Make it a Reel" size="sm" icon="play" busy={asking} onPress={onAsk} testID="make-reel" />
+        <CardButton
+          label="Make it a Reel"
+          small
+          inMessage
+          icon="play"
+          busy={asking}
+          onPress={onAsk}
+          testID="make-reel"
+        />
       ) : null}
       {reel.state === 'ready' && onOpenReel !== undefined ? (
-        <Button
+        <CardButton
           label="Open the Reel"
-          size="sm"
-          variant="primary"
+          small
+          inMessage
+          kind="main"
           icon="play"
           onPress={() => onOpenReel(reel.reel.assetId)}
           testID="open-made-reel"
@@ -96,9 +106,10 @@ export function PostedReelCard({
   readonly askedBy: PublicPersonRef | undefined;
   readonly onOpenReel: ((assetId: string) => void) | undefined;
 }) {
+  const paper = useChatPaper();
   if (card.state === 'failed')
     return (
-      <View style={[styles.card, styles.failedCard]} testID="reel-card-failed">
+      <View style={[paper.style, styles.card, styles.failedCard]} {...paper.surface} testID="reel-card-failed">
         <Text variant="monoXs" color={status.danger.foreground}>
           {REEL_FAILED_WORDS}
         </Text>
@@ -113,7 +124,7 @@ export function PostedReelCard({
   const title = titleOf(card.reel);
   const asked = reelAskedWords(askedBy?.displayName);
   return (
-    <View style={styles.card} testID="reel-card">
+    <View style={[paper.style, styles.card]} {...paper.surface} testID="reel-card">
       <View style={styles.tags}>
         <Tag label="Reel" />
       </View>
@@ -127,10 +138,10 @@ export function PostedReelCard({
       </Text>
       {title === undefined || onOpenReel === undefined ? null : (
         <View style={styles.actions}>
-          <Button
+          <CardButton
             label="Open"
-            size="sm"
-            variant="ink"
+            small
+            kind="ink"
             onPress={() => onOpenReel(card.reel.target.assetId)}
             testID="open-reel-card"
           />
@@ -141,19 +152,10 @@ export function PostedReelCard({
 }
 
 const styles = StyleSheet.create({
-  request: { gap: spacing[2], alignItems: 'flex-start' },
-  words: { gap: spacing['0.5'] },
-  card: {
-    alignSelf: 'flex-start',
-    gap: spacing[2],
-    maxWidth: '82%',
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.card,
-    backgroundColor: content.paper,
-  },
-  failedCard: { borderColor: status.danger.edge },
+  request: { gap: spacing[2], alignItems: 'flex-end' },
+  words: { gap: spacing['0.5'], alignItems: 'flex-end' },
+  card: { alignSelf: 'flex-start', marginTop: spacing[2] },
+  failedCard: { borderWidth: borderWidth.regular, borderColor: status.danger.edge },
   tags: { flexDirection: 'row', gap: spacing[2] },
-  actions: { flexDirection: 'row', gap: spacing[2] },
+  actions: { alignItems: 'flex-end' },
 });

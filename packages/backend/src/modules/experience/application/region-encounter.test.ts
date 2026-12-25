@@ -72,7 +72,7 @@ describe('a region shows one explanation, the leaning format first (#709, D-404)
     truthStatus: 'factual',
     catalogueVersion: 'content-concepts.v1',
   };
-  function ports(over: { prepared?: unknown; hidden?: string[] } = {}) {
+  function ports(over: { statistics?: { topics: unknown[] }; hidden?: string[] } = {}) {
     const lock = vi.fn(() => Promise.resolve(true));
     const p = {
       withPersonalScope: (_a: unknown, work: (scope: unknown) => Promise<unknown>) =>
@@ -90,7 +90,7 @@ describe('a region shows one explanation, the leaning format first (#709, D-404)
         }),
       readHidden: (_s: unknown, ids: readonly string[]) => Promise.resolve(ids.filter((x) => over.hidden?.includes(x))),
       readNotInterested: () => Promise.resolve([]),
-      readPrepared: vi.fn(() => Promise.resolve(over.prepared)),
+      readTopicStatistics: vi.fn(() => Promise.resolve(over.statistics?.topics ?? [])),
       lockRegionCandidates: lock,
       readExactEncounter: (_s: unknown, ref: { assetId: string }) =>
         Promise.resolve(ref.assetId === reel.assetId ? reel : scroll),
@@ -132,14 +132,14 @@ describe('a region shows one explanation, the leaning format first (#709, D-404)
   });
 
   it('shows the Reel first to a person who finishes more Reels in the topic', async () => {
-    const { f } = ports({ prepared: leaning([4, 4], [4, 1]) });
+    const { f } = ports({ statistics: leaning([4, 4], [4, 1]) });
     expect(await ask(f, true)).toMatchObject({
       value: { encounter: { assetId: reel.assetId }, alternate: { assetId: scroll.assetId } },
     });
   });
 
   it('gives no alternate unless asked, and none for a format the person hid', async () => {
-    const plain = await ask(ports({ prepared: leaning([4, 4], [4, 1]) }).f);
+    const plain = await ask(ports({ statistics: leaning([4, 4], [4, 1]) }).f);
     expect(plain).toMatchObject({ value: { encounter: { assetId: reel.assetId } } });
     expect(plain.kind === 'accepted' && 'alternate' in plain.value).toBe(false);
     const hidden = await ask(ports({ hidden: [reel.assetId] }).f, true);

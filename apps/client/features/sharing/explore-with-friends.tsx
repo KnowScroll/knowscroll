@@ -8,9 +8,10 @@ import {
   type ExploreWithFriendsState,
 } from '@knowscroll/client-core';
 import { MAX_THREAD_FRIENDS, type ContentThreadRef, type ConversationContentRef } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
+import { content, spacing } from '@knowscroll/design-tokens';
+import { Banner, Button, Text } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
+import { Receipt, useInputStyle } from './form-parts';
 import { FriendCheckRow } from './friend-check-row';
 import { GroupLabel, StepHeader } from './step-header';
 
@@ -54,7 +55,7 @@ export function ExploreWithFriends({
 }) {
   const { session, state } = useSession(scope, root);
   const [query, setQuery] = useState('');
-  const type = useTypeStyle('bodyS');
+  const inputStyle = useInputStyle();
   useEffect(() => {
     void session.loadFriends();
   }, [session]);
@@ -68,10 +69,10 @@ export function ExploreWithFriends({
   if (create.status === 'created')
     return (
       <View style={styles.section}>
-        <View style={styles.receipt} accessibilityLiveRegion="polite">
+        <Receipt>
           <Text variant="bodyS">Thread created</Text>
           <Button label="Open thread" size="sm" onPress={() => onOpenThread(create.thread)} testID="open-thread" />
-        </View>
+        </Receipt>
         <Button label="Done" fullWidth variant="ghost" onPress={onClose} />
       </View>
     );
@@ -101,7 +102,7 @@ export function ExploreWithFriends({
           editable={!locked}
           maxLength={80}
           allowFontScaling={false}
-          style={[styles.input, { fontFamily: type.fontFamily, fontSize: type.fontSize, lineHeight: type.lineHeight }]}
+          style={inputStyle}
         />
       </View>
       {friends.status === 'loading' && friends.items.length === 0 ? (
@@ -125,7 +126,7 @@ export function ExploreWithFriends({
           value={query}
           onChangeText={setQuery}
           allowFontScaling={false}
-          style={[styles.input, { fontFamily: type.fontFamily, fontSize: type.fontSize, lineHeight: type.lineHeight }]}
+          style={inputStyle}
         />
       )}
       <View role="group" accessibilityLabel="Friends to invite" style={styles.rows}>
@@ -182,25 +183,4 @@ const styles = StyleSheet.create({
   section: { gap: spacing[3] },
   field: { gap: spacing[1] },
   rows: { gap: spacing[1] },
-  input: {
-    minHeight: 48,
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    color: content.ink,
-    backgroundColor: content.paper,
-  },
-  receipt: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[3],
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.md,
-    backgroundColor: content.freshTint,
-  },
 });

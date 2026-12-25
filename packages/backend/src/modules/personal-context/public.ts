@@ -9,6 +9,7 @@ export type { Contribution, ContextQuery } from './domain/context.js';
 export type {
   ApplyProjectedEncounter,
   ReadExplorationSnapshot,
+  ReadTopicUnits,
   ReadCurrentPlan,
   ExplorationSnapshot,
   TopicStatistics,
@@ -17,6 +18,7 @@ export type {
 export { encounteredUnitsOf } from './application/met-units.js';
 export const APPLY_PROJECTED_ENCOUNTER = Symbol('personal-context.applyProjectedEncounter');
 export const READ_EXPLORATION_SNAPSHOT = Symbol('personal-context.readExplorationSnapshot');
+export const READ_TOPIC_UNITS = Symbol('personal-context.readTopicUnits');
 export const ACTIVITY_CONTEXT_EFFECT = Symbol('personal-context.activityContextEffect');
 
 export const READ_RECENT_CONTEXT_TOPICS = Symbol('personal-context.readRecentContextTopics');

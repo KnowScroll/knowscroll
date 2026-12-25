@@ -4,6 +4,7 @@
  * server's rules that the clients depend on (gapless sequences, idempotent commands, cursors,
  * tombstones that replace a message) and nothing else. Never product data.
  */
+import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
 import { createAccountScope, memoryStore, type AccountScope } from '../account-scope';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -31,13 +32,21 @@ interface StoredMessage {
   reactions: { kind: string; by: 'me' | 'peer' }[];
 }
 
-export type Failure = 'network' | 'unavailable' | 'server' | 'lost_response';
+export type Failure = 'network' | 'unavailable' | 'stale' | 'server' | 'lost_response';
+
+export interface KeptWork {
+  readonly assetId: string;
+  readonly kind: 'reel' | 'scroll';
+  readonly title: string;
+}
 
 export function talkServer() {
   const messages: StoredMessage[] = [];
   const commands = new Map<string, unknown>();
   const requests: { path: string; body: Body }[] = [];
   const failures = new Map<string, Failure[]>();
+  const holds = new Map<string, Promise<void>>();
+  let friends = true;
   const shares = new Map<string, { target: unknown; revoked: boolean; createdBy: string }>();
   let changeCounter = 0;
   let ended = false;
@@ -50,6 +59,8 @@ export function talkServer() {
   let availability: Body = { state: 'unknown' };
   let tokenCounter = 0;
   let invitation: { readonly name: string } | undefined;
+  let universeShared = false;
+  let joined: { readonly name: string } | undefined;
   const invitationAnswers: unknown[] = [];
   const token = () => `kssh_${String(++tokenCounter).padStart(43, 'T')}`;
 
@@ -66,20 +77,22 @@ export function talkServer() {
           : { status: 'available', author: original.author, preview: original.text ?? original.note ?? '' },
     };
   };
-  const reactionsOf = (message: StoredMessage) =>
-    ['spark', 'mind_blown', 'ha', 'heart', 'question'].flatMap((kind) => {
-      const by = message.reactions.filter((reaction) => reaction.kind === kind);
-      return by.length === 0
-        ? []
-        : [
-            {
-              kind,
-              mine: by.some((reaction) => reaction.by === 'me'),
-              people: by.map((r) => (r.by === 'me' ? me : peer)),
-            },
-          ];
-    });
-  const view = (message: StoredMessage) =>
+  /** Like the server, only the five for a page that does not say it can draw any other (D-516). */
+  const reactionsOf = (message: StoredMessage, emoji: boolean) => {
+    const kinds = [...new Set(message.reactions.map(({ kind }) => kind))]
+      .filter((kind) => emoji || (MESSAGE_REACTION_KINDS as readonly string[]).includes(kind))
+      .sort(compareReactionKinds)
+      .map((kind) => {
+        const by = message.reactions.filter((reaction) => reaction.kind === kind);
+        return {
+          kind,
+          mine: by.some((reaction) => reaction.by === 'me'),
+          people: by.map((r) => (r.by === 'me' ? me : peer)),
+        };
+      });
+    return kinds.length === 0 ? {} : { reactions: kinds };
+  };
+  const view = (message: StoredMessage, body: Body) =>
     message.author === null
       ? { messageId: message.messageId, sequence: message.sequence, status: 'unavailable' }
       : {
@@ -89,7 +102,7 @@ export function talkServer() {
           author: message.author,
           recordedAt: '2026-10-24T08:00:00.000Z',
           ...(message.replyTo === null ? {} : { replyTo: quoteOf(message.replyTo) }),
-          ...(message.reactions.length === 0 ? {} : { reactions: reactionsOf(message) }),
+          ...reactionsOf(message, body['emojiReactions'] === true),
           body:
             message.text !== null
               ? { kind: 'text', text: message.text }
@@ -98,16 +111,22 @@ export function talkServer() {
                   content: {
                     status: 'available',
                     target: message.content,
-                    metadata: {
-                      kind: 'reel',
-                      title: 'What one answer costs to serve',
-                      summary: 'Tokens.',
-                      language: 'en',
-                    },
+                    metadata: metadataOf(message.content?.assetId),
                   },
                   ...(message.note === null ? {} : { note: message.note }),
                 },
         };
+  /** What the person has in Keep. */
+  let kept: readonly KeptWork[] = [];
+  const metadataOf = (assetId: string | undefined) => {
+    const work = kept.find((one) => one.assetId === assetId);
+    return {
+      kind: work?.kind ?? 'reel',
+      title: work?.title ?? 'What one answer costs to serve',
+      summary: 'Tokens.',
+      language: 'en',
+    };
+  };
   const cursor = (prefix: string, value: number) => `${prefix}_${'A'.repeat(25)}${String(value)}`;
   const parseCursor = (token: string) => Number(token.replace(/^[a-z0-9]+_A*/, ''));
   const problem = (status: number, code: string) =>
@@ -150,7 +169,7 @@ export function talkServer() {
           ...(peerRead === undefined || ended ? {} : { peerRead: { throughSequence: peerRead } }),
           ...(ended ? { ended: true } : {}),
           latestMessageSequence: messages.length,
-          messages: messages.slice(-Number(body['limit'])).map(view),
+          messages: messages.slice(-Number(body['limit'])).map((message) => view(message, body)),
           limit: body['limit'],
           history:
             messages.length > Number(body['limit'])
@@ -168,11 +187,41 @@ export function talkServer() {
           conversation,
           limit: body['limit'],
           requestCursor: body['cursor'],
-          messages: page.map(view),
+          messages: page.map((message) => view(message, body)),
           continuation:
             page[0] && page[0].sequence > 1
               ? { kind: 'more', cursor: cursor('kch1', page[0].sequence) }
               : { kind: 'end' },
+          ...(before > messages.length ? {} : { newer: cursor('kch1', before + Number(body['limit'])) }),
+        };
+      }
+      // Newest first, like the server; the words are plain ones, in any case.
+      case '/v1/social/search': {
+        const asked = { version: 'talk-search.v1', readId: body['readId'], scope: scopeEnvelope };
+        const words = String(body['words']).toLowerCase();
+        const here = body['within'] === undefined || body['within'] === conversation.conversationId;
+        const hits = messages
+          .filter((message) => here && message.author !== null)
+          .filter((message) => (message.text ?? message.note ?? '').toLowerCase().includes(words))
+          .toReversed();
+        const from = typeof body['cursor'] === 'string' ? parseCursor(body['cursor']) : 0;
+        const limit = Number(body['limit']);
+        return {
+          ...asked,
+          status: 'ready',
+          limit,
+          items: hits.slice(from, from + limit).map((message) => ({
+            place: { kind: 'direct', conversation, peer: shownPeer() },
+            messageId: message.messageId,
+            sequence: message.sequence,
+            author: message.author,
+            mine: message.author === me,
+            recordedAt: '2026-10-24T08:00:00.000Z',
+            excerpt: message.text ?? message.note,
+            around: cursor('kch1', message.sequence + 25),
+          })),
+          continuation:
+            hits.length > from + limit ? { kind: 'more', cursor: cursor('kts1', from + limit) } : { kind: 'end' },
         };
       }
       case '/v1/social/conversations/changes': {
@@ -195,7 +244,7 @@ export function talkServer() {
           ...(peerRead === undefined || ended ? {} : { peerRead: { throughSequence: peerRead } }),
           fromChangeSequence: after,
           throughChangeSequence: changeCounter,
-          changes: page.map((message) => ({ changeSequence: message.changeSequence, message: view(message) })),
+          changes: page.map((message) => ({ changeSequence: message.changeSequence, message: view(message, body) })),
           continuation:
             last < changeCounter
               ? { kind: 'more', cursor: cursor('kcc1', last) }
@@ -238,6 +287,25 @@ export function talkServer() {
         commands.set(key, acceptance);
         return acceptance;
       }
+      case '/v1/saved':
+        return {
+          pagination: 'saved-page.v1',
+          consistency: 'live',
+          scope: { accountId: account.accountId, privacyEpoch: account.privacyEpoch },
+          filter: 'all',
+          limit: 20,
+          revision: 1,
+          items: kept.map(({ assetId, kind }, n) => ({
+            savedEntryId: id(700 + n),
+            assetId,
+            assetRevision: 1,
+            savedAt: '2026-10-24T08:00:00.000Z',
+            kind,
+            availability: 'available',
+            metadata: metadataOf(assetId),
+          })),
+          continuation: { status: 'end' },
+        };
       case '/v1/social/conversations/react': {
         const target = messages.find(
           (candidate) => candidate.messageId === body['messageId'] && candidate.author !== null,
@@ -315,12 +383,15 @@ export function talkServer() {
                   latestMessageSequence: messages.length,
                   own: { readThroughSequence: readThrough, muted },
                   ...(ended ? { ended: true } : {}),
-                  lastMessage: view(messages.at(-1)!),
+                  lastMessage: view(messages.at(-1)!, body),
                 },
               ]
             : [],
           continuation: { kind: 'end' },
         };
+      // This person is in no room.
+      case '/v1/rooms/list':
+        return { version: 'rooms.v1', readId: body['readId'], scope: scopeEnvelope, status: 'ready', items: [] };
       case '/v1/social/threads/inbox':
         return {
           version: 'content-thread.v1',
@@ -329,8 +400,23 @@ export function talkServer() {
           status: 'ready',
           limit: body['limit'],
           viewRevision: 1,
-          items:
-            invitation === undefined
+          items: [
+            ...(joined === undefined
+              ? []
+              : [
+                  {
+                    thread: createdThread,
+                    name: joined.name,
+                    root: { status: 'unavailable', target: { assetId: id(501), assetRevision: 1 } },
+                    state: 'joined',
+                    ownPersonId: me.personId,
+                    people: [peer],
+                    latestMessageSequence: 0,
+                    own: { readThroughSequence: 0, muted: false },
+                    lastActivityAt: '2026-10-25T08:00:00.000Z',
+                  },
+                ]),
+            ...(invitation === undefined
               ? []
               : [
                   {
@@ -348,7 +434,8 @@ export function talkServer() {
                     own: { readThroughSequence: 0, muted: false },
                     lastActivityAt: '2026-10-24T08:00:00.000Z',
                   },
-                ],
+                ]),
+          ],
         };
       case '/v1/social/threads/respond':
         invitationAnswers.push(body['response']);
@@ -403,7 +490,7 @@ export function talkServer() {
           scope: scopeEnvelope,
           filter: 'friends',
           snapshotRevision: 1,
-          items: [{ state: 'friends', peer, pairRevision: 3, availability }],
+          items: friends ? [{ state: 'friends', peer, pairRevision: 3, availability }] : [],
         };
       case '/v1/social/pairs/read':
         return {
@@ -412,6 +499,22 @@ export function talkServer() {
           status: 'available',
           pair: { state: 'friends', peer, pairRevision: 3, availability: { state: 'unknown' } },
         };
+      case '/v1/social/visits/read': {
+        const answer = {
+          version: 'sharing.v1',
+          scope: scopeEnvelope,
+          target: body['target'],
+          capabilities: body['capabilities'],
+        };
+        if (!universeShared) return { ...answer, status: 'unavailable' };
+        return {
+          ...answer,
+          status: 'available',
+          owner: peer,
+          authority: { pairRevision: 3, publishedProjectionRevision: 1 },
+          projection: { presentation: 'list.v1', systems: [] },
+        };
+      }
       case '/v1/social/friends/block':
         closed = true;
         return {
@@ -496,11 +599,13 @@ export function talkServer() {
     store: memoryStore(),
     fetch: async (request) => {
       const path = new URL(request.url).pathname;
-      const body = (await request.json()) as Body;
+      const body = request.method === 'GET' ? {} : ((await request.json()) as Body);
       requests.push({ path, body });
+      await holds.get(path);
       const failure = failures.get(path)?.shift();
       if (failure === 'network') throw new TypeError('fetch failed');
       if (failure === 'unavailable') return problem(404, 'SHARING_UNAVAILABLE');
+      if (failure === 'stale') return problem(409, 'SHARING_REVISION_STALE');
       if (failure === 'server') return problem(500, 'INTERNAL');
       const answer = handle(path, body);
       if (failure === 'lost_response') throw new TypeError('fetch failed');
@@ -519,9 +624,34 @@ export function talkServer() {
     failNext(path: string, ...kinds: Failure[]) {
       failures.set(path, [...(failures.get(path) ?? []), ...kinds]);
     },
+    /** Requests to `path` wait until the function it gives is called. */
+    holdNext(path: string): () => void {
+      let release = (): void => undefined;
+      holds.set(path, new Promise((resolve) => (release = resolve)));
+      return () => {
+        holds.delete(path);
+        release();
+      };
+    },
+    /** The two are no longer friends. */
+    endFriendship() {
+      friends = false;
+    },
     /** The peer invites the person to a thread; Talk lists it as a card until it is answered. */
     inviteToThread(name: string) {
       invitation = { name };
+    },
+    /** Both are in this thread already; Talk lists it. */
+    bothInThread(name: string) {
+      joined = { name };
+    },
+    /** The person has these in Keep, the newest first. */
+    keeps(works: readonly KeptWork[]) {
+      kept = works;
+    },
+    /** The peer lets this person visit their universe; without it a visit is refused. */
+    peerSharesUniverse() {
+      universeShared = true;
     },
     /** What the person answered to invitations, in order. */
     invitationAnswers: () => [...invitationAnswers],

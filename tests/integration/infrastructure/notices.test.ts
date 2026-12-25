@@ -3,9 +3,11 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ScopeNoticeRelay,
+  notifyFriendTyping,
   notifyScopeChanged,
   revokeAccountSockets,
   type ScopeNotice,
+  type TypingNotice,
 } from '@knowscroll/backend/infrastructure/notices';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
@@ -23,14 +25,17 @@ function recordingSink() {
   const notices: ScopeNotice[] = [];
   const resyncs: string[] = [];
   const revoked: string[] = [];
+  const typing: TypingNotice[] = [];
   return {
     notices,
     resyncs,
     revoked,
+    typing,
     sink: {
       onNotice: (notice: ScopeNotice) => notices.push(notice),
       onResync: (reason: string) => resyncs.push(reason),
       onAccessRevoked: (accountId: string) => revoked.push(accountId),
+      onFriendTyping: (notice: TypingNotice) => typing.push(notice),
     },
   };
 }
@@ -229,6 +234,26 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     }
   });
 
+  it('hands on a typing signal with a universe and a conversation, after commit and never for a rollback', async () => {
+    const recorder = recordingSink();
+    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
+    await relay.start();
+    try {
+      const [universeId, conversationId] = [randomUUID(), randomUUID()];
+      await expect(
+        database.db.transaction().execute(async (trx) => {
+          await notifyFriendTyping(trx, { universeId, conversationId: randomUUID() });
+          throw new Error('rolled back on purpose');
+        }),
+      ).rejects.toThrow('rolled back on purpose');
+      await database.db.transaction().execute((trx) => notifyFriendTyping(trx, { universeId, conversationId }));
+      await expect.poll(() => recorder.typing).toEqual([{ v: 1, universeId, conversationId }]);
+      expect(recorder.notices).toEqual([]);
+    } finally {
+      await relay.stop();
+    }
+  });
+
   it('ignores a malformed payload on its channels', async () => {
     const recorder = recordingSink();
     const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
@@ -239,8 +264,13 @@ describe('scope notices and the LISTEN relay (real database)', () => {
       );
       await sql`select pg_notify('ks_scope_changed', 'not json')`.execute(database.db);
       await sql`select pg_notify('ks_access_revoked', '{"v":1,"accountId":"not-a-uuid"}')`.execute(database.db);
+      await sql`select pg_notify('ks_friend_typing', '{"v":1,"universeId":"not-a-uuid"}')`.execute(database.db);
       await new Promise((resolve) => setTimeout(resolve, 300));
-      expect({ notices: recorder.notices, revoked: recorder.revoked }).toEqual({ notices: [], revoked: [] });
+      expect({ notices: recorder.notices, revoked: recorder.revoked, typing: recorder.typing }).toEqual({
+        notices: [],
+        revoked: [],
+        typing: [],
+      });
     } finally {
       await relay.stop();
     }

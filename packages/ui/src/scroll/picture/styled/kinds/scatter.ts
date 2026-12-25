@@ -2,8 +2,8 @@ import { at, clamp, ease, f1, lerp } from '../util';
 import { catmull, startPen } from '../pen';
 import { makeTimeline } from '../timeline';
 import type { DrawEnv, Label, Part, Point, StateList, StyledDrawing, Swipe, Tween } from '../types';
+import { drawAxes, plotBox } from './axes';
 import { focusFn, toneOf, type PictureOf } from './common';
-import { sketchNote } from './layout';
 import { cloudOf, coarse, fitPolynomial, type Cloud } from './plot';
 import { makePlacer, type Anchor, type Pick } from './placer';
 
@@ -55,84 +55,15 @@ export function drawScatter(svg: SVGSVGElement, pic: ScatterPicture, states: Sta
   const tl = makeTimeline(states);
   const ids = items.map((it) => it.id);
   k.finish(H);
-  const PX0 = 30;
-  const PX1 = 346;
-  const PY0 = 38;
-  const PY1 = H - 50;
+  const { PX0, PX1, PY0, PY1 } = plotBox(H);
   const mx = (x: number): number => PX0 + 12 + x * (PX1 - PX0 - 26);
   const my = (y: number): number => PY1 - 12 - y * (PY1 - PY0 - 26);
   const toPlate = ([x, y]: Point): Point => [mx(x), my(y)];
   const pl = makePlacer(k, H, 1.2);
 
-  // ---- axes
-  const pn = k.penFor('axes');
-  for (const a of [
-    pn.arrow(
-      [
-        [PX0, PY1],
-        [PX1 + 2, PY1],
-      ],
-      { head: 9 },
-    ),
-    pn.arrow(
-      [
-        [PX0, PY1],
-        [PX0, PY0 - 6],
-      ],
-      { head: 9 },
-    ),
-  ]) {
-    k.el(
-      'path',
-      { d: a.shaft, fill: 'none', stroke: pal.ink2, 'stroke-width': 2.2, 'stroke-linecap': 'round' },
-      k.layer('shapes'),
-    );
-    k.el(
-      'path',
-      {
-        d: a.head,
-        fill: 'none',
-        stroke: pal.ink2,
-        'stroke-width': 2.2,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      },
-      k.layer('shapes'),
-    );
-  }
-  pl.push({ x: PX0 - 5, y: PY0 - 8, width: 10, height: PY1 - PY0 + 14 });
-  pl.push({ x: PX0 - 5, y: PY1 - 5, width: PX1 - PX0 + 12, height: 10 });
-  pl.push({ x: 0, y: PY1 + 7, width: 360, height: H - PY1 });
   const axisText = (a: ScatterPicture['x']): string =>
     a.low !== undefined && a.high !== undefined ? `${a.label}, ${a.low} to ${a.high}` : a.label;
-  const ylab = k.text('labels', axisText(pic.y), {
-    x: 8,
-    y: 22 + (k.ts - 1) * 15,
-    size: 16,
-    anchor: 'start',
-    tone: 'ink2',
-    maxW: 340,
-    lines: 1,
-  });
-  const xlab = k.text('labels', axisText(pic.x), {
-    x: PX1,
-    y: PY1 + 22,
-    size: 16,
-    anchor: 'end',
-    tone: 'ink2',
-    maxW: 330,
-    lines: 1,
-  });
-  for (const l of [ylab, xlab]) {
-    const b = l.box();
-    pl.push({ x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 });
-  }
-  // always a sketch: the note goes under the x label if it clears it, else into the caption
-  const note = sketchNote(k, [xlab, ylab], H, pic);
-  if (note.lab) {
-    const b = note.lab.box();
-    pl.push({ x: b.x, y: b.y, width: b.width, height: b.height });
-  }
+  const note = drawAxes(k, pl, H, pic, { text: axisText(pic.y), maxW: 340 }, { text: axisText(pic.x), maxW: 330 });
 
   // ---- the clouds: the groups that are not items are drawn from the start; group items ink in as they are reached
   const itemOfGroup = new Map<string, string>();

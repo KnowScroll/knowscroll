@@ -200,6 +200,7 @@
       CHROME_PATH=/usr/bin/google-chrome
       CUTROOM_VOICE_MODELS={{ ks_cutroom_v2_voice_models | join(',') }}
       CUTROOM_ENV_FILE=/dev/null
+      CUTROOM_APPROVAL={{ ks_cutroom_v2_approval }}
 
 - name: Folder for cutroom-v2's secrets (root only)
   ansible.builtin.file:

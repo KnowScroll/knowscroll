@@ -50,7 +50,7 @@ The owner also asked for clean code: delete what is no longer needed, and build 
 
 ## 3. Constraints
 
-- **Repo rules** (`AGENTS.md`, `docs/STATUS.md`): PRs target `dev`. No force-push, no reset. Module walls are enforced by tests (`*-wall.test.ts`, `write-boundary.test.ts`). Every behaviour change gets a decision record in `docs/v2/decisions.md`.
+- **Repo rules** (`AGENTS.md`, `docs/STATUS.md`): PRs target `dev`. No force-push, no reset. Module walls are enforced by tests (`*-wall.test.ts`, `write-boundary.test.ts`). Every behaviour change gets a decision record in `docs/v2/decisions/`.
 - **Privacy**: visibility is off by default (D-047). Matching reads private reading data, so it is **opt-in**: one yes, which can be taken back.
 - **Residents run through the reasoning harness on MiniMax**, never writing to the database themselves. The MiniMax token plan is the cost limit, so one global safety cap protects it.
 - **Labelled AI**: a resident always carries the ring mark and the coloured bubble edge, and screen readers say "resident, AI" (v5 rule; no AI pill).

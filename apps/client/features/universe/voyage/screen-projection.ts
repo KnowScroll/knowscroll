@@ -32,19 +32,43 @@ const pointOf = (ndc: THREE.Vector3, size: ViewSize): ScreenPoint => ({
 export const projectToScreen = (world: THREE.Vector3, camera: THREE.Camera, size: ViewSize): ScreenPoint =>
   pointOf(scratch.copy(world).project(camera), size);
 
+/** A world sphere on screen whatever its depth: {@link ScreenDisc}, and whether its centre lies past the camera's far plane. */
+export interface ScreenBody extends ScreenDisc {
+  readonly behind: boolean;
+}
+
 /**
- * A world sphere of `radius` centred at `centre` on screen, with its radius measured along the camera's right axis; null
- * when the centre is behind the camera. Pure: `centre` is not changed.
+ * A world sphere of `radius` centred at `centre` on screen, with its radius measured along the camera's right axis; unlike
+ * {@link projectDisc} it answers for a centre behind the camera too, and says so in `behind`. Pure: `centre` is not changed.
  */
+export const projectBody = (
+  centre: THREE.Vector3,
+  radius: number,
+  camera: THREE.Camera,
+  size: ViewSize,
+): ScreenBody => {
+  right.setFromMatrixColumn(camera.matrixWorld, 0);
+  edge.copy(centre).addScaledVector(right, radius);
+  const at = projectToScreen(centre, camera, size);
+  return { x: at.x, y: at.y, radiusPx: Math.abs(projectToScreen(edge, camera, size).x - at.x), behind: at.behind };
+};
+
+/** {@link projectBody}, or null when the centre is behind the camera. Pure: `centre` is not changed. */
 export const projectDisc = (
   centre: THREE.Vector3,
   radius: number,
   camera: THREE.Camera,
   size: ViewSize,
 ): ScreenDisc | null => {
-  right.setFromMatrixColumn(camera.matrixWorld, 0);
-  edge.copy(centre).addScaledVector(right, radius);
-  const at = projectToScreen(centre, camera, size);
-  if (at.behind) return null;
-  return { x: at.x, y: at.y, radiusPx: Math.abs(projectToScreen(edge, camera, size).x - at.x) };
+  const { behind, ...disc } = projectBody(centre, radius, camera, size);
+  return behind ? null : disc;
 };
+
+/** Where a screen point is in normalised device coordinates (-1 to 1, y up): the inverse of {@link projectToScreen}'s scaling. */
+export const ndcOfScreen = (
+  at: { readonly x: number; readonly y: number },
+  size: ViewSize,
+): { x: number; y: number } => ({
+  x: (at.x / size.width) * 2 - 1,
+  y: 1 - (at.y / size.height) * 2,
+});

@@ -96,7 +96,7 @@ export function ChannelHeader({
             ) : (
               stack.map((face) => (
                 <View key={face.person.personId} style={styles.face} testID={`here-face-${face.person.personId}`}>
-                  <PersonAvatar person={face.person} size={28} />
+                  <PersonAvatar person={face.person} you={face.you} size={28} />
                 </View>
               ))
             )}

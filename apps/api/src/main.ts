@@ -58,6 +58,7 @@ async function main(): Promise<void> {
         onNotice: (notice: ScopeNotice) => target.gateway?.onNotice(notice),
         onResync: (reason) => target.gateway?.onResync(reason),
         onAccessRevoked: (accountId) => target.gateway?.onAccessRevoked(accountId),
+        onFriendTyping: (notice) => target.gateway?.onFriendTyping(notice),
       };
       const relay = new ScopeNoticeRelay({ database: config.database, sink, logEvent });
       const app = await NestFactory.create<NestExpressApplication>(

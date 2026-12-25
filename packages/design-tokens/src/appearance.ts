@@ -12,7 +12,7 @@
  * custom property, so a switch repaints every existing style at once; native builds draw Light
  * chrome until they can read the appearance (see README, "Appearance").
  */
-import type { TalkThemeName } from './universe';
+import type { TalkThemeName } from './talk-themes';
 
 export type Appearance = 'light' | 'dark';
 
@@ -24,9 +24,9 @@ export const appearances: readonly Appearance[] = ['light', 'dark'];
  */
 export const defaultAppearance: Appearance = 'dark';
 
-/** Talk's own role set (D-145) follows Appearance: the sky in Dark, Paper in Light. */
+/** Talk's own role set (D-145) follows Appearance: the sky in Dark, Daylight in Light (D-503). */
 export const talkThemeForAppearance: Readonly<Record<Appearance, TalkThemeName>> = {
-  light: 'paper',
+  light: 'daylight',
   dark: 'sky',
 };
 

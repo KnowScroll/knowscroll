@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
+import { FRIEND_TYPING_HINT_MS, PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
 import { connectScopeSocket } from './account-scope-socket';
 import { noticesKey } from './notices';
 import { roomListKey } from './room';
@@ -199,6 +199,63 @@ describe('the scope socket’s inbox hint', () => {
     });
     expect(scope.queryClient.getQueryState(roomListKey(scope))?.isInvalidated).toBe(true);
     expect(scope.queryClient.getQueryState(noticesKey(scope))?.isInvalidated).toBe(true);
+    connection.close();
+  });
+});
+
+describe('typing in a direct conversation (D-507)', () => {
+  const said = () => fake.sent.filter((entry) => entry.event === socketEvents.conversationTyping);
+  const conversation = { conversationId: id(60), membershipId: id(61), membershipRevision: 1 };
+  const second = { conversationId: id(62), membershipId: id(63), membershipRevision: 1 };
+  const hear = (signal: unknown) => fake.handlers.get(socketEvents.friendTyping)?.(signal);
+
+  it('says which conversation and nothing of the words, at most once every few seconds', () => {
+    const { connection } = connect();
+    for (let key = 0; key < 20; key++) connection.noteWriting?.(conversation);
+    expect(said().map((entry) => entry.args[0])).toEqual([{ conversation }]);
+    vi.advanceTimersByTime(FRIEND_TYPING_HINT_MS - 1);
+    // The server counts per connection, so another conversation waits its turn as well.
+    connection.noteWriting?.(second);
+    expect(said()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    connection.noteWriting?.(second);
+    expect(said().map((entry) => entry.args[0])).toEqual([{ conversation }, { conversation: second }]);
+    connection.close();
+  });
+
+  it('sends nothing while the socket is not connected, and nothing to be sent later', () => {
+    const { connection } = connect();
+    fake.socket.connected = false;
+    connection.noteWriting?.(conversation);
+    expect(said()).toHaveLength(0);
+    fake.socket.connected = true;
+    fake.handlers.get('connect')?.();
+    expect(said()).toHaveLength(0);
+    connection.close();
+  });
+
+  it('keeps who is writing for the scope, and takes nothing else for a signal', () => {
+    const { server, connection } = connect();
+    hear({ conversationId: 'not-an-id' });
+    hear({ conversationId: conversation.conversationId, text: 'hello' });
+    hear(undefined);
+    expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeUndefined();
+    hear({ conversationId: conversation.conversationId });
+    expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeDefined();
+    expect(server.scope.friendTyping.signalOf(second.conversationId)).toBeUndefined();
+    connection.close();
+  });
+
+  it('forgets it when the connection goes, and when the scope ends', () => {
+    const { server, connection } = connect();
+    hear({ conversationId: conversation.conversationId });
+    fake.handlers.get('disconnect')?.('transport close');
+    expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeUndefined();
+    hear({ conversationId: conversation.conversationId });
+    server.scope.end();
+    expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeUndefined();
+    hear({ conversationId: conversation.conversationId });
+    expect(server.scope.friendTyping.signalOf(conversation.conversationId)).toBeUndefined();
     connection.close();
   });
 });

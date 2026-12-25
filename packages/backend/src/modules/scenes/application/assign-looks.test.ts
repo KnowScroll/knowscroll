@@ -109,6 +109,30 @@ const FACET_ORDER: Readonly<Record<string, readonly string[]>> = {
     'history.industrial-revolution.consequences',
     'history.industrial-revolution.interpretation',
   ],
+  // The four planets of #1065 (D-518): new, so no stored looks to protect.
+  'history.true-stories': [
+    'history.true-stories.dissolution-1905',
+    'history.true-stories.flannan-isles',
+    'history.true-stories.red-paperclip',
+    'history.true-stories.million-dollar-homepage',
+  ],
+  'how-things-work.everyday-mechanisms': [
+    'how-things-work.everyday-mechanisms.soap-pump',
+    'how-things-work.everyday-mechanisms.retractable-pen',
+    'how-things-work.everyday-mechanisms.lockstitch',
+    'how-things-work.everyday-mechanisms.pumped-storage',
+  ],
+  'how-things-work.forces-at-work': [
+    'how-things-work.forces-at-work.arches',
+    'how-things-work.forces-at-work.apparent-weight',
+    'how-things-work.forces-at-work.floating-ice',
+    'how-things-work.forces-at-work.angle-of-repose',
+  ],
+  'how-things-work.shapes-and-distances': [
+    'how-things-work.shapes-and-distances.regular-polygons',
+    'how-things-work.shapes-and-distances.longitude',
+    'how-things-work.shapes-and-distances.earth-moon-distance',
+  ],
 };
 
 /** The looks `assignLooks` gives; a test that needs the skipped regions reads the whole result. */
@@ -186,17 +210,19 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
     expect(looks).toHaveLength(count('system') + count('planet') + count('region'));
     expect(looks.some((l) => world.subjects.find((s) => s.objectId === l.objectId)?.kind === 'star')).toBe(false);
     for (const look of looks) expect(SceneLookSchema.parse(look)).toEqual(look);
-    expect(count('system')).toBe(6);
-    // 17 -> 20: three new Machine learning topics (#895, D-481).
-    expect(count('planet')).toBe(20);
+    // 6 -> 7: How things work (#1065, D-518).
+    expect(count('system')).toBe(7);
+    // 17 -> 20: three new Machine learning topics (#895, D-481); 20 -> 24: four topics of #1065 (D-518).
+    expect(count('planet')).toBe(24);
   });
 
-  it('takes each system haze from the library plan: six systems, six families', () => {
+  it('takes each system haze from the library plan: the first six their own families, the seventh the one assigned from its id (D-419)', () => {
     const world = catalogueWorld();
     const hazes = assign(world.subjects, [])
       .filter((l): l is SystemLook => l.kind === 'system')
       .map((l) => l.haze);
-    expect([...hazes].sort()).toEqual(['amber', 'cobalt', 'coral', 'pink', 'teal', 'violet']);
+    // How things work names none, and its id gives it amber, which Earth also has (a seventh system must share, D-102).
+    expect([...hazes].sort()).toEqual(['amber', 'amber', 'cobalt', 'coral', 'pink', 'teal', 'violet']);
   });
 
   it('gives the first six planets six different types', () => {
@@ -215,8 +241,8 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
       expect(Math.max(...counts) - Math.min(...counts), `after planet ${index + 1}`).toBeLessThanOrEqual(1);
     }
     const final = [...byType(existing).values()].sort();
-    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-481).
-    expect(final).toEqual([3, 3, 3, 3, 4, 4]);
+    // 20 planets over six types: [2, 3, 3, 3, 3, 3] for 17 became [3, 3, 3, 3, 4, 4] (#895, D-481); 24 planets make [4, 4, 4, 4, 4, 4] (#1065, D-518).
+    expect(final).toEqual([4, 4, 4, 4, 4, 4]);
     // The nth planet of a type records n - 1 in `variant`.
     for (const type of PLANET_TYPES)
       expect(

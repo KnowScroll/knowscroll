@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEVELOPMENT_SESSION_COOKIE_NAME } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 
 /** Installed Nest + actual disposable PostgreSQL. CI bearer callers only, no worker/provider,
  * authored geography or generated formation. These reads must not create even an empty state row. */
 describe('own Geography HTTP boundary in the installed release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -64,10 +64,7 @@ describe('own Geography HTTP boundary in the installed release', () => {
     return result.rows[0];
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_geography');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_geography');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'geography-http-fixture', poolMax: 3, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

@@ -3,6 +3,7 @@ import type { DatabaseSettings } from '../config/index.js';
 import type { LogEvent } from '../observability/index.js';
 import { ACCESS_REVOKED_CHANNEL, AccessRevokedNoticeSchema } from './access-revocation.js';
 import { SCOPE_NOTICE_CHANNEL, ScopeNoticeSchema, type ScopeNotice } from './scope-notices.js';
+import { TYPING_NOTICE_CHANNEL, TypingNoticeSchema, type TypingNotice } from './typing-notices.js';
 
 /** Where the relay delivers: currently-connected subscribers in this API process. */
 export interface ScopeNoticeSink {
@@ -17,6 +18,8 @@ export interface ScopeNoticeSink {
   onResync(reason: 'listening' | 'reconnected'): void;
   /** An account's access changed (sign-out, session revocation, epoch change): drop its sockets. */
   onAccessRevoked(accountId: string): void;
+  /** Somebody is writing to the owner of this universe. Worth nothing a few seconds later, so a lost one is not made up for. */
+  onFriendTyping(notice: TypingNotice): void;
 }
 
 /** Whether the relay currently holds a working LISTEN connection (reported by `/health`). */
@@ -37,7 +40,7 @@ export interface ScopeNoticeRelayOptions {
 
 /**
  * The API's LISTEN relay (blueprint §4): one dedicated connection per API process, outside the
- * pool, listening on the scope-change and access-revocation channels. On any loss (error, end,
+ * pool, listening on the scope-change, access-revocation and typing channels. On any loss (error, end,
  * failed or overdue heartbeat) it keeps retrying with capped exponential backoff for as long as
  * it takes (a database restart or outage of any length), re-issues LISTEN, and then tells the
  * sink to resynchronise, because notices sent while it was away are gone for good.
@@ -120,6 +123,7 @@ export class ScopeNoticeRelay {
       await client.connect();
       await client.query(`listen ${SCOPE_NOTICE_CHANNEL}`);
       await client.query(`listen ${ACCESS_REVOKED_CHANNEL}`);
+      await client.query(`listen ${TYPING_NOTICE_CHANNEL}`);
     } catch (error) {
       logEvent('relay.disconnected', { reasonCode: 'connect_failed', error });
       client.removeAllListeners();
@@ -214,6 +218,10 @@ export class ScopeNoticeRelay {
     } else if (message.channel === ACCESS_REVOKED_CHANNEL) {
       const parsed = AccessRevokedNoticeSchema.safeParse(payload);
       if (parsed.success) this.toSink((sink) => sink.onAccessRevoked(parsed.data.accountId));
+      else this.options.logEvent('relay.notice_rejected', { reasonCode: 'invalid_payload' });
+    } else if (message.channel === TYPING_NOTICE_CHANNEL) {
+      const parsed = TypingNoticeSchema.safeParse(payload);
+      if (parsed.success) this.toSink((sink) => sink.onFriendTyping(parsed.data));
       else this.options.logEvent('relay.notice_rejected', { reasonCode: 'invalid_payload' });
     }
   }

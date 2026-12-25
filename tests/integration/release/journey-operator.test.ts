@@ -4,15 +4,15 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
-import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { createMigratedDatabase } from '../support/release-database.js';
+import { releaseDirectory } from '../support/processes.js';
 
 /**
  * `operator.js journey` from the built worker tree (#248, D-044): one record's timeline, from a
  * server shell. Evidence label: CI fixture rows in a real database; no provider is called.
  */
 describe('the journey inspector from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const accountId = randomUUID();
   const universeId = randomUUID();
@@ -21,10 +21,7 @@ describe('the journey inspector from the built release', () => {
   const privateContext = 'CI-PRIVATE-CONTEXT-REFERENCE';
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_journey');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_journey');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'journey-fixture', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

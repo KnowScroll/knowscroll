@@ -1,4 +1,4 @@
-import { createOuterStop } from './outer-stop';
+import { createOuterStop, webStopOf } from './outer-stop';
 
 describe('the outer stop flag', () => {
   it('starts away, enters and leaves, and says nothing when nothing changed', () => {
@@ -258,5 +258,15 @@ describe('the outer stop flag', () => {
       outer.leaveHeart();
       expect(told).toBe(2);
     });
+  });
+});
+
+describe('the web stop and the outer stop', () => {
+  it('has a web stop only where there is an outer stop to hold it, whatever the surface says', () => {
+    const outer = createOuterStop();
+    expect(webStopOf(outer, true)).toBe(true);
+    expect(webStopOf(outer, false)).toBe(false);
+    expect(webStopOf(null, true)).toBe(false);
+    expect(webStopOf(null, false)).toBe(false);
   });
 });

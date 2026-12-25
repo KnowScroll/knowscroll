@@ -14,11 +14,11 @@ import {
   type AccountScope,
 } from '@knowscroll/client-core';
 import type { MatchInvite } from '@knowscroll/contracts';
-import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, printedSurface, Text } from '@knowscroll/ui';
+import { borderWidth, spacing, universe } from '@knowscroll/design-tokens';
+import { Text } from '@knowscroll/ui';
+import { InviteAnswers, InviteCard } from '../conversations/invite-card';
 import { PersonAvatar } from '../conversations/person-avatar';
-import { BandTag } from './identity/band-tag';
-import { RoomBand } from './identity/room-band';
+import { RoomEmblem } from './identity/room-emblem';
 import { ResidentRow } from './resident-row';
 import { roomHref } from './room-links';
 
@@ -45,7 +45,16 @@ function lastsWords(invite: MatchInvite): string {
  * ("This room is full now", "This room is no longer open to you": never who, never which way) in place of the Join button, and a yes
  * that finds that out says it too. "Not now" puts the card away, and a retry after an unknown outcome is the same answer.
  */
-export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScope; readonly invite: MatchInvite }) {
+export function MatchInviteCard({
+  scope,
+  invite,
+  level = 2,
+}: {
+  readonly scope: AccountScope;
+  readonly invite: MatchInvite;
+  /** The level of its heading, the same as the groups of the list under it. */
+  readonly level?: 2 | 3;
+}) {
   const router = useRouter();
   const client = useQueryClient();
   const [answering, setAnswering] = useState<'yes' | 'no'>();
@@ -80,129 +89,77 @@ export function MatchInviteCard({ scope, invite }: { readonly scope: AccountScop
 
   if (away) return null;
   return (
-    <View
-      role="region"
-      aria-label={`A room for you: ${room.name}`}
-      style={styles.card}
-      testID="match-invite"
-      {...printedSurface()}
-    >
-      <RoomBand identity={{ kit: room.look }} style={styles.art}>
-        <BandTag label="New room" />
-      </RoomBand>
-      <View style={styles.body}>
-        <Text variant="monoXs" color={content.ink2}>
-          Matched by KnowScroll
-        </Text>
-        <Text variant="monoXs" color={content.ink2} testID="match-invite-headline">
-          {inviteHeadline(room)}
-        </Text>
-        <Text variant="heading" heading={3}>
+    <InviteCard label={`A room for you: ${room.name}`} tag="New room" from={inviteHeadline(room)} testID="match-invite">
+      <View style={styles.about}>
+        <RoomEmblem kit={room.look} size={46} />
+        <Text variant="title" heading={level} color={universe.ink} style={styles.name}>
           {room.name}
         </Text>
-        <Text variant="bodyS">{room.description}</Text>
-        <View style={styles.faces}>
-          <View style={styles.stack} aria-hidden>
-            {room.yesPeople.map((person) => (
-              <PersonAvatar key={person.personId} person={person} size={28} />
-            ))}
-            {Array.from({ length: Math.max(0, room.readers - room.yes) }, (_, index) => (
-              <View key={index} style={styles.empty} />
-            ))}
-          </View>
-          <Text variant="metaS" color={content.ink2} style={styles.facesWords}>
-            {inviteWhoIsIn(invite)}
-          </Text>
+      </View>
+      <Text variant="notice" color={universe.ink}>
+        {room.description}
+      </Text>
+      <View style={styles.faces}>
+        <View style={styles.stack} aria-hidden>
+          {room.yesPeople.map((person) => (
+            <PersonAvatar key={person.personId} person={person} size={26} />
+          ))}
+          {Array.from({ length: Math.max(0, room.readers - room.yes) }, (_, index) => (
+            <View key={index} style={styles.empty} />
+          ))}
         </View>
-        {room.residents.length === 0 ? null : (
-          <View style={styles.residents}>
-            <Text variant="monoXs" color={content.ink2} heading={3}>
-              Living here
-            </Text>
-            <View role="list" accessibilityLabel="Living here">
-              {room.residents.map((resident) => (
-                <ResidentRow key={resident.residentId} resident={resident} kit={room.look} />
-              ))}
-            </View>
-          </View>
-        )}
-        {notice === undefined ? null : (
-          <Banner kind="error" lead={failureNotice[notice].lead} message={failureNotice[notice].message} />
-        )}
-        {line === undefined ? null : (
-          <Text variant="bodyS" testID="match-invite-line">
-            {line}
-          </Text>
-        )}
-        {waiting && line === undefined ? (
-          <Text variant="bodyS" testID="match-invite-waiting">
-            You said yes. The room opens when a second reader does.
-          </Text>
-        ) : null}
-        <View style={styles.actions}>
-          {waiting || line !== undefined ? null : (
-            <View style={styles.action}>
-              <Button
-                label="Join the room"
-                variant="primary"
-                fullWidth
-                busy={answering === 'yes'}
-                busyLabel="Joining"
-                disabled={answering === 'no'}
-                onPress={() => void answer('yes')}
-                testID="match-invite-join"
-              />
-            </View>
-          )}
-          <View style={styles.action}>
-            <Button
-              label="Not now"
-              fullWidth
-              busy={answering === 'no'}
-              busyLabel="Putting away"
-              disabled={answering === 'yes'}
-              onPress={() => void answer('no')}
-              testID="match-invite-no"
-            />
-          </View>
-        </View>
-        <Text variant="metaS" color={content.ink2}>
-          {lastsWords(invite)}
+        <Text variant="meta" color={universe.ink2} style={styles.facesWords}>
+          {inviteWhoIsIn(invite)}
         </Text>
       </View>
-    </View>
+      {room.residents.length === 0 ? null : (
+        <View>
+          <Text variant="monoXs" color={universe.ink2} heading={level === 2 ? 3 : undefined}>
+            Living here
+          </Text>
+          <View role="list" accessibilityLabel="Living here">
+            {room.residents.map((resident) => (
+              <ResidentRow key={resident.residentId} resident={resident} kit={room.look} />
+            ))}
+          </View>
+        </View>
+      )}
+      {line === undefined ? null : (
+        <Text variant="bodyS" color={universe.ink} testID="match-invite-line">
+          {line}
+        </Text>
+      )}
+      {waiting && line === undefined ? (
+        <Text variant="bodyS" color={universe.ink} testID="match-invite-waiting">
+          You said yes. The room opens when a second reader does.
+        </Text>
+      ) : null}
+      <InviteAnswers
+        join={waiting || line !== undefined ? undefined : { label: 'Join the room', testID: 'match-invite-join' }}
+        notNowTestID="match-invite-no"
+        answering={answering}
+        notice={notice === undefined ? undefined : failureNotice[notice]}
+        onAnswer={(said) => void answer(said)}
+      />
+      <Text variant="meta" color={universe.ink2}>
+        {lastsWords(invite)}
+      </Text>
+    </InviteCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: spacing[4],
-    overflow: 'hidden',
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.panel,
-    backgroundColor: content.paper,
-    boxShadow: elevation.hint,
-  },
-  art: { minHeight: 88, padding: spacing[3] },
-  body: { gap: spacing[2], padding: spacing[4] },
+  about: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  name: { flex: 1, minWidth: 0 },
   faces: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   stack: { flexDirection: 'row', gap: spacing[1] },
   facesWords: { flex: 1, minWidth: 0 },
   empty: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: borderWidth.hairline,
-    borderColor: content.rule,
-    backgroundColor: content.paper2,
+    borderColor: 'rgba(21,48,42,0.14)',
+    backgroundColor: universe.paper2,
   },
-  residents: {
-    gap: spacing[1],
-    paddingTop: spacing[2],
-    borderTopWidth: borderWidth.hairline,
-    borderTopColor: content.rule,
-  },
-  actions: { flexDirection: 'row', gap: spacing[3], paddingTop: spacing[1] },
-  action: { flex: 1 },
 });

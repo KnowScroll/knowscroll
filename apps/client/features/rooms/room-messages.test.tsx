@@ -1,10 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReelAsk, RoomDiscussionController, RoomDiscussionState } from '@knowscroll/client-core';
-import { ROOM_NOT_COVERED_LINE, ROOM_SWATCHES, type RoomKit, type RoomMessage } from '@knowscroll/contracts';
-import { content } from '@knowscroll/design-tokens';
-import { DisplayProvider } from '@knowscroll/ui';
-import { actionsFor, RoomMessages, type RoomMessagesProps } from './room-messages';
+import { fireEvent, screen } from '@testing-library/react-native';
+import type { InhabitantStatus, OutgoingRoomMessage, ReelAsk } from '@knowscroll/client-core';
+import { ROOM_NOT_COVERED_LINE, ROOM_SWATCHES, type RoomMessage } from '@knowscroll/contracts';
+import { talkThemes } from '@knowscroll/design-tokens';
+import { openMenu, placeViews } from '../conversations/talk-test-places';
+import { actionsFor } from './room-message-actions';
+import { showRoomMessages } from './room-messages-fixture';
 
 const asha = {
   kind: 'person' as const,
@@ -57,63 +58,34 @@ const card: RoomMessage = {
   },
 };
 
-/** The flattened style of a rendered view, for the two things the tests read from it. */
 const styleOf = (node: { props: Record<string, unknown> }) =>
   StyleSheet.flatten(node.props['style'] as object) as {
-    borderStyle?: string;
-    borderLeftColor?: string;
+    borderColor?: string;
     backgroundColor?: string;
+    color?: string;
   };
+const residents: InhabitantStatus[] = [
+  {
+    residentId: 'r2',
+    role: 'skeptic',
+    colour: 'lilac',
+    name: 'Halley',
+    label: 'AI · Skeptic',
+    blurb: 'Pushes back on claims',
+    ask: 'available',
+  },
+];
+const show = (messages: RoomMessage[], more: Parameters<typeof showRoomMessages>[1] = {}) =>
+  showRoomMessages(messages, { ownPersonId: asha.personId, residents, ...more });
 
-const state = (messages: RoomMessage[], patch: Partial<RoomDiscussionState> = {}): RoomDiscussionState => ({
-  phase: 'ready',
-  view: undefined,
-  messages,
-  outgoing: [],
-  hasOlder: false,
-  loadingOlder: false,
-  offline: false,
-  asking: false,
-  ...patch,
-});
-const controller = {
-  loadOlder: jest.fn(),
-  retry: jest.fn(),
-  dismiss: jest.fn(),
-} as unknown as RoomDiscussionController;
-
-async function show(messages: RoomMessage[], more: Partial<RoomMessagesProps> = {}) {
-  const onActions = jest.fn();
-  const onStartThread = jest.fn();
-  await render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <RoomMessages
-        state={state(messages)}
-        controller={controller}
-        ownPersonId={asha.personId}
-        episodes={[]}
-        series={false}
-        scrollRef={{ current: null }}
-        onScroll={() => undefined}
-        onOpenSnippet={() => undefined}
-        onStartThread={onStartThread}
-        onActions={onActions}
-        {...more}
-      />
-    </DisplayProvider>,
-  );
-  return { onActions, onStartThread };
-}
+beforeEach(placeViews);
 
 describe('room messages', () => {
-  it('labels an AI inhabitant before its words and names the kind, as an ordinary message with no suggestion box (R3 C1)', async () => {
+  it('labels an AI inhabitant before its words and names the kind, as an ordinary message (R3 C1)', async () => {
     await show([text(1, asha, 'More traffic means a bigger bill?'), skeptic]);
     expect(screen.getByRole('text', { name: 'AI, Skeptic' })).toBeOnTheScreen();
     expect(screen.getByText('Does that assume requests arrive in bursts?')).toBeOnTheScreen();
     expect(screen.getByText('An assumption to check')).toBeOnTheScreen();
-    // R3 drops the dotted suggestion box and its footnote; the label, and the buttons that ask for more, stay.
-    expect(screen.queryByText('A suggestion. Nothing is made unless someone chooses it.')).not.toBeOnTheScreen();
-    expect(styleOf(screen.getByTestId('ai-message')).borderStyle).not.toBe('dotted');
     expect(screen.getByTestId(`challenge-${skeptic.messageId}`)).toBeOnTheScreen();
     // A person's message carries no AI label, and the caller's own is not named.
     expect(screen.queryByText('Asha')).not.toBeOnTheScreen();
@@ -135,42 +107,44 @@ describe('room messages', () => {
     expect(actionsFor({ ...gap, author: asha }, undefined).canAsk).toBe(true);
   });
 
-  it('draws a resident’s edge in the colour its cast row carries, not the room’s palette, and the label stays whatever the colour', async () => {
-    const kit: RoomKit = {
-      version: 'station-kit.v1',
-      palette: { ground: 'paper', accent: 'rust', ink: 'soot' },
-      emblem: { frame: 'arch', glyph: 'hourglass' },
-      motif: 'chalk-lines',
-      motion: 'pan',
-      cast: { explainer: 'book', skeptic: 'gear' },
-    };
+  it('draws a resident’s bubble with an edge in the colour its cast row carries, and its label in that colour too', async () => {
     const nova: RoomMessage = {
       ...skeptic,
       messageId: id(201),
       sequence: 4,
-      author: { kind: 'ai', residentId: 'r1', role: 'explainer', colour: 'sun', name: 'Nova', label: 'AI · Explainer' },
+      author: {
+        kind: 'ai',
+        residentId: 'r1',
+        role: 'explainer',
+        colour: 'cobalt',
+        name: 'Nova',
+        label: 'AI · Explainer',
+      },
     };
-    await render(
-      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-        <RoomMessages
-          state={state([skeptic, nova], { view: { room: { identity: { kit } } } as never })}
-          controller={controller}
-          ownPersonId={asha.personId}
-          episodes={[]}
-          series={false}
-          scrollRef={{ current: null }}
-          onScroll={() => undefined}
-          onOpenSnippet={() => undefined}
-          onStartThread={() => undefined}
-          onActions={() => undefined}
-        />
-      </DisplayProvider>,
-    );
-    const [halley, explainer] = screen.getAllByTestId('ai-message').map(styleOf);
-    expect(halley?.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
-    expect(explainer?.borderLeftColor).toBe(ROOM_SWATCHES.sun);
+    await show([skeptic, nova, text(5, ravi, 'and me?')]);
+    expect(styleOf(screen.getByTestId('bubble-3')).borderColor).toBe(ROOM_SWATCHES.lilac);
+    expect(styleOf(screen.getByTestId('bubble-4')).borderColor).toBe(ROOM_SWATCHES.cobalt);
+    expect(Object.values(ROOM_SWATCHES)).not.toContain(styleOf(screen.getByTestId('bubble-5')).borderColor);
+    expect(screen.getAllByTestId('ai-tag').map((tag) => styleOf(tag).backgroundColor)).toEqual([
+      ROOM_SWATCHES.lilac,
+      ROOM_SWATCHES.cobalt,
+    ]);
     expect(screen.getByRole('text', { name: 'AI, Skeptic' })).toBeOnTheScreen();
     expect(screen.getByRole('text', { name: 'AI, Explainer' })).toBeOnTheScreen();
+  });
+
+  it('puts a person’s messages in a run under one name in their colour, with one time, and gives every resident’s its own head', async () => {
+    const second: RoomMessage = { ...skeptic, messageId: id(205), sequence: 4 };
+    await show([text(1, ravi, 'one'), text(2, ravi, 'two'), skeptic, second]);
+    expect(screen.getAllByText('Ravi')).toHaveLength(1);
+    expect(styleOf(screen.getByText('Ravi')).color).toBe(talkThemes.sky.nameOf(ravi.personId));
+    expect(screen.getAllByTestId('resident-header')).toHaveLength(2);
+    expect(screen.getAllByTestId('message-time')).toHaveLength(3);
+  });
+
+  it('names the day in a capsule above the messages', async () => {
+    await show([text(1, ravi, 'one')]);
+    expect(screen.getByText(/^Sat 24 Oct/u)).toBeOnTheScreen();
   });
 
   it('names a resident beside its label and says why it spoke when it was not asked', async () => {
@@ -230,22 +204,19 @@ describe('room messages', () => {
       },
     ];
 
-    it('names each speaker in its own colour with the ring, and says how long the room was quiet above the first line', async () => {
+    it('names each speaker with the ring in its own colour, and says how long the room was quiet above the first line', async () => {
       await show(scene());
       expect(screen.getByText('Quiet for 6 minutes')).toBeOnTheScreen();
       expect(screen.getAllByText('Vega')).toHaveLength(1);
       expect(screen.getAllByText('Rook')).toHaveLength(2);
       expect(screen.getAllByRole('img', { name: 'resident, AI' })).toHaveLength(3);
-      const edges = screen.getAllByTestId('ai-message').map((node) => styleOf(node).borderLeftColor);
+      const edges = ['bubble-2', 'bubble-3', 'bubble-4'].map(
+        (bubble) => styleOf(screen.getByTestId(bubble)).borderColor,
+      );
       expect(edges).toEqual([ROOM_SWATCHES.cobalt, ROOM_SWATCHES.lilac, ROOM_SWATCHES.lilac]);
-      const inkOf = (node: { props: Record<string, unknown> }) =>
-        (StyleSheet.flatten(node.props['style'] as object) as { color?: string }).color;
-      // A swatch that reads on the page is the name's colour; one too pale for words (lilac on paper) leaves the name in ink.
-      expect(inkOf(screen.getByText('Vega'))).toBe(ROOM_SWATCHES.cobalt);
-      expect(inkOf(screen.getAllByText('Rook')[0]!)).toBe(content.ink);
     });
 
-    it('tints the line that asks the reader in "Mentions you" and says that it asks a person in', async () => {
+    it('puts the line that asks the reader in on the yellow band and says that it asks a person in', async () => {
       await show(scene());
       expect(screen.getAllByText('Mentions you')).toHaveLength(1);
       const reasons = screen.getAllByTestId('resident-why').map((node) => node.props.children as string);
@@ -254,10 +225,9 @@ describe('room messages', () => {
         'Talking it over while you are here',
         'Asks a person in',
       ]);
-      const closingBubble = styleOf(screen.getAllByTestId('ai-message')[2]!);
-      expect(closingBubble.backgroundColor).toBe(content.highlight);
-      expect(closingBubble.borderLeftColor).toBe(ROOM_SWATCHES.lilac);
-      expect(styleOf(screen.getAllByTestId('ai-message')[1]!)).not.toHaveProperty('backgroundColor', content.highlight);
+      expect(styleOf(screen.getByTestId('mention-band')).backgroundColor).toBe(talkThemes.sky.mentionBand);
+      // The bubble itself stays a resident's.
+      expect(styleOf(screen.getByTestId('bubble-4')).borderColor).toBe(ROOM_SWATCHES.lilac);
     });
 
     it('ends with "Residents wait for a person now", until a person speaks', async () => {
@@ -322,62 +292,36 @@ describe('room messages', () => {
   it('collapses a message from someone the reader blocked into a marker that keeps its place and shows no words', async () => {
     await show([text(1, ravi, 'hello'), { messageId: id(104), sequence: 2, status: 'blocked' }]);
     expect(screen.getByText('A message from someone you blocked')).toBeOnTheScreen();
-    // Only the message that is still shown has options (to report it); the marker has none.
-    expect(screen.getAllByRole('button', { name: 'Message options' })).toHaveLength(1);
+    expect(screen.queryByTestId('message-2')).not.toBeOnTheScreen();
   });
 
-  it('offers message options on every message that can be started from, asked about or reported, and on no marker', async () => {
-    const member = await show([
-      text(1, ravi, 'plain'),
-      card,
-      text(5, asha, 'mine'),
-      { messageId: id(110), sequence: 6, status: 'unavailable' },
-    ]);
-    // Another person's message and a card, and your own words too (you can ask about or start a topic from them).
-    expect(screen.getAllByRole('button', { name: 'Message options' })).toHaveLength(3);
-    await fireEvent(screen.getByTestId('message-4'), 'hoverIn');
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Message options' })[1]!);
-    expect(member.onActions).toHaveBeenCalledWith(card);
+  it('starts a thread from the button on a shared card, and from its menu', async () => {
+    const { onStartThread } = await show([card]);
     await fireEvent.press(screen.getByTestId('start-thread'));
-    expect(member.onStartThread).toHaveBeenCalledWith(card.messageId);
+    expect(onStartThread).toHaveBeenLastCalledWith(card.messageId);
+    onStartThread.mockClear();
+    await openMenu('What one answer costs');
+    await fireEvent.press(screen.getByTestId('menu-start-thread'));
+    expect(onStartThread).toHaveBeenLastCalledWith(card.messageId);
   });
 
-  it('lets a member report an AI inhabitant’s message, which has no person to block', async () => {
-    const member = await show([skeptic]);
-    expect(screen.getAllByRole('button', { name: 'Message options' })).toHaveLength(1);
-    await fireEvent(screen.getByTestId('message-3'), 'longPress');
-    expect(member.onActions).toHaveBeenCalledWith(skeptic);
+  it('offers no thread from a shared card in a room that is closed, where none can be started', async () => {
+    await show([card], { canPost: false });
+    expect(screen.queryByTestId('start-thread')).toBeNull();
+    await openMenu('What one answer costs');
+    expect(screen.queryByTestId('menu-start-thread')).toBeNull();
   });
 
-  it('keeps ⋯ off the message until the pointer is over it or the control has focus, yet in the page for assistive tech', async () => {
-    await show([card]);
-    const options = () => screen.getByRole('button', { name: 'Message options' });
-    const wrapper = () => screen.getByTestId('message-options-4');
-    expect(options()).toBeOnTheScreen();
-    expect(wrapper()).toHaveStyle({ opacity: 0 });
-    const line = screen.getByTestId('message-4');
-    await fireEvent(line, 'hoverIn');
-    expect(wrapper()).not.toHaveStyle({ opacity: 0 });
-    await fireEvent(line, 'hoverOut');
-    expect(wrapper()).toHaveStyle({ opacity: 0 });
-    // Tabbing to the control itself reveals it: focus is the button's, not the line's.
-    await fireEvent(options(), 'focus');
-    expect(wrapper()).not.toHaveStyle({ opacity: 0 });
-    await fireEvent(options(), 'blur');
-    expect(wrapper()).toHaveStyle({ opacity: 0 });
-  });
-
-  it('opens the same options with a long press on the message', async () => {
-    const plain = text(1, ravi, 'plain');
-    const member = await show([plain, card, text(5, asha, 'mine')]);
-    await fireEvent(screen.getByTestId('message-4'), 'longPress');
-    expect(member.onActions).toHaveBeenCalledWith(card);
-    // Another person's plain message can be reported, so it has the options too.
-    await fireEvent(screen.getByTestId('message-1'), 'longPress');
-    expect(member.onActions).toHaveBeenCalledWith(plain);
-    // Your own words can be asked about and started from too.
-    await fireEvent(screen.getByTestId('message-5'), 'longPress');
-    expect(member.onActions).toHaveBeenCalledTimes(3);
+  it('asks for the other side of a resident’s answer, and for a challenge, with the buttons under it', async () => {
+    const { onAsk } = await show([skeptic]);
+    await fireEvent.press(screen.getByTestId(`challenge-${skeptic.messageId}`));
+    expect(onAsk).toHaveBeenLastCalledWith('challenge', skeptic.messageId);
+    await fireEvent.press(screen.getByTestId(`other-side-${skeptic.messageId}`));
+    expect(onAsk).toHaveBeenLastCalledWith('other_side', skeptic.messageId);
+    onAsk.mockClear();
+    await show([skeptic], { canPost: false, onAsk });
+    await fireEvent.press(screen.getAllByTestId(`challenge-${skeptic.messageId}`).at(-1)!);
+    expect(onAsk).not.toHaveBeenCalled();
   });
 
   it('decides the actions from the message and whose message it is', () => {
@@ -457,7 +401,7 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
     const onRequestReel = jest.fn();
     await show([scrollCard(undefined), card], { onRequestReel });
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
-    await show([scrollCard({ state: 'can_ask' })], {});
+    await show([scrollCard({ state: 'can_ask' })], { canPost: false });
     expect(screen.queryByRole('button', { name: 'Make it a Reel' })).not.toBeOnTheScreen();
   });
 
@@ -563,5 +507,56 @@ describe('Make it a Reel under a Scroll card (v6 5.7)', () => {
       expect(screen.getByText('It didn’t pass its check')).toBeOnTheScreen();
       expect(screen.queryByText('Nothing was used up')).not.toBeOnTheScreen();
     });
+  });
+});
+
+describe('what the reader is sending', () => {
+  const quoted = text(1, ravi, 'is it dark, then?');
+  const entry = (patch: Partial<OutgoingRoomMessage>): OutgoingRoomMessage => ({
+    commandId: id(700),
+    body: { kind: 'text', text: 'stranger than dark' },
+    status: 'sending',
+    ...patch,
+  });
+
+  it('stands at the end with its quote while it goes, and can be tried again when it did not', async () => {
+    const { again, controller } = await show([quoted], { state: { outgoing: [entry({ replyTo: quoted.messageId })] } });
+    expect(screen.getByText('stranger than dark')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Reply to Ravi: is it dark, then\?/u)).toBeOnTheScreen();
+    await again([quoted], { outgoing: [entry({ status: 'unconfirmed' })] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(controller.retry).toHaveBeenCalledWith(id(700));
+  });
+
+  it('says a card is being shared', async () => {
+    await show([], {
+      state: {
+        outgoing: [entry({ body: { kind: 'content', target: { assetId: id(300), assetRevision: 1 } } as never })],
+      },
+    });
+    expect(screen.getByText('Sharing…')).toBeOnTheScreen();
+  });
+
+  it('offers to send a refused reply without its quote once what it answered is gone', async () => {
+    const gone: RoomMessage = { messageId: quoted.messageId, sequence: 1, status: 'removed' };
+    const { controller } = await show([gone], {
+      state: { outgoing: [entry({ status: 'not_sent', replyTo: quoted.messageId })] },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Send without it' }));
+    expect(controller.sendWithoutQuote).toHaveBeenCalledWith(id(700));
+  });
+});
+
+describe('a room with nothing in it yet', () => {
+  it('says it is quiet, until something is said', async () => {
+    const { again } = await show([]);
+    expect(screen.getByText('It’s quiet here right now')).toBeOnTheScreen();
+    await again([text(1, ravi, 'hello')]);
+    expect(screen.queryByText('It’s quiet here right now')).not.toBeOnTheScreen();
+  });
+
+  it('is quiet too when all there is cannot be shown', async () => {
+    await show([{ messageId: id(110), sequence: 2, status: 'muted' }]);
+    expect(screen.getByText('It’s quiet here right now')).toBeOnTheScreen();
   });
 });

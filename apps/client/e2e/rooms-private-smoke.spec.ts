@@ -30,7 +30,8 @@ test('a person makes a private room from Talk, invites a friend, lands in # gene
   const { calls } = await privateRoomFixture(page, phone, { viewer: 'maker', exists: false });
   await page.goto('/conversations');
 
-  await page.getByRole('button', { name: 'New private room' }).click();
+  await page.getByRole('button', { name: 'Start something' }).click();
+  await page.getByRole('button', { name: /^New private room/ }).click();
   const sheet = page.getByTestId('new-private-room-sheet');
   await expect(sheet).toBeVisible();
   await expect(

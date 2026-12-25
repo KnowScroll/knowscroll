@@ -83,10 +83,26 @@ export class ThreadsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.threads.invite)
+  inviteRoute(@Req() request: Request) {
+    return implement(apiContract.threads.invite).handler(async ({ input }) =>
+      value(await this.useCases.invite(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Implement(apiContract.threads.markRead)
   markReadRoute(@Req() request: Request) {
     return implement(apiContract.threads.markRead).handler(async ({ input }) =>
       value(await this.useCases.markRead(this.authority(request), input)),
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Implement(apiContract.threads.mute)
+  muteRoute(@Req() request: Request) {
+    return implement(apiContract.threads.mute).handler(async ({ input }) =>
+      value(await this.useCases.mute(this.authority(request), input)),
     );
   }
 

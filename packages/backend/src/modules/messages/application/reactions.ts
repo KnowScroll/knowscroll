@@ -1,4 +1,5 @@
-import type { MessageReactionKind } from '@knowscroll/contracts';
+import { MAX_REACTION_KINDS, type MessageReactionKind } from '@knowscroll/contracts';
+import { isRealReaction } from './reaction-kind.js';
 import type { ReactionStore } from './ports.js';
 
 export type ReactionPlan =
@@ -7,7 +8,7 @@ export type ReactionPlan =
 
 /**
  * Plans one reaction change under the scope's lock. A message that is not in this scope, or was removed, is
- * `unavailable`. A reaction already in the wanted state changes nothing, so a repeat (a retry, a second tap,
+ * `unavailable`, and so are an emoji there is not and a reaction that would be one too many (D-516): the app offers neither. A reaction already in the wanted state changes nothing, so a repeat (a retry, a second tap,
  * another device) is idempotent whatever its command ID.
  */
 export async function planReaction<L>(
@@ -22,6 +23,7 @@ export async function planReaction<L>(
     readonly now: Date;
   },
 ): Promise<ReactionPlan> {
+  if (!isRealReaction(input.kind)) return { kind: 'unavailable' };
   const target = await store.messageRef(lock, input.scopeId, input.messageId);
   if (target === undefined || target.removed) return { kind: 'unavailable' };
   const reaction = {
@@ -31,6 +33,10 @@ export async function planReaction<L>(
     kind: input.kind,
   };
   const held = await store.hasReaction(lock, reaction);
+  if (input.present && !held) {
+    const kinds = await store.kindsOn(lock, input.scopeId, target.sequence);
+    if (kinds.length >= MAX_REACTION_KINDS && !kinds.includes(input.kind)) return { kind: 'unavailable' };
+  }
   return {
     kind: 'ok',
     changed: held !== input.present,

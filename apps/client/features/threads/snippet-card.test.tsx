@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type { SnippetCard as SnippetCardData } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { SnippetCard, snippetAction, snippetDescription } from './snippet-card';
@@ -35,6 +35,12 @@ describe('snippet cards', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Moment 0:18–0:31 of Part 2, The edge/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(snippetAction(snippet)).toBe('Play');
+  });
+
+  it('does not open when a finger held it: that opened the menu of its message', async () => {
+    const onOpen = await show({ kind: 'reel_range', startMs: 18_000, endMs: 31_000, content: available });
+    await userEvent.longPress(screen.getByTestId('snippet-card'), { duration: 400 });
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('shows a passage as its quote with Read in context', async () => {

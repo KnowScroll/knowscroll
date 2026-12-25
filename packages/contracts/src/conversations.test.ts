@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   ConversationReactionAcceptanceSchema,
-  MESSAGE_REACTION_KINDS,
   ReactToConversationMessageSchema,
   StartDirectConversationSchema,
   SendConversationMessageSchema,
@@ -207,6 +206,8 @@ describe('direct conversation wire prerequisite (authored fixtures, no social ru
       [message(1), message(1)],
     ])
       expect(ConversationHistoryPageSchema.safeParse({ ...page, messages }).success).toBe(false);
+    expect(ConversationHistoryPageSchema.safeParse({ ...page, newer: cursor('kch1') }).success).toBe(true);
+    expect(ConversationHistoryPageSchema.safeParse({ ...page, newer: cursor('kcc1') }).success).toBe(false);
     const snapshot = {
       ...read,
       status: 'ready',
@@ -565,18 +566,12 @@ describe('replies and reactions (v3 T-B)', () => {
       expect(SendConversationMessageSchema.safeParse({ ...reply, replyTo }).success).toBe(false);
   });
 
-  it('has exactly the five reactions, and a command states a wanted state', () => {
-    expect(MESSAGE_REACTION_KINDS).toEqual(['spark', 'mind_blown', 'ha', 'heart', 'question']);
+  it('takes one of the five reactions or an emoji, and a command states a wanted state', () => {
     const react = { version, commandId: id(62), conversation, messageId: id(63), kind: 'heart', present: true };
     expect(ReactToConversationMessageSchema.safeParse(react).success).toBe(true);
     expect(ReactToConversationMessageSchema.safeParse({ ...react, present: false }).success).toBe(true);
-    for (const patch of [
-      { kind: 'thumbs_up' },
-      { kind: '❤️' },
-      { present: 'yes' },
-      { present: undefined },
-      { extra: 1 },
-    ])
+    expect(ReactToConversationMessageSchema.safeParse({ ...react, kind: '🎉' }).success).toBe(true);
+    for (const patch of [{ kind: 'thumbs_up' }, { present: 'yes' }, { present: undefined }, { extra: 1 }])
       expect(ReactToConversationMessageSchema.safeParse({ ...react, ...patch }).success).toBe(false);
     const accepted = {
       version,

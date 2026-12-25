@@ -7,7 +7,7 @@ import { DEVELOPMENT_SESSION_COOKIE_NAME, type CreateContentRequest } from '@kno
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import {
   freePort,
@@ -21,7 +21,7 @@ import { textCapabilities } from '../support/scroll.js';
 /** Built Nest API + real PostgreSQL, disposable CI bearer callers and authored starter content.
  * No worker or provider runs. Fixture topic routing is not trusted semantic coverage or live supply. */
 describe('private Supply HTTP boundary in the installed release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -83,10 +83,7 @@ describe('private Supply HTTP boundary in the installed release', () => {
     return { requests, receipts, jobs: jobs.rows, universe, exposures };
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_requests');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_requests');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'requests-http-fixture', poolMax: 3, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

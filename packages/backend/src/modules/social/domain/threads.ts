@@ -29,3 +29,17 @@ export function invitable(friend: { readonly lineage: string | null; readonly ac
  * ended, who left or who declined is not listed, and nothing says why.
  */
 export const isParticipant = (member: MemberStanding): boolean => !member.left && member.stands;
+
+/**
+ * Whether one more person can be invited into a thread that has started, which has `seats` places (D-510). One is taken by everybody whose place can
+ * still stand: joined or invited, and also while their account is suspended, because they can come back. Whoever declined,
+ * left or lost the friendship that carried them has none, so they can be invited again.
+ */
+export function hasSeatFor(
+  members: readonly { readonly accountId: string; readonly seated: boolean }[],
+  accountId: string,
+  seats: number,
+): boolean {
+  const seated = members.filter((member) => member.seated);
+  return seated.length < seats && !seated.some((member) => member.accountId === accountId);
+}

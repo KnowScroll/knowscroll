@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedReadThrough, planReadMove, shareState, visiblePeerRead, SHARE_LIFETIME_MS } from './conversations.js';
+import {
+  acceptedReadThrough,
+  mayTellTyping,
+  planReadMove,
+  shareState,
+  visiblePeerRead,
+  SHARE_LIFETIME_MS,
+} from './conversations.js';
 import { changesCursor, historyCursor, inboxCursor } from './cursors.js';
 
 const conversationId = '0199a000-0000-7000-8000-000000000001';
@@ -72,5 +79,20 @@ describe('keyset cursors', () => {
     expect(historyCursor.decode(history.slice(0, -2))).toBeUndefined();
     expect(historyCursor.decode(`${history}A`)).toBeUndefined();
     expect(historyCursor.decode('kch1_')).toBeUndefined();
+  });
+});
+
+describe('typing is told only between two people who both show it, in a conversation that stands (D-507)', () => {
+  it.each([
+    [true, true, true, true],
+    [true, true, false, false],
+    [true, false, true, false],
+    [true, false, false, false],
+    [false, true, true, false],
+    [false, true, false, false],
+    [false, false, true, false],
+    [false, false, false, false],
+  ])('standing %s, the writer shows %s, the other shows %s: told %s', (standing, readerShares, peerShares, told) => {
+    expect(mayTellTyping({ standing, readerShares, peerShares })).toBe(told);
   });
 });

@@ -8,8 +8,12 @@ describe('device preferences', () => {
       textSize: 'device',
       reelSound: true,
       readyNotices: true,
-      mentionBanners: true,
+      chatBanners: true,
       inviteBanners: true,
+      chatListHidden: false,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       appearance: 'dark',
       universeTrial: false,
       universeFrameRate: false,
@@ -24,8 +28,12 @@ describe('device preferences', () => {
           textSize: 'largest',
           reelSound: false,
           readyNotices: false,
-          mentionBanners: false,
+          chatBanners: false,
           inviteBanners: false,
+          chatListHidden: true,
+          movingEmoji: true,
+          emojiTone: 0,
+          lastEmoji: [],
           appearance: 'light',
           universeTrial: true,
           universeFrameRate: true,
@@ -39,12 +47,27 @@ describe('device preferences', () => {
       textSize: 'largest',
       reelSound: false,
       readyNotices: false,
-      mentionBanners: false,
+      chatBanners: false,
       inviteBanners: false,
+      chatListHidden: true,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       appearance: 'light',
       universeTrial: true,
       universeFrameRate: true,
     });
+  });
+
+  it('keep the emoji used last, each once and not too many, and only a skin tone there is', () => {
+    const kept = (lastEmoji: unknown, emojiTone: unknown = 3) =>
+      parseDevicePreferences(JSON.stringify({ lastEmoji, emojiTone }));
+    expect(kept(['🎉', 7, '🎉', null, ':party-parrot:'])).toMatchObject({
+      lastEmoji: ['🎉', ':party-parrot:'],
+      emojiTone: 3,
+    });
+    expect(kept(Array.from({ length: 90 }, (_, n) => `:${String(n)}:`)).lastEmoji).toHaveLength(24);
+    expect(kept('🎉', 9)).toMatchObject({ lastEmoji: [], emojiTone: 0 });
   });
 
   it('fall back to the default for anything missing, misspelt or damaged', () => {
@@ -75,17 +98,30 @@ describe('device preferences', () => {
     expect(needsRewrite(JSON.stringify(before))).toBe(false);
   });
 
-  it('start the room mention banner on, for a value stored before it existed or damaged', () => {
-    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).mentionBanners).toBe(true);
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: 'no' })).mentionBanners).toBe(true);
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).mentionBanners).toBe(false);
+  it('start the chat banners on, for a value stored before they existed or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: 'no' })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: false })).chatBanners).toBe(false);
   });
 
-  it('start the room invitation banner on, apart from the mention banner, for a value stored before it existed or damaged', () => {
-    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).inviteBanners).toBe(true);
+  it('start the chat banners off for somebody who had room mentions off (D-508), until they choose again', () => {
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false })).chatBanners).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: true })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false, chatBanners: true })).chatBanners).toBe(true);
+    expect(parseDevicePreferences(JSON.stringify({ mentionBanners: false }))).not.toHaveProperty('mentionBanners');
+  });
+
+  it('start the room invitation banner on, apart from the chat banners, for a value stored before it existed or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ chatBanners: false })).inviteBanners).toBe(true);
     expect(parseDevicePreferences(JSON.stringify({ inviteBanners: 'no' })).inviteBanners).toBe(true);
     const off = parseDevicePreferences(JSON.stringify({ inviteBanners: false }));
-    expect(off).toMatchObject({ inviteBanners: false, mentionBanners: true });
+    expect(off).toMatchObject({ inviteBanners: false, chatBanners: true });
+  });
+
+  it('start with the list beside a chat (#1055), for a value stored before it could be put away or damaged', () => {
+    expect(parseDevicePreferences(JSON.stringify({ reelSound: false })).chatListHidden).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ chatListHidden: 'yes' })).chatListHidden).toBe(false);
+    expect(parseDevicePreferences(JSON.stringify({ chatListHidden: true })).chatListHidden).toBe(true);
   });
 
   it('read a Universe switch that is not a true or false as off', () => {
@@ -98,7 +134,16 @@ describe('device preferences', () => {
 
   describe('carrying the Talk theme (D-151) over to Appearance (#666)', () => {
     const before = { motion: 'reduce', textSize: 'larger', reelSound: false, readyNotices: true };
-    const universe = { mentionBanners: true, inviteBanners: true, universeTrial: false, universeFrameRate: false };
+    const universe = {
+      chatBanners: true,
+      inviteBanners: true,
+      chatListHidden: false,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
+      universeTrial: false,
+      universeFrameRate: false,
+    };
 
     it('turns Paper into Light and keeps every other choice', () => {
       expect(parseDevicePreferences(JSON.stringify({ ...before, talkTheme: 'paper' }))).toEqual({

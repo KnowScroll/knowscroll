@@ -297,6 +297,13 @@ for (const size of SIZES) {
       for (let step = 1; step <= 6; step++) await page.mouse.move(spot.x, spot.y + step * 3, { steps: 2 });
       await page.mouse.up();
       await expect(screenOf(page)).toHaveCount(0);
+      // Nor is a drag that rests before it lets go, for longer than the stage waits after a gesture.
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step++) await page.mouse.move(spot.x, spot.y + 18 - step * 3, { steps: 2 });
+      await page.waitForTimeout(600);
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      await expect(screenOf(page)).toHaveCount(0);
       // The stage treats a press within 350 ms of a gesture as the end of it: a real tap comes later than that.
       await page.waitForTimeout(450);
       await page.mouse.click(spot.x, spot.y);

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { conversation, talkFixture, thread } from './talk-fixture';
+import { isPlaying, nextPart, playing, threadPanel } from './thread-screen-page';
 
 /**
  * D03 in the production export over labelled HTTP fixtures: a content thread and a direct
@@ -46,7 +47,7 @@ const conversationAddress = `/conversations/${conversation.conversationId}?m=${c
 test('on a desktop the conversation sits beside the thread panel, with the rail and Talk current', async ({ page }) => {
   await talkFixture(page, { width: 1440, height: 900 });
   await page.goto(threadAddress);
-  const pane = page.getByRole('region', { name: 'Thread' });
+  const pane = threadPanel(page);
   const talk = page.getByRole('region', { name: 'Conversation' });
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
   await expect(talk.getByText('That last part surprised me.')).toBeVisible();
@@ -82,11 +83,9 @@ test('a tablet has the rail on a thread and a phone has none', async ({ page }) 
   await page.goto(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Keep', exact: true })).toBeVisible();
-  // One column: the conversation is under the thread, not beside it.
-  const above = await page.getByRole('region', { name: 'Thread' }).boundingBox();
-  const below = await page.getByRole('region', { name: 'Conversation' }).boundingBox();
-  if (!above || !below) throw new Error('Both parts are measurable');
-  expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+  // One column: the thread card is behind the name, not beside the conversation.
+  await expect(threadPanel(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open the thread card' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('link', { name: 'Keep', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
@@ -101,13 +100,11 @@ test('crossing 1024 px keeps the thread: the same player and exposure, playback 
   );
   await page.goto(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
+  await nextPart(page).click();
   await expect(page.locator('video')).toHaveCount(1);
   const video = await page.locator('video').elementHandle();
   if (!video) throw new Error('The thread player mounts its video');
-  const playing = () => page.locator('video').evaluate((node) => !(node as HTMLVideoElement).paused);
-  if (!(await playing())) await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(playing).toBe(true);
+  await playing(page);
   const count = (path: string) => calls.filter((call) => call.path === path).length;
   expect([count('/v1/experience/open'), count('/v1/experience/activate')]).toEqual([1, 1]);
 
@@ -122,7 +119,7 @@ test('crossing 1024 px keeps the thread: the same player and exposure, playback 
     await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
     expect(await page.locator('video').evaluate((node, original) => node === original, video)).toBe(true);
     await expect.poll(time, { message: `advancing at ${String(size.width)} px` }).toBeGreaterThan(before);
-    expect(await playing()).toBe(true);
+    expect(await isPlaying(page)).toBe(true);
     expect([count('/v1/experience/open'), count('/v1/experience/activate')]).toEqual([1, 1]);
     await expect(box).toHaveValue('a draft that must survive');
     await expect(box).toBeFocused();
@@ -153,7 +150,7 @@ test('crossing 1024 px keeps the open conversation: one read, the draft and focu
   }
 });
 
-test('a content thread keeps Talk’s list as its first column, grouped, with the thread’s own row and its part chip', async ({
+test('a content thread keeps Talk’s list as its first column, grouped, with the thread’s own row, which names its part', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 }, { listThread: true });
@@ -162,34 +159,35 @@ test('a content thread keeps Talk’s list as its first column, grouped, with th
   const list = page.getByRole('complementary', { name: 'Conversations' });
   await expect(list.getByText('THREADS')).toBeVisible();
   await expect(list.getByText('PEOPLE')).toBeVisible();
-  await expect(list.getByRole('link', { name: /^Thread CI series/ })).toHaveAttribute('aria-current', 'page');
-  await expect(list.getByText('Part 1 of 3')).toBeVisible();
-  // The list is the first column, then the conversation, then the series panel.
+  const row = list.getByRole('link', { name: /^Thread CI series, part 1 of 3, / });
+  await expect(row).toHaveAttribute('aria-current', 'page');
+  // The list is the first column, then the conversation, then the thread card.
   const listBox = await list.boundingBox();
   const chat = await page.getByRole('region', { name: 'Conversation' }).boundingBox();
-  const panel = await page.getByRole('region', { name: 'Thread' }).boundingBox();
+  const panel = await threadPanel(page).boundingBox();
   if (!listBox || !chat || !panel) throw new Error('The three columns are measurable');
   expect(listBox.x + listBox.width).toBeLessThanOrEqual(chat.x + 1);
   expect(chat.x + chat.width).toBeLessThanOrEqual(panel.x + 1);
-  // Each part is a painted world, not a number.
-  await expect(page.getByTestId('part-worlds').getByTestId('painted-world')).toHaveCount(3);
+  // Each part is a painted world, not a number: the one opened, the next one and the one after it.
+  await expect(page.getByTestId('chat-face').getByTestId('painted-world')).toHaveCount(3);
   await shot(page, 'thread-1440-columns');
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test('a conversation on a desktop has the "In this chat" rail: what was shared, and a thread to start from it', async ({
+test('a conversation on a desktop has the "In this chat" panel: what was shared, and a thread to start from it', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1440, height: 900 }, { sharedCard: true, listThread: true });
   await page.goto(conversationAddress);
   const rail = page.getByRole('complementary', { name: 'In this chat' });
-  await expect(rail.getByText('SHARED HERE · 1')).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'Shared here' })).toBeVisible();
   await expect(rail.getByText('CI why the Moon and Sun make tides')).toBeVisible();
-  await expect(rail.getByRole('button', { name: 'Start a thread from this' })).toBeVisible();
-  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Start a thread' })).toBeVisible();
+  // Ravi does not share his universe with this person, so nothing offers a visit.
+  await expect(rail.getByRole('button', { name: /^Visit Ravi fixture/ })).toHaveCount(0);
   await shot(page, 'dm-1440-rail');
   expect(await seriousViolations(page)).toEqual([]);
-  await rail.getByRole('button', { name: 'Start a thread from this' }).click();
+  await rail.getByRole('button', { name: 'Start a thread' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
@@ -239,7 +237,7 @@ test('at 1024 px the chat keeps its room: a thread has no list column and a conv
   await shot(page, 'dm-1024-no-rail');
 });
 
-test('at 1280 px a thread has the list column and a conversation the rail, each chat wide enough to read', async ({
+test('at 1280 px a thread has the list column and a conversation the panel, each chat wide enough to read', async ({
   page,
 }) => {
   await talkFixture(page, { width: 1280, height: 800 }, { sharedCard: true, listThread: true });

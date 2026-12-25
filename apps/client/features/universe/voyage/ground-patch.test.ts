@@ -1,6 +1,7 @@
 import { buildGlobe, chartWorld, type Chart, type GlobeWorld, type Loop } from '@knowscroll/scene-core';
 import { paletteOf } from '../planet/planet-palette';
 import { maskShapes, type PixelTarget } from './fill-loops';
+import { firstPixelNot } from './pixel-checks';
 import {
   BAND_HEIGHT,
   BAND_UNITS_PER_RADIAN,
@@ -228,15 +229,17 @@ describe('painting the ground patch', () => {
     expect(texture.data.length).toBe(patch.width * patch.height * 4);
     let clear = 0;
     let opaque = 0;
-    for (let at = 0; at < patch.width * patch.height; at++) {
-      const [red, green, blue, alpha] = texture.data.slice(at * 4, at * 4 + 4) as unknown as number[];
-      expect(Math.max(red!, green!, blue!)).toBeLessThanOrEqual(alpha!);
-      if (alpha === 0) {
-        clear += 1;
-        expect(red! + green! + blue!).toBe(0);
-      }
+    const { data } = texture;
+    const wrong = firstPixelNot(patch.width * patch.height, (at) => {
+      const red = data[at * 4]!;
+      const green = data[at * 4 + 1]!;
+      const blue = data[at * 4 + 2]!;
+      const alpha = data[at * 4 + 3]!;
+      if (alpha === 0) clear += 1;
       if (alpha === 255) opaque += 1;
-    }
+      return Math.max(red, green, blue) <= alpha && (alpha !== 0 || red + green + blue === 0);
+    });
+    expect(wrong).toBeNull();
     expect(clear).toBeGreaterThan(0);
     expect(opaque).toBeGreaterThan(0);
     expect(texture.look).toBeDefined();

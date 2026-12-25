@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { HALO_REACH, type BuiltSpace } from '../space/scene/build-scene';
 import type { Lens, LensTarget, LensMass } from './sky-lens';
 import { LENS_SLOTS, strongestLenses, wantedMasses } from './sky-lens';
+import { ndcOfScreen, projectDisc } from './screen-projection';
 import { createSkyPass } from './sky-pass';
 import type { GlobeOnScreen } from './voyage-control';
 
@@ -62,27 +63,23 @@ export function createSkyBend(): SkyBend {
   const point = new THREE.Vector3();
   const edge = new THREE.Vector3();
   const sunPoint = new THREE.Vector3();
-  const right = new THREE.Vector3();
 
-  /** Projects the point `point` (world) and returns its place and the radius, on screen, of `world` units at its depth. */
+  /** Where `point` (world) is on screen and the radius, on screen, of `world` units at its depth; null behind the camera or well off screen. */
   const project = (
     camera: THREE.Camera,
     world: number,
     size: SkyBendFrame['size'],
   ): { x: number; y: number; radiusPx: number } | null => {
-    edge.copy(point).addScaledVector(right, world);
-    point.project(camera);
-    edge.project(camera);
-    if (point.z >= 1 || Math.abs(point.x) > 1.6 || Math.abs(point.y) > 1.6) return null;
-    const x = (point.x * 0.5 + 0.5) * size.width;
-    return { x, y: (-point.y * 0.5 + 0.5) * size.height, radiusPx: Math.abs((edge.x * 0.5 + 0.5) * size.width - x) };
+    const disc = projectDisc(point, world, camera, size);
+    if (disc === null) return null;
+    const ndc = ndcOfScreen(disc, size);
+    return Math.abs(ndc.x) > 1.6 || Math.abs(ndc.y) > 1.6 ? null : disc;
   };
 
   /** The systems' groups and the planets drawn on screen now. */
   const massesOf = (space: BuiltSpace, frame: SkyBendFrame): LensMass[] => {
     const camera = space.camera;
     camera.updateMatrixWorld();
-    right.setFromMatrixColumn(camera.matrixWorld, 0);
     const masses: LensMass[] = [];
     for (const anchor of space.anchors) {
       if ((anchor.kind !== 'system' && anchor.kind !== 'planet') || anchor.systemId === null) continue;

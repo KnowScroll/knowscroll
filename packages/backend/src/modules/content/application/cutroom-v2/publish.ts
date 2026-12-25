@@ -70,7 +70,7 @@ export async function publishAttempt(ports: CutroomV2Ports, attemptId: string): 
   const order = await ports.ledger.readOrder(attempt.orderId);
   if (order === undefined || attempt.result === null || attempt.media === null)
     return { kind: 'refused', code: 'not_imported' };
-  const findings = findingsOf(order, attempt);
+  const findings = findingsOf(order, attempt, ports.publishUnapproved);
   if (findings.length > 0) {
     await ports.ledger.recordPublishCode(attempt.id, findings[0]!);
     return { kind: 'refused', code: findings[0]! };

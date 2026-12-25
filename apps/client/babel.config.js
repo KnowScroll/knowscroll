@@ -6,12 +6,20 @@
  * build failed. Lowering parameters turns that into `arguments` plus an ordinary destructuring, which Hermes
  * compiles. See docs/v2/engineering/native-lane.md.
  *
- * @param {{ cache: (forever: boolean) => void }} api
+ * babel-preset-expo also adds the worklets plugin Reanimated needs (D-502). On the web there is one JavaScript thread,
+ * so the copy of each worklet's source that the plugin keeps for a phone's UI thread is dead weight there: for the web
+ * the preset's own plugin is off and the same plugin is added with `omitNativeOnlyData`.
+ *
+ * @param {{ caller: <T>(read: (caller: { platform?: string } | undefined) => T) => T }} api
  */
 module.exports = function babelConfig(api) {
-  api.cache(true);
+  // Reading the caller also tells Babel to keep one cached configuration for each platform.
+  const web = api.caller((caller) => caller?.platform === 'web');
   return {
-    presets: ['babel-preset-expo'],
-    plugins: ['@babel/plugin-transform-parameters'],
+    presets: [['babel-preset-expo', { web: { worklets: false, reanimated: false } }]],
+    plugins: [
+      '@babel/plugin-transform-parameters',
+      ...(web ? [['react-native-worklets/plugin', { omitNativeOnlyData: true }]] : []),
+    ],
   };
 };

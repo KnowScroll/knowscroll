@@ -144,6 +144,7 @@ export async function cutroom2Command(argv: readonly string[], print: Print, log
       token: config.token,
       mediaRoot: config.mediaRoot,
       ffprobePath: config.ffprobePath,
+      publishUnapproved: config.publishUnapproved,
       logEvent,
     });
     const result =

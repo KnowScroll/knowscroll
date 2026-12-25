@@ -279,10 +279,12 @@ A deploy is healthy only when `world`, `commit` and `artifact` match.
 
 ## Build and test (CI)
 
-The `release` job of `checks.yml` does this on every pull request, every push to `dev`, `stage` and
-`main`, and every manual dispatch (D-440), after the `build` and `client` jobs passed (#228 part 2):
+The `release` job of `checks.yml` does this on every pull request, every merge queue candidate,
+every manual dispatch and every push to `dev`, `stage` and `main` whose commit no earlier run has
+passed (D-440; #228 part 2). It does not wait for the other jobs: deploy.yml takes the artifact only
+from a run whose whole conclusion is success. It does this:
 
-1. build the workspace as those jobs do (`nest build` for packages, api and worker; `expo export
+1. build the workspace as the `build` and `client build` jobs do (`nest build` for packages, api and worker; `expo export
    --platform web` for the client);
 2. `node scripts/release/build.mjs --out "$RUNNER_TEMP/release" --commit "$GITHUB_SHA"` — writes
    `release-<sha>.tar` and `release-<sha>.tar.sha256` and prints the sha256. It runs
@@ -293,8 +295,8 @@ The `release` job of `checks.yml` does this on every pull request, every push to
    wrapper is deterministic with GNU tar (sorted,
    root-owned, timestamps = commit time), but `pnpm deploy` output is not guaranteed byte-stable
    (e.g. `node_modules/.modules.yaml`), so **two builds of one commit can differ: never rely on a
-   rebuild**. The server keeps the first copy and deploy.yml always uses the earliest push or dispatch run's
-   artifact;
+   rebuild**. The server keeps the first copy and deploy.yml always uses the earliest artifact of a push,
+   merge group or dispatch run;
 3. `node scripts/release/smoke.mjs "$RUNNER_TEMP/release/release-<sha>.tar" --start --world dev`
    with `DATABASE_URL` pointing at a fresh database in the job's postgres:16 service — checks the
    release and its archive with the server's own code, then runs the programs as the v2 units do,
@@ -306,8 +308,8 @@ The `release` job of `checks.yml` does this on every pull request, every push to
 4. upload the artifact **`release-$GITHUB_SHA`** (always `$GITHUB_SHA`, never a PR head SHA)
    holding exactly `release-<sha>.tar` and `release-<sha>.tar.sha256` at its root, kept 30 days
    (`if-no-files-found: error`). The job summary records the tar's sha256 and size. Only artifacts
-   of runs triggered by a **push** in this repository are ever deployed (a PR run's artifact is
-   named after the PR's merge commit and is never used);
+   of runs triggered by a **push**, a **merge group** or a **manual dispatch** in this repository are
+   ever deployed (a PR run's artifact is named after the PR's merge commit and is never used);
 5. `node --test ops/vps/tool/plan.test.ts ops/vps/tool/tree.test.ts ops/vps/backup/scripts.test.ts`
    (already in the `integrity` job).
 
@@ -324,12 +326,13 @@ New: the commit's generation is read from the commit itself — a v2 commit carr
 `scripts/release/build.mjs` (v1 commits never did; `apps/api` cannot tell them apart because v1 had
 one too). For v2 nothing is built in deploy:
 
-- It waits for a successful `checks` run **triggered by a push or a manual dispatch** on the commit
-  (D-440), and takes `release-<sha>` only from such runs whose repository and head repository are
+- It waits for a successful `checks` run **triggered by a push, a merge group or a manual
+  dispatch** on the commit (D-440), and takes `release-<sha>` only from such runs whose repository and head repository are
   this repository — never from a `pull_request` run, which may run a fork's own workflow (#228
   review m3). Only people with write access can dispatch. It uses the
-  earliest one; when the server already holds the release (a promotion) it must be that earliest
-  run, the one the first deploy used.
+  earliest run that has the artifact (a push run that reused an earlier run uploaded none); when
+  the server already holds the release (a promotion) it compares with that earliest artifact, the
+  one the first deploy used.
 - "Not uploaded" and "expired" are told apart from errors: any API or download error fails the job
   (m5). Only when the server already holds the release and that artifact has **expired** does the
   promotion go ahead with a warning and without the artifact comparison (the server re-verifies its
@@ -338,6 +341,8 @@ one too). For v2 nothing is built in deploy:
   workflow hashes the tar itself and compares (m4).
 - It streams the tar to `deploy <world> <sha>` (or runs `promote` if the server holds it), then
   requires `/health` on `app.` and `backend.` to report the commit, the world and that artifact.
+  `ssh -C` packs the tar on the way only (about 130 MB becomes 20, #1053): the server receives and
+  hashes the same bytes.
 
 v1 commits are built from source as before.
 
@@ -422,7 +427,7 @@ v2's units in that world if they run, and a `systemctl` failure leads to the rol
 
 ### Promote (`scripts/promote.sh stage`)
 
-Unchanged: dev's healthy commit is fast-forwarded to `stage` if `checks` passed on it. The push runs
+Dev's healthy commit is fast-forwarded to `stage` if a merge group, push or dispatch run of `checks` passed on it (a pull request run is no proof). The push runs
 deploy.yml, which reuses the server's copy (`promote`) and checks that stage reports the same
 artifact hash as the tested release. The script now also prints dev's artifact.
 
@@ -452,9 +457,9 @@ The agent may do this for **dev** (by manual dispatch, below). **Stage** gets v2
 2. `ssh knowscroll-vps ks status`: under `worlds.dev`, `v2Provisioned: true`, `openPoolOrders: 0`,
    v1 `health` ok; `disk.critical: false`; `backups.nightly.ok: true` (a pre-migrate dump is taken
    anyway).
-3. The commit to deploy, `<sha>`, has a **successful push- or dispatch-triggered** `checks` run with
-   the release artifact (the `release` job's summary shows its sha256). A commit on `dev` has a push
-   run. A feature branch has none (D-440): dispatch one with `gh workflow run checks.yml --ref <branch>`
+3. The commit to deploy, `<sha>`, has a **successful push-, merge-group- or dispatch-triggered**
+   `checks` run with the release artifact (the `release` job's summary shows its sha256). A commit
+   on `dev` has a push run, and one that came through the merge queue has a merge group run. A feature branch has none (D-440): dispatch one with `gh workflow run checks.yml --ref <branch>`
    and wait for it to pass. A pull request's run never supplies a release.
 
    ```sh

@@ -1,31 +1,36 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import type { ConversationContentProjection } from '@knowscroll/contracts';
-import type { OutgoingMessage } from '@knowscroll/client-core';
-import { borderWidth, content, radius, spacing, status, universe } from '@knowscroll/design-tokens';
-import { Button, printedSurface, TalkBubble, Tag, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { clockTime, type OutgoingMessage, type QuoteView } from '@knowscroll/client-core';
+import { borderWidth, content, layout, radius, spacing, universe } from '@knowscroll/design-tokens';
+import {
+  BigEmoji,
+  EmojiWords,
+  Button,
+  FadeIn,
+  Icon,
+  printedSurface,
+  QuoteStrip,
+  SlideIn,
+  TalkBubble,
+  TalkButton,
+  Tag,
+  Text,
+  useDisplay,
+  useTalkTheme,
+} from '@knowscroll/ui';
+import { bigEmoji } from '../../providers/emoji';
+import { useChatSides } from './use-chat-sides';
+import { WorkPaper } from './work-card';
 
 /**
- * A shared Reel or Scroll as a card (T3 kit: paper, a chunky shadow). It shows only public metadata and
- * is never playback or proof that anyone watched: opening it takes the reader to the content's own page,
- * where their own encounter begins. "Watch together" turns the conversation into a thread with the same
- * two people; it too starts nothing for either of them. A corrected card says so and opens the updated
- * version; a withdrawn one stays in the thread as a quiet note.
+ * A Reel or Scroll in a room's feed (T3 kit: paper, a chunky shadow). It shows only public metadata and is never playback
+ * or proof that anyone watched: opening it takes the reader to the content's own page, where their own encounter begins.
+ * A corrected card says so and opens the updated version; a withdrawn one stays as a quiet note. A chat's own shared card
+ * is `WorkCard`.
  */
-export function ContentCard({
-  card,
-  note,
-  challenge,
-  onWatchTogether,
-}: {
-  readonly card: ConversationContentProjection;
-  readonly note?: string | undefined;
-  /** The challenge this card carries, drawn under the card's body (D-245). */
-  readonly challenge?: ReactNode;
-  /** Starts a thread about this card with the other person; absent when none can be started. */
-  readonly onWatchTogether?: (() => void) | undefined;
-}) {
+export function ContentCard({ card }: { readonly card: ConversationContentProjection }) {
   const router = useRouter();
   if (card.status === 'unavailable')
     return (
@@ -59,11 +64,6 @@ export function ContentCard({
             {metadata.summary}
           </Text>
         )}
-        {note === undefined ? null : (
-          <Text variant="bodyS" color={universe.ink}>
-            {note}
-          </Text>
-        )}
         <View style={styles.cardActions}>
           <Button
             label={open}
@@ -76,18 +76,8 @@ export function ContentCard({
               card.status === 'corrected' ? 'Opens the revised version, not the one first shared' : undefined
             }
           />
-          {onWatchTogether === undefined ? null : (
-            <Button
-              label="Watch together"
-              size="sm"
-              accessibilityHint="Starts a thread about this with the same person"
-              onPress={onWatchTogether}
-              testID="watch-together"
-            />
-          )}
         </View>
       </View>
-      {challenge}
     </View>
   );
 }
@@ -108,9 +98,6 @@ export function AwayDivider() {
     </View>
   );
 }
-
-/** The red of the line, readable on the sky and on paper. */
-const NEW_SINCE_ON_SKY = '#FF8573';
 
 /** The dot of the line: a still core with one ring that spreads and fades; under reduced motion the ring holds still. */
 function RippleDot({ colour }: { readonly colour: string }) {
@@ -148,12 +135,13 @@ function RippleDot({ colour }: { readonly colour: string }) {
 }
 
 /**
- * T3 "new since you were here": the line under which sit the messages others wrote after the position the person had
- * read to when they opened the thread. The position is their own and is never shown to anyone. Placed, never scrolled to.
+ * "New since you were here": the line under which sit the messages others wrote after the position the person had
+ * read to when they opened the chat. The position is their own and is never shown to anyone. The chat opens on it when
+ * what is new does not fit the window.
  */
-export function NewSinceDivider() {
+export function NewSinceLine() {
   const theme = useTalkTheme();
-  const colour = theme.name === 'sky' ? NEW_SINCE_ON_SKY : status.danger.foreground;
+  const colour = theme.newSince;
   return (
     <View style={styles.away} accessibilityLiveRegion="polite" testID="new-since-divider">
       <RippleDot colour={colour} />
@@ -165,18 +153,31 @@ export function NewSinceDivider() {
   );
 }
 
-/** The sequence of the first message under the divider, if the divider is drawn at all. */
-export function firstAwayMessage(
-  messages: readonly { readonly sequence: number }[],
-  awayAfterSequence: number | undefined,
-): number | undefined {
-  return awayAfterSequence === undefined
-    ? undefined
-    : messages.find((message) => message.sequence > awayAfterSequence)?.sequence;
+/** Messages are missing here, between a place far back that a search opened and the newest ones (D-511). */
+export function MissingMessages({ busy, onShow }: { readonly busy: boolean; readonly onShow: () => void }) {
+  return (
+    <View style={styles.missing} testID="messages-between">
+      <Button
+        label="Show the messages in between"
+        size="sm"
+        variant="space"
+        surface={useTalkTheme().surface}
+        busy={busy}
+        busyLabel="Loading"
+        onPress={onShow}
+      />
+    </View>
+  );
 }
 
 /** A message that was removed keeps its place as a quiet note: nothing of what it said, and nothing of who. */
-export function RemovedMessage({ mine }: { readonly mine: boolean }) {
+export function RemovedMessage({
+  mine = false,
+  words = 'Message removed',
+}: {
+  readonly mine?: boolean;
+  readonly words?: string;
+}) {
   const theme = useTalkTheme();
   return (
     <View
@@ -187,77 +188,187 @@ export function RemovedMessage({ mine }: { readonly mine: boolean }) {
       ]}
     >
       <Text variant="meta" color={theme.capsule.text}>
-        Message removed
+        {words}
       </Text>
     </View>
   );
 }
 
-/** A message the person is sending: one bubble through every retry, a quiet word under it, and the way out of a failure. */
+/**
+ * The time under the last message of a run, on the side its bubbles sit. Under the person's own latest in a direct chat it
+ * adds "Sent", or "Seen" once the other person has read to it and the server says so (SEEN, D-066); the new word fades in.
+ */
+export function RunTime({
+  at,
+  mine,
+  delivery,
+}: {
+  readonly at: Date;
+  readonly mine: boolean;
+  readonly delivery?: 'Sent' | 'Seen' | undefined;
+}) {
+  const theme = useTalkTheme();
+  const [first] = useState(delivery);
+  return (
+    <FadeIn key={delivery} arrives={delivery !== first} style={[styles.time, mine ? styles.timeMine : null]}>
+      <Text variant="monoXs" color={theme.textFaint} testID="message-time">
+        {delivery === undefined ? clockTime(at) : `${clockTime(at)} · ${delivery}`}
+      </Text>
+    </FadeIn>
+  );
+}
+
+/** How long a message may be on its way before it says so: most are there sooner. */
+const SLOW = 800;
+
+/** A message the person is sending: one bubble through every try, a quiet word under it, and the way out of a failure. */
 export function OutgoingBubble({
   entry,
+  answered,
   onRetry,
   onDismiss,
   onSendWithoutQuote,
 }: {
   readonly entry: OutgoingMessage;
+  /** The message this one answers, as the chat holds it now. */
+  readonly answered: QuoteView | undefined;
   readonly onRetry: () => void;
   readonly onDismiss: () => void;
-  /** Sends a refused reply as a plain message: its original was removed, so it can never be sent with the quote. */
+  /** Sends a refused reply as a plain message: its original is gone for the reader, so it can never be sent with the quote. */
   readonly onSendWithoutQuote: () => void;
 }) {
   const theme = useTalkTheme();
-  const failed = entry.status === 'unconfirmed' || entry.status === 'not_sent';
+  const { status, replyTo } = entry;
+  const failed = status === 'unconfirmed' || status === 'not_sent';
+  const answerGone =
+    status === 'not_sent' && replyTo !== undefined && answered !== undefined && answered.author === undefined;
+  const big = entry.body.kind === 'text' ? bigEmoji(entry.body.text) : undefined;
+  const quote =
+    answered?.author === undefined ? null : (
+      <QuoteStrip onOwnBubble author={answered.author} preview={answered.preview} onJump={undefined} />
+    );
   return (
-    <View style={styles.mine} testID="outgoing-message">
+    <View style={styles.sending} testID="outgoing-message">
       {entry.body.kind === 'text' ? (
-        <View style={failed ? null : styles.sending}>
-          <TalkBubble mine tail failed={failed}>
-            <Text variant="bubble" color={failed ? theme.bubbleOther.text : theme.bubbleOwn.text} selectable>
-              {entry.body.text}
+        <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-words">
+          {big !== undefined && quote === null ? null : (
+            <TalkBubble mine failed={failed} tail={big === undefined}>
+              {quote}
+              {big === undefined ? (
+                <Text variant="bubble" color={failed ? theme.text : theme.bubbleOwn.text}>
+                  <EmojiWords variant="bubble">{entry.body.text}</EmojiWords>
+                </Text>
+              ) : null}
+            </TalkBubble>
+          )}
+          {big === undefined ? null : <BigEmoji looks={big} mine />}
+        </View>
+      ) : entry.shows === undefined ? null : (
+        <View style={status === 'waiting' ? styles.waiting : null} testID="outgoing-card">
+          <WorkPaper assetId={entry.body.target.assetId} metadata={entry.shows} note={entry.body.note} />
+        </View>
+      )}
+      {/* One place for every state: a screen reader only hears what changes in a place it already knows. */}
+      <View
+        style={failed ? styles.failure : [styles.time, styles.timeMine]}
+        accessibilityLiveRegion="polite"
+        testID="outgoing-word"
+      >
+        {failed ? (
+          <>
+            <Icon name="alert" size={17} color={theme.danger} />
+            <Text variant="uiS" color={theme.danger} style={styles.shrinks}>
+              {!answerGone
+                ? 'Didn’t send.'
+                : answered.blocked === true
+                  ? 'You blocked the person you answered.'
+                  : 'The message you answered was removed.'}
             </Text>
-          </TalkBubble>
-        </View>
-      ) : null}
-      {failed ? (
-        <View style={styles.failure} accessibilityLiveRegion="polite">
-          <Text variant="metaS" color={theme.text}>
-            {entry.status === 'unconfirmed' ? 'Not confirmed' : 'Not sent'}
-          </Text>
-          <Button label="Retry" size="sm" icon="retry" variant="space" onPress={onRetry} />
-          {entry.status === 'not_sent' ? (
-            <>
-              {entry.replyTo === undefined ? null : (
-                <Button
-                  label="Send without the quote"
-                  size="sm"
-                  variant="space"
-                  accessibilityHint="The message you answered was removed"
-                  onPress={onSendWithoutQuote}
-                />
-              )}
-              <Button label="Dismiss" size="sm" variant="space" onPress={onDismiss} />
-            </>
-          ) : null}
-        </View>
-      ) : (
-        <Text variant="monoXs" color={theme.textQuiet}>
-          {entry.status === 'sending' ? 'Sending…' : 'Sent'}
+            {answerGone ? (
+              <TalkButton label="Send without it" onPress={onSendWithoutQuote} />
+            ) : (
+              <TalkButton label="Try again" icon="retry" onPress={onRetry} />
+            )}
+            <TalkButton label="Remove" quiet onPress={onDismiss} />
+          </>
+        ) : (
+          <FadeIn key={status} delay={status === 'waiting' ? 0 : SLOW}>
+            <Text variant="monoXs" color={theme.textFaint}>
+              {status === 'waiting' ? 'Waiting to send' : 'Sending…'}
+            </Text>
+          </FadeIn>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** There is no connection: a note over the top of the chat. What the person writes meanwhile waits (D-504). */
+export function ConnectionPill({ show, top }: { readonly show: boolean; readonly top: number }) {
+  const theme = useTalkTheme();
+  return (
+    <View
+      style={[styles.pillPlace, { top }]}
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      testID="connection-place"
+    >
+      <SlideIn
+        from="top"
+        show={show}
+        testID="no-connection"
+        style={[
+          styles.pill,
+          { backgroundColor: theme.pill.fill, borderColor: theme.pill.edge, boxShadow: theme.menu.shadow },
+        ]}
+      >
+        <Icon name="wifiOff" size={18} color={theme.pill.text} />
+        <Text variant="uiS" color={theme.pill.text} style={styles.shrinks}>
+          No connection. We’ll send when you’re back.
         </Text>
+      </SlideIn>
+    </View>
+  );
+}
+
+/** Where the message box was, once nothing more can be said here. */
+export function EndedNote({ children }: { readonly children: string | undefined }) {
+  const theme = useTalkTheme();
+  const sides = useChatSides().box;
+  return (
+    <View accessibilityLiveRegion="polite" testID="ended-place">
+      {children === undefined ? null : (
+        <View style={[styles.endedPlace, { paddingHorizontal: sides }]}>
+          <View style={[styles.ended, { backgroundColor: theme.bar.fill, borderColor: theme.bar.edge }]}>
+            <Text variant="bodyS" color={theme.bar.text} align="center">
+              {children}
+            </Text>
+          </View>
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  away: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2] },
+  missing: { alignItems: 'center', marginVertical: spacing[4] },
+  away: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    marginTop: spacing['3.5'],
+    marginBottom: spacing[1],
+  },
   awayRule: { flex: 1, height: borderWidth.hairline },
   dotBox: { width: 12, height: 12, alignItems: 'center', justifyContent: 'center' },
   dotCore: { width: 8, height: 8, borderRadius: 4 },
   dotRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
-  mine: { alignSelf: 'flex-end', alignItems: 'flex-end', gap: spacing[1] },
+  mine: { alignSelf: 'flex-end' },
   theirs: { alignSelf: 'flex-start' },
-  sending: { opacity: 0.8 },
+  time: { marginTop: 5, marginBottom: 2, marginHorizontal: 3, alignSelf: 'flex-start', minHeight: 12 },
+  timeMine: { alignSelf: 'flex-end' },
+  sending: { alignSelf: 'flex-end', alignItems: 'flex-end', marginTop: spacing[1], maxWidth: '100%' },
+  waiting: { opacity: 0.82 },
   removed: {
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,
@@ -268,8 +379,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
+    marginTop: spacing[1],
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
+  },
+  shrinks: { flexShrink: 1 },
+  pillPlace: {
+    position: 'absolute',
+    left: spacing[4],
+    right: spacing[4],
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    minHeight: 40,
+    maxWidth: '100%',
+    paddingLeft: spacing[3],
+    paddingRight: spacing[4],
+    paddingVertical: spacing[2],
+    borderRadius: 20,
+    borderWidth: borderWidth.hairline,
+  },
+  endedPlace: { paddingTop: spacing[2], paddingBottom: spacing[5] },
+  ended: {
+    width: '100%',
+    maxWidth: layout.measureDesktop,
+    alignSelf: 'center',
+    borderRadius: 22,
+    borderWidth: borderWidth.hairline,
+    paddingHorizontal: 18,
+    paddingVertical: spacing['3.5'],
   },
   card: {
     width: 280,

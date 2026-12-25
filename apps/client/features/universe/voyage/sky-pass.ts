@@ -69,14 +69,25 @@ export interface SkyPass {
   dispose(): void;
 }
 
+/**
+ * How many samples the picture of the sky can have on `gl`. As smooth as the screen's own picture (it is drawn with
+ * antialiasing), so with no lens the pass changes nothing; but the phone app's `expo-gl` (the context with `endFrameEXP`)
+ * leaves `renderbufferStorageMultisample` out and throws, which made every frame of the trial fail on Android (#1061).
+ * There the picture is a plain one.
+ */
+const SKY_SAMPLES = 4;
+const samplesOn = (gl: object): number =>
+  typeof (gl as { endFrameEXP?: unknown }).endFrameEXP === 'function' ? 0 : SKY_SAMPLES;
+
 export function createSkyPass(): SkyPass {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     depthBuffer: false,
-    // As smooth as the screen's own picture (it is drawn with antialiasing): with no lens the pass changes nothing.
-    samples: 4,
+    samples: SKY_SAMPLES,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
   });
+  /** The samples are fixed by the first frame's context, before the picture is first drawn into (and so made). */
+  let sampled = false;
   const slots = Array.from({ length: LENS_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0));
   const rings = new Array<number>(LENS_SLOTS).fill(0);
   const view = new THREE.Vector2(1, 1);
@@ -135,6 +146,10 @@ export function createSkyPass(): SkyPass {
   return {
     warm,
     draw(renderer, space, lenses, size) {
+      if (!sampled) {
+        sampled = true;
+        target.samples = samplesOn(renderer.getContext());
+      }
       renderer.getDrawingBufferSize(buffer);
       if (target.width !== buffer.x || target.height !== buffer.y) target.setSize(buffer.x, buffer.y);
       view.set(Math.max(1, size.width), Math.max(1, size.height));

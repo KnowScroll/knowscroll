@@ -14,10 +14,21 @@ export interface DevicePreferences {
   readonly reelSound: boolean;
   /** Show the "Ready" notice over the encounter where a request was made. */
   readonly readyNotices: boolean;
-  /** Show a banner when someone mentions the person in a room they are not in. The badge in Talk stays either way. */
-  readonly mentionBanners: boolean;
-  /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from mentions. */
+  /**
+   * Show a banner when someone writes to the person or mentions them while they are elsewhere in the app (D-508). Talk's own
+   * marks stay either way. It replaces `mentionBanners`, which was about mentions in rooms alone: off there is off here.
+   */
+  readonly chatBanners: boolean;
+  /** Show a banner when KnowScroll matches the person into a new room. The invitation in Talk stays either way. A switch apart from the chat banners. */
   readonly inviteBanners: boolean;
+  /** On a desktop, Talk's list beside an open chat was put away (#1055). The button for it is in the chat, not in Account. */
+  readonly chatListHidden: boolean;
+  /** Emoji move wherever they are written. Reduced motion stops them too. */
+  readonly movingEmoji: boolean;
+  /** The skin tone of the hands and people in the emoji picker: 0 is the yellow one, 5 the darkest. */
+  readonly emojiTone: 0 | 1 | 2 | 3 | 4 | 5;
+  /** The emoji used last here, the newest first, as they stand in a message. */
+  readonly lastEmoji: readonly string[];
   /**
    * Light or Dark for the whole app: the shell, Settings, Talk, rooms, sheets and the reader's
    * controls (#666). Dark is the default. It replaces D-151's Talk-only `talkTheme`, which is read
@@ -35,8 +46,12 @@ export const defaultDevicePreferences: DevicePreferences = {
   textSize: 'device',
   reelSound: true,
   readyNotices: true,
-  mentionBanners: true,
+  chatBanners: true,
   inviteBanners: true,
+  chatListHidden: false,
+  movingEmoji: true,
+  emojiTone: 0,
+  lastEmoji: [],
   appearance: defaultAppearance,
   universeTrial: false,
   universeFrameRate: false,
@@ -48,6 +63,14 @@ export const textSizeFactor: Readonly<Record<DevicePreferences['textSize'], numb
   larger: 1.15,
   largest: 1.3,
 };
+
+/** More than one row of the picker on any screen. */
+const MOST_LAST_EMOJI = 24;
+const tones = [0, 1, 2, 3, 4, 5] as const;
+
+/** These with one more that was just used, which comes first. */
+export const withLastEmoji = (last: readonly string[], emoji: string): readonly string[] =>
+  [emoji, ...last.filter((one) => one !== emoji)].slice(0, MOST_LAST_EMOJI);
 
 const motionChoices: readonly DevicePreferences['motion'][] = ['device', 'reduce'];
 const textSizeChoices: readonly DevicePreferences['textSize'][] = ['device', 'larger', 'largest'];
@@ -88,8 +111,16 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     textSize: textSizeChoices.find((choice) => choice === record.textSize) ?? defaults.textSize,
     reelSound: typeof record.reelSound === 'boolean' ? record.reelSound : defaults.reelSound,
     readyNotices: typeof record.readyNotices === 'boolean' ? record.readyNotices : defaults.readyNotices,
-    mentionBanners: typeof record.mentionBanners === 'boolean' ? record.mentionBanners : defaults.mentionBanners,
+    chatBanners: [record.chatBanners, record.mentionBanners, defaults.chatBanners].find(
+      (choice) => typeof choice === 'boolean',
+    )!,
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
+    chatListHidden: typeof record.chatListHidden === 'boolean' ? record.chatListHidden : defaults.chatListHidden,
+    movingEmoji: typeof record.movingEmoji === 'boolean' ? record.movingEmoji : defaults.movingEmoji,
+    emojiTone: tones.find((tone) => tone === record.emojiTone) ?? defaults.emojiTone,
+    lastEmoji: Array.isArray(record.lastEmoji)
+      ? [...new Set(record.lastEmoji.filter((emoji) => typeof emoji === 'string'))].slice(0, MOST_LAST_EMOJI)
+      : defaults.lastEmoji,
     appearance: readAppearance(record),
     universeTrial: typeof record.universeTrial === 'boolean' ? record.universeTrial : defaults.universeTrial,
     universeFrameRate:

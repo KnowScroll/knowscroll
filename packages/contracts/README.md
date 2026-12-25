@@ -11,7 +11,7 @@
 | Requests and answers | `supply.ts` and related request schemas | Supply and worker-owned Content production |
 | Geography and scenes | `geography.ts`, `scenes.ts`, `formation-presentation.ts` | Geography, Scenes and current account-scope consumers |
 | Friends, sharing and Talk | Social, conversation, thread and visibility schemas | Social; public share landing is a separate API handler |
-| Rooms, play and reports | `rooms.ts`, `play.ts`, `feedback.ts` | Their owning modules; play results never become ranking evidence |
+| Rooms, play and reports | `rooms.ts` (it re-exports one `rooms-*.ts` file per part), `play.ts`, `feedback.ts` | Their owning modules; play results never become ranking evidence |
 
 [src/router.ts](src/router.ts) assembles the JSON operations. [API routes](../../apps/api/src/routes.ts)
 show installed controllers; the [backend module map](../backend/README.md#follow-a-request) points
@@ -475,7 +475,7 @@ Lookup and invite resolve are authenticated **POST** bodies with one coarse
 unavailable answer for absent/hidden/blocked/inactive identities.
 
 `apiContract.sharing` declares GET own profile, invites, visibility, presence
-preference and read receipts (SEEN); POST updates on profile/visibility/presence preference/read receipts; POST
+preference, read receipts (SEEN) and typing (D-507); POST updates on profile/visibility/presence preference/read receipts/typing; POST
 `/v1/social/people/lookup`, `/pairs/read`, `/friends/read`, `/requests/read`,
 `/friends/request|accept|decline|cancel|remove|block|unblock`,
 `/invites/resolve|create|revoke` and `/visits/read`, all with `/v1/social` prefix.
@@ -1052,8 +1052,11 @@ contacts, messages or availability as real activity. Missing features stay expli
 
 Replies and reactions (v3 T-B, D-146 to D-148): `send` takes an optional `replyTo` (a message ID of the same
 conversation or thread; any other ID is refused as unavailable), and `react` (`/v1/social/conversations/react`,
-`/v1/social/threads/react`) puts one of the five `MESSAGE_REACTION_KINDS` on a message or takes it off: `present` is
-the wanted state, so a repeat is accepted with `changed: false`. An available message may carry `replyTo` (the
+`/v1/social/threads/react`) puts a reaction on a message or takes it off: `present` is
+the wanted state, so a repeat is accepted with `changed: false`. Its `kind` (`message-reactions.ts`, D-516) is one of the five
+`MESSAGE_REACTION_KINDS`, one emoji, or the code of a party emoji (`PARTY_EMOJI_CODES`). Emoji reactions are in an answer only
+when the request said `emojiReactions: true`, so a page that cannot draw them never gets one; a message holds at most
+`MAX_REACTION_KINDS` = 20 kinds, in the order of `compareReactionKinds`. An available message may carry `replyTo` (the
 original's author and first words, or `unavailable`) and `reactions` (each kind once: whether the reader is one and the
 people, never a time; people the reader blocked are left out). A reaction advances the message's change number, so
 `changes` sends it again. The thread contract reuses the same shapes.
@@ -1418,6 +1421,8 @@ Related: #242.
 The declarations above are now served. Changes made with that slice:
 
 - `socket.ts`: `SCOPE_KINDS` is `universe` and `inbox`. The inbox scope is named by the caller's own universe ID.
+  `conversation_typing` (a client writes in a direct conversation) and `friend_typing` (the other person's apps hear it) with
+  their two times, D-507.
 - `conversations.ts`: the inbox, history and changes cursor patterns accept 22 to 1024 characters, because the
   server's cursors are short keyset tokens. The inbox summary, the snapshot and the changes page carry an optional
   `ended: true` when the conversation is closed.
@@ -1428,8 +1433,8 @@ The declarations above are now served. Changes made with that slice:
 
 ## Content threads and snippets (#243, D-046)
 
-`threads.ts` declares `content-thread.v1`: `apiContract.threads` has thirteen private JSON POSTs under `/v1/social/threads/`
-(`create`, `read`, `history`, `changes`, `send`, `respond`, `mark-read`, `leave`, `inbox`, `snippets/open`, and for party
+`threads.ts` declares `content-thread.v1`: `apiContract.threads` has seventeen private JSON POSTs under `/v1/social/threads/`
+(`create`, `read`, `history`, `changes`, `send`, `react`, `respond`, `mark-read`, `mute`, `leave`, `inbox`, `snippets/open`, and for party
 places `places/read`, `places/set`, `places/hide`, and for Call it together `calls/read`, `calls/lock`).
 
 - A thread is named by `ContentThreadRef` (thread ID, membership ID, membership revision), like a conversation.
@@ -1482,7 +1487,7 @@ Rooms v6 (#964) adds two speech triggers: `scene` (one line of a short exchange 
 
 Replies, reactions and mentions in rooms (D-489, `rooms.ts`): `SendRoomMessageSchema` takes an optional `replyTo` (a message
 ID of the same discussion; text messages only). `ReactToRoomMessageSchema` (`POST /v1/rooms/discussions/react`) states the wanted
-state of one of Talk's five kinds (`MessageReactionKindSchema`), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
+state of one reaction (`MessageReactionKindSchema`, the same as in Talk, with `emojiReactions` on the reads), and `RoomReactionAcceptanceSchema` (`operation: 'message.react'`)
 says whether anything `changed`. An available `RoomMessage` may carry `reactions` (each kind once, with the reader's own mark and
 up to `ROOM_REACTION_PEOPLE_MAX` = 50 people, none the reader blocked; Talk lists 9), `replyTo` (a quote of the original's
 author, which may be a resident, and its first 120 characters, or `unavailable`), `mentions` (up to `ROOM_MENTIONS_MAX` = 10, each

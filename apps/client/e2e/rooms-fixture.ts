@@ -397,6 +397,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
   };
   // Rooms v6: the one notice another person's mention records, once the test says it arrived; reading the room marks it read.
   const mention: { arrived: boolean; readAt?: string } = { arrived: false };
+  const mentionedAt = new Date().toISOString();
   const unreadMention = () => mention.arrived && mention.readAt === undefined && state.you.notify !== 'off';
   const mentionNotice = () => ({
     noticeId: id(900),
@@ -406,7 +407,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
     messageSequence: 7,
     actor: omar,
     preview: '@Ravi did Part 2 say how big the ring would look?',
-    createdAt: '2026-10-24T08:00:00.000Z',
+    createdAt: mentionedAt,
     ...(mention.readAt === undefined ? {} : { readAt: mention.readAt }),
   });
   await page.route('**/v1/**', (route) => {

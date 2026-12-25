@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import type { LogEvent } from '../../../../infrastructure/observability/index.js';
+import { sha256 } from '../sha256.js';
 import { makeCutroomV2Operator, type CutroomV2Operator } from '../../application/cutroom-v2/operator.js';
 import type { CutroomV2Ports } from '../../application/cutroom-v2/ports.js';
 import { makeReelOrders, type ReelOrders } from '../../application/cutroom-v2/reel-orders.js';
@@ -11,8 +12,6 @@ import { cutroomV2Media } from './media.js';
 import { postgresCutroomV2Publisher } from './publisher.js';
 import { postgresCutroomV2World } from './world.js';
 
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
-
 export interface CutroomV2Settings {
   readonly world: string;
   readonly origin: string;
@@ -20,6 +19,8 @@ export interface CutroomV2Settings {
   readonly mediaRoot: string;
   readonly ffprobePath?: string | undefined;
   readonly logEvent?: LogEvent | undefined;
+  /** `KS_REELS_PUBLISH_UNAPPROVED` (D-517): publish a playable cut whatever the engine's verdict was. Default: no. */
+  readonly publishUnapproved?: boolean | undefined;
   /** Tests only: how old a dispatch must be before `follow` may call it unknown. Default: the POST's timeout plus a margin. */
   readonly dispatchGraceMs?: number | undefined;
   /** Tests only: the POST's own timeout. */
@@ -43,6 +44,7 @@ function cutroomV2PortsOf(db: Kysely<Database>, settings: CutroomV2Settings): Cu
     worldFacts: postgresCutroomV2World(db),
     sha256,
     newId: randomUUID,
+    publishUnapproved: settings.publishUnapproved === true,
     dispatchGraceMs: settings.dispatchGraceMs ?? POST_TIMEOUT_MS + DISPATCH_MARGIN_MS,
     emit: (_event, job) =>
       settings.logEvent?.('content.cutroom_v2_job_finished', {

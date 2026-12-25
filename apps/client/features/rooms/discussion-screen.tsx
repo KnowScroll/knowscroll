@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import {
   createRoom,
@@ -23,26 +23,37 @@ import type {
   RoomTopicTag,
   SendRoomBody,
 } from '@knowscroll/contracts';
-import { BottomSheet, Banner, Button, Skeleton, StateBlock, Text, type ReelPositionHandle } from '@knowscroll/ui';
-import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
+import {
+  BottomSheet,
+  Banner,
+  Button,
+  EmojiWords,
+  Skeleton,
+  StateBlock,
+  Text,
+  type ReelPositionHandle,
+} from '@knowscroll/ui';
+import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
-import { Composer } from '../conversations/composer';
-import { useFollowEnd } from '../conversations/message-list';
+import { KeptComposer } from '../conversations/draft-composer';
+import { useKeptDraft } from '../conversations/use-draft';
+import { useFollowEnd } from '../conversations/use-follow-end';
 import { EpisodeNavigator } from '../threads/episode-navigator';
 import { ShareMomentSheet } from '../threads/share-moment-sheet';
 import { ThreadEncounter } from '../threads/thread-encounter';
 import { ThreadHeader } from '../threads/thread-chrome';
 import { AiLabel } from './ai-label';
 import { DebateCard } from './debate-card';
+import { RoomGround } from './identity/room-ground';
 import { topicTitleFrom } from './ask-words';
+import { useChatPaper } from './chat-paper';
 import { RoomWorkspaceContext } from './room-workspace-context';
 import { roomMentionOptions } from './room-mentions';
 import { PostBar } from './post-bar';
 import { mayPinHere } from './pin-rights';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
-import { MessageOptionsSheet } from './message-options-sheet';
 import { discussionHref, roomHref } from './room-links';
 import { RoomMessages } from './room-messages';
 import { RoomSnippetSheet } from './room-snippet-sheet';
@@ -53,15 +64,16 @@ const draftKey = (discussionId: string) => `room.draft.${discussionId}`;
 const selectedKey = (discussionId: string) => `room.selected.${discussionId}`;
 const foldedKey = (discussionId: string) => `room.folded.${discussionId}`;
 
-/** The unsent text of one discussion, kept in the account scope's storage so leaving and coming back keeps it. */
-function useDraft(scope: AccountScope, discussionId: string) {
-  const [draft, setDraft] = useState(() => scope.storage.get(draftKey(discussionId)) ?? '');
-  const keepDraft = (text: string) => {
-    setDraft(text);
-    if (text === '') scope.storage.remove(draftKey(discussionId));
-    else scope.storage.set(draftKey(discussionId), text);
-  };
-  return [draft, keepDraft] as const;
+/** The message box of one discussion with its unsent words, so that a keystroke draws the box and not the discussion. */
+function DiscussionComposer({
+  scope,
+  discussionId,
+  ...box
+}: Omit<ComponentProps<typeof KeptComposer>, 'draft'> & {
+  readonly scope: AccountScope;
+  readonly discussionId: string;
+}) {
+  return <KeptComposer draft={useKeptDraft(scope, draftKey(discussionId)).kept} {...box} />;
 }
 
 /**
@@ -155,6 +167,7 @@ function PinSheet({
  * message that was removed, or whose author the reader blocked, is a marker, as it is in the discussion it came from.
  */
 function TopicOrigin({ origin }: { readonly origin: RoomMessage }) {
+  const paper = useChatPaper();
   const words =
     origin.status === 'available'
       ? origin.body.kind === 'text'
@@ -164,7 +177,12 @@ function TopicOrigin({ origin }: { readonly origin: RoomMessage }) {
         ? 'A message from someone you blocked'
         : 'The message this topic began from was removed';
   return (
-    <View style={styles.origin} testID="topic-origin" accessibilityLabel="The message this topic began from">
+    <View
+      style={paper.style}
+      {...paper.surface}
+      testID="topic-origin"
+      accessibilityLabel="The message this topic began from"
+    >
       <Text variant="monoXs" color={content.ink2}>
         It began with this message
       </Text>
@@ -177,7 +195,7 @@ function TopicOrigin({ origin }: { readonly origin: RoomMessage }) {
         </View>
       ) : null}
       <Text variant="bodyS" color={origin.status === 'available' ? content.ink : content.ink2}>
-        {words}
+        <EmojiWords variant="bodyS">{words}</EmojiWords>
       </Text>
     </View>
   );
@@ -246,15 +264,12 @@ function ReadyDiscussion({
     }, [markRead, discussionId, newest, rowIsNew]),
   );
   const place = useOwnPlace(scope, discussionId);
-  const [draft, keepDraft] = useDraft(scope, discussionId);
   // Typing is announced so a resident does not answer over a person; the scope sends it at most every few seconds.
-  const typeDraft = (text: string) => {
-    keepDraft(text);
+  const noteTyping = (text: string) => {
     if (text.trim() !== '') scope.noteTyping(roomId, discussionId);
   };
   const [moment, setMoment] = useState<ShareableMoment>();
   const [pinning, setPinning] = useState(false);
-  const [options, setOptions] = useState<RoomMessage>();
   const [reporting, setReporting] = useState<FeedbackTarget>();
   const [snippet, setSnippet] = useState<string>();
   const [lastAsk, setLastAsk] = useState<Exclude<AskOutcome, 'asked'>>();
@@ -263,21 +278,26 @@ function ReadyDiscussion({
   const [replying, setReplying] = useState<AvailableRoomMessage>();
   const [replyFocus, setReplyFocus] = useState(0);
   const waitingReply = liveRoomReply(replying, state.messages);
-  const replyTo = view.canPost
-    ? (message: AvailableRoomMessage) => {
-        setReplying(message);
-        setReplyFocus((count) => count + 1);
-      }
-    : undefined;
-  const react = view.canPost
-    ? (message: AvailableRoomMessage, kind: MessageReactionKind, present: boolean) =>
-        void controller.react(message.messageId, kind, present)
-    : undefined;
+  const replyTo = (message: AvailableRoomMessage) => {
+    setReplying(message);
+    setReplyFocus((count) => count + 1);
+  };
+  const react = (message: AvailableRoomMessage, kind: MessageReactionKind, present: boolean) =>
+    void controller.react(message.messageId, kind, present);
+  const report = ({ messageId, author }: AvailableRoomMessage) =>
+    setReporting({
+      kind: 'room_message',
+      messageId,
+      // An AI inhabitant is a role, not a person: there is no one to block.
+      ...(author.kind === 'person'
+        ? { author: { personId: author.personId, displayName: author.displayName, handle: author.handle } }
+        : {}),
+    });
   // The last vote on a debate was not kept (it closed meanwhile, or the room did): the card says so beside the result.
   const [voteRefused, setVoteRefused] = useState(false);
   const [roomController] = useState(() => createRoom({ scope, roomId, newId: newCommandId }));
   const positionRef = useRef<ReelPositionHandle>(null);
-  const { ref: scrollRef, onScroll, follow } = useFollowEnd(String(state.messages.length));
+  const end = useFollowEnd([state.messages.length, state.outgoing.length].map(String).join(':'));
   // The keyboard opening folds the player, and folding pauses it (C04).
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidShow', () => place.setFolded(true));
@@ -323,80 +343,33 @@ function ReadyDiscussion({
   const startingWords =
     starting?.status === 'available' && starting.body.kind === 'text' ? starting.body.text : undefined;
   const topicMap = new Map((topics ?? []).map((topic) => [topic.discussionId, topic]));
-  const skeptic = view.inhabitants.find((entry) => entry.role === 'skeptic');
   const startThread = (messageId: string) =>
     void roomController.startDiscussion({ kind: 'message', discussionId, messageId }).then((created) => {
       if (created !== undefined) afterPendingBack(() => router.push(discussionHref(roomId, created)));
     });
 
-  return (
+  const chat = (
     <>
-      {header !== undefined ? (
-        header
-      ) : (
-        <ThreadHeader
-          title={view.discussion.title}
-          people={`in ${view.room.name}`}
-          onBack={onBack}
-          onMenu={mayPin ? () => setPinning(true) : undefined}
-        />
-      )}
-      {state.offline ? (
-        <View style={styles.banner}>
-          <Banner kind="reconnecting" lead="Reconnecting…" message="Missing messages will appear in order." />
-        </View>
-      ) : null}
-      {!view.canPost ? (
-        <View style={styles.banner}>
-          <Banner
-            kind="info"
-            lead="This room is closed."
-            message="You can read earlier messages. New messages are off for now."
-          />
-        </View>
-      ) : null}
-      {rootContent === undefined || current === undefined ? null : (
-        <View style={styles.column}>
-          <EpisodeNavigator
-            episodes={episodes}
-            selected={current.assetId}
-            series={rootContent.sequence.kind === 'series'}
-            folded={place.folded}
-            onSelect={place.select}
-          />
-          <ThreadEncounter
-            scope={scope}
-            readHref={(assetId) => `/scroll/${assetId}`}
-            episode={current}
-            series={rootContent.sequence.kind === 'series'}
-            total={episodes.length}
-            folded={place.folded}
-            onToggleFold={() => place.setFolded(!place.folded)}
-            onShareMoment={setMoment}
-            paused={moment !== undefined || pinning || options !== undefined || snippet !== undefined}
-            positionRef={positionRef}
-            summary={rootSummary}
-          />
-        </View>
-      )}
       <RoomMessages
         state={state}
         controller={controller}
         ownPersonId={view.you.personId}
         episodes={episodes}
         series={rootContent?.sequence.kind === 'series'}
-        scrollRef={scrollRef}
-        onScroll={onScroll}
+        end={end}
+        residents={view.inhabitants}
+        canPost={view.canPost}
         onOpenSnippet={setSnippet}
         onStartThread={startThread}
-        onActions={setOptions}
+        onStartTopic={setStarting}
         topics={topicMap}
         onOpenTopic={(topicId) => router.push(discussionHref(roomId, topicId))}
-        canAsk={view.canPost && skeptic?.ask === 'available'}
-        onAskAbout={askAbout}
+        onAsk={askAbout}
+        onUseful={(messageId, useful) => void controller.markUseful(messageId, useful)}
         onReply={replyTo}
         onReact={react}
-        onRequestReel={view.canPost ? (messageId) => void controller.requestReel(messageId) : undefined}
+        onReport={report}
+        onRequestReel={(messageId) => void controller.requestReel(messageId)}
         reelAsk={state.reelAsk}
         onOpenReel={(assetId) => router.push({ pathname: '/reel/[assetId]', params: { assetId } })}
         header={
@@ -447,7 +420,9 @@ function ReadyDiscussion({
               <Text variant="metaS">{outcomeOfAsk}</Text>
             </View>
           )}
-          <Composer
+          <DiscussionComposer
+            scope={scope}
+            discussionId={discussionId}
             mentions={mentionOptions}
             name={
               channelName ??
@@ -458,20 +433,71 @@ function ReadyDiscussion({
                   : 'this post')
             }
             onPlus={onPlus}
-            value={draft}
-            onChange={typeDraft}
+            onWrite={noteTyping}
             focusSignal={focusSignal === undefined && replyFocus === 0 ? undefined : (focusSignal ?? 0) + replyFocus}
             replyTo={waitingReply === undefined ? undefined : roomReplyBar(waitingReply)}
             onCancelReply={() => setReplying(undefined)}
             onSend={(text) => {
-              keepDraft('');
-              follow();
+              end.follow();
               void controller.send({ kind: 'text', text }, waitingReply?.messageId);
               setReplying(undefined);
             }}
           />
         </>
       ) : null}
+    </>
+  );
+  return (
+    <>
+      {header !== undefined ? (
+        header
+      ) : (
+        <ThreadHeader
+          title={view.discussion.title}
+          people={`in ${view.room.name}`}
+          onBack={onBack}
+          onMenu={mayPin ? () => setPinning(true) : undefined}
+        />
+      )}
+      {state.offline ? (
+        <View style={styles.banner}>
+          <Banner kind="reconnecting" lead="Reconnecting…" message="Missing messages will appear in order." />
+        </View>
+      ) : null}
+      {!view.canPost ? (
+        <View style={styles.banner}>
+          <Banner
+            kind="info"
+            lead="This room is closed."
+            message="You can read earlier messages. New messages are off for now."
+          />
+        </View>
+      ) : null}
+      {rootContent === undefined || current === undefined ? null : (
+        <View style={styles.column}>
+          <EpisodeNavigator
+            episodes={episodes}
+            selected={current.assetId}
+            series={rootContent.sequence.kind === 'series'}
+            folded={place.folded}
+            onSelect={place.select}
+          />
+          <ThreadEncounter
+            scope={scope}
+            readHref={(assetId) => `/scroll/${assetId}`}
+            episode={current}
+            series={rootContent.sequence.kind === 'series'}
+            total={episodes.length}
+            folded={place.folded}
+            onToggleFold={() => place.setFolded(!place.folded)}
+            onShareMoment={setMoment}
+            paused={moment !== undefined || pinning || snippet !== undefined}
+            positionRef={positionRef}
+            summary={rootSummary}
+          />
+        </View>
+      )}
+      {header === undefined ? <RoomGround style={styles.chat}>{chat}</RoomGround> : chat}
       {moment === undefined ? null : (
         <ShareMomentSheet
           visible
@@ -483,7 +509,7 @@ function ReadyDiscussion({
           onClose={() => setMoment(undefined)}
           onShare={(range, note) => {
             setMoment(undefined);
-            follow();
+            end.follow();
             void controller.send(momentMessage(moment.document, range, note));
           }}
         />
@@ -497,35 +523,6 @@ function ReadyDiscussion({
           void controller.pin(!view.discussion.pinned);
         }}
         onClose={() => setPinning(false)}
-      />
-      <MessageOptionsSheet
-        message={options}
-        ownPersonId={view.you.personId}
-        inhabitants={view.inhabitants}
-        canPost={view.canPost}
-        onClose={() => setOptions(undefined)}
-        onStartThread={startThread}
-        onStartTopic={setStarting}
-        onAsk={askAbout}
-        onReply={replyTo}
-        onReact={react}
-        onUseful={(messageId, useful) => void controller.markUseful(messageId, useful)}
-        onReport={(message) =>
-          setReporting({
-            kind: 'room_message',
-            messageId: message.messageId,
-            // An AI inhabitant is a role, not a person: there is no one to block.
-            ...(message.status === 'available' && message.author.kind === 'person'
-              ? {
-                  author: {
-                    personId: message.author.personId,
-                    displayName: message.author.displayName,
-                    handle: message.author.handle,
-                  },
-                }
-              : {}),
-          })
-        }
       />
       <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
       <StartTopicSheet
@@ -627,18 +624,10 @@ export function OpenDiscussion({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: content.paper },
+  chat: { flex: 1 },
   body: { padding: layout.gutter },
   banner: { paddingHorizontal: layout.gutter, paddingTop: spacing[2] },
   askOutcome: { paddingHorizontal: layout.gutter, paddingVertical: spacing[1] },
-  origin: {
-    gap: spacing[1],
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.card,
-    backgroundColor: content.paper,
-  },
   originWho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
   sheet: { gap: spacing[3] },
   /** The episodes and the encounter keep the reading measure, centred, on wide screens (the multi-pane layout is D04). */

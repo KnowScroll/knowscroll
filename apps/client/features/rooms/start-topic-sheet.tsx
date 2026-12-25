@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { NewDebate, RoomTopicTag } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, Button, Text } from '@knowscroll/ui';
+import { BottomSheet, Button, EmojiWords, Text } from '@knowscroll/ui';
 import { TAGS, TAG_WORDS, TOPIC_TITLE_MAX } from './ask-words';
 import { FormField } from './form-field';
 
@@ -61,7 +61,7 @@ function StartTopicForm({
             It begins with this message
           </Text>
           <Text variant="bodyS" numberOfLines={3}>
-            {from}
+            <EmojiWords variant="bodyS">{from}</EmojiWords>
           </Text>
         </View>
       )}

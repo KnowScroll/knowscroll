@@ -11,8 +11,12 @@ interface TwinClaim {
 /** What KnowScroll asks of cutroom-v2 for a Reel (D-474): a 45 second film, refused by the engine's own gate above 119 (D-486; was 59 in D-474). */
 export const REEL_SECONDS = 45;
 export const REEL_MAX_SECONDS = 119;
-/** A factual order needs this many of the twin's claims (the engine itself needs 3; a Reel of 6 to 8 shots needs more to cite). */
-export const MIN_ORDER_FACTS = 6;
+/**
+ * A factual order needs this many of the twin's claims: the engine's own floor for an order with no research (cutroom-v2
+ * `MIN_SUPPLIED_FOR_NO_RESEARCH`). It was 6 until D-519, for a Reel of 6 to 8 shots with more to cite; for the MVP every Scroll
+ * the engine can take gets its Reel.
+ */
+export const MIN_ORDER_FACTS = 3;
 /** The most claims a Scroll's provenance holds, and fewer than the engine's 60. */
 export const MAX_ORDER_FACTS = 48;
 /** The engine's limits on one supplied fact (cutroom-v2 `docs/contract.md`). */

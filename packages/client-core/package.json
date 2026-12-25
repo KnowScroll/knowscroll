@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "exports": {
     ".": "./src/index.ts",
+    "./emoji-list": "./src/emoji/emoji-list.ts",
     "./query-client": "./src/query-client.ts",
     "./talk-fixture": "./src/test-support/talk-fixture.ts",
     "./visit-fixture": "./src/test-support/visit-fixture.ts"
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "emojibase-data": "catalog:",
     "react": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

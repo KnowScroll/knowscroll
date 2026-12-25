@@ -13,6 +13,7 @@ import {
 import { ENTER_SYSTEM } from '../animation/enter-system';
 import { chooseDetail, DETAIL_BUILDS_PER_FRAME, drawsEverything, sameSet } from './detail-set';
 import { buildSpace, type BuiltSpace } from './scene/build-scene';
+import { projectBody } from '../voyage/screen-projection';
 import { projectAnchors, type AnchorScratch } from './space-anchors';
 import type { PaintCache } from './scene/context';
 import { directFrame, endScript, type DirectedFrame, type Projection } from './script-director';
@@ -251,14 +252,7 @@ export function createSpaceRenderer(
   const projection: Projection = {
     bodyOnScreen(position, radius) {
       space.camera.updateMatrixWorld();
-      const point = position.clone();
-      const edge = point
-        .clone()
-        .addScaledVector(new THREE.Vector3().setFromMatrixColumn(space.camera.matrixWorld, 0), radius);
-      point.project(space.camera);
-      edge.project(space.camera);
-      const x = (point.x * 0.5 + 0.5) * size.width;
-      return { x, y: (-point.y * 0.5 + 0.5) * size.height, radiusPx: Math.abs((edge.x * 0.5 + 0.5) * size.width - x) };
+      return projectBody(position, radius, space.camera, size);
     },
   };
   /** A System view shows one system alone once the camera has nearly arrived. */

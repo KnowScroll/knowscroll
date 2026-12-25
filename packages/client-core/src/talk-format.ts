@@ -74,6 +74,29 @@ export function dayKey(at: Date): string {
   return `${String(at.getFullYear())}-${String(at.getMonth())}-${String(at.getDate())}`;
 }
 
+export interface DayGroup<T> {
+  /** Stays the same while older items are put in front. */
+  readonly key: string;
+  readonly at: Date;
+  readonly items: T[];
+}
+
+/** Items in their order, grouped by the reader's day. One without a time (a removed message) stays in the day before it. */
+export function groupByDay<T>(items: readonly T[], timeOf: (item: T) => Date | undefined): DayGroup<T>[] {
+  const groups: (DayGroup<T> & { readonly day: string })[] = [];
+  for (const item of items) {
+    const at = timeOf(item);
+    const last = groups.at(-1);
+    const day = at === undefined ? (last?.day ?? 'removed') : dayKey(at);
+    if (last?.day === day) last.items.push(item);
+    else {
+      const again = groups.filter((group) => group.day === day).length;
+      groups.push({ day, key: again === 0 ? day : `${day}/${String(again)}`, at: at ?? new Date(), items: [item] });
+    }
+  }
+  return groups;
+}
+
 /** The clock time shown under a run of messages, in the reader's own time zone. */
 export function clockTime(at: Date, locale?: string): string {
   return at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });

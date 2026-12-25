@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
+import { nextPart, openPart, openThreadCard, threadPanel } from './thread-screen-page';
 
 /**
  * The thread's own reader of a v2 Scroll (v3 T-D, T-E; D-153, D-155) in the production export: two people in one
@@ -46,37 +47,20 @@ async function closeAll(...contexts: BrowserContext[]) {
   for (const context of contexts) await context.close();
 }
 
-/** Opens the call from the bar above the composer (a phone) and locks an option. */
+/** Locks an option of the call at the end of the chat. */
 async function lockCall(page: Page, option: number) {
-  await page.getByTestId('call-bar').click();
   await expect(page.getByTestId('call-card')).toBeVisible();
   await page.getByTestId(`call-option-${String(option)}`).click();
   await page.getByTestId('call-lock').click();
 }
 
-/** Chooses a part in the Series sheet; a phone then has the part in the dock, a desktop in the player. */
-async function choosePart(page: Page, part: number, viewport = phone) {
-  if (viewport.width < 768) {
-    await page.getByTestId('thread-series-button').click();
-    const sheet = page.getByRole('dialog', { name: 'A SERIES · 3 PARTS' });
-    await expect(sheet).toBeVisible();
-    await page.waitForTimeout(450);
-    await sheet.getByRole('button', { name: new RegExp(`^Part ${String(part)}, CI part ${String(part)}`) }).click();
-  } else {
-    await page
-      .getByRole('region', { name: 'Thread' })
-      .getByRole('button', { name: new RegExp(`^Part ${String(part)}, CI part ${String(part)}`) })
-      .click();
-  }
+/** Reads a part from its row on the thread card; on a desktop the card lies beside the thread. */
+async function readPart(page: Page, part: number, viewport = phone) {
+  await openPart(page, viewport.width < 1024 ? await openThreadCard(page) : threadPanel(page), part);
 }
 
-/** Presses Read on the chosen Scroll (the dock's button on a phone, the player's on a desktop). */
-async function read(page: Page, viewport = phone) {
-  await (
-    viewport.width < 768
-      ? page.getByRole('button', { name: 'Read', exact: true })
-      : page.getByRole('button', { name: 'Read this Scroll' })
-  ).click();
+async function read(page: Page, part: number, viewport = phone) {
+  await readPart(page, part, viewport);
   await expect(page.getByTestId('folio-scroller')).toBeVisible();
   await expect(page.getByText('This needs an app update')).toHaveCount(0);
 }
@@ -92,9 +76,7 @@ async function toTheEnd(page: Page) {
 async function finishPart(page: Page, part: number) {
   await toTheEnd(page);
   await page.getByRole('button', { name: 'I’ve finished this part' }).click();
-  await expect(page.getByTestId('finished-part')).toContainText(
-    `The thread can see you finished Part ${String(part)}.`,
-  );
+  await expect(page.getByTestId('part-end')).toContainText(`The thread can see you finished Part ${String(part)}.`);
 }
 
 test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a locked call reveals once both have finished', async ({
@@ -110,9 +92,8 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   await lockCall(ravi.page, 0);
   await expect.poll(() => world.lockOf('ravi')).toBe(0);
 
-  await choosePart(ravi.page, 2);
-  await read(ravi.page);
-  // The Scroll opened: that is the start of the part, and not the tap on Read.
+  await read(ravi.page, 2);
+  // The Scroll opened: that is the start of the part, and not the tap on its row.
   await expect.poll(() => world.placeOf('ravi')).toMatchObject({ part: 2, state: 'on' });
   await shot(ravi.page, 'thread-scroll-390-reader');
   expect(await seriousViolations(ravi.page)).toEqual([]);
@@ -122,26 +103,25 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   expect(await seriousViolations(ravi.page)).toEqual([]);
 
   // Asha has not finished Part 2: nothing is revealed yet, even though Ravi has.
-  await choosePart(asha.page, 2);
-  await read(asha.page);
+  await read(asha.page, 2);
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 2, state: 'on' });
   await asha.page.getByRole('button', { name: 'Back to thread' }).click();
-  await expect(asha.page.getByTestId('thread-header')).toBeVisible();
+  await expect(asha.page.getByTestId('chat-face')).toBeVisible();
   await asha.page.reload();
-  await expect(asha.page.getByTestId('thread-header')).toBeVisible();
-  await expect(asha.page.getByTestId('call-bar')).not.toHaveText(/Revealed/);
+  await expect(asha.page.getByTestId('chat-face')).toBeVisible();
+  await expect(asha.page.getByTestId('call-card')).toContainText('CALLED · BEFORE PART 2');
+  await expect(asha.page.getByTestId('call-explain')).toHaveCount(0);
 
   // She reads it through and says so: now everyone who shares has finished, and the call shows to those who locked.
-  await choosePart(asha.page, 2);
-  await read(asha.page);
+  // Part 2 is hers now, so the round button reads it too.
+  await expect(nextPart(asha.page)).toHaveAccessibleName('Read Part 2');
+  await nextPart(asha.page).click();
+  await expect(asha.page.getByTestId('folio-scroller')).toBeVisible();
   await finishPart(asha.page, 2);
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 2, state: 'finished' });
   await asha.page.getByRole('button', { name: 'Back to thread' }).click();
-  // Back is a navigation: reload only once the thread is the screen shown, or the reload aborts it.
-  await expect(asha.page.getByTestId('thread-header')).toBeVisible();
-  await asha.page.reload();
-  // The reveal is in the thread when it arrives: there is nothing to tap (D-389).
-  await expect(asha.page.getByTestId('call-card').getByText('PLOT TWIST! · REVEALED TOGETHER')).toBeVisible();
+  // The reveal is in the thread when she is back: there is nothing to tap (D-389).
+  await expect(asha.page.getByTestId('call-card')).toContainText('REVEALED · A PLOT TWIST FOR YOU');
   await expect(asha.page.getByTestId('call-explain')).toHaveText(PARTY_CALL.explain);
   await shot(asha.page, 'thread-scroll-390-revealed');
 
@@ -151,15 +131,12 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   await closeAll(asha.context, ravi.context);
 });
 
-test('on a desktop the player reads the Scroll in place of the thread, and the finish tells the thread', async ({
-  browser,
-}) => {
+test('on a desktop a part is read in place of the thread, and the finish tells the thread', async ({ browser }) => {
   const world = partyWorld({ scrolls: true });
   const asha = await person(browser, world, 'asha', desktop);
   const { page } = asha;
 
-  await choosePart(page, 1, desktop);
-  await read(page, desktop);
+  await read(page, 1, desktop);
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'on' });
   await shot(page, 'thread-scroll-1440-reader');
   expect(await seriousViolations(page)).toEqual([]);
@@ -176,8 +153,7 @@ test('a Read that does not open the Scroll tells the thread nothing', async ({ b
   // The Scroll will not open: the request for its document fails.
   await ravi.page.route('**/v1/experience/exposures/*/document', (route) => route.fulfill({ status: 500, json: {} }));
 
-  await choosePart(ravi.page, 2);
-  await ravi.page.getByRole('button', { name: 'Read', exact: true }).click();
+  await readPart(ravi.page, 2);
   await expect(ravi.page.getByRole('heading', { name: "You're offline" })).toBeVisible();
   await expect(ravi.page.getByTestId('folio-scroller')).toHaveCount(0);
   // Give a wrongly sent report time to arrive.
@@ -194,8 +170,7 @@ test('while recording is paused opening a part tells nothing, and the button sti
   world.pauseRecording('ravi', true);
   const ravi = await person(browser, world, 'ravi');
 
-  await choosePart(ravi.page, 1);
-  await read(ravi.page);
+  await read(ravi.page, 1);
   await ravi.page.waitForTimeout(1000);
   expect(world.placeCalls('ravi', 'places/set')).toHaveLength(0);
   await toTheEnd(ravi.page);
@@ -204,7 +179,7 @@ test('while recording is paused opening a part tells nothing, and the button sti
   await closeAll(ravi.context);
 });
 
-/** A person's page with the clock held, so the recorder's periodic report is fired by the test and never by chance. */
+/** A person's page whose clock the test can move and stop, so the recorder's periodic report comes when the test wants it. */
 async function readerPage(browser: Browser, world: PartyWorld, who: Who) {
   const context = await browser.newContext({ viewport: phone, hasTouch: false });
   const page = await context.newPage();
@@ -234,9 +209,10 @@ async function settled(page: Page) {
 /** Reads the open Scroll the way a person does: some time on its first stop, then on to its end, then the report is due. */
 async function readAndReport(page: Page) {
   await page.clock.fastForward(4_000);
+  // Time stands still while the page scrolls, and moves again only once it has stopped. So a stop that only passes by is seen
+  // for no time at all, and the two readers compared below cover the same stops whatever the machine's speed.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await toTheEnd(page);
-  // Only once the scroll has stopped does the clock move, so the stops it passed on its way are not read by chance: the two
-  // readers compared below then cover the same stops whatever the machine's speed.
   await settled(page);
   await page.clock.fastForward(3_000);
   // The recorder reports every 15 s while it has something to say.
@@ -273,8 +249,7 @@ test('the thread’s reader reports its reading to the recorder exactly as /scro
   const ravi = await readerPage(browser, world, 'ravi');
 
   // Asha reads Part 1 in the thread's own reader; Ravi reads the same Scroll on its own address.
-  await choosePart(asha.page, 1);
-  await read(asha.page);
+  await read(asha.page, 1);
   await readAndReport(asha.page);
   await ravi.page.goto(`/scroll/${id(301)}`);
   await expect(ravi.page.getByTestId('folio-scroller')).toBeVisible();
@@ -301,8 +276,7 @@ test('while recording is paused the thread’s reader reports nothing, where an 
   const asha = await readerPage(browser, world, 'asha');
   const ravi = await readerPage(browser, world, 'ravi');
   for (const { page } of [asha, ravi]) {
-    await choosePart(page, 1);
-    await read(page);
+    await read(page, 1);
     await readAndReport(page);
   }
   await expect.poll(() => batchesOf(world, 'asha').length, { timeout: 15_000 }).toBeGreaterThan(0);

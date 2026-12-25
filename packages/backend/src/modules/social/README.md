@@ -34,10 +34,12 @@ means used on a running dev system. Dev marks name the day and the run folder of
 | Profiles and friendship                          | `profiles`, `pairs`, `pair_sides`, `requests`, `command_bindings`                                                                                                      | `SOCIAL_USE_CASES`: profile, lookup, pair read, request, accept, decline, cancel, remove, block, unblock                                             | Implemented                              |
 | Rosters and invitations                          | `roster_entries`, `roster_heads`, `invites`                                                                                                                            | `SOCIAL_USE_CASES`: friend and request pages, invite create, revoke, status, resolve                                                                 | Implemented                              |
 | Conversations                                    | `conversations`, `conversation_members`, `messages`, `inbox_heads`                                                                                                     | `CONVERSATION_USE_CASES.conversations`: start, inbox, read, history, changes, send, read of a send, mark read, mute, leave                           | Implemented                              |
+| Search in Talk                                   | reads `messages` and the rows behind the two inboxes                                                                                                                   | `SEARCH_TALK`: the caller’s own messages by their words (D-511)                                                                                      | Implemented                              |
 | Share links                                      | `content_shares`                                                                                                                                                       | `CONVERSATION_USE_CASES.shares`: create, revoke, read own, list own, resolve, public preview                                                         | Implemented                              |
-| Content threads                                  | `content_threads`, `message_snippets` (and `conversations`, `conversation_members`, `messages`, `inbox_heads` with `kind = 'thread'`)                                  | `THREAD_USE_CASES`: create, read, history, changes, send, react, respond, mark read, leave, inbox, open snippet                                      | Implemented; runtime-verified (dev, 1 Nov, journeys-v3: one thread per create, joining from Talk) |
+| Content threads                                  | `content_threads`, `message_snippets` (and `conversations`, `conversation_members`, `messages`, `inbox_heads` with `kind = 'thread'`)                                  | `THREAD_USE_CASES`: create, read, history, changes, send, react, invite, respond, mark read, leave, inbox, open snippet                                      | Implemented; runtime-verified (dev, 1 Nov, journeys-v3: one thread per create, joining from Talk) |
 | Replies and reactions (T-B, D-146, D-147)        | `messages.reply_to_sequence`, `message_reactions` (one row per person, kind and message); rules in the `messages` module (D-489)                                                                               | `conversations.send` and `threads.send` with `replyTo`; `conversations.react` and `threads.react`                                                    | Implemented; the long-press menu with five reactions and Reply was seen on dev (2 Nov, fidelity-v3); a reaction or a reply being sent was not checked |
 | SEEN in direct conversations (T-C, D-066, D-150) | `visibility_settings.share_read_state` and `read_state_revision`, and `conversation_members.shared_read_through_sequence` (migration 0078; the member's own read position `read_through_sequence` is unchanged) | `VISIBILITY_USE_CASES`: read and set the SEEN switch; `conversations.read` and `conversations.changes` carry `peerRead`                              | Implemented; the "SEEN" word under the last bubble was seen on dev (2 Nov, fidelity-v3); the switch and what it hides were not checked |
+| Typing in direct conversations (D-507) | `visibility_settings.share_typing` and `typing_revision` (migration 0154). That somebody types is stored nowhere | `VISIBILITY_USE_CASES`: read and set the typing switch; `TELL_TYPING`: one live signal to the other person | Implemented with integration tests over two real sockets; not checked on dev yet |
 | Party places in threads (T-D, D-065, D-152) | `thread_places`, and `conversation_members.place_hidden` (migration 0080) | `THREAD_USE_CASES`: `places` (read), `setPlace`, `setPlaceHidden` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3 and dev-check-3: on, finished, faces on the part, Hide where I am) |
 | Call it together in threads (T-E, D-155 to D-157) | `thread_calls` (migration 0083) | `THREAD_USE_CASES`: `calls` (read), `lockCall` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3, dev-check-3 and journeys-final: a call before Part 2, answers hidden, revealed together when both finished Part 2; 2 Nov at 390 and 1440) |
 | Challenge a friend in a direct conversation (S-9, D-245) | `messages.challenge_stop` (migration 0090); each person's pick is a `thread_calls` row keyed by the direct conversation | `CONVERSATION_USE_CASES`: `conversations.send` (a content card with `challenge: { stopId }`), `conversations.lockChallenge`; the card comes back on the messages of `read`, `history` and `changes` | Implemented; runtime-verified (dev, 1 Nov, dev-check-4 and journeys-v3) |
@@ -63,7 +65,7 @@ Dependency direction: `domain/` (pure rules and cursors) <- `application/` (use 
 `adapters/` (PostgreSQL, Nest providers, erasure). Other modules and the API import only `public.ts`.
 Content metadata for cards comes from the Content module's `READ_SHAREABLE_CONTENT` and
 `READ_PUBLIC_CONTENT` (never its tables), and the systems and planets a person can share from Geography's
-`READ_GEOGRAPHY_SCENE_INPUT`. Threads also use Content's `READ_CONTENT_SEQUENCE`, `VALIDATE_SNIPPET_ANCHOR` and
+`READ_GEOGRAPHY_SCENE_INPUT`. Threads also use Content's `READ_CONTENT_SEQUENCE`, `READ_CONTENT_SEQUENCES`, `VALIDATE_SNIPPET_ANCHOR` and
 `RESOLVE_SNIPPET_ANCHOR`, Content's `READ_SCROLL_PLAY_FACTS` (a call's words and answer), Identity's `FENCE_PERSONAL_RECORDING` and Experience's `READ_VISITED_ASSETS`. The module has no queue of its own: the worker calls
 `REFRESH_VISIT_PUBLICATION` after each scene projection (see "Visibility, availability and the friend visit").
 
@@ -107,7 +109,11 @@ Block end it for both people without saying why.
   counters grow by `+1` in SQL, so account deletion can add tombstones without the friendship lock.
 - **Read state is the member's own, and SEEN is the one way it is shared** (D-066, D-150). `read_through_sequence`
   belongs to its member and always moves, for their own unread dot. A direct conversation tells the other person how
-  far they have read only through `peerRead`, below, which comes from a second position, `shared_read_through_sequence`. Nobody is ever told a person is typing. Mute is private.
+  far they have read only through `peerRead`, below, which comes from a second position, `shared_read_through_sequence`. Mute is private.
+- **Typing** (`application/typing.ts`, rule in `domain/conversations.ts`: `mayTellTyping`, D-507). `TELL_TYPING` enters the
+  conversation as a read does, reads both people's typing switches under the pair lock, and if the conversation stands and
+  both show it, queues one `ks_friend_typing` notice for the other person's universe. It answers nothing, writes no row, no
+  receipt and no inbox revision, and is never evidence. A lost signal is followed by the next one while the person writes.
 - **SEEN** (`application/seen.ts`, rule in `domain/conversations.ts`: `visiblePeerRead`). A snapshot and a changes page
   carry `peerRead { throughSequence }` only while both people share (a switch on the person's settings row, on by
   default) and the conversation stands. The number is the other person's `shared_read_through_sequence`: how far they
@@ -126,8 +132,9 @@ Block end it for both people without saying why.
   original's sequence (a composite foreign key keeps it inside the conversation). A page of messages carries
   each reply's quote (`replyTo`: the original's author and first words, or `unavailable` once it was removed),
   read when the page is built.
-- **Reactions** (D-147, D-148). Five fixed kinds (`spark`, `mind_blown`, `ha`, `heart`, `question`); one row per
-  person, kind and message, so adding and removing are idempotent. `react` states the wanted state (`present`):
+- **Reactions** (D-147, D-148, D-516). A kind is one of five words (`spark`, `mind_blown`, `ha`, `heart`, `question`), an
+  emoji, or the code of a party emoji; at most 20 kinds on a message, counted under the conversation's lock. A read carries
+  emoji only when it asks with `emojiReactions`. One row per person, kind and message, so adding and removing are idempotent. `react` states the wanted state (`present`):
   a repeat is accepted and changes nothing, even under a new command ID. A change gives the message the
   conversation's next change number, so the changes feed carries it again with its reactions, and both inboxes
   hear a hint. It moves neither the message sequence nor the conversation's activity time. A page shows each kind
@@ -140,10 +147,8 @@ Block end it for both people without saying why.
   the exact (conversation, sequence) pair that statement returned, so a message that commits in between can never
   make a row say "N messages" and show message N+1. A cursor with a time no date can hold is treated as no cursor.
 - **A thread row says its part (D-330; implemented).** The thread list's `series` is read from the root's declared series
-  (`seriesOfRoots`, the same `readSequence` the thread view uses): the part the thread started on and the number of
+  (`seriesOfRoots`, one `readSequences` call for the whole page, giving each root what the thread view's `readSequence` gives): the part the thread started on and the number of
   parts. It is absent for a single Scroll or Reel and for a series of one. It is shared metadata, never anyone's progress.
-  Follow-up: `seriesOfRoots` reads one sequence per distinct root (up to 50 per list); batch it into one query if the
-  list grows.
 - **Cursors** for the inbox (`kci1_`), history (`kch1_`) and changes (`kcc1_`) are base64url of a version, a
   number and an ID. They are positions only. Every read checks that the caller is a member.
 - **Deleted person.** When the other account is deleted, the friendship row goes and `conversations.pair_id`
@@ -167,6 +172,15 @@ while SEEN is mutual, the other person (a person who hides theirs tells nobody).
 revision, eventId }`. The socket subscribes with the caller's own universe ID and its ack carries the current
 head. A hint is disposable: the client then reads `conversations/changes` from its cursor, so a missed or
 late hint loses nothing. Talk also polls every 30 seconds and on focus.
+
+### Search (`/v1/social/search`, D-511; implemented)
+
+`SEARCH_TALK` finds the caller's own messages by their words. `postgres-talk-search.ts` looks only in chats the two inboxes would
+list now: its `open_direct` and `open_thread` repeat the conditions of `selectInboxRows` and `threadStore.inbox`, so **a change to
+who may open a chat has to be made there too**. An invitation is not searched. A hit has the chat as the caller's reference to it, who wrote
+it, the words around (`excerptOf`) and `around`, a `kch1_` cursor a little after the message. Nothing is written, and the words
+are never logged. The query runs under `withTimeLimit` (one second); after that the answer is `too_slow`. The pages are by time
+and message (`kts1_`). Both `history` reads say with `newer` how to read on towards now, with the same `limit`.
 
 ## Share links
 
@@ -201,6 +215,12 @@ reading a thread add no exposure, observation or Keep.
   answer (`threads/respond`: join or decline) they can read only the invitation: who asked and what it is about.
   Joining shows the whole history. Until then the row is dated and ordered by when the thread began, so it never
   shows when the others last talked. Declining ends the invitation.
+- **Inviting later** (`threads/invite`, D-510; implemented). Anybody who has joined can invite one of their own current
+  friends while fewer than nine people have a place. A block between the friend and anybody who has a place, or whose words are
+  still in the thread, refuses it, and every refusal is the same `unavailable`. The member row keeps when and after which message (`invited_at`,
+  `invited_after_sequence`, migration 0155), and is used again for somebody who said no or left. `read` and `changes` carry
+  `invites` (the line in the conversation, worked out from the members), and `changes` also who is in the thread and the
+  reader's own settings. Such an invitation ends when the one who sent it leaves before there is an answer.
 - **Whose place stands.** An invited member keeps access while that friendship's lineage is unchanged. Remove, Block
   (either side) or a new friendship end it; every refusal looks the same. When the person who invited them leaves
   or deletes their account, those whose friendship still stands keep their place on their own membership, and anyone
@@ -219,7 +239,7 @@ reading a thread add no exposure, observation or Keep.
   label and the settings in words are copied when stored and shown only while the content is not withdrawn.
   `threads/snippets/open` asks Content where the snippet leads now: the same anchor, a Scroll anchor moved through
   the anchor map (`mapped`), or `changed` (a corrected Reel, or a passage that is gone). It never plays an old range.
-  Both reads are gated (`adapters/snippet-audience.ts`): a snippet that names a Scroll made for another thread (D-049)
+  Both reads are gated (`gateSnippetAnchors` in `messages`): a snippet that names a Scroll made for another thread (D-049)
   is `unavailable` to anyone outside that thread, so a snippet cannot be used to quote it.
 - **Episodes** in a thread view are the declared series that contains the root revision, by part, or the root alone.
   Each carries the caller's own `visited` (an activated exposure of that asset) and says `corrected` or `unavailable`
@@ -355,7 +375,7 @@ No model is called. _Implemented; runtime-verified (dev, 1 and 2 Nov, journeys-v
 ## Visibility, availability and the friend visit
 
 A person decides what friends may see (F02, D-047). Everything starts off: nobody may visit, no system is
-shared and availability is hidden; SEEN in direct conversations starts on (D-066). No row means the defaults, so
+shared and availability is hidden; SEEN (D-066) and typing (D-507) in direct conversations start on. No row means the defaults, so
 reading the settings writes nothing.
 
 - **Who may visit.** The audience is `nobody`, `chosen_friends` or `all_friends`. The chosen friends are rows
@@ -390,8 +410,10 @@ reading the settings writes nothing.
 - **SEEN switch** (`read-receipts.set`, `GET/POST /v1/social/read-receipts`). A wanted state, with its own revision on the
   same settings row: a repeat is accepted with no change and no new revision, and turning it off or on touches no
   conversation, read position or other setting. Nobody is told: the other person's screen follows at its next read.
+- **Typing switch** (`typing.set`, `GET/POST /v1/social/typing`, D-507). The same command for another switch
+  (`application/own-switch.ts`), with a revision of its own. Migration 0154 turned it off for people who had turned SEEN off.
 
-Commands (`visibility.set`, `presence.preference.set`, `read-receipts.set`) use personal receipts, expect the revision the client
+Commands (`visibility.set`, `presence.preference.set`, `read-receipts.set`, `typing.set`) use personal receipts, expect the revision the client
 read (`stale_revision` otherwise) and replay the same ID and body. Choosing a friend who is not a friend now
 (or yourself), or a system that is not the caller's own factual system, is `invalid_input` and changes nothing.
 
@@ -412,7 +434,7 @@ and the installed API (`tests/integration/release/visits-http.test.ts`). The fri
 | thread_calls | **deleted** (a pick is a play result, D-082) | deleted with the account, before the membership rows |
 | thread_call_reveals | kept (thread state: no person, no pick, no day) | kept with the thread |
 | message_snippets                                                                  | kept                                                         | deleted with the author's tombstoned message                                                                                                                                                                                            |
-| visibility_settings (audience, availability, SEEN), visibility_audience, presence | kept (choices and a lapsing signal, not exploration history) | deleted; the chosen-friend rows naming the account on either side too. The export names the SEEN switch in words (`seenInDirectConversations`) and never the other person's                                                             |
+| visibility_settings (audience, availability, SEEN, typing), visibility_audience, presence | kept (choices and a lapsing signal, not exploration history) | deleted; the chosen-friend rows naming the account on either side too. The export names the SEEN and typing switches in words (`seenInDirectConversations`, `typingInDirectConversations`) and never the other person's                                                             |
 | visit_publications, visit_systems, visit_planets                                  | deleted (friends who visit then see an empty universe)       | deleted with the universe                                                                                                                                                                                                               |
 
 Clear never removes messages, cards, snippets, reactions, threads or links, but it deletes the person's party places (`erasePlaces`) and picks on thread calls (`erasePicks`). `eraseAccount` order: take the person's thread rows (id order), delete the person's links, delete the snippet rows of their messages, erase their reactions (`eraseReactions`), delete their party places (`erasePlaces`) and their picks on thread calls (`erasePicks`), tombstone
@@ -428,7 +450,7 @@ the systems they share (never a heartbeat, a public ID or who the friends are). 
 - A lost response: retry with the same command ID.
 - A lost hint: the next hint, a focus, or the 30 second poll reads `changes` from the cursor.
 - A stale friendship view: the command is refused as stale and the client rereads the pair.
-- A stale settings page: `visibility.set`, `presence.preference.set` and `read-receipts.set` answer `stale_revision`, and the page
+- A stale settings page: `visibility.set`, `presence.preference.set`, `read-receipts.set` and `typing.set` answer `stale_revision`, and the page
   rereads and shows what the server holds.
 - A lost heartbeat: availability lapses by itself within a minute; nothing keeps someone "Online".
 - A failed refresh: the job retries; the visitors keep the last copy, and the next successful projection or the
@@ -448,8 +470,8 @@ transaction; no thread or inbox lock is held across a wait. Implemented; verifie
 ## Related
 
 - Blueprint 02d sections 14 and 17; decisions D-049 (what other modules may do in a thread), D-042 (conversations and links), D-043 (deleted accounts), D-046
-  (threads and snippets), D-047 (sharing and visibility, availability, the friend visit), D-066 and D-150 (SEEN), D-065, D-152 and D-153 (party places), D-155 to D-157 (Call it together).
+  (threads and snippets), D-047 (sharing and visibility, availability, the friend visit), D-066 and D-150 (SEEN), D-507 (typing), D-065, D-152 and D-153 (party places), D-155 to D-157 (Call it together).
 - Contracts: `packages/contracts/src/sharing.ts`, `conversations.ts`, `threads.ts`, `content-shares.ts`,
-  `friend-pages.ts`, `socket.ts` (`presence_heartbeat`).
-- Tests: `tests/integration/modules/social-*.test.ts` (threads: `social-threads`, `social-thread-snippets`; SEEN: `social-seen`; party places: `social-places`; Call it together: `social-calls`),
+  `friend-pages.ts`, `socket.ts` (`presence_heartbeat`, `conversation_typing`, `friend_typing`).
+- Tests: `tests/integration/modules/social-*.test.ts` (threads: `social-threads`, `social-thread-snippets`; SEEN: `social-seen`; typing: `social-typing`; party places: `social-places`; Call it together: `social-calls`),
   `tests/integration/release/conversations-http.test.ts`, `threads-http.test.ts`, `visits-http.test.ts`.

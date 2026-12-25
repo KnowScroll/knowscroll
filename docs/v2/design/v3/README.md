@@ -6,7 +6,7 @@ The final designs for the Universe, Scrolls, rooms and Talk, brought in unchange
 
 All of it is **final** (owner, 29 Oct 2026: "all are final"). On 30 Oct the owner added that the four animation files are final too: "Never change it". `simple-views-finalized.html` says "Do not change". See D-060.
 
-They govern the Universe, Scrolls, rooms and Talk. The v2.1 export (`../KnowScroll-design-v2.1/`) still governs the rest. Where a v3 design changes a rule, the amendment is a numbered decision in `../../decisions.md` (D-060 onward) and the change is in `AGENTS.md`. The blueprint text is not edited.
+They govern the Universe, Scrolls, rooms and Talk. The v2.1 export (`../KnowScroll-design-v2.1/`) still governs the rest. Where a v3 design changes a rule, the amendment is a numbered decision in `../../decisions/` (D-060 onward) and the change is in `AGENTS.md`. The blueprint text is not edited.
 
 ## How to read the designs
 

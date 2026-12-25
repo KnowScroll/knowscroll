@@ -59,7 +59,9 @@ flowchart LR
 Run `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm knip` and `pnpm boundaries`
 from the root. Each package README explains its focused checks. The hosted
 [checks workflow](.github/workflows/checks.yml) also runs boundary probes, unit/component tests,
-PostgreSQL integration tests, installed-release tests and web exports. Use disposable data for
+PostgreSQL integration tests, installed-release tests, web exports and browser tests. It runs on
+pull requests and merge queue candidates; a later push of a commit that already passed does not run
+them again. Use disposable data for
 destructive journeys; test results do not establish live behavior.
 
 The [status page](docs/STATUS.md) records deployment evidence and known gaps. The

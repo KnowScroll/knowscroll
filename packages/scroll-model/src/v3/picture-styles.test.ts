@@ -33,9 +33,9 @@ describe('picture styles', () => {
     expect(pictureStyleOfTopic(undefined)).toBeUndefined();
   });
 
-  it('fixes the style of each of the twenty catalogue topics', () => {
-    // 17 -> 20: the three Machine learning topics of #895 (D-481).
-    expect(CATALOGUE_PICTURE_STYLE_TOPICS).toHaveLength(20);
+  it('fixes the style of each of the twenty-four catalogue topics', () => {
+    // 17 -> 20: the three Machine learning topics of #895 (D-481); 20 -> 24: History's True stories and the three How things work topics (#1065, D-518).
+    expect(CATALOGUE_PICTURE_STYLE_TOPICS).toHaveLength(24);
     expect(Object.fromEntries(CATALOGUE_PICTURE_STYLE_TOPICS.map((topic) => [topic, styleOf(topic)]))).toEqual({
       'earth.seasons': 'notebook',
       'earth.tides': 'cutout',
@@ -57,6 +57,10 @@ describe('picture styles', () => {
       'computing.browsers': 'blueprint',
       'computing.algorithms': 'mix',
       'history.industrial-revolution': 'riso',
+      'history.true-stories': 'ink',
+      'how-things-work.everyday-mechanisms': 'blueprint',
+      'how-things-work.forces-at-work': 'chalk',
+      'how-things-work.shapes-and-distances': 'sketch',
     });
   });
 
@@ -80,6 +84,7 @@ describe('picture styles', () => {
     expect(pictureStylesSuiting('human-body.digestion')).toEqual(['sketch', 'cutout', 'engraving', 'notebook']);
     expect(pictureStylesSuiting('computing.databases')).toEqual(['blueprint', 'riso']);
     expect(pictureStylesSuiting('history.printing')).toEqual(['ink', 'riso', 'engraving', 'notebook']);
+    expect(pictureStylesSuiting('how-things-work.levers')).toEqual(['blueprint', 'chalk', 'sketch', 'ink']);
     expect(pictureStylesSuiting('music.rhythm')).toEqual(PICTURE_STYLE_IDS);
     expect(pictureStylesSuiting('constructor.x')).toEqual(PICTURE_STYLE_IDS);
     expect(pictureStylesSuiting('nodot')).toEqual(PICTURE_STYLE_IDS);
@@ -99,6 +104,7 @@ describe('picture styles', () => {
       'computing.networks',
       'history.printing',
       'history.railways',
+      'how-things-work.levers',
       'music.rhythm',
       'chemistry.bonds',
     ];

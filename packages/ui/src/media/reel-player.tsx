@@ -108,6 +108,8 @@ export interface ReelPlayerBaseProps {
   /** Explicit sound changes only; never called for the temporary source-replacement mute. */
   readonly onMutedChange?: (muted: boolean) => void;
   readonly positionRef?: Ref<ReelPositionHandle>;
+  /** A picture no bigger than a face (a thread's folded player): the video fills it, and the screen says in words what it does. */
+  readonly small?: boolean | undefined;
   /** Wrap only the noninteractive video/poster stage. Playback controls remain outside.
    * Return a flex-filling element and preserve the supplied stage; own gesture policy in the app.
    */
@@ -150,6 +152,7 @@ export function ReelPlayer({
   positionRef,
   controlsRef,
   tapToToggle = true,
+  small = false,
   renderStage,
   loadSource,
   onSample,
@@ -520,7 +523,7 @@ export function ReelPlayer({
         player={player}
         style={styles.video}
         nativeControls={false}
-        contentFit="contain"
+        contentFit={small ? 'cover' : 'contain'}
         allowsPictureInPicture={false}
         fullscreenOptions={{ enable: false }}
         accessibilityLabel={title}
@@ -542,12 +545,12 @@ export function ReelPlayer({
           ) : null}
         </Pressable>
       ) : null}
-      {status === 'loading' || status === 'buffering' ? (
-        <View style={styles.centered} pointerEvents="none" accessibilityLiveRegion="polite">
+      {!small && (status === 'loading' || status === 'buffering') ? (
+        <View style={styles.centered} pointerEvents="none" accessibilityLiveRegion="polite" testID="reel-waiting">
           <Spinner size={44} color={content.paper} />
         </View>
       ) : null}
-      {status === 'error' ? (
+      {!small && status === 'error' ? (
         <View style={styles.centered} pointerEvents="none">
           <Text variant="uiLabel" color={content.paper}>
             Playback interrupted. Your place is kept.

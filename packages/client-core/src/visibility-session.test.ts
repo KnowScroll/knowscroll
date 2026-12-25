@@ -40,6 +40,22 @@ describe('sharing settings session (labelled in-memory server)', () => {
     expect(session.getState().draft).toBeUndefined();
   });
 
+  it('shows the rest when only the typing switch can’t be read: an older server has none', async () => {
+    const server = visitServer();
+    servers.push(server);
+    server.failNext('/v1/social/typing', 'network');
+    const session = createVisibilitySession({ scope: server.scope, newId });
+    await session.load();
+    expect(session.getState()).toMatchObject({
+      load: 'ready',
+      readReceipts: { shared: true },
+      draft: { mode: 'nobody' },
+    });
+    expect(session.getState().typing).toBeUndefined();
+    await session.load();
+    expect(session.getState().typing).toMatchObject({ shared: true });
+  });
+
   it('sends the whole page as one command and shows saving, then saved, from the server’s answer', async () => {
     const { server, session } = await loaded();
     const seen: string[] = [];
@@ -147,6 +163,23 @@ describe('sharing settings session (labelled in-memory server)', () => {
     expect(session.getState().readReceipts).toMatchObject({ shared: false });
     expect(session.getState().save).toEqual({ status: 'saved' });
     expect(server.readReceipts).toEqual({ shared: false, revision: 2 });
+  });
+
+  it('turns typing on or off apart from SEEN, and keeps a choice lost offline for Retry', async () => {
+    const { server, session } = await loaded();
+    expect(session.getState().typing).toMatchObject({ shared: true, typingRevision: 1 });
+    await session.setTyping(false);
+    expect(session.getState().typing).toMatchObject({ shared: false, typingRevision: 2 });
+    expect(session.getState().save).toEqual({ status: 'saved' });
+    expect(session.getState().readReceipts).toMatchObject({ shared: true, readReceiptsRevision: 1 });
+    server.failNext('/v1/social/typing', 'network');
+    await session.setTyping(true);
+    expect(session.getState().save).toEqual({ status: 'failed', reason: 'offline' });
+    expect(session.getState().typing).toMatchObject({ shared: false });
+    await session.retry();
+    expect(server.typing).toEqual({ shared: true, revision: 3 });
+    expect(session.getState().typing).toMatchObject({ shared: true });
+    expect(session.getState().save).toEqual({ status: 'saved' });
   });
 
   it('does nothing once the account scope has ended', async () => {

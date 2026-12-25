@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { renderOn } from '../test-support/render';
 import { BottomSheet } from './bottom-sheet';
 
@@ -34,6 +34,18 @@ describe('BottomSheet', () => {
     await fireEvent(screen.getByTestId('sheet-modal'), 'requestClose');
 
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('has a scrim the focus can’t land on in a browser, and a click on it still closes', async () => {
+    const web = jest.replaceProperty(Platform, 'OS', 'web');
+    const onClose = jest.fn();
+    await renderOn(<BottomSheet visible title="Share" onClose={onClose} testID="sheet" />);
+    const scrim = screen.getByTestId('sheet-scrim', { includeHiddenElements: true });
+    // What react-native-web gives a tab stop: anything that is pressable.
+    for (const prop of ['tabIndex', 'focusable', 'accessible']) expect(scrim.props).not.toHaveProperty(prop);
+    await fireEvent(scrim, 'click');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    web.restore();
   });
 
   it('keeps the scrim out of the accessibility tree (Close, Back and Esc do the same)', async () => {

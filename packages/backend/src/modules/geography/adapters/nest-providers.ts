@@ -12,14 +12,14 @@ import {
   MARK_COVERAGE_DIRTY,
   READ_COVERAGE_DIRTY,
   READ_COVERAGE_INPUTS,
-  READ_EXPLORATION_SNAPSHOT,
+  READ_TOPIC_UNITS,
   READ_FACET_FIRST_READS,
   READ_TRUSTED_COVERAGE,
   type ClearCoverageDirty,
   type MarkCoverageDirty,
   type ReadCoverageDirty,
   type ReadCoverageInputs,
-  type ReadExplorationSnapshot,
+  type ReadTopicUnits,
   type ReadFacetFirstReads,
   type ReadTrustedCoverage,
 } from '../../personal-context/public.js';
@@ -399,9 +399,8 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
     { provide: READ_OWN_DELTAS, inject: [GEOGRAPHY_PORTS], useFactory: (p: GeographyPorts) => makeReadDeltas(p) },
     {
       provide: READ_OWN_EMERGING,
-      inject: [GEOGRAPHY_PORTS, READ_EXPLORATION_SNAPSHOT],
-      useFactory: (p: GeographyPorts, readSnapshot: ReadExplorationSnapshot) =>
-        makeReadOwnEmerging({ ...p, readSnapshot }),
+      inject: [GEOGRAPHY_PORTS, READ_TOPIC_UNITS],
+      useFactory: (p: GeographyPorts, readTopicUnits: ReadTopicUnits) => makeReadOwnEmerging({ ...p, readTopicUnits }),
     },
     {
       provide: READ_OWN_PLACE_CONCEPTS,

@@ -31,16 +31,20 @@ never mixes raw hexes from both.
 | `src/layout.ts` | `spacing`, `target`, `layout`, `dimension`, `breakpoints`, `breakpointFor()`, `frames` |
 | `src/shape.ts` | `radius`, `borderWidth`, `borderStyle`, `elevation`, `pressOffset`, `opacity`, `icon`, `iconStroke()` |
 | `src/motion.ts` | `easing`, `motion`, `sheetRise`, `motionDuration()` |
+| `src/talk-motion.ts` | `talkMotion`, `talkMove()`, `talkTiming`, `pressScale`, `travelDuration()`: how Talk moves, and the 150 ms fade every move becomes under reduced motion (D-502). The pieces are in `packages/ui/src/motion` |
+| `src/person-colours.ts` | `personColours`, `personColourOf()`, `youColour`, `mentionChipOf()`: the colour one person keeps everywhere in Talk, worked out from their id (D-502) |
 | `src/layers.ts` | `layer` (z-order), `focusRing`, `highlightRing` |
-| `src/universe.ts` | `universe` (the New Universe palette: sky, Paper, Ink, cobalt, focus, highlight, orange, red, glass, chunky shadows), `talkThemes` (`sky`, `paper`), `defaultTalkTheme` |
+| `src/universe.ts` | `universe` (the New Universe palette: sky, Paper, Ink, cobalt, focus, highlight, orange, red, glass, chunky shadows) |
+| `src/talk-themes.ts` | `talkThemes` (`sky`, `daylight`), `defaultTalkTheme`: the roles of Talk's two looks (D-503) |
 | `src/appearance.ts` | `Appearance` (`light`, `dark`), `defaultAppearance`, `appearancePalettes`, `talkThemeForAppearance`, `appearanceStyleSheet()`, `appearanceVariable()`, `appearanceReference()`, `appearanceAttribute` |
 | `src/adaptive.ts` / `src/adaptive.web.ts` | `adaptive(role)`: the Light value on native and in tests; `var(--ks-role, <light>)` on the web |
-| `fonts/` | Bricolage Grotesque, Instrument Sans, DM Mono with their OFL licences (byte-for-byte, see `fonts/README.md`) |
+| `fonts/` | Bricolage Grotesque, Instrument Sans, DM Mono with their OFL licences (byte-for-byte; the web loads a WOFF2 copy of each, see `fonts/README.md`) |
 
 The package exports its TypeScript sources (`"."` → `src/index.ts`, `"./fonts/*"`). Its only
 consumers are the Expo app and the UI package, whose bundler (Metro) and test runner (jest-expo)
 compile workspace sources themselves, so there is no `dist/`. `src/tokens.test.ts` (Vitest)
-checks contrast, the spacing base, breakpoints, type scaling and motion.
+checks contrast, the spacing base, breakpoints, type scaling and motion; `talk-motion.test.ts` and
+`person-colours.test.ts` check the Talk values, with the arithmetic in `src/test-support/contrast.ts`.
 
 ## Appearance (Light and Dark, #666)
 
@@ -61,7 +65,7 @@ How it reaches a component, without any component reading the setting:
   re-render. An element inside may name another appearance: `printedSurface()` in `ui` pins a
   subtree to Light (the article's page, a Reel, a yellow continuation surface).
 - **Native and tests.** `adaptive(role)` is the Light value: native chrome is drawn Light, and Talk
-  and rooms follow Appearance through `talkThemes` (sky in Dark, Paper in Light).
+  and rooms follow Appearance through `talkThemes` (sky in Dark, Daylight in Light).
 - **Never compute on an adaptive value.** On the web it is a `var(...)` string. Contrast or colour
   maths (a focus halo, a WebGL colour) take a concrete value: `printed`, `appearancePalettes`,
   `talkThemes`, `space` or `universe`.
@@ -145,7 +149,7 @@ primary (cobalt) button when pressed.
 `s0 #040A17` ground · `s1 #0B1A2E` raised / space nav pill · `s2 #14273F` pressed ·
 `control #FFFBF0` with `onControl #111111` · `label #FFFBF0` · `label2` cream 72 % (9.9:1) ·
 `orbit` cream 18 % · `edge` cream 22 % · `route` cream 40 % · `star #FFE9A8` · `focus #FFE44D` ·
-`labelChip rgba(4,10,23,.86)` · `regionPin` fill `#E7F7E9` / selected `#FFE44D` / stroke ink.
+`labelChip rgba(4,10,23,.86)` · `banner rgba(16,26,44,.94)` (a message's banner over any page, D-508) · `regionPin` fill `#E7F7E9` / selected `#FFE44D` / stroke ink.
 Decorative opacities: star glow .16 / .08, background stars .3–.7, dormant orbit .10.
 
 ### Topic families (`family`) — hue plus pattern, never hue alone
@@ -163,9 +167,9 @@ Planet size never encodes consumption (D-006 m).
 
 ## The New Universe palette and the Talk themes (v3, D-145)
 
-*Implemented. The Paper theme is defined and tested; the per-person switch comes with T-C.*
+*Implemented. Light is Daylight since D-503; it replaced the Paper theme.*
 
-`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.paper` give each role of T3's kit a value (ground, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus); both define the same roles, and `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble.
+`universe` is the Universe file's foundations by name: `sky #020308`, `paper #FFFDF2`, `ink #15302A`, `cobalt #2C46E8`, `focus #FFE44D`, `highlight #FFEC7A`, `orange #FF684C`, `red #FF3B30`, glass (a 42 % fill, a 15 % white hairline, blur 22) and the offset shadows (`0 4px 0` on bubbles, `0 5px 0` on cards and chips). `talkThemes.sky` and `talkThemes.daylight` (`src/talk-themes.ts`) give each role of the kit a value (ground, words, lines, the groups of the list and their open row, a world nobody has painted, bubbles, quote strips, capsule, bar, field, Send, pill, menu, flash, focus). `ground` is three colours from top to foot: black three times on the sky, `#B5CFFF`, `#D8E5FF` and `#FFF1DC` in Daylight. `groupBubble(personId)` and `nameOf(personId)` give a friend's bubble and name in a group. Both themes define the same roles, so a screen reads a role and never asks which theme it is in. `tokens.test.ts` holds every text pair to 4.5:1 and the focus ring to 3:1, on all three colours of the ground. `ui`'s `TalkThemeProvider` takes the theme's name. A new role in the type scale, `bubble` (Instrument Sans 500 16/22), is the words in a bubble, and `cardTitle` (display 700 19/23) is the title on a shared card.
 
 ## Typography
 
@@ -188,6 +192,9 @@ sentence case.
 | `title` | Bricolage 700 | 22/28 | −2 % | 28/34 | Tokens |
 | `body` | Instrument 400 | 18/28 | 0 | 26/38 | Tokens ("26 px at 200 %") |
 | `bodyS` | Instrument 500 | 15/22 | 0 | 21/30 | Tokens |
+| `rowTitle` | Instrument 600 | 16/21 | 0 | 22/28 | named: a name in Talk's list (D-506) |
+| `rowLine` | Instrument 400 | 14/19 | 0 | 19/26 | named: the last words under it (D-506) |
+| `bubble` | Instrument 400 | 16/22 | 0 | 22/30 | named: the words of a message in Talk (D-504) |
 | `label` | DM Mono 500 caps | 11/14 | +6 % | Instrument 600 18/24 | Tokens |
 | `page` | Bricolage 800 | 36/40 | −2 % | 40/44 | named: tab-root titles (S01, C01) |
 | `heading` | Bricolage 800 | 26/30 | −1 % | 32/36 | named: panel h2, U01 header |

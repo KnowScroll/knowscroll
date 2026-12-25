@@ -217,8 +217,10 @@ describe('content threads (real PostgreSQL)', () => {
         status: 'invitation',
         name: 'Black holes',
         invitedBy: { handle: a.person.handle },
-        participantCount: 3,
       });
+      // Nobody in it was invited later, and the invitation says nothing about who else is there.
+      expect((await ready(a, aRef)).invites).toEqual([]);
+      expect(invitation).not.toHaveProperty('participantCount');
       expect(JSON.stringify(invitation)).not.toContain('before you joined');
       // Nothing of the conversation is reachable yet.
       expect(await send(b, bRef, text('hello'))).toEqual({ kind: 'refused', code: 'unavailable' });
@@ -315,6 +317,19 @@ describe('content threads (real PostgreSQL)', () => {
       if (older.status !== 'ready') throw new Error('CI history');
       expect(older.messages.map((message) => message.sequence)).toEqual([1, 2]);
       expect(older.continuation).toEqual({ kind: 'end' });
+      // Reading on from there gives the newest page again, and after that there is nothing newer.
+      const newer = unwrap(
+        await threads.history(b.authority, {
+          version,
+          readId: randomUUID(),
+          thread: bRef,
+          limit: 3,
+          cursor: older.newer!,
+        }),
+      );
+      if (newer.status !== 'ready') throw new Error('CI history');
+      expect(newer.messages.map((message) => message.sequence)).toEqual([3, 4, 5]);
+      expect(newer.newer).toBeUndefined();
 
       unwrap(await send(a, aRef, text('message 6')));
       const caughtUp = unwrap(
@@ -432,6 +447,39 @@ describe('content threads (real PostgreSQL)', () => {
       // Unblocking restores nothing.
       unwrap(await friendCommand(friendsOf, a, c, 'unblock'));
       expect(unwrap(await view(c, cRef))).toMatchObject({ status: 'unavailable' });
+    });
+
+    it('mutes the thread for the person alone, keeps it when they come back, and tells nobody else', async () => {
+      const { a, b, c, aRef, bRef, cRef } = await begun();
+      unwrap(await respond(b, bRef, 'join'));
+      const mute = (person: typeof b, thread: typeof bRef, muted: boolean, commandId: string = randomUUID()) =>
+        threads.mute(person.authority, { version, commandId, thread, muted });
+      const own = async (person: typeof b, thread: typeof bRef) => (await ready(person, thread)).own.muted;
+
+      const commandId = randomUUID();
+      expect(unwrap(await mute(b, bRef, true, commandId))).toMatchObject({
+        operation: 'thread.mute',
+        thread: bRef,
+        muted: true,
+        replayed: false,
+      });
+      expect([await own(a, aRef), await own(b, bRef)]).toEqual([false, true]);
+      expect((await inbox(b))[0]!.own.muted).toBe(true);
+      expect((await inbox(a))[0]!.own.muted).toBe(false);
+      // The same command again is the same answer, and it does not mute again what was unmuted since.
+      unwrap(await mute(b, bRef, false));
+      expect(unwrap(await mute(b, bRef, true, commandId))).toMatchObject({ muted: true, replayed: true });
+      expect(await own(b, bRef)).toBe(false);
+
+      // Messages still come: muting is about being told, not about reading.
+      unwrap(await mute(b, bRef, true));
+      unwrap(await send(a, aRef, text('still here')));
+      expect((await ready(b, bRef)).messages).toHaveLength(1);
+
+      // Somebody who was only invited has nothing to mute, and a thread that was left can't be muted.
+      expect(await mute(c, cRef, true)).toEqual({ kind: 'refused', code: 'unavailable' });
+      unwrap(await threads.leave(b.authority, { version, commandId: randomUUID(), thread: bRef }));
+      expect(await mute(b, bRef, false)).toEqual({ kind: 'refused', code: 'unavailable' });
     });
 
     it('lets the thread go on when the person who started it leaves', async () => {

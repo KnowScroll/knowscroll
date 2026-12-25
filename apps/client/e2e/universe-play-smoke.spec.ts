@@ -160,17 +160,20 @@ test('a finger held still on empty sky then moved stirs the dust instead of turn
   const after = await centreOf(star);
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(6);
 
-  // The same move made at once (no rest) turns the view, as it always has.
-  await page.mouse.move(sky.x, sky.y);
-  await page.mouse.down();
-  await page.mouse.move(sky.x + 120, sky.y, { steps: 8 });
-  await page.mouse.up();
-  await expect
-    .poll(async () => {
-      const now = await centreOf(star);
-      return Math.hypot(now.x - before.x, now.y - before.y);
-    })
-    .toBeGreaterThan(15);
+  // The same move made at once (no rest) turns the view, as it always has. A slow machine can hand the browser the move so
+  // late after the press that it is a rest (280 ms), so it is made again until it came in time.
+  await expect(async () => {
+    await page.mouse.move(sky.x, sky.y);
+    await page.mouse.down();
+    await page.mouse.move(sky.x + 120, sky.y, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => {
+        const now = await centreOf(star);
+        return Math.hypot(now.x - before.x, now.y - before.y);
+      })
+      .toBeGreaterThan(15);
+  }).toPass({ timeout: 90_000 });
   expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
 });
 

@@ -65,6 +65,10 @@ const SEEN_WORDS = {
   on: 'on: people you talk with see when you have read their message, and you see when they have read yours',
   off: 'off: you do not show when you have read a message, and you do not see it for them either. What you read while it is off is not shown later if you turn it on again',
 } as const;
+const TYPING_WORDS = {
+  on: 'on: people you talk with see when you are writing to them, and you see when they are',
+  off: 'off: people you talk with do not see when you are writing, and you do not see it for them either',
+} as const;
 const AUDIENCE_WORDS = { nobody: 'nobody', chosen_friends: 'friends you chose', all_friends: 'all friends' } as const;
 
 /**
@@ -76,7 +80,7 @@ const AUDIENCE_WORDS = { nobody: 'nobody', chosen_friends: 'friends you chose', 
 export async function exportVisibility(trx: Transaction<Database>, accountId: string, universeId: string) {
   const settings = await trx
     .selectFrom('social.visibility_settings')
-    .select(['audience', 'presence_preference', 'share_read_state'])
+    .select(['audience', 'presence_preference', 'share_read_state', 'share_typing'])
     .where('account_id', '=', accountId)
     .executeTakeFirst();
   const chosen = await trx
@@ -97,6 +101,7 @@ export async function exportVisibility(trx: Transaction<Database>, accountId: st
     friendsYouChose: Number(chosen.n),
     availability: AVAILABILITY_WORDS[preference as keyof typeof AVAILABILITY_WORDS] ?? 'not shown',
     seenInDirectConversations: settings?.share_read_state === false ? SEEN_WORDS.off : SEEN_WORDS.on,
+    typingInDirectConversations: settings?.share_typing === false ? TYPING_WORDS.off : TYPING_WORDS.on,
     systemsYouShare: systems.map((system) => system.label),
   };
 }

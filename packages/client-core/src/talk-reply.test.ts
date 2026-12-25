@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageQuote } from '@knowscroll/contracts';
-import {
-  heldReactions,
-  liveReplyTarget,
-  messagePreview,
-  quoteView,
-  reactorNames,
-  type QuotableMessage,
-} from './talk-reply';
+import { answeredView, liveReplyTarget, messagePreview, quoteView, type QuotableMessage } from './talk-reply';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const asha = { kind: 'person' as const, personId: id(1), handle: 'ci.asha', displayName: 'Asha fixture' };
@@ -72,20 +65,20 @@ describe('a waiting reply', () => {
   });
 });
 
-describe('reactions', () => {
-  it('lists which the reader holds', () => {
-    const message = {
-      ...text(1, 'hello'),
-      reactions: [
-        { kind: 'heart' as const, mine: true, people: [asha] },
-        { kind: 'ha' as const, mine: false, people: [ravi] },
-      ],
-    };
-    expect([...heldReactions(message)]).toEqual(['heart']);
-    expect([...heldReactions({ status: 'unavailable', messageId: id(1), sequence: 1 })]).toEqual([]);
+describe('the quote of a reply on its way', () => {
+  it('is the reader’s copy of what it answers, "You" for their own, and nothing while that is not loaded', () => {
+    const asked = text(1, 'who is on part 2?');
+    expect(answeredView(asked.messageId, [asked], asha.personId)).toMatchObject({
+      author: 'Ravi fixture',
+      preview: 'who is on part 2?',
+      sequence: 1,
+    });
+    expect(answeredView(asked.messageId, [asked], ravi.personId)?.author).toBe('You');
+    expect(answeredView(id(555), [asked], asha.personId)).toBeUndefined();
   });
-  it('names the reader first as You, then the others by name', () => {
-    expect(reactorNames([ravi, asha], asha.personId)).toEqual(['You', 'Ravi fixture']);
-    expect(reactorNames([ravi, asha], undefined)).toEqual(['Asha fixture', 'Ravi fixture']);
+
+  it('has no author once that was removed', () => {
+    const gone = { status: 'unavailable' as const, messageId: id(101), sequence: 1 };
+    expect(answeredView(gone.messageId, [gone], asha.personId)).toMatchObject({ author: undefined, preview: '' });
   });
 });

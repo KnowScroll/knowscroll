@@ -19,6 +19,7 @@ import {
 import type { z } from 'zod';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { CatalogueSnapshot } from '../../content/public.js';
+import { contentKey } from '../../messages/public.js';
 import { CARD_LIFE_MS, welcomeText } from '../domain/residents/away.js';
 import { nameOf, welcomingResident } from '../domain/residents/cast.js';
 import { RULES } from '../domain/kinds.js';
@@ -58,8 +59,6 @@ export const TOPICS_RANKED = 200;
 /** The most fresh leases one read looks at; a room with more people here than this counts this many. */
 const PRESENCE_READ_LIMIT = 200;
 
-const keyOf = (ref: { assetId: string; assetRevision: number }) => `${ref.assetId}:${String(ref.assetRevision)}`;
-
 /**
  * The discussion rows of a room as the list shows them: the root's card, the starter's public profile and the figures a
  * row or a topic card reads (how many messages it shows and who spoke last). Who spoke last is left out when the
@@ -75,7 +74,7 @@ export async function discussionSummaries(
 ): Promise<RoomDiscussionSummary[]> {
   const roots = rows.flatMap((row) => (row.root === null ? [] : [row.root]));
   const cards: readonly ContentCard[] = roots.length === 0 ? [] : await p.readContent(scope, roots);
-  const cardOf = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const cardOf = new Map(cards.map((card) => [contentKey(card.target), card]));
   const lastSpoke = rows.flatMap((row) => {
     const last = figures.get(row.discussionId)?.lastReplyBy;
     return last !== undefined && 'accountId' in last ? [last.accountId] : [];
@@ -111,7 +110,7 @@ export async function discussionSummaries(
       ...(row.tag === null ? {} : { tag: row.tag }),
       ...(row.root === null
         ? {}
-        : { root: cardOf.get(keyOf(row.root)) ?? { status: 'unavailable' as const, target: row.root } }),
+        : { root: cardOf.get(contentKey(row.root)) ?? { status: 'unavailable' as const, target: row.root } }),
       ...(starter === undefined ? {} : { startedBy: starter }),
       pinned: row.pinned,
       lastActivityAt: row.lastActivityAt.toISOString(),

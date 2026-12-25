@@ -13,17 +13,16 @@ import {
   type PublicPersonRef,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
-import { changesCursor, historyCursor } from '../domain/cursors.js';
-import { isParticipant } from '../domain/threads.js';
+import { openedAnchor } from '../../messages/public.js';
+import { changesCursor, historyCursor, newerThan } from '../domain/cursors.js';
 import type { ContentRef, MessageRow } from './conversation-ports.js';
 import { DELETED_PERSON } from './deleted-person.js';
 import { refuse, threadEnvelope, type Result } from './ports.js';
 import { enterThread, threadRefOf, type EnteredThread } from './thread-gate.js';
 import type { ExtrasContext } from './message-extras.js';
 import type { ThreadLock, ThreadMember, ThreadPorts } from './thread-ports.js';
-import { participantsOf, seriesOfRoots, threadEpisodes, viewThreadMessages } from './thread-view.js';
+import { invitesOf, participantsOf, seriesOfRoots, threadEpisodes, viewThreadMessages } from './thread-view.js';
 
 const ok = <T>(value: T): Result<T> => ({ kind: 'ok', value });
 
@@ -33,9 +32,13 @@ const own = (member: { readThroughSequence: number; muted: boolean }) => ({
 });
 
 /** Reactions and reply quotes are read for this thread, as its caller may see them. */
-const extrasContext = (entered: EnteredThread): ExtrasContext => ({
+const extrasContext = (
+  entered: EnteredThread,
+  query: { readonly emojiReactions?: true | undefined },
+): ExtrasContext => ({
   conversationId: entered.thread.threadId,
   viewerAccountId: entered.owner.accountId,
+  emojiReactions: query.emojiReactions === true,
 });
 
 /** The older-history continuation after a page that starts at `rows[0]`. */
@@ -63,27 +66,6 @@ function inviterOf(
 async function currentTitle(p: ThreadPorts, lock: ThreadLock, location: ContentRef): Promise<string | undefined> {
   const [card] = await p.conversations.cards(lock, [location]);
   return card?.status === 'available' ? card.metadata.title : undefined;
-}
-
-/**
- * The anchor to open, with the words the banner shows. They come from the stored snippet, which copied
- * them from the exact revision the sender saw; a correction only moved where they are found.
- */
-function openedAnchor(
-  resolved: Extract<SnippetResolution, { status: 'ready' }>['anchor'],
-  stored: StoredSnippetAnchor,
-) {
-  if (resolved.kind === 'scroll_passage' && stored.kind === 'scroll_passage')
-    return { ...resolved, quote: stored.quote };
-  if (resolved.kind === 'scroll_block' && stored.kind === 'scroll_block') {
-    const settings = resolved.snapshot === undefined ? undefined : stored.settings;
-    return {
-      ...resolved,
-      ...(stored.label === '' ? {} : { label: stored.label }),
-      ...(settings === undefined || settings.description === '' ? {} : { description: settings.description }),
-    };
-  }
-  return resolved;
 }
 
 /**
@@ -122,7 +104,6 @@ export function makeThreadReads(p: ThreadPorts) {
               ...name,
               root,
               invitedBy: inviterOf(entered.members, entered.own, thread.starterAccountId),
-              participantCount: entered.members.filter(isParticipant).length,
             }),
           );
         const sequence = await threadEpisodes(p, entered.lock, thread.root);
@@ -138,11 +119,12 @@ export function makeThreadReads(p: ThreadPorts) {
             ...name,
             root,
             participants: participantsOf(entered),
+            invites: invitesOf(entered),
             sequence: sequence.sequence,
             episodes: sequence.episodes,
             own: own(entered.own),
             latestMessageSequence: thread.lastSequence,
-            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered)),
+            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query)),
             limit: query.limit,
             history: olderThan(rows, thread.threadId),
             catchUpCursor: changesCursor.encode({
@@ -185,8 +167,9 @@ export function makeThreadReads(p: ThreadPorts) {
             thread: threadRefOf(entered),
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered)),
+            messages: await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query)),
             continuation: olderThan(rows, position.conversationId),
+            ...newerThan({ position, limit: query.limit, lastSequence: entered.thread.lastSequence }),
           }),
         );
       });
@@ -195,7 +178,7 @@ export function makeThreadReads(p: ThreadPorts) {
 
     /**
      * Changes after the caller's last confirmed change: new messages and tombstones in change order, up
-     * to the number the thread had when this read took its lock. A position from the future or from
+     * to the number the thread had when this read took its lock, with who is in the thread now. A position from the future or from
      * another thread is stale.
      */
     async changes(
@@ -219,7 +202,7 @@ export function makeThreadReads(p: ThreadPorts) {
           after: position.afterChangeSequence,
           limit: query.limit,
         });
-        const views = await viewThreadMessages(p, entered.lock, rows, extrasContext(entered));
+        const views = await viewThreadMessages(p, entered.lock, rows, extrasContext(entered, query));
         const changes = rows.map((row, index) => ({ changeSequence: row.changeSequence, message: views[index]! }));
         const through = thread.lastChangeSequence;
         const last = changes.at(-1)?.changeSequence ?? position.afterChangeSequence;
@@ -235,6 +218,9 @@ export function makeThreadReads(p: ThreadPorts) {
             fromChangeSequence: position.afterChangeSequence,
             throughChangeSequence: through,
             changes,
+            participants: participantsOf(entered),
+            invites: invitesOf(entered),
+            own: own(entered.own),
             continuation:
               rows.length === query.limit && last < through
                 ? { kind: 'more', cursor: cursorAt(last) }
@@ -294,8 +280,11 @@ export function makeThreadReads(p: ThreadPorts) {
             people: pending ? [row.inviter ?? DELETED_PERSON] : row.people,
             latestMessageSequence: pending ? 0 : row.thread.lastSequence,
             own: pending ? { readThroughSequence: 0, muted: row.own.muted } : own(row.own),
-            // Until the person joins, when the others last talked is not theirs to see.
-            lastActivityAt: (pending ? row.thread.createdAt : row.thread.lastActivityAt).toISOString(),
+            // Until the person joins, when the others last talked is not theirs to see: an invitation has its own day.
+            lastActivityAt: (pending
+              ? (row.own.invitedLater?.at ?? row.thread.createdAt)
+              : row.thread.lastActivityAt
+            ).toISOString(),
             ...(last ? { lastMessage: last } : {}),
           };
         });

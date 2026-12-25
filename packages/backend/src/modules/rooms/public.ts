@@ -49,6 +49,7 @@ import type {
   WatchStoppedAcceptanceSchema,
   JoinRoomByLinkResult,
 } from '@knowscroll/contracts';
+import type { LibraryReelLimits } from '../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
 import type { CastDueJob, CastPassJob, ContributeJob, SceneDueJob, ScenePassJob, SummariseJob } from './events.js';
 import type { Result } from './application/ports.js';
@@ -283,6 +284,10 @@ export const ROOM_USE_CASES = Symbol('rooms.useCases');
 export type ReadRoomMembership = (accountId: string, roomId: string) => Promise<boolean>;
 export const READ_ROOM_MEMBERSHIP = Symbol('rooms.readRoomMembership');
 
+/** The same lookup for the many listeners of one room: which of these accounts are current members now, in one read. */
+export type ReadRoomMembersAmong = (accountIds: readonly string[], roomId: string) => Promise<ReadonlySet<string>>;
+export const READ_ROOM_MEMBERS_AMONG = Symbol('rooms.readRoomMembersAmong');
+
 /**
  * The worker's consumer of `rooms.contribute`: one member's ask of an AI inhabitant becomes at most
  * one labelled message. It acts as a system actor for the asker's universe and epoch and rechecks
@@ -370,10 +375,15 @@ export const RUN_FEED_HEARTBEAT = Symbol('rooms.runFeedHeartbeat');
 /**
  * The worker's consumer of `rooms.reel-feed` (v6 5.7, D-500): follows what cutroom-v2 holds, posts the Reels made and the failures to the
  * rooms that asked, and orders the oldest queued recipe when the engine holds nothing and `mayOrder` is not false (the world's switch: off, a
- * turn only follows). No model is called. Bound by the worker, and `null` where the world has no cutroom-v2 settings, so the job is not
+ * turn only follows). With `libraryMayOrder` (#1063, D-517) and its limits, a turn that ordered nothing for a room orders the Reel of the
+ * oldest library Scroll that has none. No model is called. Bound by the worker, and `null` where the world has no cutroom-v2 settings, so the job is not
  * served there.
  */
-export type RunReelFeed = (options?: { readonly mayOrder?: boolean }) => Promise<void>;
+export type RunReelFeed = (options?: {
+  readonly mayOrder?: boolean;
+  readonly libraryMayOrder?: boolean;
+  readonly libraryLimits?: LibraryReelLimits;
+}) => Promise<void>;
 export const RUN_REEL_FEED = Symbol('rooms.runReelFeed');
 
 /**

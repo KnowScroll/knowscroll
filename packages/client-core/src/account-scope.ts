@@ -5,8 +5,10 @@ import {
   scopeClaimOf,
   type ProblemCode,
   type SessionAccount,
+  type DirectConversationRef,
 } from '@knowscroll/contracts';
 import { createApiClient, type ApiClient } from './api-client';
+import { createFriendTyping, type FriendTyping } from './friend-typing';
 import { createQueryClient } from './query-client';
 import { createRecordingPolicySession, type RecordingPolicySession } from './recording-policy';
 
@@ -50,6 +52,8 @@ export interface ScopeConnection {
   watchRooms?(roomIds: readonly string[]): void;
   /** Tells the server this member is typing in a discussion: it only holds back an AI turn (D-067, D-165). */
   noteTyping?(roomId: string, discussionId: string): void;
+  /** Tells the server the person is writing in a direct conversation, for the other person to see if both show it (D-507). */
+  noteWriting?(conversation: DirectConversationRef): void;
 }
 
 /** Opens the scope's hint socket (`account-scope-socket.ts`; a test double in tests). */
@@ -90,6 +94,14 @@ export interface AccountScope {
    * shown to anyone and does nothing but hold back an AI turn (D-165). Without a socket it does nothing.
    */
   noteTyping(roomId: string, discussionId: string): void;
+  /**
+   * Says the person is writing in a direct conversation. The server tells the other person only if both show when they
+   * type (D-507), and never tells this device whether it did. It carries no words, is sent at most every few seconds and
+   * is stored nowhere. Without a socket it does nothing.
+   */
+  noteWriting(conversation: DirectConversationRef): void;
+  /** Who is writing to the person right now, in their direct conversations. */
+  readonly friendTyping: FriendTyping;
   /** Closes and reopens the hint socket (after the server dropped it and the session still holds). */
   reconnect(): void;
   /**
@@ -275,6 +287,10 @@ export function createAccountScope(options: AccountScopeOptions): AccountScope {
     noteTyping(roomId, discussionId) {
       if (!ended.signal.aborted) connection?.noteTyping?.(roomId, discussionId);
     },
+    noteWriting(conversation) {
+      if (!ended.signal.aborted) connection?.noteWriting?.(conversation);
+    },
+    friendTyping: createFriendTyping(),
     reconnect() {
       if (ended.signal.aborted) return;
       void scope.recording?.refresh();
@@ -296,6 +312,7 @@ export function createAccountScope(options: AccountScopeOptions): AccountScope {
       connection?.close();
       connection = undefined;
       watchedRooms.clear();
+      scope.friendTyping.clear();
       ended.abort(new ScopeEndedError());
       void queryClient.cancelQueries();
       queryClient.clear();

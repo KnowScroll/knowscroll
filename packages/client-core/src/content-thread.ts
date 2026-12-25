@@ -6,36 +6,31 @@ import type {
   PublicPersonRef,
   SendThreadBody,
   ThreadEpisode,
+  ThreadInvite,
   ThreadMessage,
   ThreadParticipant,
 } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { awayAfter, newestSequence, newSinceAfter } from './away-divider';
-import { mergeMessages } from './conversation-thread';
+import { createChatHistory, type ChatHistory, type ChatHistoryState } from './chat-history';
+import {
+  outgoingFor,
+  resendWaiting,
+  type OutgoingBox,
+  type OutgoingEntry,
+  type OutgoingOwner,
+} from './outgoing-messages';
+import { createReactionWishes, type ReactionWish, type ReactionWishes } from './reaction-wishes';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'content-thread.v1' as const;
 const SNAPSHOT_LIMIT = 30;
 const CHANGES_LIMIT = 50;
 
-/**
- * A message the person has sent that the thread has not yet read back in order.
- * - `sending`: the request is in flight.
- * - `accepted`: the server stored it; it leaves this list when its message arrives in the thread.
- * - `unconfirmed`: no answer came. It may or may not have been stored; retrying sends the identical
- *   command, so it can never appear twice.
- * - `not_sent`: the server refused it.
- */
-export interface OutgoingThreadMessage {
-  readonly commandId: string;
-  readonly body: SendThreadBody;
-  /** The message this one answers, kept with the command so a retry names the same one. */
-  readonly replyTo?: string;
-  readonly status: 'sending' | 'accepted' | 'unconfirmed' | 'not_sent';
-  readonly sequence?: number;
-}
+/** A message the person has sent that the thread has not yet read back in order. */
+export type OutgoingThreadMessage = OutgoingEntry<SendThreadBody>;
 
-export interface ContentThreadState {
+export interface ContentThreadState extends ChatHistoryState<ThreadMessage> {
   /**
    * `invitation`: the person was invited and has not joined; only the invitation is readable.
    * `unavailable`: not a member, removed, or the friendship that invited them ended; the screen says
@@ -45,14 +40,16 @@ export interface ContentThreadState {
   readonly name: string | undefined;
   readonly root: ConversationContentProjection | undefined;
   readonly participants: readonly ThreadParticipant[];
+  /** Friends who were invited after the thread began, for the lines that say so among the messages (D-510). */
+  readonly invites: readonly ThreadInvite[];
   readonly sequence: 'single' | 'series';
   readonly episodes: readonly ThreadEpisode[];
   readonly invitedBy: PublicPersonRef | undefined;
-  /** Messages the server confirmed, oldest first, tombstones included. */
-  readonly messages: readonly ThreadMessage[];
+  /** The person's own choice: no banner of this thread, and a quieter row in Talk (D-509). */
+  readonly muted: boolean;
   readonly outgoing: readonly OutgoingThreadMessage[];
-  readonly hasOlder: boolean;
-  readonly loadingOlder: boolean;
+  /** Reactions the person just chose or took back, shown until the message comes back with them. */
+  readonly wishes: readonly ReactionWish[];
   /** The last read answer did not arrive; what is shown may be out of date. */
   readonly offline: boolean;
   /** After a lost connection returned with new messages: the sequence the "While you were away" divider follows. */
@@ -66,6 +63,12 @@ export interface ContentThreadState {
   readonly responding: boolean;
 }
 
+/**
+ * What became of an invitation. `refused`: this friend can't be in the thread, and nothing says why. `unconfirmed`: no
+ * answer came; trying again is the same invitation.
+ */
+export type InviteOutcome = 'invited' | 'refused' | 'unconfirmed' | 'failed';
+
 export interface ContentThreadController {
   readonly getState: () => ContentThreadState;
   readonly subscribe: (listener: () => void) => () => void;
@@ -74,11 +77,20 @@ export interface ContentThreadController {
   /** Catches up from the last confirmed change, after a hint, a reconnect, a focus or a poll. */
   readonly refresh: () => Promise<void>;
   readonly loadOlder: () => Promise<void>;
-  /** Sends one message once, optionally as a reply; a failed one stays a single bubble until retried or dismissed. */
+  /**
+   * Reads the messages around one that a search found (`around` comes with it), unless it is there already. Says whether it
+   * is there now. What is missing between it and the newest messages is `gap`, and `loadBetween` reads that.
+   */
+  readonly openAt: (sequence: number, around: string) => Promise<boolean>;
+  readonly loadBetween: () => Promise<void>;
+  /**
+   * Sends one message once, optionally as a reply. Without a connection it waits and goes once more by itself
+   * (`outgoing-messages.ts`); one that did not go stays a single bubble until it is tried again or removed.
+   */
   readonly send: (body: SendThreadBody, replyTo?: string) => Promise<void>;
   /**
-   * Puts one of the five reactions on a message, or takes it off, then catches up so the message comes
-   * back with the new count. The wanted state is the command, so pressing twice is harmless.
+   * Puts one of the five reactions on a message, or takes it off. It shows at once (`wishes`) until the message comes
+   * back with the new count. The wanted state is the command, so pressing twice is harmless and the last tap wins.
    */
   readonly react: (messageId: string, kind: MessageReactionKind, present: boolean) => Promise<void>;
   readonly retry: (commandId: string) => Promise<void>;
@@ -92,6 +104,10 @@ export interface ContentThreadController {
   readonly setActive: (active: boolean) => void;
   /** Accepts or declines an invitation; joining reads the thread. Returns whether the server accepted. */
   readonly respond: (response: 'join' | 'decline') => Promise<boolean>;
+  /** Invites one friend of this person into the thread, who can read everything already said once they join (D-510). */
+  readonly invite: (personId: string) => Promise<InviteOutcome>;
+  /** Mutes or unmutes the thread for this person only. Returns whether the server accepted. */
+  readonly mute: (muted: boolean) => Promise<boolean>;
   readonly leave: () => Promise<boolean>;
 }
 
@@ -106,13 +122,18 @@ const emptyState: ContentThreadState = {
   name: undefined,
   root: undefined,
   participants: [],
+  invites: [],
   sequence: 'single',
   episodes: [],
   invitedBy: undefined,
   messages: [],
+  muted: false,
   outgoing: [],
+  wishes: [],
   hasOlder: false,
   loadingOlder: false,
+  gap: undefined,
+  loadingBetween: false,
   offline: false,
   awayAfterSequence: undefined,
   newSinceSequence: undefined,
@@ -136,7 +157,9 @@ export function createContentThread(options: ContentThreadOptions): ContentThrea
     subscribe: (listener) => session.subscribe(listener),
     load: () => session.load(),
     refresh: () => session.refresh(),
-    loadOlder: () => session.loadOlder(),
+    loadOlder: () => session.history.older(),
+    openAt: (sequence, around) => session.history.openAt(sequence, around),
+    loadBetween: () => session.history.between(),
     send: (body, replyTo) => session.send(body, replyTo),
     react: (messageId, kind, present) => session.react(messageId, kind, present),
     retry: (commandId) => session.retry(commandId),
@@ -144,20 +167,13 @@ export function createContentThread(options: ContentThreadOptions): ContentThrea
     sendWithoutQuote: (commandId) => session.sendWithoutQuote(commandId),
     setActive: (active) => session.setActive(active),
     respond: (response) => session.respond(response),
+    invite: (personId) => session.invite(personId),
+    mute: (muted) => session.mute(muted),
     leave: () => session.leave(),
   };
 }
 
 type ReadyThreadView = Extract<ContentThreadView, { status: 'ready' }>;
-
-/** Drops bubbles whose message has arrived in order. */
-function settleOutgoing(
-  outgoing: readonly OutgoingThreadMessage[],
-  messages: readonly ThreadMessage[],
-): readonly OutgoingThreadMessage[] {
-  const have = new Set(messages.map((message) => message.sequence));
-  return outgoing.filter((entry) => entry.sequence === undefined || !have.has(entry.sequence));
-}
 
 class ContentThreadSession {
   private state: ContentThreadState = emptyState;
@@ -165,22 +181,71 @@ class ContentThreadSession {
   private readonly thread: ContentThreadRef;
   private readonly newId: () => string;
   private readonly listeners = new Set<() => void>();
-  /** Where the next catch-up starts, and where the next page of older messages starts. */
+  private readonly outgoing: OutgoingBox<SendThreadBody>;
+  private readonly sender: OutgoingOwner<SendThreadBody>;
+  private readonly reactions: ReactionWishes;
+  /** The messages that are held, and how far back they go. */
+  readonly history: ChatHistory<ThreadMessage>;
   private lostAfter: number | undefined;
+  /** Where the next catch-up starts. */
   private catchUpCursor: string | undefined;
-  private olderCursor: string | undefined;
   private readThrough = 0;
   private readOnce = false;
   private active = false;
   private syncing: Promise<void> | undefined;
   private syncAgain = false;
   private marking = false;
+  /** Counts the mutes chosen here: an answer that was asked for before one of them says nothing about it. */
+  private mutes = 0;
+  /** Counts the fresh reads: a page of changes that was asked for before one of them knows less. */
+  private snapshots = 0;
+  /**
+   * The command of an invitation whose outcome is unknown, by friend: trying again is the same one. Once the thread was read
+   * again they are let go, since that says who was invited, and the friend may have said no by then.
+   */
+  private readonly inviteCommands = new Map<string, string>();
   private respondIntent: { readonly response: 'join' | 'decline'; readonly commandId: string } | undefined;
 
   constructor(options: ContentThreadOptions) {
     this.scope = options.scope;
     this.thread = options.thread;
     this.newId = options.newId;
+    this.outgoing = outgoingFor(options.scope, options.thread.threadId);
+    this.sender = {
+      send: ({ commandId, body, replyTo }) =>
+        this.api.send({
+          version: VERSION,
+          commandId,
+          thread: this.thread,
+          body,
+          ...(replyTo === undefined ? {} : { replyTo }),
+        }),
+      // What the chat has already read back is in the chat: it is not shown as being sent as well.
+      changed: () => this.publish({ outgoing: this.outgoing.settle(this.state.messages) }),
+      readOn: () => this.catchUp(),
+      lost: (error) => this.failed(error),
+      refused: () => void this.load(),
+    };
+    this.history = createChatHistory({
+      page: (cursor) =>
+        this.api.history({
+          version: VERSION,
+          readId: this.newId(),
+          thread: this.thread,
+          limit: SNAPSHOT_LIMIT,
+          cursor,
+          emojiReactions: true,
+        }),
+      changed: (held) => this.publish({ ...held, outgoing: this.outgoing.settle(held.messages) }),
+      unavailable: () => this.publish({ phase: 'unavailable' }),
+      failed: (error) => this.failed(error),
+    });
+    this.reactions = createReactionWishes({
+      send: ({ messageId, kind, present }) =>
+        this.api.react({ version: VERSION, commandId: this.newId(), thread: this.thread, messageId, kind, present }),
+      settled: () => this.catchUp(),
+      changed: (wishes) => this.publish({ wishes }),
+    });
   }
 
   private get api() {
@@ -193,7 +258,11 @@ class ContentThreadSession {
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    this.outgoing.own(this.sender);
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.outgoing.release(this.sender);
+    };
   }
 
   private publish(patch: Partial<ContentThreadState>): void {
@@ -225,13 +294,16 @@ class ContentThreadSession {
 
   // --- Reading ---
 
-  async load(): Promise<void> {
+  /** Reads the thread afresh. What was read further back stays, unless the server said that this device is too far behind. */
+  async load(behind = false): Promise<void> {
+    this.outgoing.own(this.sender);
     try {
       const view = await this.api.read({
         version: VERSION,
         readId: this.newId(),
         thread: this.thread,
         limit: SNAPSHOT_LIMIT,
+        emojiReactions: true,
       });
       if (view.status === 'unavailable') this.publish({ phase: 'unavailable' });
       else if (view.status === 'invitation') {
@@ -243,19 +315,24 @@ class ContentThreadSession {
           offline: false,
         });
       } else {
-        this.applySnapshot(view);
+        this.applySnapshot(view, behind);
         void this.markRead();
+        void resendWaiting(this.scope);
       }
     } catch (error) {
       this.failed(error);
     }
   }
 
-  private applySnapshot(view: ReadyThreadView): void {
-    this.catchUpCursor = view.catchUpCursor;
-    this.olderCursor = view.history.kind === 'more' ? view.history.cursor : undefined;
+  private applySnapshot(view: ReadyThreadView, behind: boolean): void {
+    this.snapshots++;
+    this.inviteCommands.clear();
+    if (behind) this.history.startOver(view);
+    // Older messages may have changed since the last catch-up, and only that tells: it goes on from where it was.
+    const heldMore = !behind && this.history.read(view);
+    if (!heldMore || this.catchUpCursor === undefined) this.catchUpCursor = view.catchUpCursor;
     this.readThrough = view.own.readThroughSequence;
-    const messages = mergeMessages(this.state.messages, view.messages);
+    const { messages } = this.state;
     const newSince = this.readOnce ? {} : this.newSinceOnOpen(view, messages);
     this.readOnce = true;
     this.publish({
@@ -263,11 +340,10 @@ class ContentThreadSession {
       name: view.name,
       root: view.root,
       participants: view.participants,
+      invites: view.invites,
       sequence: view.sequence.kind,
       episodes: view.episodes,
-      messages,
-      outgoing: settleOutgoing(this.state.outgoing, messages),
-      hasOlder: this.olderCursor !== undefined,
+      muted: view.own.muted,
       offline: false,
       ...this.returned(messages),
       ...newSince,
@@ -287,35 +363,38 @@ class ContentThreadSession {
   private async catchUpOnce(): Promise<void> {
     try {
       while (this.catchUpCursor !== undefined) {
+        const { mutes, snapshots } = this;
         const page = await this.api.changes({
           version: VERSION,
           readId: this.newId(),
           thread: this.thread,
           limit: CHANGES_LIMIT,
           cursor: this.catchUpCursor,
+          emojiReactions: true,
         });
         if (page.status === 'unavailable') {
           this.publish({ phase: 'unavailable' });
           return;
         }
         if (page.status === 'refresh_required') {
-          await this.load();
+          await this.load(true);
           return;
         }
-        const messages = mergeMessages(
-          this.state.messages,
-          page.changes.map((change) => change.message),
-        );
+        if (snapshots !== this.snapshots) continue;
+        this.inviteCommands.clear();
+        this.history.changes(page.changes.map((change) => change.message));
         this.catchUpCursor = page.continuation.cursor;
         this.publish({
-          messages,
-          outgoing: settleOutgoing(this.state.outgoing, messages),
+          participants: page.participants,
+          invites: page.invites,
+          ...(mutes === this.mutes ? { muted: page.own.muted } : {}),
           offline: false,
-          ...this.returned(messages),
+          ...this.returned(this.state.messages),
         });
         if (page.continuation.kind === 'caught_up') break;
       }
       void this.markRead();
+      void resendWaiting(this.scope);
     } catch (error) {
       this.failed(error);
     }
@@ -325,7 +404,8 @@ class ContentThreadSession {
   private catchUp(): Promise<void> {
     if (this.syncing !== undefined) {
       this.syncAgain = true;
-      return this.syncing;
+      // Done once that extra round is: what was just sent may be too new for the round already running.
+      return this.syncing.then(() => this.syncing);
     }
     this.syncing = this.catchUpOnce().finally(() => {
       this.syncing = undefined;
@@ -341,35 +421,6 @@ class ContentThreadSession {
     if (this.state.phase === 'unavailable') return;
     if (this.catchUpCursor === undefined) await this.load();
     else await this.catchUp();
-  }
-
-  async loadOlder(): Promise<void> {
-    const cursor = this.olderCursor;
-    if (cursor === undefined || this.state.loadingOlder) return;
-    this.publish({ loadingOlder: true });
-    try {
-      const page = await this.api.history({
-        version: VERSION,
-        readId: this.newId(),
-        thread: this.thread,
-        limit: SNAPSHOT_LIMIT,
-        cursor,
-      });
-      if (page.status !== 'ready') {
-        this.publish({ loadingOlder: false });
-        if (page.status === 'unavailable') this.publish({ phase: 'unavailable' });
-        return;
-      }
-      this.olderCursor = page.continuation.kind === 'more' ? page.continuation.cursor : undefined;
-      this.publish({
-        messages: mergeMessages(this.state.messages, page.messages),
-        hasOlder: this.olderCursor !== undefined,
-        loadingOlder: false,
-      });
-    } catch (error) {
-      this.publish({ loadingOlder: false });
-      this.failed(error);
-    }
   }
 
   // --- Reading position ---
@@ -401,80 +452,31 @@ class ContentThreadSession {
   // --- Sending ---
 
   async send(body: SendThreadBody, replyTo?: string): Promise<void> {
-    const commandId = this.newId();
-    this.publish({
-      outgoing: [
-        ...this.state.outgoing,
-        { commandId, body, status: 'sending', ...(replyTo === undefined ? {} : { replyTo }) },
-      ],
-    });
-    await this.attempt(commandId, body, replyTo);
+    this.outgoing.own(this.sender);
+    await this.outgoing.send(this.newId(), body, replyTo);
+  }
+
+  retry(commandId: string): Promise<void> {
+    return this.outgoing.retry(commandId);
+  }
+
+  async sendWithoutQuote(commandId: string): Promise<void> {
+    const body = this.outgoing.takeRefusedReply(commandId);
+    if (body !== undefined) await this.outgoing.send(this.newId(), body);
+  }
+
+  dismiss(commandId: string): void {
+    this.outgoing.dismiss(commandId);
   }
 
   async react(messageId: string, kind: MessageReactionKind, present: boolean): Promise<void> {
     try {
-      await this.api.react({
-        version: VERSION,
-        commandId: this.newId(),
-        thread: this.thread,
-        messageId,
-        kind,
-        present,
-      });
+      await this.reactions.wish({ messageId, kind, present });
     } catch (error) {
       // A refusal means the standing changed (left, removed, the message went): read again to find out.
       if (talkFailure(error) === 'unavailable') void this.load();
       else this.failed(error);
-      return;
     }
-    await this.catchUp();
-  }
-
-  async retry(commandId: string): Promise<void> {
-    const entry = this.state.outgoing.find((candidate) => candidate.commandId === commandId);
-    if (entry && (entry.status === 'unconfirmed' || entry.status === 'not_sent'))
-      await this.attempt(commandId, entry.body, entry.replyTo);
-  }
-
-  async sendWithoutQuote(commandId: string): Promise<void> {
-    const entry = this.state.outgoing.find((candidate) => candidate.commandId === commandId);
-    if (entry?.status !== 'not_sent' || entry.replyTo === undefined) return;
-    this.publish({ outgoing: this.state.outgoing.filter((candidate) => candidate.commandId !== commandId) });
-    await this.send(entry.body);
-  }
-
-  dismiss(commandId: string): void {
-    this.publish({
-      outgoing: this.state.outgoing.filter((entry) => entry.commandId !== commandId || entry.status !== 'not_sent'),
-    });
-  }
-
-  private setOutgoing(commandId: string, patch: Partial<OutgoingThreadMessage>): void {
-    this.publish({
-      outgoing: this.state.outgoing.map((entry) => (entry.commandId === commandId ? { ...entry, ...patch } : entry)),
-    });
-  }
-
-  private async attempt(commandId: string, body: SendThreadBody, replyTo: string | undefined): Promise<void> {
-    this.setOutgoing(commandId, { status: 'sending' });
-    try {
-      const accepted = await this.api.send({
-        version: VERSION,
-        commandId,
-        thread: this.thread,
-        body,
-        ...(replyTo === undefined ? {} : { replyTo }),
-      });
-      this.setOutgoing(commandId, { status: 'accepted', sequence: accepted.messageSequence });
-    } catch (error) {
-      const kind = talkFailure(error);
-      if (kind === 'ended') return;
-      this.setOutgoing(commandId, { status: kind === 'offline' ? 'unconfirmed' : 'not_sent' });
-      // A refusal may mean the place ended (removed, friendship ended): read again to find out.
-      if (kind === 'unavailable') void this.load();
-      return;
-    }
-    await this.catchUp();
   }
 
   // --- Membership ---
@@ -500,6 +502,45 @@ class ContentThreadSession {
         this.respondIntent = undefined;
         await this.load();
       } else this.failed(error);
+      return false;
+    }
+  }
+
+  async invite(personId: string): Promise<InviteOutcome> {
+    const commandId = this.inviteCommands.get(personId) ?? this.newId();
+    try {
+      await this.api.invite({ version: VERSION, commandId, thread: this.thread, personId });
+      this.inviteCommands.delete(personId);
+      await this.catchUp();
+      return 'invited';
+    } catch (error) {
+      const kind = talkFailure(error);
+      if (kind === 'offline') {
+        this.inviteCommands.set(personId, commandId);
+        return 'unconfirmed';
+      }
+      this.inviteCommands.delete(personId);
+      if (kind !== 'unavailable') return 'failed';
+      // They may be in it by now, the thread may be full, or this person may be out of it: reading says what is so.
+      await this.load();
+      return this.invitedByMe(personId) ? 'invited' : 'refused';
+    }
+  }
+
+  /** An earlier try of this person did arrive, though its answer never came. */
+  private invitedByMe(personId: string): boolean {
+    const own = this.state.participants.find(({ you }) => you)?.person.personId;
+    return this.state.invites.some(({ person, by }) => person.personId === personId && by?.personId === own);
+  }
+
+  async mute(muted: boolean): Promise<boolean> {
+    try {
+      await this.api.mute({ version: VERSION, commandId: this.newId(), thread: this.thread, muted });
+      this.mutes++;
+      this.publish({ muted });
+      return true;
+    } catch (error) {
+      this.failed(error);
       return false;
     }
   }

@@ -133,14 +133,14 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   },
   {
     title: 'Talk',
-    where: 'While the message box or the episode list is focused (the Series sheet on a phone, the panel on a desktop)',
+    where: 'While the message box is focused, or the parts of a thread in a room',
     shortcuts: [
       { keys: ['Enter'], spoken: 'Enter', action: 'Send the message' },
       { keys: ['Shift', 'Enter'], spoken: 'Shift and Enter', action: 'New line' },
       {
         keys: ['↑', '↓', '←', '→'],
         spoken: 'Up, down, left and right arrow',
-        action: 'Previous and next episode, in the episode list; the Series sheet stays open',
+        action: 'Previous and next part, in a room’s thread',
       },
     ],
   },

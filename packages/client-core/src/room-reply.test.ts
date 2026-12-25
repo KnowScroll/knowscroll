@@ -3,6 +3,7 @@ import type { RoomMention, RoomMessage, RoomMessageQuote } from '@knowscroll/con
 import {
   liveRoomReply,
   mentionSpans,
+  roomAnsweredView,
   roomAuthorName,
   roomMessagePreview,
   roomQuoteView,
@@ -77,6 +78,9 @@ describe('the quote of a reply', () => {
     expect(
       roomQuoteView(quote(1, { status: 'available', author: asha, preview: 'my question' }), [], asha.personId),
     ).toMatchObject({ author: 'You', preview: 'my question' });
+    expect(
+      roomQuoteView(quote(1, { status: 'available', author: asha, preview: 'so :party-par…' }), [], undefined),
+    ).toMatchObject({ preview: 'so…' });
   });
 
   it('reads as removed when the original is gone, in the server’s copy or the reader’s own', () => {
@@ -85,6 +89,29 @@ describe('the quote of a reply', () => {
     expect(
       roomQuoteView(quote(1, { status: 'available', author: lena, preview: 'x' }), loaded, asha.personId),
     ).toMatchObject({ author: undefined, preview: '' });
+  });
+});
+
+describe('the quote of a reply on its way in a room', () => {
+  it('is the reader’s copy of what it answers, and has no author once that is gone', () => {
+    const asked = message(1, vega, 'About two and a half times wider.');
+    expect(roomAnsweredView(asked.messageId, [asked], undefined)).toMatchObject({
+      author: 'Vega',
+      sequence: asked.sequence,
+    });
+    const gone: RoomMessage = { messageId: asked.messageId, sequence: asked.sequence, status: 'removed' };
+    expect(roomAnsweredView(asked.messageId, [gone], undefined)).toMatchObject({ author: undefined, preview: '' });
+    expect(roomAnsweredView(asked.messageId, [], undefined)).toBeUndefined();
+  });
+
+  it('says when the reader blocked who wrote it, and nothing at all of a resident’s message they keep away', () => {
+    const { messageId, sequence } = message(1, vega, 'About two and a half times wider.');
+    const of = (status: 'blocked' | 'muted' | 'removed') =>
+      roomAnsweredView(messageId, [{ messageId, sequence, status }], undefined);
+    expect(of('blocked')).toMatchObject({ author: undefined, preview: '', blocked: true });
+    expect(of('removed')?.blocked).toBeUndefined();
+    // A resident's message can still be answered: the reply is only refused for another reason, so it can be tried again.
+    expect(of('muted')).toBeUndefined();
   });
 });
 
@@ -139,6 +166,17 @@ describe('putting the reader’s reaction on a message', () => {
     expect(withReaction([held('spark', lena)], 'spark', true, asha)).toEqual([
       { kind: 'spark', mine: true, people: [lena, asha] },
     ]);
+  });
+
+  it('takes any emoji, after the five and always in the same order (D-516)', () => {
+    const before = [held('heart', lena), { kind: '🎉', mine: false, people: [lena] }];
+    const after = withReaction(before, ':party-parrot:', true, asha);
+    expect(after?.map(({ kind, mine }) => [kind, mine])).toEqual([
+      ['heart', false],
+      [':party-parrot:', true],
+      ['🎉', false],
+    ]);
+    expect(withReaction(after, ':party-parrot:', false, asha)).toEqual(before);
   });
 
   it('takes the reader off, drops a kind nobody holds, and leaves nothing as no field', () => {

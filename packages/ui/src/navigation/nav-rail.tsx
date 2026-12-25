@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { borderWidth, content, dimension, layout, radius, space, spacing } from '@knowscroll/design-tokens';
+import { borderWidth, content, dimension, layout, radius, space, spacing, talkThemes } from '@knowscroll/design-tokens';
 import { navigationContainerSemantics } from '../display/semantics';
 import { Text } from '../text/text';
 import { AccountButton } from './account-button';
@@ -11,8 +11,8 @@ export interface NavRailProps {
   readonly onSelect: (destination: Destination) => void;
   /** Tablet (600–1023): 76 px. Desktop (≥ 1024): 88 px with the K mark and the account avatar. */
   readonly size: 'tablet' | 'desktop';
-  /** The space tone adds the cream hairline against the map (D02). */
-  readonly tone?: 'paper' | 'space';
+  /** The space tone adds the cream hairline against the map (D02); `daylight` is pale, for Talk's light ground (D-503). */
+  readonly tone?: 'paper' | 'space' | 'daylight';
   readonly unread?: boolean;
   /** Desktop only: the account avatar at the bottom of the rail. */
   readonly account?: {
@@ -39,12 +39,13 @@ export function NavRail({
   mark = 'accent',
 }: NavRailProps) {
   const desktop = size === 'desktop';
+  const light = tone === 'daylight';
   return (
     <View
       style={[
         styles.rail,
         { width: desktop ? layout.railDesktop : layout.railTablet, paddingVertical: desktop ? spacing[5] : spacing[7] },
-        tone === 'space' ? styles.spaceEdge : null,
+        tone === 'space' ? styles.spaceEdge : light ? styles.daylight : null,
       ]}
     >
       {desktop ? (
@@ -54,7 +55,7 @@ export function NavRail({
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          <Text variant="title" color={content.continue}>
+          <Text variant="title" color={light ? content.accent : content.continue}>
             K
           </Text>
         </View>
@@ -73,7 +74,8 @@ export function NavRail({
             height={desktop ? dimension.railItemDesktop.height : dimension.railItemTablet.height}
             radius={desktop ? radius.edgeTab : radius.lg}
             href={hrefFor?.(destination.id)}
-            ground={content.nav}
+            ground={light ? '#F3F6FB' : content.nav}
+            onLight={light}
             onSelect={onSelect}
             mark={desktop ? mark : 'accent'}
           />
@@ -87,7 +89,7 @@ export function NavRail({
             current={account.current}
             initial={account.initial}
             size={40}
-            surface="dark"
+            surface={light ? 'light' : 'dark'}
           />
         </View>
       ) : null}
@@ -98,6 +100,11 @@ export function NavRail({
 const styles = StyleSheet.create({
   rail: { alignItems: 'center', backgroundColor: content.nav, gap: spacing[2], alignSelf: 'stretch' },
   spaceEdge: { borderRightWidth: borderWidth.hairline, borderRightColor: space.orbit },
+  daylight: {
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    borderRightWidth: borderWidth.hairline,
+    borderRightColor: talkThemes.daylight.line,
+  },
   mark: { marginBottom: spacing['3.5'] },
   items: { alignItems: 'center', gap: spacing[2] },
   account: { marginTop: 'auto' },

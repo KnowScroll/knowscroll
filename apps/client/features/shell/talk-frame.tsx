@@ -2,8 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { content } from '@knowscroll/design-tokens';
-import { useDisplay, type Destination } from '@knowscroll/ui';
+import { TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 import { destinationHref, PrimaryRail, railWidth, usesRail } from './app-navigation';
@@ -18,7 +17,7 @@ function TalkRail() {
     <PrimaryRail
       active="conversations"
       accountCurrent={false}
-      tone="paper"
+      tone={useTalkTheme().name === 'sky' ? 'paper' : 'daylight'}
       insets={insets}
       unread={unread}
       onSelect={(destination: Destination) => router.navigate(destinationHref(destination))}
@@ -30,7 +29,7 @@ function TalkRail() {
  * The frame of a Talk screen that is not a tab (a conversation, a content thread): the page's one
  * `main`, and on tablets and desktops the navigation rail with Talk current (D03), drawn after the
  * content in the document like the tabs' rail (V01: content, then navigation). Phones have no
- * bar here: the screen has its own Back.
+ * bar here: the screen has its own Back. Talk's ground is drawn once, behind all of it.
  */
 export function TalkFrame({ children }: { readonly children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -38,6 +37,7 @@ export function TalkFrame({ children }: { readonly children: ReactNode }) {
   const railed = usesRail(breakpoint);
   return (
     <View style={styles.frame}>
+      <TalkGround />
       <View role="main" style={[styles.main, railed ? { marginLeft: railWidth(breakpoint) + insets.left } : null]}>
         {children}
       </View>
@@ -47,6 +47,6 @@ export function TalkFrame({ children }: { readonly children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, backgroundColor: content.paper },
+  frame: { flex: 1 },
   main: { flex: 1, minHeight: 0 },
 });

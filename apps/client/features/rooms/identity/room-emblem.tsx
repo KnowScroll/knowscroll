@@ -7,7 +7,7 @@ import {
   type RoomEmblemGlyph,
   type RoomKit,
 } from '@knowscroll/contracts';
-import { printed } from '@knowscroll/design-tokens';
+import { printed, universe } from '@knowscroll/design-tokens';
 import { contrastOf } from './room-ground';
 import { FRAME_OUTLINES, GLYPH_SHAPES, innerOutline, pathOf } from './shapes';
 
@@ -51,6 +51,24 @@ export const residentColourOf = (colour: ResidentColour): string => ROOM_SWATCHE
 /** Cream or ink, whichever reads on a resident's colour: the letter on its tile, the words on its chip in the @ picker. */
 export const foregroundOnColour = (colour: string): string =>
   contrastOf(colour, printed.onAccent) >= contrastOf(colour, printed.ink) ? printed.onAccent : printed.ink;
+
+/** `colour` with its light turned down to `share`. */
+const darker = (colour: string, share: number): string =>
+  `#${[1, 3, 5]
+    .map((at) => Math.round(Number.parseInt(colour.slice(at, at + 2), 16) * share))
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`.toUpperCase();
+
+/**
+ * The AI label among messages has the resident's colour (D-513): ink on a light one, cream on a dark one. Two lie between
+ * (coral and sea), where neither reads at 4.5:1: those get as much darker as cream needs.
+ */
+export function labelColoursOf(colour: string): { readonly fill: string; readonly words: string } {
+  if (contrastOf(colour, universe.ink) >= 4.5) return { fill: colour, words: universe.ink };
+  let share = 1;
+  while (contrastOf(darker(colour, share), universe.paper) < 4.5) share -= 0.02;
+  return { fill: darker(colour, share), words: universe.paper };
+}
 
 /**
  * The glyph a resident wears: the room kit's mark for the Explainer and the Skeptic. The Storyteller and the Connector have no

@@ -15,7 +15,7 @@ fixtures, and screenshots at 390 and 1440 px; not run on dev.
 
 Entries: the encounter's ⋯ (More) has "Not interested", "Report a content error" and "Report abuse"; a long-press on a Reel, a
 right-click, Shift+F10 or the menu key opens the P03 menu (`session.openFeedback`); the conversation's ⋯ has "Report {name}",
-and a long-press or screen-reader action on another person's message reports it (the browser's right-click stays the browser's, so the text can be copied); a room's message options have
+and holding another person's message, its right click or ⋯, or the screen-reader action reports it; a room's message options have
 "Report this message"; the friend visit bar has "Report". A Scroll's reading surface keeps text selection and the browser's
 menu, so its only entry is ⋯. Only the operator reads reports.
 

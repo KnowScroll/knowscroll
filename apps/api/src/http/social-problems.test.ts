@@ -79,6 +79,8 @@ describe('mounted Social serialization boundary before authentication and parsin
       ['GET', '/v1/social/invites'],
       ['GET', '/v1/social/read-receipts'],
       ['POST', '/v1/social/read-receipts'],
+      ['GET', '/v1/social/typing'],
+      ['POST', '/v1/social/typing'],
       ...[
         'profile',
         'friends/page',
@@ -113,11 +115,14 @@ describe('mounted Social serialization boundary before authentication and parsin
         'content-shares/read',
         'content-shares/list',
         'content-shares/resolve',
+        'threads/mute',
+        'threads/invite',
         'threads/places/read',
         'threads/places/set',
         'threads/places/hide',
         'threads/calls/read',
         'threads/calls/lock',
+        'search',
       ].map((path) => ['POST', `/v1/social/${path}`]),
       ['POST', '/s/preview'],
     ];

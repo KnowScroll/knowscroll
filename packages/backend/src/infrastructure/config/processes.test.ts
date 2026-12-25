@@ -474,6 +474,67 @@ describe('process configuration', () => {
       }
   });
 
+  it('reads the switch that publishes a playable cut the engine did not approve (D-517), off unless it is 1', () => {
+    const token = 'tok_abcdefghijklmnopqrstuvwxyz0123456789';
+    const engine = {
+      KS_CUTROOM_V2_URL: 'http://127.0.0.1:8798',
+      KS_CUTROOM_V2_TOKEN: token,
+      KS_MEDIA_ROOT: '/srv/media',
+    };
+    const worker = (extra: Record<string, string>) =>
+      readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
+    expect(worker(engine).cutroomV2?.publishUnapproved).toBe(false);
+    expect(worker({ ...engine, KS_REELS_PUBLISH_UNAPPROVED: '0' }).cutroomV2?.publishUnapproved).toBe(false);
+    expect(worker({ ...engine, KS_REELS_PUBLISH_UNAPPROVED: '1' }).cutroomV2?.publishUnapproved).toBe(true);
+    for (const bad of ['yes', '2', 'true', '-1'])
+      expect(configurationError(() => worker({ ...engine, KS_REELS_PUBLISH_UNAPPROVED: bad })).problems).toEqual([
+        expect.stringMatching(/^KS_REELS_PUBLISH_UNAPPROVED: /),
+      ]);
+  });
+
+  it('reads the limits of a Reel for every Scroll (#1063, D-517) in the worker, off with no orders by default, and needs the engine when on', () => {
+    const token = 'tok_abcdefghijklmnopqrstuvwxyz0123456789';
+    const engine = {
+      KS_CUTROOM_V2_URL: 'http://127.0.0.1:8798',
+      KS_CUTROOM_V2_TOKEN: token,
+      KS_MEDIA_ROOT: '/srv/media',
+    };
+    const worker = (extra: Record<string, string>) =>
+      readWorkerConfig({ DATABASE_URL: secretUrl, KS_WORLD: 'local', ...extra });
+    expect(worker({}).libraryReel).toEqual({ enabled: false, dailyCap: 0, spendCapUsd: 0, takes: 2 });
+    expect(
+      worker({
+        ...engine,
+        KS_LIBRARY_REEL_ENABLED: '1',
+        KS_LIBRARY_REEL_DAILY_CAP: '60',
+        KS_LIBRARY_REEL_SPEND_CAP_USD: '31.8',
+        KS_LIBRARY_REEL_TAKES: '3',
+      }).libraryReel,
+    ).toEqual({ enabled: true, dailyCap: 60, spendCapUsd: 31.8, takes: 3 });
+    // Without the engine the switch is refused, by its variable's name.
+    expect(configurationError(() => worker({ KS_LIBRARY_REEL_ENABLED: '1' })).problems).toEqual([
+      'KS_LIBRARY_REEL_ENABLED: needs_cutroom_v2',
+    ]);
+    // A cap of 0 is allowed (it orders nothing); a negative, fractional or absurd number is a typing mistake.
+    expect(worker({ KS_LIBRARY_REEL_DAILY_CAP: '0', KS_LIBRARY_REEL_SPEND_CAP_USD: '0' }).libraryReel).toMatchObject({
+      dailyCap: 0,
+      spendCapUsd: 0,
+    });
+    for (const [name, bad] of [
+      ['KS_LIBRARY_REEL_ENABLED', 'yes'],
+      ['KS_LIBRARY_REEL_DAILY_CAP', '-1'],
+      ['KS_LIBRARY_REEL_DAILY_CAP', '2.5'],
+      ['KS_LIBRARY_REEL_DAILY_CAP', 'many'],
+      ['KS_LIBRARY_REEL_SPEND_CAP_USD', '-0.5'],
+      ['KS_LIBRARY_REEL_SPEND_CAP_USD', 'lots'],
+      ['KS_LIBRARY_REEL_TAKES', '0'],
+      ['KS_LIBRARY_REEL_TAKES', '1.5'],
+    ] as const)
+      expect(configurationError(() => worker({ [name]: bad })).problems, `${name}=${bad}`).toEqual([
+        expect.stringMatching(new RegExp(`^${name}: `)),
+      ]);
+  });
+
   it('reads cutroom-v2 in the worker only, needs its address and token together, keeps the token out of every message, and serves the world switch', () => {
     const token = 'tok_abcdefghijklmnopqrstuvwxyz0123456789';
     const engine = {
@@ -490,6 +551,7 @@ describe('process configuration', () => {
       token,
       mediaRoot: '/srv/media',
       ffprobePath: '/usr/bin/ffprobe',
+      publishUnapproved: false,
     });
     expect(worker({ ...engine, KS_FFPROBE_PATH: '/opt/ffprobe' }).cutroomV2?.ffprobePath).toBe('/opt/ffprobe');
     // The address and the token come together, the media folder with them, and only where a Reel may be ordered.

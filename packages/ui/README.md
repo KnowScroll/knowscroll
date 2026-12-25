@@ -64,17 +64,50 @@ tests); without either, components get the current window at 100 % text and moti
 | `Skeleton`                                             | Loading cards; gentle pulse, still under reduced motion                                                                                                                                                                                                                                                                                                                                                             | One busy `progressbar` with a name                                                                                                                                                                                                                                                          |
 | `StateBlock`, `OfflineState`, `ErrorState`             | Empty / offline / error blocks: illustration, display title, one sentence, the real next steps                                                                                                                                                                                                                                                                                                                      | Title is a heading; illustration hidden                                                                                                                                                                                                                                                     |
 | `BottomSheet`, `Scrim`                                 | Overlay (Modal), never a route; closes on Close, scrim, Back, Esc; rises 24 px over 240 ms, fades 140 ms under reduced motion. Web: while open it adds one transient history entry for the same address, so browser Back closes the sheet only (N01; ruling on #255), and removes it when the sheet closes another way                                                                                              | One labelled modal dialog (on the web the Modal's own `role="dialog" aria-modal`, no second one inside); scrim not focusable; focus returns to the opener                                                                                                                                   |
-| `TalkThemeProvider`, `useTalkTheme`                    | Names the Talk theme (`sky` by default, `paper`) for everything below it; components read roles from it, so the person's Appearance (Dark → `sky`, Light → `paper`, D-400) changes no component (D-145)                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                           |
-| `TalkBubble`, `DateCapsule`, `QuoteStrip`, `ReplyChip` | The Talk look (T3 kit, D-145, D-146): a paper and ink or cobalt bubble with the chunky shadow and a tail on the last of a run, a flash after a jump (fill, or a 2 px outline under reduced motion), a failed state; a glass day capsule; the quote strip inside a reply (a button that jumps, or plain words when the original is gone); the "Replying to" chip above the message box                               | The capsule is a heading; the quote is named "Reply to Ravi: …. Go to the original message"; the chip's ✕ is "Cancel reply"                                                                                                                                                                 |
-| `ReactionGlyph`, `ReactionPill`, `ReactionBar`         | The five drawn reactions (Spark, Mind blown, Ha, Heart, Question; no emoji keyboard, D-147): a pill with the count ("Spark, 2 people, including you"; pressing lists who) and the bar of five toggles on the menu                                                                                                                                                                                                   | Glyphs hidden; each control is named by its word; held reactions are pressed toggles                                                                                                                                                                                                        |
-| `TalkMenu`, `MenuList`, `MenuRow`                      | The long-press menu (D-148): the chat dims, the message stays in view, the reactions and the actions float over it. An overlay, not a route (Esc, Back and a tap on the dimmed chat close only it)                                                                                                                                                                                                                  | One labelled modal dialog; rows are `menuitem`s with their key as a hint                                                                                                                                                                                                                    |
-| `PullDownSheet`                                        | The same overlay rules as `BottomSheet` (Modal, never a route; Close, scrim, Back, Esc; transient history entry on the web; page inert), hanging from a `top` offset so the header it was pulled from stays in view and only what is below is dimmed. Drops 24 px over 240 ms, fades 140 ms under reduced motion. Used by the thread's Series sheet (T3, #481)                                                      | One labelled modal dialog; focus returns to the opener                                                                                                                                                                                                                                      |
+| `CardSheet` | A paper card that comes up over a chat (D-505): `head`, then what scrolls. `foot` stays under what scrolls, for the one button of a long list. Closes with a pull past 80 px or a flick, its handle, the veil, Back and Esc; `onGone` once it has left. `over` is given where the card stands and draws what travels into it | A named dialog; focus goes in and back, and `onGone` comes after that. Reduced motion: fades in its place |
+| `TalkThemeProvider`, `useTalkTheme`                    | Names the Talk theme (`sky` by default, `daylight`) for everything below it; components read roles from it, so the person's Appearance (Dark → `sky`, Light → `daylight`, D-400, D-503) changes no component (D-145)                                                                                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                           |
+| `TalkGround` | Talk's ground, drawn once behind a whole screen (D-503): stars on black, or Daylight's morning sky with a sun and clouds. Put it first in a frame and keep what is over it clear or glass. `bare` leaves the sun and the clouds out, for a narrow strip such as the rail | Decoration: hidden from screen readers and not touchable |
+| `TalkBubble`, `DateCapsule`, `QuoteStrip`, `ReplyChip`, `ReplyGone` | The Talk look (D-145, D-146, D-504): a light or cobalt bubble with a tail (`by` is a friend's person id, in a group only: in Daylight it tints the bubble in their colour; `edge` is the colour round a resident's bubble), a yellow light round it after a jump (`lit`; `CardLight` for a card), an outline when it was not sent (`failed`); a glass day capsule; the quote inside a reply; the chip over the message box that names who you answer; and the note that says that message was removed | The quote is a button only when it can jump, and says so; the chip's ✕ is named |
+| `ReactionGlyph`, `ReactionPicker`, `ReactionChips` | The five drawn reactions (Spark, Mind blown, Ha, Heart, Question; the drawings of D-502 are in `reaction-art.tsx`), or any emoji and party emoji as it is drawn elsewhere (D-516); the pill of five, with a + behind them when `onMore` is given, where the one under the finger, the pointer or the keyboard lifts and shows its name; and the chips on a message's edge, yours with a cobalt edge, with a count from two (D-504). | Glyphs hidden; each control is named by its word and how many people; held reactions are pressed toggles |
+| `HoldLayer`, `HoldRing`, `MenuList`, `MenuRow` | The menu of a held message (D-504): the chat dims, the message lifts out of it, its reactions stand over it and its actions under it, and a new reaction flies to its chip. A row can be off and say why. `HoldHandle` passes on a finger that is still down. With `emoji` the + of the pill puts all emoji in the place of the actions, and the message makes room (D-516). `hold-place.ts` works out where everything stands. An overlay, not a route (Esc, Back and a tap on the dimmed chat close only it) | A dialog; it takes the focus, and no reaction is marked until the keyboard goes to one |
+| `HeaderBand`, `FootBand`, `glassBlur` | The bands a chat's messages fade under, at its header and over its message box (D-505); and the blur of Talk's glass on the web | Decoration |
+| `CardButton`, `CardField` | The button of a paper card (`main`, `plain`, `ink`, `danger`, `quiet`; `href` makes it a real link, `small` and `inMessage` are for a card in the chat, `round` shows only its icon) and its field (D-505) | The field is named by the words over it |
+| `PlusMenu` | The menu that grows out of the + of a message box (D-505): rows with an icon, a name and a line. The picked row runs once the menu has gone, so a sheet can follow | A named `menu`; arrows, Home and End move in it, and focus goes back to the + |
+| `MessageHover`, `TalkButton` | A message and its ⋯ as one region for the pointer, so the button can be reached (#703); and the small button on Talk's ground, such as Try again, or (`small`) a low outline right under a message | ⋯ is found by the keyboard and named for whose message it is |
 | `TabBar`                                               | Floating pill, `paper`/`space` tone (`mark="glass"` is the Universe's 13 % white current pill); icon-only ≤ 360                                                                                                                                                                                                                                                                                                                                                                | Native `tablist`/`tab` + selected; web `nav` + links with `aria-current`; unread is a description, never in the name (D-006 n)                                                                                                                                                              |
 | `NavRail`                                              | Tablet 76 px; desktop 88 px with the K mark and the account avatar (`mark="dot"`: the Universe's bold word and yellow dot)                                                                                                                                                                                                                                                                                                                                                  | Same as `TabBar`; K mark hidden                                                                                                                                                                                                                                                             |
 | `TopBar`                                               | Back · title or format switch · trailing (account avatar on every tab, D-006 c)                                                                                                                                                                                                                                                                                                                                     | Title is the screen heading                                                                                                                                                                                                                                                                 |
 | `AccountButton`                                        | Initial, or a person glyph when signed out; current on the account screen; 48 target (40 px avatar in the rail)                                                                                                                                                                                                                                                                                                     | Link "Account and settings"                                                                                                                                                                                                                                                                 |
 | `Spinner`, `PendingStripe`                             | Busy arc (still under reduced motion); the 135° preparing stripe                                                                                                                                                                                                                                                                                                                                                    | Decorative                                                                                                                                                                                                                                                                                  |
 | `DisplayRoot`, `DisplayProvider`, `useDisplay`         | Width → breakpoint, system text size, reduced motion, read once at the root (see above); pinnable for the gallery and tests                                                                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                           |
+
+## Motion (`src/motion`, D-502)
+
+How things move in Talk. The times and curves are `talkMotion` in the design tokens; a screen uses a piece from here and
+never writes a time of its own.
+
+| Piece | What it does | With reduced motion |
+| --- | --- | --- |
+| `PopIn` | Arrives a little past its size, then settles: a message, a reaction, a chip, a badge | Fades in, 150 ms |
+| `SlideIn` (`from`, `distance`) | Comes in from a side and goes back to it: a sheet, a menu, a banner | Fades in, 150 ms |
+| `FadeIn` | Fades in where it is: a veil, a label, Sent and Seen | Fades in, 150 ms |
+| `Rise` (`makeRoom(distance)`) | What stands in it starts lower by that much and glides up: a chat making room for a new message. A distance below 0 starts higher and glides down | Stays where it is |
+| `PressScale` (`row`), `usePress` | A `Pressable` that shrinks under the finger; the hook is for a button whose picture is beside it | Dims, keeps its size |
+| `Travel` (`from`, `to`, `onArrive`) | Carries a face, a world or a reaction to another place on an arc. Hidden from screen readers and not touchable | Fades in at the end |
+| `Glide` (`at`) | A thing that keeps being itself and glides to a new place and size: a world of a thread's header | Is in its place at once |
+| `Unfold` (`above`) | Makes its own room in a column: opens to the height of what is in it, follows that height, and closes again when it leaves | Fades; its height is there at once |
+| `SideColumn` (`show`, `width`) | A column at the left that can be put away: it slides out at the side and gives its room back, and then it is gone | Fades where it stands; nothing slides |
+| `Wipe` (`color`) | A colour that covers what it lies on, from left to right | Fades in |
+| `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
+| `useHeight(onHeight)` | Spread on a view, it tells that view's height in time to move things in the same picture. On the web `onLayout` is one picture late | The same |
+| `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |
+
+`PopIn`, `SlideIn`, `FadeIn` and `Unfold` take `show`: turning it off makes the piece leave (Exit), then takes its children away and
+calls `onGone` once. Shown again before it has gone, it stays. `useTalkMotion()` gives the same moves to a component that
+needs a shared value of its own. Reanimated's own reduced-motion setting is off, because it would drop our fade too.
+
+Jest runs Reanimated for real (`jest.resolver.cjs`): use fake timers, move the clock and read the pose with
+`getAnimatedStyle`, as `motion.test.tsx` does.
 
 ## Scroll renderer (`src/scroll`)
 
@@ -279,12 +312,52 @@ width and permits wrapping while preserving 44 px targets.
 
 Related: #242.
 
-`RowLink` is one list row that is a link to a destination (Talk's conversations). It is at least 48 px tall, shows
+`RowLink` is one list row that is a link to a destination (a person's shared things, a menu of settings). It is at least 48 px tall, shows
 the focus ring on paper and, with `href`, is a real `<a>` on the web (Enter, middle-click, new tab). `label` is its
 whole accessible name. `current` marks the row whose destination is open beside the list (`aria-current="page"` and a
 tint). `tint` sets that colour (the highlight on paper; a cream wash on the dark sky), and `focusTone` picks the ring
 for the ground the row sits on: `onLight` (cobalt) on paper, `onDark` (yellow) on the sky (D-006 n, 3:1 under 1.4.11). It
 draws no content of its own; the caller supplies the row.
+
+### TalkRow, TalkGroup and TalkListLoading
+
+Related: #1030, D-506.
+
+`TalkRow` is one chat in Talk's list: a friend, a thread or a room. The caller gives what stands at its left (46 px) and
+its whole accessible name, which has everything that is drawn and what there was no room for. The marks (`unread`,
+`count`, `mentions`, `muted`) pop in when they come later, and new last words fade over the old ones. Their testIDs are
+the row's own with `-dot`, `-count`, `-mentions` or `-muted`. `TalkGroup` puts rows under a heading and moves one that
+rises over the others; it draws nothing for no rows. `level` is the heading's: 2 on Talk's own page, 3 in its column beside
+a chat. `TalkListLoading` is the same list with rows that have no words yet.
+
+### TypingDots
+
+Related: #1033, D-507.
+
+A friend is writing: three dots in a bubble of theirs, as high as one line of words. `label` is all a screen reader gets, as words
+("Ravi Menon is typing"). It only draws; the chat decides when, and wraps it in `PopIn`. With less motion the dots hold still.
+
+### SearchField, FoundGroup, FoundRow, FoundText and FootPill
+
+Related: #1044, D-511.
+
+`SearchField` is where somebody types what they look for in Talk: `label` is its name, `where` shows the one chat that is searched, and
+`onClose` gives it its own × and Escape (without it the × clears what was typed). `FoundRow` is one message that was found, with a
+face, who and where, the day, and about two lines; `FoundGroup` lists such rows, or `TalkRow`s, under a heading with how many there are.
+`FoundText` draws a text whose found pieces are marked (`testID="found-words"`); `TalkRow` takes them for its name as `found`.
+`FootPill` is a dark button over the foot of a chat, like "Back to latest".
+
+### Emoji, EmojiWords and BigEmoji
+
+Related: #1057, D-515.
+
+`EmojiWords` goes inside a `Text` with the same `variant` and draws the emoji of its words; every place that shows what somebody
+wrote uses it. `BigEmoji` is a message with only emoji, and `Emoji` is one in a square of any size. What is an emoji, where its
+file is and whether it moves comes from `EmojiContext`, which the app fills (`apps/client/providers/emoji.tsx`); without it words stay words.
+
+On the web `kept-pictures.ts` plays each moving emoji once and keeps its pictures, `picture-clock.ts` is the one clock that shows them, 25 a
+second, and `in-view.ts` lets those off the screen rest. `plain-canvas.ts` keeps the player's drawing off the graphics card, which held up
+the page. A phone shows its own still emoji, and the party ones moving. The pictures and their licences: `assets/emoji/README.md`.
 
 ### Keyboard on the web
 

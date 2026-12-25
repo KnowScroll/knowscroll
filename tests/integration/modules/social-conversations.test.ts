@@ -103,6 +103,15 @@ describe('direct conversations (real PostgreSQL)', () => {
   const history = (actor: Friend, conversation: DirectConversationRef, cursor: string, limit = 50) =>
     talkOf.history(actor.authority, { version, readId: randomUUID(), conversation, limit, cursor });
 
+  /** A place in a conversation's history: the page read from it has the messages before `sequence`. */
+  function historyCursorOf(conversation: DirectConversationRef, sequence: number): string {
+    const bytes = Buffer.alloc(25);
+    bytes[0] = 1;
+    bytes.writeBigUInt64BE(BigInt(sequence), 1);
+    Buffer.from(conversation.conversationId.replaceAll('-', ''), 'hex').copy(bytes, 9);
+    return `kch1_${bytes.toString('base64url')}`;
+  }
+
   async function ready(actor: Friend, conversation: DirectConversationRef, limit = 50) {
     const snapshot = unwrap(await read(actor, conversation, limit));
     if (snapshot.status !== 'ready') throw new Error('CI snapshot unavailable');
@@ -236,6 +245,22 @@ describe('direct conversations (real PostgreSQL)', () => {
         continuation = page.continuation;
       }
       expect(older).toEqual(Array.from({ length: 12 }, (_, index) => index + 1));
+
+      // And back towards now from the oldest page, without a hole, until the page that has the newest message. That one is a
+      // full page as well, so it can begin with messages of the page before it.
+      const pageAt = async (cursor: string) => unwrap(await history(a, aRef, cursor, 8));
+      const up: number[] = [];
+      let cursor: string | undefined = historyCursorOf(aRef, 9);
+      while (cursor !== undefined) {
+        const page = await pageAt(cursor);
+        if (page.status !== 'ready') throw new Error('CI history');
+        up.push(...page.messages.map((message) => message.sequence));
+        cursor = page.newer;
+      }
+      expect(up).toEqual([
+        ...Array.from({ length: 16 }, (_, n) => n + 1),
+        ...Array.from({ length: 8 }, (_, n) => n + 13),
+      ]);
 
       // Catch up from the snapshot's cursor, in pages of three.
       unwrap(await send(b, bRef, text('after snapshot 1')));

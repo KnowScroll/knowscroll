@@ -9,7 +9,8 @@ owns admission, budgets, transport, parsing, limits and attempt tracking. No too
 ## Follow one paid attempt
 
 A module supplies a versioned role and frozen context. [propose.ts](application/propose.ts)
-checks the request and budgets; [execute-attempt.ts](application/execute-attempt.ts) records an
+checks the request and budgets (the role types and admission checks are in
+[role-and-admission.ts](application/role-and-admission.ts)); [execute-attempt.ts](application/execute-attempt.ts) records an
 attempt before dispatch, calls the transport outside a transaction and settles what is known.
 The module then rechecks current authority before applying an accepted answer. Transport success
 alone does not authorize an effect.
@@ -375,6 +376,7 @@ budget in the shared pool, not a model call.
 
 `makeScopedReasoningHarness` is the one engine. A proposal runs as named steps that pass their
 values explicitly; no step keeps state in a closure flag.
+What a module hands in and gets back, and the checks of step 1, are in `application/role-and-admission.ts`.
 
 1. **Admission** (`admitProposal`, pure). The first failing check names the refusal: no provider,
    an invalid role, run or context, or fewer context items than the role needs. Nothing is

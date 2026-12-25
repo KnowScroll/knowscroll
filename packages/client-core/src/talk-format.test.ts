@@ -8,6 +8,7 @@ import {
   deliveryWord,
   describeMessage,
   endsRun,
+  groupByDay,
   inboxRowView,
   listTime,
 } from './talk-format';
@@ -102,6 +103,27 @@ describe('day dividers', () => {
   it('group by calendar day in the reader’s own time zone', () => {
     expect(dayKey(new Date(2026, 9, 24, 0, 1))).toBe(dayKey(new Date(2026, 9, 24, 23, 59)));
     expect(dayKey(new Date(2026, 9, 24, 12))).not.toBe(dayKey(new Date(2026, 9, 25, 12)));
+  });
+});
+
+describe('messages by day', () => {
+  const at = (day: number, hour: number) => new Date(2026, 9, day, hour);
+  const group = (...times: (Date | undefined)[]) => groupByDay(times, (time) => time);
+
+  it('start a group for each day, and one without a time stays in the day before it', () => {
+    const days = group(at(23, 9), undefined, at(24, 8), at(24, 9));
+    expect(days.map(({ items }) => items.length)).toEqual([2, 2]);
+    expect(days.map(({ at: day }) => dayKey(day))).toEqual([dayKey(at(23, 9)), dayKey(at(24, 8))]);
+    expect(group(undefined, at(24, 8)).map(({ items }) => items.length)).toEqual([1, 1]);
+  });
+  it('keep their key when older messages of the same day are put in front', () => {
+    const before = group(at(24, 9), at(25, 9));
+    const after = group(at(23, 9), at(24, 8), at(24, 9), at(25, 9));
+    expect(after.slice(1).map(({ key }) => key)).toEqual(before.map(({ key }) => key));
+  });
+  it('have different keys, even when a day comes back', () => {
+    const keys = group(at(24, 23), at(25, 0), at(24, 23)).map(({ key }) => key);
+    expect(new Set(keys).size).toBe(3);
   });
 });
 

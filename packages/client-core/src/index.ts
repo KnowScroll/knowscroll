@@ -53,17 +53,24 @@ export {
   type SignInBinding,
 } from './account-scope-manager';
 export { TALK_QUERY_KEY, connectScopeSocket, type SocketContext } from './account-scope-socket';
+export { createFriendTyping, type FriendTyping } from './friend-typing';
 export { talkFailure, type TalkFailure } from './talk-failure';
 export { blockFriend, findConversation, readInboxPage, type InboxPage } from './talk-inbox';
+export { waitingCount } from './waiting-count';
+export { hasWords, markWords, searchable, type FoundPiece } from './search-words';
+export { foundView, peopleOfThread, type FoundView } from './found-view';
+export { firstAfter, towards } from './message-gap';
+export { createTalkSearch, type TalkSearch, type TalkSearchState } from './talk-search';
 export {
   createConversationThread,
-  mergeMessages,
   type MessageBody,
   type OutgoingMessage,
   type ThreadController,
   type ThreadOptions,
   type ThreadState,
 } from './conversation-thread';
+export { resendWaiting } from './outgoing-messages';
+export type { ReactionWish } from './reaction-wishes';
 export {
   capsuleLabel,
   clockTime,
@@ -72,6 +79,7 @@ export {
   deliveryWord,
   describeMessage,
   endsRun,
+  groupByDay,
   inboxRowView,
   listTime,
   RUN_GAP_MS,
@@ -79,29 +87,45 @@ export {
   type RunStep,
 } from './talk-format';
 export {
-  heldReactions,
+  answeredView,
   liveReplyTarget,
   messagePreview,
   previewWords,
   quoteView,
-  reactorNames,
+  shownReactions,
+  type ShownReaction,
   type QuotableMessage,
   type QuoteView,
 } from './talk-reply';
-export { allFinished, facesByPart, joinNames, partyLine, placeDay, placeWords } from './party-lines';
+export { joinNames, placeDay, placeWords } from './party-lines';
+export {
+  aboutThread,
+  openPartWords,
+  partLine,
+  partTitle,
+  peopleInThread,
+  threadStanding,
+  movedOn,
+  partAbout,
+  partEndWords,
+  type MovedOn,
+  type ThreadStanding,
+} from './thread-standing';
+export { inviteNote, invitesAfter, inviteWords, threadIsFull, waitingWords } from './thread-invites';
 export { createThreadCalls, type ThreadCallsController, type ThreadCallsState } from './thread-calls';
 export {
-  callChipWords,
-  callForBar,
-  unseenReveal,
-  revealToOpen,
+  callBandWords,
+  callClosedWords,
+  callCountWords,
   callKey,
   callPartLabel,
-  callSummaryWords,
+  callTagWords,
   callUpdateWords,
+  callWaitWords,
   optionLetter,
-  revealWords,
+  type OwnPlace,
 } from './call-words';
+export { awayKey, callInChat, type CallInChat, type CallMemory, type CallThere } from './call-in-chat';
 export { challengeNoticeWords, challengeRevealWords, challengeStatusWords } from './challenge-words';
 export {
   createThreadPlaces,
@@ -112,6 +136,7 @@ export {
 export {
   createContentThread,
   type ContentThreadController,
+  type InviteOutcome,
   type ContentThreadOptions,
   type ContentThreadState,
   type OutgoingThreadMessage,
@@ -169,11 +194,11 @@ export {
 } from './scenarios';
 export {
   answerThreadInvitation,
-  composerAddressees,
   describeThreadMessage,
   findThread,
   invitationCardView,
   readThreadSummaries,
+  threadMessageWords,
   threadsHolding,
   type ThreadsHolding,
   threadRowView,
@@ -182,18 +207,26 @@ export {
   type ThreadRowView,
 } from './thread-inbox';
 export {
+  createMessageBanners,
+  messageBannerWords,
+  type BannerPlace,
+  type BannerWords,
+  type MessageBanner,
+  type MessageBanners,
+} from './message-banners';
+export { bannerFor, manyBannerWords, type Banner } from './banner-line';
+export {
   BANNER_KINDS,
   NOTIFY_CHOICES,
   createNoticeBanner,
   markNoticesRead,
   noticeActorName,
-  noticeBannerView,
+  noticeBannerWords,
   noticesKey,
   notifyWords,
   readNotices,
   roomRowView,
   type NoticeBanner,
-  type NoticeBannerView,
   type NoticeTarget,
   type NotifyChoice,
   type RoomRowView,
@@ -313,6 +346,7 @@ export {
   mentionSpans,
   roomAuthorName,
   roomMessagePreview,
+  roomAnsweredView,
   roomQuoteView,
   roomReplyBar,
   withReaction,
@@ -369,7 +403,6 @@ export {
   type ShareSession,
   type ShareSessionOptions,
   type ShareState,
-  type ShareTarget,
   type SharedLinksSession,
   type SharedLinksState,
 } from './share-session';
@@ -601,7 +634,8 @@ export {
   type RoomLinkPageState,
   type RoomLinkRefusal,
 } from './room-links';
-export { readFriendChoices, type FriendChoices } from './friend-choices';
+export { readFriendChoices, readShareTargets, type FriendChoices, type ShareTarget } from './friend-choices';
+export { createChatStart, type ChatStart, type ChatStartState } from './chat-start';
 export { PRIVATE_ROOM_LOOKS, lookOfKit, type PrivateRoomLook } from './private-room-looks';
 export {
   NEW_PRIVATE_ROOM_FRIENDS_MAX,
@@ -630,3 +664,6 @@ export {
   type MatchmakerChange,
   type SetMatchmakerOptIn,
 } from './matchmaker';
+export { boxText, messageText, turnCode } from './emoji/box-text';
+export { codeQuery, type CodeQuery } from './emoji/code-query';
+export { emojiPieces, onlyEmoji, spokenEmoji, tidyCut, type EmojiPiece } from './emoji/emoji-pieces';
