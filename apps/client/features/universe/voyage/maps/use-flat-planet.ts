@@ -33,9 +33,9 @@ export interface FlatPlanetState {
  *
  * `regions` are the formed regions of this planet and nothing else (what the universe's index holds, D-109).
  *
- * The stage's own planet surface (`usePlanetSurface` in `voyage-stage.tsx`) does the same work for a visitor and with
- * landmarks; this is its smaller twin for a person's own planet, and the two can share one function when that file is
- * next open.
+ * The stage's planet surface (`use-planet-surface.ts`) builds the same world but answers differently: it may have no
+ * planet, charts every cell for a visitor, adds labels, pennants and a paint key, and says when a world is refused. What
+ * the two share is already shared (`planPlanet`, `useGlobeWorld`, `chartWorld`, `paletteOf`), so neither wraps the other.
  */
 export function useFlatPlanet(
   session: object,
