@@ -507,7 +507,7 @@ float over it.
   key, a pinch let go) to the landing, marked "again" for a place already visited, with any shader programs linked on
   the way (`voyage/flight-legs.ts`). Last, a "touch:" line says what the fingers did last on the new look: the ship
   held and what it is pulled to, where it was let go and what that did, a pinch's spread and whether it moved a stop
-  (`onGesture` in `voyage-controller.ts`). A frame drawn outside the loop (stamp 0) makes no gap. It exists to measure
+  (`onGesture` in `voyage-inputs.ts`). A frame drawn outside the loop (stamp 0) makes no gap. It exists to measure
   the Universe on a real phone and goes when that work ends.
 - **New Universe look on trial** (`voyage/`). "Try the new Universe" in Settings → Accessibility, off by default and
   kept on the device, swaps the map of your own Universe, and of a friend's you visit, for the Round 7.3 look:
