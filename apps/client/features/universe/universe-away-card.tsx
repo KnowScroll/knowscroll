@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
-import { space, spacing } from '@knowscroll/design-tokens';
-import { Button, IconButton, Text } from '@knowscroll/ui';
+import { space } from '@knowscroll/design-tokens';
+import { Button, Text } from '@knowscroll/ui';
+import { GlassSheet, SheetAction } from './glass-sheet';
 import { awayTitle, markAwayShown, quietLine, readAway } from './universe-away';
 import { isQuiet, type UniverseIndex } from './universe-layout';
 
 export const AWAY_KICKER = 'While you were away';
 export const AWAY_CALM = 'Their light is calm, not gone';
-
-const GLASS = 'rgba(6,26,38,0.92)';
-const GLASS_EDGE = 'rgba(255,255,255,0.15)';
 
 /**
  * "While you were away": the card a return after two weeks or more opens on. A title that says how long, one
@@ -32,41 +30,17 @@ export function AwayCard({
   readonly onCarryOn?: () => void;
   readonly onClose: () => void;
 }) {
-  const dialog = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const element = dialog.current as unknown as HTMLElement | null;
-    if (element) {
-      element.tabIndex = -1;
-      element.focus();
-    }
-  }, []);
-  const onKeyDown: NonNullable<ViewProps['onKeyDown']> = (event) => {
-    if (!('key' in event.nativeEvent) || event.nativeEvent.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    onClose();
-  };
   return (
-    <View
-      ref={dialog}
+    <GlassSheet
       testID="universe-away-card"
-      role="dialog"
-      accessibilityLabel={AWAY_KICKER}
-      {...(Platform.OS === 'web' ? { onKeyDown } : {})}
-      style={styles.sheet}
+      label={AWAY_KICKER}
+      kicker={AWAY_KICKER}
+      title={title}
+      titleTestID="universe-away-title"
+      closeTestID="universe-away-close"
+      keyboard="takes"
+      onClose={onClose}
     >
-      <View style={styles.head}>
-        <View style={styles.headText}>
-          <Text variant="label" color={space.label2}>
-            {AWAY_KICKER}
-          </Text>
-          <Text variant="title" heading={2} color="#ffffff" testID="universe-away-title">
-            {title}
-          </Text>
-        </View>
-        <IconButton icon="close" label="Close" variant="onSpace" onPress={onClose} testID="universe-away-close" />
-      </View>
       <View style={styles.body}>
         <Text variant="body" color="#ffffff" testID="universe-away-line">
           {line}
@@ -76,11 +50,11 @@ export function AwayCard({
         </Text>
       </View>
       {onCarryOn === undefined ? null : (
-        <View style={styles.action}>
+        <SheetAction>
           <Button label="Carry on where I was" variant="space" onPress={onCarryOn} testID="universe-away-carry-on" />
-        </View>
+        </SheetAction>
       )}
-    </View>
+    </GlassSheet>
   );
 }
 
@@ -150,19 +124,5 @@ export function useAwayCard({
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    backgroundColor: GLASS,
-    borderColor: GLASS_EDGE,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: spacing[4],
-    gap: spacing[3],
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
-  headText: { flex: 1, minWidth: 0 },
   body: { gap: 2 },
-  action: { alignItems: 'flex-start' },
 });

@@ -1,13 +1,8 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
-import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
-import { space, spacing } from '@knowscroll/design-tokens';
-import { Button, IconButton, Text } from '@knowscroll/ui';
+import { Button } from '@knowscroll/ui';
+import { GlassSheet, SheetAction } from '../../glass-sheet';
 
 /** What the card says above the friend's name. It says nothing of what the friend shares: the roster does not know. */
 export const FRIEND_KICKER = 'Another universe';
-
-const GLASS = 'rgba(6,26,38,0.92)';
-const GLASS_EDGE = 'rgba(255,255,255,0.15)';
 
 /**
  * What a tap on a friend's bubble at the outer stop opens: the friend's name and the one
@@ -24,61 +19,20 @@ export function FriendSheet({
   readonly onVisit: () => void;
   readonly onClose: () => void;
 }) {
-  const dialog = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const element = dialog.current as unknown as HTMLElement | null;
-    if (element) {
-      element.tabIndex = -1;
-      element.focus();
-    }
-  }, []);
-  const onKeyDown: NonNullable<ViewProps['onKeyDown']> = (event) => {
-    if (!('key' in event.nativeEvent) || event.nativeEvent.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    onClose();
-  };
   return (
-    <View
-      ref={dialog}
+    <GlassSheet
       testID="outer-friend-sheet"
-      role="dialog"
-      accessibilityLabel={`${FRIEND_KICKER}, ${name}`}
-      {...(Platform.OS === 'web' ? { onKeyDown } : {})}
-      style={styles.sheet}
+      label={`${FRIEND_KICKER}, ${name}`}
+      kicker={FRIEND_KICKER}
+      title={name}
+      titleTestID="outer-friend-name"
+      closeTestID="outer-friend-close"
+      keyboard="takes"
+      onClose={onClose}
     >
-      <View style={styles.head}>
-        <View style={styles.headText}>
-          <Text variant="label" color={space.label2}>
-            {FRIEND_KICKER}
-          </Text>
-          <Text variant="title" heading={2} color="#ffffff" testID="outer-friend-name">
-            {name}
-          </Text>
-        </View>
-        <IconButton icon="close" label="Close" variant="onSpace" onPress={onClose} testID="outer-friend-close" />
-      </View>
-      <View style={styles.action}>
+      <SheetAction>
         <Button label="Visit" variant="space" onPress={onVisit} testID="outer-friend-visit" />
-      </View>
-    </View>
+      </SheetAction>
+    </GlassSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  sheet: {
-    backgroundColor: GLASS,
-    borderColor: GLASS_EDGE,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: spacing[4],
-    gap: spacing[3],
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
-  headText: { flex: 1, minWidth: 0 },
-  action: { alignItems: 'flex-start' },
-});
