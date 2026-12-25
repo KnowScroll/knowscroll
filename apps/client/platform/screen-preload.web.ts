@@ -63,6 +63,7 @@ const BETWEEN_SCREENS_MS = 100;
 
 /** Starts fetching ahead; the returned function stops it. */
 export function preloadScreens(): () => void {
+  // eslint-disable-next-line no-restricted-syntax -- The browser's network information, not a database connection.
   const network = (navigator as Navigator & { readonly connection?: { readonly saveData?: boolean } }).connection;
   if (network?.saveData === true) return () => {};
   let next = 0;
