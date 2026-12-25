@@ -164,7 +164,7 @@ for (const name of V2_PROGRAMS) {
     const deploy = spawnSync(
       'pnpm',
       // Injected workspace packages make pnpm deploy install from the shared lockfile instead
-      // of re-resolving (`--legacy` does the latter); see docs/v2/decisions.md D-014.
+      // of re-resolving (`--legacy` does the latter); see docs/v2/decisions/D-014.md.
       ['--config.inject-workspace-packages=true', '--filter', program.package, 'deploy', '--prod', dest],
       { cwd: workspace, stdio: ['ignore', 'inherit', 'inherit'] },
     );

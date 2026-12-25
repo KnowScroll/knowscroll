@@ -1,6 +1,6 @@
 # GitHub and delivery
 
-Status: **Current contributor flow (D-394).** Sources: `../decisions.md` D-002, D-004, D-011 and `../carried-forward-facts.md` CF-01–CF-04, CF-11, CF-23, CF-24, CF-26.
+Status: **Current contributor flow (D-394).** Sources: `../decisions/` D-002, D-004, D-011 and `../carried-forward-facts.md` CF-01–CF-04, CF-11, CF-23, CF-24, CF-26.
 
 ## Branches
 
