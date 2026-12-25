@@ -86,7 +86,16 @@ export const AREAS = {
 };
 
 /** These walk many screens, so they run for every change to client source. */
-export const EVERY_SCREEN = ['a11y-', 'appearance-', 'gallery-smoke', 'keyboard-', 'reflow-', 'security-', 'web-'];
+export const EVERY_SCREEN = [
+  'a11y-',
+  'appearance-',
+  'first-load-',
+  'gallery-smoke',
+  'keyboard-',
+  'reflow-',
+  'security-',
+  'web-',
+];
 
 /**
  * The folder behind each address. `plan.test.mjs` reads the addresses every spec writes out and fails

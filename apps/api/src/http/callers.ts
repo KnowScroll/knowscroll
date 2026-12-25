@@ -4,6 +4,7 @@ import type {
   ActiveSession,
   PersonalAuthority,
   ReadAccountUniverse,
+  ReadLiveSessions,
   ResolveSession,
   SessionValid,
 } from '@knowscroll/backend/modules/identity';
@@ -37,6 +38,15 @@ export interface AuthenticatedCallers {
    * on every subscribe and whenever it re-authorises a socket for a relayed hint.
    */
   sessionValid(caller: Caller): Promise<boolean>;
+}
+
+/** What the socket gateway also needs: the callers of many sockets, asked about together. */
+export interface SocketCallers extends AuthenticatedCallers {
+  /**
+   * The callers among these whose session is valid now: the same answer as `sessionValid` for each,
+   * from one read. The answer holds the given objects themselves, so it says nothing about any other caller.
+   */
+  signedIn(callers: readonly Caller[]): Promise<ReadonlySet<Caller>>;
 }
 
 /**
@@ -82,13 +92,14 @@ export async function sessionFor(
 /**
  * The production adapter: identity's sessions. `resolve` reads the session, its account and that
  * account's universe and current epoch on every call (unrevoked, unexpired, both active);
- * `sessionValid` rereads the session row. Revoked or expired sessions resolve to nothing (401).
+ * `sessionValid` and `signedIn` reread the session rows. Revoked or expired sessions resolve to nothing (401).
  */
 export function sessionCallers(deps: {
   readonly resolveSession: ResolveSession;
   readonly sessionValid: SessionValid;
+  readonly readLiveSessions: ReadLiveSessions;
   readonly cookieName: string;
-}): AuthenticatedCallers {
+}): SocketCallers {
   return {
     async resolve(headers) {
       const credential = credentialFrom(headers, deps.cookieName);
@@ -103,6 +114,10 @@ export function sessionCallers(deps: {
       };
     },
     sessionValid: (caller) => deps.sessionValid({ sessionId: caller.sessionId, accountId: caller.accountId }),
+    async signedIn(callers) {
+      const accounts = await deps.readLiveSessions([...new Set(callers.map((caller) => caller.sessionId))]);
+      return new Set(callers.filter((caller) => accounts.get(caller.sessionId) === caller.accountId));
+    },
   };
 }
 
@@ -114,7 +129,7 @@ const testBearerPattern = /^Bearer test\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0
  * `NODE_ENV=test` in a `ci` or `local` world, and `selectCallers` refuses it again, so a deployed
  * world can never start with it.
  */
-function testBearerCallers(readAccountUniverse: ReadAccountUniverse): AuthenticatedCallers {
+function testBearerCallers(readAccountUniverse: ReadAccountUniverse): SocketCallers {
   return {
     async resolve(headers) {
       const match = headers.authorization === undefined ? null : testBearerPattern.exec(headers.authorization);
@@ -131,6 +146,7 @@ function testBearerCallers(readAccountUniverse: ReadAccountUniverse): Authentica
       };
     },
     sessionValid: () => Promise.resolve(true),
+    signedIn: (callers) => Promise.resolve(new Set(callers)),
   };
 }
 
@@ -142,9 +158,10 @@ export function selectCallers(
     readonly readAccountUniverse: ReadAccountUniverse;
     readonly resolveSession: ResolveSession;
     readonly sessionValid: SessionValid;
+    readonly readLiveSessions: ReadLiveSessions;
     readonly cookieName: string;
   },
-): AuthenticatedCallers {
+): SocketCallers {
   switch (adapter) {
     case 'session':
       return sessionCallers(deps);

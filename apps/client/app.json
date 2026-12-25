@@ -24,7 +24,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "chunking": { "mode": "granular" }
     },
     "updates": {
       "enabled": false
