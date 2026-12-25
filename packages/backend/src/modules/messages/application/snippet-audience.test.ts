@@ -6,7 +6,7 @@ const scope = { authority: { universeId: 'u', privacyEpoch: 1, actor: { kind: 'a
 const target = { assetId: '0199d000-0000-7000-8000-000000000001', assetRevision: 1 };
 const anchor = { kind: 'reel_range', startMs: 1000, endMs: 5000 } as never;
 
-describe('Rooms’ gate on snippet reads', () => {
+describe('The gate on snippet reads of Talk and rooms', () => {
   it('treats a Scroll made for a thread as unavailable to a room, and never asks Content about it', async () => {
     const check = vi.fn<CheckAssetAudience>(() => Promise.resolve(new Set()));
     const validate = vi.fn<ValidateSnippetAnchor>(() => Promise.resolve({ status: 'invalid' }));

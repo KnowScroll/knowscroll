@@ -5,6 +5,7 @@ import {
   type TalkSearchPlace,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
+import { contentKey } from '../../messages/public.js';
 import { historyCursor } from '../domain/cursors.js';
 import {
   excerptOf,
@@ -67,8 +68,6 @@ export interface TalkSearchPorts extends Pick<SocialPorts, 'withScope' | 'fenceO
 }
 
 const ok = <T>(value: T): Result<T> => ({ kind: 'ok', value });
-const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
-
 /**
  * Finds the caller's messages by their words (D-511).
  *
@@ -142,10 +141,10 @@ async function placesOf(
   rows: readonly TalkSearchRow[],
 ): Promise<(row: TalkSearchRow) => TalkSearchPlace> {
   const roots = new Map(
-    rows.flatMap(({ place }) => (place.kind === 'thread' ? [[keyOf(place.root), place.root] as const] : [])),
+    rows.flatMap(({ place }) => (place.kind === 'thread' ? [[contentKey(place.root), place.root] as const] : [])),
   );
   const cards = roots.size === 0 ? [] : await p.cards(scope, [...roots.values()]);
-  const cardOf = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const cardOf = new Map(cards.map((card) => [contentKey(card.target), card]));
   return ({ place, conversationId, membershipId, membershipRevision }) =>
     place.kind === 'direct'
       ? { kind: 'direct', conversation: { conversationId, membershipId, membershipRevision }, peer: place.peer }
@@ -153,6 +152,6 @@ async function placesOf(
           kind: 'thread',
           thread: { threadId: conversationId, membershipId, membershipRevision },
           ...(place.name === null ? {} : { name: place.name }),
-          root: cardOf.get(keyOf(place.root)) ?? { status: 'unavailable', target: place.root },
+          root: cardOf.get(contentKey(place.root)) ?? { status: 'unavailable', target: place.root },
         };
 }

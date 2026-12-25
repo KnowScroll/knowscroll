@@ -13,8 +13,8 @@ import {
   type PublicPersonRef,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority } from '../../identity/public.js';
+import { openedAnchor } from '../../messages/public.js';
 import { changesCursor, historyCursor, newerThan } from '../domain/cursors.js';
 import type { ContentRef, MessageRow } from './conversation-ports.js';
 import { DELETED_PERSON } from './deleted-person.js';
@@ -66,27 +66,6 @@ function inviterOf(
 async function currentTitle(p: ThreadPorts, lock: ThreadLock, location: ContentRef): Promise<string | undefined> {
   const [card] = await p.conversations.cards(lock, [location]);
   return card?.status === 'available' ? card.metadata.title : undefined;
-}
-
-/**
- * The anchor to open, with the words the banner shows. They come from the stored snippet, which copied
- * them from the exact revision the sender saw; a correction only moved where they are found.
- */
-function openedAnchor(
-  resolved: Extract<SnippetResolution, { status: 'ready' }>['anchor'],
-  stored: StoredSnippetAnchor,
-) {
-  if (resolved.kind === 'scroll_passage' && stored.kind === 'scroll_passage')
-    return { ...resolved, quote: stored.quote };
-  if (resolved.kind === 'scroll_block' && stored.kind === 'scroll_block') {
-    const settings = resolved.snapshot === undefined ? undefined : stored.settings;
-    return {
-      ...resolved,
-      ...(stored.label === '' ? {} : { label: stored.label }),
-      ...(settings === undefined || settings.description === '' ? {} : { description: settings.description }),
-    };
-  }
-  return resolved;
 }
 
 /**
