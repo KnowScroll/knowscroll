@@ -31,18 +31,44 @@ export function releaseDirectory(): string {
   return directory;
 }
 
+/** Processes this test worker started that have not ended. */
+const running = new Set<ChildProcess>();
+
+/** Records a process a test started, so that it is stopped if the run is interrupted. */
+export function stopOnInterrupt<Child extends ChildProcess>(child: Child): Child {
+  running.add(child);
+  child.once('exit', () => running.delete(child));
+  return child;
+}
+
+// An interrupted run runs no `afterAll`. When only Vitest is signalled, a worker just sees its channel to it close;
+// Ctrl-C signals the worker too, which then ends as it would have. Not in Vitest's own process, which has its handlers.
+if (process.env['VITEST_POOL_ID'] !== undefined) {
+  const stopRunning = (): void => {
+    for (const child of running) child.kill('SIGTERM');
+  };
+  process.once('disconnect', stopRunning);
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      stopRunning();
+      process.kill(process.pid, signal);
+    });
+}
+
 export function startReleaseProcess(
   app: 'api' | 'worker',
   entry: 'main' | 'migrate',
   env: Record<string, string>,
 ): ReleaseProcess {
   const cwd = join(releaseDirectory(), app);
-  const child: ChildProcess = spawn(process.execPath, [join('dist', `${entry}.js`)], {
-    cwd,
-    // A clean environment: only what the test passes, plus PATH for the runtime.
-    env: { PATH: process.env['PATH'] ?? '', ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child: ChildProcess = stopOnInterrupt(
+    spawn(process.execPath, [join('dist', `${entry}.js`)], {
+      cwd,
+      // A clean environment: only what the test passes, plus PATH for the runtime.
+      env: { PATH: process.env['PATH'] ?? '', ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
   const records: DiagnosticRecord[] = [];
   const nonRecords: string[] = [];
   let raw = '';

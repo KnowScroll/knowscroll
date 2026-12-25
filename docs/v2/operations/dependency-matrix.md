@@ -108,6 +108,7 @@ Emoji in Talk (D-515, #1057):
 |---|---|---|---|
 | lottie-web | 5.13.0 | 2025-05-21 | MIT (plays Google's moving emoji on the web. Only its light canvas build is used, in a file of its own that is loaded late, about 55 KB packed. It has no formulas, so nothing in a file is run as code) |
 | emojibase-data | 18.0.0 | 2026-10-16 | MIT (dev only: names and groups for `scripts/emoji/build-list.mjs`. The app has the list that script writes. Its `emojibase` peer is not used) |
+| wawoff2 | 2.0.1 | 2022-05-24 | MIT (dev only: Google's woff2 encoder as WebAssembly, in `@knowscroll/design-tokens`. It writes the WOFF2 the web serves beside each TTF, and its test checks them. Nothing of it ships in the app. Depends on `argparse`, used only by its command line) |
 
 Client data (S1.4, #227; not part of Expo's bundled modules):
 
