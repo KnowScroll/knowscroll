@@ -60,6 +60,7 @@ import type {
   GroupsOnScreen,
   UniverseOnScreen,
   GalaxyMomentRun,
+  FallHold,
   VoyageControl,
   VoyageGalaxies,
   VoyageGroups,
@@ -189,6 +190,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   let galaxiesDrawn: VoyageGalaxies | null = null;
   let galaxyChainsFor: VoyageGalaxies | null = null;
   let galaxyChainsMade: GalaxyChains | undefined;
+  /** How far falls into black holes have turned each galaxy (`FallHold.turn`, kept after the fall), by system id. */
+  const turnedByFalls = new Map<string, number>();
   /** What this frame's pose tells the galaxy layer, for `drawScene` (which comes after it, with the camera placed). */
   const galaxyFrame: { -readonly [K in keyof GalaxyLayerFrame]: GalaxyLayerFrame[K] } = {
     t: 0,
@@ -199,6 +202,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     inside: false,
     near: null,
     moment: null,
+    turned: turnedByFalls,
   };
   /**
    * The moment of promotion (#984): the run the driver is playing and when (scene seconds) it drew its first frame, the run
@@ -242,6 +246,35 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
     if (state === undefined) return null;
     if (state.done) momentFinished = run;
     return state;
+  };
+  /**
+   * The fall into a black hole (#983). `fallHeld`: the last frame's camera was the fall's, so when it lets go with the target
+   * unchanged (Back, before the plunge) the camera flies back to the stop from where it was. `fallBase`: how far the galaxy had been
+   * turned by earlier falls when this one began; what a fall turns it by is kept in `galaxyFrame.turned`, so nothing jumps back.
+   */
+  let fallHeld = false;
+  let fallBase = 0;
+  /** This frame's fall covers the galaxy (it is not drawn), and wants the frame it draws to smear. */
+  let fallCovered = false;
+  let fallSnapshot = false;
+  /**
+   * What the fall holds at scene time `t`: only where the camera rests at the heart of the galaxy the run is for (never in a flight,
+   * never under reduced motion, which has no fall camera: the field that covers the galaxy is one still frame). Null otherwise.
+   */
+  const fallNow = (t: number): FallHold | null => {
+    const run = control.galaxyFall ?? null;
+    const at = control.target;
+    if (
+      run === null ||
+      flight !== null ||
+      control.reducedMotion ||
+      at.stop !== 'galaxy' ||
+      at.heart !== true ||
+      at.systemId !== run.systemId ||
+      galaxiesOf()?.has(run.systemId) !== true
+    )
+      return null;
+    return run.at(t);
   };
   /**
    * What the motes are drawn with, changed in place each frame. The disc is the last place that had one, kept while the
@@ -612,6 +645,30 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   };
 
   /**
+   * The fall into a black hole let go of the camera and the target is as it was (Back, before the plunge): a flight from where the
+   * fall left it to the stop it holds, as quick as a place flown to before, with no flight line.
+   */
+  const backToStop = (places: ChainPlaces, size: ViewSize) => {
+    if (station === null) return;
+    const stop = chainOf(control.target, places, size);
+    flight = {
+      plan: planFlight({
+        fromDistance: station.distance,
+        toDistance: stop.stopDistance,
+        peakDistance: null,
+        launchFocus: station.focus,
+        fromChain: stop.chain,
+        toChain: stop.chain,
+        touchesGround: false,
+        again: true,
+      }),
+      elapsed: null,
+      from: control.target,
+      fall: true,
+    };
+  };
+
+  /**
    * Makes the supercluster layer from the groups the screen has now, in `space` (attach, and again whenever the groups change:
    * a cluster that formed is a new field, one that did not is kept).
    */
@@ -682,6 +739,8 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       const { stop, systemId, planetId } = control.target;
       // The galaxies are posed with the camera of this very frame; their black holes' lenses bend the sky with the rest.
       galaxyFrame.size = size;
+      // Inside the black hole something opaque covers the galaxy: its time and camera go on (`pose`), but nothing of it is drawn.
+      if (fallCovered) return;
       const extra = galaxyLayer.draw(space, galaxyFrame);
       skyBend.draw(renderer, space, {
         extra,
@@ -709,6 +768,14 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       // A new flight leaves from where the camera stands and looks, a pinch's zoom included, and carries it from there.
       if (retarget(places, size, pinchedLastFrame || control.zoom !== null)) zoom = 1;
       fallIntoStop(places, size);
+      // The fall into a black hole holds the camera at the heart while it runs. When it lets go with the target as it was (Back
+      // before the plunge) the camera flies back to the stop; when the target changed (the way out) `retarget` made that flight.
+      const hold = fallNow(t);
+      const wasHeld = fallHeld;
+      fallHeld = hold !== null;
+      if (wasHeld && hold === null && flight === null && !control.reducedMotion) backToStop(places, size);
+      fallCovered = hold?.covered === true;
+      fallSnapshot = hold?.snapshot === true;
       pinchedLastFrame = control.zoom !== null;
       const towardPoint = control.zoom === null ? null : aimOf(control.zoom.toward, places, size);
       if (flight !== null || control.reducedMotion) {
@@ -786,6 +853,15 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         aim = 0;
         // A step in one go (the first frame, a skip) is a cut: it must not read as speed.
         if (momentCut) lastDistance = null;
+      }
+      if (hold !== null && control.galaxyFall !== null && control.galaxyFall !== undefined) {
+        distance = hold.distance;
+        focus = target.chain[0]!.point;
+        zoom = 1;
+        aim = 0;
+        const id = control.galaxyFall.systemId;
+        if (!wasHeld) fallBase = turnedByFalls.get(id) ?? 0;
+        turnedByFalls.set(id, fallBase + hold.turn);
       }
       station = { ids: target.ids, focus, distance };
       // The edges of the sky close in as the camera's distance changes fast: only in a flight (or the moment's), never under reduced motion.
@@ -1061,7 +1137,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         camera: vec(cameraPosition),
         focus,
         distance,
-        flying: flight !== null || momentCamera,
+        flying: flight !== null || momentCamera || hold?.flying === true,
         dt: momentCut ? 0 : dt,
         size,
         reducedMotion: control.reducedMotion,
@@ -1083,11 +1159,17 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         formerWarm = false;
         galaxyLayer.compile(renderer, attachedTo);
       }
+      // The frame the galaxy was just drawn in, for the fall's smear: copied in this very task, before the browser shows it,
+      // so the canvas needs no drawing buffer kept (which would slow every frame of the Universe).
+      if (fallSnapshot && typeof HTMLCanvasElement !== 'undefined' && renderer.domElement instanceof HTMLCanvasElement)
+        control.galaxyFall?.snapshot(renderer.domElement);
       const programs = renderer.info.programs?.length ?? 0;
       const universe = attachedTo === null ? null : universeOnScreen(attachedTo, size);
       const space = attachedTo;
       const groupsSeen = space === null ? null : groupsOnScreen(space, size);
       if (space !== null) placeCore(space, size);
+      const heart = control.target.stop === 'galaxy' ? galaxyLayer.heart(control.target.systemId) : null;
+      control.galaxyFall?.drawn(lastT ?? 0, heart);
       const ship =
         control.afterFrame?.({
           dt: lastDt,
@@ -1097,7 +1179,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           sun: space === null ? null : sunOnScreen(space, size),
           universe,
           groups: groupsSeen,
-          heart: control.target.stop === 'galaxy' ? galaxyLayer.heart(control.target.systemId) : null,
+          heart,
           size,
           programs,
           thrust,

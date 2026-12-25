@@ -210,6 +210,16 @@ export function useGalaxyFall(input: GalaxyFallInput) {
     return true;
   }, [finish, settle]);
 
+  /**
+   * The fall is cut short where it stands (the screen is covered, or the person is no longer at the heart): no jet, no flash, no
+   * flight of its own. `onExit` is told it came out to the hole stop, and the screen puts the camera back.
+   */
+  const abandon = useCallback((): void => {
+    const camera = latest.current.input.camera();
+    const current = latest.current.run;
+    if (camera !== null && current !== null) finish(current, camera.t, HEART, false, 'camera');
+  }, [finish]);
+
   /** A key: looking round, inside. True when it was the fall's. */
   const key = useCallback(
     (name: string): boolean => {
@@ -257,13 +267,14 @@ export function useGalaxyFall(input: GalaxyFallInput) {
     drag,
     flashSince,
     /** The header's words during the fall; null when it has none to say (no fall, or on the way out). */
-    wordsFor: (galaxy: { readonly name: string; readonly question: string }) =>
+    wordsFor: (galaxy: { readonly name: string; readonly question: string | null }) =>
       moment === null ? null : fallWords(moment, galaxy),
     flat: flatWanted(input.mode, lost, slow),
     begin,
     skip,
     leave,
     back,
+    abandon,
     key,
     cameraAt,
     tick,

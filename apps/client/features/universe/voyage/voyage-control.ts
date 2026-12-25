@@ -16,6 +16,7 @@ import type { LabelPoint } from './world-texture';
 import type { BirthHolder } from './birth/birth-holder';
 import type { GalaxyWorldData } from './galaxy/galaxy-data';
 import type { MomentState } from './galaxy/galaxy-moment';
+import type { GalaxyDisc } from './galaxy/galaxy-scene';
 
 /**
  * An account's groups as the camera reads them (#871): which star is in which cluster, where each group sits, and the group
@@ -58,6 +59,42 @@ export interface GalaxyMomentRun {
   readonly live: () => boolean;
 }
 
+/**
+ * The fall into the black hole of the galaxy `systemId` (#983), held by the stage while it runs. The driver holds the camera at
+ * the hole's stop as it says, and tells it after each frame where the hole was drawn. Only at that galaxy's heart: anywhere else
+ * the driver draws nothing of it.
+ */
+export interface GalaxyFallRun {
+  readonly systemId: string;
+  /**
+   * What the fall holds at scene time `t`, or null while no fall runs (its camera is then the stage's): how far the camera stands
+   * from the hole, how far the fall has turned the galaxy, and what the frame needs.
+   */
+  readonly at: (t: number) => FallHold | null;
+  /** A frame was drawn at scene time `t`; `heart` is where the hole stood in it (null where it was not drawn). */
+  readonly drawn: (t: number, heart: HeartOnScreen | null) => void;
+  /** The frame of the galaxy that was just drawn, to smear (web only): called only while `at` asks for it (`FallHold.snapshot`). */
+  readonly snapshot: (canvas: HTMLCanvasElement) => void;
+  /** A key (a letter, an arrow): true when the fall took it. */
+  readonly key: (name: string) => boolean;
+  /** A fall is running: the stage takes no touch and no key of its own, and the ship stands aside. */
+  readonly live: () => boolean;
+}
+
+/** What a fall holds of the frame at one moment. */
+export interface FallHold {
+  /** How far the camera stands from the hole, scene units. */
+  readonly distance: number;
+  /** How far the fall has turned the galaxy since it began, radians. */
+  readonly turn: number;
+  /** The camera is going in (the dive): the deep field streaks with it, as in a flight. */
+  readonly flying: boolean;
+  /** Something opaque covers the galaxy (the plunge, the inside, the jet): it is not drawn. */
+  readonly covered: boolean;
+  /** The frame is wanted for the smear. */
+  readonly snapshot: boolean;
+}
+
 /** The black hole of the galaxy the camera is at, as the last frame drew it: where its named button stands. */
 export interface HeartOnScreen {
   readonly systemId: string;
@@ -70,6 +107,8 @@ export interface HeartOnScreen {
   readonly visible: boolean;
   /** How strongly "The heart of …" is written: only while the hole is small. */
   readonly nameShare: number;
+  /** How the hole's disc is turned on the screen: the fall draws its matter in the disc's plane. */
+  readonly disc: GalaxyDisc;
 }
 
 /** The planet the camera is at or going to, ready to be drawn as one world. */
@@ -131,6 +170,11 @@ export interface VoyageControl {
    * draws nothing of it.
    */
   galaxyMoment?: GalaxyMomentRun | null;
+  /**
+   * The fall into a black hole that runs now, or null for none (`galaxy-fall-stage.tsx`). Set by the stage as the layer is there;
+   * the driver holds the camera only while the target is that galaxy's heart and the run says so (`FallHold`).
+   */
+  galaxyFall?: GalaxyFallRun | null;
   /**
    * The band of the screen a planet's globe seen from orbit must keep within: a short phone's chips leave its caption no
    * room under a globe of the usual size, so the camera holds a smaller one, and raises it if it must (`globeHold`).

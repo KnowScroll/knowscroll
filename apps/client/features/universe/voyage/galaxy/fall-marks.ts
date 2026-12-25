@@ -71,10 +71,33 @@ export function fallCaptions(moment: FallMoment, galaxyName: string): FallCaptio
   }
 }
 
+/**
+ * What a screen reader is told of a step (the captions are a picture, hidden from it): the words of the step as one line, said
+ * once when the step begins. The first moments of the first step say nothing, so a status region that was mounted empty has
+ * its words set into it and they are announced (a live region that appears with its words in it is not read out).
+ */
+export function fallAnnouncement(moment: FallMoment, galaxyName: string): string {
+  if (moment.seconds < 0.15 && (moment.step === 'in' || moment.step === 'edge')) return '';
+  switch (moment.step) {
+    case 'in':
+      return `Time slows for you. Out there, ${galaxyName} turns faster.`;
+    case 'edge':
+      return 'The event horizon. Nothing that crosses it comes back.';
+    case 'pull':
+      return 'Gravity wins.';
+    case 'dive':
+    case 'plunge':
+    case 'inside':
+    case 'jet':
+    case 'out':
+      return '';
+  }
+}
+
 /** The header's words during the fall (the prototype's `sync()`, map section 1.2): null once you are on your way out. */
 export function fallWords(
   moment: FallMoment,
-  galaxy: { readonly name: string; readonly question: string },
+  galaxy: { readonly name: string; readonly question: string | null },
 ): { readonly title: string; readonly line: string; readonly back: string } | null {
   switch (moment.step) {
     case 'in':
@@ -87,7 +110,8 @@ export function fallWords(
     case 'inside':
     case 'jet':
       return {
-        title: galaxy.question,
+        // Where the catalogue gives the hole no question (a person's own galaxy, until it is readable), the title is the hole's own.
+        title: galaxy.question ?? `The heart of ${galaxy.name}`,
         line: `Inside the black hole of ${galaxy.name} · drag to look round`,
         back: galaxy.name,
       };

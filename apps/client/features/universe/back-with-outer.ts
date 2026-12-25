@@ -32,6 +32,7 @@ export function backWithOuter(
   overStop: OverStop,
   galaxies: ReadonlySet<string> | null,
   momentStop: OverStop,
+  fallStop: Pick<OverStop, 'close'>,
 ): UniverseViewSession {
   // The step Back takes now. A group stop is the whole universe's: at a star or below Back is the session's own.
   const stepOf = (): BackStep => {
@@ -44,6 +45,8 @@ export function backWithOuter(
   const stepBack = (): boolean => {
     // The moment a star becomes a galaxy goes to its end first: the galaxy is there already, so Back cancels nothing.
     if (momentStop.close()) return true;
+    // A fall into the black hole takes Back first, while it runs: one step back or ahead (`use-galaxy-fall.ts`'s `back`).
+    if (fallStop.close()) return true;
     // The heart of a galaxy (its black hole) is a stop of the galaxy: Back comes out of it to the galaxy first.
     if (heartHere()) {
       outer.leaveHeart();

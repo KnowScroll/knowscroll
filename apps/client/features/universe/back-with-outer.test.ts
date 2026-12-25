@@ -1,3 +1,4 @@
+import { createFallDoor } from './voyage/galaxy/galaxy-fall-door';
 import { backWithOuter } from './back-with-outer';
 import { createOuterStop } from './voyage/outer/outer-stop';
 import { createOverStop } from './voyage/over-stop';
@@ -35,8 +36,9 @@ function backAt(options: { heart: boolean }) {
   if (options.heart) outer.enterHeart();
   const overStop = createOverStop();
   const momentStop = createOverStop();
-  const back = backWithOuter(session, outer, () => null, overStop, new Set(['g']), momentStop);
-  return { back, calls, outer, momentStop, overStop };
+  const fallDoor = createFallDoor();
+  const back = backWithOuter(session, outer, () => null, overStop, new Set(['g']), momentStop, fallDoor);
+  return { back, calls, outer, momentStop, overStop, fallDoor };
 }
 
 describe('Back and Escape while the moment a star becomes a galaxy plays', () => {
@@ -78,5 +80,44 @@ describe('Back and Escape while the moment a star becomes a galaxy plays', () =>
     expect(calls).toEqual([]);
     expect(back.back()).toBe(true);
     expect(calls).toEqual(['session back']);
+  });
+});
+
+describe('Back and Escape while the fall into the black hole runs', () => {
+  it('go to the fall first, with the heart still the place, and leave the session and the heart alone', () => {
+    const asked: string[] = [];
+    for (const key of ['back', 'escape'] as const) {
+      const { back, calls, outer, fallDoor } = backAt({ heart: true });
+      fallDoor.answer({
+        begin: () => undefined,
+        back: () => {
+          asked.push(key);
+          return true;
+        },
+      });
+      expect(back[key]()).toBe(true);
+      expect(outer.getState().heart).toBe(true);
+      expect(calls).toEqual([]);
+    }
+    expect(asked).toEqual(['back', 'escape']);
+  });
+
+  it('ask the moment first, so the two never both take one press', () => {
+    const { back, momentStop, fallDoor } = backAt({ heart: true });
+    const order: string[] = [];
+    momentStop.set(() => {
+      order.push('moment');
+      return true;
+    });
+    fallDoor.answer({ begin: () => undefined, back: () => (order.push('fall'), true) });
+    back.back();
+    expect(order).toEqual(['moment']);
+  });
+
+  it('are the screen’s own once the fall has nothing to take: the heart is left first', () => {
+    const { back, outer, fallDoor } = backAt({ heart: true });
+    fallDoor.answer({ begin: () => undefined, back: () => false });
+    expect(back.back()).toBe(true);
+    expect(outer.getState().heart).toBe(false);
   });
 });

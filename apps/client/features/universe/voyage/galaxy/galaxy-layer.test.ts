@@ -31,6 +31,7 @@ const frame: GalaxyLayerFrame = {
   inside: false,
   near: null,
   moment: null,
+  turned: new Map<string, number>(),
 };
 
 /** A scene with the camera `distance` from the galaxy's middle, looking at it from the voyage's 30 degrees. */
@@ -69,6 +70,27 @@ describe('the galaxy layer', () => {
     expect(heart).not.toBeNull();
     expect(heart!.name).toBe(`The heart of ${base.name}`);
     expect(layer.heart('another')).toBeNull();
+    layer.dispose();
+  });
+
+  it('turns a galaxy by what a fall into its black hole turned it, and only that galaxy, and says how the hole’s disc is turned', () => {
+    const layer = createGalaxyLayer();
+    const space = sceneAt(galaxyDistances(SCALE_A, size).galaxy);
+    layer.attach(space, worldsOf([base.id]));
+    const stars = () =>
+      layer
+        .anchors()
+        .filter((anchor) => anchor.kind === 'system')
+        .map((anchor) => [Math.round(anchor.x * 100) / 100, Math.round(anchor.y * 100) / 100]);
+    layer.draw(space, frame);
+    const rest = stars();
+    layer.draw(space, { ...frame, turned: new Map([[base.id, 1.3]]) });
+    expect(stars()).not.toEqual(rest);
+    layer.draw(space, { ...frame, turned: new Map([['another', 1.3]]) });
+    expect(stars()).toEqual(rest);
+    const disc = layer.heart(base.id)!.disc;
+    expect(Math.hypot(disc.axisX, disc.axisY)).toBeCloseTo(1, 6);
+    expect(disc.axisLength).toBeGreaterThan(0);
     layer.dispose();
   });
 

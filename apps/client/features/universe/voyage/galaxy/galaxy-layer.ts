@@ -43,6 +43,8 @@ export interface GalaxyLayerFrame {
   readonly near: { readonly systemId: string; readonly topicId: string; readonly facetId: string | null } | null;
   /** The moment of promotion playing in the galaxy `systemId` this frame, and its state (`galaxy-moment.ts`); null for none. */
   readonly moment: { readonly systemId: string; readonly state: MomentState } | null;
+  /** How far a fall into a black hole has turned a galaxy, radians, by system id (`fall-run.ts`'s `fallTurn`): added to its own turn, and kept after the fall. */
+  readonly turned: ReadonlyMap<string, number>;
 }
 
 export interface GalaxyLayer {
@@ -191,7 +193,7 @@ export function createGalaxyLayer(): GalaxyLayer {
           {
             t: frame.t,
             motion: frame.motion,
-            turn: turnOf(world, frame.t, frame.motion),
+            turn: turnOf(world, frame.t, frame.motion) + (frame.turned.get(systemId) ?? 0),
             distances,
             distance: camera.position.distanceTo(centre),
             share: frame.share,
@@ -265,6 +267,7 @@ export function createGalaxyLayer(): GalaxyLayer {
         radiusPx: view.heart.radiusPx,
         visible: view.heart.visible && view.look.hole > 0.01,
         nameShare: view.look.heartName,
+        disc: view.disc,
       };
     },
     hide() {
