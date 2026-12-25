@@ -376,7 +376,7 @@ test.describe('on a desktop', () => {
  * corner, and a button the keyboard reaches inside the stage must have part of its box on the stage. The round ends at a
  * stable marker: the first press whose focus is outside the stage (it must come within the cap, or Tab is trapped). Focus
  * lost to the page's body before any stop of the stage was reached fails. At the end the frame loop must still be drawing:
- * a count taken after the round is compared with one taken a little later, so a loop that paused fails.
+ * the count of frames taken after the round must grow within 1.5 s, so a loop that paused fails.
  * Returns how many tab stops of the stage it reached.
  */
 async function tabRound(page: Page): Promise<number> {
@@ -423,8 +423,13 @@ async function tabRound(page: Page): Promise<number> {
   }
   expect(left, 'Tab never left the stage within 80 presses').toBe(true);
   const after = (await frameStamps(page)).length;
-  await page.waitForTimeout(1500);
-  expect((await frameStamps(page)).length, 'the frame loop paused').toBeGreaterThan(after);
+  await expect
+    .poll(async () => (await frameStamps(page)).length, {
+      message: 'the frame loop paused',
+      timeout: 1500,
+      intervals: [100],
+    })
+    .toBeGreaterThan(after);
   return reached;
 }
 
