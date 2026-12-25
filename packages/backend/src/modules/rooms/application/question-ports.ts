@@ -1,6 +1,6 @@
 /**
  * The rows of a question left for people (migration 0089, D-242) as the use cases read them. The store that reads and writes them is
- * `QuestionStore` in `ports.ts`, with the room's other stores. A question is a topic tagged `question`; what is new is only the
+ * `QuestionStore` in `ports/discussions.ts`, with the room's other stores. A question is a topic tagged `question`; what is new is only the
  * starter's notice state.
  */
 

@@ -186,6 +186,8 @@ The worker's `RunReelFeed` consumes the `rooms.reel-feed` queue (cron every minu
 
 Dependency direction: `domain/` (pure rules: join decision, ask bounds, contribution text rules,
 cursors) <- `application/` (use cases over ports) <- `adapters/` (PostgreSQL, Nest providers, erasure).
+The ports are one file per area in `application/ports/`, listed by `application/ports.ts`. Composition roots import
+`adapters/nest-providers.ts`, which lists `port-wiring.ts`, `api-providers.ts` and `worker-providers.ts`.
 
 The resident director has a folder of its own in each layer (Rooms v6, #964): `domain/residents/` (roles, the cast and `checkCast`, the router,
 triggers, asks, contribution rules, answer support, finds, memory and away rules) and `application/residents/` (the cast checks and passes, the
