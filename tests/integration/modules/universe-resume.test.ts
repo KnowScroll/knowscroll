@@ -27,11 +27,20 @@ function ready(result: Awaited<ReturnType<Cases['navigate']>>): Ready {
 describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () => {
   let database: TestDatabase<Database>;
   let cases: Cases;
+  /** Every statement the use cases send. */
+  let statements = 0;
   const parts: Record<'one' | 'two' | 'three', { assetId: string; assetRevision: number }> = {} as never;
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('universe_resume');
-    cases = await scrollUseCases(database);
+    const counted = database.db.withPlugin({
+      transformQuery: ({ node }) => {
+        statements += 1;
+        return node;
+      },
+      transformResult: ({ result }) => Promise.resolve(result),
+    });
+    cases = await scrollUseCases({ ...database, db: counted });
     const publish = async (key: RecipeKey) => {
       const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
       source.assetId = RECIPES[key].assetId;
@@ -166,6 +175,68 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
     await sql`update experience.exposures set activated_at = now() - interval '40 days'
       where universe_id = ${person.universeId}::uuid`.execute(database.db);
     expect(await resumeOf(person)).toBeNull();
+  });
+
+  async function hide(person: FixturePerson, assetId: string) {
+    await sql`insert into experience.action_state (universe_id, privacy_epoch, asset_id, hidden)
+      values (${person.universeId}::uuid, 1, ${assetId}::uuid, true)`.execute(database.db);
+  }
+
+  it('passes over a next Part that is hidden, and offers the one after an earlier opening instead', async () => {
+    const person = await seedPerson(database.db);
+    await readPart(person, parts.two);
+    await readPart(person, parts.one);
+    // Part 1 is the newest opening, but its next Part has been opened; Part 3, after the older opening, has not.
+    expect(await resumeOf(person)).toMatchObject({ assetId: parts.three.assetId, part: 3 });
+    await hide(person, parts.three.assetId);
+    expect(await resumeOf(person)).toBeNull();
+    const other = await seedPerson(database.db);
+    await readPart(other, parts.one);
+    await hide(other, parts.two.assetId);
+    expect(await resumeOf(other)).toBeNull();
+  });
+
+  it('offers no Part that was withdrawn, none after a withdrawn Scroll, and none over a retired link', async () => {
+    const person = await seedPerson(database.db);
+    await readPart(person, parts.one);
+    const setStatus = (assetId: string, status: 'admitted' | 'withdrawn') =>
+      database.db.updateTable('content.assets').set({ status }).where('id', '=', assetId).execute();
+    const setLink = (active: boolean) =>
+      database.db
+        .updateTable('content.continuity_links')
+        .set({ active })
+        .where('source_asset_id', '=', parts.one.assetId)
+        .where('direction', '=', 'next')
+        .execute();
+    for (const [retire, restore] of [
+      [() => setStatus(parts.two.assetId, 'withdrawn'), () => setStatus(parts.two.assetId, 'admitted')],
+      [() => setStatus(parts.one.assetId, 'withdrawn'), () => setStatus(parts.one.assetId, 'admitted')],
+      [() => setLink(false), () => setLink(true)],
+    ] as const) {
+      expect(await resumeOf(person)).toMatchObject({ assetId: parts.two.assetId });
+      try {
+        await retire();
+        expect(await resumeOf(person)).toBeNull();
+      } finally {
+        await restore();
+      }
+    }
+    expect(await resumeOf(person)).toMatchObject({ assetId: parts.two.assetId });
+  });
+
+  it('asks the database no more for eight openings with nothing to offer than for one', async () => {
+    const person = await seedPerson(database.db);
+    await hide(person, parts.two.assetId);
+    const statementsOfARead = async () => {
+      statements = 0;
+      expect(await resumeOf(person)).toBeNull();
+      return statements;
+    };
+    await readPart(person, parts.one);
+    const afterOne = await statementsOfARead();
+    for (let opening = 1; opening < 8; opening++) await readPart(person, parts.one);
+    expect(afterOne).toBeGreaterThan(0);
+    expect(await statementsOfARead()).toBe(afterOne);
   });
 
   it('is a read: it writes no exposure, receipt or revision', async () => {
