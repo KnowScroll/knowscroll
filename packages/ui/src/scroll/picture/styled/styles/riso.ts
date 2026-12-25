@@ -1,6 +1,7 @@
 import { clamp, f1 } from '../util';
 import type { Palette, PictureStyle, Point } from '../types';
 import { mixHex } from './colour';
+import { limbsOf, type Tri } from './figure-pose';
 import { defineStyle, memoPalette } from './style';
 
 /**
@@ -69,8 +70,6 @@ const PAL: Record<'light' | 'dark', Omit<RisoPalette, 'dark' | 'accent'>> = {
 };
 
 const palette = memoPalette((dark): RisoPalette => ({ dark, accent: 'pink', ...PAL[dark ? 'dark' : 'light'] }));
-
-type Tri = readonly [Point, Point, Point];
 
 export const riso: PictureStyle = defineStyle({
   id: 'riso',
@@ -200,74 +199,7 @@ export const riso: PictureStyle = defineStyle({
     const Y = (dy: number): number => f1(feetY - dy * h);
     const pt = (a: Point): string => `${X(a[0])} ${Y(a[1])}`;
     const limb = (pts: Tri): string => `M${pt(pts[0])}Q${pt(pts[1])} ${pt(pts[2])}`;
-    const legs: readonly Tri[] =
-      pose === 'walk'
-        ? [
-            [
-              [-0.03, 0.46],
-              [-0.1, 0.24],
-              [-0.19, 0.02],
-            ],
-            [
-              [0.03, 0.46],
-              [0.09, 0.24],
-              [0.2, 0.02],
-            ],
-          ]
-        : [
-            [
-              [-0.04, 0.46],
-              [-0.06, 0.24],
-              [-0.07, 0.02],
-            ],
-            [
-              [0.04, 0.46],
-              [0.06, 0.24],
-              [0.07, 0.02],
-            ],
-          ];
-    const back: Tri =
-      pose === 'walk'
-        ? [
-            [-0.11, 0.7],
-            [-0.2, 0.58],
-            [-0.24, 0.47],
-          ]
-        : [
-            [-0.11, 0.7],
-            [-0.15, 0.58],
-            [-0.14, 0.45],
-          ];
-    const front: Tri =
-      pose === 'point'
-        ? [
-            [0.11, 0.7],
-            [0.25, 0.73],
-            [0.4, 0.76],
-          ]
-        : pose === 'wave'
-          ? [
-              [0.11, 0.7],
-              [0.2, 0.85],
-              [0.22, 0.99],
-            ]
-          : pose === 'think'
-            ? [
-                [0.11, 0.69],
-                [0.17, 0.58],
-                [0.06, 0.8],
-              ]
-            : pose === 'walk'
-              ? [
-                  [0.11, 0.7],
-                  [0.19, 0.6],
-                  [0.25, 0.51],
-                ]
-              : [
-                  [0.11, 0.7],
-                  [0.15, 0.58],
-                  [0.14, 0.45],
-                ];
+    const { legs, back, front } = limbsOf(pose);
     const body = (parent: Element, c: string, dx: number, dy: number): void => {
       const b = k.el(
         'g',

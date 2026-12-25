@@ -3,50 +3,38 @@ import {
   apiProblem,
   recordingCommandFields,
   freezeRecordingCommand,
-  createReelRecorder,
-  createScrollRecorder,
   feedbackFor,
-  parseScrollDocument,
   ScopeEndedError,
   type AccountScope,
   type AvailableRegionPreview,
   type KeepPlaceHandle,
   type KeepPlaceState,
 } from '@knowscroll/client-core';
-import {
-  ActivateOfferResponseSchema,
-  RegionEncounterOpenRequestSchema,
-  RegionEncounterOpenResponseSchema,
-  RegionEncounterPreviewResponseSchema,
-} from '@knowscroll/contracts';
+import { ActivateOfferResponseSchema } from '@knowscroll/contracts';
 import type {
   ApplyActionRequest,
   ActivateExposureRequest,
-  ClientCapabilities,
   EncounterOffer,
   ExposureContextResponse,
   KeepEntryRef,
   NavigateExperienceRequest,
   NavigationOutcome,
-  OfferCover,
   CoverPass,
 } from '@knowscroll/contracts';
 import { afterPendingBack } from '../../platform/after-pending-back';
-import type { AnyOpenedScroll } from '../scroll/scroll-session';
 import { createRequestSession, type AskAnchor, type RequestMode } from '../requests/request-session';
 import { savedRemovalFor, type SavedRemovalState } from '../saved/saved-query';
 import type { EncounterGestureMove } from './gestures/arbitration';
 import { ENCOUNTER_CAPABILITIES } from './capabilities';
-import { createEncounterHistory, readResume, type EncounterEntry } from './encounter-history';
-import {
-  keepBridgeFor,
-  refreshKeep,
-  sameKeep,
-  keepPositionFor,
-  checkpointPosition,
-  type AvailableKeep,
-} from '../saved/keep-place-bridge';
+import { coveredOffers, createCoverHands, type CoverHand, type CoveredOffer, type ReadyOutcome } from './cover-hand';
+import { createEncounterHistory, type EncounterEntry } from './encounter-history';
+import { createEntryActions } from './entry-actions';
+import { createKeepCheckpoint } from './keep-checkpoint';
+import { loadEntry, type EntryOrigin, type OfferActivation } from './load-entry';
+import { regionOpening } from './region-opening';
+import { keepBridgeFor, refreshKeep, sameKeep, keepPositionFor, type AvailableKeep } from '../saved/keep-place-bridge';
 
+export type { CoverHand, CoveredOffer } from './cover-hand';
 export type EncounterPhase =
   | 'keep_blocked'
   | 'idle'
@@ -87,49 +75,9 @@ export interface EncounterState {
   readonly removal?: SavedRemovalState;
 }
 type Intent = NavigateExperienceRequest['intent'];
-type ReadyOutcome = Extract<NavigationOutcome, { status: 'ready' }>;
-/** A Scroll offer the server sent with its cover (`offer-cover.v1` or `offer-cover.v2`). */
-export type CoveredOffer = EncounterOffer & { readonly cover: OfferCover };
-/**
- * Covers in Explore (#745): the Scroll offers of one outcome, shown one at a time and opened only on a tap. A hand is
- * dealt by the moves the system chooses (a first open, a move to a new subject, more covers); a move the person names
- * (a Part, a related link, a format switch, Keep, a region) opens at once as before.
- */
-export interface CoverHand {
-  readonly id: string;
-  readonly outcome: ReadyOutcome;
-  /** The Scroll offers of the outcome that carry a cover, in the server's order. */
-  readonly offers: readonly CoveredOffer[];
-  /** Which cover is up. */
-  readonly index: number;
-  /** The entry that was current when the hand was dealt: Back from the covers returns to it. */
-  readonly origin?: string;
-  /** When the hand arrived, on this device's clock: its offers can be opened for fifteen minutes. */
-  readonly dealtAt: number;
-  /** The recording fields the hand's command was sent with; an opened cover records only if they still hold. */
-  readonly commandFields?: { recordingGeneration?: number };
-}
-/**
- * Offers expire fifteen minutes after the server makes them. A hand is treated as spent a little earlier, so a tap near
- * the end does not race the server's clock; a spent hand is replaced by a fresh one rather than refused.
- */
-const HAND_LIFE_MS = 14 * 60_000;
-const isCovered = (offer: EncounterOffer): offer is CoveredOffer =>
-  offer.metadata.kind === 'scroll' && offer.cover !== undefined;
-/** The most passes one request carries (the contract's bound); any more wait for the next request. */
-const PASSES_PER_REQUEST = 9;
-/** How long a cover was on screen, in the coarse bands a pass is reported in. Under 1.5 s is a glance, not a reading. */
-function onScreenBand(ms: number): CoverPass['onScreen'] {
-  return ms < 1500 ? 'under_1_5s' : ms <= 5000 ? '1_5s_to_5s' : 'over_5s';
-}
 /** Passes and cover time are personal: they are sent only with a command made while recording is on (an odd generation). */
 const recordingOn = (fields: { recordingGeneration?: number } | undefined) =>
   fields?.recordingGeneration !== undefined && fields.recordingGeneration % 2 === 1;
-/** The covers an outcome deals: only when its first offer is a Scroll with a cover. A Reel first plays as before. */
-function coveredOffers(outcome: ReadyOutcome): readonly CoveredOffer[] | undefined {
-  if (!isCovered(outcome.offer)) return undefined;
-  return [outcome.offer, ...outcome.bufferedOffers].filter(isCovered);
-}
 /**
  * A move to a new subject names the format the person is in, so "next" stays a Reel after a Reel and a
  * Scroll after a Scroll; the other moves are not about format. The server falls back to the other
@@ -137,10 +85,6 @@ function coveredOffers(outcome: ReadyOutcome): readonly CoveredOffer[] | undefin
  */
 const inFormat = (intent: Intent, format: 'reel' | 'scroll'): Intent =>
   intent.mode === 'vertical' ? { ...intent, format } : intent;
-type OfferActivation = Extract<
-  Awaited<ReturnType<AccountScope['api']['experience']['activateExposure']>>,
-  { sessionId: string }
->;
 interface Work {
   region?: true;
   /**
@@ -165,31 +109,24 @@ interface Work {
   entry?: EncounterEntry;
 }
 
-const capabilityKey = (value: ClientCapabilities | undefined) =>
-  value &&
-  JSON.stringify([
-    value.documentSchemas,
-    value.pictureKinds ?? null,
-    Object.keys(value.blocks)
-      .sort()
-      .map((key) => [key, value.blocks[key]]),
-  ]);
+const originOf = (work: Work | undefined): EntryOrigin => ({
+  fromKeep: work?.keep !== undefined,
+  ...(work?.fromCover ? { fromCover: work.fromCover } : {}),
+  // Both the offer's original producer and activation must belong to this generation.
+  ...(work?.commandFields?.recordingGeneration !== undefined &&
+  work.activationBody?.recordingGeneration === work.commandFields.recordingGeneration
+    ? {
+        recording: {
+          recordingGeneration: work.commandFields.recordingGeneration,
+          recordingSessionId: work.activateId,
+        },
+      }
+    : {}),
+});
 
 /** One in-memory controller per AccountScope. Component unmounts park; only scope end disposes. */
 export function createEncounterSession(scope: AccountScope, newId: () => string) {
-  const history = createEncounterHistory(scope, 20, (entry, captured) => {
-    const handle = checkpointFor(entry);
-    if (!valid() || !entry.context.actions.saved || !handle) return;
-    const position = checkpointPosition(entry, captured);
-    const current = handle.getState();
-    if (!position || current.status !== 'ready' || current.snapshot?.status !== 'available') return;
-    if (
-      current.snapshot.place.status === 'set' &&
-      JSON.stringify(current.snapshot.place.position) === JSON.stringify(position)
-    )
-      return;
-    handle.setPosition(position);
-  });
+  const history = createEncounterHistory(scope, 20, (entry, captured) => checkpoint.record(entry, captured));
   const removal = savedRemovalFor(scope, newId);
   const feedback = feedbackFor({ scope, newId });
   const listeners = new Set<() => void>();
@@ -200,105 +137,39 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   let work: Work | undefined;
   let regionOrigin: { returnToMap: () => void; label: string; entry?: string; returned: boolean } | undefined;
   let latestSession: { sessionId: string; intentRevision: number } | undefined;
-  /** The last hand dealt; it outlives its screen so Back from a cover's essay can return to it. */
-  let hand: CoverHand | undefined;
   /** A cover's offer turned out spent: once the failed open has unwound, a fresh hand is dealt. */
   let redealAfterRun = false;
-  /** How long each cover of the session has been on screen, by offer, and since when the one showing now has been. */
-  const coverTime = new Map<string, number>();
-  let coverShownSince: { readonly offerId: string; readonly at: number } | undefined;
-  /** Covers moved past and not yet reported; they go with the next open of a cover or request for more (#748). */
-  const pendingPasses = new Map<string, CoverPass>();
-  let action: { readonly input: ApplyActionRequest; readonly entry: EncounterEntry } | undefined;
-  let actionRunning = false;
   let contextSerial = 0;
-  let checkpoint: KeepPlaceHandle | undefined;
-  let checkpointOwner: { entry: EncounterEntry; assetId: string; assetRevision: number } | undefined;
-  let checkpointOff: (() => void) | undefined;
-  let checkpointSerial = 0;
-  const retiring = new Map<KeepPlaceHandle, () => void>();
-  function retire(handle: KeepPlaceHandle) {
-    const complete = () => {
-      const current = handle.getState();
-      if (current.write !== 'idle' && current.status !== 'ended') return;
-      retiring.get(handle)?.();
-      retiring.delete(handle);
-      handle.release();
-    };
-    retiring.set(handle, handle.subscribe(complete));
-    complete();
-  }
-  function releaseCheckpoint() {
-    checkpointSerial++;
-    checkpointOff?.();
-    checkpointOff = undefined;
-    if (checkpoint) {
-      const current = checkpoint.getState();
-      if (live && scope.active && current.write !== 'idle' && retiring.size < 20) retire(checkpoint);
-      else checkpoint.release();
-    }
-    checkpoint = undefined;
-    checkpointOwner = undefined;
-    if (live && scope.active) publish({ keepPlace: undefined });
-  }
-  // A scalar Reel position is valid for many assets; handle ownership must be exact, too.
-  function checkpointFor(entry = history.current()) {
-    return entry &&
-      checkpointOwner?.entry === entry &&
-      checkpointOwner.assetId === entry.offer.assetId &&
-      checkpointOwner.assetRevision === entry.offer.assetRevision
-      ? checkpoint
-      : undefined;
-  }
   const valid = () => live && scope.active;
   const publish = (patch: Partial<EncounterState> = {}) => {
     if (!valid()) return;
     state = { ...state, ...patch, entry: history.current(), trail: history.list() };
     listeners.forEach((listener) => listener());
   };
+  const hands = createCoverHands(newId);
+  const checkpoint = createKeepCheckpoint({
+    scope,
+    valid,
+    current: () => history.current(),
+    inFront: () => foreground && !state.overlay,
+    active: () => state.phase === 'active',
+    publish: (keepPlace) => publish({ keepPlace }),
+  });
+  const actions = createEntryActions({
+    scope,
+    newId,
+    valid,
+    current: () => history.current(),
+    moving: () => work !== undefined,
+    publish,
+    saved: (entry) => void checkpoint.saveActualPlace(entry),
+    rereadContext: (entry) => context(entry),
+  });
   const removalOff = removal.subscribe(() => {
     if (!valid()) return;
     publish({ removal: removal.getState() });
     if (removal.getState().status === 'confirmed') void refreshContext();
   });
-  function ensureCheckpoint(entry: EncounterEntry) {
-    if (checkpointFor(entry)) return checkpointFor(entry);
-    releaseCheckpoint();
-    checkpoint = keepBridgeFor(scope).retain({
-      assetId: entry.offer.assetId,
-      assetRevision: entry.offer.assetRevision,
-    });
-    if (!checkpoint) return undefined;
-    checkpointOwner = { entry, assetId: entry.offer.assetId, assetRevision: entry.offer.assetRevision };
-    const handle = checkpoint;
-    // The newly retained handle now owns any earlier pending command for this exact target.
-    for (const [previous, off] of retiring) {
-      const target = previous.getState().snapshot?.target;
-      if (target?.assetId !== entry.offer.assetId || target.assetRevision !== entry.offer.assetRevision) continue;
-      off();
-      retiring.delete(previous);
-      previous.release();
-    }
-    checkpointOff = handle.subscribe(() => {
-      if (valid() && checkpointFor() === handle) publish({ keepPlace: handle.getState() });
-    });
-    return handle;
-  }
-  async function saveActualPlace(entry: EncounterEntry) {
-    const handle = ensureCheckpoint(entry);
-    if (!handle) return;
-    try {
-      await refreshKeep(scope, handle);
-      if (!valid() || history.current() !== entry || checkpointFor(entry) !== handle || !foreground || state.overlay)
-        return;
-      const actual = entry.surface?.capture();
-      const position = actual && checkpointPosition(entry, actual);
-      if (position) handle.setPosition(position);
-    } catch {
-      if (valid() && checkpointFor(entry) === handle)
-        publish({ keepPlace: { ...handle.getState(), status: 'unavailable', reason: 'entry_unavailable' } });
-    }
-  }
   const latest = (session: { sessionId: string; intentRevision: number } | undefined) => {
     if (
       session &&
@@ -367,86 +238,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     }
     // A failure is shown on its own screen with its retry, never behind a cover that can no longer move.
     publish({ phase: problem ? 'error' : 'offline', covers: undefined });
-  }
-  async function loadEntry(offer: EncounterOffer, activation: OfferActivation): Promise<EncounterEntry> {
-    const exposureId = activation.exposureId;
-    const response = await scope.api.experience.exposureContext({ exposureId });
-    if (!valid()) throw new ScopeEndedError();
-    if (
-      response.exposureId !== exposureId ||
-      response.assetId !== offer.assetId ||
-      response.assetRevision !== offer.assetRevision ||
-      response.session?.sessionId !== activation.sessionId
-    )
-      throw new Error('context_lineage');
-    latest(response.session);
-    scope.queryClient.setQueryData(scope.queryKey('encounter', 'context', exposureId), response);
-    const common = {
-      offer,
-      exposureId,
-      sessionId: activation.sessionId,
-      context: response,
-      position: work?.keep ? undefined : readResume(scope, offer.assetId, offer.assetRevision),
-      ...(work?.keep ? { keepOrigin: true } : {}),
-      ...(work?.fromCover ? { fromCover: work.fromCover } : {}),
-      restored: offer.relation.kind === 'return',
-      started: false,
-      suspended: false,
-      disposed: false,
-    };
-    const exposure = {
-      exposureId,
-      assetId: offer.assetId,
-      assetRevision: offer.assetRevision,
-      // Both the offer's original producer and activation must belong to this generation.
-      ...(work?.commandFields?.recordingGeneration !== undefined &&
-      work.activationBody?.recordingGeneration === work.commandFields.recordingGeneration
-        ? { recordingGeneration: work.commandFields.recordingGeneration, recordingSessionId: work.activateId }
-        : {}),
-    };
-    if (offer.metadata.kind === 'scroll') {
-      const loaded = await scope.api.experience.exposureDocument({ exposureId });
-      if (!valid()) throw new ScopeEndedError();
-      const parsed = parseScrollDocument(loaded.document);
-      if (
-        parsed.kind !== 'valid' ||
-        loaded.exposureId !== exposureId ||
-        loaded.assetId !== offer.assetId ||
-        loaded.assetRevision !== offer.assetRevision ||
-        parsed.document.assetId !== offer.assetId ||
-        parsed.document.revision !== offer.assetRevision
-      )
-        throw new Error('document_lineage');
-      const lineage = {
-        ...exposure,
-        degradedEssential: loaded.degradedEssential,
-        ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
-        ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
-      };
-      const scroll: AnyOpenedScroll =
-        parsed.schema === 'v2'
-          ? { ...lineage, document: parsed.document }
-          : parsed.schema === 'v3'
-            ? { ...lineage, document: parsed.document }
-            : { ...lineage, document: parsed.document };
-      return {
-        ...common,
-        kind: 'scroll',
-        scroll,
-        recorder: createScrollRecorder({ exposure, scope, newId }),
-      };
-    }
-    const grant = await scope.api.media.grant({ exposureId });
-    if (!valid()) throw new ScopeEndedError();
-    if (grant.document.assetId !== offer.assetId || grant.document.revision !== offer.assetRevision)
-      throw new Error('media_lineage');
-    return {
-      ...common,
-      kind: 'reel',
-      document: grant.document,
-      mediaGrant: { path: grant.path, expiresAt: grant.expiresAt },
-      recorder: createReelRecorder({ exposure, durationMs: grant.document.durationMs, scope, newId }),
-    };
   }
   async function run() {
     if (busy || !valid() || !work) return;
@@ -520,7 +311,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
           throw new Error('activation_lineage');
         current.activation = activated;
       }
-      current.entry ??= await loadEntry(outcome.offer, current.activation);
+      current.entry ??= await loadEntry(
+        { scope, newId, valid, origin: () => originOf(work), contextLoaded: (response) => latest(response.session) },
+        outcome.offer,
+        current.activation,
+      );
       if (!valid() || work !== current) {
         current.entry?.recorder.end();
         return;
@@ -560,7 +355,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         current.keep.handle?.release();
         current.keep.handle = undefined;
       }
-      releaseCheckpoint();
+      checkpoint.release();
       history.push(current.entry);
       if (current.region && regionOrigin) regionOrigin.entry = current.entry.exposureId;
       work = undefined;
@@ -621,65 +416,22 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   function dealHand(outcome: ReadyOutcome, offers: readonly CoveredOffer[], commandFields?: Work['commandFields']) {
     work = undefined;
     history.park();
-    hand = {
-      id: newId(),
-      outcome,
-      offers,
-      index: 0,
-      ...(history.current() ? { origin: history.current()!.exposureId } : {}),
-      dealtAt: Date.now(),
-      ...(commandFields ? { commandFields } : {}),
-    };
-    // Time kept for covers of earlier hands is no longer needed once nothing waits to report it.
-    for (const offerId of [...coverTime.keys()]) if (!pendingPasses.has(offerId)) coverTime.delete(offerId);
+    const hand = hands.deal({ outcome, offers, origin: history.current()?.exposureId, commandFields });
     publish({ phase: 'covers', outcome: undefined, covers: hand });
     clockCover();
   }
-  /** Starts the clock of the cover on screen now; the one before it stops. A cover counts only while Explore is in front. */
+  /** Starts the clock of the cover on screen now. A cover counts only while Explore is in front. */
   function clockCover() {
-    stopCoverClock();
-    const shown = state.covers;
-    if (shown && foreground && state.phase === 'covers')
-      coverShownSince = { offerId: shown.offers[shown.index]!.offerId, at: Date.now() };
+    hands.startClock(foreground && state.phase === 'covers' ? state.covers : undefined);
   }
-  function stopCoverClock() {
-    if (!coverShownSince) return;
-    const { offerId, at } = coverShownSince;
-    coverTime.set(offerId, (coverTime.get(offerId) ?? 0) + Math.max(0, Date.now() - at));
-    coverShownSince = undefined;
-  }
-  /** The cover on screen was moved past without being opened: a pass, reported with the next open or request for more. */
-  function passShown(way: CoverPass['way']) {
-    const shown = state.covers;
-    if (!shown) return;
-    stopCoverClock();
-    const offerId = shown.offers[shown.index]!.offerId;
-    pendingPasses.set(offerId, { offerId, onScreen: onScreenBand(coverTime.get(offerId) ?? 0), way });
-  }
-  /** The passes one request carries, taken from the pending ones; a cover being opened is not a pass. */
-  function takePasses(opening?: string): CoverPass[] {
-    if (opening !== undefined) pendingPasses.delete(opening);
-    const taken = [...pendingPasses.values()].slice(0, PASSES_PER_REQUEST);
-    for (const pass of taken) pendingPasses.delete(pass.offerId);
-    return taken;
-  }
-  /** Whether the hand is still the session's latest and its offers have life left, so one of them can still open. */
-  function handOpen(candidate: CoverHand | undefined): candidate is CoverHand {
-    return (
-      candidate !== undefined &&
-      candidate === hand &&
-      latestSession?.sessionId === candidate.outcome.sessionId &&
-      latestSession.intentRevision === candidate.outcome.intentRevision &&
-      Date.now() - candidate.dealtAt < HAND_LIFE_MS
-    );
-  }
+  const handOpen = (candidate: CoverHand | undefined) => hands.canOpen(candidate, latestSession);
   /** Moves the hand on screen to another of its covers. */
   function showCover(index: number) {
+    const hand = hands.last();
     if (!hand || state.covers !== hand || index < 0 || index >= hand.offers.length || work || busy) return false;
     // Moving down past a cover passes it; moving back up to an earlier one passes nothing.
-    if (index > hand.index) passShown('next_cover');
-    hand = { ...hand, index };
-    publish({ covers: hand });
+    if (index > hand.index) hands.pass(hand, 'next_cover');
+    publish({ covers: hands.turnTo(hand, index) });
     clockCover();
     return true;
   }
@@ -688,22 +440,22 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     const shown = state.covers;
     if (!shown?.origin) return false;
     if (history.current()?.exposureId !== shown.origin && !history.restore(shown.origin)) return false;
-    passShown('left');
-    releaseCheckpoint();
+    hands.pass(shown, 'left');
+    checkpoint.release();
     contextSerial += 1;
     publish({ phase: 'active', outcome: undefined, covers: undefined });
     return true;
   }
   /** Back from an essay opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
   function backToCover(index: number) {
+    const hand = hands.last();
     if (!hand) return false;
     // Step back over the essay to the entry the hand was dealt over, so leaving the covers later lands there.
     if (hand.origin !== undefined && history.list().at(-2)?.exposureId === hand.origin) history.back();
     else history.park();
-    releaseCheckpoint();
+    checkpoint.release();
     contextSerial += 1;
-    hand = { ...hand, index };
-    publish({ phase: 'covers', outcome: undefined, covers: hand });
+    publish({ phase: 'covers', outcome: undefined, covers: hands.turnTo(hand, index) });
     clockCover();
     return true;
   }
@@ -713,13 +465,13 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
    * the cover on screen was left, when moving on passes it.
    */
   function moreCovers(way?: CoverPass['way']) {
-    if (!valid() || work || busy || actionRunning || action !== undefined) return false;
+    if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
     const shown = state.covers;
-    if (way) passShown(way);
-    else stopCoverClock();
+    if (way) hands.pass(shown, way);
+    else hands.stopClock();
     const after =
       shown && latestSession ? { decisionId: shown.outcome.decisionId, format: 'scroll' as const } : undefined;
-    return open({ kind: 'discover' }, undefined, undefined, after && { after, passes: takePasses() });
+    return open({ kind: 'discover' }, undefined, undefined, after && { after, passes: hands.takePasses() });
   }
   const begin = (
     command: Work['command'],
@@ -728,11 +480,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     choose?: Work['choose'],
     deal = false,
   ) => {
-    if (!valid() || work || busy || actionRunning) return;
+    if (!valid() || work || busy || actions.running()) return;
     // A move the person names (Keep, a region, a requested Scroll) leaves the cover on screen behind, a pass, and takes the
     // covers down: its own screens show from here.
     if (state.covers && !deal) {
-      passShown('left');
+      hands.pass(state.covers, 'left');
       publish({ covers: undefined });
     }
     work = {
@@ -751,7 +503,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     choose?: Work['choose'],
     more?: { readonly after: { decisionId: string; format: 'reel' | 'scroll' }; readonly passes: readonly CoverPass[] },
   ) => {
-    if (!valid() || work || busy || actionRunning || action !== undefined) return false;
+    if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
     target = freezeRecordingCommand(target);
     regionOrigin = undefined;
     const commandId = newId();
@@ -843,7 +595,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   };
   const restore = (exposureId: string) => {
     if (work || busy || !history.restore(exposureId)) return;
-    releaseCheckpoint();
+    checkpoint.release();
     contextSerial += 1;
     requests.visible(false);
     publish({ phase: 'active', outcome: undefined, overlay: false, overlayOwner: undefined, covers: undefined });
@@ -854,7 +606,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
    */
   async function notInterested() {
     const entry = history.current();
-    if (!entry || !valid() || state.phase !== 'active' || busy || work || actionRunning) return false;
+    if (!entry || !valid() || state.phase !== 'active' || busy || work || actions.running()) return false;
     const failed = feedback.getState().notInterested;
     const again = failed.status === 'failed' && failed.step === 'mark' && failed.assetId === entry.offer.assetId;
     const saved = again
@@ -889,7 +641,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       !valid() ||
       work ||
       busy ||
-      action !== undefined ||
+      actions.waiting() ||
       state.phase === 'stale' ||
       state.phase === 'revoked'
     )
@@ -917,69 +669,17 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     publish({ ...back, choices: undefined });
     return true;
   }
-  async function runAction() {
-    const pending = action;
-    if (!pending || !valid() || actionRunning) return;
-    const { input, entry } = pending;
-    actionRunning = true;
-    const before = entry.context.actions;
-    const optimistic = { ...before };
-    if (input.kind === 'like' || input.kind === 'unlike') optimistic.liked = input.kind === 'like';
-    if (input.kind === 'hide') optimistic.hidden = true;
-    entry.context = { ...entry.context, actions: optimistic };
-    publish({ actionPending: true, actionFailed: false });
-    try {
-      const result = await scope.api.experience.applyAction(input);
-      if (!valid()) return;
-      if (
-        result.commandId !== input.commandId ||
-        result.assetId !== input.target.assetId ||
-        result.assetRevision !== input.target.assetRevision ||
-        result.kind !== input.kind
-      )
-        throw new Error('action_lineage');
-      action = undefined;
-      entry.context = {
-        ...entry.context,
-        actions:
-          'saved' in result
-            ? { ...before, saved: result.saved }
-            : { ...before, liked: result.liked, hidden: result.hidden },
-      };
-      publish({ actionFailed: false });
-      if (input.kind === 'save' && 'saved' in result && result.saved && history.current() === entry)
-        void saveActualPlace(entry);
-      // A failed reconciliation cannot roll back a confirmed command or mint a replacement intent.
-      await scope.queryClient.invalidateQueries({ queryKey: scope.queryKey('saved') }).catch(() => undefined);
-      await context(entry).catch(() => undefined);
-    } catch {
-      if (!valid()) return;
-      entry.context = { ...entry.context, actions: before };
-      publish({ actionFailed: true }); // Unknown outcome retains exactly the same command for retry.
-    } finally {
-      actionRunning = false;
-      if (valid()) publish({ actionPending: false });
-    }
-  }
   const end = () => {
     if (!live) return;
     live = false;
     removalOff();
-    releaseCheckpoint();
-    for (const [handle, off] of retiring) {
-      off();
-      handle.release();
-    }
-    retiring.clear();
+    checkpoint.end();
     work?.keep?.handle?.release();
     work?.entry?.recorder.end();
     work = undefined;
-    hand = undefined;
-    coverShownSince = undefined;
-    coverTime.clear();
-    pendingPasses.clear();
+    hands.end();
     regionOrigin = undefined;
-    action = undefined;
+    actions.end();
     history.end();
     latestSession = undefined;
     state = { phase: 'revoked', trail: [], overlay: false, surfaceRevision: 0 };
@@ -1003,54 +703,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       returnToMap: () => void,
       choice: 'encounter' | 'alternate' = 'encounter',
     ) {
-      if (!valid() || work || busy || actionRunning || action !== undefined) return false;
-      const preview = RegionEncounterPreviewResponseSchema.safeParse(displayed);
-      if (
-        !preview.success ||
-        preview.data.status !== 'available' ||
-        preview.data.scope.universeId !== scope.account.universeId ||
-        preview.data.scope.privacyEpoch !== scope.account.privacyEpoch ||
-        capabilityKey(preview.data.capabilities) !== capabilityKey(ENCOUNTER_CAPABILITIES)
-      )
-        return false;
-      const card = preview.data;
-      const chosen = choice === 'alternate' ? card.alternate : card.encounter;
-      if (!chosen) return false;
-      const expectedEncounter = { assetId: chosen.assetId, assetRevision: chosen.assetRevision };
-      const input = RegionEncounterOpenRequestSchema.parse({
-        version: 'region-encounter-open.v1',
-        commandId: newId(),
-        target: card.target,
-        capabilities: ENCOUNTER_CAPABILITIES,
-        expectedEncounter,
-        ...(latestSession
-          ? { session: { sessionId: latestSession.sessionId, expectedIntentRevision: latestSession.intentRevision } }
-          : {}),
-      });
+      if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
+      const command = regionOpening(scope, newId, displayed, choice, latestSession);
+      if (!command) return false;
       regionOrigin = { returnToMap, label, returned: false };
-      begin(
-        async (fields) => {
-          const raw = await scope.api.experience.openRegionEncounter({ ...input, ...fields });
-          const reply = RegionEncounterOpenResponseSchema.parse(raw);
-          if (
-            reply.universeId !== scope.account.universeId ||
-            reply.privacyEpoch !== scope.account.privacyEpoch ||
-            JSON.stringify(reply.target) !== JSON.stringify(input.target) ||
-            JSON.stringify(reply.expectedEncounter) !== JSON.stringify(input.expectedEncounter) ||
-            capabilityKey(reply.capabilities) !== capabilityKey(input.capabilities) ||
-            reply.outcome.commandId !== input.commandId ||
-            reply.outcome.revision < card.scope.personalWatermark ||
-            (input.session &&
-              (reply.outcome.sessionId !== input.session.sessionId ||
-                reply.outcome.intentRevision < input.session.expectedIntentRevision)) ||
-            (reply.outcome.status === 'ready' && reply.outcome.offer.metadata.kind !== card.encounter.metadata.kind)
-          )
-            throw new Error('region_lineage');
-          return reply.outcome;
-        },
-        undefined,
-        true,
-      );
+      begin(command, undefined, true);
       publish();
       return true;
     },
@@ -1060,7 +717,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       expected?: AvailableKeep,
       selected?: KeepEntryRef,
     ) {
-      if (!valid() || work || busy || actionRunning || action !== undefined) return false;
+      if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
       if (
         mode === 'resume' &&
         (!expected ||
@@ -1102,42 +759,10 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       publish({ phase: history.current() ? 'active' : 'idle' });
       return true;
     },
-    async keepThisPlace() {
-      const entry = history.current();
-      if (!valid() || !foreground || state.overlay || state.phase !== 'active' || !entry || entry.disposed) return;
-      const capture = entry.surface?.capture();
-      const position = capture && checkpointPosition(entry, capture);
-      if (!position) return;
-      ensureCheckpoint(entry);
-      const handle = checkpointFor(entry);
-      if (!handle) {
-        publish({ keepPlace: { status: 'unavailable', write: 'idle', reason: 'entry_unavailable' } });
-        return;
-      }
-      const serial = ++checkpointSerial;
-      publish({ keepPlace: handle.getState() });
-      try {
-        await refreshKeep(scope, handle);
-        if (
-          !valid() ||
-          serial !== checkpointSerial ||
-          checkpointFor(entry) !== handle ||
-          history.current() !== entry ||
-          !foreground ||
-          !entry.surface ||
-          state.overlay ||
-          state.phase !== 'active'
-        )
-          return;
-        handle.setPosition(position);
-      } catch {
-        if (valid() && serial === checkpointSerial && checkpointFor() === handle)
-          publish({ keepPlace: { ...handle.getState(), status: 'unavailable', reason: 'entry_unavailable' } });
-      }
-    },
-    retryKeep: () => checkpointFor()?.retry() ?? false,
-    refreshKeep: () => checkpointFor()?.refresh(),
-    resolveKeepConflict: (choice: 'server' | 'candidate') => checkpointFor()?.resolveConflict(choice) ?? false,
+    keepThisPlace: () => checkpoint.keepThisPlace(),
+    retryKeep: () => checkpoint.handleFor()?.retry() ?? false,
+    refreshKeep: () => checkpoint.handleFor()?.refresh(),
+    resolveKeepConflict: (choice: 'server' | 'candidate') => checkpoint.handleFor()?.resolveConflict(choice) ?? false,
     navigate,
     /**
      * E08 "Something different": asks for a fresh subject and, when the feed offers more than one,
@@ -1164,22 +789,23 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
      */
     openCover() {
       const shown = state.covers;
-      if (!valid() || !shown || shown !== hand || work || busy || actionRunning || action !== undefined) return false;
+      if (!valid() || !shown || shown !== hands.last() || work || busy || actions.running() || actions.waiting())
+        return false;
       if (!handOpen(shown)) return moreCovers();
       const picked = shown.offers[shown.index]!;
       const others = [shown.outcome.offer, ...shown.outcome.bufferedOffers].filter(
         (offer) => offer.offerId !== picked.offerId,
       );
-      stopCoverClock();
+      hands.stopClock();
       // The contract's bound; the server clamps it again to the time since the offer was made, on its own clock.
-      const coverMs = Math.min(900_000, Math.round(coverTime.get(picked.offerId) ?? 0));
+      const coverMs = Math.min(900_000, Math.round(hands.timeOnScreen(picked.offerId)));
       work = {
         command: () => Promise.resolve(shown.outcome),
         activateId: newId(),
         outcome: { ...shown.outcome, offer: picked, bufferedOffers: others },
         ...(shown.commandFields ? { commandFields: shown.commandFields } : {}),
         fromCover: { handId: shown.id, index: shown.index },
-        coverReport: { coverMs, passes: takePasses(picked.offerId) },
+        coverReport: { coverMs, passes: hands.takePasses(picked.offerId) },
       };
       void run();
       return true;
@@ -1187,24 +813,24 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     /** The next cover of the hand; after the last, another hand. */
     nextCover() {
       const shown = state.covers;
-      if (!shown || shown !== hand) return false;
+      if (!shown || shown !== hands.last()) return false;
       return shown.index < shown.offers.length - 1 ? showCover(shown.index + 1) : moreCovers('more_covers');
     },
     /** The cover before this one in the same hand. An earlier hand is gone once more covers were asked for. */
     previousCover() {
       const shown = state.covers;
-      return shown !== undefined && shown === hand && showCover(shown.index - 1);
+      return shown !== undefined && shown === hands.last() && showCover(shown.index - 1);
     },
     /** Another hand after the last cover, the cover on screen passed by asking. */
     moreCovers: () => moreCovers('more_covers'),
     requests,
     openRequest(mode: RequestMode = 'topic', anchor?: AskAnchor) {
-      if (!valid() || state.phase !== 'active' || busy || work || actionRunning) return;
+      if (!valid() || state.phase !== 'active' || busy || work || actions.running()) return;
       if (requests.show(mode, anchor)) setOverlay(true, 'request');
     },
     /** The share sheet: an overlay like the menu, so playback pauses under it and Back closes it. */
     openShare() {
-      if (!valid() || state.phase !== 'active' || busy || work || actionRunning) return;
+      if (!valid() || state.phase !== 'active' || busy || work || actions.running()) return;
       setOverlay(true, 'share');
     },
     /**
@@ -1212,7 +838,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
      * others, so playback pauses under it and the position it captures is the moment a report points to.
      */
     openFeedback(start: 'menu' | 'content_error' | 'abuse' = 'menu') {
-      if (!valid() || state.phase !== 'active' || busy || work || actionRunning) return;
+      if (!valid() || state.phase !== 'active' || busy || work || actions.running()) return;
       setOverlay(true, 'feedback', start);
     },
     feedback,
@@ -1221,7 +847,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     retryNotInterested,
     /** Opens the finished requested content from the ready notice, without a second tap on the sheet. */
     async openReadyRequest() {
-      if (!valid() || state.phase !== 'active' || busy || work || actionRunning) return false;
+      if (!valid() || state.phase !== 'active' || busy || work || actions.running()) return false;
       if (!requests.show(requests.getState().mode)) return false;
       setOverlay(true, 'request');
       return requests.openReady();
@@ -1309,8 +935,8 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       }
       if (!value) {
         history.park();
-        releaseCheckpoint();
-        stopCoverClock();
+        checkpoint.release();
+        hands.stopClock();
       } else if (returning && state.covers && handOpen(state.covers)) clockCover();
       // Re-entering the route resumes a prepared offer, never an uncertain command automatically.
       if (value && work && !busy && state.phase === 'ready_offer') void run();
@@ -1320,7 +946,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     bindSurface(entry: EncounterEntry, surface: NonNullable<EncounterEntry['surface']>) {
       if (valid() && !entry.disposed && foreground && history.current() === entry) {
         entry.surface = surface;
-        if (entry.context.actions.saved) ensureCheckpoint(entry);
+        if (entry.context.actions.saved) checkpoint.ensure(entry);
       }
     },
     mediaGrant(entry: EncounterEntry) {
@@ -1342,7 +968,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     park(entry?: EncounterEntry) {
       if (!entry || history.current() === entry) {
         history.park();
-        releaseCheckpoint();
+        checkpoint.release();
       }
     },
     done() {
@@ -1372,7 +998,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         foreground = false;
         requests.visible(false);
         history.park();
-        releaseCheckpoint();
+        checkpoint.release();
         publish({ overlay: false, overlayOwner: undefined });
         // The encounter's own history marker is popped by an asynchronous Back; the map is opened after it lands.
         afterPendingBack(origin.returnToMap);
@@ -1381,10 +1007,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (work || busy) return false;
       if (state.covers) return leaveCovers();
       const entry = history.current();
+      const hand = hands.last();
       if (entry?.fromCover && handOpen(hand) && entry.fromCover.handId === hand.id)
         return backToCover(entry.fromCover.index);
       if (!history.back()) return false;
-      releaseCheckpoint();
+      checkpoint.release();
       contextSerial += 1;
       // No read, command, activation, or new recorder on Back. Latest server intent remains independent.
       publish({ phase: 'active', outcome: undefined });
@@ -1398,9 +1025,9 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     },
     act(kind: ApplyActionRequest['kind']) {
       const entry = history.current();
-      if (!entry || actionRunning || work || !valid()) return;
+      if (!entry || actions.running() || work || !valid()) return;
       if (kind === 'unsave') {
-        if (action) return;
+        if (actions.waiting()) return;
         const displayed = state.keepPlace?.snapshot;
         const savedEntryId =
           displayed &&
@@ -1418,37 +1045,12 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         return;
       }
       if (kind === 'save') history.capture();
-      if (action) {
-        void runAction();
-        return;
-      }
-      actionRunning = true;
-      void recordingCommandFields(scope)
-        .then((fields) => {
-          if (!valid() || history.current() !== entry || work) return;
-          action = {
-            entry,
-            input: freezeRecordingCommand({
-              ...fields,
-              commandId: newId(),
-              kind,
-              target: { assetId: entry.offer.assetId, assetRevision: entry.offer.assetRevision },
-              exposureId: entry.exposureId,
-            }),
-          };
-        })
-        .catch(() => {
-          if (valid()) publish({ actionFailed: true });
-        })
-        .finally(() => {
-          actionRunning = false;
-          if (action && valid()) void runAction();
-        });
+      actions.send(entry, kind);
     },
     undoRemoval: removal.undo,
     retryRemoval: removal.retry,
     retryAction() {
-      void runAction();
+      actions.retry();
     },
     /**
      * U04: where this entry was opened from when it is the encounter a region card opened, for the chip
@@ -1464,6 +1066,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (state.choices !== undefined) return true;
       // On covers, Back is Explore's only when there is an entry the hand was dealt over to return to.
       if (state.covers !== undefined) return state.covers.origin !== undefined;
+      const hand = hands.last();
       if (history.current()?.fromCover?.handId === hand?.id && handOpen(hand)) return true;
       return regionOrigin ? !regionOrigin.returned : history.canBack();
     },

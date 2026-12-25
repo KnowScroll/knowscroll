@@ -53,7 +53,7 @@ import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { scrollUseCases, starterSource, baselineCapabilities } from '../support/scroll.js';
-import { buildFromProviders } from '../support/providers.js';
+import { buildFromProviders, buildRecursively } from '../support/providers.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 const topic = 'earth.seasons',
@@ -107,7 +107,8 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
         values,
       ),
     );
-    p = buildFromProviders(
+    // The navigation ports are built from their grouped services first.
+    p = buildRecursively(
       navigationProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }, { region: true }),
       NAVIGATION_PORTS,
       values,

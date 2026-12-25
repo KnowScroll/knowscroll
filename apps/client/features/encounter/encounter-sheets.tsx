@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { borderWidth, content, dimension, layout, opacity, radius, spacing } from '@knowscroll/design-tokens';
+import { borderWidth, content, layout, opacity, radius, spacing } from '@knowscroll/design-tokens';
 import { IconButton, Icon, Tag, Text, linkPress, type IconName } from '@knowscroll/ui';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import type { ContentErrorAnchor } from '@knowscroll/contracts';
@@ -11,6 +11,7 @@ import { FeedbackSheetBody } from '../feedback/feedback-sheet';
 import { NotInterestedRow } from '../feedback/feedback-parts';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { RequestPanel } from '../requests/request-panel';
+import { GrabHandle, sheetFrame } from '../requests/sheet-parts';
 import { isScrollFolio } from '../scroll/scroll-session';
 import { continuationIntent, continuationLabel, type ReadyContinuation } from './continuation-intent';
 import { EncounterOverlay } from './encounter-overlay';
@@ -37,18 +38,13 @@ function SheetPanel({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={styles.host} pointerEvents="box-none">
+    <View style={sheetFrame.host} pointerEvents="box-none">
       <ScrollView
-        style={styles.viewport}
+        style={sheetFrame.viewport}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.sheet, { paddingBottom: spacing[7] + insets.bottom }]}
       >
-        <View
-          style={styles.grab}
-          aria-hidden
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-        />
+        <GrabHandle />
         <View style={styles.heading}>
           {tile === undefined ? null : (
             <View style={styles.tile} aria-hidden>
@@ -361,19 +357,6 @@ export function EncounterSheets({
 }
 
 const styles = StyleSheet.create({
-  host: { flex: 1, justifyContent: 'flex-end' },
-  viewport: {
-    flexGrow: 0,
-    maxHeight: '94%',
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-    backgroundColor: content.paper,
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-  },
   sheet: {
     width: '100%',
     maxWidth: 560,
@@ -381,14 +364,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing['2.5'],
     paddingHorizontal: layout.gutter,
     gap: spacing[3],
-  },
-  grab: {
-    alignSelf: 'center',
-    width: dimension.grabHandle.width,
-    height: dimension.grabHandle.height,
-    borderRadius: dimension.grabHandle.radius,
-    backgroundColor: content.ink,
-    opacity: opacity.grabHandle,
   },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
   tile: {
