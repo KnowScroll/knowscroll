@@ -9,7 +9,7 @@ import type {
   SceneManifestRead,
   SceneSkySystem,
 } from '@knowscroll/contracts';
-import { ScopeEndedError } from './account-scope';
+import { ScopeEndedError, type AccountScope } from './account-scope';
 
 /**
  * Accepted-data budgets, not a bound on the generic HTTP client's pre-decode allocation. The first group bounds one read
@@ -117,6 +117,24 @@ export function frozen<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
+}
+
+export function checkScope(scope: AccountScope, u: string, e: number): void {
+  if (u !== scope.account.universeId || e !== scope.account.privacyEpoch) fail('authority');
+}
+// Fence a recognizable foreign envelope even when a later cross-field refinement fails.
+// Inspect own data properties only: this is refusal, never partial payload admission.
+export function checkEnvelopeScope(scope: AccountScope, raw: unknown, nested = false): void {
+  const own = (value: unknown, key: string): unknown => {
+    if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype)
+      return undefined;
+    const property = Object.getOwnPropertyDescriptor(value, key);
+    return property && 'value' in property ? property.value : undefined;
+  };
+  const envelope = nested ? own(raw, 'scope') : raw;
+  const u = own(envelope, 'universeId'),
+    e = own(envelope, 'privacyEpoch');
+  if (typeof u === 'string' && typeof e === 'number') checkScope(scope, u, e);
 }
 
 /** Structural consistency only; the server alone owns meaning, alias resolution and permission. */
