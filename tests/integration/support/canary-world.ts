@@ -2,7 +2,14 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { freePort, releaseDirectory, startReleaseProcess, waitForHttp, type ReleaseProcess } from './processes.js';
+import {
+  freePort,
+  releaseDirectory,
+  startReleaseProcess,
+  stopOnInterrupt,
+  waitForHttp,
+  type ReleaseProcess,
+} from './processes.js';
 import { createMigratedDatabase } from './release-database.js';
 
 /**
@@ -21,11 +28,13 @@ export function canaryWorld(purpose: string) {
 
   /** Runs the worker tree's operator command with a clean environment; stdout and stderr apart. */
   async function operator(tree: 'api' | 'worker', env: Record<string, string>, args: readonly string[]) {
-    const child = spawn(process.execPath, [join('dist', 'operator.js'), ...args], {
-      cwd: join(releaseDirectory(), tree),
-      env: { PATH: process.env['PATH'] ?? '', ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = stopOnInterrupt(
+      spawn(process.execPath, [join('dist', 'operator.js'), ...args], {
+        cwd: join(releaseDirectory(), tree),
+        env: { PATH: process.env['PATH'] ?? '', ...env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
@@ -46,11 +55,13 @@ export function canaryWorld(purpose: string) {
   }
   /** Starts the worker tree's operator command and hands back its streams, to be signalled while it runs. */
   function spawnCanary(env: Record<string, string>, args: readonly string[]) {
-    const child = spawn(process.execPath, [join('dist', 'operator.js'), 'canary', ...args], {
-      cwd: join(releaseDirectory(), 'worker'),
-      env: { PATH: process.env['PATH'] ?? '', ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = stopOnInterrupt(
+      spawn(process.execPath, [join('dist', 'operator.js'), 'canary', ...args], {
+        cwd: join(releaseDirectory(), 'worker'),
+        env: { PATH: process.env['PATH'] ?? '', ...env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
