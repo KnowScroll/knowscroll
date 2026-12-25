@@ -22,18 +22,33 @@ describe('the canary operator command from the built release', () => {
   const { operator, spawnCanary, until, exposures, accounts, canaryEnv, outputs, db, databaseUrl } =
     canaryWorld('release_canary');
 
-  it('refuses before touching anything: bad usage, a world that allows no operator tools, another host', async () => {
-    for (const args of [
+  it('refuses bad usage before touching anything, the options of the other subcommand included', async () => {
+    const cases = [
       [],
       ['run', '--personas', 'nobody'],
       ['run', '--speed', '61'],
       ['run', '--many', '0'],
       ['walk'],
-    ]) {
-      const refused = await operator('worker', canaryEnv(), ['canary', ...args]);
-      expect(refused.code, args.join(' ')).toBe(2);
-      expect(refused.result).toMatchObject({ result: 'usage' });
-    }
+      ['cleanup', '--keep'],
+      ['cleanup', '--speed', 'max'],
+      ['cleanup', '--run', 'not-a-run'],
+      ['run', '--dry-run'],
+      ['run', '--run', 'ab12cd34'],
+      ['run', '--timeout', '0'],
+    ];
+    // Each is its own process and writes nothing, so a few run at once; a failure names its case.
+    for (let next = 0; next < cases.length; next += 4)
+      await Promise.all(
+        cases.slice(next, next + 4).map(async (args) => {
+          const refused = await operator('worker', canaryEnv(), ['canary', ...args]);
+          expect(refused.code, args.join(' ')).toBe(2);
+          expect(refused.result, args.join(' ')).toMatchObject({ result: 'usage' });
+        }),
+      );
+    expect(await accounts()).toBe(0);
+  });
+
+  it('refuses a world that allows no operator tools, and stage without its own flag', async () => {
     for (const world of ['live', 'production', 'prod']) {
       const refused = await operator('worker', { ...canaryEnv(), KS_WORLD: world }, ['canary', 'run']);
       expect(refused.code, world).toBe(2);
@@ -44,6 +59,17 @@ describe('the canary operator command from the built release', () => {
       'run',
     ]);
     expect(withoutSwitch.code).toBe(2);
+    const stage = await operator('worker', { ...canaryEnv(), KS_WORLD: 'stage' }, ['canary', 'run']);
+    expect(stage.code).toBe(2);
+    expect(stage.result).toEqual({
+      command: 'canary run',
+      result: 'refused',
+      reasonCode: 'stage_requires_allow_stage',
+    });
+    expect(await accounts()).toBe(0);
+  });
+
+  it('refuses another host, and a sign-in pattern without a wildcard', async () => {
     const elsewhere = await operator('worker', canaryEnv(), ['canary', 'run', '--base-url', 'https://example.invalid']);
     expect(elsewhere.code).toBe(2);
     expect(elsewhere.result).toEqual({ command: 'canary run', result: 'refused', reasonCode: 'base_url_not_allowed' });
@@ -58,27 +84,7 @@ describe('the canary operator command from the built release', () => {
       result: 'refused',
       reasonCode: 'pattern_has_no_wildcard',
     });
-    // Stage needs its own flag; the options of one subcommand are refused on the other.
-    const stage = await operator('worker', { ...canaryEnv(), KS_WORLD: 'stage' }, ['canary', 'run']);
-    expect(stage.code).toBe(2);
-    expect(stage.result).toEqual({
-      command: 'canary run',
-      result: 'refused',
-      reasonCode: 'stage_requires_allow_stage',
-    });
-    for (const args of [
-      ['cleanup', '--keep'],
-      ['cleanup', '--speed', 'max'],
-      ['cleanup', '--run', 'not-a-run'],
-      ['run', '--dry-run'],
-      ['run', '--run', 'ab12cd34'],
-      ['run', '--timeout', '0'],
-    ]) {
-      const refused = await operator('worker', canaryEnv(), ['canary', ...args]);
-      expect(refused.code, args.join(' ')).toBe(2);
-      expect(refused.result, args.join(' ')).toMatchObject({ result: 'usage' });
-    }
-    expect(await db().selectFrom('identity.accounts').select('id').execute()).toHaveLength(0);
+    expect(await accounts()).toBe(0);
   });
 
   it('still prints one JSON line saying it failed, with a code, when something breaks', async () => {

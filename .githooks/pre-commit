@@ -1,0 +1,7 @@
+#!/bin/sh
+# Quick checks of the staged files: secrets, then format and lint. Nothing is changed. CI runs the full checks.
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: Node is not on PATH, so nothing was checked." >&2
+  exit 0
+fi
+exec node "$(dirname "$0")/check-staged.mjs"

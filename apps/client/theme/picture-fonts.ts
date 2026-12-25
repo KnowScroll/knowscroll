@@ -5,7 +5,6 @@ import {
   type LiveFontFace,
   type PictureFontFamily,
 } from '@knowscroll/ui';
-import bricolageGrotesque from '@knowscroll/design-tokens/fonts/BricolageGrotesque.ttf';
 import barlowCondensed500 from '@knowscroll/design-tokens/fonts/BarlowCondensed-500.woff2';
 import barlowCondensed600 from '@knowscroll/design-tokens/fonts/BarlowCondensed-600.woff2';
 import eduSaBeginner from '@knowscroll/design-tokens/fonts/EduSABeginner.woff2';
@@ -16,6 +15,7 @@ import oldStandardTt700 from '@knowscroll/design-tokens/fonts/OldStandardTT-700.
 import patrickHand from '@knowscroll/design-tokens/fonts/PatrickHand.woff2';
 import schoolbell from '@knowscroll/design-tokens/fonts/Schoolbell.woff2';
 import sourceSerif4 from '@knowscroll/design-tokens/fonts/SourceSerif4.woff2';
+import { bricolageGrotesque } from './app-font-files';
 
 /**
  * The fonts of the picture styles, from `packages/design-tokens/fonts/` (latin subset; each licence travels with its file:
@@ -24,7 +24,7 @@ import sourceSerif4 from '@knowscroll/design-tokens/fonts/SourceSerif4.woff2';
  * (`loadPictureFonts`), and this loader, registered once at start-up, brings that family in: registering costs nothing, no
  * file is fetched until then. Source Serif 4, Nunito, Fredoka and Edu SA Beginner are variable fonts (one file, a weight
  * range); Barlow Condensed and Old Standard TT are one file a weight; Patrick Hand and Schoolbell have one weight, bold is
- * the browser's. "Bricolage Grotesque" is the app's own display font (the variable `.ttf` the root layout registers as
+ * the browser's. "Bricolage Grotesque" is the app's own display font (the variable file the root layout registers as
  * `BricolageGrotesque`): the same file is registered again under the name the riso style draws with, so no byte is added.
  */
 const families: Record<PictureFontFamily, FontFamilyDefinition> = {

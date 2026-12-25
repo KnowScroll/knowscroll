@@ -55,6 +55,20 @@ export function secondsOf({ path }, times) {
   return times.tests[lineOf(path)] ?? times.files[lineOf(path.slice(0, 2))] ?? times.default;
 }
 
+/** The tests of the named spec files (every test when none is named). A name without tests is an error. */
+export function only(tests, specs) {
+  if (specs.length === 0) return tests;
+  const empty = specs.filter((spec) => !tests.some((test) => test.path[1] === spec));
+  if (empty.length > 0) throw new Error(`no test is listed for ${empty.join(', ')}`);
+  return tests.filter((test) => specs.includes(test.path[1]));
+}
+
+/** As few machines as keep each near `seconds` of tests: at least one, at most `most`, none of them empty. */
+export function machinesFor(tests, times, seconds, most) {
+  const total = tests.reduce((sum, test) => sum + secondsOf(test, times), 0);
+  return Math.max(1, Math.min(most, unitsOf(tests).length, Math.ceil(total / seconds)));
+}
+
 /** Longest first, each to the machine with the least so far. The same input gives the same parts. */
 export function plan(tests, times, count) {
   const units = unitsOf(tests).map((unit) => ({
