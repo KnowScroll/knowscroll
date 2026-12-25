@@ -1,5 +1,5 @@
 import type { ReadEncounterAttribution, ReadPlayLevel } from '../public.js';
-import { traitsOfDocument } from '../domain/traits.js';
+import { traitsOfDocument, type EncounterTraits } from '../domain/traits.js';
 import { coverOfDocument } from './offer-cover.js';
 import { createHash } from 'node:crypto';
 import { ClientCapabilities, declaredCoverSchema, ReelDocumentSchema } from '@knowscroll/contracts';
@@ -10,7 +10,14 @@ import {
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
 } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
-import { canRenderScroll, isScrollDocumentV2, isScrollDocumentV3 } from './render-scroll.js';
+import {
+  canRenderOutline,
+  isScrollDocumentV2,
+  isScrollDocumentV3,
+  renderOutlineOf,
+  type RenderOutline,
+} from './render-scroll.js';
+import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity } from './revision-facts.js';
 import { notRetired } from './retirement-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
@@ -37,9 +44,7 @@ import {
   type ReadSavedPageMetadata,
   type ContinuityLink,
 } from '../public.js';
-type Row = {
-  asset_id: string;
-  asset_revision: number;
+type Row = RevisionIdentity & {
   kind: 'reel' | 'scroll';
   explanation_unit_id: string;
   title: string;
@@ -47,22 +52,48 @@ type Row = {
   language: string;
   facets: string[];
   attribution_version: string;
-  document_sha256: string;
-  document: unknown;
   topics: EncounterSnapshot['topics'];
   siblings: EncounterSnapshot['siblings'];
   series: (NonNullable<EncounterSnapshot['series']> & { total: number }) | null;
 };
-function canRender(row: Row, capabilities: unknown): boolean {
-  if (row.kind === 'reel') {
-    const c = ClientCapabilities.safeParse(capabilities);
-    return (
-      c.success &&
-      c.data.documentSchemas.includes('reel-document.v1') &&
-      ReelDocumentSchema.safeParse(row.document).success
-    );
-  }
-  return canRenderScroll(row.document, capabilities);
+type StoredDocument = RevisionIdentity & { kind: Row['kind']; document: unknown };
+
+/** What discovery needs of a stored document: who can be given it, and its public traits. */
+interface DocumentFacts {
+  /** `reel` for a valid Reel, the outline of a valid Scroll, `undefined` for a document no client can be given. */
+  readonly renders: 'reel' | RenderOutline | undefined;
+  /** A v2 or a v3 by its declared schema: an earlier revision may stand in for it (`olderRows`). */
+  readonly newerFormat: boolean;
+  readonly traits: EncounterTraits;
+}
+
+/** An entry is about 1 to 3 KiB, and one retrieval needs at most 100 current revisions and 100 stand-ins. */
+const REMEMBERED_DOCUMENTS = 2_000;
+
+const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
+  REMEMBERED_DOCUMENTS,
+  async (db, keys) =>
+    (
+      await sql<StoredDocument>`select r.asset_id,r.revision as asset_revision,r.document_sha256,r.admitted_at,a.kind,r.document
+        from content.asset_revisions r join content.assets a on a.id=r.asset_id where ${isOneOf(keys)}`.execute(db)
+    ).rows,
+  ({ kind, document }) => ({
+    renders:
+      kind === 'scroll'
+        ? renderOutlineOf(document)
+        : ReelDocumentSchema.safeParse(document).success
+          ? 'reel'
+          : undefined,
+    newerFormat: kind === 'scroll' && (isScrollDocumentV2(document) || isScrollDocumentV3(document)),
+    traits: traitsOfDocument(document),
+  }),
+);
+
+function canRender({ renders }: DocumentFacts, capabilities: unknown): boolean {
+  if (renders === undefined) return false;
+  if (renders !== 'reel') return canRenderOutline(renders, capabilities);
+  const c = ClientCapabilities.safeParse(capabilities);
+  return c.success && c.data.documentSchemas.includes('reel-document.v1');
 }
 /** The Scroll schemas, oldest first; an earlier revision of one of them may stand in for a revision a client cannot render. */
 const SCROLL_SCHEMAS = [
@@ -91,20 +122,19 @@ async function olderRows(
   db: Kysely<Database>,
   assetIds: readonly string[],
   capabilities: unknown,
-): Promise<ReadonlyMap<string, Row>> {
+): Promise<readonly Row[]> {
   const schemas = declaredScrollSchemas(capabilities);
-  if (assetIds.length === 0 || schemas.length === 0) return new Map();
+  if (assetIds.length === 0 || schemas.length === 0) return [];
   const found = await sql<{ asset_id: string; revision: number }>`select distinct on (r.asset_id) r.asset_id,r.revision
     from content.asset_revisions r join content.assets a on a.id=r.asset_id and a.status='admitted'
     where r.asset_id=any(${assetIds}::uuid[]) and r.document_version=any(${schemas}::text[]) and r.revision<a.revision
       and ${notUnderReview('r.asset_id', 'r.revision')} and ${notRetired('r.asset_id', 'r.revision')}
     order by r.asset_id,r.revision desc`.execute(db);
-  if (found.rows.length === 0) return new Map();
-  const pairs = sql.join(found.rows.map((row) => sql`(${row.asset_id}::uuid,${row.revision})`));
-  const older = await rows(db, sql`(r.asset_id,r.revision) in (${pairs})`, 100);
-  return new Map(older.map((row) => [row.asset_id, row]));
+  if (found.rows.length === 0) return [];
+  const keys = found.rows.map((row) => ({ asset_id: row.asset_id, asset_revision: row.revision }));
+  return rows(db, isOneOf(keys), 100);
 }
-function snapshot(row: Row, lane?: DiscoveryLane): EncounterSnapshot {
+function snapshot(row: Row, facts: DocumentFacts, lane?: DiscoveryLane): EncounterSnapshot {
   validateTopics(row.topics);
   const series = row.series
     ? { seriesId: row.series.seriesId, seriesRevision: row.series.seriesRevision, part: row.series.part }
@@ -120,7 +150,7 @@ function snapshot(row: Row, lane?: DiscoveryLane): EncounterSnapshot {
     facets: row.facets,
     siblings: row.siblings,
     ...(series ? { series } : {}),
-    traits: { ...traitsOfDocument(row.document), ...(seriesTotal > 0 ? { seriesTotal } : {}) },
+    traits: { ...facts.traits, ...(seriesTotal > 0 ? { seriesTotal } : {}) },
     catalogWatermark: createHash('sha256')
       .update(
         JSON.stringify([
@@ -137,10 +167,18 @@ function snapshot(row: Row, lane?: DiscoveryLane): EncounterSnapshot {
     ...(lane === undefined ? {} : { lane }),
   };
 }
-/** One bounded join, no provenance or personal history; exact lookup may read an older admitted revision, but not a retired one (D-435). */
-async function rows(db: Kysely<Database>, filter: ReturnType<typeof sql>, limit: number): Promise<readonly Row[]> {
+/**
+ * One bounded join, no provenance or personal history; exact lookup may read an older admitted revision, but not a retired one (D-435).
+ * The document is left out: a read of many rows takes what it needs of it from `documentFacts`, and a read of one passes `r.document` in `more`.
+ */
+async function rows<T = Row>(
+  db: Kysely<Database>,
+  filter: ReturnType<typeof sql>,
+  limit: number,
+  more = sql``,
+): Promise<readonly T[]> {
   const result =
-    await sql<Row>`select r.asset_id,r.revision as asset_revision,a.kind,r.explanation_unit_id,r.title,d.summary,r.language,d.facets,d.attribution_version,r.document_sha256,r.document,
+    await sql<T>`select r.asset_id,r.revision as asset_revision,a.kind,r.explanation_unit_id,r.title,d.summary,r.language,d.facets,d.attribution_version,r.document_sha256,r.admitted_at${more},
     coalesce((select jsonb_agg(jsonb_build_object('topicId',t.topic_id,'role',t.role,'weight',t.weight) order by t.topic_id) from content.encounter_topics t where t.asset_id=r.asset_id and t.asset_revision=r.revision),'[]') as topics,
     coalesce((select jsonb_agg(s.value order by s.kind) from (select distinct on (aa.kind) aa.kind,jsonb_build_object('assetId',rr.asset_id,'assetRevision',rr.revision,'kind',aa.kind) as value from content.asset_revisions rr join content.assets aa on aa.id=rr.asset_id and aa.revision=rr.revision and aa.status='admitted' where rr.explanation_unit_id=r.explanation_unit_id and aa.kind<>a.kind order by aa.kind,rr.asset_id limit 2) s),'[]') as siblings,
     (select jsonb_build_object('seriesId',u.series_id,'seriesRevision',u.series_revision,'part',u.part,'total',(select count(*) from content.series_units t where t.series_id=u.series_id and t.series_revision=u.series_revision)) from content.series_units u where u.asset_id=r.asset_id and u.asset_revision=r.revision order by u.series_revision desc,u.series_id limit 1) as series
@@ -252,53 +290,88 @@ export const readDiscoveryCandidates: ReadDiscoveryCandidates = async (scope, q)
   const assetIds = found.map((entry) => entry.assetId);
   const laneOf = new Map(found.map((entry) => [entry.assetId, entry.lane]));
   if (!assetIds.length) return [];
-  const candidates = await rows(db, sql`r.revision=a.revision and r.asset_id=any(${assetIds}::uuid[])`, 100);
-  const unsupported = candidates
-    .filter(
-      (row) =>
-        row.kind === 'scroll' &&
-        (isScrollDocumentV2(row.document) || isScrollDocumentV3(row.document)) &&
-        !canRender(row, q.capabilities),
-    )
-    .map((row) => row.asset_id);
-  const fallbacks = await olderRows(db, unsupported, q.capabilities);
-  const byAsset = new Map(candidates.map((row) => [row.asset_id, row]));
+  const current = await rows(db, sql`r.revision=a.revision and r.asset_id=any(${assetIds}::uuid[])`, 100);
+  const factsOf = await documentFacts.ofRows(db, current);
+  const offered = new Map<string, { readonly row: Row; readonly facts: DocumentFacts }>();
+  const unsupported: string[] = [];
+  for (const row of current) {
+    const facts = factsOf(row);
+    if (facts === undefined) continue;
+    if (canRender(facts, q.capabilities)) offered.set(row.asset_id, { row, facts });
+    else if (facts.newerFormat) unsupported.push(row.asset_id);
+  }
+  const older = await olderRows(db, unsupported, q.capabilities);
+  const olderFactsOf = await documentFacts.ofRows(db, older);
+  for (const row of older) {
+    const facts = olderFactsOf(row);
+    if (facts !== undefined && canRender(facts, q.capabilities)) offered.set(row.asset_id, { row, facts });
+  }
   return assetIds
-    .flatMap((asset_id) => {
-      const row = byAsset.get(asset_id);
-      if (row === undefined) return [];
-      if (canRender(row, q.capabilities)) return [row];
-      const older = fallbacks.get(asset_id);
-      return older !== undefined && canRender(older, q.capabilities) ? [older] : [];
-    })
+    .flatMap((assetId) => offered.get(assetId) ?? [])
     .slice(0, q.limit ?? 100)
-    .map((row) => snapshot(row, laneOf.get(row.asset_id)));
+    .map(({ row, facts }) => snapshot(row, facts, laneOf.get(row.asset_id)));
 };
 /** One exact admitted revision that the client can render, or nothing. */
 async function exactRow(scope: Parameters<ReadExactEncounter>[0], q: Parameters<ReadExactEncounter>[1]) {
   const row = (
-    await rows(transactionOf(scope), sql`r.asset_id=${q.assetId}::uuid and r.revision=${q.assetRevision}`, 1)
+    await rows<Row & StoredDocument>(
+      transactionOf(scope),
+      sql`r.asset_id=${q.assetId}::uuid and r.revision=${q.assetRevision}`,
+      1,
+      sql`,r.document`,
+    )
   )[0];
-  return row && canRender(row, q.capabilities) ? row : undefined;
+  if (!row) return undefined;
+  const facts = documentFacts.ofStored(row);
+  return canRender(facts, q.capabilities) ? { row, facts } : undefined;
 }
 export const readExactEncounter: ReadExactEncounter = async (scope, q) => {
-  const row = await exactRow(scope, q);
-  return row ? snapshot(row) : undefined;
+  const found = await exactRow(scope, q);
+  return found ? snapshot(found.row, found.facts) : undefined;
 };
+
+/** `readExactEncounter` of up to 100 revisions, in a number of statements that does not grow with them. */
+export async function readExactEncounters(
+  scope: Parameters<ReadExactEncounter>[0],
+  refs: readonly EncounterRef[],
+  capabilities: unknown,
+): Promise<{
+  /** What `readExactEncounter` gives for the revision, or the error it throws, when asked. */
+  readonly encounter: (ref: EncounterRef) => EncounterSnapshot | undefined;
+  /** The current Reels that share an explanation with one of the revisions. */
+  readonly reels: readonly EncounterRef[];
+}> {
+  if (refs.length > 100) throw new Error('DISCOVERY_EXACT_LIMIT');
+  const keyOf = (ref: EncounterRef) => ({ asset_id: ref.assetId, asset_revision: ref.assetRevision });
+  if (refs.length === 0) return { encounter: () => undefined, reels: [] };
+  const db = transactionOf(scope);
+  const found = await rows(db, isOneOf(refs.map(keyOf)), 100);
+  const factsOf = await documentFacts.ofRows(db, found);
+  const byKey = new Map(found.map((row) => [revisionKey(row), row]));
+  return {
+    encounter: (ref) => {
+      const row = byKey.get(revisionKey(keyOf(ref)));
+      const facts = row && factsOf(row);
+      return row && facts && canRender(facts, capabilities) ? snapshot(row, facts) : undefined;
+    },
+    reels: found.flatMap((row) => row.siblings.filter((sibling) => sibling.kind === 'reel')),
+  };
+}
 /**
  * The same read, with the cover taken from the document the row already holds, in the picture style of the topics it
  * also holds: no second query.
  */
 export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
-  const row = await exactRow(scope, q);
-  if (!row) return undefined;
+  const found = await exactRow(scope, q);
+  if (!found) return undefined;
+  const { row, facts } = found;
   const declared = ClientCapabilities.safeParse(q.capabilities);
   const version = declared.success ? declaredCoverSchema(declared.data.documentSchemas) : undefined;
   const cover =
     row.kind === 'scroll' && version !== undefined
       ? coverOfDocument(row.document, version, pictureStyleOfTopics(row.topics))
       : undefined;
-  return { encounter: snapshot(row), ...(cover ? { cover } : {}) };
+  return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
 async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {
