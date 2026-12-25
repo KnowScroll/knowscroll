@@ -19,7 +19,7 @@ import { useStartSearch } from '../talk-search/use-start-search';
 import { ChatColumn } from './chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatRail } from './chat-rail';
-import { Composer } from './composer';
+import { DraftComposer } from './draft-composer';
 import { useChatBack } from './list-beside';
 import { MessageList } from './message-list';
 import { EndedNote } from './message-views';
@@ -33,7 +33,6 @@ import { conversationHasRail } from './talk-columns';
 import { useTalkListLook } from './talk-list-look';
 import { sharedRoots, type ThreadRoot } from './thread-roots';
 import { useCanVisit } from './use-can-visit';
-import { useDraft } from './use-draft';
 import { useFollowEnd } from './use-follow-end';
 import { useReply } from './use-reply';
 import { useRestOfTalk } from './use-rest-of-talk';
@@ -112,10 +111,8 @@ export function Thread({ scope, controller, state, reference, writing = false }:
     open?.();
   };
   const reply = useReply(state.messages);
-  const [draft, keepDraft] = useDraft(scope, draftKey(reference.conversationId));
-  /** What the person writes is kept, and the server hears that they write: the friend may see dots (D-507). */
-  const write = (text: string) => {
-    keepDraft(text);
+  /** The server hears that the person writes: the friend may see dots (D-507). */
+  const noteWriting = (text: string) => {
     if (text.trim() !== '') scope.noteWriting(reference);
   };
   const tone = useTalkListLook().tone;
@@ -205,10 +202,11 @@ export function Thread({ scope, controller, state, reference, writing = false }:
                   : `${name} left this chat. You can still read it, but you can’t send anything more.`}
             </EndedNote>
             {state.ended ? null : (
-              <Composer
+              <DraftComposer
+                scope={scope}
+                draftKey={draftKey(reference.conversationId)}
                 name={name}
-                value={draft}
-                onChange={write}
+                onWrite={noteWriting}
                 focusSignal={reply.asked + (writing ? 1 : 0)}
                 replyTo={reply.target}
                 onCancelReply={reply.clear}
@@ -220,7 +218,6 @@ export function Thread({ scope, controller, state, reference, writing = false }:
                     : undefined
                 }
                 onSend={(text) => {
-                  keepDraft('');
                   end.follow();
                   void controller.send({ kind: 'text', text }, reply.messageId);
                   reply.clear();
