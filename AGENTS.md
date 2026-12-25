@@ -8,6 +8,31 @@
 - The [blueprint](docs/v2/architecture/02d-greenfield-blueprint.md) governs architecture and behavior, amended by [decisions](docs/v2/decisions.md) and the applicable [carried-forward rulings](docs/v2/carried-forward-facts.md). Consult the [architecture handoff](docs/v2/architecture/02e-future-session-handoff.md) for durable intent. V3 governs Universe, Scrolls, rooms and Talk; v2.1 governs other visuals. Use the [design index](docs/v2/README.md). Examples are authored, never product data. [Archived discovery](docs/archive/README.md) and `legacy/v1-final` are historical evidence.
 - Scrolls are read in Folio, an essay with figures that hold while their beats pass (D-423 to D-425, `packages/ui/src/scroll/folio/README.md`); it replaced the V3 Stage reader (D-133). "v3" means three different things here: the V3 design generation, the v3 revamp (#462), and the future `scroll-document.v3` format. Say which.
 
+## Map
+
+| Folder | What is there |
+| --- | --- |
+| `apps/client`, `apps/client/e2e` | The Expo app (web, Android, iOS) and its browser tests |
+| `apps/api`, `apps/worker` | The HTTP server; background jobs and operator commands |
+| `packages/backend` | Server logic and data access |
+| `packages/contracts` | The shapes that travel between server and apps |
+| `packages/client-core`, `packages/ui`, `packages/design-tokens` | App logic, components and readers, design values |
+| `packages/scroll-model`, `packages/scene-core` | The formats of Scroll documents and Universe scenes |
+| `migrations`, `tests/integration` | SQL; tests with a real database |
+| `docs` | Current documents (`v2/`), decisions and history |
+| `scripts`, `ops`, `content` | Repository tools, server operations, frozen v1 data |
+
+Before you change a folder, read its `AGENTS.md` if it has one. Some tools load it for you; others do not.
+
+## Tests that stay fast
+
+- Logic goes in a plain unit test. A browser test is only for what needs a browser.
+- No fixed waits. Wait for the real condition. `node scripts/fixed-waits.mjs` refuses new ones.
+- Do expensive setup once per file.
+- Loop over many cases inside the page or the function, not with one call for each case.
+- A new test file that takes more than 30 s in CI needs a reason in its PR.
+- While you work, run the tests that cover your change. CI runs all of them.
+
 ## Product and reliability
 
 - Only actual personal Reel/Scroll encounters supply consumption evidence. Adapt quickly to intent and cautiously to lasting meaning. Reel and Scroll have equal status; learn format per topic/context. Keep sequels, format variants, related perspectives and What-if branches distinct.
@@ -21,5 +46,6 @@
 
 - Follow the [contributor workflow](docs/v2/engineering/contributing.md#how-we-work): issue first, one vertical slice per isolated `claude/<issue>-<purpose>` worktree from freshly fetched `origin/dev`. Open the PR against `dev`, run local checks, get one fresh review and squash on green. Check responsive UI against its artboard. Coordinators own status and promotion. Verify dev with disposable accounts.
 - Keep domain rules pure, effects visible, and cross-module access through `public.ts`. Use clear names. Document public authority, effects, failures and retry behavior; comment on non-obvious invariants. Update owning READMEs. Remove code made obsolete by the slice after checking public callers, workers, routes and platform entries. Keep unrelated cleanup separate.
+- `pnpm install` turns on the Git hooks in `.githooks/`. They refuse updates of main, pushes that rewrite a branch and obvious secrets, and check the format and lint of staged files. Fix what they say; do not skip them.
 - Never update main or deploy production. Dev deploys on push; stage only through the promotion script. Never switch the shared checkout, reset, force-push, edit another agent’s files or kill process groups. Use the team’s dedicated worktree/data roots (SSD on the owner’s Mac).
 - Read the [provider budgets](docs/v2/engineering/contributing.md#providers-and-money) before provider use and the [environment rules](docs/v2/engineering/contributing.md#environments-and-safety) before database or release work. Protect the owner’s and legacy databases, production media and pool rows. Destructive tests use disposable data. Never print secrets, env values or signed URLs. Use hosted CI runners and keep deployment off PR workflows.

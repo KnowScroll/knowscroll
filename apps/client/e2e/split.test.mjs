@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { assertSameTests, lineOf, plan, secondsOf, testsOf, timesFrom } from './split-plan.mjs';
+import { assertSameTests, lineOf, machinesFor, only, plan, secondsOf, testsOf, timesFrom } from './split-plan.mjs';
 
 const times = {
   default: 7,
@@ -72,6 +72,19 @@ test('the same title in two files or two projects is two tests', () => {
     at('gallery', 'a.spec.ts', 'same'),
   ];
   assert.equal(plan(twins, times, 2).flatMap((part) => part.tests).length, 3);
+});
+
+test('chosen specs keep exactly their tests, and a chosen spec without tests is refused', () => {
+  assert.deepEqual(only(tests, []), tests);
+  assert.deepEqual(only(tests, ['b.spec.ts', 'c.spec.ts']), tests.slice(1, 3));
+  assert.throws(() => only(tests, ['b.spec.ts', 'gone.spec.ts']), /no test is listed for gone.spec.ts/);
+});
+
+test('as many machines as the time asks for, never more than allowed or than there is to share', () => {
+  assert.equal(machinesFor(tests, times, 60, 8), 3);
+  assert.equal(machinesFor(tests, times, 10, 8), 8);
+  assert.equal(machinesFor(tests, times, 1000, 8), 1);
+  assert.equal(machinesFor(tests.slice(0, 1), times, 10, 8), 1);
 });
 
 test('a lost, doubled or foreign test is refused', () => {
