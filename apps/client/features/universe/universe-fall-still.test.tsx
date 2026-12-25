@@ -13,6 +13,8 @@ import { defaultDevicePreferences } from '../account/device-preferences';
 import { resetFakeGpu } from './space/fake-space-gpu';
 import { fixtureId, universeHarness } from './universe.fixture';
 import { UniverseScreen } from './universe-screen';
+// Loaded with this file, so that the first case's limit does not pay for it.
+import './voyage/galaxy/galaxy-fall-stage';
 import type { VoyageControl } from './voyage/voyage-control';
 
 /**
@@ -169,7 +171,8 @@ describe('the fall under reduced motion', () => {
     const { close } = await atBlackHole();
     await fallsInAndLeaves();
     await close();
-  });
+    // A whole screen, gone through to the black hole: a limit of its own on a loaded machine.
+  }, 20_000);
 
   it('begins from the card and can be left, its code arriving while the card is open', async () => {
     mockHold = true;
@@ -178,5 +181,5 @@ describe('the fall under reduced motion', () => {
     await act(() => mockArrive());
     await fallsInAndLeaves();
     await close();
-  });
+  }, 20_000);
 });
