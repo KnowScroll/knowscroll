@@ -262,11 +262,11 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
           ? control.target.systemId
           : keptAlone;
       space.showOnly(alone);
-      const bodies = seen.look === null ? 1 : seen.look.bodies;
+      const bodies = seen?.look?.bodies ?? 1;
       wholeUniverse.drawBodies(space, bodies);
       galaxy.pose(frame, bodies, forming);
       wholeUniverse.drawWeb(frame, seen);
-      const starsLit = groups.draw(frame, seen.webRest);
+      const starsLit = groups.draw(frame, seen?.webRest ?? null);
       birth.grow(space);
       // Stations and forming dust stand clear of the suns and of each other, in the frame the camera is posed for. Past
       // the rim, as the friends' field comes in, they ease back to where they were built: pushed apart there, a cloud

@@ -43,9 +43,9 @@ interface UniverseSighting {
   readonly look: WebLook | null;
 }
 
-/** The whole universe for one frame; each is null where the frame does not need it. */
+/** The whole universe for one frame. */
 interface UniverseSeen {
-  readonly universe: PlacedChain | null;
+  readonly universe: PlacedChain;
   /** The web stop's distance; null where the screen has no web stop. */
   readonly webRest: number | null;
   /** What is drawn of the web and of the bodies; null where the screen has no web stop. */
@@ -72,8 +72,11 @@ export function createDriverUniverse(control: VoyageControl) {
 
   return {
     attach: (space: BuiltSpace) => webLayer.attach(space, control.web === true),
-    /** Places the whole universe for this frame's camera; `leaving` is the place the flight left, in the frame it lands in too. */
-    see({ places, size, distance, focal }: DriverFrame, leaving: VoyageTarget | null): UniverseSeen {
+    /**
+     * Places the whole universe for this frame's camera, or null where the frame does not need it; `leaving` is the place the
+     * flight left, in the frame it lands in too.
+     */
+    see({ places, size, distance, focal }: DriverFrame, leaving: VoyageTarget | null): UniverseSeen | null {
       // With a web stop, how much of the web and of the stars' bodies is drawn follows the camera's distance (`web/web-look.ts`).
       const universe =
         control.web === true || seesUniverse(control.target.stop) || seesUniverse(leaving?.stop ?? null)
@@ -103,7 +106,7 @@ export function createDriverUniverse(control: VoyageControl) {
           look,
         };
       else sighting = null;
-      return { universe, webRest, look };
+      return universe === null ? null : { universe, webRest, look };
     },
     /** With a web stop the bodies of your stars shrink away as the camera climbs to the web, which is drawn in their place. */
     drawBodies(space: BuiltSpace, bodies: number) {
@@ -112,14 +115,14 @@ export function createDriverUniverse(control: VoyageControl) {
         bodiesShrunk = bodies < 1;
       }
     },
-    drawWeb({ space, places, t, distance, focal }: DriverFrame, { look, universe }: UniverseSeen) {
-      if (look !== null && universe !== null)
+    drawWeb({ space, places, t, distance, focal }: DriverFrame, seen: UniverseSeen | null) {
+      if (seen !== null && seen.look !== null)
         webLayer.show({
           space,
-          centre: universe.chain[0]!.point,
+          centre: seen.universe.chain[0]!.point,
           radius: webRadiusOf(places),
-          ...glowOffsetOf(universe),
-          share: look.web,
+          ...glowOffsetOf(seen.universe),
+          share: seen.look.web,
           radiusPx: (webRadiusOf(places) * focal) / Math.max(distance, 1e-6),
           cameraRadii: distance / webRadiusOf(places),
           time: t,
