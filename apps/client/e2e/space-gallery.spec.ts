@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { tabRound } from './tab-round';
+import { landed, stampFrames } from './voyage-fixture';
 
 /**
  * The renderer gate for the space views (v3 U-0, D-100), over the gallery export. It proves, in a
@@ -253,6 +255,25 @@ test.describe('the voyage over the sample universe', () => {
     await expect(page.getByRole('button', { name: /^Sample planet .*, a planet$/ }).first()).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  /**
+   * Where #995 was found: at the cluster stop of nine stars some are named far off the stage, and a Tab to one scrolled
+   * the stage by some 1,460 points, the canvas with it, and paused the frame loop for good.
+   */
+  test('tabbing through every name at a cluster of nine stars never scrolls the stage, and frames keep coming', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await page.addInitScript(stampFrames);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/gallery-space?scene=voyage&groups=2&motion=full');
+    await expect(page.getByRole('button', { name: 'Sample system one, a star', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await landed(page);
+    await page.getByTestId('voyage-stage').focus();
+    expect(await tabRound(page)).toBeGreaterThan(0);
   });
 });
 

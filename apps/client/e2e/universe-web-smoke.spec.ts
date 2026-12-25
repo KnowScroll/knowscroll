@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
-import { landed, openVoyage, shot } from './voyage-fixture';
+import { tabRound } from './tab-round';
+import { landed, openVoyage, shot, type VoyageOptions } from './voyage-fixture';
 
 /**
  * The web stop of the Universe's Round 7.3 look on trial (#811): between "Other universes" and your first stars, your
@@ -36,10 +37,7 @@ const rosterOf = (count: number) =>
   }));
 
 /** Opens the Universe with the trial on and the friends' roster answered. */
-async function open(
-  page: Page,
-  options: { size?: { width: number; height: number }; trial?: boolean; calm?: boolean } = {},
-): Promise<void> {
+async function open(page: Page, options: VoyageOptions = {}): Promise<void> {
   await openVoyage(page, [], options);
   await page.route('**/v1/social/**', (route) => {
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
@@ -368,6 +366,32 @@ test.describe('on a desktop', () => {
     await page.mouse.wheel(0, -120);
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to First stars');
     await landed(page);
+    await expect(system(page)).toBeVisible();
+  });
+});
+
+test.describe('with the keyboard on a desktop', () => {
+  const size = { width: 1440, height: 900 };
+
+  test('tabbing through every name at the web stop never scrolls the stage, and frames keep coming', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await open(page, { size, stamps: true });
+    await stepOut(page);
+    await landed(page);
+    await expect(here(page)).toBeVisible();
+    await onStage(page);
+    expect(await tabRound(page)).toBeGreaterThan(0);
+    await expect(here(page)).toBeVisible();
+  });
+
+  test('and so does a round at your first stars', async ({ page }) => {
+    test.setTimeout(300_000);
+    await open(page, { size, stamps: true });
+    await landed(page);
+    await onStage(page);
+    expect(await tabRound(page)).toBeGreaterThan(0);
     await expect(system(page)).toBeVisible();
   });
 });

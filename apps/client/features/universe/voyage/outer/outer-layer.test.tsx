@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { OuterLayer, type OuterLayerProps } from './outer-layer';
-import { layoutField, panLimit } from './friend-field';
+import * as friendField from './friend-field';
 import type { OuterFriend } from './friend-order';
+
+const { layoutField, panLimit } = friendField;
+// A spy or a replaced platform never outlives its test, also where the test fails.
+afterEach(() => jest.restoreAllMocks());
 
 const friends = (count: number): readonly OuterFriend[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -60,6 +64,20 @@ describe('the outer layer', () => {
       expect(style.width).toBeGreaterThanOrEqual(48);
       expect(style.height).toBeGreaterThanOrEqual(48);
     }
+  });
+
+  // Today's layout shows only friends whose centre is on the stage, so this holds the button to the rule, not to a case
+  // the layout makes: a layout that did put one off it must not leave its button to Tab.
+  it('keeps the button of a friend the layout puts off the stage out of the tab order (#995)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const real = layoutField(friends(2), REST);
+    const [near, far] = real.friends;
+    jest.spyOn(friendField, 'layoutField').mockReturnValue({ ...real, friends: [near!, { ...far!, x: 5000 }] });
+    await render(<OuterLayer {...base({ friends: friends(2) })} />);
+    const button = (handle: string) => screen.getByTestId(`outer-friend-${handle}`);
+    expect(button(near!.handle).props.focusable).not.toBe(false);
+    expect(button(far!.handle).props.focusable).toBe(false);
+    expect(button(far!.handle).props.tabIndex).toBe(-1);
   });
 
   it('names each button “<name>’s universe” and crosses to that friend’s handle on a press', async () => {

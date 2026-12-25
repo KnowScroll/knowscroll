@@ -191,7 +191,7 @@ function momentReply(path: string, body: Record<string, unknown>, waiting: boole
  * cap is decided on). A frame is seen through WebGL's `clear`; the ship's layer clears depth again in the same frame,
  * so a frame is counted once per stamp.
  */
-function stampFrames(): void {
+export function stampFrames(): void {
   const frames: number[] = [];
   (window as unknown as { __ksFrames: number[] }).__ksFrames = frames;
   let frameStamp: number | null = null;
