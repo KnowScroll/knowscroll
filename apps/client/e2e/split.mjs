@@ -4,10 +4,14 @@
  *
  *   node e2e/split.mjs run 3/8          run the third of eight parts (what checks.yml does)
  *   node e2e/split.mjs plan 8           show what each of eight parts would hold
+ *   node e2e/split.mjs size 420 8       the parts for about 420 seconds each, at most 8, as JSON
  *   node e2e/split.mjs record <log...>  rewrite times.json from the browser job logs of a run
  *
+ * KS_E2E_SPECS, a list of spec file names, limits all of these to those files (a pull request's choice,
+ * scripts/checks/). Unset or empty means every test.
+ *
  * No test may be lost quietly. Every machine lists all tests and computes the whole plan from the same
- * commit, then fails unless the parts together hold each listed test exactly once, Playwright lists
+ * commit, then fails unless the parts together hold each chosen test exactly once, Playwright lists
  * exactly its part for the part's file, and every test of that part has a result after the run.
  */
 import { spawnSync } from 'node:child_process';
@@ -17,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertSameTests, plan, testsOf, timesFrom } from './split-plan.mjs';
+import { assertSameTests, machinesFor, only, plan, testsOf, timesFrom } from './split-plan.mjs';
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 
@@ -38,10 +42,19 @@ function listed(args, report) {
   return testsOf(run.report());
 }
 
-function partsFor(count, folder) {
+const recorded = () => JSON.parse(readFileSync(here('times.json'), 'utf8'));
+const scratch = () => mkdtempSync(join(tmpdir(), 'ks-e2e-split-'));
+
+/** The tests this run is about: all that Playwright lists, or those of KS_E2E_SPECS. */
+function chosenTests(folder) {
   const tests = listed([], join(folder, 'all.json'));
   if (tests.length === 0) throw new Error('playwright lists no test');
-  return { tests, parts: plan(tests, JSON.parse(readFileSync(here('times.json'), 'utf8')), count) };
+  return only(tests, (process.env.KS_E2E_SPECS ?? '').split(/\s+/).filter(Boolean));
+}
+
+function partsFor(count, folder) {
+  const tests = chosenTests(folder);
+  return { tests, parts: plan(tests, recorded(), count) };
 }
 
 const summary = (part, index) =>
@@ -50,11 +63,13 @@ const summary = (part, index) =>
 function run(shard) {
   const [, index, count] = /^(\d+)\/(\d+)$/.exec(shard)?.map(Number) ?? [];
   if (!(index >= 1 && index <= count)) throw new Error(`not a part: ${shard}`);
-  const folder = mkdtempSync(join(tmpdir(), 'ks-e2e-split-'));
+  const folder = scratch();
   const { tests, parts } = partsFor(count, folder);
   const part = parts[index - 1];
   console.log(parts.map(summary).join('\n'));
   console.log(`this machine runs part ${index} of ${count}: ${part.tests.length} of ${tests.length} tests`);
+  // Playwright refuses an empty list, and `plan` has already checked that the other parts hold every test.
+  if (part.tests.length === 0) return 0;
 
   const list = join(folder, 'part.txt');
   writeFileSync(list, `${part.lines.join('\n')}\n`);
@@ -70,11 +85,14 @@ function run(shard) {
 function main([command, ...args]) {
   if (command === 'run') return run(args[0]);
   if (command === 'plan') {
-    console.log(
-      partsFor(Number(args[0]), mkdtempSync(join(tmpdir(), 'ks-e2e-split-')))
-        .parts.map(summary)
-        .join('\n'),
-    );
+    console.log(partsFor(Number(args[0]), scratch()).parts.map(summary).join('\n'));
+    return 0;
+  }
+  if (command === 'size') {
+    const [seconds, most] = args.map(Number);
+    if (!(seconds > 0 && most >= 1)) throw new Error(`not a size: ${args.join(' ')}`);
+    const count = machinesFor(chosenTests(scratch()), recorded(), seconds, most);
+    console.log(JSON.stringify(Array.from({ length: count }, (_, index) => index + 1)));
     return 0;
   }
   if (command === 'record' && args.length > 0) {
@@ -83,7 +101,7 @@ function main([command, ...args]) {
     console.log(`${Object.keys(times.tests).length} long tests, ${Object.keys(times.files).length} files`);
     return 0;
   }
-  console.error('usage: split.mjs run <i/n> | plan <n> | record <log...>');
+  console.error('usage: split.mjs run <i/n> | plan <n> | size <seconds> <most> | record <log...>');
   return 2;
 }
 

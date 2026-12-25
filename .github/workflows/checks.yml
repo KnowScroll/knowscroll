@@ -19,7 +19,12 @@
 #
 # A commit is not checked twice: when a merge group, push or dispatch run of this repository has
 # already passed on the exact commit, a later push run skips the other jobs (`plan`) and passes.
-# Pull request runs are never taken as proof, and nothing is ever skipped outside a push run.
+# Pull request runs are never taken as proof.
+#
+# A pull request into `dev` runs only what its change can affect (`plan`, scripts/checks/). The
+# merge queue then runs everything on the exact commit that lands, so some failures show only there.
+# Merge group and dispatch runs, pull requests into other branches, and every push that cannot reuse
+# a passed run check everything.
 #
 # The required checks of the `dev` ruleset are these seven names. `integrity` (main-update hook,
 # vendored design and Cutroom snapshots, the browser test splitter), `static` (format, lint,
@@ -29,7 +34,7 @@
 # PostgreSQL, and invariants judge the run), `build` (production builds, the `pnpm deploy` release
 # trees, generated database types, and those trees booted against PostgreSQL through the S1.2
 # spike journey), `client` (unit and jest-expo tests; the Expo web and gallery exports; the browser
-# smoke over them on eight machines) and `release` (the artifact above, smoke-tested).
+# smoke over them on up to eight machines) and `release` (the artifact above, smoke-tested).
 # `backend` and `client` are gates: their parts do the work, and they pass only if all parts passed.
 # Never remove, skip or weaken a job to get a green run.
 name: checks
@@ -47,23 +52,39 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # Whether this push may skip the checks because they already passed on the exact commit. It runs
-  # on a push only: elsewhere it is skipped, its output is empty and every job runs. A job skips
-  # only on `reuse == 'true'`, so a failure here runs everything too. That is also why each job
-  # below says `!cancelled()`: without it a failed or skipped `plan` would skip the job, and the
-  # ruleset counts a skipped required check as passing.
+  # What this run may leave out. On a push: everything but `integrity`, if the exact commit already
+  # passed. On a pull request into the queued branch: what the change cannot affect. Elsewhere it is
+  # skipped. Its outputs only ever narrow: a job runs unless an output says `skip` (or `reuse`).
+  # `simulation`, `build`, `release` and the gates believe `skip` only from a `plan` that succeeded;
+  # a part skipped on the word of a failed one turns its gate red. Each job below says
+  # `!cancelled()`: without it a failed or skipped `plan` would skip the job, and the ruleset counts
+  # a skipped required check as passing.
   plan:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
     outputs:
       reuse: ${{ steps.passed.outputs.reuse }}
+      static: ${{ steps.choose.outputs.static }}
+      backend: ${{ steps.choose.outputs.backend }}
+      backend_matrix: ${{ steps.choose.outputs.backend_matrix }}
+      scans: ${{ steps.choose.outputs.scans }}
+      simulation: ${{ steps.choose.outputs.simulation }}
+      build: ${{ steps.choose.outputs.build }}
+      release: ${{ steps.choose.outputs.release }}
+      client: ${{ steps.choose.outputs.client }}
+      client_matrix: ${{ steps.choose.outputs.client_matrix }}
+      component_files: ${{ steps.choose.outputs.component_files }}
+      e2e: ${{ steps.choose.outputs.e2e }}
+      e2e_specs: ${{ steps.choose.outputs.e2e_specs }}
     steps:
       # Any doubt, and any API error, means false. A re-run asks for the checks to run again. A
       # merge group run of this commit may still be finishing: it gets up to three minutes.
       - name: Has this exact commit already passed?
         id: passed
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,6 +110,21 @@ jobs:
           done
           echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
           echo "reuse=$reuse"
+      # The merge commit and its parents: the diff against the first is what the pull request changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 22.23.0
+      - name: Which checks does this pull request need?
+        id: choose
+        if: github.event_name == 'pull_request'
+        env:
+          KS_QUEUED_BRANCH: dev
+        run: node scripts/checks/plan.mjs
 
   integrity:
     runs-on: ubuntu-latest
@@ -158,47 +194,56 @@ jobs:
           cache: pnpm
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
+      - name: What a pull request's plan chooses (every browser spec is in an area)
+        run: node --test scripts/checks/plan.test.mjs
       - name: Format
         run: pnpm format:check
+      # A pull request that changes only text stops here.
       - name: Lint (typed)
+        if: needs.plan.outputs.static != 'format'
         run: pnpm lint
       - name: Format and lint in the pre-commit hook
         run: node --test .githooks/staged-tools.test.mjs
       - name: Typecheck
+        if: needs.plan.outputs.static != 'format'
         run: pnpm typecheck
       - name: Import boundaries (dependency-cruiser)
+        if: needs.plan.outputs.static != 'format'
         run: pnpm boundaries
       - name: Import boundary rules reject the forbidden probe imports
+        if: needs.plan.outputs.static != 'format'
         run: pnpm boundaries:probe
       - name: Workspace imports in production code are declared dependencies
+        if: needs.plan.outputs.static != 'format'
         run: pnpm boundaries:manifests
       - name: The unmarked-transaction lint rule rejects every direct form (probe)
+        if: needs.plan.outputs.static != 'format'
         run: pnpm lint:probe
       - name: Network clients stay in infrastructure and the reasoning adapters (probe)
+        if: needs.plan.outputs.static != 'format'
         run: pnpm lint:probe:network
       - name: Unused files, exports and dependencies (knip)
+        if: needs.plan.outputs.static != 'format'
         run: pnpm knip
       - name: Migration hazards (squawk)
+        if: needs.plan.outputs.static != 'format'
         run: |
           pnpm --filter @knowscroll/migrations exec squawk --version
           pnpm --filter @knowscroll/migrations lint:sql
 
   # The backend's tests in three parts: the unit and property tests on one machine, the integration
-  # tests on two (vitest's `--shard` over the files; each machine has its own PostgreSQL).
+  # tests on two (vitest's `--shard` over the files; each machine has its own PostgreSQL). A pull
+  # request on the client side alone runs one part instead: the backend tests that read the whole
+  # repository, the client's source included.
   backend-tests:
     name: backend tests (${{ matrix.part }})
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && needs.plan.outputs.backend != 'skip' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: unit
-          - part: integration 1 of 2
-            shard: 1/2
-          - part: integration 2 of 2
-            shard: 2/2
+        include: ${{ fromJSON(needs.plan.outputs.backend_matrix || '[{"part":"unit"},{"part":"integration 1 of 2","shard":"1/2"},{"part":"integration 2 of 2","shard":"2/2"}]') }}
     services:
       postgres:
         # Production major (dependency-matrix.md). Disposable: the job's container is discarded.
@@ -228,6 +273,7 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Media fixture tooling (no provider calls)
+        if: matrix.part != 'repository scans'
         # Fail visibly on a stalled package mirror or lock before any test is claimed to run.
         timeout-minutes: 10
         run: |
@@ -254,6 +300,7 @@ jobs:
           ffmpeg -version
           ffprobe -version
       - name: PostgreSQL server version
+        if: matrix.part != 'repository scans'
         run: psql "$KS_TEST_DATABASE_URL" --no-psqlrc --tuples-only --command 'select version()'
       # Scroll's unchanged timing assertions must not compete with other test workers on this
       # runner. Its Vitest config also runs files serially; every Scroll test still runs here.
@@ -271,10 +318,19 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: pnpm --filter @knowscroll/integration-tests test --shard="$SHARD"
+      - name: Backend tests that read the whole repository
+        if: matrix.part == 'repository scans'
+        env:
+          SCANS: ${{ needs.plan.outputs.scans }}
+        run: |
+          read -ra files <<< "$SCANS"
+          [ "${#files[@]}" -gt 0 ]
+          pnpm --filter @knowscroll/backend exec vitest run "${files[@]}"
 
   # The required check `backend`. It passes only when every part succeeded: without `if: always()`
   # a failed part would leave it skipped, and the ruleset counts a skipped required check as
-  # passing. A cancelled or skipped part is a failure here.
+  # passing. A cancelled or skipped part is a failure here, unless a `plan` that succeeded said to
+  # skip it.
   backend:
     needs: [plan, backend-tests]
     if: ${{ always() && needs.plan.outputs.reuse != 'true' }}
@@ -282,10 +338,13 @@ jobs:
     steps:
       - name: every part of the backend tests passed
         env:
+          PLAN: ${{ needs.plan.result }}
           PARTS: ${{ needs.backend-tests.result }}
+          CHOICE: ${{ needs.plan.outputs.backend }}
         run: |
-          echo "backend tests: $PARTS"
-          [ "$PARTS" = success ]
+          echo "backend tests: $PARTS (plan: $PLAN, choice: ${CHOICE:-run})"
+          passed() { [ "$1" = success ] || [[ "$1 $2 $PLAN" = "skipped skip success" ]]; }
+          passed "$PARTS" "$CHOICE"
 
   # The algorithm simulation lab (#674, tests/integration/simulation/README.md): synthetic readers use the
   # real backend, the worker's jobs are drained, and product invariants are asserted and measured. A
@@ -295,7 +354,7 @@ jobs:
   # uploaded whether the run passes or not.
   simulation:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && !(needs.plan.result == 'success' && needs.plan.outputs.simulation == 'skip') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -354,7 +413,7 @@ jobs:
 
   build:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && !(needs.plan.result == 'success' && needs.plan.outputs.build == 'skip') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -435,8 +494,10 @@ jobs:
   client-build:
     name: client build
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && needs.plan.outputs.client != 'skip' }}
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.size.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
@@ -455,6 +516,14 @@ jobs:
       # workspace dependencies first.
       - name: Build the packages the web export bundles
         run: pnpm --filter '@knowscroll/contracts...' build
+      # About seven minutes of recorded test time each, on at most eight machines.
+      - name: How many machines the browser smoke needs
+        id: size
+        env:
+          KS_E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
+        run: |
+          shards=$(pnpm --filter @knowscroll/client exec node e2e/split.mjs size 420 8)
+          echo "shards=$shards" | tee -a "$GITHUB_OUTPUT"
       - name: Web export (expo export --platform web)
         run: |
           pnpm --filter @knowscroll/client build
@@ -491,23 +560,17 @@ jobs:
           retention-days: 3
 
   # The unit and component tests, which the browser smoke does not wait for. Jest's `--shard` splits
-  # the client's test files over three machines.
+  # the client's test files over three machines. A pull request that changes only the app's own source
+  # runs the tests jest relates to the changed files, plus those that read files at run time.
   client-tests:
     name: client tests (${{ matrix.part }})
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && needs.plan.outputs.client != 'skip' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: unit
-          - part: components 1 of 3
-            shard: 1/3
-          - part: components 2 of 3
-            shard: 2/3
-          - part: components 3 of 3
-            shard: 3/3
+        include: ${{ fromJSON(needs.plan.outputs.client_matrix || '[{"part":"unit"},{"part":"components 1 of 3","shard":"1/3"},{"part":"components 2 of 3","shard":"2/3"},{"part":"components 3 of 3","shard":"3/3"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
@@ -531,22 +594,26 @@ jobs:
         if: matrix.shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @knowscroll/client test --shard="$SHARD"
+          FILES: ${{ needs.plan.outputs.component_files }}
+        run: |
+          read -ra files <<< "$FILES"
+          if [ "${#files[@]}" -gt 0 ]; then files=(--findRelatedTests "${files[@]}"); fi
+          pnpm --filter @knowscroll/client test --shard="$SHARD" "${files[@]}"
 
-  # The browser smoke over the exports `client build` made, on eight machines. Each runs its own part
-  # of apps/client/e2e/split.mjs, which shares the tests out by recorded time and fails if a test
-  # would be lost or run twice. The config's own projects, one worker and `retries: 0` apply. A
-  # failing part does not stop the others, so one run reports every failure. To change the number of
-  # machines, edit the list; the names and the argument follow from it.
+  # The browser smoke over the exports `client build` made, on up to eight machines. Each runs its own
+  # part of apps/client/e2e/split.mjs, which shares the tests out by recorded time and fails if a test
+  # would be lost or run twice; a pull request may limit it to the specs `plan` chose. The config's own
+  # projects, one worker and `retries: 0` apply. A failing part does not stop the others, so one run
+  # reports every failure. `client build` says how many machines.
   client-e2e:
     name: client e2e (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [plan, client-build]
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && needs.client-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && needs.plan.outputs.e2e != 'skip' && needs.client-build.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: ${{ fromJSON(needs.client-build.outputs.shards || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
@@ -580,6 +647,7 @@ jobs:
       - name: Web smoke over the exports, one part (keyboard, links, titles, sheet, no gallery in production)
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          KS_E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
         run: pnpm --filter @knowscroll/client exec node e2e/split.mjs run "$SHARD"
 
   # The required check `client`. It passes only when `client build`, every part of the client tests
@@ -591,12 +659,16 @@ jobs:
     steps:
       - name: client build, the client tests and every part of the browser smoke passed
         env:
+          PLAN: ${{ needs.plan.result }}
           BUILD: ${{ needs.client-build.result }}
           TESTS: ${{ needs.client-tests.result }}
           SMOKE: ${{ needs.client-e2e.result }}
+          CLIENT: ${{ needs.plan.outputs.client }}
+          E2E: ${{ needs.plan.outputs.e2e }}
         run: |
-          echo "client build: $BUILD; client tests: $TESTS; client e2e: $SMOKE"
-          [ "$BUILD" = success ] && [ "$TESTS" = success ] && [ "$SMOKE" = success ]
+          echo "client build: $BUILD; client tests: $TESTS; client e2e: $SMOKE (plan: $PLAN)"
+          passed() { [ "$1" = success ] || [[ "$1 $2 $PLAN" = "skipped skip success" ]]; }
+          passed "$BUILD" "$CLIENT" && passed "$TESTS" "$CLIENT" && passed "$SMOKE" "$E2E"
 
   # #228: the release deploy.yml ships (docs/v2/operations/environments.md). Built once, here, for
   # this exact commit ($GITHUB_SHA). It does not wait for the other jobs: deploy.yml takes the
@@ -606,7 +678,7 @@ jobs:
   # holding exactly the tar and its .sha256. deploy.yml never takes it from a pull request run.
   release:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' && !(needs.plan.result == 'success' && needs.plan.outputs.release == 'skip') }}
     runs-on: ubuntu-latest
     services:
       postgres:
