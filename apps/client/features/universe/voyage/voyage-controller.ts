@@ -1719,7 +1719,10 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
       control.galaxyMoment = run;
     },
     setGalaxyFall(run) {
+      if (control.galaxyFall === run) return;
       control.galaxyFall = run;
+      // The fall begins only from a frame it has been told of; under reduced motion one is drawn only when asked for.
+      redrawStill();
     },
     skip() {
       control.skips += 1;

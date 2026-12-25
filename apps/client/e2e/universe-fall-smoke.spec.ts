@@ -40,9 +40,9 @@ async function at(page: Page, stop: string): Promise<void> {
 }
 
 /** From the home supercluster to the galaxy CI system 0, and its black hole's card: out to the universe, in by its groups. */
-async function toCard(page: Page, size: { width: number; height: number }): Promise<string[]> {
+async function toCard(page: Page, size: { width: number; height: number }, calm = false): Promise<string[]> {
   const paths: string[] = [];
-  await openVoyage(page, paths, { size, groups: true, galaxy: true });
+  await openVoyage(page, paths, { size, groups: true, galaxy: true, calm });
   await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
   await landed(page);
   await press(page, '-');
@@ -198,6 +198,26 @@ for (const [label, size] of [
     });
   });
 }
+
+test.describe('with motion reduced', () => {
+  // No loop draws there: a frame is drawn only when asked for, and the fall begins from a drawn frame.
+  test('"Fall in" shows the inside at once, with no step to skip, and leaving cuts to the galaxy', async ({ page }) => {
+    test.setTimeout(300_000);
+    await toCard(page, { width: 390, height: 844 }, true);
+    await fallIn(page).click();
+    await expect(leave(page)).toBeInViewport();
+    await expect(skip(page)).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByTestId('universe-galaxy-line')).toHaveText(
+      'Inside the black hole of CI system 0 · drag to look round',
+    );
+    await leave(page).click();
+    await expect(layer(page)).toHaveCount(0);
+    await at(page, 'Galaxy');
+    await expect(heading(page, 'CI system 0')).toBeVisible();
+    await expect(hole(page)).toBeVisible();
+  });
+});
 
 test.describe('the fall’s code, fetched on demand', () => {
   test('where it does not arrive the card offers no fall and the Universe works on; a later visit to the hole gets it, once', async ({

@@ -215,6 +215,23 @@ describe('the fall into a black hole, as the controller holds it', () => {
     expect(mockControl!.galaxyFall).toBeNull();
   });
 
+  it('asks for a still frame as the run changes, under reduced motion only: the fall begins from a drawn frame', () => {
+    const run = runOf({ live: false, taken: [] });
+    const still = stageAt(at('galaxy', { heart: true }), true, true);
+    expect(still.controller.stillRedraws()).toBe(0);
+    still.controller.setGalaxyFall(run);
+    expect(still.controller.stillRedraws()).toBe(1);
+    // The same run handed over again is no change.
+    still.controller.setGalaxyFall(run);
+    expect(still.controller.stillRedraws()).toBe(1);
+    still.controller.setGalaxyFall(null);
+    expect(still.controller.stillRedraws()).toBe(2);
+    // With motion the loop draws every frame anyway.
+    const moving = stageAt(at('galaxy', { heart: true }), true);
+    moving.controller.setGalaxyFall(run);
+    expect(moving.controller.stillRedraws()).toBe(0);
+  });
+
   it('gives the keys to the fall while it runs (the arrows look round inside) and to nobody else, and takes them back after', () => {
     const heart = stageAt(at('galaxy', { heart: true }), true);
     const state = { live: true, taken: [] as string[] };
