@@ -97,7 +97,7 @@ against dev unless an issue authorises a focused local run.
 | `domain-is-pure` | `domain/` imports its own domain, Zod and public ID types only |
 | `application-allowlist` | `application/` imports only its own domain/application code and `events.ts`, any module's (or the reasoning engine's) `public.ts`, the observability types, wire contracts and Zod |
 | `public-surface-is-framework-free` | `public.ts` and `events.ts` import no adapters, no Nest/Kysely/pg/pg-boss and no infrastructure except the pure queue declarations |
-| `nest-providers-only-in-composition-roots` | only `apps/api/src/app.module.ts`, `apps/api/src/modules/*.ts`, `apps/worker/src/worker.module.ts`, `apps/worker/src/jobs.ts` (anchored) and integration tests import a module's `adapters/nest-providers.ts` |
+| `nest-providers-only-in-composition-roots` | only `apps/api/src/app.module.ts`, `apps/api/src/modules/*.ts`, `apps/worker/src/worker.module.ts`, `apps/worker/src/jobs.ts`, `apps/worker/src/modules/*.ts` (anchored) and integration tests import a module's `adapters/nest-providers.ts` |
 | `apps-reach-modules-through-public-or-wiring` | apps use a module only through `public.ts` or (from a composition root) `nest-providers.ts` |
 | `cross-module-through-public` | a module imports another module only through its `public.ts` |
 | `infrastructure-below-modules` | infrastructure never imports modules (identity's public types excepted) or apps |

@@ -8,8 +8,8 @@ is not permission to use an old account, epoch or model attempt. Start with
 [Account deletion](../../packages/backend/src/modules/identity/README.md#account-deletion-d-043)
 for a journey that includes retries and receipt recovery.
 
-[src/main.ts](src/main.ts) owns process startup and shutdown; [src/jobs.ts](src/jobs.ts) constructs
-the consumer registry. [src/operator.ts](src/operator.ts) dispatches explicit operator commands.
+[src/main.ts](src/main.ts) owns process startup and shutdown; [src/jobs.ts](src/jobs.ts) lists
+the consumer registry, whose wiring and consumers are one file per module in `src/modules/`. [src/operator.ts](src/operator.ts) dispatches explicit operator commands.
 The command sections below explain which commands can call providers or spend money.
 
 Run `pnpm --filter @knowscroll/worker test` from the root for unit fixtures. Database and
@@ -95,7 +95,7 @@ under `withPersonalScope`.
 |---|---|
 | `src/main.ts` | Validate config → database → Nest context → pg-boss (`consumer` role) → register consumers; on SIGTERM drain (bounded) → close context → close pool, exit 0 |
 | `src/worker.module.ts` | Composition root: database, `withPersonalScope`, consumer wiring |
-| `src/jobs.ts` | Explicit consumer registry: `evidence.apply-action` → `applyActionEvidence`; `evidence.project-scroll-reading` → `projectScrollReading` (qualifies a reading, commits an evidence revision, hints the account); `identity.sweep-sign-in-records` |
+| `src/jobs.ts`, `src/modules/` | Explicit consumer registry (`jobs.ts` is the ordered list, each module has its file): `evidence.apply-action` → `applyActionEvidence`; `evidence.project-scroll-reading` → `projectScrollReading` (qualifies a reading, commits an evidence revision, hints the account); `identity.sweep-sign-in-records` |
 
 Variables: `docs/v2/engineering/runtime-configuration.md`.
 
