@@ -2,6 +2,7 @@ import Tabs from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDisplay } from '@knowscroll/ui';
 import { AppNavigation, railWidth, usesRail } from '../../features/shell/app-navigation';
+import { screenLoadLayout } from '../../platform/screen-load-boundary';
 
 /**
  * The four destinations (D-006 c): Explore · Universe · Talk · Keep, with the account stack as a
@@ -20,6 +21,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       backBehavior="history"
+      screenLayout={screenLoadLayout}
       tabBar={(props) => <AppNavigation {...props} />}
       screenOptions={{
         headerShown: false,
