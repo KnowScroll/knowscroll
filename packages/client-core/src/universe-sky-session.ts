@@ -996,8 +996,6 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
       stop();
       notify({ ...state, active });
     },
-    // The sky is the whole map: a system is reached through `want`.
-    select() {},
     want(systemIds) {
       if (ended) return;
       const next = new Set<string>();
