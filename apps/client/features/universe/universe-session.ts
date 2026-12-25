@@ -4,14 +4,10 @@ import {
   createUniverseSceneSession,
   type AvailableRegionPreview,
   type AccountScope,
+  type UniverseSceneCapabilities,
   type UniverseSceneState,
 } from '@knowscroll/client-core';
-import {
-  SCENE_LOOK_VERSION,
-  SCENE_SKY_VERSION,
-  WORLD_GENERATOR_VERSION,
-  type SceneClientCapabilities,
-} from '@knowscroll/contracts';
+import { SCENE_LOOK_VERSION, SCENE_SKY_VERSION, WORLD_GENERATOR_VERSION } from '@knowscroll/contracts';
 import type { SceneDescriptor, SceneGeometry } from '@knowscroll/scene-core';
 import { boundedFrame, DRAW_LIMITS, INITIAL_FRAME, returnLocator, type UniverseFrame } from './universe-camera';
 import { PLANET_ZOOM } from './planet/map-camera';
@@ -44,7 +40,7 @@ export type { UniverseMapSession, UniverseViewSession, UniverseViewState } from 
 
 /** The farthest in the whole-universe view may ever zoom, whatever the map's extent. */
 const ZOOM_CEILING = 400;
-export function sceneCapabilities(detail: 'full' | 'low', reducedMotion: boolean): SceneClientCapabilities {
+export function sceneCapabilities(detail: 'full' | 'low', reducedMotion: boolean): UniverseSceneCapabilities {
   return {
     version: 'scene-client.v1',
     descriptors: ['scene-descriptor.v1'],
