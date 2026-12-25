@@ -23,6 +23,8 @@ pnpm exec eslint --max-warnings 0 <files>
 pnpm exec prettier --check <files>
 ```
 
+Put files before `--selectProjects native`, or drop the option: `jest --selectProjects native <files>` reads the file names as project names and runs the whole client suite.
+
 Browser tests are in `e2e/` and run in CI.
 
 ## Do not touch
