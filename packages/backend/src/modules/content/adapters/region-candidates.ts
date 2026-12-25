@@ -11,13 +11,14 @@ import {
 } from '../public.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
 import { CoverageAuthoritySchema, CoverageRefSchema } from '../domain/coverage.js';
-import { readExactEncounter } from './discovery-store.js';
+import { readExactEncounters } from './discovery-store.js';
 import { lockCurrentEncounters } from './current-encounters.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import {
   coverageCatalogueOf,
   lockCurrentCoverageAuthorities,
   makeReadAdmittedCoverageMapping,
+  readScrollCoverages,
 } from './coverage-store.js';
 
 const Query = z.strictObject({
@@ -69,7 +70,6 @@ export const readRegionEncounterCandidates: ReadRegionEncounterCandidates = asyn
   // One release for the whole read: the facet exists in it and every mapping is read against it.
   const catalogue = await readCatalogueIn(tx);
   if (!supported(q, catalogue)) return { kind: 'unsupported' };
-  const readMapping = makeReadAdmittedCoverageMapping(() => Promise.resolve(coverageCatalogueOf(catalogue)));
   const expected = q.expected
     ? sql`and ((b.asset_id=${q.expected.assetId}::uuid and b.asset_revision=${q.expected.assetRevision})
         or exists(select 1 from content.asset_revisions covered
@@ -92,29 +92,30 @@ export const readRegionEncounterCandidates: ReadRegionEncounterCandidates = asyn
       and a.status='admitted' and a.kind='scroll' and a.revision=b.asset_revision ${expected}
     order by ${unseenFirstOrder}b.asset_id,b.asset_revision limit 101`.execute(tx)
   ).rows;
+  const places = keys.slice(0, 100).map((key) => ({
+    ref: CoverageRefSchema.parse({ assetId: key.asset_id, assetRevision: key.asset_revision }),
+    headRevision: key.head_revision,
+  }));
+  const refs = places.map((place) => place.ref);
+  const coverageOf = await readScrollCoverages(tx, refs, coverageCatalogueOf(catalogue));
+  const scrolls = await readExactEncounters(scope, refs, q.capabilities);
+  // The exact read's siblings already are the current admitted assets of each Scroll revision's explanation unit;
+  // the lock rechecks the twin before anything is committed.
+  const reels = await readExactEncounters(scope, scrolls.reels, q.capabilities);
   const candidates: RegionEncounterCandidate[] = [];
-  for (const key of keys.slice(0, 100)) {
-    const ref = { assetId: key.asset_id, assetRevision: key.asset_revision };
-    const mapping = await readMapping(scope, ref);
+  for (const { ref, headRevision } of places) {
+    const mapping = coverageOf(ref);
     if (
       mapping.kind !== 'mapped' ||
-      mapping.head.authority.headRevision !== key.head_revision ||
+      mapping.head.authority.headRevision !== headRevision ||
       !mapping.head.mapping.bindings.some((b) => b.topicId === q.topicId && b.facetId === q.facetId)
     )
       continue;
-    const encounter = await readExactEncounter(scope, { ...ref, capabilities: q.capabilities });
+    const encounter = scrolls.encounter(ref);
     if (encounter?.kind !== 'scroll') continue;
     candidates.push({ encounter, coverage: mapping.head.authority });
     const sibling = encounter.siblings.find((s) => s.kind === 'reel');
-    const twin = sibling
-      ? await readExactEncounter(scope, {
-          assetId: sibling.assetId,
-          assetRevision: sibling.assetRevision,
-          capabilities: q.capabilities,
-        })
-      : undefined;
-    // The exact read's siblings already are the current admitted assets of this Scroll revision's explanation unit;
-    // the lock rechecks the twin before anything is committed.
+    const twin = sibling && reels.encounter(sibling);
     if (twin?.kind === 'reel') candidates.push({ encounter: twin, coverage: mapping.head.authority });
   }
   return { kind: 'read', candidates, hasMore: keys.length > 100 };
