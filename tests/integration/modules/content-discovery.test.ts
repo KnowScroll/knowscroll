@@ -14,6 +14,7 @@ import {
   readEncounterTopics,
   readSavedMetadata,
 } from '@knowscroll/backend/modules/content/nest-providers';
+import { readNextLinks } from '../../../packages/backend/src/modules/content/adapters/continuity-sql.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
 import { starterSource, textCapabilities } from '../support/scroll.js';
@@ -157,11 +158,24 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
     expect(
       await withScope(person.authority, (s) => resolveContinuityLink(s, { linkId, source: a, target: b })),
     ).toMatchObject({ kind: 'entered', value: undefined });
+    // The read of many sources at once gives the same `next` link, for the exact revision asked for and for no other.
+    const back = { ...link, linkId: randomUUID(), source: b, target: a, direction: 'previous' as const };
+    await store.inAdmission((tx) =>
+      admitContinuity(tx, { ...input, series: [], links: [{ ...back, relation: { ...relation, part: 1 } }] }),
+    );
+    expect(await admit(source(a.assetId, 'ci-discovery-unit-0', 'CI fixture corrected wording'))).toMatchObject({
+      revision: 2,
+    });
+    const nextOf = (...sources: (typeof a)[]) => withScope(person.authority, (s) => readNextLinks(s, sources));
+    expect(await nextOf(a, b, c)).toEqual({ kind: 'entered', value: [{ source: a, target: b }] });
+    expect(await nextOf({ ...a, assetRevision: 2 }, b)).toEqual({ kind: 'entered', value: [] });
+    expect(await nextOf()).toEqual({ kind: 'entered', value: [] });
     await database.db.updateTable('content.assets').set({ status: 'withdrawn' }).where('id', '=', b.assetId).execute();
     expect(await withScope(person.authority, (s) => readContinuations(s, a))).toMatchObject({
       kind: 'entered',
       value: [],
     });
+    expect(await nextOf(a)).toEqual({ kind: 'entered', value: [] });
     await expect(store.inAdmission((tx) => admitContinuity(tx, { ...input, links: [replacement] }))).rejects.toThrow(
       'CONTINUITY_REVISION_UNAVAILABLE',
     );
