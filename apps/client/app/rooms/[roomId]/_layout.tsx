@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useDisplay } from '@knowscroll/ui';
 import { RoomWorkspace } from '../../../features/rooms/room-workspace';
+import { screenLoadLayout } from '../../../platform/screen-load-boundary';
 
 /**
  * A room's screens: the layout holds the room (its controller, its channel list and its people) for every screen below it. On a phone or
@@ -12,7 +13,7 @@ export default function RoomLayout() {
   const { breakpoint } = useDisplay();
   return (
     <RoomWorkspace roomId={roomId} desktop={breakpoint === 'desktop'}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
     </RoomWorkspace>
   );
 }

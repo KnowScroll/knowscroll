@@ -1,6 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { content } from '@knowscroll/design-tokens';
 import { DisplayRoot } from '@knowscroll/ui';
 import { AccountScopeProvider } from '../providers/account-scope';
@@ -8,6 +9,8 @@ import { BannerHost } from '../features/notices/banner-host';
 import { parseDevicePreferences } from '../features/account/device-preferences';
 import { paintAppearance } from '../platform/appearance-page';
 import { PageSafeArea } from '../platform/page-safe-area';
+import { screenLoadLayout } from '../platform/screen-load-boundary';
+import { preloadScreens } from '../platform/screen-preload';
 import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
 import { AppEmoji } from '../providers/emoji';
@@ -39,7 +42,10 @@ const navigation = { ...DefaultTheme, colors: { ...DefaultTheme.colors, backgrou
  */
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontFamilies);
-  if (!loaded && error === null) return null;
+  const painted = loaded || error !== null;
+  // Once the first screen is drawn, the code of the others is fetched while the browser is idle (web only).
+  useEffect(() => (painted ? preloadScreens() : undefined), [painted]);
+  if (!painted) return null;
   return (
     <PageSafeArea>
       <DisplayRoot>
@@ -50,7 +56,7 @@ export default function RootLayout() {
                 <AccountScopeProvider>
                   <StatusBar style="auto" />
                   <ThemeProvider value={navigation}>
-                    <Stack screenOptions={{ headerShown: false }} />
+                    <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
                   </ThemeProvider>
                   <BannerHost />
                 </AccountScopeProvider>
