@@ -12,6 +12,7 @@ import {
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { canRenderScroll, isScrollDocumentV2, isScrollDocumentV3 } from './render-scroll.js';
 import { notRetired } from './retirement-sql.js';
+import { usableLinks } from './continuity-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { distance, notOrdered, rotationCursor } from './discovery-sql.js';
@@ -332,7 +333,7 @@ type LinkRow = {
 };
 export const readContinuations: ReadContinuations = async (scope, source) => {
   const result =
-    await sql<LinkRow>`select l.* from content.continuity_links l join content.assets a on a.id=l.source_asset_id and a.status='admitted' join content.assets b on b.id=l.target_asset_id and b.status='admitted' where l.source_asset_id=${source.assetId}::uuid and l.source_asset_revision=${source.assetRevision} and l.active order by l.direction,l.id limit 3`.execute(
+    await sql<LinkRow>`select l.* from ${usableLinks} where l.source_asset_id=${source.assetId}::uuid and l.source_asset_revision=${source.assetRevision} order by l.direction,l.id limit 3`.execute(
       transactionOf(scope),
     );
   return result.rows.map((r) => ({

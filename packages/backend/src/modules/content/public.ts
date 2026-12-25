@@ -714,6 +714,15 @@ export type ReadOfferEncounter = (
   request: EncounterRef & { readonly capabilities: unknown },
 ) => Promise<{ readonly encounter: EncounterSnapshot; readonly cover?: OfferCover } | undefined>;
 export type ReadContinuations = (scope: PersonalScopeTx, source: EncounterRef) => Promise<readonly ContinuityLink[]>;
+/**
+ * The `next` link of each of these exact revisions that {@link ReadContinuations} would give, all of them in one read and in no order;
+ * a revision without one is left out.
+ */
+export type ReadNextLinks = (
+  scope: PersonalScopeTx,
+  sources: readonly EncounterRef[],
+) => Promise<readonly Pick<ContinuityLink, 'source' | 'target'>[]>;
+export const READ_NEXT_LINKS = Symbol('content.readNextLinks');
 export type ResolveContinuityLink = (
   scope: PersonalScopeTx,
   expected: {

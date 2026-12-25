@@ -776,7 +776,7 @@ Status: **implemented**; runtime-verified on real PostgreSQL with labelled fixtu
 Status: implemented, CI-tested against real PostgreSQL. Related: #234.
 
 Implemented backend capabilities, without navigation/API consumers: `ReadDiscoveryCandidates`,
-`ReadExactEncounter`, `ReadContinuations`, `ResolveContinuityLink`, `ReadEncounterTopics` and
+`ReadExactEncounter`, `ReadContinuations`, `ReadNextLinks`, `ResolveContinuityLink`, `ReadEncounterTopics` and
 `ReadSavedMetadata`. They run in the caller's already authorized personal transaction and read
 shared admission only; they create no personal activity. Existing Scroll/media ports are preserved.
 The present access model is shared admitted assets; no private-content access policy is invented.

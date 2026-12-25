@@ -527,8 +527,8 @@ runtime-verified locally.*
 `READ_RESUME` (`readResume(authority)`, `POST /v1/experience/resume/read`) answers "Resume Part 2 of 3": from the caller's own
 activated Scroll exposures of the last 30 days (the newest eight, `adapters/resume-store.ts`), the first whose series
 has a next Part that is admitted, not hidden and not yet opened by the caller, with its title
-and the part and total counted from the admitted series. The next Parts of all eight, and which of them are hidden or opened,
-are three reads however many openings there are; only a Part that is left is read in full, newest first. It reads only the caller's own `experience.exposures` and
+and the part and total counted from the admitted series. The openings, the next Parts of all eight (Content's `READ_NEXT_LINKS`) and which of those
+are hidden or opened are four reads however many openings there are, and one with none; only a Part that is left is read in full, newest first. It reads only the caller's own `experience.exposures` and
 Content's public series reads, so it names no other person's position and no place inside a Scroll. A read: it opens,
 writes and enqueues nothing; the client opens the Part by its address. *Implemented; runtime-verified locally and on dev (2 Nov, fidelity-v3: the Resume card in the Universe)
 (`tests/integration/modules/universe-resume.test.ts`).*

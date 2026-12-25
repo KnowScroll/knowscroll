@@ -1,5 +1,5 @@
 import type { ProblemCode, ResumeResponse } from '@knowscroll/contracts';
-import type { EncounterRef } from '../../content/public.js';
+import type { EncounterRef, ReadNextLinks } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { NavigationPorts } from './navigation-ports.js';
 import { scopeCode } from './navigation-support.js';
@@ -8,9 +8,9 @@ import type { JsonValue } from './ports.js';
 /** How many of the caller's most recent Scroll openings are looked at, and how far back (D-216). */
 export const RESUME_WINDOW = { limit: 8, days: 30 } as const;
 
-/** The next Part after one of the caller's openings, and what the client of that opening could show. */
-export interface NextPart {
-  readonly target: EncounterRef;
+/** One of the caller's openings of a Scroll: the exact revision, and what the client of that opening could show. */
+export interface Opening {
+  readonly source: EncounterRef;
   readonly capabilities: JsonValue;
 }
 
@@ -18,14 +18,12 @@ export interface ResumePorts extends Pick<
   NavigationPorts,
   'withPersonalScope' | 'readExactEncounter' | 'readSeriesTotal' | 'readHidden'
 > {
-  /**
-   * The next Part after each of the caller's own newest activated Scroll exposures within the window, newest exposure
-   * first. An exposure of a Scroll with no admitted next Part takes its place in the window and gives nothing.
-   */
-  readonly readNextParts: (
+  /** The caller's own activated Scroll exposures, newest first, within the window. */
+  readonly readRecentOpenings: (
     scope: PersonalScopeTx,
     query: { readonly limit: number; readonly days: number },
-  ) => Promise<readonly NextPart[]>;
+  ) => Promise<readonly Opening[]>;
+  readonly readNextLinks: ReadNextLinks;
   /** Which of these assets the caller has opened and activated (`READ_VISITED_ASSETS`). */
   readonly readVisitedAssets: (scope: PersonalScopeTx, assetIds: readonly string[]) => Promise<ReadonlySet<string>>;
 }
@@ -49,13 +47,19 @@ export function makeReadResume(p: ResumePorts): ReadResume {
   return async (authority) => {
     const entered = await p.withPersonalScope(authority, async (scope) => {
       // What rules a Part out cheaply is asked for all of them together; only a Part that is left is read in full.
-      const nextParts = await p.readNextParts(scope, RESUME_WINDOW);
-      const assetIds = [...new Set(nextParts.map((next) => next.target.assetId))];
+      const openings = await p.readRecentOpenings(scope, RESUME_WINDOW);
+      const links = await p.readNextLinks(
+        scope,
+        openings.map((opening) => opening.source),
+      );
+      const nextOf = new Map(links.map((link) => [keyOf(link.source), link.target]));
+      const assetIds = [...new Set(links.map((link) => link.target.assetId))];
       const hidden = new Set(await p.readHidden(scope, assetIds));
       const visited = await p.readVisitedAssets(scope, assetIds);
-      for (const next of nextParts) {
-        if (hidden.has(next.target.assetId) || visited.has(next.target.assetId)) continue;
-        const resume = await offerOf(p, scope, next);
+      for (const { source, capabilities } of openings) {
+        const next = nextOf.get(keyOf(source));
+        if (!next || hidden.has(next.assetId) || visited.has(next.assetId)) continue;
+        const resume = await offerOf(p, scope, next, capabilities);
         if (resume) return resume;
       }
       return null;
@@ -66,9 +70,16 @@ export function makeReadResume(p: ResumePorts): ReadResume {
   };
 }
 
+const keyOf = (ref: EncounterRef) => `${ref.assetId}@${String(ref.assetRevision)}`;
+
 /** The Part as the chip shows it, or nothing when this client cannot open it or its series no longer holds it. */
-async function offerOf(p: ResumePorts, scope: PersonalScopeTx, next: NextPart): Promise<ResumeResponse['resume']> {
-  const target = await p.readExactEncounter(scope, { ...next.target, capabilities: next.capabilities });
+async function offerOf(
+  p: ResumePorts,
+  scope: PersonalScopeTx,
+  next: EncounterRef,
+  capabilities: JsonValue,
+): Promise<ResumeResponse['resume']> {
+  const target = await p.readExactEncounter(scope, { ...next, capabilities });
   if (!target?.series) return null;
   const total = await p.readSeriesTotal(scope, target.series);
   if (total === undefined || target.series.part > total) return null;
