@@ -16,16 +16,17 @@ import { useThreadPlaces } from './threads/use-thread-places';
  * TanStack Query, with each controller replaced by one that never changes unless a test changes it.
  */
 const mockReads = jest.fn();
+const mockUnanswered: (() => void)[] = [];
 const mockHeld: { state: object; listeners: Set<() => void> } = { state: {}, listeners: new Set() };
 const mockPublish = (state: object) => {
   mockHeld.state = state;
   for (const listener of mockHeld.listeners) listener();
 };
 jest.mock('@knowscroll/client-core', () => {
-  // As over a network, the answer comes a moment after the question.
   const read = () => {
     mockReads();
-    return new Promise<void>((resolve) => setTimeout(resolve, 150));
+    // As over a network, the answer is not there yet when the question is asked: `advance` gives it.
+    return new Promise<void>((resolve) => mockUnanswered.push(resolve));
   };
   const create = () => ({
     getState: () => mockHeld.state,
@@ -75,9 +76,18 @@ const hooks: [name: string, everyMs: number, hook: (scope: AccountScope) => unkn
   ['a room’s stage', 20_000, (scope) => useRoomWatch(scope, 'r', true)],
 ];
 
-/** Time passes in short steps, each drawn before the next: one long step would draw many changes as one. */
+/**
+ * Time passes in short steps and what was asked in one step is answered after the next, so the question and the answer
+ * are each drawn, if they draw anything: one long step would draw many changes as one.
+ */
 async function advance(ms: number) {
-  for (let passed = 0; passed < ms; passed += 100) await act(() => jest.advanceTimersByTimeAsync(100));
+  for (let passed = 0; passed < ms; passed += 100) {
+    const asked = mockUnanswered.splice(0);
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    await act(async () => {
+      for (const answer of asked) answer();
+    });
+  }
 }
 
 async function open(hook: (scope: AccountScope) => unknown) {
@@ -114,6 +124,7 @@ async function open(hook: (scope: AccountScope) => unknown) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockReads.mockClear();
+  mockUnanswered.length = 0;
   mockHeld.state = { phase: 'loading', messages: [], cards: [], calls: [], places: [] };
   mockHeld.listeners.clear();
 });
@@ -126,7 +137,7 @@ it.each(hooks)('%s: ten polls with nothing new draw nothing', async (_name, ever
   await advance(everyMs - 1_000);
   expect(mockReads).not.toHaveBeenCalled();
   // The next wait starts when an answer arrives, so ten polls take ten intervals and ten answers.
-  await advance(9 * everyMs + 2_200);
+  await advance(9 * everyMs + 3_200);
   expect(mockReads).toHaveBeenCalledTimes(10);
   expect(hooked.renders()).toBe(drawn);
   // What the controller says has changed still draws the screen, once.
