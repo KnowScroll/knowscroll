@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import type { AvailabilityWord, SendStatus, ShareSession, ShareState } from '@knowscroll/client-core';
 import type { DirectConversationRef } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, Text, useTypeStyle } from '@knowscroll/ui';
+import { content, spacing } from '@knowscroll/design-tokens';
+import { Banner, Button, Icon, Text } from '@knowscroll/ui';
+import { Receipt, useInputStyle } from './form-parts';
 import { FriendPicker } from './friend-picker';
 import { StepHeader } from './step-header';
 
@@ -16,7 +17,7 @@ function NoteField({
   readonly onChange: (text: string) => void;
   readonly disabled: boolean;
 }) {
-  const type = useTypeStyle('bodyS');
+  const inputStyle = useInputStyle();
   return (
     <View style={styles.field}>
       <Text variant="uiS">Add a note (optional)</Text>
@@ -28,7 +29,7 @@ function NoteField({
         multiline
         maxLength={500}
         allowFontScaling={false}
-        style={[styles.input, { fontFamily: type.fontFamily, fontSize: type.fontSize, lineHeight: type.lineHeight }]}
+        style={inputStyle}
       />
     </View>
   );
@@ -61,13 +62,13 @@ function sendLabel(send: SendStatus, chosenName: string | undefined): string {
 /** "Sent" is shown only once the server has answered with its receipt. */
 function SentReceipt({ name, onOpen }: { readonly name: string; readonly onOpen: () => void }) {
   return (
-    <View style={styles.receipt} accessibilityLiveRegion="polite">
+    <Receipt>
       <View style={styles.sent}>
         <Icon name="check" size={18} color={content.freshInk} />
         <Text variant="ui">Sent to {name}</Text>
       </View>
       <Button label="Open chat" size="sm" onPress={onOpen} />
-    </View>
+    </Receipt>
   );
 }
 
@@ -133,25 +134,4 @@ const styles = StyleSheet.create({
   section: { gap: spacing[3] },
   sent: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   field: { gap: spacing[1] },
-  input: {
-    minHeight: 48,
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    color: content.ink,
-    backgroundColor: content.paper,
-  },
-  receipt: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[3],
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.md,
-    backgroundColor: content.freshTint,
-  },
 });
