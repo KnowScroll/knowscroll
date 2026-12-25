@@ -38,6 +38,7 @@ import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { KeptComposer } from '../conversations/draft-composer';
+import { useKeptDraft } from '../conversations/use-draft';
 import { useFollowEnd } from '../conversations/use-follow-end';
 import { EpisodeNavigator } from '../threads/episode-navigator';
 import { ShareMomentSheet } from '../threads/share-moment-sheet';
@@ -63,17 +64,6 @@ const draftKey = (discussionId: string) => `room.draft.${discussionId}`;
 const selectedKey = (discussionId: string) => `room.selected.${discussionId}`;
 const foldedKey = (discussionId: string) => `room.folded.${discussionId}`;
 
-/** The unsent text of one discussion, kept in the account scope's storage so leaving and coming back keeps it. */
-function useDraft(scope: AccountScope, discussionId: string) {
-  const [draft, setDraft] = useState(() => scope.storage.get(draftKey(discussionId)) ?? '');
-  const keepDraft = (text: string) => {
-    setDraft(text);
-    if (text === '') scope.storage.remove(draftKey(discussionId));
-    else scope.storage.set(draftKey(discussionId), text);
-  };
-  return [draft, keepDraft] as const;
-}
-
 /** The message box of one discussion with its unsent words, so that a keystroke draws the box and not the discussion. */
 function DiscussionComposer({
   scope,
@@ -83,7 +73,7 @@ function DiscussionComposer({
   readonly scope: AccountScope;
   readonly discussionId: string;
 }) {
-  return <KeptComposer draft={useDraft(scope, discussionId)} {...box} />;
+  return <KeptComposer draft={useKeptDraft(scope, draftKey(discussionId)).kept} {...box} />;
 }
 
 /**
