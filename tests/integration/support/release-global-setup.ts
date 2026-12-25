@@ -22,10 +22,14 @@ export default async function setup(project: TestProject): Promise<() => Promise
     });
   await withAdmin((client) => client.query(`create database ${quoteIdentifier(template)}`));
   const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: databaseUrl(template), KS_WORLD: 'ci' });
-  const code = await migrate.exited();
-  if (code !== 0) {
+  try {
+    const code = await migrate.exited();
+    if (code !== 0) throw new Error(`migrate.js exited ${String(code)}\n${migrate.rawOutput()}`);
+  } catch (error) {
+    // `exited` gives up after a while and leaves the process running: stop it before its database goes.
+    await migrate.stop('SIGKILL').catch(() => undefined);
     await drop();
-    throw new Error(`migrate.js exited ${String(code)}\n${migrate.rawOutput()}`);
+    throw error;
   }
   project.provide('releaseTemplate', template);
   return drop;
