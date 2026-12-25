@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   createScopedBlockStateStore,
@@ -7,50 +8,68 @@ import {
   type AccountScope,
   type ThreadPlacesController,
 } from '@knowscroll/client-core';
-import type { ContentThreadRef } from '@knowscroll/contracts';
-import { content, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, StateBlock, Text } from '@knowscroll/ui';
+import type { ContentThreadRef, ThreadEpisode } from '@knowscroll/contracts';
+import { Banner, Button, StateBlock } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
+import { PartEnd } from './part-end';
 import { ShareFromScrollSheet } from './share-from-scroll-sheet';
 import { OpenScroll, ThreadScrollArticle, ThreadScrollV2 } from './scroll-open';
-import { partFromParam, threadHref, threadRefFromParams } from './thread-links';
+import { partFromParam, readInThreadHref, threadHref, threadRefFromParams } from './thread-links';
 import { useSnippetSend } from './use-snippet-send';
+import { askToWatch } from './watch-next';
 
-/**
- * The foot of a Scroll that is a part of a series (D-065): "I've finished this part" tells the thread, from
- * this reader only. A Scroll cannot tell that it was read to the end, so the person says so. Pressing it is a
- * deliberate share, so it is sent even while recording is paused (D-153); a person who hides where they are
- * is not asked to tell anyone.
- */
-function FinishedPart({ places, part }: { readonly places: ThreadPlacesController; readonly part: number }) {
+const VERSION = 'content-thread.v1' as const;
+
+/** The foot of a Scroll that is a part of a series: it says where the person is, and leads on (D-509). */
+function EndOfPart({
+  scope,
+  thread,
+  assetId,
+  part,
+  places,
+  onBack,
+}: {
+  readonly scope: AccountScope;
+  readonly thread: ContentThreadRef;
+  readonly assetId: string;
+  readonly part: number;
+  readonly places: ThreadPlacesController;
+  readonly onBack: () => void;
+}) {
+  const router = useRouter();
   const state = useSyncExternalStore(places.subscribe, places.getState, places.getState);
-  const [told, setTold] = useState(false);
+  // Only for what comes next: without it the card still says what it can.
+  const { data: episodes } = useQuery({
+    queryKey: scope.queryKey('thread-parts', thread.threadId),
+    queryFn: async () => {
+      const view = await scope.api.threads.read({ version: VERSION, readId: newCommandId(), thread, limit: 1 });
+      return view.status === 'ready' ? view.episodes : [];
+    },
+    staleTime: 60_000,
+  });
   if (state.phase === 'unavailable') return null;
+  const hrefOf = (episode: ThreadEpisode) =>
+    episode.kind === 'reel' ? undefined : readInThreadHref(thread, episode.assetId, episode.part);
   return (
-    <View style={styles.finished} testID="finished-part" accessibilityLiveRegion="polite">
-      {told ? (
-        <Text variant="bodyS">
-          {state.hidden
-            ? `You hide where you are, so the thread isn’t told you finished Part ${String(part)}.`
-            : `The thread can see you finished Part ${String(part)}.`}
-        </Text>
-      ) : (
-        <>
-          <Text variant="bodyS">Finished this part?</Text>
-          <Button
-            label="I’ve finished this part"
-            icon="check"
-            variant="primary"
-            onPress={() => {
-              // A deliberate share: sent even while recording is paused, but never while the person hides.
-              void places.report(part, 'finished', 'explicit');
-              setTold(true);
-            }}
-          />
-        </>
-      )}
-    </View>
+    <PartEnd
+      assetId={assetId}
+      part={part}
+      episodes={episodes === undefined || episodes.length === 0 ? undefined : episodes}
+      places={state.places}
+      hidden={state.hidden}
+      hrefOf={hrefOf}
+      // A deliberate share: sent even while recording is paused, but never while the person hides (D-153).
+      onFinished={(finished) => places.report(finished, 'finished', 'explicit')}
+      onNext={(episode) => {
+        const href = hrefOf(episode);
+        // In the place of this part, so Back still goes to the thread.
+        if (href !== undefined) return router.replace(href);
+        askToWatch(thread.threadId, episode.assetId);
+        onBack();
+      }}
+      onBack={onBack}
+    />
   );
 }
 
@@ -90,7 +109,10 @@ function ReaderBody({
   const backToThread = () => router.replace(threadHref(thread));
   // The thread is usually the screen before this one; on a reloaded address there is nothing before it.
   const leave = () => (router.canGoBack() ? router.back() : backToThread());
-  const finish = part === undefined ? undefined : <FinishedPart places={places} part={part} />;
+  const finish =
+    part === undefined ? undefined : (
+      <EndOfPart scope={scope} thread={thread} assetId={assetId} part={part} places={places} onBack={leave} />
+    );
   const started = part === undefined ? null : <StartedPart places={places} part={part} />;
   return (
     <OpenScroll
@@ -196,15 +218,3 @@ export function ThreadScrollReaderScreen(params: {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  finished: {
-    gap: spacing[3],
-    padding: spacing[4],
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: content.ink,
-    backgroundColor: content.paper,
-    alignItems: 'flex-start',
-  },
-});

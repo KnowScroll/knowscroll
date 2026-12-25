@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { EncounterAttribution } from '../../content/public.js';
 import { activity } from '../domain/activity.js';
 import type { RecordingScopeTx } from '../../identity/public.js';
+import type { RecordedEvent, RecordedSession } from '../application/ports.js';
 import { recordingTransactionOf } from '../../../infrastructure/postgres/recording-scope.js';
 import { RecordingCreditSchema, emptyRecordingCredit, type RecordingCredit } from '../domain/recording-credit.js';
 const InternalObservation = z.strictObject({
@@ -42,35 +43,41 @@ export function storedObservation(payload: unknown) {
     descriptorSha256: undefined,
   };
 }
-export async function findRecordedEvent(scope: RecordingScopeTx, eventId: string) {
-  const row = (
-    await sql<{
-      recording_generation: number;
-      payload: unknown;
-    }>`select recording_generation,payload from evidence.observations
-    where universe_id=${scope.personal.authority.universeId}::uuid and event_id=${eventId}::uuid limit 1`.execute(
-      recordingTransactionOf(scope),
-    )
-  ).rows[0];
-  if (!row) return undefined;
-  return { generation: row.recording_generation, wireSha256: storedObservation(row.payload).wireSha256 };
+export async function findRecordedEvents(
+  scope: RecordingScopeTx,
+  eventIds: readonly string[],
+): Promise<ReadonlyMap<string, RecordedEvent>> {
+  if (eventIds.length === 0) return new Map();
+  const events = await sql<{ event_id: string; recording_generation: number; payload: unknown }>`
+    select event_id,recording_generation,payload from evidence.observations
+    where universe_id=${scope.personal.authority.universeId}::uuid and event_id=any(${eventIds}::uuid[])`.execute(
+    recordingTransactionOf(scope),
+  );
+  return new Map(
+    events.rows.map((row) => [
+      row.event_id,
+      { generation: row.recording_generation, wireSha256: storedObservation(row.payload).wireSha256 },
+    ]),
+  );
 }
-export async function readRecordingSession(scope: RecordingScopeTx, exposureId: string, sessionId: string) {
-  const row = (
-    await sql<{ server_started_at: Date }>`select server_started_at from evidence.recording_sessions
-    where universe_id=${scope.personal.authority.universeId}::uuid and privacy_epoch=${scope.personal.authority.privacyEpoch}
-    and recording_generation=${scope.generation} and exposure_id=${exposureId}::uuid and session_id=${sessionId}::uuid limit 1`.execute(
-      recordingTransactionOf(scope),
-    )
-  ).rows[0];
-  return row ? new Date(row.server_started_at) : undefined;
-}
-export async function hasRecordingSession(scope: RecordingScopeTx, sessionId: string) {
-  return (
-    (
-      await sql`select 1 from evidence.recording_sessions where universe_id=${scope.personal.authority.universeId}::uuid
-    and session_id=${sessionId}::uuid limit 1`.execute(recordingTransactionOf(scope))
-    ).rows.length !== 0
+export async function readRecordingSessions(
+  scope: RecordingScopeTx,
+  sessionIds: readonly string[],
+): Promise<ReadonlyMap<string, RecordedSession>> {
+  if (sessionIds.length === 0) return new Map();
+  const { universeId, privacyEpoch } = scope.personal.authority;
+  const sessions = await sql<{ session_id: string; exposure_id: string; server_started_at: Date; current: boolean }>`
+    select session_id,exposure_id,server_started_at,
+      (privacy_epoch=${privacyEpoch} and recording_generation=${scope.generation}) as current
+    from evidence.recording_sessions
+    where universe_id=${universeId}::uuid and session_id=any(${sessionIds}::uuid[])`.execute(
+    recordingTransactionOf(scope),
+  );
+  return new Map(
+    sessions.rows.map((row) => [
+      row.session_id,
+      { exposureId: row.exposure_id, startedAt: new Date(row.server_started_at), current: row.current },
+    ]),
   );
 }
 export async function startRecordingSession(

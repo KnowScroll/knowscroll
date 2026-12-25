@@ -174,6 +174,12 @@ export interface ConversationStore {
       readonly kind: MessageReactionKind;
     },
   ): Promise<boolean>;
+  /** The different reactions on this message, whoever gave them: at most twenty (D-516). */
+  kindsOn(
+    reader: ConversationReader,
+    conversationId: string,
+    sequence: number,
+  ): Promise<readonly MessageReactionKind[]>;
   /**
    * Puts the reaction on or takes it off, and gives the message the conversation's next change number so
    * catch-up carries it. The caller has already seen that the state differs. Does not move the
@@ -324,4 +330,6 @@ export interface ConversationPorts extends SocialPorts {
   fenceRecording: FencePersonalRecording;
   /** A new share-link token (`kssh_` plus 43 random characters). */
   shareToken(): string;
+  /** Sends the live typing signal to one person's universe when the pair lock's transaction commits. Nothing is stored. */
+  tellTyping(lock: PairLock, signal: { readonly universeId: string; readonly conversationId: string }): Promise<void>;
 }

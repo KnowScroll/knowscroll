@@ -1,5 +1,5 @@
 import {
-  MESSAGE_REACTION_KINDS,
+  compareReactionKinds,
   type MessageReactionKind,
   type PublicPersonRef,
   type RoomAuthor,
@@ -7,6 +7,7 @@ import {
   type RoomMessage,
   type RoomMessageQuote,
 } from '@knowscroll/contracts';
+import { tidyCut } from './emoji/emoji-pieces';
 import { previewWords } from './talk-reply';
 
 /** A room message that is shown: the only kind that can be replied to or reacted to. */
@@ -35,6 +36,8 @@ export interface RoomQuoteView {
   /** Undefined when the original is gone: the strip says so and does not jump. */
   readonly author: string | undefined;
   readonly preview: string;
+  /** The original is still there, but the reader blocked who wrote it: no reply to it is taken any more. */
+  readonly blocked?: boolean;
 }
 
 /**
@@ -63,9 +66,25 @@ export function roomQuoteView(
         messageId: replyTo.messageId,
         sequence: replyTo.sequence,
         author: roomAuthorName(replyTo.original.author, ownPersonId),
-        preview: replyTo.original.preview,
+        preview: tidyCut(replyTo.original.preview),
       }
     : gone;
+}
+
+/**
+ * The quote of a reply that is still on its way, from the reader's copy of what it answers. Nothing while that is not loaded,
+ * nor when it is a resident's message the reader keeps away: that one can still be answered.
+ */
+export function roomAnsweredView(
+  messageId: string,
+  loaded: readonly RoomMessage[],
+  ownPersonId: string | undefined,
+): RoomQuoteView | undefined {
+  const original = loaded.find((candidate) => candidate.messageId === messageId);
+  if (original === undefined || original.status === 'muted') return undefined;
+  const { sequence } = original;
+  const view = roomQuoteView({ messageId, sequence, original: { status: 'unavailable' } }, [original], ownPersonId);
+  return original.status === 'blocked' ? { ...view, blocked: true } : view;
 }
 
 /** One run of a message's text: plain words, or the span the server stored as naming someone. */
@@ -95,7 +114,7 @@ type Reactions = NonNullable<Available['reactions']>;
 
 /**
  * The reactions of a message once the reader's own is added or taken back, for showing it before the server answers.
- * Kinds stay in the order of the five; a kind nobody holds is dropped, and a message left with none has no reactions.
+ * The five stay first and any other emoji follows; a kind nobody holds is dropped, and a message left with none has no reactions.
  * The server's copy replaces this one as soon as the catch-up reads it.
  */
 export function withReaction(
@@ -104,13 +123,14 @@ export function withReaction(
   present: boolean,
   reader: PublicPersonRef,
 ): Reactions | undefined {
-  const next = MESSAGE_REACTION_KINDS.flatMap((candidate) => {
-    const current = reactions?.find((reaction) => reaction.kind === candidate);
-    if (candidate !== kind) return current === undefined ? [] : [current];
-    const others = (current?.people ?? []).filter((person) => person.personId !== reader.personId);
-    const people = present ? [...others, reader] : others;
-    return people.length === 0 ? [] : [{ kind: candidate, mine: present, people }];
-  });
+  const others = (reactions?.find((reaction) => reaction.kind === kind)?.people ?? []).filter(
+    (person) => person.personId !== reader.personId,
+  );
+  const people = present ? [...others, reader] : others;
+  const next = [
+    ...(reactions ?? []).filter((reaction) => reaction.kind !== kind),
+    ...(people.length === 0 ? [] : [{ kind, mine: present, people }]),
+  ].sort((first, second) => compareReactionKinds(first.kind, second.kind));
   return next.length === 0 ? undefined : next;
 }
 

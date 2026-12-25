@@ -17,6 +17,7 @@ import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Text } from '@knowscroll/ui';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { closeThen } from '../../platform/close-then';
+import { ChatColumn } from '../conversations/chat-column';
 import { AiNoticeCard } from './ai-notice';
 import { AwayCard } from './away-card';
 import { ChannelList } from './channel-list';
@@ -299,7 +300,7 @@ export function MemberRoom({
   const closeList = () => setList(false);
   const plusHandlers = view.canPost ? () => setPlus(true) : undefined;
   return (
-    <View style={styles.stage} testID="room-screen">
+    <ChatColumn style={styles.stage} testID="room-screen">
       {panes ? (
         <DesktopChannelHead channel={title} onMenu={() => setMenu(true)} />
       ) : (
@@ -426,7 +427,7 @@ export function MemberRoom({
             })
         }
       />
-    </View>
+    </ChatColumn>
   );
 }
 

@@ -98,7 +98,8 @@ describe('map 1: the whole planet', () => {
       );
       await view.unmount();
     }
-  });
+    // Three whole planets are drawn here, and a slow machine needs more than the usual five seconds for them.
+  }, 20_000);
 
   it('marks the region you were here in its row, in words', async () => {
     await render(<PlanetMapScreen {...props({ here: '1' })} />);

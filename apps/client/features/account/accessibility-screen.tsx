@@ -53,6 +53,12 @@ export function AccessibilityScreen() {
           />
         ))}
       </View>
+      <SwitchRow
+        label="Moving emoji"
+        description="Off: emoji stand still everywhere. With reduced motion they always do."
+        on={preferences.movingEmoji}
+        onChange={(movingEmoji) => update({ movingEmoji })}
+      />
       <SettingsLabel>Text size</SettingsLabel>
       <View role="radiogroup" aria-label="Text size" style={{ gap: spacing[2] }}>
         {TEXT_SIZE_CHOICES.map((choice) => (
@@ -90,6 +96,11 @@ export function AccessibilityScreen() {
       />
       <Text variant="meta" color={content.ink2} style={{ paddingTop: spacing[4] }}>
         These choices are kept on this device.
+      </Text>
+      <SettingsLabel>Emoji credits</SettingsLabel>
+      <Text variant="meta" color={content.ink2} testID="emoji-credits">
+        Moving emoji: Noto animated emoji by Google, CC BY 4.0, made smaller by us. Blobs: Blob Emoji (blobs.gg), Apache
+        2.0. Parrot: Geiger Powell. Names and groups: Emojibase, MIT.
       </Text>
     </SettingsPage>
   );

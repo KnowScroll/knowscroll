@@ -31,18 +31,44 @@ export function releaseDirectory(): string {
   return directory;
 }
 
+/** Processes this test worker started that have not ended. */
+const running = new Set<ChildProcess>();
+
+/** Records a process a test started, so that it is stopped if the run is interrupted. */
+export function stopOnInterrupt<Child extends ChildProcess>(child: Child): Child {
+  running.add(child);
+  child.once('exit', () => running.delete(child));
+  return child;
+}
+
+// An interrupted run runs no `afterAll`. When only Vitest is signalled, a worker just sees its channel to it close;
+// Ctrl-C signals the worker too, which then ends as it would have. Not in Vitest's own process, which has its handlers.
+if (process.env['VITEST_POOL_ID'] !== undefined) {
+  const stopRunning = (): void => {
+    for (const child of running) child.kill('SIGTERM');
+  };
+  process.once('disconnect', stopRunning);
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      stopRunning();
+      process.kill(process.pid, signal);
+    });
+}
+
 export function startReleaseProcess(
   app: 'api' | 'worker',
   entry: 'main' | 'migrate',
   env: Record<string, string>,
 ): ReleaseProcess {
   const cwd = join(releaseDirectory(), app);
-  const child: ChildProcess = spawn(process.execPath, [join('dist', `${entry}.js`)], {
-    cwd,
-    // A clean environment: only what the test passes, plus PATH for the runtime.
-    env: { PATH: process.env['PATH'] ?? '', ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child: ChildProcess = stopOnInterrupt(
+    spawn(process.execPath, [join('dist', `${entry}.js`)], {
+      cwd,
+      // A clean environment: only what the test passes, plus PATH for the runtime.
+      env: { PATH: process.env['PATH'] ?? '', ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
   const records: DiagnosticRecord[] = [];
   const nonRecords: string[] = [];
   let raw = '';
@@ -125,19 +151,29 @@ function assertOnlyRecords(nonRecords: readonly string[], app: string): void {
     throw new Error(`${app} wrote ${nonRecords.length} line(s) that are not diagnostic records`);
 }
 
-/** A free TCP port on the loopback interface. */
-export async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/** Each Vitest worker picks ports from a block of its own, below the range the system hands out by itself. */
+const PORT_BLOCK = 1_000;
+const FIRST_PORT = 20_000 + (Number(process.env['VITEST_POOL_ID'] ?? 1) - 1) * PORT_BLOCK;
+let nextPort = Math.floor(Math.random() * PORT_BLOCK);
+
+function isFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
     const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => {
-        if (address === null || typeof address === 'string') reject(new Error('no port'));
-        else resolve(address.port);
-      });
-    });
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
+}
+
+/**
+ * A free TCP port on the loopback interface. Test files run side by side and a server takes its port a while after
+ * it is chosen, so two files never choose from the same block.
+ */
+export async function freePort(): Promise<number> {
+  for (let tries = 0; tries < PORT_BLOCK; tries += 1) {
+    const port = FIRST_PORT + (nextPort++ % PORT_BLOCK);
+    if (await isFree(port)) return port;
+  }
+  throw new Error('no free port');
 }
 
 /** Polls `url` until it answers (any status) or the deadline passes. */

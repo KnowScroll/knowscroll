@@ -540,6 +540,20 @@ describe('the fingers on the stage', () => {
     now.mockRestore();
   });
 
+  it('says so from the moment the finger lifts, so a drag held still before letting go is not a tap either', () => {
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+    const { controller, fingers } = stage();
+    fingers('start', [{ id: 0, x: 60, y: 600 }]);
+    fingers('move', [{ id: 0, x: 60, y: 630 }]);
+    // The finger rests where it is for longer than the moment, then lifts: the browser sends its click now.
+    now.mockReturnValue(1800);
+    fingers('end', []);
+    expect(controller.justGestured()).toBe(true);
+    now.mockReturnValue(2151);
+    expect(controller.justGestured()).toBe(false);
+    now.mockRestore();
+  });
+
   it('pause a pinch when one finger lifts, carry it on when a finger lands again, and decide when the last one lifts', () => {
     const { calls, lines, fingers } = stage();
     fingers('start', [

@@ -10,8 +10,8 @@ import {
   type RoomInhabitantStatusSchema,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetResolution, StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
+import { openedAnchor } from '../../messages/public.js';
 import { askDecision, hourBefore, utcDayStart } from '../domain/residents/contribution.js';
 import { changesCursor, historyCursor } from '../domain/cursors.js';
 import { roomAcceptsPosts, roomTakesMessage } from '../domain/membership.js';
@@ -35,10 +35,11 @@ import { inhabitantsOf, roomSummary } from './view.js';
 /**
  * Who is reading: their account, their AI level (Off hides what residents say on their own) and the room's cast.
  */
-const viewerOf = (entered: EnteredRoom) => ({
+const viewerOf = (entered: EnteredRoom, query: { readonly emojiReactions?: true | undefined }) => ({
   accountId: entered.owner.accountId,
   aiLevel: entered.member?.aiLevel ?? 'lively',
   cast: entered.standing.room.cast,
+  emojiReactions: query.emojiReactions === true,
 });
 
 /**
@@ -60,24 +61,6 @@ async function postFigures(
 const UNANSWERED_ASK_MEMORY_MS = 10 * 60 * 1000;
 
 type InhabitantStatus = z.infer<typeof RoomInhabitantStatusSchema>;
-
-/** The words an opened passage or block banner shows come from the stored snippet, not from the corrected revision. */
-function openedAnchor(
-  resolved: Extract<SnippetResolution, { status: 'ready' }>['anchor'],
-  stored: StoredSnippetAnchor,
-) {
-  if (resolved.kind === 'scroll_passage' && stored.kind === 'scroll_passage')
-    return { ...resolved, quote: stored.quote };
-  if (resolved.kind === 'scroll_block' && stored.kind === 'scroll_block') {
-    const settings = resolved.snapshot === undefined ? undefined : stored.settings;
-    return {
-      ...resolved,
-      ...(stored.label === '' ? {} : { label: stored.label }),
-      ...(settings === undefined || settings.description === '' ? {} : { description: settings.description }),
-    };
-  }
-  return resolved;
-}
 
 /** The title of the content's current revision, or nothing when it cannot be shown (withdrawn meanwhile). */
 async function currentTitle(p: RoomPorts, scope: PersonalScopeTx, location: ContentRef): Promise<string | undefined> {
@@ -229,7 +212,7 @@ export function makeDiscussionReads(p: RoomPorts) {
                   scope,
                   lock,
                   [originFound.message],
-                  viewerOf(entered),
+                  viewerOf(entered, query),
                   originFound.discussionId,
                 );
           const debate =
@@ -280,7 +263,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             inhabitants: asks.inhabitants,
             ...(asks.yourAsk === undefined ? {} : { yourAsk: asks.yourAsk }),
             latestMessageSequence: discussion.lastSequence,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId),
             limit: query.limit,
             history:
               oldest && oldest.sequence > 1
@@ -332,7 +315,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             status: 'ready',
             limit: query.limit,
             requestCursor: query.cursor,
-            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId),
+            messages: await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId),
             continuation:
               oldest && oldest.sequence > 1
                 ? {
@@ -373,7 +356,7 @@ export function makeDiscussionReads(p: RoomPorts) {
             after: position.afterChangeSequence,
             limit: query.limit,
           });
-          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered), discussion.discussionId);
+          const views = await viewRoomMessages(p, scope, lock, rows, viewerOf(entered, query), discussion.discussionId);
           const last = rows.at(-1);
           const next = changesCursor.encode({
             discussionId: discussion.discussionId,

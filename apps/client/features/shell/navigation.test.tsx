@@ -41,7 +41,7 @@ describe('navigation shell', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Talk' }));
     expect(app.getPathname()).toBe('/conversations');
-    expect(screen.getByText('No conversations yet')).toBeOnTheScreen();
+    expect(screen.getByText('No chats yet')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Universe' }));
     expect(app.getPathname()).toBe('/universe');

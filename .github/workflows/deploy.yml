@@ -5,6 +5,9 @@
 # `workflow_dispatch` deploys any ref to dev only (the agent may try a branch there). A feature
 # branch has no push run of `checks` (D-440), so dispatch `checks` on it first, then this.
 #
+# A commit that came through the merge queue was checked by its `merge_group` run, and its push run
+# only refers to that (checks.yml `plan`): it passes at once and uploads no release.
+#
 # Bulk deploys on dev (D-440): a push deploy to `dev` first waits for `checks` on its own commit,
 # then reads the head of `dev`. If `dev` has moved on, it stops there, green, before its first SSH
 # step: the newer commit's own deploy ships it, and GitHub has already dropped any older pending
@@ -20,10 +23,11 @@
 # Two release generations, told apart by the deployed commit itself:
 # - v2 (the commit carries scripts/release/build.mjs): nothing is built here. The release that
 #   `checks` built and smoke-tested for this exact commit (artifact `release-<commit>`: the tar
-#   and its .sha256) is taken only from a successful `checks` run triggered by a *push* or a
-#   *manual dispatch* in this repository (never a pull_request run, which may come from a fork's
-#   own workflow; only people with write access can dispatch), the earliest such run; its .sha256 must be one line naming the tar and match it; those bytes are streamed to
-#   the server. Afterwards /health must report the commit, the world and that artifact hash. A
+#   and its .sha256) is taken only from a successful `checks` run triggered by a *push*, a
+#   *merge group* or a *manual dispatch* in this repository (never a pull_request run, which may
+#   come from a fork's own workflow; only people with write access can queue or dispatch), the
+#   earliest such run that has it; its .sha256 must be one line naming the tar and match it; those
+#   bytes are streamed to the server. Afterwards /health must report the commit, the world and that artifact hash. A
 #   promotion reuses the server's copy and is compared against the same artifact. An artifact that
 #   has expired is the only case in which a promotion goes ahead without that comparison; any
 #   error while looking for or downloading it fails the deploy.
@@ -102,7 +106,8 @@ jobs:
 
       # Any successful `checks` run on this exact commit counts: a promotion to stage moves a commit
       # that already passed on dev, so it does not wait for CI a second time. For v2 only runs
-      # triggered by a push or a dispatch count, because only those may supply the release (below).
+      # triggered by a push, a merge group or a dispatch count, because only those may supply the
+      # release (below).
       - name: Wait for checks to pass on this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,7 +116,7 @@ jobs:
         run: |
           # `gh run list --event` takes one event, so the v2 filter is applied with jq instead.
           only='.'
-          [ "$GENERATION" != v2 ] || only='select(.event == "push" or .event == "workflow_dispatch")'
+          [ "$GENERATION" != v2 ] || only='select(.event == "push" or .event == "merge_group" or .event == "workflow_dispatch")'
           for attempt in $(seq 1 120); do
             runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --commit "$SHA" \
               --json status,conclusion,event --jq "[.[] | $only | {status, conclusion, event}]")
@@ -160,11 +165,12 @@ jobs:
         run: |
           if ssh knowscroll "has-release $SHA"; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
 
-      # v2: the tested bytes, never a rebuild. Only successful `checks` runs triggered by a push or a
-      # dispatch in this repository may supply them (m3). The earliest such run is the one whose release the
-      # first deploy of this commit used, so a later promotion compares the server's copy with the
-      # same artifact. "Expired" and "not uploaded" are told apart from errors: an error looking for
-      # or downloading the artifact fails the deploy (m5).
+      # v2: the tested bytes, never a rebuild. Only successful `checks` runs triggered by a push, a
+      # merge group or a dispatch in this repository may supply them (m3). The earliest such run that
+      # has the artifact is the one whose release the first deploy of this commit used, so a later
+      # promotion compares the server's copy with the same artifact; a run that uploaded none (a
+      # push run that reused an earlier one) is passed over. "Expired" and "not uploaded" are told
+      # apart from errors: an error looking for or downloading the artifact fails the deploy (m5).
       - name: Fetch the release that checks built and tested (v2)
         id: artifact
         if: steps.head.outputs.superseded != 'true' && steps.generation.outputs.generation == 'v2'
@@ -176,10 +182,10 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/release"
           mkdir -p "$dir"
-          # The API's `event` filter takes one event, so push and dispatch runs are picked out with jq.
+          # The API's `event` filter takes one event, so the three that count are picked out with jq.
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs?head_sha=$SHA&status=success&per_page=100" \
-            --jq "[.workflow_runs[] | select((.event == \"push\" or .event == \"workflow_dispatch\") and .head_sha == \"$SHA\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\" and .repository.full_name == \"$GITHUB_REPOSITORY\")] | sort_by(.created_at) | .[] | \"\\(.id) \\(.event) \\(.head_branch)\"")
-          [ -n "$runs" ] || { echo "no successful push or dispatch checks run in $GITHUB_REPOSITORY on $SHA"; exit 1; }
+            --jq "[.workflow_runs[] | select((.event == \"push\" or .event == \"merge_group\" or .event == \"workflow_dispatch\") and .head_sha == \"$SHA\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\" and .repository.full_name == \"$GITHUB_REPOSITORY\")] | sort_by(.created_at) | .[] | \"\\(.id) \\(.event) \\(.head_branch)\"")
+          [ -n "$runs" ] || { echo "no successful push, merge group or dispatch checks run in $GITHUB_REPOSITORY on $SHA"; exit 1; }
           found=
           expired=
           while read -r run event branch; do
@@ -189,8 +195,8 @@ jobs:
             echo "checks run $run ($event on $branch): release-$SHA is $state"
             if [ "$state" = available ]; then found=$run; break; fi
             [ "$state" != expired ] || expired=$run
-            # A promotion must compare with the earliest run's artifact, which the first deploy used.
-            if [ "$PRESENT" = true ]; then break; fi
+            # A promotion must compare with the earliest artifact, which the first deploy used.
+            if [ "$PRESENT" = true ] && [ "$state" != absent ]; then break; fi
           done <<< "$runs"
           if [ -z "$found" ]; then
             if [ "$PRESENT" = true ] && [ -n "$expired" ]; then
@@ -198,7 +204,7 @@ jobs:
               echo "artifact=" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "no usable release-$SHA artifact on the earliest push or dispatch checks run on $SHA: there is no tested release to deploy"; exit 1
+            echo "no usable release-$SHA artifact on any push, merge group or dispatch checks run on $SHA: there is no tested release to deploy"; exit 1
           fi
           gh run download "$found" --repo "$GITHUB_REPOSITORY" --name "release-$SHA" --dir "$dir"
           tar="$dir/release-$SHA.tar"
@@ -245,7 +251,8 @@ jobs:
           if [ "$PRESENT" = true ]; then
             ssh knowscroll "promote $WORLD $SHA" < /dev/null
           else
-            ssh knowscroll "deploy $WORLD $SHA" < "$RUNNER_TEMP/release/release-$SHA.tar"
+            # -C packs the tar on the way only (about 130 MB becomes 20): the server gets and hashes the same bytes.
+            ssh -C knowscroll "deploy $WORLD $SHA" < "$RUNNER_TEMP/release/release-$SHA.tar"
           fi
 
       - name: Check it from outside

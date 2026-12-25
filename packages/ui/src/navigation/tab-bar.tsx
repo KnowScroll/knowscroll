@@ -1,7 +1,17 @@
-import { StyleSheet, View } from 'react-native';
-import { content, dimension, elevation, radius, space, spacing } from '@knowscroll/design-tokens';
+import { Platform, StyleSheet, View } from 'react-native';
+import {
+  borderWidth,
+  content,
+  dimension,
+  elevation,
+  radius,
+  space,
+  spacing,
+  talkThemes,
+} from '@knowscroll/design-tokens';
 import { useDisplay } from '../display/display';
 import { navigationContainerSemantics } from '../display/semantics';
+import { glassBlur } from '../talk/glass';
 import { DestinationItem } from './destination-item';
 import { destinations, type Destination } from './destinations';
 
@@ -9,8 +19,8 @@ export interface TabBarProps {
   /** The current destination; `null` on screens that belong to none (the account stack). */
   readonly active: Destination | null;
   readonly onSelect: (destination: Destination) => void;
-  /** `paper` (ink pill) on content screens, `space` on the universe. */
-  readonly tone?: 'paper' | 'space';
+  /** `paper` (ink pill) on content screens, `space` on the universe, `daylight` (white glass) on Talk's light ground. */
+  readonly tone?: 'paper' | 'space' | 'daylight';
   /** Talk has something unread (a description and a dot, never a count). */
   readonly unread?: boolean;
   /** The address of each destination; on the web the items become real links. */
@@ -30,7 +40,7 @@ export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefF
   return (
     <View
       {...navigationContainerSemantics('Primary')}
-      style={[styles.pill, compact ? styles.pillCompact : null, tone === 'space' ? styles.space : styles.paper]}
+      style={[styles.pill, compact ? styles.pillCompact : null, styles[tone], tone === 'daylight' ? glassBlur() : null]}
     >
       {destinations.map((destination) => (
         <DestinationItem
@@ -45,7 +55,8 @@ export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefF
           height={compact ? dimension.navItemCompact.height : dimension.navItem.height}
           radius={compact ? dimension.navItemCompact.radius : radius.navItem}
           href={hrefFor?.(destination.id)}
-          ground={tone === 'space' ? space.s1 : content.nav}
+          ground={grounds[tone]}
+          onLight={tone === 'daylight'}
           onSelect={onSelect}
           mark={mark}
         />
@@ -53,6 +64,11 @@ export function TabBar({ active, onSelect, tone = 'paper', unread = false, hrefF
     </View>
   );
 }
+
+/** What is behind an item, for the unread dot's cut-out ring. The glass itself is see-through, so Daylight's is its look over the sky. */
+const grounds = { paper: content.nav, space: space.s1, daylight: '#F3F6FB' } as const;
+
+const daylight = talkThemes.daylight.bar;
 
 const styles = StyleSheet.create({
   pill: {
@@ -65,4 +81,11 @@ const styles = StyleSheet.create({
   pillCompact: { padding: dimension.navPillCompactPadding, borderRadius: radius.navPillCompact },
   paper: { backgroundColor: content.nav, boxShadow: elevation.navPaper },
   space: { backgroundColor: space.s1, boxShadow: elevation.navSpace },
+  daylight: {
+    // Glass only where what is behind it can be blurred. Elsewhere the rows that pass under it would be read through it.
+    backgroundColor: Platform.OS === 'web' ? daylight.fill : 'rgba(255,255,255,0.95)',
+    borderWidth: borderWidth.hairline,
+    borderColor: daylight.edge,
+    boxShadow: '0px 8px 28px 0px rgba(21,48,42,0.12)',
+  },
 });

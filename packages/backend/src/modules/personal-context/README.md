@@ -22,6 +22,9 @@ replacement/decay, and topic-format Q/O. The snapshot reuses Evidence's authoriz
 it does not rescan observations or maintain a competing copy of those aggregates. Interest is
 `A/(1+A)` and format fit `(1+Q)/(2+O)`, with unknown measurements excluded by Evidence.
 
+A caller that needs only the qualified counts per topic uses `READ_TOPIC_UNITS` (one statement, any number of
+topics) instead of the snapshot; the snapshot reads its structure rows through the same function.
+
 ## Ports and projection
 
 `ApplyProjectedEncounter(scope, contribution)` runs in the producer's existing personal transaction.

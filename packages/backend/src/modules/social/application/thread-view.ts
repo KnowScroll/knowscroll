@@ -1,13 +1,14 @@
 import type {
   ConversationContentProjectionSchema,
   SnippetCard,
-  ThreadEpisode,
+  ThreadInvite,
   ThreadMessage,
   ThreadParticipant,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SequenceUnit, StoredSnippetAnchor } from '../../content/public.js';
+import type { StoredSnippetAnchor } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
+import { contentKey, sequenceEpisodes, type Episodes } from '../../messages/public.js';
 import { isParticipant } from '../domain/threads.js';
 import type { ContentRef, MessageRow } from './conversation-ports.js';
 import { extrasOf, readExtras, type ExtrasContext, type MessageExtras } from './message-extras.js';
@@ -15,8 +16,6 @@ import type { SharedLock } from './ports.js';
 import type { LoadedThread, ThreadMember, ThreadPorts, ThreadLock } from './thread-ports.js';
 
 type Card = z.infer<typeof ConversationContentProjectionSchema>;
-
-const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
 /**
  * A snippet as a card: the stored anchor and the content's current state. A quote, a block's label
@@ -77,7 +76,7 @@ export function viewThreadMessage(
   if (row.text !== null) return { ...base, body: { kind: 'text', text: row.text } };
   const anchor = snippets.get(row.messageId);
   if (row.content === null || anchor === undefined) return { ...identity, status: 'unavailable' };
-  const content = cards.get(keyOf(row.content)) ?? { status: 'unavailable' as const, target: row.content };
+  const content = cards.get(contentKey(row.content)) ?? { status: 'unavailable' as const, target: row.content };
   return {
     ...base,
     body: { kind: 'snippet', snippet: snippetCard(anchor, content), ...(row.note === null ? {} : { note: row.note }) },
@@ -100,9 +99,9 @@ export async function viewThreadMessages(
     reader,
     withContent.map((row) => row.messageId),
   );
-  const refs = new Map(withContent.map((row) => [keyOf(row.content!), row.content!]));
+  const refs = new Map(withContent.map((row) => [contentKey(row.content!), row.content!]));
   const cards = refs.size === 0 ? [] : await p.conversations.cards(reader, [...refs.values()]);
-  const byKey = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const byKey = new Map(cards.map((card) => [contentKey(card.target), card]));
   const extras = context === undefined ? undefined : await readExtras(p.conversations, reader, context, rows);
   return rows.map((row) => viewThreadMessage(row, snippets, byKey, extras));
 }
@@ -117,50 +116,44 @@ export function participantsOf(loaded: LoadedThread): ThreadParticipant[] {
   }));
 }
 
-function episodeOf(
-  unit: SequenceUnit,
-  card: Card | undefined,
-  visited: ReadonlySet<string>,
-  inSeries: boolean,
-): ThreadEpisode {
-  const metadata =
-    card?.status === 'available' ? card.metadata : card?.status === 'corrected' ? card.current.metadata : undefined;
-  return {
-    assetId: unit.assetId,
-    assetRevision: unit.assetRevision,
-    kind: unit.kind,
-    ...(inSeries && unit.part !== undefined ? { part: unit.part } : {}),
-    title: metadata?.title ?? 'No longer available',
-    state: card?.status === 'available' ? 'ready' : card?.status === 'corrected' ? 'corrected' : 'unavailable',
-    visited: visited.has(unit.assetId),
-  };
+/**
+ * The lines about friends who were invited after the thread began (D-510), in the order they were. Each is there while the
+ * person has a place: it goes when they say no or leave, like their name among the people.
+ */
+export function invitesOf(loaded: LoadedThread): ThreadInvite[] {
+  const there = loaded.members.filter(isParticipant);
+  return there
+    .flatMap((member) => (member.invitedLater === null ? [] : [{ member, later: member.invitedLater }]))
+    .sort(
+      (one, two) =>
+        one.later.afterSequence - two.later.afterSequence || one.later.at.getTime() - two.later.at.getTime(),
+    )
+    .map(({ member, later }) => {
+      const by = there.find((candidate) => candidate.accountId === member.inviterAccountId)?.person;
+      return {
+        person: member.person,
+        ...(by === undefined ? {} : { by }),
+        afterSequence: later.afterSequence,
+        invitedAt: later.at.toISOString(),
+      };
+    });
 }
 
 /**
- * The thread's episodes: the declared series the root belongs to, by part, or the root alone. `visited`
- * is the caller's own history only (they activated that content); it says nothing of what another
- * member has seen and is never a grade. A unit that is corrected or withdrawn says so; nothing is
- * substituted for it.
+ * The thread's episodes (`sequenceEpisodes`), read on the thread's lock when the caller holds one; `visited` and the
+ * series are read on the personal transaction it carries.
  */
 export async function threadEpisodes(
   p: ThreadPorts,
   scope: PersonalScopeTx | SharedLock,
   root: ContentRef,
-): Promise<
-  { sequence: { kind: 'single' } | { kind: 'series'; total: number }; episodes: ThreadEpisode[] } | undefined
-> {
+): Promise<Episodes | undefined> {
   const personal = 'shared' in scope ? scope.shared.personal : scope;
-  const sequence = await p.readSequence(personal, root);
-  if (sequence === undefined) return undefined;
-  const units = sequence.kind === 'single' ? [sequence.unit] : sequence.units;
-  const cards = await p.conversations.cards(scope, units);
-  const byKey = new Map(cards.map((card) => [keyOf(card.target), card]));
-  const visited = await p.readVisited(personal, [...new Set(units.map((unit) => unit.assetId))]);
-  const inSeries = sequence.kind === 'series';
-  return {
-    sequence: inSeries ? { kind: 'series', total: units.length } : { kind: 'single' },
-    episodes: units.map((unit) => episodeOf(unit, byKey.get(keyOf(unit)), visited, inSeries)),
-  };
+  return sequenceEpisodes({
+    sequence: () => p.readSequence(personal, root),
+    cards: (units) => p.conversations.cards(scope, units),
+    visited: (assetIds) => p.readVisited(personal, assetIds),
+  });
 }
 
 /**
@@ -174,12 +167,12 @@ export async function seriesOfRoots(
   roots: readonly ContentRef[],
 ): Promise<Map<string, { part: number; total: number }>> {
   const found = new Map<string, { part: number; total: number }>();
-  for (const root of roots) {
-    const sequence = await p.readSequence(scope, root);
+  const sequences = await p.readSequences(scope, roots);
+  for (const [index, root] of roots.entries()) {
+    const sequence = sequences[index];
     if (sequence?.kind !== 'series' || sequence.units.length < 2) continue;
     const unit = sequence.units.find((candidate) => candidate.assetId === root.assetId);
-    if (unit !== undefined)
-      found.set(`${root.assetId}:${String(root.assetRevision)}`, { part: unit.part, total: sequence.units.length });
+    if (unit !== undefined) found.set(contentKey(root), { part: unit.part, total: sequence.units.length });
   }
   return found;
 }

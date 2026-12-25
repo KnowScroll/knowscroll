@@ -11,7 +11,7 @@ import { useContentThread } from '../threads/use-content-thread';
  * replaced by recorders of what they are told (their own rules are tested in client-core).
  */
 const mockActive: boolean[] = [];
-const mockState = {};
+const mockState = { messages: [] };
 const mockController = {
   getState: () => mockState,
   subscribe: () => () => undefined,
@@ -23,7 +23,10 @@ jest.mock('@knowscroll/client-core', () => ({
   createConversationThread: () => mockController,
   createContentThread: () => mockController,
 }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({}) }));
+jest.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({}),
+  useQueryClient: () => ({ getQueryData: () => undefined }),
+}));
 let mockFocused = true;
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');

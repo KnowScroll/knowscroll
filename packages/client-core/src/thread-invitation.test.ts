@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client';
 import { describe, expect, it } from 'vitest';
 import { problemDetails } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
-import { answerThreadInvitation, composerAddressees, invitationCardView } from './thread-inbox';
+import { answerThreadInvitation, invitationCardView } from './thread-inbox';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const thread = { threadId: id(1), membershipId: id(2), membershipRevision: 1 };
@@ -26,20 +26,37 @@ const invited = (patch: Record<string, unknown> = {}) =>
   }) as Parameters<typeof invitationCardView>[0];
 
 describe('the thread invitation card in Talk', () => {
-  it('names who started the thread and what it is about, and nobody else', () => {
+  it('names who asks and what the thread is about, and nobody else', () => {
     expect(invitationCardView(invited({ name: 'Black holes' }))).toEqual({
-      heading: 'Asha started a thread · Black holes',
-      detail: 'with you · Reel',
+      inviter: 'Asha',
+      title: 'Black holes',
+      detail: 'Reel',
+      words: 'Asha invited you to watch this Reel together.',
       kind: 'reel',
     });
   });
 
-  it('falls back to the content title, and says only who asked when the content is gone', () => {
-    expect(invitationCardView(invited()).heading).toBe('Asha started a thread · The edge');
+  it('says how many parts a series has', () => {
+    const metadata = { kind: 'scroll', title: 'The edge', summary: '', language: 'en' };
+    const root = { status: 'available', target: { assetId: id(500), assetRevision: 1 }, metadata };
+    expect(invitationCardView(invited({ root, series: { part: 1, total: 3 } }))).toMatchObject({
+      detail: 'A series · 3 parts',
+      words: 'Asha invited you to read this series together.',
+    });
+  });
+
+  it('falls back to the content title, and says only who asks when the content is gone', () => {
+    expect(invitationCardView(invited()).title).toBe('The edge');
     const gone = invitationCardView(
       invited({ root: { status: 'unavailable', target: { assetId: id(500), assetRevision: 1 } } }),
     );
-    expect(gone).toEqual({ heading: 'Asha started a thread', detail: 'with you', kind: undefined });
+    expect(gone).toEqual({
+      inviter: 'Asha',
+      title: 'A thread',
+      detail: undefined,
+      words: 'Asha invited you to this thread.',
+      kind: undefined,
+    });
   });
 });
 
@@ -75,23 +92,5 @@ describe('answering an invitation from Talk', () => {
         id(7),
       ),
     ).toBe('offline');
-  });
-});
-
-describe('who the thread composer addresses', () => {
-  const named = (displayName: string, handle: string) => ({ displayName, handle });
-  it('uses first words, a last initial when two share one, and the handle when that is shared too', () => {
-    expect(composerAddressees([named('Ravi Kumar', 'ci.ravi'), named('Meera', 'ci.meera')])).toBe('Ravi and Meera');
-    expect(composerAddressees([named('J222 Alpha', 'ci.j222a'), named('J222 Beta', 'ci.j222b')])).toBe(
-      'J222 A. and J222 B.',
-    );
-    expect(composerAddressees([named('J222', 'ci.j222a'), named('J222 Test', 'ci.j222b')])).toBe('J222 and J222 T.');
-    expect(composerAddressees([named('J222 Test', 'ci.j222a'), named('J222 Tester', 'ci.j222b')])).toBe(
-      '@ci.j222a and @ci.j222b',
-    );
-    expect(composerAddressees([named('Asha', 'a'), named('Ravi', 'r'), named('Meera', 'm')])).toBe(
-      'Asha, Ravi and Meera',
-    );
-    expect(composerAddressees([])).toBe('everyone');
   });
 });

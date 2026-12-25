@@ -9,11 +9,15 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import {
+  ConversationTypingSchema,
+  FRIEND_TYPING_HINT_MS,
   ROOM_TYPING_HINT_MS,
   RoomTypingSchema,
   SOCKET_PATH,
   SubscribeScopeRequestSchema,
   socketEvents,
+  type ConversationTyping,
+  type FriendTyping,
   type PresenceHeartbeatAck,
   type ScopeChangedHint,
   type ScopeRef,
@@ -22,24 +26,28 @@ import {
   type SubscribeScopeAck,
 } from '@knowscroll/contracts';
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
-import type { ScopeNotice, ScopeNoticeSink } from '@knowscroll/backend/infrastructure/notices';
+import type { ScopeNotice, ScopeNoticeSink, TypingNotice } from '@knowscroll/backend/infrastructure/notices';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { READ_UNIVERSE_ACCESS, type ReadUniverseAccess } from '@knowscroll/backend/modules/identity';
 import {
   HOLD_CAST,
+  READ_ROOM_MEMBERS_AMONG,
   READ_ROOM_MEMBERSHIP,
   type HoldCast,
+  type ReadRoomMembersAmong,
   type ReadRoomMembership,
 } from '@knowscroll/backend/modules/rooms';
 import {
   READ_INBOX_REVISION,
   RECORD_HEARTBEAT,
+  TELL_TYPING,
   type ReadInboxRevision,
   type RecordHeartbeat,
+  type TellTyping,
 } from '@knowscroll/backend/modules/social';
 import { API_CONFIG, CALLERS, LOG_EVENT } from '../tokens.js';
 import { cookieValue, sessionCookieName } from '../http/auth-credentials.js';
-import { scopeClaimMatches, type AuthenticatedCallers, type Caller } from '../http/callers.js';
+import { authorityOf, scopeClaimMatches, type Caller, type SocketCallers } from '../http/callers.js';
 
 function room(scope: ScopeRef): string {
   return `scope:${scope.kind}:${scope.id}`;
@@ -48,6 +56,12 @@ function room(scope: ScopeRef): string {
 function callerOf(socket: { readonly data: unknown }): Caller | undefined {
   return (socket.data as { caller?: Caller } | undefined)?.caller;
 }
+
+/** The scopes named by the caller's own universe. A `room` scope is authorised for all its listeners together. */
+type OwnScope = ScopeRef & { readonly kind: Exclude<ScopeRef['kind'], 'room'> };
+
+/** A socket as a relayed notice sees it. */
+type ListeningSocket = Awaited<ReturnType<Server['fetchSockets']>>[number];
 
 /** Whether a socket may still receive a scope's hints: yes, not this scope, or not at all. */
 type Authorisation = 'ok' | 'scope_revoked' | 'session_invalid';
@@ -58,6 +72,9 @@ const HEARTBEAT_FLOOR_MS = 10_000;
 /** Typing hints closer together than this on one socket are dropped without a write (the client sends one per `ROOM_TYPING_HINT_MS`). */
 const TYPING_FLOOR_MS = ROOM_TYPING_HINT_MS - 1_000;
 
+/** The same for writing in a direct conversation (`FRIEND_TYPING_HINT_MS`), whichever conversation it names. */
+const FRIEND_TYPING_FLOOR_MS = FRIEND_TYPING_HINT_MS - 1_000;
+
 /** One cache entry per session, scope and epoch; a room's ID cannot collide with a universe's. */
 function cacheKey(caller: Caller, scope: ScopeRef): string {
   return `${caller.accountId}:${caller.sessionId}:${scope.id}:${caller.privacyEpoch}`;
@@ -67,8 +84,9 @@ function cacheKey(caller: Caller, scope: ScopeRef): string {
  * Socket.IO gateway for live hints (blueprint §4, §7): authenticated connections, authorised
  * `subscribe_scope`/`unsubscribe_scope` (the caller's `universe` and `inbox` scopes, both named by
  * their own universe, and a `room` scope, named by a room the caller is a current member of), and `scope_changed`/`scope_resync`/`scope_revoked` hints
- * from the LISTEN relay. The one socket command is `presence_heartbeat`, which says an open, visible
- * app is around (D-047). Everything else durable is read and written over HTTP.
+ * from the LISTEN relay. A client says three things over it, none of them durable: `presence_heartbeat`, an open, visible
+ * app is around (D-047); `room_typing`, which holds back an AI turn (D-165); and `conversation_typing`, which the other
+ * person of a direct conversation may get as `friend_typing` (D-507). Everything durable is read and written over HTTP.
  *
  * Room membership is a delivery aid, never authority:
  * - every subscribe joins first and then checks the caller's session validity and current access
@@ -77,8 +95,8 @@ function cacheKey(caller: Caller, scope: ScopeRef): string {
  * - every relayed hint is re-authorised per socket — session validity and scope access, cached at
  *   most `KS_SOCKET_AUTH_CACHE_MS` (≤ 30 s) per session, scope and epoch; a socket whose access no
  *   longer holds leaves the room and is told `scope_revoked`; one whose session is no longer valid
- *   is disconnected (a `room` scope is never cached: membership is one indexed row, so a removed member
- *   hears nothing more at once);
+ *   is disconnected (a `room` scope is never cached: every room hint reads the sessions and the memberships of
+ *   all its listeners again, two reads however many listen, so a removed member hears nothing more at once);
  * - an access-revocation notice (`revokeAccountSockets`, S1.3 sign-out / session revocation /
  *   epoch change) disconnects every socket of that account at once;
  * - when the relay reconnects, notices sent meanwhile (revocations included) are lost, so the
@@ -92,12 +110,14 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
   private readonly authorisations = new Map<string, { readonly result: Authorisation; readonly at: number }>();
 
   constructor(
-    @Inject(CALLERS) private readonly callers: AuthenticatedCallers,
+    @Inject(CALLERS) private readonly callers: SocketCallers,
     @Inject(READ_UNIVERSE_ACCESS) private readonly readAccess: ReadUniverseAccess,
     @Inject(READ_INBOX_REVISION) private readonly readInboxRevision: ReadInboxRevision,
     @Inject(READ_ROOM_MEMBERSHIP) private readonly readRoomMembership: ReadRoomMembership,
+    @Inject(READ_ROOM_MEMBERS_AMONG) private readonly readRoomMembersAmong: ReadRoomMembersAmong,
     @Inject(RECORD_HEARTBEAT) private readonly recordHeartbeat: RecordHeartbeat,
     @Inject(HOLD_CAST) private readonly holdCast: HoldCast,
+    @Inject(TELL_TYPING) private readonly tellTyping: TellTyping,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(LOG_EVENT) private readonly logEvent: LogEvent,
   ) {}
@@ -240,6 +260,33 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     return { ok: true };
   }
 
+  /**
+   * A person is writing in a direct conversation (D-507). Whether the other person is told is Social's decision, made
+   * from the rows each time. The answer is `{ ok: true }` whatever happens (a bad body, a stranger, a block, a switch
+   * that is off, a stale session), and it does not wait for the decision, so nothing can be learned from it or from how
+   * long it took. Signals closer than `FRIEND_TYPING_FLOOR_MS` on one socket are dropped. Nothing is stored, and a log
+   * line says only that a signal failed, never whose.
+   */
+  @SubscribeMessage(socketEvents.conversationTyping)
+  conversationTyping(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): { ok: true } {
+    const caller = callerOf(socket);
+    const signal = ConversationTypingSchema.safeParse(body);
+    if (caller === undefined || !signal.success) return { ok: true };
+    const data = socket.data as { lastFriendTypingAt?: number };
+    const now = Date.now();
+    if (data.lastFriendTypingAt !== undefined && now - data.lastFriendTypingAt < FRIEND_TYPING_FLOOR_MS)
+      return { ok: true };
+    data.lastFriendTypingAt = now;
+    this.tellFriend(caller, signal.data.conversation).catch((error: unknown) =>
+      this.logEvent('realtime.typing_failed', { reasonCode: 'UNAVAILABLE', error }),
+    );
+    return { ok: true };
+  }
+
+  private async tellFriend(caller: Caller, conversation: ConversationTyping['conversation']): Promise<void> {
+    if (await this.callers.sessionValid(caller)) await this.tellTyping(authorityOf(caller), conversation);
+  }
+
   @SubscribeMessage(socketEvents.unsubscribeScope)
   async unsubscribe(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<{ ok: boolean }> {
     const request = SubscribeScopeRequestSchema.safeParse(body);
@@ -283,6 +330,13 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     this.disconnectAccount(accountId);
   }
 
+  /** Relay sink: somebody is writing to the owner of this universe; their open apps hear it as any inbox hint. */
+  onFriendTyping(notice: TypingNotice): void {
+    this.relayTyping(notice).catch((error: unknown) =>
+      this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error }),
+    );
+  }
+
   /**
    * Disconnects every socket of `accountId` in this API process and forgets its cached
    * authorisations. Other processes do the same when they receive the same revocation notice.
@@ -302,17 +356,37 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
   }
 
   private async relayNotice(notice: ScopeNotice): Promise<void> {
-    const name = room(notice.scope);
-    const hint: ScopeChangedHint = { scope: notice.scope, revision: notice.revision, eventId: notice.eventId };
-    for (const socket of await this.server.in(name).fetchSockets()) {
+    const sockets = await this.server.in(room(notice.scope)).fetchSockets();
+    const { kind, id } = notice.scope;
+    if (kind === 'room') {
+      const authorisations = await this.authoriseListeners(sockets.map(callerOf), id);
+      for (const socket of sockets) this.answerSocket(socket, notice, authorisations.get(callerOf(socket)));
+      return;
+    }
+    for (const socket of sockets) {
       const caller = callerOf(socket);
-      const authorisation = caller === undefined ? 'session_invalid' : await this.authorise(caller, notice.scope);
+      this.answerSocket(socket, notice, caller && (await this.authorise(caller, { kind, id })));
+    }
+  }
+
+  /**
+   * What one socket gets for a notice: the hint, the news that its subscription ended, or a disconnect. A socket with no
+   * answer is not authorised. A socket that cannot be served is logged and never keeps the others from theirs.
+   */
+  private answerSocket(
+    socket: ListeningSocket,
+    notice: ScopeNotice,
+    authorisation: Authorisation = 'session_invalid',
+  ): void {
+    try {
       switch (authorisation) {
-        case 'ok':
+        case 'ok': {
+          const hint: ScopeChangedHint = { scope: notice.scope, revision: notice.revision, eventId: notice.eventId };
           socket.emit(socketEvents.scopeChanged, hint);
           break;
+        }
         case 'scope_revoked': {
-          socket.leave(name);
+          socket.leave(room(notice.scope));
           const revoked: ScopeRevokedHint = { scope: notice.scope };
           socket.emit(socketEvents.scopeRevoked, revoked);
           this.logEvent('realtime.subscription_refused', { reasonCode: 'REVOKED' });
@@ -323,27 +397,58 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
           this.logEvent('realtime.subscription_refused', { reasonCode: 'SESSION_INVALID' });
           break;
       }
+    } catch (error) {
+      this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error });
     }
   }
 
-  /** Session validity first, then scope access (a universe's owner, a room's member); cached per session, scope and epoch. */
-  private async authorise(caller: Caller, scope: ScopeRef): Promise<Authorisation> {
-    // A room's membership is one indexed row and changes when the maker or the operator removes someone, so it is read every time:
-    // a removed member gets no further hint. A universe's access is cached, as before.
-    const cacheable = scope.kind !== 'room';
+  /** Only a socket that may hear the inbox right now; the next hint deals with one that may not. */
+  private async relayTyping({ universeId, conversationId }: TypingNotice): Promise<void> {
+    const scope: OwnScope = { kind: 'inbox', id: universeId };
+    const signal: FriendTyping = { conversationId };
+    for (const socket of await this.server.in(room(scope)).fetchSockets()) {
+      const caller = callerOf(socket);
+      if (caller !== undefined && (await this.authorise(caller, scope)) === 'ok')
+        socket.emit(socketEvents.friendTyping, signal);
+    }
+  }
+
+  /**
+   * Who of a room's listeners may hear one hint: session validity first, then membership, each read once for all of them. A
+   * membership changes when the maker or the operator removes someone, so nothing here is remembered: the next hint asks
+   * again, and a removed member gets no further hint. A read that fails rejects, and then nobody hears the hint.
+   */
+  private async authoriseListeners(
+    listeners: readonly (Caller | undefined)[],
+    roomId: string,
+  ): Promise<ReadonlyMap<Caller | undefined, Authorisation>> {
+    const callers = listeners.filter((caller) => caller !== undefined);
+    if (callers.length === 0) return new Map();
+    const signedIn = await this.callers.signedIn(callers);
+    const accounts = new Set([...signedIn].map((caller) => caller.accountId));
+    const members = accounts.size === 0 ? new Set<string>() : await this.readRoomMembersAmong([...accounts], roomId);
+    return new Map(
+      callers.map((caller) => {
+        if (!signedIn.has(caller)) return [caller, 'session_invalid'];
+        return [caller, members.has(caller.accountId) ? 'ok' : 'scope_revoked'];
+      }),
+    );
+  }
+
+  /** Session validity first, then access to the caller's own universe; cached per session, scope and epoch. */
+  private async authorise(caller: Caller, scope: OwnScope): Promise<Authorisation> {
     const key = cacheKey(caller, scope);
-    const cached = cacheable ? this.authorisations.get(key) : undefined;
+    const cached = this.authorisations.get(key);
     if (cached !== undefined && Date.now() - cached.at < this.config.socketAuthorisationCacheMs) return cached.result;
     let result: Authorisation = 'session_invalid';
     if (await this.callers.sessionValid(caller)) {
       result = (await this.mayHear(caller, scope)) ? 'ok' : 'scope_revoked';
     }
-    if (cacheable) this.remember(key, result);
+    this.remember(key, result);
     return result;
   }
 
-  private async mayHear(caller: Caller, scope: ScopeRef): Promise<boolean> {
-    if (scope.kind === 'room') return this.readRoomMembership(caller.accountId, scope.id);
+  private async mayHear(caller: Caller, scope: OwnScope): Promise<boolean> {
     const access = await this.readAccess(caller.accountId, scope.id);
     return access !== undefined && access.active && access.privacyEpoch === caller.privacyEpoch;
   }

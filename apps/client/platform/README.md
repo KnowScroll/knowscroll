@@ -28,6 +28,24 @@ invitations `ksfi_` on `/friends/invite`, room links `ksri_` on `/rooms/join`): 
 browser's fragment is removed with `replaceState` as soon as it is read (valid or not), only the exact route is accepted, and the
 native launch URL is read once and dropped (a person pastes a link instead). Nothing here stores a secret.
 
+## Screens on demand (web)
+
+The web export splits its JavaScript by route (`experiments.chunking.mode: "granular"` in `app.json`): the first download holds
+what the page being drawn needs, and code two screens share is fetched with whichever is opened first, never with every page.
+Expo's default strategy hoisted anything two screens shared into one chunk that every page downloaded. Native builds are one
+bundle and are not affected.
+
+- [screen-preload.web.ts](screen-preload.web.ts) fetches the other screens' chunks after the first paint, one file at a time,
+  and only downloads them. The first file that does not arrive ends it, so a page older than the last deploy asks for one
+  missing name, not all of them. Nothing is fetched ahead for a browser asking to save data, or under `expo start`. A new
+  route under `app/` goes into its list (`screen-preload.web.test.ts` fails otherwise).
+- [screen-load-boundary.web.tsx](screen-load-boundary.web.tsx) is what a person sees when a screen's code does not arrive
+  (offline, or an old page after a deploy): the shared error or offline state with "Try again", which loads the page again
+  once the server answers. It is every navigator's `screenLayout`, so only the missing screen is replaced; a new navigator
+  passes it too. If the root layout's own chunk, or the entry script, does not arrive the page stays blank.
+
+`e2e/first-load-smoke.spec.ts` holds the rule that the first download carries no other screen's code.
+
 ## Browser and mounted-view behavior
 
 `after-pending-back`, `document-title`, `opening-ground` and their web siblings adapt browser

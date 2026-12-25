@@ -1,17 +1,10 @@
-import type {
-  ConversationContentRef,
-  DirectConversationRef,
-  OwnContentShares,
-  PublicPersonRef,
-} from '@knowscroll/contracts';
+import type { ConversationContentRef, DirectConversationRef, OwnContentShares } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
+import { readShareTargets, type ShareTarget } from './friend-choices';
 import { talkFailure } from './talk-failure';
 
 const VERSION = 'direct-conversation.v1' as const;
 const SHARE_VERSION = 'content-share.v1' as const;
-const FRIEND_PAGES_VERSION = 'friend-pages.v2' as const;
-const FRIENDS_PAGE = 50;
-const MAX_FRIEND_PAGES = 4;
 const MAX_NOTE = 500;
 
 /**
@@ -25,14 +18,6 @@ interface MadeLink {
 }
 const madeLinks = new WeakMap<AccountScope, Map<string, MadeLink>>();
 const linkKey = (target: ConversationContentRef) => `${target.assetId}:${String(target.assetRevision)}`;
-
-/** A friend the person can send to, with the open conversation when there is one. */
-export interface ShareTarget {
-  readonly person: PublicPersonRef;
-  readonly conversation: DirectConversationRef | undefined;
-  /** The friendship revision the person's view holds; starting a conversation needs it. */
-  readonly pairRevision: number;
-}
 
 export type SendStatus =
   | { readonly status: 'idle' }
@@ -138,46 +123,10 @@ export function createShareSession(options: ShareSessionOptions): ShareSession {
 
   const locked = () => state.send.status === 'sending' || state.send.status === 'unconfirmed';
 
-  async function readTargets(): Promise<readonly ShareTarget[]> {
-    const conversations = new Map<string, DirectConversationRef>();
-    const inbox = await scope.api.conversations.inbox({ version: VERSION, readId: newId(), limit: 50 });
-    const recent: string[] = [];
-    if (inbox.status === 'ready')
-      for (const item of inbox.items)
-        if (item.ended !== true) {
-          conversations.set(item.peer.personId, item.conversation);
-          recent.push(item.peer.personId);
-        }
-    const friends = new Map<string, ShareTarget>();
-    let cursor: Parameters<typeof scope.api.friendPages.friends>[0]['cursor'];
-    for (let pages = 0; pages < MAX_FRIEND_PAGES; pages++) {
-      const page = await scope.api.friendPages.friends({
-        version: FRIEND_PAGES_VERSION,
-        requestId: newId(),
-        filter: 'friends',
-        limit: FRIENDS_PAGE,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
-      for (const item of page.items)
-        if (item.state === 'friends')
-          friends.set(item.peer.personId, {
-            person: item.peer,
-            conversation: conversations.get(item.peer.personId),
-            pairRevision: item.pairRevision,
-          });
-      cursor = page.next;
-      if (cursor === undefined) break;
-    }
-    // People the person talks to come first, in inbox order (newest activity first).
-    const first = recent.flatMap((personId) => friends.get(personId) ?? []);
-    const rest = [...friends.values()].filter((friend) => !recent.includes(friend.person.personId));
-    return [...first, ...rest];
-  }
-
   async function loadTargets(): Promise<void> {
     try {
       publish({ targets: { status: 'loading', items: state.targets.items } });
-      publish({ targets: { status: 'ready', items: await readTargets() } });
+      publish({ targets: { status: 'ready', items: await readShareTargets(scope, newId) } });
     } catch (error) {
       if (talkFailure(error) !== 'ended') publish({ targets: { status: 'failed', items: [] } });
     }

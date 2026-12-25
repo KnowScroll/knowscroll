@@ -1,10 +1,9 @@
 import type { RoomReelState } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
+import { contentKey } from '../../messages/public.js';
 import { reelDayOf, type ReelRequestState } from '../domain/reels.js';
 import type { ContentCard, ContentRef, MessageRow, RoomLock, RoomPorts } from './ports.js';
 import type { ReelRequestView } from './reel-ports.js';
-
-const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
 /**
  * The state a card shows for the request that stands for it, in the words of the contract. A request that ended (`failed`, `refused`) has no
@@ -56,7 +55,7 @@ export async function readReelStates(
   const out = new Map<string, RoomReelState>();
   const scrolls = rows.filter(
     (row) =>
-      !row.hidden && row.content !== null && row.reelCard === null && isScrollCard(cards.get(keyOf(row.content))),
+      !row.hidden && row.content !== null && row.reelCard === null && isScrollCard(cards.get(contentKey(row.content))),
   );
   if (scrolls.length === 0) return out;
   const requests: ReadonlyMap<string, ReelRequestView> = await p.reels.viewOf(
@@ -65,7 +64,7 @@ export async function readReelStates(
   );
   const read = new Map<string, Awaited<ReturnType<RoomPorts['readReelForScroll']>>>();
   const readOf = async (scroll: ContentRef) => {
-    const key = keyOf(scroll);
+    const key = contentKey(scroll);
     let found = read.get(key);
     if (found === undefined) {
       found = await p.readReelForScroll(scope, scroll.assetId, scroll.assetRevision);

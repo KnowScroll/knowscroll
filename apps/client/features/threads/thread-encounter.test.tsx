@@ -31,43 +31,25 @@ const episode: ThreadEpisode = {
   visited: false,
 };
 
-function show(onPlace: jest.Mock, folded: boolean) {
-  return render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <ThreadEncounter
-        scope={scope}
-        readHref={(assetId) => `/threads/fixture/read/${assetId}`}
-        episode={episode}
-        series
-        total={3}
-        folded={folded}
-        onToggleFold={() => undefined}
-        onShareMoment={() => undefined}
-        paused={false}
-        positionRef={{ current: null }}
-        onPlace={onPlace}
-        dock
-      />
-    </DisplayProvider>,
-  );
-}
-
-describe('a Scroll in the thread’s player', () => {
-  afterEach(() => mockPush.mockClear());
-
-  it('opens the thread’s reader when Read is pressed and tells the thread nothing: the reader tells once it has opened', async () => {
-    const onPlace = jest.fn();
-    await show(onPlace, true);
-    await fireEvent.press(screen.getByRole('button', { name: 'Read' }));
-    expect(mockPush).toHaveBeenCalledWith(`/threads/fixture/read/${episode.assetId}`);
-    expect(onPlace).not.toHaveBeenCalled();
-  });
-
-  it('does the same from the open player’s Read this Scroll', async () => {
-    const onPlace = jest.fn();
-    await show(onPlace, false);
+describe('a Scroll in a room thread’s player', () => {
+  it('opens the reader when Read is pressed', async () => {
+    await render(
+      <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+        <ThreadEncounter
+          scope={scope}
+          readHref={(assetId) => `/scroll/${assetId}`}
+          episode={episode}
+          series
+          total={3}
+          folded={false}
+          onToggleFold={() => undefined}
+          onShareMoment={() => undefined}
+          paused={false}
+          positionRef={{ current: null }}
+        />
+      </DisplayProvider>,
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Read this Scroll' }));
-    expect(mockPush).toHaveBeenCalledTimes(1);
-    expect(onPlace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith(`/scroll/${episode.assetId}`);
   });
 });

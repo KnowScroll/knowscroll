@@ -306,6 +306,15 @@
       KS_ROOMS_REEL_PERSON_DAILY_CAP={{ ks_v2_rooms_reel_person_daily_cap[item.name] | default(2) }}
       KS_ROOMS_REEL_ROOM_DAILY_CAP={{ ks_v2_rooms_reel_room_daily_cap[item.name] | default(3) }}
       KS_ROOMS_REEL_WORLD_DAILY_CAP={{ ks_v2_rooms_reel_world_daily_cap[item.name] | default(20) }}
+      # Worker and the operator's `cutroom2` commands: publish a playable cut whatever cutroom-v2's own verdict was (#1063, D-517, amending D-466). Off unless the world lists itself.
+      KS_REELS_PUBLISH_UNAPPROVED={{ ks_v2_reels_publish_unapproved[item.name] | default(0) }}
+      # Worker only: a Reel for every library Scroll (#1063, D-517). With the switch on the worker orders the oldest admitted factual Scroll that has no Reel when no room asked
+      # for one, under a daily cap of attempts sent, a spend cap in US dollars over every cutroom-v2 attempt of the world, and the takes one Scroll may have. The worker refuses to start
+      # with the switch on and no engine (ks_cutroom_v2_worlds). Off, with caps of 0, unless the world lists itself.
+      KS_LIBRARY_REEL_ENABLED={{ ks_v2_library_reel_enabled[item.name] | default(0) }}
+      KS_LIBRARY_REEL_DAILY_CAP={{ ks_v2_library_reel_daily_cap[item.name] | default(0) }}
+      KS_LIBRARY_REEL_SPEND_CAP_USD={{ ks_v2_library_reel_spend_cap_usd[item.name] | default(0) }}
+      KS_LIBRARY_REEL_TAKES={{ ks_v2_library_reel_takes[item.name] | default(2) }}
       # MiniMax-M3.1-Flash thinks before it answers: real Planner calls took 15 to 225 seconds, and the
       # 60 s default would leave a run unknown (never resent). 300 s is the largest the worker accepts.
       # Worker only; the API makes no model calls.

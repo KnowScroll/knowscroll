@@ -16,7 +16,7 @@ import {
   type Database,
   type DatabaseHandle,
 } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import {
   seedKeepFixture,
@@ -30,7 +30,7 @@ import { gate } from '../support/fixture-model.js';
 const readPath = '/v1/experience/keep/read',
   setPath = '/v1/experience/keep/place';
 describe('Keep place HTTP in installed release (actual adapters, no network providers)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     handle: DatabaseHandle<Database>,
     other: DatabaseHandle<Database>,
     api: ReleaseProcess,
@@ -102,10 +102,7 @@ describe('Keep place HTTP in installed release (actual adapters, no network prov
     ).rows[0]!.v;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('keep_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('keep_http');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-keep-http-fixture', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

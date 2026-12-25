@@ -4,7 +4,7 @@
  * own command. Evidence label: fixture people, the real Social adapters, no HTTP, no provider and no model call.
  */
 import { randomUUID } from 'node:crypto';
-import { sql } from 'kysely';
+import { sql, type KyselyPlugin } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { eraseCurrentAccount, eraseCurrentExploration, personalStores } from '@knowscroll/backend/erasure-registry';
@@ -240,6 +240,60 @@ describe('party places (real PostgreSQL)', () => {
         part: 2,
         total: 3,
       });
+    });
+
+    it('places every thread of the list by its own series, reading them all at once', async () => {
+      const [starter, friend] = [
+        await seedFriend(database.db, cases.friends),
+        await seedFriend(database.db, cases.friends),
+      ];
+      await befriend(cases.friends, starter, friend);
+      const reel = async () => ({ assetId: (await seedReel(database.db)).assetId });
+      const [both, tied, lone, one, two] = [await reel(), await reel(), await reel(), await reel(), await reel()];
+      // In two series: the later series revision wins, and a tie goes to the smaller series ID.
+      const id = randomUUID();
+      await declareSeries(database.db, `ci-${id}-old`, [both, one]);
+      await declareSeries(database.db, `ci-${id}-new`, [one, two, both], 2);
+      await declareSeries(database.db, `ci-${id}-tie-b`, [one, two, tied]);
+      await declareSeries(database.db, `ci-${id}-tie-a`, [tied, one]);
+
+      let statements = 0;
+      const counter: KyselyPlugin = {
+        transformQuery: ({ node }) => node,
+        transformResult: ({ result }) => {
+          statements += 1;
+          return Promise.resolve(result);
+        },
+      };
+      const counted = talkCases(database.db.withPlugin(counter)).threads;
+      const open = async (root: { assetId: string }) =>
+        unwrap(
+          await threads().create(starter.authority, {
+            version,
+            commandId: randomUUID(),
+            root: { assetId: root.assetId, assetRevision: 1 },
+            friendPersonIds: [friend.person.personId],
+          }),
+        ).thread.threadId;
+      async function listed() {
+        statements = 0;
+        const { items } = unwrap(await counted.inbox(starter.authority, { version, readId: randomUUID(), limit: 50 }));
+        return { statements, series: new Map(items.map((item) => [item.thread.threadId, item.series])) };
+      }
+
+      const first = await open(both);
+      const alone = await listed();
+      const others = [await open(tied), await open(lone)];
+      const all = await listed();
+
+      expect(all.series).toEqual(
+        new Map([
+          [first, { part: 3, total: 3 }],
+          [others[0], { part: 1, total: 2 }],
+          [others[1], undefined],
+        ]),
+      );
+      expect(all.statements, 'more threads must not mean more statements').toBe(alone.statements);
     });
 
     it('has no places for a thread that is not a series, and refuses to set one', async () => {

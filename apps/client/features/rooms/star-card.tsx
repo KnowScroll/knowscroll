@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { ROOM_STARS_PER_CONSTELLATION, type RoomMessageStar } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
+import { content, spacing } from '@knowscroll/design-tokens';
 import { Icon, Text } from '@knowscroll/ui';
+import { useChatPaper } from './chat-paper';
 
 /**
  * "+1 star for the room" (R3 F4): what an answer carries when another member found it useful and that earned the room a star.
@@ -9,10 +10,12 @@ import { Icon, Text } from '@knowscroll/ui';
  * (D-168), and nobody owns a star. Drawn under the answer it belongs to, for everyone who reads it.
  */
 export function StarCard({ star }: { readonly star: RoomMessageStar }) {
+  const paper = useChatPaper();
   const place = `${String(star.place)} of ${String(ROOM_STARS_PER_CONSTELLATION)}`;
   return (
     <View
-      style={styles.card}
+      style={[paper.style, styles.card]}
+      {...paper.surface}
       role="group"
       accessibilityLabel={`Plus one star for the room: an answer someone found useful. Star ${place}.`}
       testID="star-card"
@@ -33,13 +36,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.card,
-    backgroundColor: content.paper,
+    marginTop: spacing[1],
     alignSelf: 'flex-start',
-    maxWidth: '100%',
   },
   words: { flexShrink: 1, gap: spacing[0] },
 });

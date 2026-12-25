@@ -16,6 +16,7 @@ export {
   grantOpsReader,
 } from './ops-job-views.js';
 export { BEST_EFFORT_LOCK_WAIT_MS, bestEffort, type BestEffort } from './best-effort.js';
+export { withTimeLimit, type WithinTime } from './time-limit.js';
 export {
   LockOrderError,
   ScopeBusyError,

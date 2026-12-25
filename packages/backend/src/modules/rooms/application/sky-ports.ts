@@ -1,5 +1,5 @@
 /**
- * The rows the sky's star moments read (migration 0102, D-341). The store that reads them is `SkyStore` in `ports.ts`.
+ * The rows the sky's star moments read (migration 0102, D-341). The store that reads them is `SkyStore` in `ports/sky-and-debates.ts`.
  */
 
 /** What the sky needs of a message that earned a star to say who wrote it and where it is. */

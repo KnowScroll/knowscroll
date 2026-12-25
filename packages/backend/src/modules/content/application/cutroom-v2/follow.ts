@@ -136,7 +136,7 @@ async function conclude(ports: CutroomV2Ports, attempt: AttemptRecord): Promise<
     return { kind: 'closed', attempt: summaryOf(attempt), code: attempt.outcomeCode ?? 'no_result', findings: [] };
   const order = await ports.ledger.readOrder(attempt.orderId);
   if (order === undefined) return held(attempt, 'order_missing');
-  const findings = findingsOf(order, attempt);
+  const findings = findingsOf(order, attempt, ports.publishUnapproved);
   if (findings.length > 0) {
     await ports.ledger.recordPublishCode(attempt.id, findings[0]!);
     return { kind: 'closed', attempt: summaryOf(attempt), code: findings[0]!, findings };

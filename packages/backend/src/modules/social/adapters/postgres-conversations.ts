@@ -1,13 +1,12 @@
 import { sql, type Transaction } from 'kysely';
 import { PublicPersonRefSchema, type MessageReactionKind } from '@knowscroll/contracts';
 import type { Database } from '../../../infrastructure/postgres/database.js';
+import type { ReadShareableContent } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { sharedTransactionOf, transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { DELETED_PERSON } from '../application/deleted-person.js';
 import { bumpInboxHeads } from './inbox-heads.js';
 import type {
-  ContentCard,
-  ContentRef,
   Conversation,
   ConversationReader,
   ConversationRow,
@@ -19,8 +18,6 @@ import type {
   ReactionRow,
 } from '../application/conversation-ports.js';
 import type { PairLock } from '../application/ports.js';
-
-type ReadContent = (scope: PersonalScopeTx, refs: readonly ContentRef[]) => Promise<readonly ContentCard[]>;
 
 const trxOf = (reader: ConversationReader): Transaction<Database> =>
   'shared' in reader ? sharedTransactionOf(reader.shared) : transactionOf(reader);
@@ -126,7 +123,7 @@ export const MESSAGE_COLUMNS = [
 ] as const;
 
 /** Postgres conversation rows (migration 0056). The use cases decide who may read or write; this only runs queries. */
-export function conversationStore(readContent: ReadContent): ConversationStore {
+export function conversationStore(readContent: ReadShareableContent): ConversationStore {
   return {
     async ownMembership(scope, accountId, conversationId) {
       const rows = await transactionOf(scope)
@@ -240,6 +237,17 @@ export function conversationStore(readContent: ReadContent): ConversationStore {
         .where('kind', '=', reaction.kind)
         .executeTakeFirst();
       return row !== undefined;
+    },
+
+    async kindsOn(reader, conversationId, sequence) {
+      const rows = await trxOf(reader)
+        .selectFrom('social.message_reactions')
+        .select('kind')
+        .distinct()
+        .where('conversation_id', '=', conversationId)
+        .where('message_sequence', '=', String(sequence))
+        .execute();
+      return rows.map((row) => row.kind);
     },
 
     async setReaction(lock, reaction) {

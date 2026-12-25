@@ -1337,7 +1337,11 @@ export function createVoyageController(first: VoyageInputs): VoyageController {
     onPanResponderStart: (event) => feed(fingersOf(event)),
     onPanResponderMove: (event) => feed(fingersOf(event)),
     onPanResponderEnd: (event) => feed(fingersOf(event)),
-    onPanResponderRelease: () => feed([]),
+    onPanResponderRelease: () => {
+      // The stage only ever has a touch that became a gesture: letting go ends one, however long it was held still first.
+      gesturedAt = performance.now();
+      feed([]);
+    },
     onPanResponderTerminate: () => {
       for (const gesture of touches.cancel()) act(gesture);
     },

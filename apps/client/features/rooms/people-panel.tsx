@@ -77,7 +77,7 @@ export function PeoplePanel({
               style={styles.person}
               testID={`people-here-${face.person.personId}`}
             >
-              <PersonAvatar person={face.person} size={32} />
+              <PersonAvatar person={face.person} you={face.you} size={32} />
               <View style={styles.name}>
                 <Text variant="bodyS">{face.you ? `${face.person.displayName} (you)` : face.person.displayName}</Text>
                 {joined === undefined ? null : (

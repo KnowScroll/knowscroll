@@ -7,7 +7,7 @@
 | [design/v3/](design/v3/README.md) | The final v3 designs for the Universe, Scrolls, rooms and Talk (owner, 29 and 30 Oct 2026) | Visual specification; example data only |
 | [design/rooms-v6.md](design/rooms-v6.md) | Rooms v6: engine rooms and private rooms on one engine (owner, 11 Dec 2026, #958) | Design doc; the screens are on the design canvas |
 | [v3-revamp/](v3-revamp/README.md) | The change map from the v3 designs to the code, and its three findings | A starting map, not proof |
-| [decisions.md](decisions.md) | Decisions made during implementation, including design conflict resolutions | Binding, append-only |
+| [decisions.md](decisions.md) | How to find, read and add a decision. Each decision, including design conflict resolutions, is a file in `decisions/` | Binding, append-only |
 | [carried-forward-facts.md](carried-forward-facts.md) | Owner rulings and operational facts kept from the v1 docs | Binding where not changed by `decisions.md` |
 | `operations/` | Runbooks for environments, deploys, backups, providers and inspecting the running system; the [#674 load test](operations/load-test-674.md) of the design target | Procedures; verify the named environment before claiming an operation ran |
 

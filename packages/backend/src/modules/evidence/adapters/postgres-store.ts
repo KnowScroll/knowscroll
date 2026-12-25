@@ -37,26 +37,37 @@ export async function insertActionEvent(
   return inserted !== undefined;
 }
 /** Lifetime, not per-generation. The1001sentinel never truncates a corrupt oversized history. */
-export async function readIntakeState(scope: PersonalScopeTx, exposureId: string): Promise<IntakeState> {
-  const rows = await transactionOf(scope)
-    .selectFrom('evidence.observations')
-    .select('seq')
-    .where('universe_id', '=', scope.authority.universeId)
-    .where('exposure_id', '=', exposureId)
-    .orderBy('seq', 'desc')
-    .limit(OBSERVATION_LIMITS.maxEventsPerExposure + 1)
-    .execute();
-  return { count: rows.length, maxSeq: rows[0]?.seq ?? 0 };
+export async function readIntakeStates(
+  scope: PersonalScopeTx,
+  exposureIds: readonly string[],
+): Promise<ReadonlyMap<string, IntakeState>> {
+  if (exposureIds.length === 0) return new Map();
+  const states = await sql<{ exposure_id: string; count: number; max_seq: number }>`
+    select wanted.exposure_id,count(*)::int count,max(stored.seq) max_seq
+    from unnest(${exposureIds}::uuid[]) wanted(exposure_id) cross join lateral (
+      select o.seq from evidence.observations o
+      where o.universe_id=${scope.authority.universeId}::uuid and o.exposure_id=wanted.exposure_id
+      order by o.seq desc limit ${OBSERVATION_LIMITS.maxEventsPerExposure + 1}) stored
+    group by wanted.exposure_id`.execute(transactionOf(scope));
+  return new Map(states.rows.map((row) => [row.exposure_id, { count: row.count, maxSeq: row.max_seq }]));
 }
-export async function insertObservation(scope: RecordingScopeTx, observation: NewObservation): Promise<boolean> {
-  if (scope.generation !== observation.recordingGeneration) throw new Error('RECORDING_OBSERVATION_GENERATION');
-  if (new TextEncoder().encode(JSON.stringify(observation.payload)).length > 8192)
-    throw new Error('RECORDING_OBSERVATION_LIMIT');
+export async function insertObservations(
+  scope: RecordingScopeTx,
+  observations: readonly NewObservation[],
+): Promise<number> {
+  const { universeId, privacyEpoch } = scope.personal.authority;
+  const rows = observations.map((observation) => {
+    if (scope.generation !== observation.recordingGeneration) throw new Error('RECORDING_OBSERVATION_GENERATION');
+    const payload = JSON.stringify(observation.payload);
+    if (new TextEncoder().encode(payload).length > 8192) throw new Error('RECORDING_OBSERVATION_LIMIT');
+    return sql`(${universeId}::uuid,${observation.id}::uuid,${observation.eventId}::uuid,${observation.sessionId}::uuid,${observation.deviceSequence},${observation.exposureId}::uuid,${observation.seq},${observation.assetId}::uuid,${observation.assetRevision},'interaction.v1',${observation.kind},${observation.instrumentationVersion},${observation.occurredAt}::timestamptz,${observation.receivedAt}::timestamptz,${observation.bounded},${payload}::jsonb,${privacyEpoch},${scope.generation})`;
+  });
+  if (rows.length === 0) return 0;
   const result =
     await sql`insert into evidence.observations(universe_id,id,event_id,session_id,device_sequence,exposure_id,seq,asset_id,asset_revision,schema_version,kind,instrumentation_version,occurred_at,received_at,bounded,payload,privacy_epoch,recording_generation)
-    values(${scope.personal.authority.universeId}::uuid,${observation.id}::uuid,${observation.eventId}::uuid,${observation.sessionId}::uuid,${observation.deviceSequence},${observation.exposureId}::uuid,${observation.seq},${observation.assetId}::uuid,${observation.assetRevision},'interaction.v1',${observation.kind},${observation.instrumentationVersion},${observation.occurredAt}::timestamptz,${observation.receivedAt}::timestamptz,${observation.bounded},${JSON.stringify(observation.payload)}::jsonb,${scope.personal.authority.privacyEpoch},${scope.generation})
+    values ${sql.join(rows)}
     on conflict(universe_id,event_id) do nothing returning id`.execute(recordingTransactionOf(scope));
-  return result.rows.length === 1;
+  return result.rows.length;
 }
 export async function readObservations(
   scope: RecordingScopeTx,

@@ -1,5 +1,6 @@
 import { AI_INHABITANT_LABELS } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../../identity/public.js';
+import { contentKey } from '../../../messages/public.js';
 import { pointedKind } from '../../domain/residents/asks.js';
 import { roleOf, type CastMember } from '../../domain/residents/cast.js';
 import { CONTEXT_MESSAGES } from '../../domain/residents/contribution.js';
@@ -16,8 +17,6 @@ import type {
   RoomRow,
 } from '../ports.js';
 import { residentTopicOf } from '../ports.js';
-
-const keyOf = (ref: ContentRef) => `${ref.assetId}:${String(ref.assetRevision)}`;
 
 const titleOf = (card: ContentCard | undefined): { title: string; summary: string | undefined } | undefined => {
   const metadata =
@@ -79,10 +78,10 @@ export async function reduceMessages(
     readable.filter((row) => row.content !== null).map((row) => row.messageId),
   );
   const refs = new Map<string, ContentRef>();
-  for (const ref of extra.refs) refs.set(keyOf(ref), ref);
-  for (const row of readable) if (row.content !== null) refs.set(keyOf(row.content), row.content);
+  for (const ref of extra.refs) refs.set(contentKey(ref), ref);
+  for (const row of readable) if (row.content !== null) refs.set(contentKey(row.content), row.content);
   const cards = refs.size === 0 ? [] : await p.readContent(scope, [...refs.values()]);
-  const cardOf = new Map(cards.map((card) => [keyOf(card.target), card]));
+  const cardOf = new Map(cards.map((card) => [contentKey(card.target), card]));
 
   const members = new Map<string, number>();
   const speakerOf = (accountId: string | null, inhabitantLabel: string | undefined): string => {
@@ -98,7 +97,7 @@ export async function reduceMessages(
     );
     if (isKeptOut(row)) return { row, message: { speaker, text: KEPT_OUT_MESSAGE }, keptOut: true };
     if (row.text !== null) return { row, message: { speaker, text: row.text }, keptOut: false };
-    const about = titleOf(cardOf.get(keyOf(row.content!)))?.title ?? 'content that is no longer available';
+    const about = titleOf(cardOf.get(contentKey(row.content!)))?.title ?? 'content that is no longer available';
     const anchor = snippets.get(row.messageId);
     const shared =
       anchor?.kind === 'reel_range'
@@ -186,7 +185,7 @@ export async function assembleMaterial(
     refs: discussion.root === null ? [] : [discussion.root],
     cast: room.cast,
   });
-  const root = discussion.root === null ? undefined : titleOf(reduced.cardOf.get(keyOf(discussion.root)));
+  const root = discussion.root === null ? undefined : titleOf(reduced.cardOf.get(contentKey(discussion.root)));
   const topic = (await p.catalogue.current()).concept(residentTopicOf(room).id);
   const focusAt =
     parts.focus === undefined ? -1 : reduced.messages.findIndex((entry) => entry.row.messageId === parts.focus);

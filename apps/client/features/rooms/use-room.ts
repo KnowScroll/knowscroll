@@ -32,6 +32,7 @@ import {
 import { useMemo } from 'react';
 import type { RoomTopicItem, RoomTopicSort, RoomTopicTag } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { usePoll } from '../use-poll';
 
 /** How often an open room or discussion asks again, in case nothing else did. */
 const POLL_MS = 20_000;
@@ -85,17 +86,7 @@ export function useRoom(scope: AccountScope, roomId: string): { controller: Room
   // The route stays mounted under a screen pushed on top of it, so focus is what says the room is on screen.
   const focused = useIsFocused();
   useRoomLive(scope, roomId, controller, state.phase === 'member' && focused);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', roomId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'room', roomId), () => controller.load(), POLL_MS);
   return { controller, state };
 }
 
@@ -150,17 +141,7 @@ export function useRoomDiscussion(
 ): { controller: RoomDiscussionController; state: RoomDiscussionState } {
   const [controller] = useState(() => createRoomDiscussion({ scope, roomId, discussionId, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-discussion', discussionId),
-    queryFn: async () => {
-      await controller.refresh();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'room-discussion', discussionId), () => controller.refresh(), POLL_MS);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void controller.refresh();
@@ -220,18 +201,7 @@ export function useRoomFeed(
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   // Behind a discussion over the room the feed is not read; it is read once when it is shown again.
   const open = useIsFocused();
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-feed', roomId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    enabled: open,
-    staleTime: 0,
-    refetchInterval: open ? POLL_MS : false,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'room-feed', roomId), () => controller.load(), open ? POLL_MS : false, open);
   return { controller, state };
 }
 
@@ -242,16 +212,7 @@ export function useRoomSky(
 ): { controller: RoomSkyController; state: RoomSkyState } {
   const [controller] = useState(() => createRoomSky({ scope, roomId, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room-sky', roomId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    staleTime: 0,
-    refetchInterval: SKY_POLL_MS,
-    refetchOnWindowFocus: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'room-sky', roomId), () => controller.load(), SKY_POLL_MS);
   return { controller, state };
 }
 
@@ -267,18 +228,12 @@ export function useRoomChannels(
   const [controller] = useState(() => createRoomChannels({ scope, roomId, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const focused = useIsFocused();
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'channels'),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    enabled: enabled && focused,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(
+    scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'channels'),
+    () => controller.load(),
+    POLL_MS,
+    enabled && focused,
+  );
   return { controller, state };
 }
 
@@ -291,17 +246,11 @@ export function useRoomMembers(
   const [controller] = useState(() => createRoomMembers({ scope, roomId, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const focused = useIsFocused();
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'members'),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    enabled: enabled && focused,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(
+    scope.queryKey(TALK_QUERY_KEY, 'room', roomId, 'members'),
+    () => controller.load(),
+    POLL_MS,
+    enabled && focused,
+  );
   return { controller, state };
 }

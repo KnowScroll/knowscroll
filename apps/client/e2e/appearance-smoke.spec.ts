@@ -21,6 +21,8 @@ const desktop = { width: 1440, height: 900 };
 const KEY = 'ks.device.preferences';
 const SKY = 'rgb(2, 3, 8)';
 const PAPER = 'rgb(255, 251, 240)';
+/** The middle of the Daylight sky, flat behind the drawn one (D-503). */
+const DAYLIGHT = 'rgb(216, 229, 255)';
 /** Folio's page ground in each appearance (D-424). */
 const FOLIO_GROUND = { light: 'rgb(255, 251, 240)', dark: 'rgb(23, 21, 15)' } as const;
 
@@ -144,8 +146,12 @@ for (const [earlier, appearance] of [
         reelSound: false,
         readyNotices: true,
         appearance,
-        mentionBanners: true,
+        chatBanners: true,
         inviteBanners: true,
+        chatListHidden: false,
+        movingEmoji: true,
+        emojiTone: 0,
+        lastEmoji: [],
         universeTrial: false,
         universeFrameRate: false,
       });
@@ -176,8 +182,12 @@ test('the covers trial choice an earlier version stored is dropped the next time
       reelSound: false,
       readyNotices: true,
       appearance: 'light',
-      mentionBanners: true,
+      chatBanners: true,
       inviteBanners: true,
+      chatListHidden: false,
+      movingEmoji: true,
+      emojiTone: 0,
+      lastEmoji: [],
       universeTrial: false,
       universeFrameRate: false,
     });
@@ -208,9 +218,10 @@ for (const viewport of [phone, desktop])
       world.say('ravi', 'part 1 dekha?', { minutesAgo: 30 });
       world.say('asha', 'haan, moon ka bulge samajh aaya', { minutesAgo: 20 });
       await openPair(page, world, 'asha', viewport);
-      await expect(page.getByTestId('conversation-messages')).toHaveCSS(
+      // The first is the page's own; a desktop's rail draws a plain strip of the same sky.
+      await expect(page.getByTestId('talk-ground').first()).toHaveCSS(
         'background-color',
-        appearance === 'dark' ? SKY : 'rgb(244, 237, 216)',
+        appearance === 'dark' ? SKY : DAYLIGHT,
       );
       expect(await seriousViolations(page)).toEqual([]);
       expect(await printedFocusables(page)).toBe(0);
@@ -255,6 +266,43 @@ for (const viewport of [phone, desktop])
       await shot(page, `reader-${size}-${appearance}`);
     });
   }
+
+/** The colour a person sees at the middle of the window: the first one there that is not see-through. */
+const seenInTheMiddle = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .elementsFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+      .map((element) => getComputedStyle(element).backgroundColor)
+      .find((colour) => colour !== 'rgba(0, 0, 0, 0)'),
+  );
+
+for (const [appearance, ground] of [
+  ['dark', SKY],
+  ['light', PAPER],
+] as const)
+  test(`while a page’s code is still on its way, the empty page has the app’s own colour (${appearance})`, async ({
+    page,
+  }) => {
+    await kept(page, { appearance });
+    const world = pairWorld();
+    world.say('ravi', 'are you there?');
+    await openPair(page, world, 'asha', phone, '/conversations');
+    // The chat's own file, which the web build asks for the first time somebody opens a chat.
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    let asked = false;
+    await page.route(/conversationId[^/]*\.js/, async (route) => {
+      asked = true;
+      await held;
+      await route.fallback();
+    });
+    await page.getByRole('link', { name: /^Ravi fixture/ }).click();
+    await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}/);
+    await expect.poll(() => asked).toBe(true);
+    await expect.poll(() => seenInTheMiddle(page)).toBe(ground);
+    arrive();
+    await expect(page.getByRole('textbox', { name: 'Message Ravi fixture' })).toBeVisible();
+  });
 
 test('switching halfway through a Scroll repaints the reader and keeps its place', async ({ page }) => {
   await kept(page, { appearance: 'dark' });

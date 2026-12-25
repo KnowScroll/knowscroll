@@ -38,7 +38,7 @@ import {
   UNREACHABLE_TITLE,
   experienceExportRead,
 } from '../../../packages/backend/src/modules/experience/adapters/export.js';
-import { gateSnippetAnchors } from '../../../packages/backend/src/modules/social/adapters/snippet-audience.js';
+import { gateSnippetAnchors } from '../../../packages/backend/src/modules/messages/application/snippet-audience.js';
 import {
   resolveSnippetAnchor,
   validateSnippetAnchor,

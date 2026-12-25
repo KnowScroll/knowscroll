@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type PressableProps, type ViewStyle } from 'react-native';
 import {
   borderWidth,
   content,
@@ -51,11 +51,13 @@ export interface IconButtonProps {
   readonly disabled?: boolean;
   readonly busy?: boolean;
   readonly accessibilityHint?: string;
+  /** The surface the button stands on, when the variant alone does not say it: it decides the focus ring's colour. */
+  readonly surface?: 'light' | 'dark';
   /** Override the colour of the icon (for example cream on an ink surface). */
   readonly color?: string;
   readonly testID?: string;
   /** The control gained or lost focus (for a screen that draws it only while it can be found by pointer or keyboard). */
-  readonly onFocus?: () => void;
+  readonly onFocus?: PressableProps['onFocus'];
   readonly onBlur?: () => void;
 }
 
@@ -69,13 +71,14 @@ export function IconButton({
   disabled = false,
   busy = false,
   accessibilityHint,
+  surface,
   color,
   testID,
   onFocus,
   onBlur,
 }: IconButtonProps) {
   const look = looks[variant];
-  const focus = useFocusRing(look.focus);
+  const focus = useFocusRing(surface === undefined ? look.focus : surface === 'dark' ? 'onDark' : 'onLight');
   const toggleProps = pressed === undefined ? { accessibilityRole: 'button' as const } : toggleSemantics(pressed);
   const inert = disabled || busy;
   const pressedLook = look.focus === 'onDark' ? toggle.pressedOnDark : toggle.pressedOnLight;
@@ -84,9 +87,9 @@ export function IconButton({
   return (
     <Pressable
       {...focus.props}
-      onFocus={() => {
+      onFocus={(event) => {
         focus.props.onFocus();
-        onFocus?.();
+        onFocus?.(event);
       }}
       onBlur={() => {
         focus.props.onBlur();

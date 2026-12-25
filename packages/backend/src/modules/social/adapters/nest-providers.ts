@@ -4,6 +4,7 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import {
   CHECK_ASSET_AUDIENCE,
   READ_CONTENT_SEQUENCE,
+  READ_CONTENT_SEQUENCES,
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
   READ_SCROLL_PLAY_FACTS,
@@ -11,6 +12,7 @@ import {
   VALIDATE_SNIPPET_ANCHOR,
   type CheckAssetAudience,
   type ReadContentSequence,
+  type ReadContentSequences,
   type ReadScrollPlayFacts,
   type ReadPublicContent,
   type ReadShareableContent,
@@ -18,6 +20,7 @@ import {
   type ValidateSnippetAnchor,
 } from '../../content/public.js';
 import { READ_VISITED_ASSETS, type ReadVisitedAssets } from '../../experience/public.js';
+import { gateSnippetAnchors } from '../../messages/public.js';
 import { makeConversationCommands } from '../application/conversation-commands.js';
 import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
@@ -35,7 +38,6 @@ import { makeContentShares } from '../application/content-shares.js';
 import type { ConversationPorts } from '../application/conversation-ports.js';
 import { conversationStore } from './postgres-conversations.js';
 import { shareStore } from './postgres-shares.js';
-import { gateSnippetAnchors } from './snippet-audience.js';
 import { makeReadRoster } from '../application/rosters.js';
 import { makeInvites } from '../application/invites.js';
 import { rosterStore } from './postgres-rosters.js';
@@ -49,6 +51,8 @@ import type {
 } from '../../identity/public.js';
 import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING } from '../../identity/public.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
+import { notifyFriendTyping } from '../../../infrastructure/notices/index.js';
+import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { requestHash, type CanonicalJson } from '../../../infrastructure/receipts/index.js';
 import { makeReadProfile, makeSetProfile } from '../application/profiles.js';
 import {
@@ -58,6 +62,8 @@ import {
   makeSetVisibility,
 } from '../application/visibility-settings.js';
 import { makeReadOwnReadReceipts, makeSetReadReceipts } from '../application/read-receipts.js';
+import { makeSearchTalk, TALK_SEARCH_LIMIT_MS } from '../application/talk-search.js';
+import { makeReadOwnTyping, makeSetTyping, makeTellTyping } from '../application/typing.js';
 import { makeReadVisit, makeRefreshVisit } from '../application/visit.js';
 import type { RefreshPorts, VisibilityPorts } from '../application/visibility-ports.js';
 import { READ_GEOGRAPHY_SCENE_INPUT, type ReadGeographySceneInput } from '../../geography/public.js';
@@ -84,6 +90,7 @@ import {
   READ_PUBLIC_PEOPLE,
   READ_THREAD_STANDING,
   RECORD_HEARTBEAT,
+  TELL_TYPING,
   REFRESH_VISIT_PUBLICATION,
   SOCIAL_USE_CASES,
   TELL_INBOXES,
@@ -93,14 +100,18 @@ import {
   THREAD_USE_CASES,
   type ThreadGuest,
   type ConversationUseCases,
+  SEARCH_TALK,
+  type SearchTalk,
   type ReadInboxRevision,
   type RecordHeartbeat,
+  type TellTyping,
   type RefreshVisitPublication,
   type SocialUseCases,
   type VisibilityUseCases,
   type ThreadUseCases,
 } from '../public.js';
 import { socialStore } from './postgres-store.js';
+import { talkSearchStore } from './postgres-talk-search.js';
 import type { SocialPorts } from '../application/ports.js';
 interface SocialDeps {
   withScope: WithPersonalScope;
@@ -150,7 +161,7 @@ export function conversationUseCases(
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
   } & ThreadCallDeps,
-): ConversationUseCases {
+): ConversationUseCases & { readonly tellTyping: TellTyping } {
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
@@ -158,8 +169,10 @@ export function conversationUseCases(
     fenceRecording: deps.fenceRecording,
     shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
+    tellTyping: (lock, signal) => notifyFriendTyping(sharedTransactionOf(lock.shared), signal),
   };
   return {
+    tellTyping: makeTellTyping(ports),
     conversations: { ...makeConversationCommands(ports), ...makeConversationReads(ports) },
     shares: makeContentShares(ports),
   };
@@ -182,6 +195,8 @@ export function visibilityUseCases(
     setPresencePreference: makeSetPresencePreference(ports),
     readOwnReadReceipts: makeReadOwnReadReceipts(ports),
     setReadReceipts: makeSetReadReceipts(ports),
+    readOwnTyping: makeReadOwnTyping(ports),
+    setTyping: makeSetTyping(ports),
     readVisit: makeReadVisit(ports),
   };
 }
@@ -207,6 +222,7 @@ export function refreshVisitPublication(deps: {
 interface ThreadDeps extends SocialDeps {
   readContent: ReadShareableContent;
   readSequence: ReadContentSequence;
+  readSequences: ReadContentSequences;
   readVisited: ReadVisitedAssets;
   validateSnippet: ValidateSnippetAnchor;
   resolveSnippet: ResolveSnippetAnchor;
@@ -221,6 +237,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
     calls: callStore,
     threadIdFor,
     readSequence: deps.readSequence,
+    readSequences: deps.readSequences,
     readVisited: deps.readVisited,
     validateSnippet: deps.validateSnippet,
     resolveSnippet: deps.resolveSnippet,
@@ -241,6 +258,23 @@ export function threadUseCases(deps: ThreadDeps & ThreadCallDeps): ThreadUseCase
     fenceRecording: deps.fenceRecording,
   };
   return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports), ...makeThreadCalls(ports) };
+}
+
+/** Finding one's own messages by their words (D-511). `limitMs` is how long the database may look. */
+export function searchTalk(deps: {
+  withScope: WithPersonalScope;
+  fenceOwn: FenceOwnAccount;
+  readContent: ReadShareableContent;
+  limitMs?: number;
+}): SearchTalk {
+  const conversations = conversationStore(deps.readContent);
+  return makeSearchTalk({
+    withScope: deps.withScope,
+    fenceOwn: deps.fenceOwn,
+    search: talkSearchStore,
+    cards: (scope, refs) => conversations.cards(scope, refs),
+    limitMs: deps.limitMs ?? TALK_SEARCH_LIMIT_MS,
+  });
 }
 
 /** What other modules may do inside a thread, over the same ports (see `ThreadGuest`). */
@@ -266,6 +300,7 @@ const THREAD_INJECTIONS = (tokens: { readonly withPersonalScope: symbol }) => [
   FENCE_OWN_ACCOUNT,
   READ_SHAREABLE_CONTENT,
   READ_CONTENT_SEQUENCE,
+  READ_CONTENT_SEQUENCES,
   READ_VISITED_ASSETS,
   VALIDATE_SNIPPET_ANCHOR,
   RESOLVE_SNIPPET_ANCHOR,
@@ -280,6 +315,7 @@ function threadDepsOf(
   fenceOwn: FenceOwnAccount,
   readContent: ReadShareableContent,
   readSequence: ReadContentSequence,
+  readSequences: ReadContentSequences,
   readVisited: ReadVisitedAssets,
   validateSnippet: ValidateSnippetAnchor,
   resolveSnippet: ResolveSnippetAnchor,
@@ -293,6 +329,7 @@ function threadDepsOf(
     fenceOwn,
     readContent,
     readSequence,
+    readSequences,
     readVisited,
     ...gateSnippetAnchors(audience, validateSnippet, resolveSnippet),
     readCallFacts,
@@ -406,9 +443,20 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         }),
     },
     {
+      provide: TELL_TYPING,
+      inject: [CONVERSATION_USE_CASES],
+      useFactory: (useCases: ReturnType<typeof conversationUseCases>) => useCases.tellTyping,
+    },
+    {
       provide: THREAD_USE_CASES,
       inject: THREAD_INJECTIONS(tokens),
       useFactory: (...args: Parameters<typeof threadDepsOf>) => threadUseCases(threadDepsOf(...args)),
+    },
+    {
+      provide: SEARCH_TALK,
+      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_SHAREABLE_CONTENT],
+      useFactory: (withScope: WithPersonalScope, fenceOwn: FenceOwnAccount, readContent: ReadShareableContent) =>
+        searchTalk({ withScope, fenceOwn, readContent }),
     },
     ...socialPeopleProviders(),
     ...threadGuestProviders(tokens),

@@ -11,7 +11,7 @@ import {
   SessionListSchema,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedKeepFixture, seedKeepSessions, type KeepFixture } from '../support/keep-fixture.js';
 
@@ -22,7 +22,7 @@ import { seedKeepFixture, seedKeepSessions, type KeepFixture } from '../support/
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 describe('account sessions, export and deletion through the installed release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let db: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let worker: ReleaseProcess;
@@ -59,10 +59,7 @@ describe('account sessions, export and deletion through the installed release', 
   }
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('account_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('account_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-account-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

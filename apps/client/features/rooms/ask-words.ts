@@ -1,3 +1,4 @@
+import { emojiPieces } from '@knowscroll/client-core';
 import type { RoomAskKind, RoomMessageAsk, RoomTopicTag } from '@knowscroll/contracts';
 
 /** What a member asked of a resident, in a few words. Built from the kind the server names, never from model text. */
@@ -33,10 +34,15 @@ export const TOPIC_TITLE_MAX = 80;
 
 /**
  * A topic's title from the words it began with: whitespace collapsed and cut on a character boundary with an ellipsis, as
- * the server would, so what a person is shown to edit is what they get when they leave it.
+ * the server would, so what a person is shown to edit is what they get when they leave it. A party emoji is left out: a
+ * title has no pictures (D-515).
  */
 export function topicTitleFrom(words: string): string {
-  const cleaned = words.replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  const named = emojiPieces(words).map((piece) => (piece.kind === 'party' ? ' ' : piece.text));
+  const cleaned = named
+    .join('')
+    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .trim();
   const characters = [...cleaned];
   return characters.length <= TOPIC_TITLE_MAX
     ? cleaned

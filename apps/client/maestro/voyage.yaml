@@ -5,6 +5,8 @@
 # The assertions prove the page opened, the stage drew its named buttons and a tap on one flew to its star; whether the
 # ship followed the finger is read from the screenshots by a person. The emulator renders with swiftshader, so the
 # flight is slow and its timing is not a device figure.
+# The new look calls a system a star in every word (#875), so its button is "…, a star". This flow runs only with the
+# label `run-native`; `e2e/space-gallery.spec.ts` checks the same names in the required checks (#1061).
 #
 # The ship parks at half the width and 67.5% of the height of the stage, which fills the screen (a place under that point
 # moves it a little to one side). Maestro takes whole percentages only, so the drag starts at 68%; it ends near the middle
@@ -22,12 +24,12 @@ tags:
       id: ks-space-gallery
     timeout: 60000
 - extendedWaitUntil:
-    visible: Sample system one, a system
+    visible: Sample system one, a star
     timeout: 180000
 - assertNotVisible: Simple lists shown.*
 - takeScreenshot: voyage-01-universe
 # Fly to the first system's star: its planets are named buttons once the camera has arrived.
-- tapOn: Sample system one, a system
+- tapOn: Sample system one, a star
 - extendedWaitUntil:
     visible: Sample planet .*, a planet
     timeout: 120000

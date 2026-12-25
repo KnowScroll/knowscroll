@@ -388,7 +388,11 @@ describe('what a revision does to the certificates decided against the old wordi
 describe('the closeness of two stars (#871)', () => {
   it('holds the first release’s fifteen scores, the same whichever way round a pair is asked, and leaves the digest as it was', () => {
     expect(seedRows.closeness).toHaveLength(15);
-    for (const { a, b, score } of SYSTEM_CLOSENESS) {
+    // Release 1 holds the six first systems: the pairs of a later system (How things work, #1065) arrive in the release that adds it.
+    const first = new Set(RELEASE_1_PLAN.map((system) => system.id));
+    const firstPairs = SYSTEM_CLOSENESS.filter(({ a, b }) => first.has(a) && first.has(b));
+    expect(firstPairs).toHaveLength(15);
+    for (const { a, b, score } of firstPairs) {
       expect(seeded.closeness(a, b)).toBe(score);
       expect(seeded.closeness(b, a)).toBe(score);
     }

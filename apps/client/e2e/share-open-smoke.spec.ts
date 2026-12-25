@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { id } from './encounter-fixture';
 import { talkFixture } from './talk-fixture';
+import { nextPart } from './thread-screen-page';
 
 /**
  * The Share sheet on a Scroll's own address (`/scroll/<id>`), in the production export over labelled HTTP fixtures (no
@@ -274,13 +275,13 @@ async function conversationWithCreate(page: Page, viewport: { width: number; hei
           },
           { person: ravi, role: 'member', joined: false, you: false },
         ],
+        invites: [],
         sequence: { kind: 'single' },
         episodes: [
           {
             assetId: id(320),
             assetRevision: 1,
             kind: 'scroll',
-            part: 1,
             title: 'CI why the Moon and Sun make tides',
             state: 'ready',
             visited: false,
@@ -296,8 +297,14 @@ async function conversationWithCreate(page: Page, viewport: { width: number; hei
     });
   });
   await page.goto(conversationAddress);
-  await expect(page.getByRole('button', { name: 'Start a thread', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read together', exact: true })).toBeVisible();
   return { calls, creates };
+}
+
+/** "Start thread" stands on the card behind the friend's name. */
+async function startFromCard(page: Page) {
+  await page.getByRole('button', { name: 'Open Ravi fixture’s card', exact: true }).click();
+  await page.getByTestId('name-card').getByRole('button', { name: 'Start thread', exact: true }).click();
 }
 
 async function threadShot(page: Page, name: string) {
@@ -308,30 +315,27 @@ async function threadShot(page: Page, name: string) {
 }
 
 for (const viewport of [phone, { width: 1440, height: 900 }]) {
-  for (const entry of ['header', 'card'] as const) {
-    test(`Open thread from the Talk ${entry} at ${String(viewport.width)} px survives sheet dismissal and reload`, async ({
+  for (const entry of ['name card', 'shared card'] as const) {
+    test(`Open thread from the ${entry} at ${String(viewport.width)} px survives sheet dismissal and reload`, async ({
       page,
     }) => {
       const { calls, creates } = await conversationWithCreate(page, viewport);
-      await page
-        .getByRole('button', { name: entry === 'header' ? 'Start a thread' : 'Watch together', exact: true })
-        .click();
+      if (entry === 'name card') await startFromCard(page);
+      else await page.getByRole('button', { name: 'Read together', exact: true }).click();
       const sheet = page.getByRole('dialog', {
-        name: entry === 'header' ? 'Start a thread' : 'Watch together',
+        name: entry === 'name card' ? 'Start a thread' : 'Read together',
         exact: true,
       });
-      await sheet
-        .getByRole('button', { name: entry === 'header' ? 'Start thread' : 'Watch together', exact: true })
-        .click();
+      await sheet.getByRole('button', { name: 'Start thread', exact: true }).click();
       await expect(sheet.getByText('Thread started', { exact: true })).toBeVisible();
-      await threadShot(page, `${entry}-${String(viewport.width)}-created`);
+      await threadShot(page, `${entry.replace(' ', '-')}-${String(viewport.width)}-created`);
       try {
         await sheet.getByRole('button', { name: 'Open thread', exact: true }).click();
         await expect(page).toHaveURL(threadAddress);
         await expect(page.getByRole('heading', { level: 1, name: 'CI created thread' })).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
       } finally {
-        await threadShot(page, `${entry}-${String(viewport.width)}-opened`);
+        await threadShot(page, `${entry.replace(' ', '-')}-${String(viewport.width)}-opened`);
       }
       expect(creates).toHaveLength(1);
       expect(creates[0]).toMatchObject({
@@ -339,16 +343,9 @@ for (const viewport of [phone, { width: 1440, height: 900 }]) {
         friendPersonIds: [ravi.personId],
       });
       expect(calls.filter((call) => call.path === '/v1/social/threads/read').at(-1)?.body).toMatchObject({ thread });
-      await expect(page.getByRole('textbox', { name: 'Message Ravi', exact: true })).toBeVisible();
-      await expect(
-        page.getByRole('button', {
-          name:
-            viewport.width === phone.width
-              ? 'Open Scroll, CI why the Moon and Sun make tides'
-              : 'Scroll, CI why the Moon and Sun make tides, selected',
-          exact: true,
-        }),
-      ).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Message the thread', exact: true })).toBeVisible();
+      // One Scroll, so there is no part to name.
+      await expect(nextPart(page)).toHaveAccessibleName('Read it');
       await page.reload();
       await expect(page.getByRole('heading', { level: 1, name: 'CI created thread' })).toBeVisible();
       await page.goto(`/threads/${thread.threadId}`);
@@ -377,14 +374,14 @@ test('Talk creation ignores a double press and retries a lost response with the 
       await route.abort('failed');
     } else await route.fallback();
   });
-  await page.getByRole('button', { name: 'Start a thread', exact: true }).click();
+  await startFromCard(page);
   const sheet = page.getByRole('dialog', { name: 'Start a thread', exact: true });
   await sheet.getByRole('button', { name: 'Start thread', exact: true }).dblclick();
   await expect.poll(() => attempts.length).toBe(1);
   release?.();
-  await expect(sheet.getByText('Couldn’t confirm it was started.', { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/^Couldn’t confirm it was started\./)).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Open thread', exact: true })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Retry', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Try again', exact: true }).click();
   await sheet.getByRole('button', { name: 'Open thread', exact: true }).click();
   await expect(page).toHaveURL(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI created thread' })).toBeVisible();
@@ -401,7 +398,7 @@ test('a created thread whose membership is unavailable explains the failed open'
       json: { version: 'content-thread.v1', scope, readId: body['readId'], status: 'unavailable' },
     });
   });
-  await page.getByRole('button', { name: 'Start a thread', exact: true }).click();
+  await startFromCard(page);
   const sheet = page.getByRole('dialog', { name: 'Start a thread', exact: true });
   await sheet.getByRole('button', { name: 'Start thread', exact: true }).click();
   await sheet.getByRole('button', { name: 'Open thread', exact: true }).click();

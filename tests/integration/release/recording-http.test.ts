@@ -15,7 +15,7 @@ import {
   type SetRecordingPolicy,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import {
   freePort,
   releaseDirectory,
@@ -30,7 +30,7 @@ const canary = 'PRIVATE-RECORDING-HTTP-CANARY';
 type Person = { accountId: string; universeId: string; privacyEpoch: number; cookie: string };
 
 describe('recording policy and v2 intake through the installed graph', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>, api: ReleaseProcess, worker: ReleaseProcess, origin: string, assetId: string;
   const secrets = new Set<string>(),
     operatorDiagnostics: string[] = [];
@@ -201,10 +201,7 @@ describe('recording policy and v2 intake through the installed graph', () => {
       .execute();
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('recording_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('recording_http');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-recording-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

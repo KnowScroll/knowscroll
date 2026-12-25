@@ -1,6 +1,7 @@
 import { computingRecipes, computingSystem } from './computing.js';
 import { earthRecipes, earthSystem } from './earth.js';
 import { historyRecipes, historySystem } from './history.js';
+import { howThingsWorkRecipes, howThingsWorkSystem } from './how-things-work.js';
 import { humanBodyRecipes, humanBodySystem } from './human-body.js';
 import { machineLearningRecipes, machineLearningSystem } from './machine-learning.js';
 import type { LibraryRecipe, LibrarySystem } from './plan.js';
@@ -18,6 +19,7 @@ export const LIBRARY_SYSTEMS: readonly LibrarySystem[] = [
   humanBodySystem,
   computingSystem,
   historySystem,
+  howThingsWorkSystem,
 ];
 
 /** The recipe records of each system file, so tests can prove no two files share a key. */
@@ -28,6 +30,7 @@ export const RECIPE_SETS = [
   humanBodyRecipes,
   computingRecipes,
   historyRecipes,
+  howThingsWorkRecipes,
 ] as const;
 
 const declared = {
@@ -37,6 +40,7 @@ const declared = {
   ...humanBodyRecipes,
   ...computingRecipes,
   ...historyRecipes,
+  ...howThingsWorkRecipes,
 } as const;
 
 /** The operator key of a recipe: the record key in its system file. */

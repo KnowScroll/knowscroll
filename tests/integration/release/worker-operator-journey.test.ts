@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
-import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { createMigratedDatabase } from '../support/release-database.js';
+import { releaseDirectory } from '../support/processes.js';
 
 /**
  * The worker's operator command through the deployed release tree (S2.2 #231, review m6): how an
@@ -17,7 +17,7 @@ import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
  * provider is called and no key exists.
  */
 describe('the worker operator command (reasoning) from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const universeId = randomUUID();
   const runId = randomUUID();
@@ -25,9 +25,7 @@ describe('the worker operator command (reasoning) from the built release', () =>
   const ids = { unknown: randomUUID(), dispatchedOld: randomUUID(), dispatchedRecent: randomUUID() };
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_reasoning_operator');
-    const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' });
-    expect(await migrate.exited()).toBe(0);
+    database = await createMigratedDatabase('release_reasoning_operator');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'knowscroll-it-fixtures', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

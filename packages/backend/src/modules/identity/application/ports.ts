@@ -232,6 +232,8 @@ export interface SessionPorts {
   readonly readActiveSession: (tokenHash: string) => Promise<ActiveSession | undefined>;
   /** Whether a session is still unrevoked and unexpired and its account and universe active. */
   readonly sessionStillValid: (session: { readonly sessionId: string; readonly accountId: string }) => Promise<boolean>;
+  /** The same checks for many sessions in one read: each session that still holds, with its account. */
+  readonly sessionsStillValid: (sessionIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /**
    * In one transaction: revokes the session (or every session of its account) and sends the
    * access-revocation notice that disconnects the account's sockets when it commits.

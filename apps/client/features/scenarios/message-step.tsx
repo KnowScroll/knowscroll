@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { ScenarioKind, ThreadMessage } from '@knowscroll/contracts';
 import { content, spacing } from '@knowscroll/design-tokens';
-import { Button, Text } from '@knowscroll/ui';
+import { Button, EmojiWords, Text } from '@knowscroll/ui';
 
 /** The words a message menu quotes: who said it and what it says (or what a snippet points at). */
 export interface MessageQuote {
@@ -48,7 +48,7 @@ export function MessageStep({
           {quote.authorName}
         </Text>
         <Text variant="bodyS" numberOfLines={4}>
-          {quote.preview}
+          <EmojiWords variant="bodyS">{quote.preview}</EmojiWords>
         </Text>
       </View>
       <Button label="What if…" variant="primary" fullWidth icon="hypothetical" onPress={() => onPick('what_if')} />

@@ -8,3 +8,4 @@ export {
   notifyScopeChanged,
   type ScopeNotice,
 } from './scope-notices.js';
+export { TYPING_NOTICE_CHANNEL, TypingNoticeSchema, notifyFriendTyping, type TypingNotice } from './typing-notices.js';

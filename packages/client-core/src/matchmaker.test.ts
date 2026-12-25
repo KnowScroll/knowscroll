@@ -201,12 +201,8 @@ describe('the invitations and the answer (V6_P02)', () => {
 });
 
 describe('the invitation card in words (V6_P02)', () => {
-  it('counts the readers and those who said yes', () => {
-    expect(inviteHeadline(invite().room)).toBe('Matched · 5 readers · 2 said yes');
-    expect(inviteHeadline(invite({ yes: 1, yesPeople: [person(1, 'Lena')] }).room)).toBe(
-      'Matched · 5 readers · 1 said yes',
-    );
-    expect(inviteHeadline(invite({ yes: 0, yesPeople: [] }).room)).toBe('Matched · 5 readers');
+  it('says who matched it and for how many readers, and leaves who said yes to the line of faces', () => {
+    expect(inviteHeadline(invite().room)).toBe('Matched by KnowScroll · 5 readers');
   });
 
   it('names who is in and how many are still invited, the reader being one of the readers', () => {

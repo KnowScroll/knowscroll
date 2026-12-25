@@ -8,9 +8,9 @@ import {
   ConversationScopeSchema,
   ConversationTextSchema,
   MessageExtrasShape,
-  MessageReactionKindSchema,
 } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
+import { DrawsEmojiReactions, MessageReactionKindSchema } from './message-reactions.js';
 import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { socialPost } from './social-problems.js';
@@ -202,6 +202,25 @@ export const ThreadParticipantSchema = z.strictObject({
   you: z.boolean(),
 });
 export type ThreadParticipant = z.infer<typeof ThreadParticipantSchema>;
+const Participants = z
+  .array(ThreadParticipantSchema)
+  .min(1)
+  .max(MAX_THREAD_FRIENDS + 1);
+
+/**
+ * A friend who was invited after the thread began (D-510), for the line that says so in the conversation: whom, by whom, and
+ * after which message, and when. It is worked out from who is in the thread, so it goes when they say no or leave. It is
+ * not a message. `by` is absent once the person who invited them is no longer in the thread.
+ */
+export const ThreadInviteSchema = z.strictObject({
+  person: PublicPersonRefSchema,
+  by: PublicPersonRefSchema.optional(),
+  afterSequence: Counter,
+  invitedAt: z.iso.datetime(),
+});
+export type ThreadInvite = z.infer<typeof ThreadInviteSchema>;
+// The people who began the thread may have left, so each of the nine may have been invited later.
+const Invites = z.array(ThreadInviteSchema).max(MAX_THREAD_FRIENDS + 1);
 
 const Read = { version: Version, readId: UuidSchema };
 const ScopedRead = { ...Read, scope: ConversationScopeSchema };
@@ -244,12 +263,13 @@ export const ContentThreadCreationSchema = z.strictObject({
 
 export const ReadContentThreadSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
 });
 export const ContentThreadViewSchema = z.discriminatedUnion('status', [
   z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  /** Not yet accepted: the invitation shows the content and who invited, never the messages. */
+  /** Not yet accepted: the invitation shows the content and who invited, never the messages, another name or a count. */
   z.strictObject({
     ...ScopedRead,
     status: z.literal('invitation'),
@@ -257,7 +277,6 @@ export const ContentThreadViewSchema = z.discriminatedUnion('status', [
     name: ThreadName.optional(),
     root: ConversationContentProjectionSchema,
     invitedBy: PublicPersonRefSchema,
-    participantCount: Revision,
   }),
   z
     .strictObject({
@@ -266,10 +285,8 @@ export const ContentThreadViewSchema = z.discriminatedUnion('status', [
       thread: ContentThreadRefSchema,
       name: ThreadName.optional(),
       root: ConversationContentProjectionSchema,
-      participants: z
-        .array(ThreadParticipantSchema)
-        .min(1)
-        .max(MAX_THREAD_FRIENDS + 1),
+      participants: Participants,
+      invites: Invites,
       sequence: z.discriminatedUnion('kind', [
         z.strictObject({ kind: z.literal('single') }),
         z.strictObject({ kind: z.literal('series'), total: z.number().int().min(1).max(99) }),
@@ -295,6 +312,7 @@ export type ContentThreadView = z.infer<typeof ContentThreadViewSchema>;
 
 export const ReadThreadHistorySchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
   cursor: ConversationHistoryCursorSchema,
@@ -315,6 +333,12 @@ export const ThreadHistoryPageSchema = z.discriminatedUnion('status', [
       requestCursor: ConversationHistoryCursorSchema,
       messages: Messages,
       continuation: continuation(ConversationHistoryCursorSchema),
+      /**
+       * How to read on towards now (D-511): the page that goes on after this one, when it is asked for with the same `limit`.
+       * The last page before now is a full one, so it can have messages of this page again. Left out when there is nothing
+       * newer than this page.
+       */
+      newer: ConversationHistoryCursorSchema.optional(),
     })
     .refine(
       (page) =>
@@ -325,6 +349,7 @@ export const ThreadHistoryPageSchema = z.discriminatedUnion('status', [
 
 export const ReadThreadChangesSchema = z.strictObject({
   ...Read,
+  ...DrawsEmojiReactions,
   thread: ContentThreadRefSchema,
   limit: Limit,
   cursor: ConversationChangesCursorSchema,
@@ -345,6 +370,10 @@ export const ThreadChangesPageSchema = z.discriminatedUnion('status', [
     fromChangeSequence: Counter,
     throughChangeSequence: Counter,
     changes: z.array(z.strictObject({ changeSequence: Revision, message: ThreadMessageSchema })).max(50),
+    /** Who is in the thread now, the lines about who was invited, and the caller's own settings: these change without a message. */
+    participants: Participants,
+    invites: Invites,
+    own: OwnSettings,
     continuation: z.discriminatedUnion('kind', [
       z.strictObject({ kind: z.literal('more'), cursor: ConversationChangesCursorSchema }),
       z.strictObject({ kind: z.literal('caught_up'), cursor: ConversationChangesCursorSchema }),
@@ -377,8 +406,7 @@ export const ThreadMessageAcceptanceSchema = z.strictObject({
   ]),
 });
 
-/** Accepts or declines an invitation. Joining makes the history readable; declining ends the invitation. */
-/** Puts one of the five reactions on a message of the thread, or takes it off (`present` is the wanted state). */
+/** Puts one reaction on a message of the thread, or takes it off (`present` is the wanted state). */
 export const ReactToThreadMessageSchema = z.strictObject({
   ...Command,
   thread: ContentThreadRefSchema,
@@ -395,6 +423,23 @@ export const ThreadReactionAcceptanceSchema = z.strictObject({
   present: z.boolean(),
   changed: z.boolean(),
 });
+/**
+ * Invites one current friend of the caller into a thread that has already started (D-510). Anybody who takes part can. The
+ * friend gets an invitation, and once they join they read everything already said. Not a friend, already in the thread, no
+ * room left and a block all get the same refusal, and nothing says which.
+ */
+export const InviteToThreadSchema = z.strictObject({
+  ...Command,
+  thread: ContentThreadRefSchema,
+  personId: UuidSchema,
+});
+export const ThreadInviteAcceptanceSchema = z.strictObject({
+  ...Receipt,
+  operation: z.literal('thread.invite'),
+  thread: ContentThreadRefSchema,
+  personId: UuidSchema,
+});
+/** Accepts or declines an invitation. Joining makes the history readable; declining ends the invitation. */
 export const RespondToThreadInvitationSchema = z.strictObject({
   ...Command,
   thread: ContentThreadRefSchema,
@@ -422,6 +467,15 @@ export const ThreadReadAcceptanceSchema = z
     acceptedThroughSequence: Counter,
   })
   .refine((acceptance) => acceptance.acceptedThroughSequence >= acceptance.requestedThroughSequence);
+
+/** Mutes or unmutes the thread for the caller alone (D-509): no banner of it, and a quieter row. Nobody else is told. */
+export const MuteThreadSchema = z.strictObject({ ...Command, thread: ContentThreadRefSchema, muted: z.boolean() });
+export const ThreadMuteAcceptanceSchema = z.strictObject({
+  ...Receipt,
+  operation: z.literal('thread.mute'),
+  thread: ContentThreadRefSchema,
+  muted: z.boolean(),
+});
 
 export const LeaveThreadSchema = z.strictObject({ ...Command, thread: ContentThreadRefSchema });
 export const ThreadLeaveAcceptanceSchema = z.strictObject({
@@ -741,12 +795,14 @@ export const threadsContract = {
   changes: socialPost('/v1/social/threads/changes', ReadThreadChangesSchema, ThreadChangesPageSchema),
   send: socialPost('/v1/social/threads/send', SendThreadMessageSchema, ThreadMessageAcceptanceSchema),
   react: socialPost('/v1/social/threads/react', ReactToThreadMessageSchema, ThreadReactionAcceptanceSchema),
+  invite: socialPost('/v1/social/threads/invite', InviteToThreadSchema, ThreadInviteAcceptanceSchema),
   respond: socialPost(
     '/v1/social/threads/respond',
     RespondToThreadInvitationSchema,
     ThreadInvitationResponseAcceptanceSchema,
   ),
   markRead: socialPost('/v1/social/threads/mark-read', MarkThreadReadSchema, ThreadReadAcceptanceSchema),
+  mute: socialPost('/v1/social/threads/mute', MuteThreadSchema, ThreadMuteAcceptanceSchema),
   leave: socialPost('/v1/social/threads/leave', LeaveThreadSchema, ThreadLeaveAcceptanceSchema),
   inbox: socialPost('/v1/social/threads/inbox', ReadThreadInboxSchema, ThreadInboxSchema),
   openSnippet: socialPost('/v1/social/threads/snippets/open', OpenThreadSnippetSchema, ThreadSnippetOpeningSchema),

@@ -4,21 +4,19 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ROOM_SWATCHES } from '@knowscroll/contracts';
 import { focusHalo, focusRing, talkThemes } from '@knowscroll/design-tokens';
 import { Button, DisplayProvider, TalkThemeProvider } from '@knowscroll/ui';
-import { RoomGround, contrastOf, focusHaloFor, useGroundColour, useGroundInk } from './room-ground';
+import { RoomGround, contrastOf, focusHaloFor, useGroundInk } from './room-ground';
 
 const wrap = (node: ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
 
 describe('the room’s ground', () => {
   function Probe() {
-    return (
-      <NativeText testID="probe">{`${useGroundColour('fallback-ground')}|${useGroundInk('fallback-ink')}`}</NativeText>
-    );
+    return <NativeText testID="probe">{useGroundInk('fallback-ink')}</NativeText>;
   }
 
   it.each([
     ['Dark', 'sky'],
-    ['Light', 'paper'],
+    ['Light', 'daylight'],
   ] as const)(
     'is the conversation ground of %s, and what stands on it reads that ground’s words (#666)',
     async (_appearance, theme) => {
@@ -29,16 +27,16 @@ describe('the room’s ground', () => {
           </RoomGround>
         </TalkThemeProvider>,
       );
-      expect(StyleSheet.flatten(screen.getByTestId('ground').props.style as object)).toMatchObject({
-        backgroundColor: talkThemes[theme].ground,
+      expect(screen.getByTestId('talk-ground', { includeHiddenElements: true })).toHaveStyle({
+        backgroundColor: talkThemes[theme].ground[1],
       });
-      expect(screen.getByTestId('probe').props.children).toBe(`${talkThemes[theme].ground}|${talkThemes[theme].text}`);
+      expect(screen.getByTestId('probe').props.children).toBe(talkThemes[theme].text);
     },
   );
 
   it('draws no ground off a room’s page: a plain page keeps its own colours', async () => {
     await wrap(<Probe />);
-    expect(screen.getByTestId('probe').props.children).toBe('fallback-ground|fallback-ink');
+    expect(screen.getByTestId('probe').props.children).toBe('fallback-ink');
   });
 
   it('gives the cobalt focus ring a halo on every ground it cannot be seen on alone, so no ground leaves it under 3:1', () => {
@@ -54,11 +52,13 @@ describe('the room’s ground', () => {
     expect(focusHaloFor(ROOM_SWATCHES.paper)).toBeUndefined();
   });
 
-  it.each([['sky'], ['paper']] as const)(
+  it.each([['sky'], ['daylight']] as const)(
     'draws a control’s ring with no halo on the %s ground, where the ring reads at 3:1 alone',
     async (theme) => {
-      expect(contrastOf(focusRing.onLight.color, talkThemes[theme].ground)).toBeGreaterThanOrEqual(3);
-      expect(focusHaloFor(talkThemes[theme].ground, talkThemes[theme].focus)).toBeUndefined();
+      for (const ground of talkThemes[theme].ground) {
+        expect(contrastOf(focusRing.onLight.color, ground)).toBeGreaterThanOrEqual(3);
+        expect(focusHaloFor(ground, talkThemes[theme].focus)).toBeUndefined();
+      }
       await wrap(
         <TalkThemeProvider name={theme}>
           <RoomGround>

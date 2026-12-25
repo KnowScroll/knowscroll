@@ -4,9 +4,8 @@ import { defaultTalkTheme, talkThemes, type TalkTheme, type TalkThemeName } from
 const TalkThemeContext = createContext<TalkTheme>(talkThemes[defaultTalkTheme]);
 
 /**
- * Names the Talk theme for everything below it: `sky` (dark, the default) or `paper`. Components
- * read roles from `useTalkTheme`, so a person's Paper setting (T-C) is a prop here and no
- * component changes.
+ * Names the Talk theme for everything below it: `sky` (dark, the default) or `daylight`. Components read roles from
+ * `useTalkTheme`, so a person's Light setting is a prop here and no component changes.
  */
 export function TalkThemeProvider({
   name = defaultTalkTheme,

@@ -4,6 +4,7 @@ import {
   READ_EXACT_ENCOUNTER,
   READ_OFFER_ENCOUNTER,
   READ_CONTINUATIONS,
+  READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_ATTRIBUTION,
@@ -12,6 +13,7 @@ import {
   type ReadExactEncounter,
   type ReadOfferEncounter,
   type ReadContinuations,
+  type ReadNextLinks,
   type ReadSeriesTotal,
   type ResolveContinuityLink,
   type ReadEncounterAttribution,
@@ -55,7 +57,11 @@ import {
   type ReleaseComposerBuffer,
   type RequestBufferPreparation,
 } from '../../composer/public.js';
-import { projectEncounterActivityQueue } from '../../evidence/public.js';
+import {
+  projectEncounterActivityQueue,
+  READ_ACTIVITY_STATISTICS,
+  type ReadActivityStatistics,
+} from '../../evidence/public.js';
 import { READ_COMPOSER_CONTEXT, READ_INTEREST_CONTEXT } from '../../personal-context/public.js';
 import {
   FENCE_OWN_ACCOUNT,
@@ -91,7 +97,7 @@ import {
 import { readNotInterested } from './not-interested-store.js';
 import { readSessionCovers, recordCoverOpened, recordCoverPasses } from './cover-outcomes-store.js';
 import { readMetUnitIds } from './met-unit-ids.js';
-import { readRecentExposures } from './resume-store.js';
+import { readRecentOpenings } from './resume-store.js';
 import { readVisitedAssets } from './visited-assets.js';
 import { makeReadResume } from '../application/read-resume.js';
 import { insertExposure, markExposureActivated } from './postgres-store.js';
@@ -131,7 +137,12 @@ export function navigationProviders(
         CATALOGUE,
         READ_INTEREST_CONTEXT,
         ...(options.region
-          ? [READ_OWN_REGION_CONSTRAINT, READ_REGION_ENCOUNTER_CANDIDATES, LOCK_REGION_ENCOUNTER_CANDIDATES]
+          ? [
+              READ_OWN_REGION_CONSTRAINT,
+              READ_REGION_ENCOUNTER_CANDIDATES,
+              LOCK_REGION_ENCOUNTER_CANDIDATES,
+              READ_ACTIVITY_STATISTICS,
+            ]
           : []),
         ...(options.recordingEffects ? [options.recordingEffects] : []),
         ...(options.buffers
@@ -161,10 +172,11 @@ export function navigationProviders(
         const readRegionConstraint = options.region ? (optional[0] as ReadOwnRegionConstraint) : undefined;
         const readRegionCandidates = options.region ? (optional[1] as ReadRegionEncounterCandidates) : undefined;
         const lockRegionCandidates = options.region ? (optional[2] as LockRegionEncounterCandidates) : undefined;
+        const readTopicStatistics = options.region ? (optional[3] as ReadActivityStatistics) : undefined;
         const effects = options.recordingEffects
-          ? requireRecordingEffects(optional[options.region ? 3 : 0] as ExperienceRecordingEffects | undefined)
+          ? requireRecordingEffects(optional[options.region ? 4 : 0] as ExperienceRecordingEffects | undefined)
           : undefined;
-        const bufferOffset = (options.region ? 3 : 0) + (options.recordingEffects ? 1 : 0);
+        const bufferOffset = (options.region ? 4 : 0) + (options.recordingEffects ? 1 : 0);
         const buffers = options.buffers
           ? {
               read: optional[bufferOffset] as ReadComposerBuffer,
@@ -182,6 +194,7 @@ export function navigationProviders(
           readRegionConstraint: readRegionConstraint ?? (() => Promise.resolve({ kind: 'refused' })),
           readRegionCandidates: readRegionCandidates ?? (() => Promise.resolve({ kind: 'unsupported' })),
           lockRegionCandidates: lockRegionCandidates ?? (() => Promise.resolve(false)),
+          readTopicStatistics: readTopicStatistics ?? (() => Promise.resolve([])),
           readSession,
           writeSession,
           readOffer,
@@ -252,8 +265,9 @@ export function navigationProviders(
     },
     {
       provide: READ_RESUME,
-      inject: [NAVIGATION_PORTS],
-      useFactory: (p: NavigationPorts) => makeReadResume({ ...p, readRecentExposures, readVisitedAssets }),
+      inject: [NAVIGATION_PORTS, READ_NEXT_LINKS],
+      useFactory: (p: NavigationPorts, readNextLinks: ReadNextLinks) =>
+        makeReadResume({ ...p, readRecentOpenings, readNextLinks, readVisitedAssets }),
     },
     // A system's Reels and Scrolls (#697) read the same own map as a region's, so they are mounted with it.
     ...(options.region

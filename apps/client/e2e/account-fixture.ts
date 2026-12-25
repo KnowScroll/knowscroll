@@ -37,6 +37,8 @@ export async function signedInAccount(page: Page) {
       });
     if (path === '/v1/social/read-receipts')
       return route.fulfill({ json: { version: 'sharing.v1', scope, readReceiptsRevision: 0, shared: true } });
+    if (path === '/v1/social/typing')
+      return route.fulfill({ json: { version: 'sharing.v1', scope, typingRevision: 0, shared: true } });
     if (path === '/v1/social/content-shares/list')
       return route.fulfill({ json: { version: 'content-share.v1', readId: body['readId'], scope, items: [] } });
     if (path === '/v1/account/sessions')

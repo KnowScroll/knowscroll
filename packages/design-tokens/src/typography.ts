@@ -89,6 +89,8 @@ export const typeScale = {
   page: role('display', 800, 36, 40, { tracking: -0.02, desktopScaled: true, at200: { size: 40, line: 44 } }),
   /** Panel and card heading ("Your universe" header, settings cards): Bricolage 800 26. */
   heading: role('display', 800, 26, 30, { tracking: -0.01, desktopScaled: true, at200: { size: 32, line: 36 } }),
+  /** What a card is about: a Reel, a Scroll, a thread (Talk v-3: Bricolage 700 19). */
+  cardTitle: role('display', 700, 19, 23, { tracking: -0.015, desktopScaled: true, at200: { size: 25, line: 30 } }),
   /** Medium controls (`.btn`). */
   ui: role('text', 600, 15, 20, { desktopScaled: true, at200: { size: 20, line: 26 } }),
   /** Small controls (`.btn.sm`, segment, chip). */
@@ -101,8 +103,12 @@ export const typeScale = {
   metaS: role('text', 600, 12, 16, { desktopScaled: true, at200: { size: 17, line: 22 } }),
   /** Banner copy (`.banner`): Instrument 14/1.4. */
   notice: role('text', 400, 14, 20, { desktopScaled: true, at200: { size: 19, line: 27 } }),
-  /** The words in a Talk bubble (T3 kit: Instrument Sans 500 16/22). */
-  bubble: role('text', 500, 16, 22, { desktopScaled: true, at200: { size: 22, line: 30 } }),
+  /** A name in Talk's list (Talk v-3: Instrument Sans 600 16). The list is a narrow column on a desktop, so it keeps its size there. */
+  rowTitle: role('text', 600, 16, 21, { at200: { size: 22, line: 28 } }),
+  /** The last words under that name (Talk v-3: Instrument Sans 400 14). */
+  rowLine: role('text', 400, 14, 19, { at200: { size: 19, line: 26 } }),
+  /** The words in a Talk bubble (Talk v-3: Instrument Sans 400 16/22). */
+  bubble: role('text', 400, 16, 22, { desktopScaled: true, at200: { size: 22, line: 30 } }),
   /** Reel captions over media. */
   captionMedia: role('text', 500, 16, 22, { at200: { size: 22, line: 30 } }),
   /** Edge-tab and episode part labels. */

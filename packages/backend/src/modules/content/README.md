@@ -776,7 +776,7 @@ Status: **implemented**; runtime-verified on real PostgreSQL with labelled fixtu
 Status: implemented, CI-tested against real PostgreSQL. Related: #234.
 
 Implemented backend capabilities, without navigation/API consumers: `ReadDiscoveryCandidates`,
-`ReadExactEncounter`, `ReadContinuations`, `ResolveContinuityLink`, `ReadEncounterTopics` and
+`ReadExactEncounter`, `ReadContinuations`, `ReadNextLinks`, `ResolveContinuityLink`, `ReadEncounterTopics` and
 `ReadSavedMetadata`. They run in the caller's already authorized personal transaction and read
 shared admission only; they create no personal activity. Existing Scroll/media ports are preserved.
 The present access model is shared admitted assets; no private-content access policy is invented.
@@ -819,6 +819,30 @@ general eligible inventory (max 100), deduplicates to<=100 current admitted cand
 applies declared languages/formats plus exact Scroll capability negotiation/Reel document support.
 It has no history traversal, embeddings or provider wait. Unknown-attribution inventory remains
 eligible for unconstrained discovery.
+
+### Facts remembered of stored documents
+
+Status: implemented, CI-tested against real PostgreSQL. Related: #1069.
+
+Retrieval and a place's read look at up to 100 Scrolls and need only a few facts of each document. `adapters/revision-facts.ts`
+derives them once and remembers them for the life of the process, so a later read fetches no document it has seen:
+
+| Remembered | Kept | Used by |
+| --- | --- | --- |
+| Which clients can be given the document (its schema and picture kinds, or that it does not parse) and its traits | 2,000 revisions, 1 to 3 KiB each | `readDiscoveryCandidates`, the exact reads |
+| The Scroll's coverage target (hashes and reading units, from the document and its provenance) | 1,000 revisions, about 3 KiB each | `readRegionEncounterCandidates` |
+
+- **What makes an entry invalid: nothing.** It holds only what follows from the stored document and provenance of one revision, which
+  every writer inserts once and none updates. Its name is the asset, the revision, the document hash and the moment of admission; past the
+  limit the oldest entry goes, and a deploy starts empty. So never update a stored `document` or `provenance` by hand: write a new
+  revision. No database rule refuses such an update, and a running process would not notice it.
+- **`reading_facts` is not a source.** An import refreshes that column in place (`refreshReadingFacts`), so derive from the document.
+- **What is never remembered:** whether a revision may be read (withdrawn, held, retired, current), its topics, siblings, series and
+  coverage head, a client's capabilities, and anything about a person. Every read asks the database for these.
+- **Statements.** Both reads send a fixed number of statements, however many Scrolls they look at (`content-read-cost.test.ts`). The
+  locks that a selection takes (`lockRegionEncounterCandidates`, `lockCurrentEncounters`) still read each chosen revision under its lock.
+
+### Retrieval lanes
 
 Status: implemented, CI-tested against real PostgreSQL. Related: #674, D-408. No lane is ordered by asset id.
 
@@ -935,7 +959,7 @@ this historical read never authorises opening withdrawn content.
 Status: implemented, unit-tested; read on real PostgreSQL by the play-wall integration test. Not yet run on dev.
 
 Every candidate that discovery reads carries `traits`, derived from the stored document of its revision on read
-(`domain/traits.ts`). A revision is immutable, so nothing is stored and nothing can drift:
+(`domain/traits.ts`) and remembered per revision (see *Facts remembered of stored documents*). A revision is immutable, so nothing is stored and nothing can drift:
 
 - `playLevel`: `plain` (every v1 Scroll, every Reel, and a v2 Scroll with no stage and no call), `stage` (a stage, or a
   single call) or `game` (at least two calls, one of them the Final call). It is a fact of the document and the same
@@ -1019,7 +1043,7 @@ encounter, activity or provider work results from these list reads.
 
 ### Region candidate projection (U04)
 
-`content.region_bindings` is a shared derived lookup owned by Content, maintained atomically by the coverage-head trigger for admission, correction and retraction. The `(topic_id, facet_id, asset_id, asset_revision)` key supports an exact canonical Region query with 100 hydrated candidates and one key-only lookahead; an explicitly displayed asset is looked up directly. Each result independently revalidates current admitted Scroll revision, complete canonical mapping/document/provenance and render capabilities. There is no topic-label, global-pool or model fallback. Generated Scrolls reach this lookup through the recipe coverage admitted at publication.
+`content.region_bindings` is a shared derived lookup owned by Content, maintained atomically by the coverage-head trigger for admission, correction and retraction. The `(topic_id, facet_id, asset_id, asset_revision)` key supports an exact canonical Region query with 100 hydrated candidates and one key-only lookahead; an explicitly displayed asset is looked up directly. The 100 are read together; each result is still checked on its own for its current admitted Scroll revision, complete canonical mapping/document/provenance and render capabilities. There is no topic-label, global-pool or model fallback. Generated Scrolls reach this lookup through the recipe coverage admitted at publication.
 
 `contentRegionStores` concretely inventories this shared projection: at most 16 bindings per mapping head, retained with immutable coverage history, no account/universe dependency, preserved by full and selective personal erasure. It is not personal state or admission authority. Up to three actual decision candidates are fenced under current Content asset/head SHARE locks through the personal commit.
 
@@ -1082,7 +1106,7 @@ after the intent, the attempt is reconciled by lookup; after the POST, `follow` 
 is not ready (Cutroom down, the pool unreachable, the video not readable yet, the Scroll not published
 here yet) is reported with a code and changes nothing.
 
-Related: `docs/v2/decisions.md` D-041, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
+Related: `docs/v2/decisions/D-041.md`, `docs/v2/carried-forward-facts.md` CF-60 to CF-66, `ops/pool/README.md`.
 
 ## Reels from cutroom-v2 (#911, #912, #906, D-459, D-464 to D-474)
 
@@ -1093,7 +1117,7 @@ publish a job that exists. The worker's `cutroom2` operator commands (`apps/work
 
 | Command                                       | What it does                                                                                                         |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 6 to 48, else `too_few_facts`), `seconds` 45, `max_seconds` 119. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
+| `cutroom2 order --recipe <key> [--research] [--template]` | Orders one Reel for the recipe's twin Scroll: the twin's claims as facts (documented or synthesis, 3 to 48, else `too_few_facts`; 6 before D-519), `seconds` 45, `max_seconds` 119. Stores the exact request bytes, then sends one POST. Refuses `engine_busy` while another attempt is dispatched, running or unknown, `in_progress`, `already_published` |
 | `cutroom2 resend --attempt`                    | For an `unknown` attempt: looks the request up by id; a job found is adopted, `not found` sends the stored bytes again under the same request id |
 | `cutroom2 follow --recipe <key> \| --attempt` | Looks up a request that may have been sent (by its request id), reads the job, records its end, cost and verdict, then imports and publishes an approved cut. `--wait-seconds` polls every 20 s |
 | `cutroom2 import --attempt`                   | Copies the selected cut over HTTP into the media store, checks its size and hash against the result, probes it       |
@@ -1147,12 +1171,12 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 
 - **Ordering** (D-473). The order freezes the twin's claims (`twinFacts`: documented or synthesis, in provenance order; a claim the engine cannot take as it is, such as one over 600 characters, is left out, never cut) and the request text (`title. dek`). The attempt stores the exact POST bytes and is committed `reserved`, then `dispatched`, before the one POST (10 s timeout, no retry, outside any transaction). 202 or 200-existing is `accepted`; 409 and other 4xx are `refused` with a code; a timeout, a dropped connection or a 5xx is `unknown`. `follow` leaves a `dispatched` attempt younger than the POST timeout plus 20 s alone (`dispatch_in_progress`), so it cannot race an `order`; an older one is an `unknown` `intent_without_answer`. `resend` always looks the request up first and sends the stored bytes only after a 404. One request at a time is the database's rule (0131, a partial unique index: at most one sent attempt dispatched, unknown or accepted-and-running), so two operators ordering at once, for any recipes, cannot both send; the loser gets `engine_busy` (the read before is only the polite answer). Reserving takes exactly the next take the guard saw, so two operators ordering the same recipe cannot make two attempts.
 
-- **Two public ports for Rooms' "Make it a Reel"** (#966, D-500). `READ_REEL_FOR_SCROLL` (`adapters/reel-for-scroll.ts`, `ReadReelForScroll`) answers, for one library Scroll in the caller's transaction, `recipeKey` (null unless a Reel can be ordered from it: the Scroll is an admitted, served Scroll with a library recipe, the revision named not held at the review gate, and its twin has at least 6 facts) and `releasedReel` (the admitted, served Reel of the same unit, if there is one). It reads shared content and records nothing. `ORDER_REEL_FOR_RECIPE` (`application/cutroom-v2/reel-orders.ts`, `makeReelOrders`) is `order(recipeKey)`, `follow(attemptId)` and `followOpen()` as closed answers: `placed`, `in_progress`, `already_published`, `busy`, `engine_down`, `refused`, `held` and `failed_today` for an order (the recipe's last attempt ended today after the engine had finished its job and has no Reel: nothing is sent until the next UTC day); `running`, `published`, `failed` (with `engineRan`: the engine had finished its job, so it was paid for) and `waiting` for a follow. `followOpen` looks at the one sent attempt the ledger holds in flight, whoever ordered it, so nothing is left holding the engine with nobody looking. It reuses the operator's `makeOrder` and `makeFollow` unchanged, so the checks, the ledger, the one job at a time in the world, and the copy, check and publication are the same, and no request byte, job id or result text leaves it. **The worker may now order.** Until now only the operator's `cutroom2 order` spent. Rooms' feed job (`rooms.reel-feed`) orders the oldest queued Reel from rooms through this port, so its Reels share the ledger with the operator's. The port is bound by the worker alone (`reelOrderProviders`), only where it holds `KS_CUTROOM_V2_URL` and `KS_CUTROOM_V2_TOKEN`; elsewhere it is `null`, and the API never holds the token.
+- **Two public ports for Rooms' "Make it a Reel"** (#966, D-500). `READ_REEL_FOR_SCROLL` (`adapters/reel-for-scroll.ts`, `ReadReelForScroll`) answers, for one library Scroll in the caller's transaction, `recipeKey` (null unless a Reel can be ordered from it: the Scroll is an admitted, served Scroll with a library recipe, the revision named not held at the review gate, and its twin has at least 3 facts, 6 before D-519) and `releasedReel` (the admitted, served Reel of the same unit, if there is one). It reads shared content and records nothing. `ORDER_REEL_FOR_RECIPE` (`application/cutroom-v2/reel-orders.ts`, `makeReelOrders`) is `order(recipeKey)`, `follow(attemptId)` and `followOpen()` as closed answers: `placed`, `in_progress`, `already_published`, `busy`, `engine_down`, `refused`, `held` and `failed_today` for an order (the recipe's last attempt ended today after the engine had finished its job and has no Reel: nothing is sent until the next UTC day); `running`, `published`, `failed` (with `engineRan`: the engine had finished its job, so it was paid for) and `waiting` for a follow. `followOpen` looks at the one sent attempt the ledger holds in flight, whoever ordered it, so nothing is left holding the engine with nobody looking. It reuses the operator's `makeOrder` and `makeFollow` unchanged, so the checks, the ledger, the one job at a time in the world, and the copy, check and publication are the same, and no request byte, job id or result text leaves it. **The worker may now order.** Until now only the operator's `cutroom2 order` spent. Rooms' feed job (`rooms.reel-feed`) orders the oldest queued Reel from rooms through this port, so its Reels share the ledger with the operator's. The port is bound by the worker alone (`reelOrderProviders`), only where it holds `KS_CUTROOM_V2_URL` and `KS_CUTROOM_V2_TOKEN`; elsewhere it is `null`, and the API never holds the token.
 
 Layers: `domain/cutroom-v2/` (result, checks, provenance, summary), `application/cutroom-v2/` (ports and the commands),
 `adapters/cutroom-v2/` (ledger, HTTP client, media, publisher, the world's recipe and twin, composition).
 
-Related: `docs/v2/decisions.md` D-459 to D-474, D-486 and D-500 (Reels from rooms).
+Related: `docs/v2/decisions/` D-459 to D-474, D-486 and D-500 (Reels from rooms).
 
 ## Shareable content for Social (D-042)
 
@@ -1200,7 +1224,7 @@ Social threads read three things from Content through `public.ts`, never through
 
 | Port | Where it runs | Used for |
 | --- | --- | --- |
-| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
+| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`), `READ_CONTENT_SEQUENCES` (`readContentSequences(scope, roots)`, each root's answer in the order asked) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
 | `VALIDATE_SNIPPET_ANCHOR` (`validateSnippetAnchor(scope, target, anchor)`) | inside the caller's shared transaction | send: the target is the current admitted revision; a Reel range is at least a second and inside the duration; a passage has a stable block, a valid text range and the quote hash; a block has its id, type and version and a settings snapshot that scroll-model accepts, with personal values only if confirmed |
 | `RESOLVE_SNIPPET_ANCHOR` (`resolveSnippetAnchor(scope, stored)`) | inside the caller's shared transaction | open: the same anchor while the revision is current; a Scroll anchor re-pointed through `deriveAnchorMap` and `repointLocator` (`mapped`, with settings reset when the block changed); `changed` for a corrected Reel or a passage that is gone; `unavailable` when withdrawn |
 

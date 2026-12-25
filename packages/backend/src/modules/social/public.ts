@@ -18,6 +18,8 @@ import type {
   ThreadInboxSchema,
   ThreadInvitationResponseAcceptanceSchema,
   ThreadLeaveAcceptanceSchema,
+  ThreadInviteAcceptanceSchema,
+  ThreadMuteAcceptanceSchema,
   ThreadMessageAcceptanceSchema,
   ThreadPlaceAcceptanceSchema,
   ThreadPlaceHiddenAcceptanceSchema,
@@ -48,9 +50,13 @@ import type {
   SharingVisibilityAcceptanceSchema,
   OwnPresencePreferenceSchema,
   OwnReadReceiptsSchema,
+  OwnTypingSchema,
   PresencePreferenceAcceptanceSchema,
   ReadReceiptsAcceptanceSchema,
+  TalkSearchPage,
+  TypingAcceptanceSchema,
   VisitorWorldSnapshotSchema,
+  DirectConversationRef,
   PublicPersonRef,
 } from '@knowscroll/contracts';
 import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
@@ -173,7 +179,11 @@ export interface ThreadUseCases {
     authority: PersonalAuthority,
     input: unknown,
   ): Promise<Result<z.infer<typeof ThreadInvitationResponseAcceptanceSchema>>>;
+  /** Invites one current friend into a thread that has started (D-510). */
+  invite(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadInviteAcceptanceSchema>>>;
   markRead(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadReadAcceptanceSchema>>>;
+  /** Mutes or unmutes the thread for the caller only. */
+  mute(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadMuteAcceptanceSchema>>>;
   leave(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadLeaveAcceptanceSchema>>>;
   read(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ContentThreadViewSchema>>>;
   history(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof ThreadHistoryPageSchema>>>;
@@ -203,6 +213,14 @@ export interface ThreadUseCases {
 export const THREAD_USE_CASES = Symbol('social.threadUseCases');
 
 /**
+ * Finds the caller's own messages by their words (D-511): in the direct chats and joined threads they can open right now, and
+ * nowhere else. It takes the caller's claimed authority and an unparsed body, writes nothing and creates no evidence, and the
+ * words are never logged.
+ */
+export type SearchTalk = (authority: PersonalAuthority, input: unknown) => Promise<Result<TalkSearchPage>>;
+export const SEARCH_TALK = Symbol('social.searchTalk');
+
+/**
  * A stored snippet anchor as the card every thread surface shows (friend threads and idea rooms): the
  * quote, label and settings words are copied from the exact revision and shown only while the content
  * is not withdrawn.
@@ -215,8 +233,8 @@ export const READ_INBOX_REVISION = Symbol('social.readInboxRevision');
 
 /**
  * What a person lets friends see (D-047): who may visit their universe and which systems, whether
- * they show as available, whether the people they talk with see how far they have read (SEEN, D-066),
- * and a friend's visit. Every method takes the caller's claimed authority and
+ * they show as available, whether the people they talk with see how far they have read (SEEN, D-066)
+ * and when they are typing (D-507), and a friend's visit. Every method takes the caller's claimed authority and
  * an unparsed body and rechecks authority itself. Reads create no evidence, and no method tells
  * anyone that a setting changed or that someone visited.
  */
@@ -232,6 +250,8 @@ export interface VisibilityUseCases {
     input: unknown,
   ): Promise<Result<z.infer<typeof PresencePreferenceAcceptanceSchema>>>;
   readOwnReadReceipts(authority: PersonalAuthority): Promise<Result<z.infer<typeof OwnReadReceiptsSchema>>>;
+  readOwnTyping(authority: PersonalAuthority): Promise<Result<z.infer<typeof OwnTypingSchema>>>;
+  setTyping(authority: PersonalAuthority, input: unknown): Promise<Result<z.infer<typeof TypingAcceptanceSchema>>>;
   setReadReceipts(
     authority: PersonalAuthority,
     input: unknown,
@@ -248,6 +268,14 @@ export const VISIBILITY_USE_CASES = Symbol('social.visibilityUseCases');
  */
 export type RecordHeartbeat = (accountId: string) => Promise<void>;
 export const RECORD_HEARTBEAT = Symbol('social.recordHeartbeat');
+
+/**
+ * The caller is writing in a direct conversation: the other person gets a live signal if both show when they type and the
+ * conversation stands (D-507). It answers nothing, whatever happened, and stores nothing. The caller (the socket gateway)
+ * has already checked the session and how often it may ask.
+ */
+export type TellTyping = (authority: PersonalAuthority, conversation: DirectConversationRef) => Promise<void>;
+export const TELL_TYPING = Symbol('social.tellTyping');
 
 /**
  * Redraws one universe's published copy from the owner's current Geography. The worker runs it after

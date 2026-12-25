@@ -93,10 +93,9 @@ export async function answerMatchInvite(
 
 const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
 
-/** The card's first line: "Matched · 5 readers · 2 said yes". It names a count of readers and never a reason. */
+/** The card's first line: "Matched by KnowScroll · 5 readers". It names a count of readers and never a reason. */
 export function inviteHeadline(room: MatchInvite['room']): string {
-  const readers = `Matched · ${plural(room.readers, 'reader', 'readers')}`;
-  return room.yes === 0 ? readers : `${readers} · ${String(room.yes)} said yes`;
+  return `Matched by KnowScroll · ${plural(room.readers, 'reader', 'readers')}`;
 }
 
 /** "Lena", "Lena and Omar", "Lena, Omar and Kenji": the names as people read a list. */

@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
@@ -13,6 +12,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { usePoll } from '../use-poll';
 
 /**
  * How often the branches are read again while one is preparing or its short answer is being made (about 30 s: the card
@@ -36,18 +36,12 @@ export function useScenarioBoard(
   const [controller] = useState(() => createScenarioBoard({ scope, thread, newId: newCommandId }));
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const preparing = awaitingServer(state.cards);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'scenario-board', thread.threadId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
+  usePoll(
+    scope.queryKey(TALK_QUERY_KEY, 'scenario-board', thread.threadId),
+    () => controller.load(),
+    preparing ? PREPARING_POLL_MS : IDLE_POLL_MS,
     enabled,
-    staleTime: 0,
-    refetchInterval: preparing ? PREPARING_POLL_MS : IDLE_POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  );
   return { controller, state };
 }
 

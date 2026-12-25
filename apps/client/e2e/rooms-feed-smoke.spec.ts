@@ -109,6 +109,16 @@ for (const { name, size } of VIEWPORTS) {
   });
 }
 
+test('phone: a post in a resident’s profile opens, and stays open as the sheet goes', async ({ page }) => {
+  await open(page, VIEWPORTS[0].size, feedWorld());
+  await openChannel(page, /^Feed/u);
+  await page.getByTestId('feed-resident-r1').click();
+  await page.getByTestId(`resident-recent-${findId}`).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${findId}$`));
+  await expect(page.getByTestId('resident-sheet')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/t/${findId}$`));
+});
+
 test('phone: a Quieter reader’s notes are held back and the line says where to read them', async ({ page }) => {
   await open(page, VIEWPORTS[0].size, feedWorld({ aiLevel: 'quieter' }));
   await openChannel(page, /^Feed/u);

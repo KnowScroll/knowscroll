@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_THREAD_FRIENDS, problemDetails } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { createExploreWithFriends } from './explore-with-friends';
-import { describeThreadMessage, threadRowView } from './thread-inbox';
+import { describeThreadMessage, threadMessageWords, threadRowView } from './thread-inbox';
 
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const person = (n: number) => ({
@@ -52,6 +52,46 @@ describe('Explore with friends', () => {
     const session = createExploreWithFriends({ scope, root, newId });
     await session.loadFriends();
     expect(session.getState().friends.items.map((friend) => friend.personId)).toEqual([id(3), id(1), id(2), id(4)]);
+  });
+
+  it('keeps the command of an unanswered start for the next session that asks for the same thread', async () => {
+    let answers = false;
+    const { scope, created } = scopeOf({
+      friends: 1,
+      create: () => (answers ? Promise.resolve({ thread }) : Promise.reject(new TypeError('Failed to fetch'))),
+    });
+    const start = async (about = root, name = '') => {
+      const session = createExploreWithFriends({ scope, root: about, newId });
+      const stop = session.subscribe(() => undefined);
+      session.toggle(id(1));
+      session.setName(name);
+      await session.create();
+      stop();
+      return session.getState().create.status;
+    };
+    // The sheet was closed after no answer came, and opened again.
+    expect(await start()).toBe('unconfirmed');
+    answers = true;
+    expect(await start()).toBe('created');
+    expect(created[1]?.commandId).toBe(created[0]?.commandId);
+    // That one was answered, and something else is another thread: both are new commands.
+    await start();
+    await start(root, 'Moon & tides');
+    await start({ assetId: id(501), assetRevision: 1 });
+    expect(new Set(created.map(({ commandId }) => commandId)).size).toBe(4);
+  });
+
+  it('keeps it too when nobody was there to see the answer', async () => {
+    const { scope, created } = scopeOf({ friends: 1, create: () => Promise.resolve({ thread }) });
+    for (const _ of [1, 2]) {
+      const session = createExploreWithFriends({ scope, root, newId });
+      session.toggle(id(1));
+      const stop = session.subscribe(() => undefined);
+      const done = session.create();
+      stop();
+      await done;
+    }
+    expect(created[1]?.commandId).toBe(created[0]?.commandId);
   });
 
   it('chooses people up to the limit and creates one thread with the chosen names', async () => {
@@ -177,6 +217,16 @@ describe('Talk rows for threads', () => {
     ).toBe('Friend 1 shared a part of a Scroll, as they set it');
     expect(describeThreadMessage({ messageId: id(1), sequence: 2, status: 'unavailable' }, id(99))).toBe(
       'Message removed',
+    );
+  });
+
+  it('gives the words alone where the author is named beside them', () => {
+    const said = (message: ReturnType<typeof text>) => threadMessageWords(message);
+    expect(said(text(person(1), 'look'))).toBe('look');
+    const content = { status: 'unavailable', target: root };
+    const snippet = { kind: 'scroll_passage', blockId: 'a', content };
+    expect(said({ ...text(person(1), ''), body: { kind: 'snippet', snippet } } as never)).toBe(
+      'Shared a passage of a Scroll',
     );
   });
 });

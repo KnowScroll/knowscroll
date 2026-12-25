@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fence from '@knowscroll/scroll-model/fixtures/fence-v3-ci.json';
 import { describePicture, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import { throughTheFirstHold } from './folio-hold';
+import { installPictureChecks, settle, sweepSample } from './picture-checks';
 
 /**
  * The picture styles engine in a real browser (the gallery export; #895). Two things are checked.
@@ -26,14 +27,20 @@ const runs = [
 ] as const;
 type Run = (typeof runs)[number];
 
+/**
+ * What one sweep of the board covers: its samples, and their whole and quarter positions. A sample or a state added on
+ * purpose changes them: set the numbers to the ones the failing assertion received.
+ */
+const SAMPLES = 46;
+const POSITIONS = 586;
+const positionsOf = (states: number): number => (states - 1) * 4 + 1;
+
 interface Bridge {
   samples(): { key: string; kind: string; states: number }[];
-  show(key: string, position: number): void;
 }
 
-const sample = (key: string) => `[data-testid="picture-sample-${key}"]`;
-
 async function openBoard(page: Page, style: string, run: Pick<Run, 'viewport' | 'appearance'>) {
+  await installPictureChecks(page);
   await page.addInitScript(
     ([key, value]) => {
       window.localStorage.setItem(key, value);
@@ -46,113 +53,6 @@ async function openBoard(page: Page, style: string, run: Pick<Run, 'viewport' | 
   await expect
     .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-ks-appearance')))
     .toBe(run.appearance);
-}
-
-/** Holds a sample at a position of its states and waits for the drawing to be there; says why when it cannot be. */
-async function settle(page: Page, key: string, position: number): Promise<string> {
-  await page.evaluate(([k, p]) => (window as unknown as { __ksPictures: Bridge }).__ksPictures.show(k, p), [
-    key,
-    position,
-  ] as const);
-  const result = await page.waitForFunction(
-    ([k, p]) => {
-      const root = document.querySelector(`[data-testid="picture-sample-${k}"]`);
-      if (root === null) return false;
-      const fell = root.querySelector('[data-ks-figure-style="fallback"]');
-      if (fell !== null) return `fallback: ${fell.getAttribute('data-ks-figure-reason') ?? ''}`;
-      return root.querySelector(`[data-ks-figure-at="${p}"] svg`) !== null ? 'ok' : false;
-    },
-    [key, String(position)] as const,
-  );
-  return (await result.jsonValue()) as string;
-}
-
-/** The prototype's `check-looks.cjs`, run in the page on one sample's drawing as it is now. */
-function faultsOf(page: Page, key: string, width: number): Promise<string[]> {
-  return page.evaluate(
-    ([k, wide]) => {
-      const svg = document.querySelector(`[data-testid="picture-sample-${k}"] [data-ks-figure-at] svg`);
-      if (!(svg instanceof SVGSVGElement)) return ['error: the drawing is not there'];
-      svg.scrollIntoView({ block: 'center' });
-      const sr = svg.getBoundingClientRect();
-      const op = (el: Element): number => {
-        let o = 1;
-        for (let e: Element | null = el; e && e !== svg; e = e.parentElement) {
-          const cs = getComputedStyle(e);
-          o *= Number(cs.opacity);
-          if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
-        }
-        return o;
-      };
-      const texts = [...svg.querySelectorAll('text')]
-        .filter((t) => (t.textContent ?? '').trim() !== '' && op(t) > 0.15)
-        .map((t) => ({ t, r: t.getBoundingClientRect() }));
-      const out: string[] = [];
-      const scale = sr.width / (svg.viewBox.baseVal.width || sr.width);
-      const inter = (a: DOMRect, c: DOMRect): number =>
-        Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) *
-        Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
-      const strokes = [...svg.querySelectorAll<SVGGeometryElement>('path[data-ob], line[data-ob], polyline[data-ob]')]
-        .filter((el) => op(el) > 0.15 && getComputedStyle(el).stroke !== 'none')
-        .map((el) => {
-          const L = el.getTotalLength();
-          const m = el.getScreenCTM();
-          const pts: [number, number][] = [];
-          if (m !== null)
-            for (let q = 0; q <= 60; q += 1) {
-              const p = el.getPointAtLength((L * q) / 60);
-              pts.push([m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]);
-            }
-          return { el, pts, hw: ((parseFloat(getComputedStyle(el).strokeWidth) || 1) / 2) * (m?.a ?? 1) };
-        });
-      texts.forEach((A, i) => {
-        const label = (A.t.textContent ?? '').slice(0, 40);
-        const r = A.r;
-        if (r.left < sr.left - 1 || r.right > sr.right + 1 || r.top < sr.top - 1 || r.bottom > sr.bottom + 1)
-          out.push(`outside: "${label}"`);
-        const px = parseFloat(getComputedStyle(A.t).fontSize) * scale;
-        if (wide < 600 && px < 11 - 0.01) out.push(`small: "${label}" ${px.toFixed(1)} px`);
-        else if (wide < 600 && px < 13 - 0.01 && !A.t.hasAttribute('data-small'))
-          out.push(`small: "${label}" ${px.toFixed(1)} px`);
-        for (const B of texts.slice(i + 1)) {
-          if (A.t.contains(B.t) || B.t.contains(A.t)) continue;
-          if (inter(A.r, B.r) > 6) out.push(`text/text: "${label}" x "${(B.t.textContent ?? '').slice(0, 40)}"`);
-        }
-        const own = A.t.getAttribute('data-own');
-        let hits = 0;
-        let what = '';
-        for (let gx = 1; gx <= 9; gx += 1)
-          for (let gy = 1; gy <= 3; gy += 1) {
-            const x = r.left + (r.width * gx) / 10;
-            const y = r.top + r.height * (0.25 + 0.25 * (gy - 1));
-            for (const el of document.elementsFromPoint(x, y)) {
-              if (!el.hasAttribute('data-ob') || op(el) <= 0.15) continue;
-              if (['path', 'line', 'polyline'].includes(el.tagName) && getComputedStyle(el).fill === 'none') continue;
-              const part = el.closest('[data-part]');
-              if (own && part && part.getAttribute('data-part') === own) continue;
-              hits += 1;
-              what = part ? (part.getAttribute('data-part') ?? '') : el.tagName;
-              break;
-            }
-          }
-        if (hits >= 2) out.push(`text/part: "${label}" over ${what} (${hits}/27)`);
-        for (const st of strokes) {
-          const part = st.el.closest('[data-part]');
-          if (own && part && part.getAttribute('data-part') === own) continue;
-          const pad = Math.max(0, st.hw - 1);
-          const n = st.pts.filter(
-            ([x, y]) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad,
-          ).length;
-          if (n >= 1) {
-            out.push(`text/stroke: "${label}" over ${part ? part.getAttribute('data-part') : st.el.tagName}`);
-            break;
-          }
-        }
-      });
-      return out;
-    },
-    [key, width] as const,
-  );
 }
 
 for (const style of STYLES) {
@@ -170,7 +70,15 @@ for (const style of STYLES) {
       const samples = await page.evaluate(() => (window as unknown as { __ksPictures: Bridge }).__ksPictures.samples());
       // The board has the real pictures of the prototype's checker and the authored ones for the forms they lack, and the
       // newer kinds, which all have a drawer now (the real samples of the picture kinds fixture, and authored ones for the forms of links, slots, exchange and amounts that they lack).
-      expect(samples.length).toBeGreaterThanOrEqual(17 + 15 + 7);
+      expect(
+        samples.filter((s) => !(s.states >= 1)).map((s) => s.key),
+        'samples with no state',
+      ).toEqual([]);
+      expect(samples.length, 'samples on the board (one added on purpose? set SAMPLES)').toBe(SAMPLES);
+      expect(
+        samples.reduce((sum, s) => sum + positionsOf(s.states), 0),
+        'positions of the samples (a state added on purpose? set POSITIONS)',
+      ).toBe(POSITIONS);
       expect(new Set(samples.map((s) => s.kind))).toEqual(
         new Set([
           'cycle',
@@ -190,27 +98,19 @@ for (const style of STYLES) {
       const faults: string[] = [];
       let drawn = 0;
       for (const { key, states } of samples) {
-        const positions = Array.from({ length: (states - 1) * 4 + 1 }, (_, i) => i / 4);
-        for (const position of positions) {
-          const state = await settle(page, key, position);
-          if (state !== 'ok') {
-            faults.push(`${style} ${run.label} ${key} pos ${position}: ${state}`);
-            break;
-          }
-          for (const fault of await faultsOf(page, key, run.viewport.width))
-            faults.push(`${style} ${run.label} ${key} pos ${position}: ${fault}`);
-          drawn += 1;
-          // the drawing is the style's: the root names it, and it is not today's renderer
-          if (position === 0)
-            await expect(page.locator(`${sample(key)} [data-ks-figure-style]`).first()).toHaveAttribute(
-              'data-ks-figure-style',
-              style,
-            );
-        }
+        const swept = await test.step(key, () => sweepSample(page, key, states, run.viewport.width));
+        for (const { position, fault } of swept.faults)
+          faults.push(`${style} ${run.label} ${key} pos ${position}: ${fault}`);
+        drawn += swept.drawn;
+        // a sample that fell back stops there, and is among the faults; every other one is drawn at every position
+        if (!swept.faults.some(({ fault }) => fault.startsWith('fallback')))
+          expect(swept.drawn, `${style} ${run.label} ${key}: positions drawn`).toBe(positionsOf(states));
+        // the drawing is the style's: the root names it, and it is not today's renderer
+        if (swept.drawn > 0) expect(swept.style, `${key}: the style the drawing names`).toBe(style);
       }
-      expect(drawn).toBeGreaterThan(150);
       expect([...new Set(faults)], 'faults of the drawings').toEqual([]);
       expect(errors, 'page and console errors').toEqual([]);
+      expect(drawn, 'positions drawn in all').toBe(POSITIONS);
     });
   }
 }

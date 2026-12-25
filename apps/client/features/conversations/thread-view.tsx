@@ -1,162 +1,80 @@
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 import {
   blockFriend,
-  liveReplyTarget,
-  messagePreview,
   type AccountScope,
   type FeedbackTarget,
   type ThreadController,
   type ThreadState,
 } from '@knowscroll/client-core';
-import { DELETED_ACCOUNT_LABEL, type ConversationMessage, type DirectConversationRef } from '@knowscroll/contracts';
-import { layout, spacing } from '@knowscroll/design-tokens';
-import { Banner, Skeleton, StateBlock, useDisplay, useTalkTheme } from '@knowscroll/ui';
+import { DELETED_ACCOUNT_LABEL, type DirectConversationRef } from '@knowscroll/contracts';
+import { layout } from '@knowscroll/design-tokens';
+import { PlusMenu, Skeleton, StateBlock, useDisplay, type Spot } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
+import { useOpenFound } from '../talk-search/use-open-found';
+import { useStartSearch } from '../talk-search/use-start-search';
+import { ChatColumn } from './chat-column';
+import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
 import { ChatRail } from './chat-rail';
-import { Composer } from './composer';
-import { ConversationMenu } from './conversation-menu';
-import { MessageList, useFollowEnd } from './message-list';
+import { DraftComposer } from './draft-composer';
+import { useChatBack } from './list-beside';
+import { MessageList } from './message-list';
+import { EndedNote } from './message-views';
+import { NameCard } from './name-card';
+import type { ChatActions } from './name-card-parts';
+import { PersonAvatar } from './person-avatar';
+import { ShareIntoChatSheet } from './share-into-chat-sheet';
 import { sharedHere } from './shared-here';
+import { StartThreadSheet } from './start-thread-sheet';
 import { conversationHasRail } from './talk-columns';
-import { StartThreadSheet, rootOfCard, type ThreadRoot } from './start-thread-sheet';
-import type { AvailableTalkMessage } from './talk-message';
-import { ThreadHeader } from './thread-header';
+import { useTalkListLook } from './talk-list-look';
+import { sharedRoots, type ThreadRoot } from './thread-roots';
+import { useCanVisit } from './use-can-visit';
+import { useFollowEnd } from './use-follow-end';
+import { useReply } from './use-reply';
+import { useRestOfTalk } from './use-rest-of-talk';
+
+/** The `tone` of a state block on Talk's ground. */
+type StateTone = ReturnType<typeof useTalkListLook>['tone'];
 
 const draftKey = (conversationId: string) => `talk.draft.${conversationId}`;
 
-/** The unsent text of one conversation, kept in the account scope's storage so leaving and coming back keeps it. */
-function useDraft(scope: AccountScope, conversationId: string) {
-  const [draft, setDraft] = useState(() => scope.storage.get(draftKey(conversationId)) ?? '');
-  const keepDraft = (text: string) => {
-    setDraft(text);
-    if (text === '') scope.storage.remove(draftKey(conversationId));
-    else scope.storage.set(draftKey(conversationId), text);
-  };
-  return [draft, keepDraft] as const;
-}
-
-/** What the screen shows before there is a thread to read, or nothing when the thread is ready. */
-function unreadyView(state: ThreadState, controller: ThreadController, leaveToTalk: () => void): ReactNode {
-  if (state.phase === 'loading')
-    return (
-      <View style={styles.body}>
-        <Skeleton rows={4} label="Loading conversation" />
-      </View>
-    );
-  if (state.phase === 'unavailable')
-    return (
-      <StateBlock
-        title="This conversation isn’t available"
-        body="It may have ended, or you may no longer have access."
-        actions={[{ label: 'Back to Talk', role: 'link', href: '/conversations', onPress: leaveToTalk }]}
-      />
-    );
-  if (state.phase === 'failed')
-    return (
-      <StateBlock
-        title="Can’t open this conversation"
-        body="Check your connection and try again."
-        actions={[{ label: 'Try again', onPress: () => void controller.load() }]}
-      />
-    );
-  return undefined;
-}
-
-/** Offline and ended notices above the messages. */
-function ThreadNotices({
-  state,
-  name,
-  accountDeleted,
+/** What stands under the header until there is a chat to read. */
+function Unready({
+  phase,
+  tone,
+  onRetry,
+  onLeave,
 }: {
-  readonly state: ThreadState;
-  readonly name: string;
-  readonly accountDeleted: boolean;
+  readonly phase: Exclude<ThreadState['phase'], 'ready'>;
+  readonly tone: StateTone;
+  readonly onRetry: () => void;
+  readonly onLeave: () => void;
 }) {
   return (
-    <>
-      {state.offline ? (
-        <View style={styles.banner}>
-          <Banner kind="reconnecting" lead="Reconnecting…" message="Missing messages will appear in order." />
-        </View>
-      ) : null}
-      {state.ended ? (
-        <View style={styles.banner}>
-          <Banner
-            kind="accessEnded"
-            lead={accountDeleted ? 'This account was deleted.' : `${name} left this conversation.`}
-            message="You can read it, but you can’t send anything more."
-          />
-        </View>
-      ) : null}
-    </>
+    <View style={styles.unready}>
+      {phase === 'loading' ? (
+        <Skeleton rows={4} label="Loading conversation" />
+      ) : phase === 'unavailable' ? (
+        <StateBlock
+          tone={tone}
+          title="This conversation isn’t available"
+          body="It may have ended, or you may no longer have access."
+          actions={[{ label: 'Back to Talk', role: 'link', href: '/conversations', onPress: onLeave }]}
+        />
+      ) : (
+        <StateBlock
+          tone={tone}
+          title="Can’t open this conversation"
+          body="Check your connection and try again."
+          actions={[{ label: 'Try again', onPress: onRetry }]}
+        />
+      )}
+    </View>
   );
-}
-
-interface ThreadMenuProps {
-  readonly scope: AccountScope;
-  readonly controller: ThreadController;
-  readonly state: ThreadState;
-  readonly name: string;
-  readonly accountDeleted: boolean;
-  readonly visible: boolean;
-  readonly onClose: () => void;
-  readonly leaveToTalk: () => void;
-  readonly onReport: () => void;
-}
-
-/** Mute, leave, report and block, each leaving Talk when it ends the conversation. */
-function ThreadMenu({
-  scope,
-  controller,
-  state,
-  name,
-  accountDeleted,
-  visible,
-  onClose,
-  leaveToTalk,
-  onReport,
-}: ThreadMenuProps) {
-  return (
-    <ConversationMenu
-      visible={visible}
-      name={name}
-      muted={state.muted}
-      ended={state.ended}
-      canBlock={!accountDeleted}
-      onClose={onClose}
-      onMute={(muted) => void controller.mute(muted)}
-      onReport={onReport}
-      onLeave={() => {
-        onClose();
-        void controller.leave().then((left) => {
-          if (left) leaveToTalk();
-        });
-      }}
-      onBlock={() => {
-        onClose();
-        const peerId = state.peer?.personId;
-        if (peerId === undefined) return;
-        void blockFriend(scope, newCommandId, peerId).then((blocked) => {
-          if (blocked) leaveToTalk();
-          else void controller.refresh();
-        });
-      }}
-    />
-  );
-}
-
-/** The newest card shared in the conversation that is still there: what "Start a thread" would be about. */
-export function threadRootOf(messages: readonly ConversationMessage[]): ThreadRoot | undefined {
-  for (const message of [...messages].reverse()) {
-    if (message.status !== 'available' || message.body.kind !== 'content') continue;
-    const root = rootOfCard(message.body.content);
-    if (root !== undefined) return root;
-  }
-  return undefined;
 }
 
 export interface ThreadProps {
@@ -164,6 +82,8 @@ export interface ThreadProps {
   readonly controller: ThreadController;
   readonly state: ThreadState;
   readonly reference: DirectConversationRef;
+  /** The cursor starts in the box. */
+  readonly writing?: boolean;
 }
 
 const reportedPerson = (person: { personId: string; displayName: string; handle: string }) => ({
@@ -172,124 +92,213 @@ const reportedPerson = (person: { personId: string; displayName: string; handle:
   handle: person.handle,
 });
 
-/** One open conversation: header, notices, messages, composer and options. */
-export function Thread({ scope, controller, state, reference }: ThreadProps) {
+/** One open conversation: its header, messages, message box and the card behind the friend's name. */
+export function Thread({ scope, controller, state, reference, writing = false }: ThreadProps) {
   const router = useRouter();
-  const [menu, setMenu] = useState(false);
+  const rest = useRestOfTalk(scope, reference.conversationId);
+  const [card, setCard] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  const [starting, setStarting] = useState<{ readonly root: ThreadRoot; readonly watch: boolean } | undefined>(
-    undefined,
+  const plus = useRef<HostInstance>(null);
+  const [menu, setMenu] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
+  const [sharing, setSharing] = useState(false);
+  /** Starting a thread: about the card it came from, or about whatever is shared here. */
+  const [starting, setStarting] = useState<{ readonly open: boolean; readonly about?: ThreadRoot }>({ open: false });
+  /** What to open once the sheet before it has gone: a phone shows only one at a time. */
+  const next = useRef<() => void>(undefined);
+  const openNext = () => {
+    const open = next.current;
+    next.current = undefined;
+    open?.();
+  };
+  const reply = useReply(state.messages);
+  /** The server hears that the person writes: the friend may see dots (D-507). */
+  const noteWriting = (text: string) => {
+    if (text.trim() !== '') scope.noteWriting(reference);
+  };
+  const tone = useTalkListLook().tone;
+  const { width, breakpoint } = useDisplay();
+  const opening = useOpenFound({ ready: state.phase === 'ready', openAt: controller.openAt });
+  const end = useFollowEnd(
+    [state.phase, opening.waits, state.messages.length, state.outgoing.length].map(String).join(':'),
   );
-  const [replyTo, setReplyTo] = useState<AvailableTalkMessage | undefined>(undefined);
-  const [draft, keepDraft] = useDraft(scope, reference.conversationId);
-  const theme = useTalkTheme();
-  // The "In this chat" rail sits at the right of the conversation when the chat keeps its room beside it (T3, D-328).
-  const railed = conversationHasRail(useDisplay().width);
-  const {
-    ref: scrollRef,
-    onScroll,
-    onContentSizeChange,
-    follow,
-  } = useFollowEnd(`${state.phase}:${String(state.messages.length)}:${String(state.outgoing.length)}`);
+  // From 1024 px Talk's list stands beside the chat, and turns into the results.
+  const hasList = breakpoint === 'desktop';
+  const search = useStartSearch(scope, hasList);
   const leaveToTalk = () => router.replace('/conversations');
-  const name = state.peer?.displayName ?? 'this person';
-  // Their account is gone: nobody to block, and the banner says what happened, not who left.
-  const accountDeleted = state.peer?.displayName === DELETED_ACCOUNT_LABEL;
-  useDocumentTitle(state.peer?.displayName ?? 'Conversation');
+  const back = useChatBack(rest.waiting, hasList, () => (router.canGoBack() ? router.back() : leaveToTalk()));
+  // Talk's list knows who this is before the chat has been read.
+  const peer = state.peer ?? (state.phase === 'unavailable' ? undefined : rest.peer);
+  const ready = state.phase === 'ready';
+  const name = peer?.displayName ?? (ready ? 'this person' : 'Conversation');
+  // Their account is gone: nobody to block, and the note says what happened, not who left.
+  const accountDeleted = peer?.displayName === DELETED_ACCOUNT_LABEL;
+  const canVisit = useCanVisit(scope, state.ended || accountDeleted ? undefined : state.peer?.personId);
+  useDocumentTitle(peer?.displayName ?? 'Conversation');
 
-  const unready = unreadyView(state, controller, leaveToTalk);
-  if (unready !== undefined) return unready;
-  const root = threadRootOf(state.messages);
-  const peer = state.peer;
-  const canStartThread = root !== undefined && peer !== undefined && !state.ended && !accountDeleted;
-  // A reply waits only while its original stands: once it is removed there is nothing to answer.
-  const waitingReply = liveReplyTarget(replyTo, state.messages);
-  const peerHandle = peer?.handle;
+  const roots = sharedRoots(state.messages);
+  // Nothing more can be said in a chat that has ended, so nothing can be added to it either.
+  const open = ready && peer !== undefined && !state.ended && !accountDeleted;
+  const share = () => setSharing(true);
+  const startThread = () => setStarting({ open: true });
+  const actions: ChatActions | undefined =
+    !ready || peer === undefined
+      ? undefined
+      : {
+          peer,
+          muted: state.muted,
+          ended: state.ended,
+          accountDeleted,
+          shared: sharedHere(state.messages, peer, rest.threads),
+          complete: !state.hasOlder,
+          onUniverse: canVisit ? () => router.push(`/visit/${encodeURIComponent(peer.handle)}`) : undefined,
+          onStartThread: open ? startThread : undefined,
+          onSearch: () => search(reference.conversationId),
+          onMute: (muted) => void controller.mute(muted),
+          onLeave: () => {
+            setCard({ open: false });
+            void controller.leave().then((left) => {
+              if (left) leaveToTalk();
+            });
+          },
+          onBlock: () => {
+            setCard({ open: false });
+            void blockFriend(scope, newCommandId, peer.personId).then((blocked) => {
+              if (blocked) leaveToTalk();
+              else void controller.refresh();
+            });
+          },
+          onReport: () => setReporting({ kind: 'person', person: reportedPerson(peer) }),
+        };
   return (
-    <View style={[styles.ready, styles.row, { backgroundColor: theme.ground }]}>
-      <View style={styles.main}>
-        <ThreadHeader
-          peer={state.peer}
-          fallbackName={name}
-          onBack={() => (router.canGoBack() ? router.back() : leaveToTalk())}
-          onMenu={() => setMenu(true)}
-          onStartThread={canStartThread ? () => setStarting({ root, watch: false }) : undefined}
-        />
-        <ThreadNotices state={state} name={name} accountDeleted={accountDeleted} />
-        <MessageList
-          state={state}
-          controller={controller}
+    <View style={[styles.ready, styles.row]}>
+      <ChatColumn style={styles.main}>
+        <ChatHeader
+          back={back}
+          face={peer === undefined ? undefined : (size) => <PersonAvatar person={peer} size={size} />}
           name={name}
-          scrollRef={scrollRef}
-          onScroll={onScroll}
-          onContentSizeChange={onContentSizeChange}
-          onReport={(message) =>
-            setReporting({ kind: 'message', messageId: message.messageId, author: reportedPerson(message.author) })
-          }
-          onReply={setReplyTo}
-          onWatchTogether={
-            peer === undefined || accountDeleted || state.ended
-              ? undefined
-              : (target) => setStarting({ root: target, watch: true })
-          }
+          onOpen={actions === undefined ? undefined : (from) => setCard({ open: true, from })}
         />
-        {state.ended ? null : (
-          <Composer
-            name={name}
-            value={draft}
-            onChange={keepDraft}
-            replyTo={
-              waitingReply === undefined
+        {ready && !opening.waits ? (
+          <>
+            <MessageList
+              state={state}
+              controller={controller}
+              name={name}
+              typing={scope.friendTyping}
+              conversationId={reference.conversationId}
+              end={end}
+              opening={opening}
+              onReport={(message) =>
+                setReporting({ kind: 'message', messageId: message.messageId, author: reportedPerson(message.author) })
+              }
+              onReply={reply.start}
+              onTogether={open ? (about) => setStarting({ open: true, about }) : undefined}
+            />
+            <EndedNote>
+              {!state.ended
                 ? undefined
-                : { author: waitingReply.author.displayName, preview: messagePreview(waitingReply) }
-            }
-            onCancelReply={() => setReplyTo(undefined)}
-            onSend={(text) => {
-              keepDraft('');
-              follow();
-              void controller.send({ kind: 'text', text }, waitingReply?.messageId);
-              setReplyTo(undefined);
-            }}
+                : accountDeleted
+                  ? 'This account was deleted. You can read it, but you can’t send anything more.'
+                  : `${name} left this chat. You can still read it, but you can’t send anything more.`}
+            </EndedNote>
+            {state.ended ? null : (
+              <DraftComposer
+                scope={scope}
+                draftKey={draftKey(reference.conversationId)}
+                name={name}
+                onWrite={noteWriting}
+                focusSignal={reply.asked + (writing ? 1 : 0)}
+                replyTo={reply.target}
+                onCancelReply={reply.clear}
+                plusPlace={plus}
+                plusOpen={menu.open}
+                onPlus={
+                  open
+                    ? () => plus.current?.measureInWindow((x, y, size) => setMenu({ open: true, from: { x, y, size } }))
+                    : undefined
+                }
+                onSend={(text) => {
+                  end.follow();
+                  void controller.send({ kind: 'text', text }, reply.messageId);
+                  reply.clear();
+                }}
+              />
+            )}
+          </>
+        ) : (
+          <Unready
+            phase={state.phase === 'ready' ? 'loading' : state.phase}
+            tone={tone}
+            onRetry={() => void controller.load()}
+            onLeave={leaveToTalk}
           />
         )}
-        {starting !== undefined && peer !== undefined ? (
-          <StartThreadSheet
-            visible
-            scope={scope}
-            root={starting.root}
-            peer={peer}
-            purpose={starting.watch ? 'watch' : 'start'}
-            onClose={() => setStarting(undefined)}
+        {actions === undefined ? null : (
+          <NameCard
+            {...actions}
+            visible={card.open}
+            from={card.from}
+            onClose={() => setCard({ ...card, open: false })}
           />
-        ) : null}
-        <ThreadMenu
-          scope={scope}
-          controller={controller}
-          state={state}
-          name={name}
-          accountDeleted={accountDeleted}
-          visible={menu}
-          onClose={() => setMenu(false)}
-          leaveToTalk={leaveToTalk}
-          onReport={() => {
-            if (state.peer !== undefined) setReporting({ kind: 'person', person: reportedPerson(state.peer) });
-          }}
-        />
+        )}
+        {peer === undefined ? null : (
+          <>
+            <PlusMenu
+              visible={menu.open && open}
+              label="Share or start"
+              from={menu.from}
+              onClose={() => setMenu({ ...menu, open: false })}
+              rows={[
+                {
+                  icon: 'share',
+                  label: 'Share a Reel or Scroll',
+                  detail: 'Send something from Keep or Explore',
+                  onPress: share,
+                  testID: 'plus-share',
+                },
+                {
+                  icon: 'branch',
+                  label: 'Start a thread',
+                  detail: `Read a series with ${name}, part by part`,
+                  onPress: startThread,
+                  testID: 'plus-thread',
+                },
+              ]}
+              testID="chat-plus-menu"
+            />
+            <ShareIntoChatSheet
+              visible={sharing && open}
+              scope={scope}
+              name={name}
+              onClose={() => setSharing(false)}
+              onShare={({ target, metadata }, note) => {
+                end.follow();
+                void controller.send(
+                  { kind: 'content', target, ...(note === undefined ? {} : { note }) },
+                  undefined,
+                  metadata,
+                );
+              }}
+            />
+            <StartThreadSheet
+              visible={starting.open && open}
+              scope={scope}
+              roots={starting.about === undefined ? roots : [starting.about]}
+              peer={peer}
+              together={starting.about !== undefined}
+              onShareFirst={() => {
+                next.current = share;
+                setStarting({ open: false });
+              }}
+              onClose={() => setStarting({ ...starting, open: false })}
+              onGone={openNext}
+            />
+          </>
+        )}
         <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
-      </View>
-      {railed && peer !== undefined ? (
-        <ChatRail
-          peer={peer}
-          shared={sharedHere(state.messages, peer)}
-          complete={!state.hasOlder}
-          onVisit={
-            peerHandle === undefined || state.ended || accountDeleted
-              ? undefined
-              : () => router.push(`/visit/${encodeURIComponent(peerHandle)}`)
-          }
-          onStartThread={canStartThread ? () => setStarting({ root, watch: false }) : undefined}
-        />
-      ) : null}
+      </ChatColumn>
+      {/* The panel stands beside the chat when the chat keeps its room (D-328). */}
+      {actions !== undefined && conversationHasRail(width) ? <ChatRail {...actions} /> : null}
     </View>
   );
 }
@@ -298,12 +307,5 @@ const styles = StyleSheet.create({
   ready: { flex: 1 },
   row: { flexDirection: 'row' },
   main: { flex: 1, minWidth: 0, minHeight: 0 },
-  body: { padding: layout.gutter },
-  banner: {
-    paddingHorizontal: layout.gutter,
-    paddingTop: spacing[3],
-    width: '100%',
-    maxWidth: layout.measureDesktop,
-    alignSelf: 'center',
-  },
+  unready: { flex: 1, paddingTop: CHAT_HEADER_ROOM, paddingHorizontal: layout.gutter },
 });

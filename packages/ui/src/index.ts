@@ -1,13 +1,18 @@
 export { DisplayProvider, DisplayRoot, useDisplay, type Display } from './display/display';
 export { Text, useTypeStyle, type TextProps } from './text/text';
+export { stillComposing } from './display/composing';
 export { FocusHaloProvider } from './display/focus-halo';
 export { useFocusRing } from './display/focus-ring';
+export { useFocusOnMount } from './scroll/reader/focus-on-mount';
+export { keyboardFocus } from './display/keyboard-focus';
 export { linkPress } from './display/link';
 export { printedSurface } from './display/printed';
+export { ScreenReaderOnly } from './display/screen-reader-only';
 export { scrollPageSurface } from './display/scroll-page-surface';
 export {
   dialogHostSemantics,
   dialogSemantics,
+  linkSemantics,
   radioGroupSemantics,
   radioSemantics,
   toggleSemantics,
@@ -45,7 +50,7 @@ export { Banner, type BannerKind, type BannerProps } from './status/banner';
 export { Skeleton, type SkeletonProps } from './status/skeleton';
 export { ErrorState, OfflineState, StateBlock, type StateAction, type StateBlockProps } from './status/state-block';
 export { BottomSheet, Scrim, type BottomSheetProps } from './overlay/bottom-sheet';
-export { PullDownSheet, type PullDownSheetProps } from './overlay/pull-down-sheet';
+export { CardSheet, type CardPlace, type CardSheetProps } from './overlay/card-sheet';
 export { destinations, unreadDescription, type Destination } from './navigation/destinations';
 export { TabBar, type TabBarProps } from './navigation/tab-bar';
 export { NavRail, type NavRailProps } from './navigation/nav-rail';
@@ -63,4 +68,6 @@ export {
   type ReelPositionHandle,
 } from './media/reel-player';
 export { ReelProgress, formatClock, type ReelProgressProps } from './media/reel-progress';
+export * from './emoji';
 export * from './talk';
+export * from './motion';

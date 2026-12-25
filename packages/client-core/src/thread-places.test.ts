@@ -149,7 +149,7 @@ describe('a thread’s places on the client', () => {
     const controller = createThreadPlaces({ scope: server.scope, thread, newId });
     await controller.load();
     server.failures.setPlace.push(offline());
-    await expect(controller.report(1, 'on')).resolves.toBeUndefined();
+    await expect(controller.report(1, 'on')).resolves.toBe(false);
     expect(server.own.place).toBeUndefined();
     await controller.load();
     expect(server.own.place).toEqual({ part: 1, state: 'on' });
@@ -237,5 +237,39 @@ describe('places while recording is paused (D-057, D-083)', () => {
     await quiet.report(4, 'on');
     expect(await quiet.setHidden(false)).toBe(true);
     expect(hiding.sent().map((call) => [call.input['part'], call.input['state']])).toEqual([[3, 'finished']]);
+  });
+
+  it('answers whether the thread has it, and tries again when asked again', async () => {
+    const server = fakeServer();
+    const controller = createThreadPlaces({ scope: server.scope, thread, newId });
+    await controller.load();
+    server.failures.setPlace.push(offline());
+    expect(await controller.report(2, 'finished', 'explicit')).toBe(false);
+    expect(await controller.report(2, 'finished', 'explicit')).toBe(true);
+    expect(server.sent()).toHaveLength(2);
+    // Told already, so nothing more is sent.
+    expect(await controller.report(2, 'finished', 'explicit')).toBe(true);
+    expect(server.sent()).toHaveLength(2);
+  });
+
+  it('reads the places again for a press, when they could not be read before', async () => {
+    const server = fakeServer();
+    server.failures.places.push(offline(), offline());
+    const controller = createThreadPlaces({ scope: server.scope, thread, newId });
+    await controller.load();
+    expect(controller.getState().phase).toBe('failed');
+    expect(await controller.report(2, 'finished', 'explicit')).toBe(false);
+    expect(server.sent()).toEqual([]);
+    expect(await controller.report(2, 'finished', 'explicit')).toBe(true);
+    expect(server.sent()).toHaveLength(1);
+  });
+
+  it('answers no while the person hides, and while recording is paused', async () => {
+    const hiding = fakeServer({ hidden: true });
+    const quiet = createThreadPlaces({ scope: hiding.scope, thread, newId });
+    expect(await quiet.report(2, 'finished', 'explicit')).toBe(false);
+    const paused = fakeServer({ recording: 'paused' });
+    const still = createThreadPlaces({ scope: paused.scope, thread, newId });
+    expect(await still.report(2, 'on')).toBe(false);
   });
 });

@@ -81,6 +81,13 @@ export type ReadCurrentPlan = (
   scope: PersonalScopeTx,
   query: { readonly evaluatedAt: string },
 ) => Promise<CurrentPlan | undefined>;
+/** The qualified structure counted under each of these topics. A topic nothing was projected under has no entry. */
+export type ReadTopicUnits = (
+  scope: PersonalScopeTx,
+  topicIds: readonly string[],
+) => Promise<
+  readonly { readonly topicId: string; readonly qualifiedExplanationUnits: number; readonly coveredFacets: number }[]
+>;
 export type ApplyProjectedEncounter = (scope: PersonalScopeTx, input: Contribution) => Promise<boolean>;
 export type ReadExplorationSnapshot = (scope: PersonalScopeTx, query: ContextQuery) => Promise<ExplorationSnapshot>;
 export interface ContextPorts {

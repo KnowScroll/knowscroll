@@ -24,7 +24,7 @@ const catalogue = staticCatalogue(
   ),
 );
 
-function readOwn(established: readonly string[] = []) {
+function readOwn(established: readonly string[] = [], unitsPerTopic = 1) {
   const ports = {
     catalogue,
     withScope: async (_authority: unknown, work: (scope: unknown) => Promise<unknown>) => ({
@@ -33,14 +33,14 @@ function readOwn(established: readonly string[] = []) {
     }),
     ownerActive: () => Promise.resolve(true),
     store: {
-      view: () =>
+      outline: () =>
         Promise.resolve({
           state: { revision: 3, structureRevision: 3, activityRevision: 3 },
-          objects: established.map((id) => ({ kind: 'system', conceptId: id })),
+          places: established.map((id) => ({ kind: 'system', conceptId: id })),
         }),
     },
-    readSnapshot: (_scope: unknown, query: { topicIds: readonly string[] }) =>
-      Promise.resolve({ topics: query.topicIds.map((topicId) => ({ topicId, qualifiedExplanationUnits: 1 })) }),
+    readTopicUnits: (_scope: unknown, topicIds: readonly string[]) =>
+      Promise.resolve(topicIds.map((topicId) => ({ topicId, qualifiedExplanationUnits: unitsPerTopic }))),
     hash: canonicalSha256,
     now: () => new Date('2026-11-11T00:00:00.000Z'),
   } as unknown as EmergingPorts;
@@ -52,6 +52,12 @@ describe('dust for a reader who is gathering toward many systems (#674)', () => 
     const result = await readOwn();
     if (result.kind !== 'read') throw new Error('expected a read');
     expect(result.emerging.dust).toHaveLength(EMERGING_LIMITS.dust);
+  });
+
+  it('gives no cue for a topic that was projected without a qualified unit', async () => {
+    const result = await readOwn([], 0);
+    if (result.kind !== 'read') throw new Error('expected a read');
+    expect(result.emerging.dust).toEqual([]);
   });
 
   it('shows the same cues on every read, and lets the next system in once one is established', async () => {

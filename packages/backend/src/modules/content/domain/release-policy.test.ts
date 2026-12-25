@@ -104,9 +104,23 @@ describe('the catalogue topic', () => {
 
   it('makes a decision for every system of the catalogue: a system added to the plan fails here until the owner says whether it is sensitive', () => {
     const decidedOrdinary = ORDINARY_SYSTEMS;
+    // Systems the owner has not decided yet: How things work (#1065, D-518). They stay sensitive by default, so a person reads each Scroll (`unknown_topic`).
+    const undecided = ['how-things-work'];
     const systems = CONCEPTS.filter((concept) => concept.parent === null).map((concept) => concept.id);
     for (const system of systems)
-      expect(system in SENSITIVE_SYSTEMS || decidedOrdinary.includes(system), system).toBe(true);
+      expect(
+        system in SENSITIVE_SYSTEMS || decidedOrdinary.includes(system) || undecided.includes(system),
+        system,
+      ).toBe(true);
+    for (const system of undecided) {
+      expect(system in SENSITIVE_SYSTEMS || decidedOrdinary.includes(system), system).toBe(false);
+      const topic = CONCEPTS.find((concept) => concept.parent === system)!;
+      expect(assessRisk({ catalogue, topicId: topic.id, text: ORDINARY_TEXT, raised: [] })).toEqual({
+        riskClass: 'sensitive',
+        categories: [],
+        reasons: ['unknown_topic'],
+      });
+    }
     // And the data file names no system the plan does not hold.
     for (const system of Object.keys(SENSITIVE_SYSTEMS)) expect(systems, system).toContain(system);
   });

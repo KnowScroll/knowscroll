@@ -14,6 +14,7 @@ import type { FeedbackTarget } from '@knowscroll/client-core';
 import type { RoomIdentity, RoomInhabitant } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Skeleton, StateBlock, Text } from '@knowscroll/ui';
+import { closeThen } from '../../platform/close-then';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { AiLabel } from './ai-label';
 import { FeedPost } from './feed-post';
@@ -188,10 +189,12 @@ function Body({
           setOpen(undefined);
           setReporting({ kind: 'room_message', messageId });
         }}
-        onOpenPost={(discussionId) => {
-          setOpen(undefined);
-          router.push(discussionHref(roomId, discussionId));
-        }}
+        onOpenPost={(discussionId) =>
+          closeThen(
+            () => setOpen(undefined),
+            () => router.push(discussionHref(roomId, discussionId)),
+          )
+        }
       />
       <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
     </>

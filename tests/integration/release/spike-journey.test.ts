@@ -8,6 +8,7 @@ import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/
 import { quoteIdentifier, withAdmin } from '../support/admin.js';
 import { apiClient } from '../support/api-client.js';
 import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedAsset, seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 
@@ -38,7 +39,7 @@ function scopeFromTestToken(token: string): string {
 }
 
 describe('the spike journey through the built API, worker and Socket.IO', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let worker: ReleaseProcess;
@@ -49,9 +50,7 @@ describe('the spike journey through the built API, worker and Socket.IO', () => 
   const sockets: Socket[] = [];
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_spike');
-    const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' });
-    expect(await migrate.exited()).toBe(0);
+    database = await createMigratedDatabase('release_spike');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'knowscroll-it-fixtures', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

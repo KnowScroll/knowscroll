@@ -35,9 +35,12 @@ export interface ThreadPlacesController {
    * opened or played to its end, a Scroll opened in the reader. It follows the recording pause (D-057, D-083): unless
    * recording is current and collecting (unknown counts as paused) nothing is sent and nothing is kept, not
    * even in memory, so what was watched while paused is never told later. `explicit` is the person pressing
-   * "I've finished this part": a deliberate share, which is sent even while recording is paused.
+   * "I've finished this part": a deliberate share, which is sent even while recording is paused, and which reads the
+   * places again when they could not be read.
+   *
+   * It answers whether the thread has this person there, or further on.
    */
-  readonly report: (part: number, state: 'on' | 'finished', how?: 'automatic' | 'explicit') => Promise<void>;
+  readonly report: (part: number, state: 'on' | 'finished', how?: 'automatic' | 'explicit') => Promise<boolean>;
   /** Hides or shows this person's place in this thread. Returns whether the server took it. */
   readonly setHidden: (hidden: boolean) => Promise<boolean>;
 }
@@ -136,17 +139,27 @@ class ThreadPlacesSession {
     }
   }
 
-  async report(part: number, state: 'on' | 'finished', how: 'automatic' | 'explicit' = 'automatic'): Promise<void> {
+  async report(part: number, state: 'on' | 'finished', how: 'automatic' | 'explicit' = 'automatic'): Promise<boolean> {
     const explicit = how === 'explicit';
     // What the person's own playing or reading concluded is not told while recording is paused, and not kept.
-    if (!explicit && !this.collecting()) return;
+    if (!explicit && !this.collecting()) return false;
     const place = { part, state, explicit };
     const kept = this.latest;
     if (kept === undefined || placeProgress(place) > placeProgress(kept)) this.latest = place;
     // The same place deliberately shared is no longer only the player's conclusion.
     else if (explicit && placeProgress(place) === placeProgress(kept)) this.latest = place;
     await (this.firstLoad ?? this.load());
-    await this.flush();
+    if (explicit && this.state.phase === 'failed') await this.load();
+    else await this.flush();
+    return this.told(place);
+  }
+
+  /** The thread has this person at this place or further on, as far as this device knows. */
+  private told(place: Place): boolean {
+    const { phase, hidden, places } = this.state;
+    const own = places.find((candidate) => candidate.you);
+    const there = Math.max(this.sent, own === undefined ? 0 : placeProgress(own));
+    return phase === 'ready' && !hidden && there >= placeProgress(place);
   }
 
   /** Sends the latest reported place when the thread does not have this person there or further on, and they share. */
@@ -155,8 +168,7 @@ class ThreadPlacesSession {
     if (latest === undefined || this.state.phase !== 'ready' || this.state.hidden) return;
     // A place that came from the person's own playing goes only while recording is collecting.
     if (!latest.explicit && !this.collecting()) return;
-    const own = this.state.places.find((candidate) => candidate.you);
-    if (placeProgress(latest) <= Math.max(this.sent, own === undefined ? 0 : placeProgress(own))) return;
+    if (this.told(latest)) return;
     this.sent = placeProgress(latest);
     try {
       await this.scope.api.threads.setPlace({

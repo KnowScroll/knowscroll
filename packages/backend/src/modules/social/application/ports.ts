@@ -129,6 +129,14 @@ export const threadEnvelope = (scope: PersonalScopeTx) => {
     scope: { accountId: scope.authority.actor.accountId, privacyEpoch: scope.authority.privacyEpoch },
   };
 };
+/** The scope every answer of Talk's search names: the caller's account and epoch. */
+export const searchEnvelope = (scope: PersonalScopeTx) => {
+  if (scope.authority.actor.kind !== 'account') throw new Error('SOCIAL_ACCOUNT_REQUIRED');
+  return {
+    version: 'talk-search.v1' as const,
+    scope: { accountId: scope.authority.actor.accountId, privacyEpoch: scope.authority.privacyEpoch },
+  };
+};
 export const ownEnvelope = (scope: PersonalScopeTx) => {
   if (scope.authority.actor.kind !== 'account') throw new Error('SOCIAL_ACCOUNT_REQUIRED');
   return {

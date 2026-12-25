@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { content, dimension, overlay, space, spacing } from '@knowscroll/design-tokens';
+import { content, dimension, overlay, space, spacing, talkThemes } from '@knowscroll/design-tokens';
 import { useFocusRing } from '../display/focus-ring';
 import { linkPress } from '../display/link';
 import { describedByElement, descriptionSemantics, destinationSemantics } from '../display/semantics';
@@ -23,6 +23,8 @@ export interface DestinationItemProps {
   /** Colour behind the item, for the unread dot's cut-out ring. */
   readonly ground: string;
   readonly onSelect: (id: Destination) => void;
+  /** The bar is light (Talk's Daylight): its words are ink and its focus ring cobalt. */
+  readonly onLight?: boolean;
   /**
    * How the current destination is marked. `accent` is the cobalt pill; `glass` the 13 % white pill of the
    * Universe's dark bar; `dot` a bold word with a yellow dot under it (the Universe's desktop rail, D02).
@@ -49,11 +51,13 @@ export function DestinationItem({
   href,
   ground,
   onSelect,
+  onLight = false,
   mark = 'accent',
 }: DestinationItemProps) {
-  const focus = useFocusRing('onDark');
+  const focus = useFocusRing(onLight ? 'onLight' : 'onDark');
   const descriptionId = `ks-unread-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const foreground = current ? (mark === 'accent' ? content.onAccent : space.label) : overlay.onDarkMuted;
+  const quiet = onLight ? talkThemes.daylight.textQuiet : overlay.onDarkMuted;
+  const foreground = current ? (mark === 'accent' ? content.onAccent : space.label) : quiet;
   return (
     <Pressable
       {...focus.props}

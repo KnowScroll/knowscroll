@@ -9,14 +9,14 @@ import {
   PrivacyProblemSchema,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedKeepFixture, seedKeepSessions, type KeepFixture } from '../support/keep-fixture.js';
 
 const path = '/v1/privacy/clear-exploration';
 const canary = 'PRIVATE-CLEAR-BODY-CANARY';
 describe('durable Clear through installed HTTP and normal worker', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let db: DatabaseHandle<Database>, api: ReleaseProcess, worker: ReleaseProcess | undefined, origin: string;
   const workers: ReleaseProcess[] = [];
   const secrets = new Set<string>();
@@ -108,10 +108,7 @@ describe('durable Clear through installed HTTP and normal worker', () => {
     await worker.waitForEvent('process.started');
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('privacy_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('privacy_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-privacy-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

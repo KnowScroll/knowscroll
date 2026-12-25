@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { RoomDiscussionSummary } from '@knowscroll/contracts';
-import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
+import { content, spacing, talkTiming } from '@knowscroll/design-tokens';
 import { Icon, Tag, Text } from '@knowscroll/ui';
 import { TAG_WORDS } from './ask-words';
+import { useChatPaper } from './chat-paper';
 
 /** "8 replies · last: Null" from the room's own figures for the topic; "No replies yet" when no one has spoken. */
 export function topicFigures(topic: Pick<RoomDiscussionSummary, 'replyCount' | 'lastReplyBy'>): string {
@@ -25,12 +26,17 @@ export function TopicCard({
   readonly figures: RoomDiscussionSummary | undefined;
   readonly onOpen: (discussionId: string) => void;
 }) {
+  const paper = useChatPaper();
   return (
     <Pressable
       role="link"
       accessibilityLabel={`Topic: ${topic.title}${figures === undefined ? '' : `, ${topicFigures(figures)}`}`}
       onPress={() => onOpen(topic.discussionId)}
-      style={styles.card}
+      // Holding the card holds its message; without this, letting go would also open it.
+      onLongPress={() => undefined}
+      delayLongPress={talkTiming.hold}
+      {...paper.surface}
+      style={[paper.style, styles.card]}
       testID={`topic-card-${topic.discussionId}`}
     >
       <View style={styles.tags}>
@@ -60,14 +66,8 @@ export function TopicCard({
 const styles = StyleSheet.create({
   card: {
     gap: spacing[1],
-    maxWidth: '82%',
-    padding: spacing[3],
-    borderWidth: borderWidth.regular,
-    borderColor: content.ink,
-    borderRadius: radius.card,
-    backgroundColor: content.paper,
   },
-  tags: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   main: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flex: 1 },
 });
