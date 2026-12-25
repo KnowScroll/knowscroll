@@ -49,8 +49,9 @@ import {
   READ_RECENT_CONTEXT_TOPICS,
   READ_COMPOSER_CONTEXT,
   READ_INTEREST_CONTEXT,
+  READ_TOPIC_UNITS,
 } from '../public.js';
-import { applyProjectedEncounter, readContextRevision, readStructure } from './postgres-store.js';
+import { applyProjectedEncounter, readContextRevision, readStructure, readTopicUnits } from './postgres-store.js';
 /**
  * `readCurrentPlan` optionally names the token of the Planner's plan reader. When given, Composer's
  * prepared context carries the person's current plan; the Planner stays the only owner of plans.
@@ -118,6 +119,7 @@ export function personalContextProviders(tokens: { readonly readCurrentPlan?: sy
       ) => makeReadTrustedCoverage({ checkEvidence, checkRecordingEvidence, readMapping, lockAuthorities }),
     },
     { provide: APPLY_PROJECTED_ENCOUNTER, inject: [], useFactory: () => applyProjectedEncounter },
+    { provide: READ_TOPIC_UNITS, inject: [], useFactory: () => readTopicUnits },
     {
       provide: READ_EXPLORATION_SNAPSHOT,
       inject: [READ_ACTIVITY_STATISTICS, READ_ROUTING_HISTORY, READ_OBSERVATION_TAIL],
@@ -150,6 +152,6 @@ export function personalContextProviders(tokens: { readonly readCurrentPlan?: sy
     },
   ];
 }
-export { applyProjectedEncounter, readContextRevision, readStructure } from './postgres-store.js';
+export { applyProjectedEncounter, readContextRevision, readStructure, readTopicUnits } from './postgres-store.js';
 export { activityContextEffect } from './activity-effect.js';
 export { reconcileCoverageDirty, type CoverageReconciliation } from './coverage-reconcile.js';
