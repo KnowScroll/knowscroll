@@ -61,11 +61,11 @@ const thread = { threadId: 't', membershipId: 'm', membershipRevision: 1 };
 const conversation = { conversationId: 'c', membershipId: 'm', membershipRevision: 1 };
 
 const hooks: [name: string, everyMs: number, hook: (scope: AccountScope) => unknown][] = [
-  ['a chat', 20_000, (scope) => useConversationThread(scope, conversation as never)],
-  ['a thread', 20_000, (scope) => useContentThread(scope, thread as never)],
-  ['a thread’s places', 20_000, (scope) => useThreadPlaces(scope, thread as never)],
-  ['a thread’s calls', 20_000, (scope) => useThreadCalls(scope, thread as never, true)],
-  ['a thread’s branches', 20_000, (scope) => useScenarioBoard(scope, thread as never, true)],
+  ['a chat', 20_000, (scope) => useConversationThread(scope, conversation)],
+  ['a thread', 20_000, (scope) => useContentThread(scope, thread)],
+  ['a thread’s places', 20_000, (scope) => useThreadPlaces(scope, thread)],
+  ['a thread’s calls', 20_000, (scope) => useThreadCalls(scope, thread, true)],
+  ['a thread’s branches', 20_000, (scope) => useScenarioBoard(scope, thread, true)],
   ['a room', 20_000, (scope) => useRoom(scope, 'r')],
   ['a room’s discussion', 20_000, (scope) => useRoomDiscussion(scope, 'r', 'd')],
   ['a room’s feed', 20_000, (scope) => useRoomFeed(scope, 'r')],
@@ -136,7 +136,7 @@ it.each(hooks)('%s: ten polls with nothing new draw nothing', async (_name, ever
 });
 
 it('a thread’s branches are read every 5 s while one is being prepared, and every 20 s again once it is there', async () => {
-  const hooked = await open((scope) => useScenarioBoard(scope, thread as never, true));
+  const hooked = await open((scope) => useScenarioBoard(scope, thread, true));
   await act(() => mockPublish({ phase: 'ready', cards: [{ status: 'preparing' }] }));
   mockReads.mockClear();
   await advance(21_000);

@@ -8,8 +8,10 @@ import { DisplayProvider } from '@knowscroll/ui';
 import { DevicePreferencesProvider } from '../providers/device-preferences';
 import { defaultDevicePreferences } from './account/device-preferences';
 import { ConversationScreen } from './conversations/conversation-screen';
+import type * as TalkMessageModule from './conversations/talk-message';
 import { placeViews } from './conversations/talk-test-places';
 import { OpenDiscussion } from './rooms/discussion-screen';
+import type * as RoomMessageModule from './rooms/room-message';
 import { ThreadView } from './threads/thread-view';
 
 /**
@@ -18,7 +20,7 @@ import { ThreadView } from './threads/thread-view';
  */
 let mockRows = 0;
 jest.mock('./conversations/talk-message', () => {
-  const actual = jest.requireActual<typeof import('./conversations/talk-message')>('./conversations/talk-message');
+  const actual = jest.requireActual<typeof TalkMessageModule>('./conversations/talk-message');
   const { createElement: draw } = jest.requireActual<typeof React>('react');
   return {
     ...actual,
@@ -29,7 +31,7 @@ jest.mock('./conversations/talk-message', () => {
   };
 });
 jest.mock('./rooms/room-message', () => {
-  const actual = jest.requireActual<typeof import('./rooms/room-message')>('./rooms/room-message');
+  const actual = jest.requireActual<typeof RoomMessageModule>('./rooms/room-message');
   const { createElement: draw } = jest.requireActual<typeof React>('react');
   return {
     ...actual,
