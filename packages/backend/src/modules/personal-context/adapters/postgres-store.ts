@@ -10,7 +10,7 @@ import {
   supportChanges,
   type Contribution,
 } from '../domain/context.js';
-import type { ApplyProjectedEncounter, ContextPorts } from '../application/ports.js';
+import type { ApplyProjectedEncounter, ContextPorts, ReadTopicUnits } from '../application/ports.js';
 
 export const applyProjectedEncounter: ApplyProjectedEncounter = async (scope, input) => {
   const gate = await fencePersonalRecording(scope, undefined);
@@ -91,20 +91,27 @@ export const readContextRevision: ContextPorts['readRevision'] = async (scope) =
   );
   return { revision: r.rows[0]?.revision ?? 0, projected: r.rows[0]?.projected_scope_revision ?? 0 };
 };
+export const readTopicUnits: ReadTopicUnits = async (scope, topicIds) => {
+  if (!topicIds.length) return [];
+  const rows = await sql<{
+    topic_id: string;
+    qualified_units: number;
+    covered_facets: number;
+  }>`select topic_id,qualified_units,covered_facets from personal_context.topics where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and topic_id=any(${topicIds}::text[])`.execute(
+    transactionOf(scope),
+  );
+  return rows.rows.map((t) => ({
+    topicId: t.topic_id,
+    qualifiedExplanationUnits: t.qualified_units,
+    coveredFacets: t.covered_facets,
+  }));
+};
 export const readStructure: ContextPorts['readStructure'] = async (scope, q) => {
   ContextQuerySchema.parse(q);
   const db = transactionOf(scope),
     u = scope.authority.universeId,
     e = scope.authority.privacyEpoch;
-  const topics = q.topicIds.length
-    ? await sql<{
-        topic_id: string;
-        qualified_units: number;
-        covered_facets: number;
-      }>`select topic_id,qualified_units,covered_facets from personal_context.topics where universe_id=${u}::uuid and privacy_epoch=${e} and topic_id=any(${q.topicIds}::text[]) limit 100`.execute(
-        db,
-      )
-    : { rows: [] };
+  const topics = await readTopicUnits(scope, q.topicIds);
   const units = q.candidates.map((c) => c.explanationUnitId);
   // Exact candidate-unit probes; all returned support topics are restricted to requested topics.
   const rows =
@@ -172,11 +179,7 @@ export const readStructure: ContextPorts['readStructure'] = async (scope, q) => 
   return {
     proofAvailability: unavailable ? 'unavailable' : 'available',
     proofReason: overflow ? 'limit' : unresolved ? 'unresolved' : 'bounded',
-    topics: topics.rows.map((t) => ({
-      topicId: t.topic_id,
-      qualifiedExplanationUnits: t.qualified_units,
-      coveredFacets: t.covered_facets,
-    })),
+    topics,
     qualified: q.candidates.map((c) => ({
       explanationUnitId: c.explanationUnitId,
       topicIds: unavailable

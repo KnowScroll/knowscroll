@@ -16,18 +16,18 @@ export function makeReadOwnPlaceConcepts(
     ReadPlaceConceptsSchema.parse(input);
     const result = await p.withScope(authority, async (scope) => {
       if (!(await p.ownerActive(scope))) return undefined;
-      const view = await p.store.view(scope);
+      const map = await p.store.outline(scope);
       return PlaceConceptsSchema.parse({
         version: 'universe-place-concepts.v1',
         universeId: scope.authority.universeId,
         privacyEpoch: scope.authority.privacyEpoch,
         personalWatermark: scope.revisionAtEntry,
         geography: {
-          revision: view.state.revision,
-          structureRevision: view.state.structureRevision,
-          activityRevision: view.state.activityRevision,
+          revision: map.state.revision,
+          structureRevision: map.state.structureRevision,
+          activityRevision: map.state.activityRevision,
         },
-        planets: view.objects
+        planets: map.places
           .filter((place) => place.kind === 'planet' && place.truthStatus === 'factual')
           .map((place) => ({ id: place.id, topicId: place.conceptId })),
       });
