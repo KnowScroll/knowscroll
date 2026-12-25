@@ -12,9 +12,8 @@ import type {
 import { ScopeEndedError } from './account-scope';
 
 /**
- * Accepted-data budgets, not a bound on the generic HTTP client's pre-decode allocation. The first group holds the
- * whole map of a session that has no sky; the second is the sky session's (D-417): a map read as its sky first and one
- * system at a time.
+ * Accepted-data budgets, not a bound on the generic HTTP client's pre-decode allocation. The first group bounds one read
+ * of places and what is retained; the second bounds a map read as its sky first and one system at a time (D-417).
  */
 export const UNIVERSE_SCENE_LIMITS = {
   pages: 10,
@@ -22,9 +21,8 @@ export const UNIVERSE_SCENE_LIMITS = {
   relations: 1000,
   chunks: 128,
   concurrentChunks: 4,
-  catchupBatches: 4,
   retainedBytes: 8 * 1024 * 1024,
-  /** Systems a sky session holds besides the ones it was asked to want; a map of this many systems or fewer is loaded whole. */
+  /** Systems a session holds besides the ones it was asked to want; a map of this many systems or fewer is loaded whole. */
   loadedSystems: 24,
   /** Systems loaded at the same time (each reads its chunks four at a time). */
   concurrentSystems: 4,
@@ -36,7 +34,7 @@ export const UNIVERSE_SCENE_LIMITS = {
   systemPages: 200,
 } as const;
 
-/** What one read of places may hold: the whole map for a session without the sky, one system for a sky session. */
+/** What one read of places may hold: the whole map (a small one, read in one pass) or one system. */
 export interface MapLimits {
   readonly objects: number;
   readonly relations: number;
@@ -48,7 +46,7 @@ export const WHOLE_MAP_LIMITS: MapLimits = {
 /** One system holds at most what its manifest can name (128 chunks of 100 objects) and as many routes. */
 export const SYSTEM_LIMITS: MapLimits = { objects: 12_800, relations: 12_800 };
 
-export type Selection = ReadSceneManifest['selection'];
+type Selection = ReadSceneManifest['selection'];
 export type ManifestData = Extract<SceneManifestRead, { status: 'ready' | 'empty' | 'lagging' }>;
 export interface UniverseGeography {
   readonly universeId: string;
@@ -81,14 +79,11 @@ export interface UniverseSceneState {
   readonly snapshot?: UniverseSceneSnapshot;
   readonly reason?: UniverseSceneReason;
   readonly pendingProjection?: { readonly geographyRevision: number; readonly personalRevision: number };
-  /**
-   * A sky session only (the client declared `scene-sky.v1`): every system of the map. `snapshot` and `geography` then
-   * hold the loaded systems alone.
-   */
+  /** Every system of the map, once the sky is read. `snapshot` and `geography` hold the loaded systems alone. */
   readonly sky?: UniverseSky;
-  /** A sky session only: the systems whose planets are loaded now. */
+  /** The systems whose planets are loaded now. */
   readonly loadedSystemIds?: readonly string[];
-  /** A sky session only: systems that could not be loaded, so the map shows them without planets. */
+  /** Systems that could not be loaded, so the map shows them without planets. */
   readonly failedSystemIds?: readonly string[];
 }
 export interface UniverseSceneSession {
@@ -97,10 +92,9 @@ export interface UniverseSceneSession {
   readonly start: () => void;
   readonly resume: () => void;
   readonly pause: () => void;
-  readonly select: (selection: Selection) => void;
   /**
-   * The systems whose planets, routes and regions should be loaded (D-417). A sky session loads them and lets go of
-   * the systems that are no longer wanted; a session without the sky capability holds the whole map and ignores it.
+   * The systems whose planets, routes and regions should be loaded (D-417). The session loads them and lets go of the
+   * systems that are no longer wanted.
    */
   readonly want: (systemIds: readonly string[]) => void;
   readonly refresh: () => Promise<void>;
@@ -126,7 +120,7 @@ export function frozen<T>(value: T): T {
 }
 
 /** Structural consistency only; the server alone owns meaning, alias resolution and permission. */
-export function validateGeography(g: UniverseGeography, limits: MapLimits = WHOLE_MAP_LIMITS): void {
+export function validateGeography(g: UniverseGeography, limits: MapLimits): void {
   if (g.objects.length > limits.objects || g.routes.length + g.aliases.length > limits.relations) fail('limit');
   const objects = new Map(g.objects.map((o) => [o.id, o]));
   const ids = new Set([...g.objects, ...g.routes, ...g.aliases].map((v) => v.id));
@@ -193,7 +187,7 @@ export function validateScene(
   universeId: string,
   selection: Selection,
   geography: UniverseGeography,
-  limits: MapLimits = WHOLE_MAP_LIMITS,
+  limits: MapLimits,
 ): void {
   const descriptors: SceneDescriptor[] = snapshot.chunks.flatMap((c) => c.objects);
   const routes = snapshot.chunks.flatMap((c) => c.routes);

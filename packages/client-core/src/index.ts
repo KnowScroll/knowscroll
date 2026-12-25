@@ -461,6 +461,7 @@ export {
   type UniverseSceneReason,
   type UniverseSceneState,
   type UniverseSceneSession,
+  type UniverseSceneCapabilities,
   type UniverseSky,
 } from './universe-scene';
 
