@@ -48,6 +48,7 @@
     mode: "0644"
 
 - name: Caddyfile
+  tags: [caddyfile]  # run.sh --tags caddyfile previews or applies this file alone (and reloads Caddy)
   ignore_errors: "{{ ansible_check_mode }}"  # validation needs the caddy binary, absent in a preview
   ansible.builtin.template:
     src: Caddyfile.j2
