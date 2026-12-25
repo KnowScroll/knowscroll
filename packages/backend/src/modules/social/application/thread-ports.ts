@@ -1,6 +1,7 @@
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import type {
   ReadContentSequence,
+  ReadContentSequences,
   ReadScrollPlayFacts,
   ResolveSnippetAnchor,
   StoredSnippetAnchor,
@@ -210,6 +211,7 @@ export interface ThreadPorts extends SocialPorts {
   /** The thread a command lands on: derived from the starter and the command, so a retry finds it. */
   threadIdFor(accountId: string, commandId: string): string;
   readSequence: ReadContentSequence;
+  readSequences: ReadContentSequences;
   readVisited: ReadVisitedAssets;
   validateSnippet: ValidateSnippetAnchor;
   resolveSnippet: ResolveSnippetAnchor;

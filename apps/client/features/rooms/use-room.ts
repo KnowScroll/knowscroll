@@ -32,6 +32,7 @@ import {
 import { useMemo } from 'react';
 import type { RoomTopicItem, RoomTopicSort, RoomTopicTag } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { RESULT_UNREAD } from '../result-unread';
 
 /** How often an open room or discussion asks again, in case nothing else did. */
 const POLL_MS = 20_000;
@@ -91,6 +92,7 @@ export function useRoom(scope: AccountScope, roomId: string): { controller: Room
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     staleTime: 0,
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
@@ -156,6 +158,7 @@ export function useRoomDiscussion(
       await controller.refresh();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     staleTime: 0,
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
@@ -226,6 +229,7 @@ export function useRoomFeed(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     enabled: open,
     staleTime: 0,
     refetchInterval: open ? POLL_MS : false,
@@ -248,6 +252,7 @@ export function useRoomSky(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     staleTime: 0,
     refetchInterval: SKY_POLL_MS,
     refetchOnWindowFocus: true,
@@ -273,6 +278,7 @@ export function useRoomChannels(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     enabled: enabled && focused,
     staleTime: 0,
     refetchInterval: POLL_MS,
@@ -297,6 +303,7 @@ export function useRoomMembers(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     enabled: enabled && focused,
     staleTime: 0,
     refetchInterval: POLL_MS,

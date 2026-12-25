@@ -776,7 +776,7 @@ Status: **implemented**; runtime-verified on real PostgreSQL with labelled fixtu
 Status: implemented, CI-tested against real PostgreSQL. Related: #234.
 
 Implemented backend capabilities, without navigation/API consumers: `ReadDiscoveryCandidates`,
-`ReadExactEncounter`, `ReadContinuations`, `ResolveContinuityLink`, `ReadEncounterTopics` and
+`ReadExactEncounter`, `ReadContinuations`, `ReadNextLinks`, `ResolveContinuityLink`, `ReadEncounterTopics` and
 `ReadSavedMetadata`. They run in the caller's already authorized personal transaction and read
 shared admission only; they create no personal activity. Existing Scroll/media ports are preserved.
 The present access model is shared admitted assets; no private-content access policy is invented.
@@ -819,6 +819,30 @@ general eligible inventory (max 100), deduplicates to<=100 current admitted cand
 applies declared languages/formats plus exact Scroll capability negotiation/Reel document support.
 It has no history traversal, embeddings or provider wait. Unknown-attribution inventory remains
 eligible for unconstrained discovery.
+
+### Facts remembered of stored documents
+
+Status: implemented, CI-tested against real PostgreSQL. Related: #1069.
+
+Retrieval and a place's read look at up to 100 Scrolls and need only a few facts of each document. `adapters/revision-facts.ts`
+derives them once and remembers them for the life of the process, so a later read fetches no document it has seen:
+
+| Remembered | Kept | Used by |
+| --- | --- | --- |
+| Which clients can be given the document (its schema and picture kinds, or that it does not parse) and its traits | 2,000 revisions, 1 to 3 KiB each | `readDiscoveryCandidates`, the exact reads |
+| The Scroll's coverage target (hashes and reading units, from the document and its provenance) | 1,000 revisions, about 3 KiB each | `readRegionEncounterCandidates` |
+
+- **What makes an entry invalid: nothing.** It holds only what follows from the stored document and provenance of one revision, which
+  every writer inserts once and none updates. Its name is the asset, the revision, the document hash and the moment of admission; past the
+  limit the oldest entry goes, and a deploy starts empty. So never update a stored `document` or `provenance` by hand: write a new
+  revision. No database rule refuses such an update, and a running process would not notice it.
+- **`reading_facts` is not a source.** An import refreshes that column in place (`refreshReadingFacts`), so derive from the document.
+- **What is never remembered:** whether a revision may be read (withdrawn, held, retired, current), its topics, siblings, series and
+  coverage head, a client's capabilities, and anything about a person. Every read asks the database for these.
+- **Statements.** Both reads send a fixed number of statements, however many Scrolls they look at (`content-read-cost.test.ts`). The
+  locks that a selection takes (`lockRegionEncounterCandidates`, `lockCurrentEncounters`) still read each chosen revision under its lock.
+
+### Retrieval lanes
 
 Status: implemented, CI-tested against real PostgreSQL. Related: #674, D-408. No lane is ordered by asset id.
 
@@ -935,7 +959,7 @@ this historical read never authorises opening withdrawn content.
 Status: implemented, unit-tested; read on real PostgreSQL by the play-wall integration test. Not yet run on dev.
 
 Every candidate that discovery reads carries `traits`, derived from the stored document of its revision on read
-(`domain/traits.ts`). A revision is immutable, so nothing is stored and nothing can drift:
+(`domain/traits.ts`) and remembered per revision (see *Facts remembered of stored documents*). A revision is immutable, so nothing is stored and nothing can drift:
 
 - `playLevel`: `plain` (every v1 Scroll, every Reel, and a v2 Scroll with no stage and no call), `stage` (a stage, or a
   single call) or `game` (at least two calls, one of them the Final call). It is a fact of the document and the same
@@ -1019,7 +1043,7 @@ encounter, activity or provider work results from these list reads.
 
 ### Region candidate projection (U04)
 
-`content.region_bindings` is a shared derived lookup owned by Content, maintained atomically by the coverage-head trigger for admission, correction and retraction. The `(topic_id, facet_id, asset_id, asset_revision)` key supports an exact canonical Region query with 100 hydrated candidates and one key-only lookahead; an explicitly displayed asset is looked up directly. Each result independently revalidates current admitted Scroll revision, complete canonical mapping/document/provenance and render capabilities. There is no topic-label, global-pool or model fallback. Generated Scrolls reach this lookup through the recipe coverage admitted at publication.
+`content.region_bindings` is a shared derived lookup owned by Content, maintained atomically by the coverage-head trigger for admission, correction and retraction. The `(topic_id, facet_id, asset_id, asset_revision)` key supports an exact canonical Region query with 100 hydrated candidates and one key-only lookahead; an explicitly displayed asset is looked up directly. The 100 are read together; each result is still checked on its own for its current admitted Scroll revision, complete canonical mapping/document/provenance and render capabilities. There is no topic-label, global-pool or model fallback. Generated Scrolls reach this lookup through the recipe coverage admitted at publication.
 
 `contentRegionStores` concretely inventories this shared projection: at most 16 bindings per mapping head, retained with immutable coverage history, no account/universe dependency, preserved by full and selective personal erasure. It is not personal state or admission authority. Up to three actual decision candidates are fenced under current Content asset/head SHARE locks through the personal commit.
 
@@ -1200,7 +1224,7 @@ Social threads read three things from Content through `public.ts`, never through
 
 | Port | Where it runs | Used for |
 | --- | --- | --- |
-| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
+| `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`), `READ_CONTENT_SEQUENCES` (`readContentSequences(scope, roots)`, each root's answer in the order asked) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
 | `VALIDATE_SNIPPET_ANCHOR` (`validateSnippetAnchor(scope, target, anchor)`) | inside the caller's shared transaction | send: the target is the current admitted revision; a Reel range is at least a second and inside the duration; a passage has a stable block, a valid text range and the quote hash; a block has its id, type and version and a settings snapshot that scroll-model accepts, with personal values only if confirmed |
 | `RESOLVE_SNIPPET_ANCHOR` (`resolveSnippetAnchor(scope, stored)`) | inside the caller's shared transaction | open: the same anchor while the revision is current; a Scroll anchor re-pointed through `deriveAnchorMap` and `repointLocator` (`mapped`, with settings reset when the block changed); `changed` for a corrected Reel or a passage that is gone; `unavailable` when withdrawn |
 

@@ -10,6 +10,7 @@ import {
 } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
 import { steadyClock } from './use-steady-clock';
+import { RESULT_UNREAD } from '../result-unread';
 
 /** How often an open room asks about its stage in case no hint did: the longest a lost hint can cost. */
 const POLL_MS = 20_000;
@@ -33,6 +34,7 @@ export function useRoomWatch(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     enabled,
     staleTime: 0,
     refetchInterval: POLL_MS,
