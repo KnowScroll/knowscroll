@@ -4,6 +4,7 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import {
   CHECK_ASSET_AUDIENCE,
   READ_CONTENT_SEQUENCE,
+  READ_CONTENT_SEQUENCES,
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
   READ_SCROLL_PLAY_FACTS,
@@ -11,6 +12,7 @@ import {
   VALIDATE_SNIPPET_ANCHOR,
   type CheckAssetAudience,
   type ReadContentSequence,
+  type ReadContentSequences,
   type ReadScrollPlayFacts,
   type ReadPublicContent,
   type ReadShareableContent,
@@ -23,7 +25,7 @@ import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
 import { makePlaces } from '../application/thread-places.js';
 import { makeThreadCalls } from '../application/thread-calls.js';
-import type { ReadContentSequences, ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
+import type { ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
 import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
 import { callStore } from './postgres-thread-calls.js';
@@ -217,12 +219,10 @@ export function refreshVisitPublication(deps: {
   return makeRefreshVisit(ports);
 }
 
-/** What content provides under `READ_CONTENT_SEQUENCE`: the one-root read, and `many` for a list of roots. */
-type SequenceReader = ReadContentSequence & { readonly many: ReadContentSequences };
-
 interface ThreadDeps extends SocialDeps {
   readContent: ReadShareableContent;
-  readSequence: SequenceReader;
+  readSequence: ReadContentSequence;
+  readSequences: ReadContentSequences;
   readVisited: ReadVisitedAssets;
   validateSnippet: ValidateSnippetAnchor;
   resolveSnippet: ResolveSnippetAnchor;
@@ -237,7 +237,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
     calls: callStore,
     threadIdFor,
     readSequence: deps.readSequence,
-    readSequences: deps.readSequence.many,
+    readSequences: deps.readSequences,
     readVisited: deps.readVisited,
     validateSnippet: deps.validateSnippet,
     resolveSnippet: deps.resolveSnippet,
@@ -300,6 +300,7 @@ const THREAD_INJECTIONS = (tokens: { readonly withPersonalScope: symbol }) => [
   FENCE_OWN_ACCOUNT,
   READ_SHAREABLE_CONTENT,
   READ_CONTENT_SEQUENCE,
+  READ_CONTENT_SEQUENCES,
   READ_VISITED_ASSETS,
   VALIDATE_SNIPPET_ANCHOR,
   RESOLVE_SNIPPET_ANCHOR,
@@ -313,7 +314,8 @@ function threadDepsOf(
   fencePair: FenceAccountPair,
   fenceOwn: FenceOwnAccount,
   readContent: ReadShareableContent,
-  readSequence: SequenceReader,
+  readSequence: ReadContentSequence,
+  readSequences: ReadContentSequences,
   readVisited: ReadVisitedAssets,
   validateSnippet: ValidateSnippetAnchor,
   resolveSnippet: ResolveSnippetAnchor,
@@ -327,6 +329,7 @@ function threadDepsOf(
     fenceOwn,
     readContent,
     readSequence,
+    readSequences,
     readVisited,
     ...gateSnippetAnchors(audience, validateSnippet, resolveSnippet),
     readCallFacts,

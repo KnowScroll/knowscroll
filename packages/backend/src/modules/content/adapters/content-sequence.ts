@@ -1,7 +1,14 @@
 import { sql } from 'kysely';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import type { ContentRef, ContentSequence, ReadContentSequence, ReadSeriesTotal, SequenceUnit } from '../public.js';
+import type {
+  ContentRef,
+  ContentSequence,
+  ReadContentSequence,
+  ReadContentSequences,
+  ReadSeriesTotal,
+  SequenceUnit,
+} from '../public.js';
 
 /** See `ReadSeriesTotal`: the count of the series revision's admitted units, read in the caller's transaction. */
 export const readSeriesTotal: ReadSeriesTotal = async (scope, series) => {
@@ -89,14 +96,8 @@ async function readUnits(scope: PersonalScopeTx, rows: readonly RootRow[]): Prom
   return found;
 }
 
-/**
- * `ReadContentSequence` for many roots: each root's answer, in the order asked, in at most two statements
- * however many there are.
- */
-async function readContentSequences(
-  scope: PersonalScopeTx,
-  roots: readonly ContentRef[],
-): Promise<readonly (ContentSequence | undefined)[]> {
+/** See `ReadContentSequences`: at most two statements however many roots there are. */
+export const readContentSequences: ReadContentSequences = async (scope, roots) => {
   if (roots.length === 0) return [];
   const rows = await readRoots(scope, roots);
   const units = await readUnits(scope, rows);
@@ -113,13 +114,8 @@ async function readContentSequences(
       units: units.get(seriesKey(row.series_id, row.series_revision)) ?? [],
     };
   });
-}
+};
 
-/**
- * See `ReadContentSequence`. A revision in no declared series is a sequence of one. `many` is the same
- * answer for a whole list of roots at once.
- */
-export const readContentSequence: ReadContentSequence & { readonly many: typeof readContentSequences } = Object.assign(
-  async (scope: PersonalScopeTx, root: ContentRef) => (await readContentSequences(scope, [root]))[0],
-  { many: readContentSequences },
-);
+/** See `ReadContentSequence`. A revision in no declared series is a sequence of one. */
+export const readContentSequence: ReadContentSequence = async (scope, root) =>
+  (await readContentSequences(scope, [root]))[0];

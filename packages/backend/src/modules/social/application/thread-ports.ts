@@ -1,7 +1,7 @@
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import type {
-  ContentSequence,
   ReadContentSequence,
+  ReadContentSequences,
   ReadScrollPlayFacts,
   ResolveSnippetAnchor,
   StoredSnippetAnchor,
@@ -202,12 +202,6 @@ export interface CallStore {
   /** Records that a call revealed for the thread, once: a call already recorded is left as it was. */
   markRevealed(lock: ThreadLock, call: CallKey): Promise<void>;
 }
-
-/** Content's `ReadContentSequence` for many roots at once: each root's answer, in the order asked. */
-export type ReadContentSequences = (
-  scope: PersonalScopeTx,
-  roots: readonly ContentRef[],
-) => Promise<readonly (ContentSequence | undefined)[]>;
 
 export interface ThreadPorts extends SocialPorts {
   conversations: ConversationStore;

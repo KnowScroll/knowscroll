@@ -15,6 +15,7 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import {
   readContentSequence,
+  readContentSequences,
   readLibraryReels,
   readReelForScroll,
   readShareableContent,
@@ -341,6 +342,7 @@ export async function roomWorld(
     readReelForScroll,
     ...(options.reel === undefined ? {} : { reel: options.reel }),
     readSequence: readContentSequence,
+    readSequences: readContentSequences,
     readVisited: readVisitedAssets,
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,

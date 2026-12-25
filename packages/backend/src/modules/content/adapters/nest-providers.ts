@@ -25,6 +25,7 @@ import {
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
   READ_CONTENT_SEQUENCE,
+  READ_CONTENT_SEQUENCES,
   VALIDATE_SNIPPET_ANCHOR,
   RESOLVE_SNIPPET_ANCHOR,
   READ_ENCOUNTER_ATTRIBUTION,
@@ -100,7 +101,7 @@ import {
   recordMadeToOrderScroll,
 } from './made-to-order.js';
 import { readAdmittedCoverageMapping, lockCurrentCoverageAuthorities } from './coverage-store.js';
-import { readContentSequence, readSeriesTotal } from './content-sequence.js';
+import { readContentSequence, readContentSequences, readSeriesTotal } from './content-sequence.js';
 import { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.js';
 import { chooseScrollRecipe, chooseScrollRecipeIn, readScrollProduction } from './production-state.js';
 import { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
@@ -159,6 +160,7 @@ export function contentProviders() {
     { provide: READ_REEL_FOR_SCROLL, useValue: readReelForScroll },
     { provide: READ_RELEASED_FACET_SCROLLS, useValue: readReleasedFacetScrolls },
     { provide: READ_CONTENT_SEQUENCE, useValue: readContentSequence },
+    { provide: READ_CONTENT_SEQUENCES, useValue: readContentSequences },
     { provide: VALIDATE_SNIPPET_ANCHOR, useValue: validateSnippetAnchor },
     { provide: RESOLVE_SNIPPET_ANCHOR, useValue: resolveSnippetAnchor },
     { provide: READ_ENCOUNTER_ATTRIBUTION, useValue: readEncounterAttribution },
@@ -526,7 +528,7 @@ export { lockKeepPositionTarget } from './keep-position-target.js';
 
 export { readSavedPageMetadata } from './discovery-store.js';
 export { makeReadPublicContent, readShareableContent } from './shareable-content.js';
-export { readContentSequence } from './content-sequence.js';
+export { readContentSequence, readContentSequences } from './content-sequence.js';
 export { readScrollPlayFacts } from './scroll-play-facts.js';
 export { readScrollAskFacts } from './scroll-ask-facts.js';
 export { readScrollQuickAnswerFacts } from './scroll-quick-answer-facts.js';
