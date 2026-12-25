@@ -49,7 +49,7 @@ export function useCaptionPlacement({
   wide,
   view,
   rail,
-  sidesRight,
+  sides,
   bottomInset,
 }: {
   readonly heights: ChromeHeights;
@@ -59,7 +59,7 @@ export function useCaptionPlacement({
   readonly view: UniverseView;
   /** Which stops the level rail has here. */
   readonly rail: Parameters<typeof railOf>[1];
-  readonly sidesRight: number;
+  readonly sides: { readonly right: number };
   readonly bottomInset: number;
 }) {
   // The name and hint stand under the globe, and never reach the chips below it: on a short screen they are set smaller, and
@@ -78,9 +78,9 @@ export function useCaptionPlacement({
   const titleClear =
     voyage && titleBox !== null && captionHeight > 0
       ? railClearance(
-          railBoxes(railOf('planet', rail), stageSize, wide, sidesRight),
+          railBoxes(railOf('planet', rail), stageSize, wide, sides.right),
           { top: captionTop + titleBox.y, bottom: captionTop + titleBox.y + titleBox.height },
-          stageSize.width - spacing[6] - sidesRight,
+          stageSize.width - spacing[6] - sides.right,
         )
       : 0;
   // On a short phone the chips can leave the caption no room under a globe of the usual size: the caption then stands on

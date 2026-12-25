@@ -8,14 +8,14 @@ export function useSearchAnswer({
   searching,
   wide,
   view,
-  inCommon,
+  commonOf,
 }: {
   readonly voyage: boolean;
   readonly searching: boolean;
   readonly wide: boolean;
   readonly view: UniverseView;
   /** A friend's universe only: the systems you also have, and whether "What we have in common" is on. */
-  readonly inCommon: { readonly on: boolean; readonly shared: readonly string[] } | undefined;
+  readonly commonOf: { readonly on: boolean; readonly shared: readonly string[] } | undefined;
 }) {
   // The new look lights the systems that hold a match for what is typed: the search card reports them.
   const [litSystems, setLitSystems] = useState<readonly string[] | null>(null);
@@ -25,8 +25,8 @@ export function useSearchAnswer({
   );
   // On a friend's whole-universe stop the sky rings the systems you share from the start, and "What we have in common"
   // dims the rest; with none shared there is nothing to show.
-  const shared = voyage && view.kind === 'universe' ? inCommon?.shared : undefined;
-  const sharedOn = inCommon?.on === true;
+  const shared = voyage && view.kind === 'universe' ? commonOf?.shared : undefined;
+  const sharedOn = commonOf?.on === true;
   const searchAnswer = useMemo(
     () =>
       voyage && searching && !wide

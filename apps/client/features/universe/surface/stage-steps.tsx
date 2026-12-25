@@ -8,13 +8,13 @@ import { stepChrome } from '../animation/step-chrome';
 import { useUniverseAnimation } from '../animation/use-universe-animation';
 import { globePlacement } from '../planet/planet-globe';
 import type { Size, UniverseView } from '../universe-layout';
-import type { UniverseMapSession } from '../universe-session';
+import type { UniverseMapSession, UniverseViewState } from '../universe-session';
 
 export function useStageSteps({
   session,
   view,
   looks,
-  reducedMotion,
+  state,
   simple,
   wide,
   voyage,
@@ -22,7 +22,7 @@ export function useStageSteps({
   readonly session: UniverseMapSession;
   readonly view: UniverseView;
   readonly looks: readonly SceneLook[] | undefined;
-  readonly reducedMotion: boolean;
+  readonly state: UniverseViewState;
   readonly simple: boolean;
   readonly wide: boolean;
   readonly voyage: boolean;
@@ -37,7 +37,7 @@ export function useStageSteps({
     session,
     view,
     looks,
-    enabled: !reducedMotion && !simple && !wide && !voyage,
+    enabled: !state.reducedMotion && !simple && !wide && !voyage,
     globe: placement,
   });
   const step = animation.active;

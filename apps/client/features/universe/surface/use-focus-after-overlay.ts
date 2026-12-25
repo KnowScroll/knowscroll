@@ -5,24 +5,24 @@ import type { UniverseViewState } from '../universe-session';
 
 export function useFocusAfterOverlay({
   surface,
-  overlay,
+  state,
   wide,
   mapOpen,
   desktopTools,
   simple,
 }: {
   readonly surface: RefObject<ComponentRef<typeof View> | null>;
-  readonly overlay: UniverseViewState['overlay'];
+  readonly state: UniverseViewState;
   readonly wide: boolean;
   readonly mapOpen: boolean;
   readonly desktopTools: boolean;
   readonly simple: boolean;
 }) {
-  const previousOverlay = useRef(overlay);
+  const previousOverlay = useRef(state.overlay);
   useEffect(() => {
     const previous = previousOverlay.current;
-    previousOverlay.current = overlay;
-    if (Platform.OS !== 'web' || !wide || (overlay !== null && overlay !== 'place') || mapOpen) return;
+    previousOverlay.current = state.overlay;
+    if (Platform.OS !== 'web' || !wide || (state.overlay !== null && state.overlay !== 'place') || mapOpen) return;
     const trigger =
       previous === 'settings'
         ? 'universe-settings'
@@ -43,5 +43,5 @@ export function useFocusAfterOverlay({
       )?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [overlay, wide, mapOpen, desktopTools, simple, surface]);
+  }, [state.overlay, wide, mapOpen, desktopTools, simple, surface]);
 }

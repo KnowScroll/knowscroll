@@ -21,14 +21,14 @@ export function useDrawingFailures() {
 export function useDrawing({
   failures: { refusedPlanetId, unavailable, setUnavailable },
   session,
-  detail,
+  state,
   view,
   index,
   looks,
 }: {
   readonly failures: ReturnType<typeof useDrawingFailures>;
   readonly session: UniverseMapSession;
-  readonly detail: UniverseViewState['detail'];
+  readonly state: UniverseViewState;
   readonly view: UniverseView;
   readonly index: UniverseIndex;
   readonly looks: readonly SceneLook[] | undefined;
@@ -37,13 +37,13 @@ export function useDrawing({
   const planet = view.kind === 'planet' ? view.planet : undefined;
   const { palette } = usePlanetPlan(planet, index, looks);
   // The whole tab is the two plain lists: by the setting, because 3D failed, or for one planet whose world cannot be drawn.
-  const simpleDrawing = detail === 'low' || unavailable !== null;
+  const simpleDrawing = state.detail === 'low' || unavailable !== null;
   // A dropped context is not the person's choice: the lists stand in while 3D is tried again, and the "Simple view" switch
   // keeps saying only what they chose (#932). Every other reason (no WebGL, low memory) still shows it on.
   const drawingLost = unavailable === 'context-lost';
-  const simpleOn = detail === 'low' || (unavailable !== null && !drawingLost);
+  const simpleOn = state.detail === 'low' || (unavailable !== null && !drawingLost);
   useContextReturn(
-    drawingLost && detail !== 'low',
+    drawingLost && state.detail !== 'low',
     useCallback(() => setUnavailable((current) => (current === 'context-lost' ? null : current)), [setUnavailable]),
   );
   const simple = simpleDrawing || (view.kind === 'planet' && refusedPlanetId === view.planet.objectId);

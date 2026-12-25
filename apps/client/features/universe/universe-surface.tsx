@@ -144,13 +144,13 @@ export function UniverseSurface({
   // opens Browse (its search and the whole list, as the Browse chip did), Lately is a chip, and Settings is the last of
   // them and keeps Simple drawing. The old look, and the plain lists of Simple drawing, keep the Browse and Settings chips.
   const desktopTools = wide && voyage;
-  const inCommon = visitor?.inCommon;
-  const { keepLit, searchAnswer } = useSearchAnswer({ voyage, searching, wide, view, inCommon });
+  const commonOf = visitor?.inCommon;
+  const { keepLit, searchAnswer } = useSearchAnswer({ voyage, searching, wide, view, commonOf });
   const looks = looksOfState(state);
   const { palette, simpleDrawing, simpleOn, simple, turnSimple } = useDrawing({
     failures,
     session,
-    detail: state.detail,
+    state,
     view,
     index,
     looks,
@@ -168,12 +168,12 @@ export function UniverseSurface({
   const { mapOffered, mapOpen, openMap } = maps;
   // With the maps drawn, a region's own map takes the place of its card; Simple drawing keeps the card.
   const regionCard = state.overlay === 'place' && focused?.kind === 'region' && !mapOpen ? focused : undefined;
-  useFocusAfterOverlay({ surface, overlay: state.overlay, wide, mapOpen, desktopTools, simple });
+  useFocusAfterOverlay({ surface, state, wide, mapOpen, desktopTools, simple });
   const { stageSize, setStageSize, animation, chrome, leaving } = useStageSteps({
     session,
     view,
     looks,
-    reducedMotion: state.reducedMotion,
+    state,
     simple,
     wide,
     voyage,
@@ -202,7 +202,7 @@ export function UniverseSurface({
   const { landmarkOf, globeLandmarkOf } = landmarksOf({
     session,
     collection,
-    seenLandmark: state.seenLandmark,
+    state,
     visitor,
     wide,
     card,
@@ -243,7 +243,7 @@ export function UniverseSurface({
     wide,
     view,
     rail: { otherUniverses: outer !== null, ground: !visitor, web: hasWeb, groups: hasWeb && groupsRead !== null },
-    sidesRight: sides.right,
+    sides,
     bottomInset,
   });
   const captionOf = captionsOf({ index, visitor, voyage, wide, simple, sides, galaxies, heights, placement });
@@ -287,7 +287,7 @@ export function UniverseSurface({
     scope,
     voyage,
     wide,
-    inCommon,
+    commonOf,
     beyond,
     friendSheet,
     card,

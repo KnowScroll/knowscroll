@@ -60,7 +60,7 @@ export function sheetsOf({
 export function landmarksOf({
   session,
   collection,
-  seenLandmark,
+  state,
   visitor,
   wide,
   card,
@@ -73,7 +73,7 @@ export function landmarksOf({
 }: {
   readonly session: UniverseMapSession;
   readonly collection: CollectionView;
-  readonly seenLandmark: UniverseViewState['seenLandmark'];
+  readonly state: UniverseViewState;
   readonly visitor: object | undefined;
   readonly wide: boolean;
   readonly card: ReactNode;
@@ -95,7 +95,7 @@ export function landmarksOf({
   // See it and the close button both put the large card away for this landmark (#694). See it then shows the landmark
   // where it stands: its planet's globe, which paints the pennant. A landmark that waits has no place, so the list says so.
   const [newest] = collection.rows;
-  const seen = newest !== undefined && seenLandmark === newest.id;
+  const seen = newest !== undefined && state.seenLandmark === newest.id;
   // The button pressed is gone once the card folds, so keyboard and screen-reader focus moves to the pill that replaced it.
   const focusLandmarkPill = () => focusInSurface('universe-landmark-chip');
   const dismissLandmark = () => {

@@ -20,7 +20,7 @@ export function chipsRowsOf({
   scope,
   voyage,
   wide,
-  inCommon,
+  commonOf,
   beyond: { outer, atOuter, outerFriends },
   friendSheet,
   card,
@@ -45,7 +45,7 @@ export function chipsRowsOf({
   readonly voyage: boolean;
   readonly wide: boolean;
   /** A friend's "What we have in common" chip, where it is offered. */
-  readonly inCommon: { readonly chip: ReactNode } | undefined;
+  readonly commonOf: { readonly chip: ReactNode } | undefined;
   readonly beyond: FriendsBeyond;
   /** Whatever else is up over the map: most of these put the chips away. */
   readonly friendSheet: ReactNode;
@@ -101,7 +101,7 @@ export function chipsRowsOf({
       )
     ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null && !fallRunning ? (
       <View style={styles.chips}>
-        {voyage && shown.kind === 'universe' ? inCommon?.chip : null}
+        {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
           <SpaceChip
             testID="universe-map-open"
