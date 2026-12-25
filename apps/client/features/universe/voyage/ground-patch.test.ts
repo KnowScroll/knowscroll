@@ -1,7 +1,7 @@
 import { buildGlobe, chartWorld, type Chart, type GlobeWorld, type Loop } from '@knowscroll/scene-core';
 import { paletteOf } from '../planet/planet-palette';
 import { maskShapes, type PixelTarget } from './fill-loops';
-import { firstPixelNot } from './pixel-checks';
+import { firstPixelNot, pixelOf } from './pixel-checks';
 import {
   BAND_HEIGHT,
   BAND_UNITS_PER_RADIAN,
@@ -230,7 +230,7 @@ describe('painting the ground patch', () => {
     let clear = 0;
     let opaque = 0;
     const { data } = texture;
-    const wrong = firstPixelNot(patch.width * patch.height, (at) => {
+    const holds = (at: number) => {
       const red = data[at * 4]!;
       const green = data[at * 4 + 1]!;
       const blue = data[at * 4 + 2]!;
@@ -238,7 +238,11 @@ describe('painting the ground patch', () => {
       if (alpha === 0) clear += 1;
       if (alpha === 255) opaque += 1;
       return Math.max(red, green, blue) <= alpha && (alpha !== 0 || red + green + blue === 0);
-    });
+    };
+    const wrong = firstPixelNot(patch, holds, (at) => ({
+      found: pixelOf(data, at),
+      expected: 'no channel above the alpha, and all of them 0 where the alpha is 0',
+    }));
     expect(wrong).toBeNull();
     expect(clear).toBeGreaterThan(0);
     expect(opaque).toBeGreaterThan(0);

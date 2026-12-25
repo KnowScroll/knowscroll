@@ -228,6 +228,16 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
     expect(await resumeOf(person)).toBeNull();
   });
 
+  it('picks up from openings of Scrolls only, not from an exposure recorded as a Reel', async () => {
+    const person = await seedPerson(database.db);
+    await readPart(person, parts.one);
+    expect(await resumeOf(person)).toMatchObject({ assetId: parts.two.assetId });
+    await sql`update experience.exposures set kind = 'reel' where universe_id = ${person.universeId}::uuid`.execute(
+      database.db,
+    );
+    expect(await resumeOf(person)).toBeNull();
+  });
+
   async function hide(person: FixturePerson, assetId: string) {
     await sql`insert into experience.action_state (universe_id, privacy_epoch, asset_id, hidden)
       values (${person.universeId}::uuid, 1, ${assetId}::uuid, true)`.execute(database.db);

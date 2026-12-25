@@ -72,6 +72,31 @@ const sunOf = async (page: Page) => {
   return { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
 };
 
+/**
+ * A press and a drag to the right with no rest between: the browser is told that the first of its `steps` came 10 ms after
+ * the press, however busy the page is. The app takes 280 ms between the two for a rest. Playwright's own mouse cannot keep
+ * them that close: before a move with the button down it asks the page about drag and drop, awaited or not.
+ */
+async function dragAtOnce(page: Page, from: { x: number; y: number }, by: number, steps: number): Promise<void> {
+  const browser = await page.context().newCDPSession(page);
+  const send = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, timestamp?: number) =>
+    browser.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y: from.y,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      ...(timestamp === undefined ? {} : { timestamp }),
+    });
+  const pressed = Date.now() / 1000;
+  await send('mousePressed', from.x, pressed);
+  await send('mouseMoved', from.x + by / steps, pressed + 0.01);
+  for (let step = 2; step <= steps; step += 1) await send('mouseMoved', from.x + (by * step) / steps);
+  await send('mouseReleased', from.x + by);
+  await browser.detach();
+}
+
 test('at a star a finger drags the sun, its planets follow, and it glides home when let go', async ({ page }) => {
   test.setTimeout(180_000);
   const paths: string[] = [];
@@ -160,20 +185,15 @@ test('a finger held still on empty sky then moved stirs the dust instead of turn
   const after = await centreOf(star);
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(6);
 
-  // The same move made at once (no rest) turns the view, as it always has. A slow machine can hand the browser the move so
-  // late after the press that it is a rest (280 ms), so it is made again until it came in time.
-  await expect(async () => {
-    await page.mouse.move(sky.x, sky.y);
-    await page.mouse.down();
-    await page.mouse.move(sky.x + 120, sky.y, { steps: 8 });
-    await page.mouse.up();
-    await expect
-      .poll(async () => {
-        const now = await centreOf(star);
-        return Math.hypot(now.x - before.x, now.y - before.y);
-      })
-      .toBeGreaterThan(15);
-  }).toPass({ timeout: 90_000 });
+  // The same move made at once (no rest) turns the view, as it always has.
+  await page.mouse.move(sky.x, sky.y);
+  await dragAtOnce(page, sky, 120, 8);
+  await expect
+    .poll(async () => {
+      const now = await centreOf(star);
+      return Math.hypot(now.x - before.x, now.y - before.y);
+    })
+    .toBeGreaterThan(15);
   expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
 });
 

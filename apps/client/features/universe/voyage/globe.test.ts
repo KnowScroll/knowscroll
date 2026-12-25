@@ -363,16 +363,18 @@ describe('how the globe lays weather over land and recolours land not reached', 
     const band = painter.result();
     let closedTexels = 0;
     let weatherTexels = 0;
-    const wrong = firstPixelNot(512 * 256, (at) => {
-      const read = (data: Uint8Array): Rgba4 => [
-        data[at * 4]! / 255,
-        data[at * 4 + 1]! / 255,
-        data[at * 4 + 2]! / 255,
-        data[at * 4 + 3]! / 255,
-      ];
-      const land = read(band.data);
-      const weather = read(band.weather!.data);
-      const got = composeLand(land, band.closed![at]! / 255, weather, shift, 1);
+    const read = (data: Uint8Array, at: number): Rgba4 => [
+      data[at * 4]! / 255,
+      data[at * 4 + 1]! / 255,
+      data[at * 4 + 2]! / 255,
+      data[at * 4 + 3]! / 255,
+    ];
+    const composed = (at: number) =>
+      composeLand(read(band.data, at), band.closed![at]! / 255, read(band.weather!.data, at), shift, 1);
+    const holds = (at: number) => {
+      const land = read(band.data, at);
+      const weather = read(band.weather!.data, at);
+      const got = composed(at);
       // No weather: the texel is the band's own, and where land not reached is flat grey (its ink and a texel at its edge are
       // not) it is the ground grey, to within a byte's rounding.
       if (band.closed![at] === 255) {
@@ -386,7 +388,11 @@ describe('how the globe lays weather over land and recolours land not reached', 
       } else if (!got.every((value, channel) => Math.abs(value - land[channel]!) < 5e-10)) return false;
       if (weather[3] > 0) weatherTexels += 1;
       return true;
-    });
+    };
+    const wrong = firstPixelNot({ width: 512, height: 256 }, holds, (at) => ({
+      found: composed(at),
+      expected: band.closed![at] === 255 ? solid(groundGrey) : read(band.data, at),
+    }));
     expect(wrong).toBeNull();
     // There was land not reached and weather to take off, so the checks above looked at something.
     expect(closedTexels).toBeGreaterThan(1000);
