@@ -13,7 +13,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Sign-in | [redeem-screen.tsx](auth/redeem-screen.tsx) | Explicit link redemption; opening a link alone does not redeem it |
 | App navigation | [app-navigation.tsx](shell/app-navigation.tsx) | Tab/rail navigation and current route |
 | Explore | [explore-screen.tsx](explore/explore-screen.tsx) | Mount the encounter or first-arrival screen |
-| Encounter | [encounter-session.ts](encounter/encounter-session.ts) | Open offers, activate the chosen encounter, navigate and own its recorders |
+| Encounter | [encounter-session.ts](encounter/encounter-session.ts), [guide](encounter/README.md) | Open offers, activate the chosen encounter, navigate and own its recorders |
 | Direct Scroll | [scroll-screen.tsx](scroll/scroll-screen.tsx) | Open, activate, parse and render an exact Scroll revision |
 | Direct Reel | [reel-screen.tsx](reel/reel-screen.tsx) | Playback grants and scoped player lifetime |
 | Keep | [saved-screen.tsx](saved/saved-screen.tsx) | List actual saved items, restore a place and remove with Undo |
