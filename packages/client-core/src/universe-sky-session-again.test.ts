@@ -95,6 +95,18 @@ describe('a system whose read keeps disagreeing with the map', () => {
     expect(t.places(bad)).toEqual([0, 0, 1, 3, 7]);
   });
 
+  it('stays given up when its last read ends while the sky is being read', async () => {
+    const slow = systemId(1);
+    const t = clocked(skyWorld(2), async (call, fallback) => {
+      await new Promise((resolve) => setTimeout(resolve, about(call) === slow ? 1200 : 1000));
+      return isChunk(call) ? stale(fallback()) : fallback();
+    });
+    t.s.start();
+    await t.pass(120);
+    expect(t.s.getState()).toMatchObject({ status: 'ready', failedSystemIds: [systemId(0), slow] });
+    expect(t.skyAt).toHaveLength(5);
+  });
+
   it('does not hold up another system while it waits', async () => {
     const t = clocked(
       skyWorld(40),

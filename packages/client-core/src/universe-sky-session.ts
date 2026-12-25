@@ -116,7 +116,8 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
   };
   const settleIdle = () => {
     if (inFlight.size > 0 || needsLoad()) return;
-    if (!refreshRequested) againInARow = 0;
+    // During a run nothing is decided yet: its end gives the failed systems another try.
+    if (!refreshRequested && !running) againInARow = 0;
     for (const waiter of idleWaiters.splice(0)) waiter();
   };
   const whenIdle = () =>
