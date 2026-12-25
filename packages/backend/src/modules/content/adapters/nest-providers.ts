@@ -16,6 +16,7 @@ import {
   READ_EXACT_ENCOUNTER,
   READ_OFFER_ENCOUNTER,
   READ_CONTINUATIONS,
+  READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_TOPICS,
@@ -82,6 +83,7 @@ import {
   readEncounterAttribution,
   readPlayLevel,
 } from './discovery-store.js';
+import { readNextLinks } from './continuity-sql.js';
 import { makeRenderScroll } from './render-scroll.js';
 import { readScrollPlayFacts } from './scroll-play-facts.js';
 import { readScrollAskFacts } from './scroll-ask-facts.js';
@@ -149,6 +151,7 @@ export function contentProviders() {
     { provide: READ_EXACT_ENCOUNTER, useValue: readExactEncounter },
     { provide: READ_OFFER_ENCOUNTER, useValue: readOfferEncounter },
     { provide: READ_CONTINUATIONS, useValue: readContinuations },
+    { provide: READ_NEXT_LINKS, useValue: readNextLinks },
     { provide: READ_SERIES_TOTAL, useValue: readSeriesTotal },
     { provide: RESOLVE_CONTINUITY_LINK, useValue: resolveContinuityLink },
     { provide: READ_ENCOUNTER_TOPICS, useValue: readEncounterTopics },
