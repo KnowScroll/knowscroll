@@ -7,8 +7,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { AREAS, EVERY_SCREEN, FOLDERS } from './browser-areas.mjs';
-import { decide, TEXT_READ_BY_TESTS } from './decide.mjs';
+import { AREAS, EVERY_SCREEN, FOLDERS, SCREENS } from './browser-areas.mjs';
+import { decide, packageSides, sideOf, TEXT_READ_BY_TESTS } from './decide.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const real = {
@@ -40,7 +40,7 @@ const source = {
   'apps/client/features/gallery/talk.tsx': "import '../threads/bubble';",
   'apps/client/features/threads/bubble.tsx': '',
   'apps/client/platform/http.ts': '',
-  'apps/client/e2e/rooms-smoke.spec.ts': "import './rooms-fixture';",
+  'apps/client/e2e/rooms-feed-smoke.spec.ts': "import './rooms-fixture';",
   'apps/client/e2e/rooms-fixture.ts': '',
   'apps/client/e2e/universe-smoke.spec.ts': "import '../features/universe/sky.fixture';",
   'apps/client/e2e/talk-smoke.spec.ts': '',
@@ -82,13 +82,8 @@ test('a text file that a test reads counts for that side', () => {
   assert.equal(choose('docs/v2/operations/cutroom-and-spend.md').level, 'backend');
 });
 
-test('the backend side runs no client job, and the lab only for what it exercises', () => {
+test('the backend side runs no client job', () => {
   assert.deepEqual(choose('packages/backend/src/modules/composer/rank.ts').outputs, { client: 'skip', e2e: 'skip' });
-  assert.deepEqual(choose('packages/backend/src/modules/rooms/room.ts').outputs, {
-    simulation: 'skip',
-    client: 'skip',
-    e2e: 'skip',
-  });
 });
 
 test('the client side runs no backend job but the tests that read the whole repository', () => {
@@ -102,12 +97,12 @@ test('the client side runs no backend job but the tests that read the whole repo
   );
   assert.equal(outputs.component_files, 'features/rooms/list.tsx features/shell/route-map.test.ts');
   assert.deepEqual(JSON.parse(outputs.client_matrix), [{ part: 'components, related', shard: '1/1' }]);
-  assert.deepEqual(specsOf('apps/client/features/rooms/list.tsx'), ['rooms-smoke.spec.ts', 'web-smoke.spec.ts']);
+  assert.deepEqual(specsOf('apps/client/features/rooms/list.tsx'), ['rooms-feed-smoke.spec.ts', 'web-smoke.spec.ts']);
 });
 
 test('a changed file brings the areas of the folders that import it, and not the gallery', () => {
   assert.deepEqual(specsOf('apps/client/features/rooms/mark.tsx'), [
-    'rooms-smoke.spec.ts',
+    'rooms-feed-smoke.spec.ts',
     'universe-smoke.spec.ts',
     'web-smoke.spec.ts',
   ]);
@@ -125,7 +120,7 @@ test('what every screen loads, or no folder of the map holds, runs every browser
 
 test('a spec runs itself, a fixture its users, and a component test no browser', () => {
   assert.deepEqual(specsOf('apps/client/e2e/talk-smoke.spec.ts'), ['talk-smoke.spec.ts']);
-  assert.deepEqual(specsOf('apps/client/e2e/rooms-fixture.ts'), ['rooms-smoke.spec.ts']);
+  assert.deepEqual(specsOf('apps/client/e2e/rooms-fixture.ts'), ['rooms-feed-smoke.spec.ts']);
   assert.equal(specsOf('apps/client/e2e/lonely.ts'), undefined);
   assert.equal(choose('apps/client/features/rooms/list.test.tsx').outputs.e2e, 'skip');
   assert.equal(choose('apps/client/maestro/flow.yaml').outputs.e2e, 'skip');
@@ -231,6 +226,78 @@ test('a client change still runs the backend tests that walk the whole repositor
       /['"`](apps|packages)['"`]/.test(real.read(path)),
   );
   assert.deepEqual(elsewhere, [], 'the repository scans only look in packages/backend');
+});
+
+// The lab reaches every backend module, through the queue list, the erasure registry and each other.
+test('no change of the backend side skips the simulation lab', () => {
+  const sides = packageSides(real.tracked, real.read);
+  const oneOfEachFolder = new Map(
+    real.tracked.filter((path) => sideOf(path, sides) === 'backend').map((path) => [dirname(path), path]),
+  );
+  const skipped = [...oneOfEachFolder.values()].filter(
+    (path) => decide({ files: [path], ...real }).outputs.simulation === 'skip',
+  );
+  assert.deepEqual(skipped, []);
+});
+
+test('what a test or its helper reads across the two sides still runs it when that changes', () => {
+  const sides = packageSides(real.tracked, real.read);
+  const writtenPath = /['"`]((?:\.\.\/)+[^'"`$]*|(?:apps|packages)\/[\w-]+\/[^'"`$]*)/g;
+  const missed = [];
+  let checked = 0;
+  for (const reader of real.tracked) {
+    const side = /\.([cm]?js|tsx?)$/.test(reader) ? sideOf(reader, sides) : null;
+    // The boundary probes run in `static`, which is whole for any code; no check runs the native flows.
+    if (!['backend', 'client'].includes(side) || /^tests\/integration\/boundaries\/|\/maestro\//.test(reader)) continue;
+    const code = real.read(reader).replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+    for (const [, written] of code.matchAll(writtenPath)) {
+      const target = (written.startsWith('.') ? join(dirname(reader), written) : written).replace(/\/$/, '');
+      const changed = real.tracked.find((path) => path === target || path.startsWith(`${target}/`));
+      const other = changed && sideOf(changed, sides);
+      if (!['backend', 'client'].includes(other) || other === side) continue;
+      checked += 1;
+      const { outputs } = decide({ files: [changed], ...real });
+      const runs =
+        side === 'client'
+          ? outputs.client !== 'skip'
+          : outputs.backend !== 'skip' &&
+            (outputs.backend !== 'scans' || outputs.scans.split(' ').includes(reader.replace('packages/backend/', '')));
+      if (!runs) missed.push(`${reader} reads ${target}`);
+    }
+  }
+  assert.ok(checked > 2, 'the search for paths finds nothing any more');
+  assert.deepEqual(missed, []);
+  // What the recorder imports is run with it.
+  const { outputs } = decide({ files: ['packages/client-core/src/account-scope.ts'], ...real });
+  assert.deepEqual(outputs, {});
+});
+
+test('a spec is in the area of every screen whose address it writes out', () => {
+  // `endsWith('/…')` is how a spec picks out an API request, not a screen.
+  const address = /(?<!endsWith\()(?:['"`]\/|toHaveURL\(\/\\\/)([a-z]+)(?=[/?#'"`$\\])/g;
+  const missing = specs
+    .filter((spec) => !EVERY_SCREEN.some((prefix) => spec.startsWith(prefix)))
+    .flatMap((spec) => {
+      const screens = [...real.read(`apps/client/e2e/${spec}`).matchAll(address)].map((match) => SCREENS[match[1]]);
+      return [...new Set(screens.filter(Boolean))]
+        .filter((folder) => !FOLDERS[folder].some((area) => AREAS[area].some((prefix) => spec.startsWith(prefix))))
+        .map((folder) => `${spec} opens ${folder}`);
+    });
+  assert.deepEqual(missing, [], 'add these specs to the area in scripts/checks/browser-areas.mjs');
+
+  // A new screen needs a line in SCREENS.
+  const routes = real.tracked
+    .map((path) => /^apps\/client\/app\/(?:\([\w-]+\)\/)*([\w-]+)(?:\/|\.tsx$)/.exec(path)?.[1])
+    .filter((route) => route && !/^(_layout|index|gallery)/.test(route));
+  assert.deepEqual([...new Set(routes)].filter((route) => !SCREENS[route]), []);
+});
+
+test('a required job skips only when a plan that succeeded said so', () => {
+  const workflow = real.read('.github/workflows/checks.yml');
+  for (const job of ['simulation', 'build', 'release']) {
+    const condition = new RegExp(`\n  ${job}:\n(?:    .*\n)*?    if: (.*)\n`).exec(workflow)[1];
+    assert.ok(condition.includes(`!(needs.plan.result == 'success' && needs.plan.outputs.${job} == 'skip')`), job);
+  }
 });
 
 // The shell around the decision, on a throwaway repository.

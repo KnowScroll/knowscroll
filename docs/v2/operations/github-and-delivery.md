@@ -31,13 +31,13 @@ A pull request into `dev` runs only the checks its change can affect; the merge 
 | The change | Runs |
 |---|---|
 | Only text (`docs/**`, `*.md`) and deploy files no check reads (`ops/vps/ansible/` except the Caddy files) | `integrity`, the format check |
-| Backend side (`apps/api`, `apps/worker`, `packages/backend`, `migrations`, `tests/integration`, a document a test reads) | every backend job and `static`; `simulation` unless only modules the lab does not exercise changed; no client job |
-| Client side (`apps/client`, `packages/ui`, `client-core`, `design-tokens`) | `static`, `client`; of the backend only the tests that read the whole repository |
-| Both sides | both of the above |
+| Backend side (`apps/api`, `apps/worker`, `packages/backend`, `migrations`, `tests/integration`, a document a test reads) | every backend job, `simulation` included, and `static`; no client job |
+| Client side (`apps/client`, `packages/ui`, `client-core`, `design-tokens`) | `static`, `client`; of the backend only the tests that can see client files (they walk the repository, or read a path on the client side) |
+| Both sides, or client code that backend tests run (the Reel recorder in `client-core` and what it imports) | both of the above |
 | Anything used by both sides (`contracts`, `scroll-model`, `scene-core`), a manifest, lockfile, configuration, workflow, `scripts/`, the plan itself, or a path no rule knows | everything |
 
-- On the client side, when only `apps/client` source changed, jest runs the tests related to the changed files plus those that read files or the route tree at run time. The browser smoke runs the specs of the changed folders and of the folders that import them ([`scripts/checks/browser-areas.mjs`](../../../scripts/checks/browser-areas.mjs)); a shared folder runs all of them.
-- Merge group, dispatch and non-reused push runs, and pull requests into any other branch, always run everything. A plan that fails writes nothing, which also runs everything; a gate accepts a skipped part only when a successful plan said to skip it.
+- On the client side, when only `apps/client` source changed, jest runs the tests related to the changed files plus those that read files or the route tree at run time. The browser smoke runs the specs of the changed folders and of the folders that import them ([`scripts/checks/browser-areas.mjs`](../../../scripts/checks/browser-areas.mjs)); a shared folder runs all of them. A spec that writes out the address of a screen belongs to that screen's area; `plan.test.mjs` holds the map to it.
+- Merge group, dispatch and non-reused push runs, and pull requests into any other branch, always run everything. A plan that fails normally writes nothing, so everything runs. `simulation`, `build`, `release` and the gates believe `skip` only from a plan that succeeded.
 - A required check that failed only in the queue: read the merge group run, fix on the pull request, queue again.
 
 - A deploy that fails with "no successful push, merge group or dispatch checks run" looked before GitHub listed the finished run. Re-run that deploy (`gh run rerun <id>`) and confirm the commit with `/health`.

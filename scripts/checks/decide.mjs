@@ -24,23 +24,14 @@ const READ_BY_NO_CHECK = /^ops\/vps\/ansible\/(?!roles\/caddy\/files\/)/;
 const CONFIGURATION =
   /(^|\/)(package\.json|tsconfig[^/]*\.json|[^/]*\.config(\.[\w-]+)?\.[cm]?[jt]s|jest\.(setup|resolver)[^/]*|app\.json|nest-cli\.json|kysely-codegen\.json|serve-export\.mjs|split(-plan|\.test)?\.mjs|\.[^/]*rc(\.json)?|\.squawk\.toml)$/;
 
-/** The simulation lab never needs a run when every backend file changed is under one of these. */
-const NOT_IN_THE_LAB = [
-  'apps/api/',
-  'apps/worker/',
-  'tests/integration/evaluation/',
-  'tests/integration/load/',
-  'tests/integration/modules/',
-  'tests/integration/release/',
-  ...['feedback', 'matchmaker', 'messages', 'notices', 'operator', 'play', 'rooms', 'scenarios', 'social'].map(
-    (module) => `packages/backend/src/modules/${module}/`,
-  ),
-];
-
 /** Tests that reach files by reading them, or a whole route tree: no import graph can relate them. */
 const READS_AT_RUN_TIME = /\b(renderRouter|readFileSync|readdirSync|readFile|readdir|require\.context)\s*\(/;
 /** A backend test that reads the whole repository's source, the client's included. */
 const NAMES_THE_REPOSITORY = /['"`](apps|packages)['"`/]/;
+/** A path written out from where the file sits: `'../../design-tokens/fonts'`. */
+const WRITTEN_PATH = /['"`]((?:\.\.\/)+[^'"`$]*)/g;
+/** Client files that backend tests run by their path, which no manifest says. With what they import, they count for both sides. */
+const RUN_BY_BACKEND_TESTS = ['packages/client-core/src/recorder/reel-recorder.ts'];
 
 /** Anything else in a file name could break out of a workflow output or a shell word list. */
 const PLAIN_PATH = /^[\w@()[\]+./-]+$/;
@@ -84,19 +75,24 @@ const IMPORT =
   /(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:[^;'"]*?\sfrom\s+)?['"](\.[^'"]+)['"]|\b(?:import|require)\(\s*['"](\.[^'"]+)['"]\s*\)/g;
 const VARIANTS = ['', '.ts', '.tsx', '.web.ts', '.web.tsx', '.native.ts', '.native.tsx', '/index.ts', '/index.tsx'];
 
-/** For every client file, the client and browser-test files that import it (types alone do not count). */
+/** The files of this repository that a file imports by a relative path (types alone do not count). */
+function importsOf(from, files, read) {
+  return [...read(from).matchAll(IMPORT)].flatMap(([, typeOnly, named, called]) => {
+    if (typeOnly) return [];
+    const base = posix.join(posix.dirname(from), named ?? called);
+    return VARIANTS.map((ending) => base + ending).filter((path) => files.has(path));
+  });
+}
+
+/** For every client file, the client and browser-test files that import it. */
 function importersIn(tracked, read) {
   const files = new Set(tracked);
   const importers = new Map();
   for (const from of tracked) {
     if (!from.startsWith(CLIENT) || !/\.[cm]?[jt]sx?$/.test(from) || /\.test\.[^/]+$/.test(from)) continue;
-    for (const [, typeOnly, named, called] of read(from).matchAll(IMPORT)) {
-      if (typeOnly) continue;
-      const base = posix.join(posix.dirname(from), named ?? called);
-      for (const to of VARIANTS.map((ending) => base + ending).filter((path) => files.has(path))) {
-        if (!importers.has(to)) importers.set(to, []);
-        importers.get(to).push(from);
-      }
+    for (const to of importsOf(from, files, read)) {
+      if (!importers.has(to)) importers.set(to, []);
+      importers.get(to).push(from);
     }
   }
   return importers;
@@ -167,12 +163,30 @@ export function componentTests(files, tracked, read) {
   };
 }
 
-const repositoryScans = (tracked, read) =>
+/** Whether a file names a way out of its own package that ends on the client side. */
+function pathsReachTheClient(path, text, sides) {
+  const client = [...sides].filter(([, side]) => side === 'client').map(([directory]) => `${directory}/`);
+  return [...text.matchAll(WRITTEN_PATH)].some(([, written]) => {
+    const target = posix.join(posix.dirname(path), written, '/');
+    return target === './' || client.some((dir) => dir.startsWith(target) || target.startsWith(dir));
+  });
+}
+
+/** The backend's tests that can see a client file, so that a change on the client side alone must run them. */
+const repositoryScans = (tracked, read, sides) =>
   tracked.filter((path) => {
     if (!path.startsWith('packages/backend/src/') || !path.endsWith('.test.ts')) return false;
     const text = read(path);
-    return NAMES_THE_REPOSITORY.test(text) && READS_AT_RUN_TIME.test(text);
+    return (NAMES_THE_REPOSITORY.test(text) && READS_AT_RUN_TIME.test(text)) || pathsReachTheClient(path, text, sides);
   });
+
+/** The client files whose change must run the backend side too. */
+function runByBackendTests(tracked, read) {
+  const files = new Set(tracked);
+  const found = new Set(RUN_BY_BACKEND_TESTS.filter((path) => files.has(path)));
+  for (const next of found) for (const to of importsOf(next, files, read)) found.add(to);
+  return found;
+}
 
 const named = (files) => `${files.slice(0, 5).join(', ')}${files.length > 5 ? `, and ${files.length - 5} more` : ''}`;
 
@@ -192,7 +206,10 @@ export function decide({ files, tracked, read }) {
 
   const sides = packageSides(tracked, read);
   const by = { text: [], backend: [], client: [], unclear: [] };
-  for (const file of files) by[sideOf(file, sides)].push(file);
+  const both = runByBackendTests(tracked, read);
+  for (const file of files) {
+    for (const side of both.has(file) ? ['backend', 'client'] : [sideOf(file, sides)]) by[side].push(file);
+  }
   if (by.unclear.length > 0) {
     return everything(`shared by both sides, configuration, or a path no rule knows: ${named(by.unclear)}`);
   }
@@ -218,12 +235,9 @@ export function decide({ files, tracked, read }) {
     skip('simulation', 'build', 'release');
     outputs.backend = 'scans';
     outputs.backend_matrix = JSON.stringify([{ part: 'repository scans' }]);
-    outputs.scans = repositoryScans(tracked, read)
+    outputs.scans = repositoryScans(tracked, read, sides)
       .map((path) => path.slice('packages/backend/'.length))
       .join(' ');
-  } else if (by.backend.every((file) => NOT_IN_THE_LAB.some((prefix) => file.startsWith(prefix)))) {
-    skip('simulation');
-    why.push('no simulation: the lab does not exercise what changed');
   }
 
   if (!client) {

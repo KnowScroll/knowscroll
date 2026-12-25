@@ -10,9 +10,21 @@
 
 /** An area is the spec files whose names start with one of these. */
 export const AREAS = {
-  universe: ['universe-', 'space-gallery', 'visit-', 'rooms-sky-'],
+  universe: ['universe-', 'space-gallery', 'visit-', 'rooms-sky-', 'simpler-', 'friends-'],
   rooms: ['rooms-', 'reader-back-'],
-  talk: ['talk-', 'thread-', 'share-', 'friends-'],
+  talk: [
+    'talk-',
+    'thread-',
+    'share-',
+    'friends-',
+    // These open Conversations or Friends on their way.
+    'reader-back-',
+    'rooms-links-',
+    'rooms-matching-',
+    'rooms-private-',
+    'rooms-smoke',
+    'visit-',
+  ],
   reader: [
     'ask-',
     'blocks-',
@@ -37,8 +49,29 @@ export const AREAS = {
     'scroll-reader-',
     'share-',
     'simpler-',
+    // These open Explore, a Scroll or a Reel on their way.
+    'rooms-reels-',
+    'talk-banner-',
+    'talk-name-card-',
+    'thread-scroll-',
+    'universe-collection-',
+    'universe-empty-sky-',
+    'universe-system-finds-',
   ],
-  account: ['account-', 'auth-', 'operator-review-', 'privacy-'],
+  account: [
+    'account-',
+    'auth-',
+    'operator-review-',
+    'privacy-',
+    // These open the account or the sign-in screens on their way.
+    'covers-',
+    'friends-',
+    'live-pictures',
+    'reader-back-',
+    'recording-',
+    'talk-banner-',
+    'talk-seen-',
+  ],
   /** The specs of the gallery export. */
   gallery: [
     'folio-gallery',
@@ -54,6 +87,29 @@ export const AREAS = {
 
 /** These walk many screens, so they run for every change to client source. */
 export const EVERY_SCREEN = ['a11y-', 'appearance-', 'gallery-smoke', 'keyboard-', 'reflow-', 'security-', 'web-'];
+
+/**
+ * The folder behind each address. `plan.test.mjs` reads the addresses every spec writes out and fails
+ * when the spec is not in that folder's area.
+ */
+export const SCREENS = {
+  account: 'features/account',
+  conversations: 'features/conversations',
+  explore: 'features/explore',
+  friends: 'features/friends',
+  operator: 'features/operator-review',
+  recover: 'features/auth',
+  redeem: 'features/auth',
+  reel: 'features/reel',
+  rooms: 'features/rooms',
+  saved: 'features/saved',
+  scroll: 'features/scroll',
+  signin: 'features/auth',
+  threads: 'features/threads',
+  universe: 'features/universe',
+  visit: 'features/visit',
+  welcome: 'features/auth',
+};
 
 export const FOLDERS = {
   'app/(auth)': ['account'],

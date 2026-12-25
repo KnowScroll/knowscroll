@@ -25,7 +25,8 @@ spec name prefixes, and each client folder names its area. A changed file also b
 folders that import it. A changed spec runs itself and a changed fixture or helper the specs that
 import it. A folder that is not in the map is shared and runs everything.
 
-**A new spec must start with a prefix of an area**, or `plan.test.mjs` (in the `static` job) fails.
+**A new spec must start with a prefix of an area**, and be in the area of every screen whose address it
+writes out (`page.goto('/explore')`), or `plan.test.mjs` (in the `static` job) fails.
 
 ## How CI shares out the tests
 
