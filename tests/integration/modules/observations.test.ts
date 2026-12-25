@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   ActiveDwellPayloadSchema,
   BlockInteractionPayloadSchema,
@@ -78,11 +78,11 @@ describe('observation intake (real database)', () => {
     return { person, exposure: await openActive(useCases, person, starter) };
   }
 
-  /** Stores `count` old observations of the exposure without going through the intake. */
-  async function fill(person: FixturePerson, exposure: OpenedFixture, count: number): Promise<void> {
+  /** Stores `count` old observations of the exposure without going through the intake, numbered from `from`. */
+  async function fill(person: FixturePerson, exposure: OpenedFixture, count: number, from = 1): Promise<void> {
     await sql`insert into evidence.observations (universe_id, id, event_id, session_id, device_sequence, exposure_id, seq, asset_id, asset_revision, schema_version, kind, instrumentation_version, occurred_at, received_at, payload, privacy_epoch)
       select ${person.universeId}::uuid, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, ${exposure.exposureId}::uuid, n, ${exposure.assetId}::uuid, ${exposure.assetRevision}, 'interaction.v1', 'scroll.active_dwell', 1, now(), now(), '{"activeIntervalsMs":[]}'::jsonb, 1
-      from generate_series(1, ${count}::int) as n`.execute(database.db);
+      from generate_series(${from}::int, ${from + count - 1}::int) as n`.execute(database.db);
   }
 
   it('refuses Reel playback for a Scroll exposure without storing evidence or work', async () => {
@@ -413,6 +413,29 @@ describe('observation intake (real database)', () => {
     expect(await storedSequences(exposure)).toEqual([1, 2]);
   });
 
+  it('still answers duplicate for a stored event that is sent again after a week', async () => {
+    const { person, exposure } = await setup();
+    const sent = event(exposure, dwell([0, 500]));
+    expect(verdicts(await ingest(person, [sent]))).toEqual(['accepted']);
+    // Only the clock moves: the retry carries the same body, and a new event of that age is refused.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 8 * 24 * 3_600_000 });
+    try {
+      expect(verdicts(await ingest(person, [sent, { ...sent, eventId: randomUUID() }]))).toEqual([
+        'duplicate',
+        'too_old',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('numbers the next observation after the highest stored one, not after how many are stored', async () => {
+    const { person, exposure } = await setup();
+    await fill(person, exposure, 1, 7);
+    expect(verdicts(await ingest(person, [event(exposure, dwell([0, 500]))]))).toEqual(['accepted']);
+    expect(await storedSequences(exposure)).toEqual([7, 8]);
+  });
+
   it('cuts at the intake limit in the middle of a batch, for that exposure only', async () => {
     const { person, exposure } = await setup();
     const other = await openActive(useCases, person, starter);
@@ -495,6 +518,40 @@ describe('observation intake (real database)', () => {
         'lineage_mismatch',
         'accepted',
       ]);
+    } finally {
+      await recorded.close();
+    }
+  });
+
+  it("bounds a recorder session's claims by the session's start, however long ago the activation was", async () => {
+    const recorded = await scrollUseCases(database, { recording: true });
+    try {
+      const person = await recordingPerson(database);
+      const exposure = await openActive(recorded, person, starter, { activate: false });
+      const sessionId = randomUUID();
+      const activated = await recorded.activateExposure(person.authority, {
+        commandId: sessionId,
+        exposureId: exposure.exposureId,
+        recordingGeneration: 1,
+      });
+      expect(activated.kind).toBe('activated');
+      // The session started just now; the exposure is made to look activated ten minutes ago.
+      await activatedAgo(database.db, exposure.exposureId, 10);
+      const result = await recorded.ingestObservations(person.authority, {
+        version: 'observation-batch.v2',
+        recordingGeneration: 1,
+        instrumentationVersion: 1,
+        events: [event(exposure, dwell([0, 300_000]), { sessionId })],
+      });
+      expect(verdicts(result)).toEqual(['accepted']);
+      const row = await database.db
+        .selectFrom('evidence.observations')
+        .select(['bounded', 'payload'])
+        .where('universe_id', '=', person.universeId)
+        .executeTakeFirstOrThrow();
+      expect(row.bounded).toBe(true);
+      const body = ActiveDwellPayloadSchema.parse(StoredEnvelope.parse(row.payload).body);
+      expect(body.activeIntervalsMs[0]?.[1]).toBeLessThan(30_000);
     } finally {
       await recorded.close();
     }
