@@ -3,11 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { readSystemFinds, type AccountScope, type SystemFind, type SystemFindsRead } from '@knowscroll/client-core';
 import { space, spacing } from '@knowscroll/design-tokens';
-import { Button, Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
+import { Button, Icon, Text, useFocusRing } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
-
-const GLASS = 'rgba(6,26,38,0.92)';
-const GLASS_EDGE = 'rgba(255,255,255,0.15)';
+import { GlassSheet } from './glass-sheet';
 
 /** What the sheet says for a format the system has nothing in yet: said plainly, never a link that leads nowhere. */
 export const emptyFormat = (format: 'Reels' | 'Scrolls', system: string) => `No ${format} in ${system} yet.`;
@@ -57,23 +55,13 @@ export function SystemFindsSheet({
         : { pathname: '/scroll/[assetId]', params: { assetId: find.assetId } },
     );
   return (
-    <View
+    <GlassSheet
       testID="universe-system-finds"
-      role="dialog"
-      accessibilityLabel={`Watch or read in ${systemName}`}
-      style={styles.sheet}
+      label={`Watch or read in ${systemName}`}
+      kicker="Watch or read"
+      title={systemName}
+      onClose={onClose}
     >
-      <View style={styles.head}>
-        <View style={styles.headText}>
-          <Text variant="label" color={space.label2}>
-            Watch or read
-          </Text>
-          <Text variant="title" heading={2} color="#ffffff">
-            {systemName}
-          </Text>
-        </View>
-        <IconButton icon="close" label="Close" variant="onSpace" onPress={onClose} />
-      </View>
       {read.status === 'reading' ? (
         <Text variant="bodyS" color={space.label2} testID="universe-system-finds-reading">
           Looking…
@@ -105,7 +93,7 @@ export function SystemFindsSheet({
           />
         </>
       )}
-    </View>
+    </GlassSheet>
   );
 }
 
@@ -163,19 +151,6 @@ function FindRow({ find, onOpen }: { readonly find: SystemFind; readonly onOpen:
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    backgroundColor: GLASS,
-    borderColor: GLASS_EDGE,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: spacing[4],
-    gap: spacing[3],
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
-  headText: { flex: 1, minWidth: 0 },
   failed: { gap: spacing[2], alignItems: 'flex-start' },
   group: { gap: spacing[2] },
   rows: { gap: spacing[1] },
