@@ -27,33 +27,46 @@ function stale(reply: unknown) {
   return { ...fields, status: 'unavailable', reason: 'stale_manifest' };
 }
 
-/** A session on a fake clock, with the second of every read of the sky and of each system's places. */
-function clocked(world: SkyWorld, handler?: Handler) {
+/**
+ * A session on a fake clock, with the second of every read of the sky and of each system's places. `takes` is how many
+ * seconds the server needs for an answer. No real time passes: between two steps only the event loop turns.
+ */
+function clocked(world: SkyWorld, handler?: Handler, takes: (call: Call) => number = () => 0) {
   const from = Date.now();
+  const now = () => (Date.now() - from) / 1000;
   const skyAt: number[] = [];
   const placesAt = new Map<string, number[]>();
-  const h = harness(world, (call, fallback) => {
+  let answers: { readonly at: number; readonly send: () => void }[] = [];
+  const h = harness(world, async (call, fallback) => {
     // Tries without a pause would never let a timer run: end them, so that the test fails instead of hanging.
     if (h.calls.length > 300) throw new Error('reads without end');
-    const second = (Date.now() - from) / 1000;
-    if (call.path.endsWith('/sky/read')) skyAt.push(second);
+    if (call.path.endsWith('/sky/read')) skyAt.push(now());
     const id = about(call);
-    if (call.path.endsWith('/geography/read') && id) placesAt.set(id, [...(placesAt.get(id) ?? []), second]);
+    if (call.path.endsWith('/geography/read') && id) placesAt.set(id, [...(placesAt.get(id) ?? []), now()]);
+    const at = now() + takes(call);
+    if (at > now()) await new Promise<void>((send) => answers.push({ at, send }));
     return handler ? handler(call, fallback) : fallback();
   });
   const s = h.make();
-  /** Lets every read that is due now finish, without moving the clock. */
+  /** Lets every read that is due now finish, without moving the clock. A read needs no more than one turn of the loop. */
   const quiet = async () => {
-    for (let still = 0; still < 5;) {
+    for (let still = 0; still < 3;) {
       const calls = h.calls.length;
-      await vi.advanceTimersByTimeAsync(0);
+      vi.advanceTimersByTime(0);
+      await new Promise((resolve) => setImmediate(resolve));
       still = h.calls.length === calls ? still + 1 : 0;
     }
   };
-  /** Moves the clock on in steps short enough that reads finish in the second they were made in. */
+  /** Moves the clock on in steps of a tenth of a second, or in one step when nothing is due any more. */
   const pass = async (seconds: number) => {
-    for (let step = 0; step < seconds * 2; step++) {
-      await vi.advanceTimersByTimeAsync(500);
+    await quiet();
+    for (let left = Math.round(seconds * 10); left > 0;) {
+      const steps = vi.getTimerCount() === 0 && answers.length === 0 ? left : 1;
+      vi.advanceTimersByTime(steps * 100);
+      left -= steps;
+      const due = answers.filter((answer) => answer.at <= now());
+      answers = answers.filter((answer) => answer.at > now());
+      for (const answer of due) answer.send();
       await quiet();
     }
   };
@@ -97,10 +110,11 @@ describe('a system whose read keeps disagreeing with the map', () => {
 
   it('stays given up when its last read ends while the sky is being read', async () => {
     const slow = systemId(1);
-    const t = clocked(skyWorld(2), async (call, fallback) => {
-      await new Promise((resolve) => setTimeout(resolve, about(call) === slow ? 1200 : 1000));
-      return isChunk(call) ? stale(fallback()) : fallback();
-    });
+    const t = clocked(
+      skyWorld(2),
+      (call, fallback) => (isChunk(call) ? stale(fallback()) : fallback()),
+      (call) => (about(call) === slow ? 1.2 : 1),
+    );
     t.s.start();
     await t.pass(120);
     expect(t.s.getState()).toMatchObject({ status: 'ready', failedSystemIds: [systemId(0), slow] });
