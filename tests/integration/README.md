@@ -33,7 +33,8 @@ Release test files run side by side, four at a time. Each owns its database, its
 [support/release-global-setup.ts](support/release-global-setup.ts) runs the deployed `migrate.js` once
 into a template that the files clone; `boot.test.ts` and the refusal cases still start from an empty
 database. Release fixtures stop only the processes they started. The two canary files read in real time,
-because the server bounds what a reader may claim by the clock, so each takes about two minutes.
+because the server bounds what a reader may claim by the clock, so each takes about two minutes. If Vitest is interrupted, each worker stops
+the processes it started; the run's `ks_it_*` databases stay on the server.
 
 [support/queues.ts](support/queues.ts) labels fixture queues. Seeded records and fake providers are
 also fixtures. They must not become product data, observed user activity or provider evidence.
