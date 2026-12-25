@@ -61,6 +61,7 @@ export default defineConfig(
     'packages/backend/src/modules/content/adapters/cutroom/wire-v1/**',
     // Owned and checked elsewhere.
     '.claude/**',
+    '.githooks/**',
     'ops/**',
     'scripts/**',
     'docs/**',

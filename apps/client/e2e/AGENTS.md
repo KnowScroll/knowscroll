@@ -1,0 +1,27 @@
+# apps/client/e2e
+
+Playwright browser tests over the two web exports, `dist/` and `dist-gallery/`. Read [README.md](README.md).
+
+## Easy to break here
+
+- Tests of one file may run on different machines. No test may depend on another test: give each its own page and data.
+- A new `*.spec.ts` runs without being listed, against the production export. Name a spec of the gallery export in `gallerySpecs` in `playwright.config.ts`.
+- The answers come from authored HTTP fixtures. A pass says nothing about dev or a real provider.
+- One worker, no retries, and `test.only` is refused. Fix a flaky test; do not add retries.
+- No fixed waits. Wait with `expect(...)`, `expect.poll` or `waitForResponse`. `node scripts/fixed-waits.mjs` refuses new ones.
+- Use a browser only for what needs one. Put logic in a unit test.
+- The production export must not carry gallery or developer markers.
+
+## Run one spec
+
+From the repository root. CI runs all of them.
+
+```sh
+pnpm --filter '@knowscroll/contracts...' build      # the three dots also build what it needs
+pnpm --filter @knowscroll/client build
+pnpm --filter @knowscroll/client build:gallery
+pnpm --filter @knowscroll/client exec playwright install chromium
+pnpm --filter @knowscroll/client exec playwright test -c e2e/playwright.config.ts --project production account-smoke.spec.ts
+```
+
+For a gallery spec use `--project gallery`. `playwright install` removes browsers of other Playwright versions from its browser folder; `PLAYWRIGHT_SKIP_BROWSER_GC=1` keeps them. For a second run on one machine, set `KS_E2E_PRODUCTION_PORT`, `KS_E2E_GALLERY_PORT` and `KS_E2E_OUTPUT_DIR`.

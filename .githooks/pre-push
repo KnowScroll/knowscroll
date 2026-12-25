@@ -1,0 +1,39 @@
+#!/bin/sh
+# Nobody updates main from a checkout, and no push rewrites a branch. Plain sh on purpose: these two
+# rules must hold without Node or node_modules. Git sends one line for each ref that would change:
+#   <local ref> <local sha> <remote ref> <remote sha>        (a sha of only zeros means "no commit")
+status=0
+
+# The reason is the one .claude/hooks/refuse-main-update.mjs gives; hooks.test.mjs holds them together.
+refuse_main() {
+  echo "Refused: $1. Only the owner or XZNON update main; ask them to run \"scripts/promote.sh live\" or merge the main-targeted PR." >&2
+  status=1
+}
+
+has_commit() {
+  case "$1" in
+    *[!0]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    if ! has_commit "$local_sha"; then
+      refuse_main 'deleting main'
+      continue
+    fi
+    # The one way in: "scripts/promote.sh live", run by hand, names the commit it promotes.
+    if [ "${KS_PROMOTE_LIVE_SHA:-}" != "$local_sha" ]; then
+      refuse_main 'git push to main'
+      continue
+    fi
+  fi
+  # A new ref, or a deleted branch that is not main, rewrites nothing.
+  has_commit "$local_sha" && has_commit "$remote_sha" || continue
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "Refused: this push would rewrite $remote_ref (not a fast-forward). Run \"git fetch\", merge, and push again. Never force-push." >&2
+    status=1
+  fi
+done
+exit $status
