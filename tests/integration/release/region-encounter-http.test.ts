@@ -18,14 +18,14 @@ import {
   makeCoverageAdmissionPorts,
   planCoverageCatalogue,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedPerson } from '../support/fixtures.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 import { starterSource, baselineCapabilities } from '../support/scroll.js';
 const canary = 'PRIVATE-REGION-HTTP-BODY-CANARY';
 describe('Region current authority through installed API release (Actions only)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     db: DatabaseHandle<Database>,
     api: ReleaseProcess,
     origin: string;
@@ -51,10 +51,7 @@ describe('Region current authority through installed API release (Actions only)'
     return value;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('region_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('region_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-region-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

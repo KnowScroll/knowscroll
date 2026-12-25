@@ -24,7 +24,7 @@ import { geographyStore } from '@knowscroll/backend/modules/geography/nest-provi
 import { sceneAppliedProviders, formationStore } from '@knowscroll/backend/modules/scenes/nest-providers';
 import { GEOGRAPHY_APPLIED, type GeographyApplied } from '@knowscroll/backend/modules/geography';
 import { expireFormationQueue, recoverFormationQueue } from '@knowscroll/backend/modules/scenes';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
@@ -42,7 +42,7 @@ const capabilities = {
   reducedMotion: false,
 };
 describe('U05 normal installed API/worker journey (Actions fixtures)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     db: DatabaseHandle<Database>,
     api: ReleaseProcess,
     worker: ReleaseProcess,
@@ -79,10 +79,7 @@ describe('U05 normal installed API/worker journey (Actions fixtures)', () => {
     return p;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('formation_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('formation_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-formation-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

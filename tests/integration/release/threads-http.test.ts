@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SocialProblemSchema, type ContentThreadRef } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedFriends, talkCases, type Friend } from '../support/talk.js';
@@ -16,7 +16,7 @@ const messageCanary = 'PRIVATE-THREAD-MESSAGE-CANARY';
 type Person = Friend & { tokens: Awaited<ReturnType<typeof seedKeepSessions>> };
 
 describe('content threads over the installed API (disposable accounts)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let db: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -26,10 +26,7 @@ describe('content threads over the installed API (disposable accounts)', () => {
   const secrets = new Set<string>();
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('threads_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('threads_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-threads-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

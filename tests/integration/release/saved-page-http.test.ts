@@ -9,14 +9,14 @@ import {
   ClearExplorationAcceptanceSchema,
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedPerson } from '../support/fixtures.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 
 const canary = 'PRIVATE-SAVED-QUERY-CURSOR-RECEIVED-CANARY';
 describe('real Saved pagination through installed HTTP release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     db: DatabaseHandle<Database>,
     api: ReleaseProcess,
     origin: string;
@@ -90,10 +90,7 @@ describe('real Saved pagination through installed HTTP release', () => {
     return value;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('saved_page_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('saved_page_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-saved-page-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

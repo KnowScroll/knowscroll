@@ -2,23 +2,20 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
-import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { createMigratedDatabase } from '../support/release-database.js';
+import { releaseDirectory } from '../support/processes.js';
 
 /**
  * The release policy's commands from the built worker tree (#674, D-418), as an operator runs them on a server: what they refuse before they touch
  * anything, a sensitive topic, an approval and its revocation, and the counts the status prints, with the policy's switch off as it is in every world.
  */
 describe('the release policy commands from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const operatorName = 'ci-reviewer';
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_policy');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_policy');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'policy-fixture', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

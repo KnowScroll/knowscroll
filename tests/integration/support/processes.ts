@@ -125,19 +125,29 @@ function assertOnlyRecords(nonRecords: readonly string[], app: string): void {
     throw new Error(`${app} wrote ${nonRecords.length} line(s) that are not diagnostic records`);
 }
 
-/** A free TCP port on the loopback interface. */
-export async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/** Each Vitest worker picks ports from a block of its own, below the range the system hands out by itself. */
+const PORT_BLOCK = 1_000;
+const FIRST_PORT = 20_000 + (Number(process.env['VITEST_POOL_ID'] ?? 1) - 1) * PORT_BLOCK;
+let nextPort = Math.floor(Math.random() * PORT_BLOCK);
+
+function isFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
     const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => {
-        if (address === null || typeof address === 'string') reject(new Error('no port'));
-        else resolve(address.port);
-      });
-    });
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
+}
+
+/**
+ * A free TCP port on the loopback interface. Test files run side by side and a server takes its port a while after
+ * it is chosen, so two files never choose from the same block.
+ */
+export async function freePort(): Promise<number> {
+  for (let tries = 0; tries < PORT_BLOCK; tries += 1) {
+    const port = FIRST_PORT + (nextPort++ % PORT_BLOCK);
+    if (await isFree(port)) return port;
+  }
+  throw new Error('no free port');
 }
 
 /** Polls `url` until it answers (any status) or the deadline passes. */
