@@ -1,4 +1,4 @@
-// Run with `node --test .githooks/hooks.test.mjs`. Needs only Git and Node.
+// Run with `node --test .githooks/hooks.test.mjs`. Needs only Git and Node, and jq for the promotion test.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -92,9 +92,10 @@ test('pre-push lets the live promotion through only for the commit it names', ()
 /**
  * An environment with no way out of the machine, whatever a script does: `git push`, `gh`, `curl` and
  * `ssh` are stubs that only write the call down, and nothing of the person's own logins is reachable.
- * `curl` answers as a healthy world that runs `sha`, and `gh` says the checks passed.
+ * `curl` answers as a healthy world that runs `sha`. `gh` lists `runs` as the commit's check runs,
+ * with only the fields asked for, and applies the `--jq` filter as the real one does.
  */
-function noWayOut(sha) {
+function noWayOut(sha, runs = [{ event: 'push', conclusion: 'success' }]) {
   const bin = folder('stubs');
   const log = join(bin, 'calls');
   const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -102,7 +103,17 @@ function noWayOut(sha) {
   const record = (name) => `echo "${name} $*" >> "${log}"`;
   stub('git', `case " $* " in *" push "*) ${record('git')}; exit 1 ;; esac\nexec "${realGit}" "$@"`);
   stub('curl', `${record('curl')}; echo '{"commit":"${sha}"}'`);
-  stub('gh', `${record('gh')}; echo 1`);
+  const listed = join(bin, 'runs.json');
+  writeFileSync(listed, JSON.stringify(runs));
+  stub(
+    'gh',
+    `${record('gh')}
+while [ $# -gt 0 ]; do
+  case $1 in --json) fields=$2 ;; --jq) filter=$2 ;; esac
+  shift
+done
+exec jq -r "map({$fields}) | $filter" "${listed}"`,
+  );
   stub('ssh', `${record('ssh')}; exit 1`);
   const env = {
     PATH: bin + ':' + process.env.PATH,
@@ -136,6 +147,35 @@ test('promote.sh updates main only when a person runs it in a terminal', () => {
   assert.notEqual(stage.status, 0, stage.output);
   assert.match(calls(), /git push origin [0-9a-f]{40}:refs\/heads\/stage/);
   assert.match(script, /KS_PROMOTE_LIVE_SHA="\$sha"/);
+});
+
+test('promote.sh takes only a merge group, push or dispatch run of the checks as proof', () => {
+  const { work } = repository();
+  commitFile(work, 'release.txt', 'tested\n');
+  git(work, '-c', 'core.hooksPath=/dev/null', 'push', '--quiet', 'origin', 'feature:dev', 'main:stage');
+  write(work, 'scripts/promote.sh', readFileSync(join(ROOT, 'scripts/promote.sh'), 'utf8'));
+  const sha = git(work, 'rev-parse', 'HEAD');
+  const promote = (runs) => {
+    const { env, calls } = noWayOut(sha, runs);
+    const result = run(work, 'sh', ['scripts/promote.sh', 'stage'], env);
+    return { output: result.output, pushed: / push /.test(calls()) };
+  };
+  const passed = (event) => ({ event, conclusion: 'success' });
+
+  for (const runs of [
+    [],
+    [passed('pull_request')],
+    [passed('pull_request'), { event: 'merge_group', conclusion: 'failure' }],
+    [{ event: 'push', conclusion: '' }],
+  ]) {
+    const result = promote(runs);
+    assert.match(result.output, /checks have not passed/, JSON.stringify(runs));
+    assert.ok(!result.pushed, JSON.stringify(runs));
+  }
+  for (const event of ['merge_group', 'push', 'workflow_dispatch']) {
+    const result = promote([passed('pull_request'), passed(event)]);
+    assert.ok(result.pushed, event + '\n' + result.output);
+  }
 });
 
 test('pre-push gives the same reason as the Claude hook', () => {

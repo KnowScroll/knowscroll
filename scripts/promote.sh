@@ -28,7 +28,10 @@ git merge-base --is-ancestor "origin/$to" "$sha" ||
 git merge-base --is-ancestor "$sha" "origin/$from" ||
   { echo "refused: $sha is not on $from" >&2; exit 1; }
 
-checks=$(gh run list --workflow checks.yml --commit "$sha" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+# A pull request run is no proof (it may check only a part, or come from a fork): the same three
+# triggers as deploy.yml.
+checks=$(gh run list --workflow checks.yml --commit "$sha" --json conclusion,event \
+  --jq '[.[] | select(.conclusion == "success" and (.event == "merge_group" or .event == "push" or .event == "workflow_dispatch"))] | length')
 [ "$checks" -gt 0 ] || { echo "refused: checks have not passed on $sha" >&2; exit 1; }
 
 echo "Promoting $sha ($from → $to)${artifact:+, artifact $artifact}"
