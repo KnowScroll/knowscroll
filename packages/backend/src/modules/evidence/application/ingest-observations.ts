@@ -6,11 +6,11 @@ import {
   type ObservationBatchResponse,
 } from '@knowscroll/contracts';
 import { isReadingInteractionAllowed, type ReadingFacts } from '../../content/public.js';
-import type { PersonalAuthority, ScopeRefusal } from '../../identity/public.js';
+import type { PersonalAuthority, PersonalScopeTx, RecordingScopeTx, ScopeRefusal } from '../../identity/public.js';
 import { boundIntervals, boundOccurredAt, elapsedCapMs } from '../domain/bounds.js';
 import type { ExposureLineage } from '../domain/exposure-lineage.js';
 import { OBSERVATION_BOUNDS_V1 } from '../domain/policy.js';
-import type { IngestObservationsPorts, NewObservation } from './ports.js';
+import type { IngestObservationsPorts, IntakeState, NewObservation, RecordedEvent } from './ports.js';
 
 export interface IngestObservationsCommand {
   /** Which recorder build produced the batch. */
@@ -24,6 +24,7 @@ export type IngestObservationsRefusal =
   'batch_too_large' | 'invalid_input' | 'recording_required' | 'epoch_changed' | 'universe_unavailable';
 
 type EventResult = ObservationBatchResponse['results'][number];
+type RejectionReason = Extract<EventResult, { status: 'rejected' }>['reason'];
 
 export type IngestObservationsResult =
   | {
@@ -50,6 +51,30 @@ interface ExposureState {
   readonly exposure: ExposureLineage;
   readonly facts: ReadingFacts | undefined;
   readonly descriptorSha256?: string;
+}
+
+/** What one batch is stored under, fixed before its first event is looked at. */
+interface BatchContext {
+  readonly cap: RecordingScopeTx;
+  /** Sent through the recording-aware protocol: its sessions are the server's, and so is their clock. */
+  readonly versioned: boolean;
+  readonly instrumentationVersion: number;
+  readonly receivedAt: Date;
+}
+
+/** One event after the checks that need no other event: refused, or whose it is and when its clock began. */
+type CheckedEvent =
+  | { readonly event: InteractionEvent; readonly state: ExposureState | undefined; readonly refusal: RejectionReason }
+  | {
+      readonly event: InteractionEvent;
+      readonly state: ExposureState;
+      readonly refusal?: undefined;
+      readonly clockStartedAt: Date;
+    };
+
+/** An exposure's intake while the batch is decided. */
+interface OpenIntake {
+  readonly exposureId: string;
   count: number;
   nextSeq: number;
   accepted: number;
@@ -63,15 +88,20 @@ interface ExposureState {
  * Authority: the caller's account and universe at a privacy epoch, rechecked under the personal
  *   root lock. The owner and epoch come from the authenticated scope, never from the client; every
  *   event's exposure must belong to that universe and epoch.
- * Steps (one transaction, blueprint §19): lock → for each event, in order: the exposure exists in
- *   this universe and epoch (`exposure_unknown`; unknown and foreign are indistinguishable), the
- *   event's asset and revision are the exposure's (`lineage_mismatch`), the exposure is activated
- *   (`exposure_not_active`), every block ID exists in that immutable revision (`block_unknown`),
- *   the event is not too old (`too_old`; a future `occurredAt` is clamped), the exposure's intake
- *   limit is not reached (`exposure_event_limit`) → claims are bounded (intervals and offsets
- *   cannot exceed the wall time elapsed since activation; the stored payload is the bounded one) →
- *   insert keyed `(universe, event ID)`: a conflict is a retry and counts nothing (`duplicate`) →
- *   enqueue one projection job per exposure that gained an observation → commit.
+ * Steps (one transaction, blueprint §19): lock → load what the events refer to, evidence's own tables
+ *   in one statement each for the whole batch (every other command of this person waits for the
+ *   lock, so a round trip per event is a round trip for them too) → decide each event, in order: the
+ *   exposure exists in this universe and epoch (`exposure_unknown`; unknown and foreign are
+ *   indistinguishable), the event's asset and revision are the exposure's (`lineage_mismatch`), the
+ *   exposure is activated (`exposure_not_active`), every block ID exists in that immutable revision
+ *   (`block_unknown`), the recorder session fits the protocol (`lineage_mismatch`), the event ID is
+ *   new: stored before, or accepted earlier in this batch, it is a retry that counts nothing
+ *   (`duplicate`) or a reuse for other content (`lineage_mismatch`), the event is not too old
+ *   (`too_old`; a future `occurredAt` is clamped), the exposure's intake limit is not reached
+ *   (`exposure_event_limit`) → claims are bounded (intervals and offsets cannot exceed the wall time
+ *   elapsed since activation; the stored payload is the bounded one) → insert the accepted
+ *   observations in one statement → enqueue one projection job per exposure that gained an
+ *   observation → commit.
  * Side effects: `evidence.observations` and one pg-boss job per touched exposure, all or nothing.
  *   No receipt (observations are not commands: their idempotency is the event ID), no revision bump
  *   and no notice (nothing a client reads changed until the projection commits), no network call.
@@ -114,142 +144,41 @@ export function makeIngestObservations(ports: IngestObservationsPorts) {
         };
       }
       const cap = gated.scope;
-      const receivedAt = ports.now();
-      const states = new Map<string, ExposureState | undefined>();
-      const stateOf = async (exposureId: string): Promise<ExposureState | undefined> => {
-        if (states.has(exposureId)) return states.get(exposureId);
-        const exposure = await ports.readExposure(scope, exposureId);
-        let state: ExposureState | undefined;
-        if (exposure !== undefined && exposure.privacyEpoch === scope.authority.privacyEpoch) {
-          const facts = await ports.readReadingFacts(scope, exposure.assetId, exposure.assetRevision);
-          const intake = await ports.readIntakeState(scope, exposure.id);
-          const descriptor = await ports.readSegment(cap, exposure.id);
-          const descriptorSha256 =
-            descriptor?.recordingGeneration === cap.generation &&
-            descriptor.exposure.exposureId === exposure.id &&
-            descriptor.exposure.assetId === exposure.assetId &&
-            descriptor.exposure.assetRevision === exposure.assetRevision &&
-            descriptor.firstEligibleActivationAt !== undefined
-              ? descriptor.attributionSha256
-              : undefined;
-          state = {
-            exposure,
-            facts,
-            ...(descriptorSha256 ? { descriptorSha256 } : {}),
-            count: intake.count,
-            nextSeq: intake.maxSeq + 1,
-            accepted: 0,
-          };
-        }
-        states.set(exposureId, state);
-        return state;
+      const batch: BatchContext = {
+        cap,
+        versioned,
+        instrumentationVersion: command.instrumentationVersion,
+        receivedAt: ports.now(),
       };
-
-      const results: EventResult[] = [];
-      let accepted = 0;
-      let duplicates = 0;
-      let rejected = 0;
-      for (const event of command.events) {
-        const state = await stateOf(event.exposureId);
-        const refusal = refusalOf(event, state, receivedAt);
-        if (refusal !== undefined || state === undefined || state.exposure.activatedAt === undefined) {
-          results.push({ eventId: event.eventId, status: 'rejected', reason: refusal ?? 'exposure_unknown' });
-          rejected += 1;
-          continue;
-        }
-        const sessionStart = versioned
-          ? await ports.readRecordingSession(cap, event.exposureId, event.sessionId)
-          : undefined;
-        if ((versioned && !sessionStart) || (!versioned && (await ports.hasRecordingSession(cap, event.sessionId)))) {
-          results.push({ eventId: event.eventId, status: 'rejected', reason: 'lineage_mismatch' });
-          rejected++;
-          continue;
-        }
-        const wireSha256 = ports.hashEvent({
-          clockDomain: versioned ? 'session' : 'legacy',
-          recordingGeneration: cap.generation,
-          instrumentationVersion: command.instrumentationVersion,
-          event,
-        });
-        const prior = await ports.findEvent(cap, event.eventId);
-        if (prior) {
-          // Pre-envelope rows cannot prove the original body, especially after timestamp/interval clamping.
-          if (prior.generation === cap.generation && prior.wireSha256 === wireSha256) {
-            results.push({ eventId: event.eventId, status: 'duplicate' });
-            duplicates++;
-          } else {
-            results.push({ eventId: event.eventId, status: 'rejected', reason: 'lineage_mismatch' });
-            rejected++;
-          }
-          continue;
-        }
-        const occurred = boundOccurredAt(new Date(event.occurredAt), receivedAt, OBSERVATION_BOUNDS_V1);
-        if (occurred.kind === 'too_old') {
-          results.push({ eventId: event.eventId, status: 'rejected', reason: 'too_old' });
-          rejected += 1;
-          continue;
-        }
-        if (state.count >= OBSERVATION_LIMITS.maxEventsPerExposure) {
-          results.push({ eventId: event.eventId, status: 'rejected', reason: 'exposure_event_limit' });
-          rejected += 1;
-          continue;
-        }
-        const capMs = elapsedCapMs(sessionStart ?? state.exposure.activatedAt, receivedAt, OBSERVATION_BOUNDS_V1);
-        const bounded = boundPayload(event, capMs);
-        const observation: NewObservation = {
-          id: ports.newId(),
-          eventId: event.eventId,
-          sessionId: event.sessionId,
-          deviceSequence: event.deviceSequence,
-          exposureId: event.exposureId,
-          seq: state.nextSeq,
-          assetId: event.assetId,
-          assetRevision: event.assetRevision,
-          kind: event.kind,
-          instrumentationVersion: command.instrumentationVersion,
-          occurredAt: occurred.occurredAt,
-          receivedAt,
-          bounded: bounded.bounded || occurred.clamped,
-          payload: {
-            recording: {
-              v: 1,
-              clockDomain: versioned ? 'session' : 'legacy',
-              wireSha256,
-              descriptorEligible: state.descriptorSha256 !== undefined,
-              ...(state.descriptorSha256 ? { descriptorSha256: state.descriptorSha256 } : {}),
-            },
-            body: bounded.payload,
-          },
-          recordingGeneration: cap.generation,
-        };
-        if (await ports.insertObservation(cap, observation)) {
-          state.nextSeq += 1;
-          state.count += 1;
-          state.accepted += 1;
-          accepted += 1;
-          results.push({ eventId: event.eventId, status: 'accepted' });
-        } else {
-          throw new Error('OBSERVATION_EVENT_ID_RACE');
-        }
-      }
-      for (const state of states.values()) {
-        if (state !== undefined && state.accepted > 0) {
+      const checked = await checkLineage(ports, scope, batch, command.events);
+      const sound = checked.filter((entry) => entry.refusal === undefined);
+      const recorded = await ports.findEvents(
+        cap,
+        sound.map((entry) => entry.event.eventId),
+      );
+      const stored = await ports.readIntakeStates(scope, [...new Set(sound.map((entry) => entry.state.exposure.id))]);
+      const { results, observations, intakes } = decideEvents(ports, batch, checked, recorded, stored);
+      if ((await ports.insertObservations(cap, observations)) !== observations.length)
+        throw new Error('OBSERVATION_EVENT_ID_RACE');
+      for (const intake of intakes) {
+        if (intake.accepted > 0) {
           await ports.enqueueProjection(cap, {
             v: versioned ? 2 : 1,
             ...(versioned ? { recordingGeneration: cap.generation } : {}),
             universeId: authority.universeId,
             privacyEpoch: authority.privacyEpoch,
-            exposureId: state.exposure.id,
+            exposureId: intake.exposureId,
           });
         }
       }
+      const countOf = (status: EventResult['status']) => results.filter((result) => result.status === status).length;
       return {
         kind: 'ingested',
         recordingGeneration: cap.generation,
         results,
-        accepted,
-        duplicates,
-        rejected,
+        accepted: countOf('accepted'),
+        duplicates: countOf('duplicate'),
+        rejected: countOf('rejected'),
         revision: scope.revisionAtEntry,
       };
     });
@@ -259,17 +188,174 @@ export function makeIngestObservations(ports: IngestObservationsPorts) {
 
 export type IngestObservations = ReturnType<typeof makeIngestObservations>;
 
+/** Loads each exposure the batch names once, keyed by its ID as the client wrote it. */
+async function loadExposures(
+  ports: IngestObservationsPorts,
+  scope: PersonalScopeTx,
+  cap: RecordingScopeTx,
+  events: readonly InteractionEvent[],
+): Promise<ReadonlyMap<string, ExposureState>> {
+  const states = new Map<string, ExposureState>();
+  for (const exposureId of new Set(events.map((event) => event.exposureId))) {
+    const exposure = await ports.readExposure(scope, exposureId);
+    if (exposure === undefined || exposure.privacyEpoch !== scope.authority.privacyEpoch) continue;
+    const facts = await ports.readReadingFacts(scope, exposure.assetId, exposure.assetRevision);
+    const descriptor = await ports.readSegment(cap, exposure.id);
+    const descriptorSha256 =
+      descriptor?.recordingGeneration === cap.generation &&
+      descriptor.exposure.exposureId === exposure.id &&
+      descriptor.exposure.assetId === exposure.assetId &&
+      descriptor.exposure.assetRevision === exposure.assetRevision &&
+      descriptor.firstEligibleActivationAt !== undefined
+        ? descriptor.attributionSha256
+        : undefined;
+    states.set(exposureId, { exposure, facts, ...(descriptorSha256 ? { descriptorSha256 } : {}) });
+  }
+  return states;
+}
+
+/**
+ * Checks each event's exposure, revision and blocks, then its recorder session: a recording-aware
+ * event needs the session the server started for that exposure, a legacy one must not claim any.
+ */
+async function checkLineage(
+  ports: IngestObservationsPorts,
+  scope: PersonalScopeTx,
+  { cap, versioned }: BatchContext,
+  events: readonly InteractionEvent[],
+): Promise<readonly CheckedEvent[]> {
+  const states = await loadExposures(ports, scope, cap, events);
+  const lineage = events.map((event): CheckedEvent => {
+    const state = states.get(event.exposureId);
+    const refusal = refusalOf(event, state);
+    if (refusal !== undefined || state?.exposure.activatedAt === undefined)
+      return { event, state, refusal: refusal ?? 'exposure_unknown' };
+    return { event, state, clockStartedAt: state.exposure.activatedAt };
+  });
+  const sessions = await ports.readRecordingSessions(cap, [
+    ...new Set(lineage.filter((entry) => entry.refusal === undefined).map((entry) => entry.event.sessionId)),
+  ]);
+  return lineage.map((entry): CheckedEvent => {
+    if (entry.refusal !== undefined) return entry;
+    const session = sessions.get(entry.event.sessionId.toLowerCase());
+    if (!versioned) return session === undefined ? entry : { ...entry, refusal: 'lineage_mismatch' };
+    return session?.current === true && session.exposureId === entry.state.exposure.id
+      ? { ...entry, clockStartedAt: session.startedAt }
+      : { ...entry, refusal: 'lineage_mismatch' };
+  });
+}
+
+/**
+ * Decides every event in the order it was sent, against what is stored and what this batch accepted
+ * before it. Reads and writes nothing: the caller stores `observations`.
+ */
+function decideEvents(
+  ports: Pick<IngestObservationsPorts, 'hashEvent' | 'newId'>,
+  batch: BatchContext,
+  checked: readonly CheckedEvent[],
+  recorded: ReadonlyMap<string, RecordedEvent>,
+  stored: ReadonlyMap<string, IntakeState>,
+): {
+  readonly results: readonly EventResult[];
+  readonly observations: readonly NewObservation[];
+  readonly intakes: Iterable<OpenIntake>;
+} {
+  const known = new Map(recorded);
+  const observations: NewObservation[] = [];
+  const intakes = new Map<string, OpenIntake>();
+  // Opened at the first mention of the ID as written. The same ID in another letter case is a second
+  // intake, which starts after what the batch accepted until then.
+  const intakeOf = (writtenId: string, exposureId: string): OpenIntake => {
+    let intake = intakes.get(writtenId);
+    if (intake === undefined) {
+      const { count, maxSeq } = stored.get(exposureId) ?? { count: 0, maxSeq: 0 };
+      const earlier = observations.filter((observation) => observation.exposureId === exposureId).length;
+      intake = { exposureId, count: count + earlier, nextSeq: maxSeq + earlier + 1, accepted: 0 };
+      intakes.set(writtenId, intake);
+    }
+    return intake;
+  };
+  const decide = (entry: CheckedEvent): EventResult => {
+    const { event, state } = entry;
+    const refused = (reason: RejectionReason): EventResult => ({ eventId: event.eventId, status: 'rejected', reason });
+    const intake = state && intakeOf(event.exposureId, state.exposure.id);
+    if (entry.refusal !== undefined || intake === undefined) return refused(entry.refusal ?? 'exposure_unknown');
+    const wireSha256 = ports.hashEvent({
+      clockDomain: batch.versioned ? 'session' : 'legacy',
+      recordingGeneration: batch.cap.generation,
+      instrumentationVersion: batch.instrumentationVersion,
+      event,
+    });
+    const prior = known.get(event.eventId.toLowerCase());
+    if (prior)
+      // Pre-envelope rows cannot prove the original body, especially after timestamp/interval clamping.
+      return prior.generation === batch.cap.generation && prior.wireSha256 === wireSha256
+        ? { eventId: event.eventId, status: 'duplicate' }
+        : refused('lineage_mismatch');
+    const occurred = boundOccurredAt(new Date(event.occurredAt), batch.receivedAt, OBSERVATION_BOUNDS_V1);
+    if (occurred.kind === 'too_old') return refused('too_old');
+    if (intake.count >= OBSERVATION_LIMITS.maxEventsPerExposure) return refused('exposure_event_limit');
+    const capMs = elapsedCapMs(entry.clockStartedAt, batch.receivedAt, OBSERVATION_BOUNDS_V1);
+    observations.push(
+      observationOf(ports.newId(), batch, entry.state, event, { seq: intake.nextSeq, wireSha256, occurred, capMs }),
+    );
+    known.set(event.eventId.toLowerCase(), { generation: batch.cap.generation, wireSha256 });
+    intake.nextSeq += 1;
+    intake.count += 1;
+    intake.accepted += 1;
+    return { eventId: event.eventId, status: 'accepted' };
+  };
+  return { results: checked.map(decide), observations, intakes: intakes.values() };
+}
+
+/** The row an accepted event becomes: its claims bounded, inside the envelope that proves the original. */
+function observationOf(
+  id: string,
+  batch: BatchContext,
+  state: ExposureState,
+  event: InteractionEvent,
+  accepted: {
+    readonly seq: number;
+    readonly wireSha256: string;
+    readonly occurred: { readonly occurredAt: Date; readonly clamped: boolean };
+    readonly capMs: number;
+  },
+): NewObservation {
+  const bounded = boundPayload(event, accepted.capMs);
+  return {
+    id,
+    eventId: event.eventId,
+    sessionId: event.sessionId,
+    deviceSequence: event.deviceSequence,
+    exposureId: state.exposure.id,
+    seq: accepted.seq,
+    assetId: event.assetId,
+    assetRevision: event.assetRevision,
+    kind: event.kind,
+    instrumentationVersion: batch.instrumentationVersion,
+    occurredAt: accepted.occurred.occurredAt,
+    receivedAt: batch.receivedAt,
+    bounded: bounded.bounded || accepted.occurred.clamped,
+    payload: {
+      recording: {
+        v: 1,
+        clockDomain: batch.versioned ? 'session' : 'legacy',
+        wireSha256: accepted.wireSha256,
+        descriptorEligible: state.descriptorSha256 !== undefined,
+        ...(state.descriptorSha256 ? { descriptorSha256: state.descriptorSha256 } : {}),
+      },
+      body: bounded.payload,
+    },
+    recordingGeneration: batch.cap.generation,
+  };
+}
+
 /**
  * Why one event cannot be accepted, or `undefined` when its lineage holds: the exposure is the
  * caller's, the event names the exposure's asset and revision, the exposure is active, and every
  * block ID the event names exists in that immutable revision.
  */
-function refusalOf(
-  event: InteractionEvent,
-  state: ExposureState | undefined,
-  receivedAt: Date,
-): Extract<EventResult, { status: 'rejected' }>['reason'] | undefined {
-  void receivedAt;
+function refusalOf(event: InteractionEvent, state: ExposureState | undefined): RejectionReason | undefined {
   if (state === undefined) return 'exposure_unknown';
   const { exposure, facts } = state;
   if (event.assetId !== exposure.assetId || event.assetRevision !== exposure.assetRevision) return 'lineage_mismatch';

@@ -102,7 +102,24 @@ export interface IntakeState {
   readonly maxSeq: number;
 }
 
-/** Capabilities of `ingestObservations`. Adapters implement them; Nest wires them. */
+/** An event ID this universe already stored. `wireSha256` is missing on a row older than the envelope. */
+export interface RecordedEvent {
+  readonly generation: number;
+  readonly wireSha256?: string | undefined;
+}
+
+/** A recorder session the server started. */
+export interface RecordedSession {
+  readonly exposureId: string;
+  readonly startedAt: Date;
+  /** Started in the privacy epoch and recording generation the batch is stored under. */
+  readonly current: boolean;
+}
+
+/**
+ * Capabilities of `ingestObservations`. Adapters implement them; Nest wires them. The reads and the
+ * write of evidence's own tables take the whole batch: one statement each, however many events.
+ */
 export interface IngestObservationsPorts extends RecordingAuthorityPorts {
   readonly readSegment: ReadEvidenceRecordingSegment;
   readonly withPersonalScope: WithPersonalScope;
@@ -114,21 +131,25 @@ export interface IngestObservationsPorts extends RecordingAuthorityPorts {
     assetId: string,
     revision: number,
   ) => Promise<ReadingFacts | undefined>;
-  readonly readIntakeState: (scope: PersonalScopeTx, exposureId: string) => Promise<IntakeState>;
-  /** Inserts one observation; `false` when its event ID already exists in this universe (a retry). */
-  readonly insertObservation: (scope: RecordingScopeTx, observation: NewObservation) => Promise<boolean>;
+  /** By exposure ID; an exposure with no stored observation is absent. */
+  readonly readIntakeStates: (
+    scope: PersonalScopeTx,
+    exposureIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, IntakeState>>;
+  /** Inserts the observations and says how many it stored: fewer when an event ID already exists. */
+  readonly insertObservations: (scope: RecordingScopeTx, observations: readonly NewObservation[]) => Promise<number>;
   /** Enqueues the projection job in the scope's own transaction (pg-boss is the only outbox). */
   readonly enqueueProjection: (scope: RecordingScopeTx, payload: ProjectScrollReadingPayload) => Promise<void>;
-  readonly hasRecordingSession: (scope: RecordingScopeTx, sessionId: string) => Promise<boolean>;
-  readonly readRecordingSession: (
+  /** By lowercase session ID, whatever epoch or generation the session belongs to. */
+  readonly readRecordingSessions: (
     scope: RecordingScopeTx,
-    exposureId: string,
-    sessionId: string,
-  ) => Promise<Date | undefined>;
-  readonly findEvent: (
+    sessionIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, RecordedSession>>;
+  /** By lowercase event ID. */
+  readonly findEvents: (
     scope: RecordingScopeTx,
-    eventId: string,
-  ) => Promise<{ readonly generation: number; readonly wireSha256?: string } | undefined>;
+    eventIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, RecordedEvent>>;
   readonly hashEvent: (value: unknown) => string;
   readonly newId: () => string;
   readonly now: () => Date;
