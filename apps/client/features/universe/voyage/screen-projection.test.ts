@@ -147,6 +147,17 @@ describe('the shared projection against the hand-written one it replaced', () =>
     expect(compared).toBe(boxes.length * poses.length * centres.length * 2);
   });
 
+  it('says a depth that is not a number is behind, and a view with no size has its points at the middle', () => {
+    const view = camera();
+    expect(projectToScreen(new THREE.Vector3(Number.NaN, 0, -10), view, size).behind).toBe(true);
+    expect(projectBody(new THREE.Vector3(Number.NaN, 0, -10), 1, view, size).behind).toBe(true);
+    expect(projectDisc(new THREE.Vector3(Number.NaN, 0, -10), 1, view, size)).toBeNull();
+    expect(ndcOfScreen({ x: 123, y: 456 }, { width: 0, height: 0 })).toEqual({ x: 0, y: 0 });
+    expect(ndcOfScreen({ x: 123, y: 456 }, { width: 0, height: 800 })).toEqual({ x: 0, y: 0 });
+    expect(ndcOfScreen({ x: 200, y: 400 }, size)).toEqual({ x: 0, y: 0 });
+    expect(ndcOfScreen({ x: 0, y: 0 }, size)).toEqual({ x: -1, y: 1 });
+  });
+
   it('answers for a centre behind the camera, which the disc does not', () => {
     const view = camera();
     const behind = projectBody(new THREE.Vector3(0, 0, 50), 1, view, size);

@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space, spacing } from '@knowscroll/design-tokens';
@@ -9,6 +9,7 @@ import { FrameRateReadout } from '../universe/frame-rate/frame-rate-readout';
 import type { SpaceFailure } from '../universe/space/space-surface';
 import { indexUniverse, viewFor, type Size } from '../universe/universe-layout';
 import { UniverseSurface } from '../universe/universe-surface';
+import { CLIPPED, useKeepInPlace } from '../universe/voyage/keep-in-place';
 import { VoyageStage } from '../universe/voyage/voyage-stage';
 import { placeGroups } from '../universe/voyage/groups/group-layout';
 import { indexGroups, type GroupsRead } from '../universe/voyage/groups/group-view';
@@ -221,6 +222,9 @@ function VoyageGalleryStage({
   // The tabs' layout stands the Universe after the shell's rail, with the left inset in its margin, from a tablet's width up.
   const insets = useSafeAreaInsets();
   const { breakpoint } = useDisplay();
+  // The stage that draws without the surface cannot be scrolled away either (#995).
+  const stageRef = useRef<ComponentRef<typeof View>>(null);
+  useKeepInPlace(stageRef, !surface);
   if (surface)
     return (
       <View
@@ -239,7 +243,7 @@ function VoyageGalleryStage({
       </View>
     );
   return (
-    <View testID="voyage-gallery-stage" style={styles.stage} onLayout={onLayout}>
+    <View ref={stageRef} testID="voyage-gallery-stage" style={[styles.stage, CLIPPED]} onLayout={onLayout}>
       <VoyageStage
         session={session}
         state={state}

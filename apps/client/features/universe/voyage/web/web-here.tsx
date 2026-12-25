@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BodyTarget, LABEL_HEIGHT, labelWidth, MapLabel } from '../../scene-parts';
 import type { UniverseOnScreen } from '../voyage-control';
-import { standClearOf, type Box } from '../rail-stops';
+import { onStage, standClearOf, type Box } from '../rail-stops';
 import { HERE_GLOW_RADIUS } from './web-look';
 
 /**
@@ -69,7 +69,16 @@ export function WebHere({
         <MapLabel label={{ ...words, x: sighting.x - words.width / 2, y: sighting.y + below }} text={HERE_WORDS} />
       </View>
       {atStop && share >= BUTTON_FROM && sighting.fade === 0 ? (
-        <BodyTarget testID="web-here" x={at.x} y={at.y} size={TARGET} label={HERE_BUTTON_NAME} plain onPress={onHere} />
+        <BodyTarget
+          testID="web-here"
+          x={at.x}
+          y={at.y}
+          size={TARGET}
+          label={HERE_BUTTON_NAME}
+          plain
+          tabbable={onStage({ x: at.x, y: at.y, size: TARGET }, viewport)}
+          onPress={onHere}
+        />
       ) : null}
     </View>
   );

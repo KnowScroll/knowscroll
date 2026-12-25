@@ -1,5 +1,14 @@
 import type { UniverseView } from '../universe-layout';
-import { goToStop, placeTargets, railOf, standClearOf, type Box, type OuterSwitch, type RailReach } from './rail-stops';
+import {
+  goToStop,
+  onStage,
+  placeTargets,
+  railOf,
+  standClearOf,
+  type Box,
+  type OuterSwitch,
+  type RailReach,
+} from './rail-stops';
 
 const OWN: RailReach = { otherUniverses: true, ground: true };
 const FRIEND: RailReach = { otherUniverses: false, ground: false };
@@ -328,5 +337,38 @@ describe('the galaxy stop (#928)', () => {
     const view = { kind: 'planet', planet: topic, landed: false } as const;
     expect(goToStop(session, view, 'planet', 'star', null)).toBe(true);
     expect(calls).toEqual(['focus g']);
+  });
+});
+
+describe('a target on the stage (#995)', () => {
+  const room = { width: 390, height: 844 };
+  const box = (x: number, y: number) => ({ x, y, size: 48 });
+  it('is a tab stop where its centre is on the stage, edges included', () => {
+    for (const [x, y] of [
+      [195, 400],
+      [0, 0],
+      [390, 844],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(true);
+  });
+  it('is one while any part of its box is on the stage, though its centre is off it', () => {
+    for (const [x, y] of [
+      [-20, 400],
+      [410, 400],
+      [195, -23],
+      [195, 866],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(true);
+  });
+  it('is none where its whole box is off a side', () => {
+    for (const [x, y] of [
+      [-25, 400],
+      [415, 400],
+      [195, -25],
+      [195, 870],
+      [195, 3000],
+      [5000, -5000],
+    ] as const)
+      expect(onStage(box(x, y), room)).toBe(false);
   });
 });
