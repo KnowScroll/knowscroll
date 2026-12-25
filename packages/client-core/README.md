@@ -162,7 +162,7 @@ guarantee**. Full/low/reduced-motion flags do not reduce wire cardinality or per
 ### A map at scale (D-417)
 
 Status: implemented and unit-tested against authored protocol fixtures (`universe-sky-session.test.ts`,
-`universe-sky-session-refusals.test.ts`); not run on dev.
+`universe-sky-session-refusals.test.ts`, `universe-sky-session-again.test.ts`); not run on dev.
 
 A map is read as its sky first and one system at a time:
 
@@ -190,6 +190,10 @@ A map is read as its sky first and one system at a time:
   what one manifest can name, 12,800 places). Independent systems load together, up to four at a time. A system that fails is
   left out, named in `state.failedSystemIds`, and not asked for again until it is wanted anew or the next refresh. A refusal
   of authority on any read purges everything and ends the session's data.
+- **Reads that do not agree.** The map can change between two reads. A system whose read does not fit the sky waits for the
+  next sky read, and a read that is newer than the sky asks for one too. The session makes these sky reads by itself: at
+  once, then after 1, 2 and 4 seconds while the reads still do not agree. After that the system counts as failed, as above.
+  The pauses start anew once the reads agree, or with any other refresh.
 - **What stays loaded.** The systems named by the last `want`, plus at most `loadedSystems` (24) that were wanted before,
   the oldest let go first. A system is read again only when its sky entry moved past the scene revision it was read at; a
   change elsewhere in the map costs it nothing.

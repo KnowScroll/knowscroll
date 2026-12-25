@@ -44,6 +44,9 @@ type ReadOptions = {
 
 const AUTHORITY_STATUSES = [401, 403, 404, 409];
 
+/** The pauses before the sky is read again by itself, in a row, because the reads of the map did not agree. */
+const AGAIN_AFTER_MS = [0, 1000, 2000, 4000] as const;
+
 let nextSession = 0;
 
 export function createSkySceneSession(options: ReadOptions): UniverseSceneSession {
@@ -59,13 +62,17 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     runGeneration = 0,
     loadGeneration = 0,
     running = false,
-    autoRefreshedFor = -1,
-    refreshRequested = false;
+    refreshRequested = false,
+    againInARow = 0,
+    againRun = -1;
+  let againTimer: ReturnType<typeof setTimeout> | undefined;
   let observer: QueryObserver<number> | undefined;
   let unsubscribeEnd: (() => void) | undefined;
 
   /** The systems being loaded now. */
   const inFlight = new Map<string, AbortController>();
+  /** The systems whose read did not agree with the sky: they wait for the next read of it. */
+  const waiting = new Set<string>();
   const map = emptyMap();
   const context: ReadContext = { scope, universeId: scope.account.universeId, capabilities, map };
 
@@ -108,13 +115,17 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     return false;
   };
   const settleIdle = () => {
-    if (inFlight.size === 0 && !needsLoad()) for (const waiter of idleWaiters.splice(0)) waiter();
+    if (inFlight.size > 0 || needsLoad()) return;
+    if (!refreshRequested) againInARow = 0;
+    for (const waiter of idleWaiters.splice(0)) waiter();
   };
   const whenIdle = () =>
     inFlight.size === 0 && !needsLoad() ? Promise.resolve() : new Promise<void>((resolve) => idleWaiters.push(resolve));
 
   const stop = () => {
     for (const waiter of idleWaiters.splice(0)) waiter();
+    clearTimeout(againTimer);
+    againTimer = undefined;
     runGeneration++;
     loadGeneration++;
     running = false;
@@ -142,11 +153,19 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     forget(map);
     notify({ status: 'unavailable', active, reason: 'authority' });
   };
+  /**
+   * Reads the sky again when a load asked for it, after the pause that is due. Always from a timer: a run asks for it
+   * from inside its own query, which would take the request for itself.
+   */
   const requestRefresh = () => {
-    if (!refreshRequested || running || autoRefreshedFor === runGeneration) return;
-    refreshRequested = false;
-    autoRefreshedFor = runGeneration;
-    void observer?.refetch({ cancelRefetch: false });
+    if (!refreshRequested || running || againTimer !== undefined) return;
+    const pause = AGAIN_AFTER_MS[Math.min(againInARow, AGAIN_AFTER_MS.length - 1)];
+    againTimer = setTimeout(() => {
+      againTimer = undefined;
+      againInARow++;
+      againRun = runGeneration + 1;
+      void observer?.refetch({ cancelRefetch: false });
+    }, pause);
   };
 
   const startLoad = (systemId: string) => {
@@ -174,8 +193,14 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
           failAuthority();
           return;
         }
-        if (error instanceof ReadFailure && error.reason === 'refresh_required') refreshRequested = true;
-        else
+        if (
+          error instanceof ReadFailure &&
+          error.reason === 'refresh_required' &&
+          againInARow < AGAIN_AFTER_MS.length
+        ) {
+          waiting.add(systemId);
+          refreshRequested = true;
+        } else
           map.failures.set(
             systemId,
             error instanceof ReadFailure && error.reason !== 'stale_manifest'
@@ -201,8 +226,8 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     if (!active || ended || !scope.active || running || !map.data || map.data.kind !== 'map') return;
     for (const id of effectiveWanted(map)) {
       if (inFlight.size >= UNIVERSE_SCENE_LIMITS.concurrentSystems) break;
-      if (!map.sky.has(id) || inFlight.has(id) || map.failures.has(id) || (map.loaded.has(id) && !map.stale.has(id)))
-        continue;
+      if (!map.sky.has(id) || inFlight.has(id) || waiting.has(id) || map.failures.has(id)) continue;
+      if (map.loaded.has(id) && !map.stale.has(id)) continue;
       startLoad(id);
     }
   };
@@ -214,6 +239,9 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     running = true;
     // This read is the refresh a load may have asked for.
     refreshRequested = false;
+    clearTimeout(againTimer);
+    againTimer = undefined;
+    if (mine !== againRun) againInARow = 0;
     const live = () => {
       if (ended || !active || !scope.active || signal.aborted || mine !== runGeneration) throw new ScopeEndedError();
     };
@@ -274,6 +302,7 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
       if (mine === runGeneration) running = false;
     }
     if (mine === runGeneration && !ended && active) {
+      waiting.clear();
       pump();
       requestRefresh();
       settleIdle();
