@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
@@ -12,7 +12,7 @@ import type { DirectConversationRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
 import { useReadingWhileInView } from '../../platform/use-reading-while-in-view';
 import { useStandsBack } from '../talk-search/found-message';
-import { RESULT_UNREAD } from '../result-unread';
+import { usePoll } from '../use-poll';
 
 /** How often an open thread asks again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -48,18 +48,7 @@ export function useConversationThread(
     createConversationThread({ scope, conversation: reference, newId: newCommandId }),
   );
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'thread', reference.conversationId),
-    queryFn: async () => {
-      await controller.refresh();
-      return Date.now();
-    },
-    notifyOnChangeProps: RESULT_UNREAD,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'thread', reference.conversationId), () => controller.refresh(), POLL_MS);
   useListKeepsUp(scope, reference.conversationId, state.messages.at(-1)?.sequence ?? 0);
   useReadingWhileInView(controller, useStandsBack());
   return { controller, state };

@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import {
   TALK_QUERY_KEY,
@@ -11,7 +10,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef, ThreadCall } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
-import { RESULT_UNREAD } from '../result-unread';
+import { usePoll } from '../use-poll';
 
 /** How often an open thread asks for its calls again, in case a live hint was lost. */
 const POLL_MS = 20_000;
@@ -72,19 +71,7 @@ export function useThreadCalls(
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const [seen, setSeen] = useKept(scope, `thread.calls.seen.${thread.threadId}`, callKey);
   const [away, setAway] = useKept(scope, `thread.calls.away.${thread.threadId}`, awayKey);
-  useQuery({
-    queryKey: scope.queryKey(TALK_QUERY_KEY, 'thread-calls', thread.threadId),
-    queryFn: async () => {
-      await controller.load();
-      return Date.now();
-    },
-    notifyOnChangeProps: RESULT_UNREAD,
-    enabled: series,
-    staleTime: 0,
-    refetchInterval: POLL_MS,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
+  usePoll(scope.queryKey(TALK_QUERY_KEY, 'thread-calls', thread.threadId), () => controller.load(), POLL_MS, series);
   const markSeen = useCallback((call: ThreadCall) => setSeen(call, true), [setSeen]);
   return { controller, state, seen, markSeen, away, setAway };
 }
