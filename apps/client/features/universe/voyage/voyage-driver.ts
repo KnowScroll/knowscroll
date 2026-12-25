@@ -56,7 +56,6 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
   let lastT: number | null = null;
   /** The length of the last frame, for the screen's ship. */
   let lastDt = 0;
-  // The parts that make three.js objects are made in this order: where all else is equal, three.js draws the older first.
   const closeUp = createPlanetCloseUp(control);
   const shipLayer = createShipLayer();
   const skyBend = createSkyBend();
@@ -133,6 +132,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
       space.showStations(false);
       closeUp.attach(space);
       skyBend.attach(space);
+      // These layers make their objects as they are attached: where all else is equal, three.js draws the older first.
       wholeUniverse.attach(space);
       groups.attach(space);
       galaxy.attach(space);
