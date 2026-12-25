@@ -11,7 +11,7 @@
 | Requests and answers | `supply.ts` and related request schemas | Supply and worker-owned Content production |
 | Geography and scenes | `geography.ts`, `scenes.ts`, `formation-presentation.ts` | Geography, Scenes and current account-scope consumers |
 | Friends, sharing and Talk | Social, conversation, thread and visibility schemas | Social; public share landing is a separate API handler |
-| Rooms, play and reports | `rooms.ts`, `play.ts`, `feedback.ts` | Their owning modules; play results never become ranking evidence |
+| Rooms, play and reports | `rooms.ts` (it re-exports one `rooms-*.ts` file per part), `play.ts`, `feedback.ts` | Their owning modules; play results never become ranking evidence |
 
 [src/router.ts](src/router.ts) assembles the JSON operations. [API routes](../../apps/api/src/routes.ts)
 show installed controllers; the [backend module map](../backend/README.md#follow-a-request) points
