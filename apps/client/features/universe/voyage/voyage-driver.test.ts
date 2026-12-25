@@ -1485,6 +1485,8 @@ describe('the fall into a black hole, in your own universe (#983)', () => {
       {
         get: (_target, name) => {
           if (name === 'render') return () => void (draws.count += 1);
+          // A browser's context: the sky pass reads it once, to know how smooth its picture of the sky can be.
+          if (name === 'getContext') return () => ({});
           if (name === 'getDrawingBufferSize') return (into: THREE.Vector2) => into.set(size.width, size.height);
           if (name === 'getSize') return (into: THREE.Vector2) => into.set(size.width, size.height);
           if (name === 'getPixelRatio') return () => 1;
