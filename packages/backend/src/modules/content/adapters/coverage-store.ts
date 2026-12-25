@@ -41,6 +41,7 @@ import { coverageTargetOfV3 } from './coverage-target-v3.js';
 import { coverageTargetOfReel } from './coverage-target-reel.js';
 import { ReelTwinOfProvenanceSchema } from '../domain/cutroom-v2/provenance.js';
 import { notUnderReview } from './review-gate-sql.js';
+import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity, type RevisionKey } from './revision-facts.js';
 import { readingFactsOf } from './scroll-compiler.js';
 
 /**
@@ -119,30 +120,38 @@ async function readReelTarget(
   return coverageTargetOfReel(row, twinRows.rows[0], ref);
 }
 
+/** The stored bytes a Scroll's coverage target is derived from. */
+interface StoredScroll {
+  readonly document: unknown;
+  readonly document_sha256: string;
+  readonly explanation_unit_id: string;
+  readonly document_version: string;
+  readonly provenance_kind: string;
+  readonly provenance_version: string;
+  readonly provenance: unknown;
+}
+const storedScrollColumns = sql`r.document,r.document_sha256,r.explanation_unit_id,r.document_version,r.provenance_kind,p.provenance_version,p.provenance`;
+
+/** The revision a reader may be given: admitted and not under review. */
+const served = () => sql`a.status='admitted' and ${notUnderReview('r.asset_id', 'r.revision')}`;
+
 async function readTarget(
   db: Transaction<Database>,
   ref: CoverageRef,
   scope: TargetScope,
 ): Promise<CoverageTarget | undefined> {
-  const reachable =
-    scope === 'served'
-      ? sql`a.status='admitted' and ${notUnderReview('r.asset_id', 'r.revision')}`
-      : sql`a.status in ('admitted','held')`;
-  const result = await sql<{
-    document: unknown;
-    document_sha256: string;
-    explanation_unit_id: string;
-    document_version: string;
-    provenance_kind: string;
-    provenance_version: string;
-    provenance: unknown;
-  }>`select r.document,r.document_sha256,r.explanation_unit_id,r.document_version,r.provenance_kind,p.provenance_version,p.provenance
+  const reachable = scope === 'served' ? served() : sql`a.status in ('admitted','held')`;
+  const result = await sql<StoredScroll>`select ${storedScrollColumns}
     from content.assets a join content.asset_revisions r on r.asset_id=a.id
     join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
     where a.id=${ref.assetId}::uuid and a.kind='scroll' and ${reachable}
       and r.revision=${ref.assetRevision}`.execute(db);
   const row = result.rows[0];
-  if (!row) return readReelTarget(db, ref, reachable);
+  return row ? scrollTargetOf(row, ref) : readReelTarget(db, ref, reachable);
+}
+
+/** The coverage target of a stored Scroll of any format; `undefined` when the revision, its provenance and its lineage do not agree. */
+function scrollTargetOf(row: StoredScroll, ref: CoverageRef): CoverageTarget | undefined {
   if (row.document_version === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) return coverageTargetOfV2(row, ref);
   if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) return coverageTargetOfV3(row, ref);
   const parsed = admitDocument(row.document);
@@ -187,19 +196,24 @@ async function readTarget(
   };
 }
 
+interface StoredHead {
+  readonly revision: number;
+  readonly status: 'active' | 'retracted';
+  readonly mapping_sha256: string;
+  readonly command_sha256: string;
+  readonly semantic_review_reference: string;
+  readonly mapping: unknown;
+}
+
 async function readHead(db: Transaction<Database>, ref: CoverageRef): Promise<CoverageHead | undefined> {
-  const result = await sql<{
-    revision: number;
-    status: 'active' | 'retracted';
-    mapping_sha256: string;
-    command_sha256: string;
-    semantic_review_reference: string;
-    mapping: unknown;
-  }>`select r.* from content.coverage_heads h join content.coverage_revisions r
+  const result = await sql<StoredHead>`select r.* from content.coverage_heads h join content.coverage_revisions r
     on r.asset_id=h.asset_id and r.asset_revision=h.asset_revision and r.revision=h.revision
     where h.asset_id=${ref.assetId}::uuid and h.asset_revision=${ref.assetRevision}`.execute(db);
   const row = result.rows[0];
-  if (!row) return undefined;
+  return row && headOf(row, ref);
+}
+
+function headOf(row: StoredHead, ref: CoverageRef): CoverageHead {
   const mapping = CoverageMappingSchema.parse(row.mapping);
   if (canonicalSha256(mapping) !== row.mapping_sha256) throw new Error('CONTENT_COVERAGE_STORED_HASH_INVALID');
   return {
@@ -285,10 +299,72 @@ async function readMapping(
 ): Promise<CoverageRead> {
   const target = await readTarget(trx, ref, 'served');
   if (!target) return { kind: 'unavailable' };
-  const head = await readHead(trx, ref);
+  return coverageOf(target, await readHead(trx, ref), catalogue);
+}
+
+function coverageOf(target: CoverageTarget, head: CoverageHead | undefined, catalogue: MappingCatalogue): CoverageRead {
   if (!head) return { kind: 'unmapped' };
   if (head.status === 'retracted') return { kind: 'retracted', authority: head.authority };
   return { kind: 'mapped', head: { ...head, mapping: currentCoverageMapping(head.mapping, target, catalogue) } };
+}
+
+/** An entry is a few KiB (the ids of the reading units and five hashes), and one place reads at most 100 Scrolls. */
+const REMEMBERED_TARGETS = 1_000;
+
+/**
+ * Coverage targets of Scrolls. A target is derived from the revision's document and provenance, which admission writes once,
+ * together. A Reel's is not here: it depends on whether its twin is still served.
+ */
+const scrollTargets = makeRevisionFacts<
+  StoredScroll & RevisionIdentity,
+  { readonly target: CoverageTarget | undefined }
+>(
+  REMEMBERED_TARGETS,
+  async (db, keys) =>
+    (
+      await sql<
+        StoredScroll & RevisionIdentity
+      >`select r.asset_id,r.revision as asset_revision,r.admitted_at,${storedScrollColumns}
+        from content.asset_revisions r join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
+        where ${isOneOf(keys)}`.execute(db)
+    ).rows,
+  (row) => ({ target: scrollTargetOf(row, { assetId: row.asset_id, assetRevision: row.asset_revision }) }),
+);
+
+/**
+ * The current coverage of up to 100 exact Scroll revisions, as `makeReadAdmittedCoverageMapping` reads one, in a number of
+ * statements that does not grow with them. The returned lookup throws for a corrupt mapping when that revision is asked for, so
+ * a caller that goes through them in order fails where reading them one by one would.
+ */
+export async function readScrollCoverages(
+  trx: Transaction<Database>,
+  refs: readonly CoverageRef[],
+  catalogue: MappingCatalogue,
+): Promise<(ref: CoverageRef) => CoverageRead> {
+  if (refs.length > 100) throw new Error('CONTENT_COVERAGE_READ_LIMIT');
+  if (refs.length === 0) return () => ({ kind: 'unavailable' });
+  const keyOf = (ref: CoverageRef) => ({ asset_id: ref.assetId, asset_revision: ref.assetRevision });
+  const keys = refs.map(keyOf);
+  const scrolls =
+    await sql<RevisionIdentity>`select r.asset_id,r.revision as asset_revision,r.document_sha256,r.admitted_at
+    from content.assets a join content.asset_revisions r on r.asset_id=a.id
+    where a.kind='scroll' and ${served()} and ${isOneOf(keys)}`.execute(trx);
+  const targetOf = await scrollTargets.ofRows(trx, scrolls.rows);
+  const heads = await sql<
+    StoredHead & RevisionKey
+  >`select c.* from content.coverage_heads h join content.coverage_revisions c
+    on c.asset_id=h.asset_id and c.asset_revision=h.asset_revision and c.revision=h.revision
+    where ${isOneOf(keys, 'h.asset_id', 'h.asset_revision')}`.execute(trx);
+  const scrollOf = new Map(scrolls.rows.map((row) => [revisionKey(row), row]));
+  const headRowOf = new Map(heads.rows.map((row) => [revisionKey(row), row]));
+  return (ref) => {
+    const key = revisionKey(keyOf(ref));
+    const scroll = scrollOf.get(key);
+    const target = scroll && targetOf(scroll)?.target;
+    if (!target) return { kind: 'unavailable' };
+    const head = headRowOf.get(key);
+    return coverageOf(target, head && headOf(head, ref), catalogue);
+  };
 }
 
 /**

@@ -17,7 +17,7 @@ import {
 } from '../../identity/public.js';
 import { recordingTransactionOf } from '../../../infrastructure/postgres/recording-scope.js';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
-import { findRecordedEvent, hasRecordingSession, readRecordingSession } from './recording-store.js';
+import { findRecordedEvents, readRecordingSessions } from './recording-store.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 import type { EnqueueJob } from '../../../infrastructure/jobs/enqueue.js';
 import { notifyScopeChanged } from '../../../infrastructure/notices/index.js';
@@ -31,9 +31,9 @@ import { projectEncounterActivityQueue, projectScrollReadingQueue } from '../eve
 import {
   insertActionEvent,
   insertEvidence,
-  insertObservation,
+  insertObservations,
   makeReadDiagnostics,
-  readIntakeState,
+  readIntakeStates,
   readLatestEvidence,
   readObservations,
   nextEvidenceRevision,
@@ -161,11 +161,10 @@ export function evidenceIntakeProviders(tokens: {
           fenceRecording,
           readExposure,
           readReadingFacts,
-          readIntakeState,
-          insertObservation,
-          findEvent: findRecordedEvent,
-          hasRecordingSession,
-          readRecordingSession,
+          readIntakeStates,
+          insertObservations,
+          findEvents: findRecordedEvents,
+          readRecordingSessions,
           hashEvent: canonicalSha256,
           enqueueProjection: (scope, payload) => {
             recordingTransactionOf(scope);

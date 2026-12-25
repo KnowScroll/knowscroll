@@ -12,6 +12,7 @@ import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest
 import {
   makeReadPublicContent,
   readContentSequence,
+  readContentSequences,
   readScrollPlayFacts,
   readShareableContent,
   resolveSnippetAnchor,
@@ -45,6 +46,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     ...deps,
     readContent: readShareableContent,
     readSequence: readContentSequence,
+    readSequences: readContentSequences,
     readVisited: readVisitedAssets,
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,
