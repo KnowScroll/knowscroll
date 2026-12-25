@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { paletteOf } from '../planet/planet-palette';
 import { buildGlobe, chartWorld } from '@knowscroll/scene-core';
 import { composeLand, createGlobe, localPointOf, type Globe, type Rgba4 } from './globe';
+import { firstPixelNot } from './pixel-checks';
 import { BAND_WIDTH, createWorldPainter, worldLookOf } from './world-texture';
 
 const pixels = { width: 4, height: 2, data: new Uint8Array(4 * 2 * 4) };
@@ -362,7 +363,7 @@ describe('how the globe lays weather over land and recolours land not reached', 
     const band = painter.result();
     let closedTexels = 0;
     let weatherTexels = 0;
-    for (let at = 0; at < 512 * 256; at++) {
+    const wrong = firstPixelNot(512 * 256, (at) => {
       const read = (data: Uint8Array): Rgba4 => [
         data[at * 4]! / 255,
         data[at * 4 + 1]! / 255,
@@ -378,14 +379,15 @@ describe('how the globe lays weather over land and recolours land not reached', 
         const flat =
           land[3] === 1 &&
           [0, 1, 2].every((channel) => Math.round(land[channel]! * 255) === Math.round(globeGrey[channel]!));
-        if (!flat) continue;
-        got.forEach((value, channel) =>
-          expect(Math.abs(value - solid(groundGrey)[channel]!)).toBeLessThanOrEqual(1 / 255),
-        );
+        if (!flat) return true;
+        if (!got.every((value, channel) => Math.abs(value - solid(groundGrey)[channel]!) <= 1 / 255)) return false;
         closedTexels += 1;
-      } else close(got, land);
+        // The closeness `close` asks for above (`toBeCloseTo` to 9 places).
+      } else if (!got.every((value, channel) => Math.abs(value - land[channel]!) < 5e-10)) return false;
       if (weather[3] > 0) weatherTexels += 1;
-    }
+      return true;
+    });
+    expect(wrong).toBeNull();
     // There was land not reached and weather to take off, so the checks above looked at something.
     expect(closedTexels).toBeGreaterThan(1000);
     expect(weatherTexels).toBeGreaterThan(1000);

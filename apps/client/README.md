@@ -105,7 +105,9 @@ exclude Reels, even though this controller has a working Reel player.
 - `app/`: routes only (Expo Router). Tests never live here (every file would become a route).
 - `features/`: screens and their tests (`*.test.tsx`, jest-expo + React Native Testing Library;
   `features/shell/navigation.test.tsx` renders the real route tree with `expo-router/testing-library`;
-  `features/shell/route-map.test.ts` checks the route files against the route map).
+  `features/shell/route-map.test.ts` checks the route files against the route map). A test runs in a `vm` context, where a
+  look-up of a global is slow, so `jest.config.mjs` hands the built-ins that number-heavy code uses to every module
+  (`sandboxInjectedGlobals`); a test of a picture checks it with one `expect` (`features/universe/voyage/pixel-checks.ts`).
 - `platform/`: platform files (`document-title(.web).ts`, `scope-storage(.web).ts`, `session-tokens(.web).ts`) and their web tests
   (`*.web.test.tsx`, the `web` Jest project, jest-expo/web in jsdom).
 - `features/shell/`: also `talk-frame.tsx` (the one `main` and, on tablets and desktops, the navigation rail with

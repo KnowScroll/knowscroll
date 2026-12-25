@@ -22,7 +22,7 @@ import {
 import { projectSceneQueue } from '@knowscroll/backend/modules/scenes';
 import { deadLetterQueueName } from '@knowscroll/backend/infrastructure/jobs';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 
@@ -47,7 +47,7 @@ interface Person extends FixturePerson {
 /** Installed Nest and disposable PostgreSQL only. Scene/Geography and session rows below are
  * labelled authored transport fixtures, never personal formation, runtime bootstrap or provider evidence. */
 describe('own Scene HTTP boundary in the installed release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     handle: DatabaseHandle<Database>,
     api: ReleaseProcess,
     origin: string;
@@ -418,10 +418,7 @@ describe('own Scene HTTP boundary in the installed release', () => {
     );
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_scenes');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_scenes');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'scene-http-fixture', poolMax: 4, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

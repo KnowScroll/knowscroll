@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SOCKET_PATH, UNSCOPED_V1_ROUTES, apiContract, socketEvents } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedAsset } from '../support/fixtures.js';
 import {
   freePort,
@@ -55,7 +56,7 @@ interface Problem {
 }
 
 describe('sign-in through the built API', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let baseUrl: string;
@@ -68,9 +69,7 @@ describe('sign-in through the built API', () => {
   const extraOutputs: string[] = [];
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_identity');
-    const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' });
-    expect(await migrate.exited()).toBe(0);
+    database = await createMigratedDatabase('release_identity');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'knowscroll-it-fixtures', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },
@@ -852,15 +851,13 @@ describe('sign-in through the built API', () => {
 });
 
 describe('sign-in mail through AgentMail (fake AgentMail on loopback)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let fake: Server;
   let received: { url: string; authorization: string | undefined; body: string }[];
   let respond: (response: ServerResponse) => void;
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_agentmail');
-    const migrate = startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' });
-    expect(await migrate.exited()).toBe(0);
+    database = await createMigratedDatabase('release_agentmail');
     received = [];
     fake = createServer((request: IncomingMessage, response: ServerResponse) => {
       let body = '';

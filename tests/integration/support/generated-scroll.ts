@@ -12,10 +12,10 @@ import {
 import { makeProduceScroll } from '../../../packages/backend/src/modules/content/production/produce.js';
 import {
   ASK_ORDER_CHECK_RULES,
+  contentStems,
   hasEnoughWords,
   isAboutSentence,
   noClaimGround,
-  sharedStems,
   type CheckerRules,
 } from '../../../packages/backend/src/modules/content/domain/ask-support.js';
 import { LIBRARY_CHECK_RULES } from '../../../packages/backend/src/modules/content/domain/library-support.js';
@@ -183,17 +183,24 @@ export function quoteAbout(
   passages: readonly string[],
   rules: CheckerRules = ASK_ORDER_CHECK_RULES,
 ): string | undefined {
+  const sentenceStems = contentStems(sentence);
   let best: { readonly quote: string; readonly shared: number; readonly length: number } | undefined;
   for (const passage of passages) {
     const words = passage.split(/\s+/u);
-    for (let from = 0; from < words.length; from += 1)
+    // A window's key words are those of its words, so what it shares is counted as the window grows: the checks
+    // below, slow on thousands of windows, then run only on a window that would replace the best one.
+    const stems = words.map((word) => [...contentStems(word)].filter((stem) => sentenceStems.has(stem)));
+    for (let from = 0; from < words.length; from += 1) {
+      const common = new Set([...stems[from]!, ...(stems[from + 1] ?? [])]);
       for (let to = from + 2; to < Math.min(words.length, from + 25); to += 1) {
+        for (const stem of stems[to]!) common.add(stem);
+        const shared = common.size;
+        const length = to - from;
+        if (best !== undefined && (shared < best.shared || (shared === best.shared && length >= best.length))) continue;
         const quote = words.slice(from, to + 1).join(' ');
-        if (!hasEnoughWords(quote) || !isAboutSentence(quote, sentence, rules)) continue;
-        const shared = sharedStems(quote, sentence);
-        if (best === undefined || shared > best.shared || (shared === best.shared && to - from < best.length))
-          best = { quote, shared, length: to - from };
+        if (hasEnoughWords(quote) && isAboutSentence(quote, sentence, rules)) best = { quote, shared, length };
       }
+    }
   }
   return best?.quote;
 }
