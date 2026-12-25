@@ -219,6 +219,59 @@ describe('where the ship parks on a desktop', () => {
   });
 });
 
+describe('the fall into a black hole', () => {
+  const size = { width: 1352, height: 900 };
+  it('takes the touch away from the stage while it runs (the layer over the sky has it), and gives it back when it is over', () => {
+    const { session } = recordingSession();
+    const controller = createVoyageController({
+      session,
+      view: { kind: 'universe' },
+      target: { stop: 'universe', systemId: null, planetId: null, regionId: null },
+      size,
+      desktop: true,
+      turn: { x: 0, y: 0 },
+      planet: null,
+      siblings: [],
+      reducedMotion: false,
+      universeFocus: {} as VoyageInputs['universeFocus'],
+      systemFocus: () => undefined,
+    });
+    const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
+    const grant = (x: number, y: number) =>
+      handlers['onStartShouldSetResponderCapture']!(touchEvent([{ id: 0, x, y }], 18));
+    const pinch = () =>
+      handlers['onStartShouldSetResponderCapture']!(
+        touchEvent(
+          [
+            { id: 0, x: 10, y: 10 },
+            { id: 1, x: 90, y: 90 },
+          ],
+          19,
+        ),
+      );
+    const state = { live: true };
+    const run = {
+      systemId: 'g',
+      at: () => null,
+      drawn: () => undefined,
+      snapshot: () => undefined,
+      key: () => false,
+      live: () => state.live,
+    };
+    expect(grant(676, 900 * 0.8)).toBe(true);
+    controller.setGalaxyFall(run);
+    // Neither the ship, a drag nor a pinch is the stage's while it runs.
+    expect(grant(676, 900 * 0.8)).toBe(false);
+    expect(pinch()).toBe(false);
+    // Over: the stage is the person's again, touch and pinch and the ship, though the run object may stay set a moment.
+    state.live = false;
+    expect(grant(676, 900 * 0.8)).toBe(true);
+    expect(pinch()).toBe(true);
+    controller.setGalaxyFall(null);
+    expect(grant(676, 900 * 0.8)).toBe(true);
+  });
+});
+
 describe('keys', () => {
   it('turns by every arrow press, even several before the screen renders again', () => {
     const turns: { x: number; y: number }[] = [];

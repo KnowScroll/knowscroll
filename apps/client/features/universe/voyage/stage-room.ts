@@ -15,6 +15,11 @@ export interface StageRoom {
   /** Where the bottom stack begins (chips, notes, a card or an open sheet); the stage's height before it is measured. */
   readonly bottom: number;
   /**
+   * How much of the stage's bottom the screen always covers, whatever is stacked above it (a phone's tab bar): what stands on
+   * the stage's bottom edge and must be reached (the fall's buttons) keeps clear of it. 0 where nothing is there.
+   */
+  readonly floor?: number;
+  /**
    * The band a planet's globe seen from orbit must keep within, when its caption has to stand higher than its usual
    * place under the globe (the chips leave it too little room); null when the caption stands where it always does.
    */

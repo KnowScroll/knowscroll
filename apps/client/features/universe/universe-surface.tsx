@@ -65,6 +65,7 @@ import {
   systemOfPlace,
 } from './voyage/groups/group-view';
 import { usePlaceGroups } from './voyage/groups/use-place-groups';
+import { GalaxyFallDoorContext, useFallDoorState } from './voyage/galaxy/galaxy-fall-door';
 import { HoleCard } from './voyage/galaxy/galaxy-heart';
 import { galaxyWords } from './voyage/galaxy/galaxy-words';
 import { climbOneStop } from './voyage/ladder';
@@ -313,19 +314,27 @@ export function UniverseSurface({
     hasWeb && groupsRead !== null && view.kind === 'system'
       ? nameOfGroup(groupsRead.groups, groupsRead.groups.starIn.get(view.system.objectId)?.cluster ?? '')
       : undefined;
+  // The fall into a black hole (#983), where the screen gives one: the card begins it, and while it runs the card, the chips and the
+  // hints are put away and the header says what the fall says.
+  const fallDoor = useContext(GalaxyFallDoorContext);
+  const fall = useFallDoorState(fallDoor);
   // Inside a galaxy (#928; your own Universe, 3D drawn, the groups read naming one): the header says what the gallery's did.
   const galaxies = hasWeb ? ownGalaxies(groupsRead?.groups ?? null, Boolean(visitor)) : null;
   const galaxyHeaderOf = (shown: UniverseView) => {
     if (galaxies === null || galaxies.size === 0 || outer === null) return undefined;
     const system =
       shown.kind === 'system' ? shown.system.objectId : shown.kind === 'planet' ? shown.planet.parentId : null;
-    const words = galaxyWords(shown, galaxies, outerState.heart, index, starBackName ?? OWN_UNIVERSE_NAME);
+    const words =
+      (outerState.heart ? fall.words : null) ??
+      galaxyWords(shown, galaxies, outerState.heart, index, starBackName ?? OWN_UNIVERSE_NAME);
     if (words === undefined || system === null) return undefined;
     return {
       title: words.title,
       line: words.line,
       backLabel: words.back,
       onBack: () => {
+        // A fall into the black hole takes Back first, as the key does.
+        if (fallDoor?.close() === true) return;
         if (outerState.heart) outer.store.leaveHeart();
         else climbOneStop(session, shown, galaxies);
       },
@@ -682,10 +691,11 @@ export function UniverseSurface({
         ? {
             top: topHeight,
             bottom: stageSize.height - bottomStackHeight,
+            floor: wide ? 0 : bottomInset,
             globeRoom: globeBottom === null ? null : { top: topHeight, bottom: globeBottom },
           }
         : null,
-    [voyage, topHeight, stageSize.height, bottomStackHeight, globeBottom],
+    [voyage, topHeight, stageSize.height, bottomStackHeight, wide, bottomInset, globeBottom],
   );
   // A topic of a galaxy is one of its stars, with no globe to name and no ground to land on: the header says where you are.
   const inGalaxyStar = (shown: UniverseView): boolean =>
@@ -845,8 +855,16 @@ export function UniverseSurface({
     galaxies.has(view.system.objectId) &&
     !card &&
     !sheet &&
-    !searching ? (
-      <HoleCard name={view.system.label} question={null} inStack onClose={outer.store.leaveHeart} />
+    !searching &&
+    !fall.running ? (
+      // The catalogue's question for the hole has no client read yet (D-490): the card says what the hole is without one.
+      <HoleCard
+        name={view.system.label}
+        question={null}
+        inStack
+        onClose={outer.store.leaveHeart}
+        {...(fallDoor === null ? {} : { onFall: fallDoor.begin })}
+      />
     ) : null;
   const chipsOf = (shown: UniverseView): ReactNode =>
     // Past the rim there is one chip, the way to every friend: nothing of your own universe is a place to go from here.
@@ -862,7 +880,7 @@ export function UniverseSurface({
           />
         </View>
       )
-    ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null ? (
+    ) : !card && !sheet && !searching && !shipSheet && !heartCard && awayCard === null && !fall.running ? (
       <View style={styles.chips}>
         {voyage && shown.kind === 'universe' ? commonOf?.chip : null}
         {mapOffered && shown.kind === 'planet' && shown.landed ? (
@@ -1084,7 +1102,7 @@ export function UniverseSurface({
             out={chrome?.captionOut}
             fill
           />
-          {mapOpen ? null : (
+          {mapOpen || fall.running ? null : (
             <View
               pointerEvents="box-none"
               style={[
@@ -1147,7 +1165,7 @@ export function UniverseSurface({
               />
             </View>
           ) : null}
-          {wide && !mapOpen && !emptySky ? (
+          {wide && !mapOpen && !emptySky && !fall.running ? (
             <KeyHints
               globe={globe}
               voyage={voyage}

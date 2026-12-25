@@ -71,6 +71,8 @@ import {
 import { usePlaceGroups } from './groups/use-place-groups';
 import { galaxyAnchorNamed, galaxyWorldsOf, type GalaxyWorldData } from './galaxy/galaxy-data';
 import { HeartMark } from './galaxy/galaxy-heart';
+import { galaxyAtHeart, GalaxyFallDoorContext, heartPressable, useFallDoorState } from './galaxy/galaxy-fall-door';
+import { GalaxyFallStage } from './galaxy/galaxy-fall-stage';
 import { galaxyAtStop } from './galaxy/galaxy-moment-flow';
 import { GalaxyMomentLayer } from './galaxy/galaxy-moment-stage';
 import { STOPS, targetOf, type GalaxyAt, type GroupStop, type Stop, type VoyageTarget } from './ladder';
@@ -89,7 +91,7 @@ import { useOuterStopState, webStopOf, type OuterStop } from './outer/outer-stop
 import { WebHere } from './web/web-here';
 import { BODIES_NAMED_FROM, BODIES_NAMED_FULL } from './web/web-look';
 import type { OuterFriends } from './outer/use-outer-friends';
-import type { VoyageGalaxies, VoyageGroups, VoyagePlanet } from './voyage-control';
+import type { GalaxyMomentRun, VoyageGalaxies, VoyageGroups, VoyagePlanet } from './voyage-control';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import { ShipHandleContext } from './ship-handle';
 import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
@@ -417,6 +419,24 @@ export function VoyageStage({
   // The moment a star becomes a galaxy plays where the camera rests at that galaxy's stop: not at its heart, and once the camera has
   // stayed there (the layer waits for it, and never moves the camera).
   const momentOwn = momentScope !== undefined && outer !== null && groupsOn && !visitor;
+  // The fall into a black hole (#983) is offered through the door the screen gives, on the same own-Universe terms as the moment, and
+  // not while a moment is up: the two never run at once. While it runs, the rail and the hole's button are put away.
+  const fallDoor = useContext(GalaxyFallDoorContext);
+  const fallState = useFallDoorState(fallDoor);
+  const fallAt = galaxyAtHeart({
+    own: momentOwn,
+    door: fallDoor,
+    target: { stop, systemId, heart: heartOn },
+    drawn: galaxyWorlds?.worlds ?? NO_GALAXY_WORLDS,
+  });
+  const [momentUp, setMomentUp] = useState(false);
+  const onMomentRun = useCallback(
+    (run: GalaxyMomentRun | null) => {
+      controller.setGalaxyMoment(run);
+      setMomentUp(run !== null);
+    },
+    [controller],
+  );
   const momentAt = galaxyAtStop({
     own: momentOwn,
     target: { stop, systemId, heart: heartOn },
@@ -693,7 +713,16 @@ export function VoyageStage({
         />
       ) : null}
       {/* A galaxy's black hole: its button at the galaxy and the heart (its card is the surface's, at the heart). Nothing is raycast. */}
-      {outer !== null && galaxyAt !== null && stop === 'galaxy' && heartAt !== null && heartAt.visible && !flying ? (
+      {outer !== null &&
+      galaxyAt !== null &&
+      heartAt !== null &&
+      heartPressable({
+        atGalaxyStop: stop === 'galaxy',
+        drawn: heartAt.visible,
+        flying,
+        fallRunning: fallState.running,
+        momentUp,
+      }) ? (
         <HeartMark heart={heartAt} onOpen={openHeart} />
       ) : null}
       {/* The moment a star becomes a galaxy: its caption and Skip chip, over the names and under the rail. Nothing without the scope. */}
@@ -707,20 +736,40 @@ export function VoyageStage({
           worlds={galaxyWorlds?.worlds ?? NO_GALAXY_WORLDS}
           height={size.height}
           reducedMotion={state.reducedMotion}
-          onRun={controller.setGalaxyMoment}
+          onRun={onMomentRun}
           onFocusBack={focusStage}
+        />
+      ) : null}
+      {/* The fall into a black hole: its marks, its inside and its way out over the sky. Nothing without the door. */}
+      {fallDoor !== null && momentScope !== undefined && outer !== null ? (
+        <GalaxyFallStage
+          door={fallDoor}
+          at={fallAt}
+          resting={!flying}
+          blocked={!inFront || state.overlay !== null}
+          momentUp={momentUp}
+          worlds={galaxyWorlds?.worlds ?? NO_GALAXY_WORLDS}
+          size={size}
+          desktop={desktop}
+          reducedMotion={state.reducedMotion}
+          lift={room?.floor ?? 0}
+          onFocusBack={focusStage}
+          onRun={controller.setGalaxyFall}
+          onLeaveHeart={outer.leaveHeart}
         />
       ) : null}
       {/* Over the sky and the ship, under the rail and the flight line: the edges closing in, the veil over a cut. */}
       <StageEffects effects={effects} size={size} desktop={desktop} reducedMotion={state.reducedMotion} />
       {/* Under the flight's skip target: a tap anywhere during a flight skips it, the rail's included. */}
-      <LevelRail
-        stops={rail}
-        height={size.height}
-        desktop={desktop}
-        inset={insets.right}
-        onGo={(to) => void goToStop(session, view, stop, to, railSwitch, galaxyAt)}
-      />
+      {fallState.running ? null : (
+        <LevelRail
+          stops={rail}
+          height={size.height}
+          desktop={desktop}
+          inset={insets.right}
+          onGo={(to) => void goToStop(session, view, stop, to, railSwitch, galaxyAt)}
+        />
+      )}
       <FlightLine
         to={
           flying

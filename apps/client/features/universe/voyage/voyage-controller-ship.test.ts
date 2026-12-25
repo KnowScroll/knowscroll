@@ -414,3 +414,22 @@ describe('the moment a star becomes a galaxy', () => {
     expect(alpha(90)).toBeGreaterThan(0.9);
   });
 });
+
+describe('the fall into a black hole', () => {
+  it('moves the parked ship out of the way while it runs, and brings it back once it is let go', () => {
+    const { controller, frames } = ship();
+    const alpha = (count: number) => (frames(count) as unknown as { readonly alpha: number } | null)?.alpha ?? 0;
+    expect(alpha(30)).toBeGreaterThan(0.9);
+    controller.setGalaxyFall({
+      systemId: 'g',
+      at: () => null,
+      drawn: () => undefined,
+      snapshot: () => undefined,
+      key: () => false,
+      live: () => true,
+    });
+    expect(alpha(60)).toBeLessThan(0.02);
+    controller.setGalaxyFall(null);
+    expect(alpha(90)).toBeGreaterThan(0.9);
+  });
+});

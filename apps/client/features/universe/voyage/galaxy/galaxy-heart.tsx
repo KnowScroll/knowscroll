@@ -3,7 +3,8 @@
  * while the hole is small, and its card. Shared by the gallery page and the Universe's stage, so both say the same thing. The
  * hole is a button of 48 points at least, never a raycast; the card is a dialog the keys leave alone (`stage-keys.ts`).
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { universe } from '@knowscroll/design-tokens';
 import { Text } from '@knowscroll/ui';
 import type { HeartOnScreen } from '../voyage-control';
@@ -65,7 +66,8 @@ export function HeartMark({ heart, onOpen }: { readonly heart: HeartOnScreen; re
 
 /**
  * The black hole's card (the prototype's, map section 3.2). `question` is the one the catalogue gives it; where the device has
- * none to read yet it is left out, and the card says what the hole is. "Fall in" is shown but is the next session's.
+ * none to read yet it is left out, and the card says what the hole is. "Fall in" begins the fall (#983) where one can be played
+ * (`onFall`); where none can (a phone's own app draws no fall) the card says what the hole is and offers no button.
  */
 export function HoleCard({
   name,
@@ -79,14 +81,20 @@ export function HoleCard({
   readonly onClose: () => void;
   /** The card stands in the screen's own stack of sheets, above its chips (the Universe), not over the page (the gallery). */
   readonly inStack?: boolean;
-  /**
-   * Begins the fall into the hole (the gallery's, #983). Absent, "Fall in" is shown and is not live: the Universe has no fall
-   * yet (it is the next session's).
-   */
+  /** Begins the fall into the hole; absent where it cannot be played, and then "Fall in" is not shown. */
   readonly onFall?: () => void;
 }) {
+  // The card takes the keyboard as it opens, and again as it comes back from a fall (Back before the plunge): the button that had it
+  // is gone, and a dialog that holds the keys must hold the focus too (the keys are heard only from inside the screen).
+  const card = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    (card.current as unknown as HTMLElement | null)?.focus?.();
+  }, []);
   return (
     <View
+      ref={card}
+      tabIndex={-1}
       style={[styles.card, inStack ? styles.inStack : null]}
       role="dialog"
       aria-modal
@@ -111,26 +119,10 @@ export function HoleCard({
       <Text variant="bodyS" color={universe.ink}>
         {question === null ? 'The one place everything here turns round. ' : 'The question everything here circles. '}
         You know its shape from what turns round it. When this topic outgrew one star, its first sun fell in and became
-        this. Fall in, and the whole field turns inside out around you.
+        this.
+        {onFall === undefined ? '' : ' Fall in, and the whole field turns inside out around you.'}
       </Text>
-      {onFall === undefined ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fall in (not built yet)"
-            accessibilityState={{ disabled: true }}
-            disabled
-            style={[styles.fallIn, styles.fallInOff]}
-          >
-            <Text variant="label" color={universe.paper}>
-              Fall in
-            </Text>
-          </Pressable>
-          <Text variant="label" color={universe.ink2}>
-            The fall and the inside are built in the next session.
-          </Text>
-        </>
-      ) : (
+      {onFall === undefined ? null : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Fall in"
@@ -176,5 +168,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: universe.ink,
   },
-  fallInOff: { opacity: 0.45 },
 });

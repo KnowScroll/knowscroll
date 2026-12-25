@@ -42,6 +42,11 @@ describe('the words inside', () => {
       'Inside, there are only questions. One for each star of Machine learning. Drag to look round; the way out is overhead.',
     );
   });
+
+  it('is the gallery’s note without its sentence about questions where none is written: it does not repeat the header', () => {
+    expect(insideNote('Machine learning', false)).toBe('Drag to look round; the way out is overhead.');
+    expect(insideQuestions([{ id: 'a', name: 'A', question: null }])).toEqual([]);
+  });
 });
 
 describe('looking round', () => {
