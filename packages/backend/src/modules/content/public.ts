@@ -1219,6 +1219,13 @@ export type ContentSequence =
 export type ReadContentSequence = (scope: PersonalScopeTx, root: ContentRef) => Promise<ContentSequence | undefined>;
 export const READ_CONTENT_SEQUENCE = Symbol('content.readContentSequence');
 
+/** Port: `ReadContentSequence` for many roots at once: each root's answer, in the order asked. */
+export type ReadContentSequences = (
+  scope: PersonalScopeTx,
+  roots: readonly ContentRef[],
+) => Promise<readonly (ContentSequence | undefined)[]>;
+export const READ_CONTENT_SEQUENCES = Symbol('content.readContentSequences');
+
 /** Minimized current immutable facts, bounded by canonical document validation. No rendering grant. */
 export type KeepPositionTarget =
   | { readonly kind: 'reel'; readonly durationMs: number }

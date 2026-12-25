@@ -65,7 +65,7 @@ Dependency direction: `domain/` (pure rules and cursors) <- `application/` (use 
 `adapters/` (PostgreSQL, Nest providers, erasure). Other modules and the API import only `public.ts`.
 Content metadata for cards comes from the Content module's `READ_SHAREABLE_CONTENT` and
 `READ_PUBLIC_CONTENT` (never its tables), and the systems and planets a person can share from Geography's
-`READ_GEOGRAPHY_SCENE_INPUT`. Threads also use Content's `READ_CONTENT_SEQUENCE`, `VALIDATE_SNIPPET_ANCHOR` and
+`READ_GEOGRAPHY_SCENE_INPUT`. Threads also use Content's `READ_CONTENT_SEQUENCE`, `READ_CONTENT_SEQUENCES`, `VALIDATE_SNIPPET_ANCHOR` and
 `RESOLVE_SNIPPET_ANCHOR`, Content's `READ_SCROLL_PLAY_FACTS` (a call's words and answer), Identity's `FENCE_PERSONAL_RECORDING` and Experience's `READ_VISITED_ASSETS`. The module has no queue of its own: the worker calls
 `REFRESH_VISIT_PUBLICATION` after each scene projection (see "Visibility, availability and the friend visit").
 
@@ -147,10 +147,8 @@ Block end it for both people without saying why.
   the exact (conversation, sequence) pair that statement returned, so a message that commits in between can never
   make a row say "N messages" and show message N+1. A cursor with a time no date can hold is treated as no cursor.
 - **A thread row says its part (D-330; implemented).** The thread list's `series` is read from the root's declared series
-  (`seriesOfRoots`, the same `readSequence` the thread view uses): the part the thread started on and the number of
+  (`seriesOfRoots`, one `readSequences` call for the whole page, giving each root what the thread view's `readSequence` gives): the part the thread started on and the number of
   parts. It is absent for a single Scroll or Reel and for a series of one. It is shared metadata, never anyone's progress.
-  Follow-up: `seriesOfRoots` reads one sequence per distinct root (up to 50 per list); batch it into one query if the
-  list grows.
 - **Cursors** for the inbox (`kci1_`), history (`kch1_`) and changes (`kcc1_`) are base64url of a version, a
   number and an ID. They are positions only. Every read checks that the caller is a member.
 - **Deleted person.** When the other account is deleted, the friendship row goes and `conversations.pair_id`
