@@ -292,6 +292,23 @@ export const probe = rooms;
 `,
     expect: [[`${B}/modules/rooms/public.ts`, importsRooms]],
   })),
+  // A public surface split into a `public/` folder: its files are no second way in, and they stay framework-free.
+  {
+    file: `${B}/modules/zz-probe-geography/adapters/zz-public-part.ts`,
+    source: "import * as part from '../../content/public/discovery.js';\nexport const p = part;\n",
+    expect: [[`${B}/modules/content/public/discovery.ts`, 'cross-module-through-public']],
+  },
+  {
+    file: 'apps/api/src/zz-probe-public-part.ts',
+    source:
+      "import * as part from '../../../packages/backend/src/modules/content/public/discovery.js';\nexport const p = part;\n",
+    expect: [[`${B}/modules/content/public/discovery.ts`, 'apps-reach-modules-through-public-or-wiring']],
+  },
+  {
+    file: `${B}/modules/content/public/zz-probe.ts`,
+    source: "import * as store from '../adapters/discovery-store.js';\nexport const p = store;\n",
+    expect: [[`${B}/modules/content/adapters/discovery-store.ts`, 'public-surface-is-framework-free']],
+  },
   // Apps never import each other; no cycles.
   {
     file: 'apps/api/src/zz-probe-cross-app.ts',

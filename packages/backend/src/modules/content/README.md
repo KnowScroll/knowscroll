@@ -6,6 +6,9 @@ for an exact readable revision. Supply and operator commands can request product
 call providers through the reasoning harness, validate the result and store it. Library release
 has its own review gate. A stored candidate is not automatically public content.
 
+`public.ts` only re-exports: each area's ports, tokens and types are in `public/`, and other modules
+still import `public.ts` alone.
+
 Start with [public.ts](public.ts), then [the library plan](domain/library/README.md) and
 [production](production/README.md). Personal erasure removes personal ownership links through the
 registry; it does not delete shared library content or forget a paid attempt whose result is unknown.
