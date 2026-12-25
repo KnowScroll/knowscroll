@@ -1,25 +1,31 @@
 import type { ProblemCode, ResumeResponse } from '@knowscroll/contracts';
+import type { EncounterRef } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import type { NavigationPorts } from './navigation-ports.js';
-import { ref, scopeCode } from './navigation-support.js';
+import { scopeCode } from './navigation-support.js';
+import type { JsonValue } from './ports.js';
 
 /** How many of the caller's most recent Scroll openings are looked at, and how far back (D-216). */
 export const RESUME_WINDOW = { limit: 8, days: 30 } as const;
 
+/** The next Part after one of the caller's openings, and what the client of that opening could show. */
+export interface NextPart {
+  readonly target: EncounterRef;
+  readonly capabilities: JsonValue;
+}
+
 export interface ResumePorts extends Pick<
   NavigationPorts,
-  | 'withPersonalScope'
-  | 'readContextBase'
-  | 'readExactEncounter'
-  | 'readContinuations'
-  | 'readSeriesTotal'
-  | 'readHidden'
+  'withPersonalScope' | 'readExactEncounter' | 'readSeriesTotal' | 'readHidden'
 > {
-  /** The caller's own activated Scroll exposures, newest first, within the window. */
-  readonly readRecentExposures: (
+  /**
+   * The next Part after each of the caller's own newest activated Scroll exposures within the window, newest exposure
+   * first. An exposure of a Scroll with no admitted next Part takes its place in the window and gives nothing.
+   */
+  readonly readNextParts: (
     scope: PersonalScopeTx,
     query: { readonly limit: number; readonly days: number },
-  ) => Promise<readonly string[]>;
+  ) => Promise<readonly NextPart[]>;
   /** Which of these assets the caller has opened and activated (`READ_VISITED_ASSETS`). */
   readonly readVisitedAssets: (scope: PersonalScopeTx, assetIds: readonly string[]) => Promise<ReadonlySet<string>>;
 }
@@ -42,9 +48,15 @@ export type ReadResume = (authority: PersonalAuthority) => Promise<ReadResumeRes
 export function makeReadResume(p: ResumePorts): ReadResume {
   return async (authority) => {
     const entered = await p.withPersonalScope(authority, async (scope) => {
-      for (const exposureId of await p.readRecentExposures(scope, RESUME_WINDOW)) {
-        const next = await nextPartOf(p, scope, exposureId);
-        if (next) return next;
+      // What rules a Part out cheaply is asked for all of them together; only a Part that is left is read in full.
+      const nextParts = await p.readNextParts(scope, RESUME_WINDOW);
+      const assetIds = [...new Set(nextParts.map((next) => next.target.assetId))];
+      const hidden = new Set(await p.readHidden(scope, assetIds));
+      const visited = await p.readVisitedAssets(scope, assetIds);
+      for (const next of nextParts) {
+        if (hidden.has(next.target.assetId) || visited.has(next.target.assetId)) continue;
+        const resume = await offerOf(p, scope, next);
+        if (resume) return resume;
       }
       return null;
     });
@@ -54,21 +66,10 @@ export function makeReadResume(p: ResumePorts): ReadResume {
   };
 }
 
-async function nextPartOf(
-  p: ResumePorts,
-  scope: PersonalScopeTx,
-  exposureId: string,
-): Promise<ResumeResponse['resume']> {
-  const base = await p.readContextBase(scope, exposureId);
-  if (!base) return null;
-  const link = (await p.readContinuations(scope, base.ref)).find(
-    (candidate) => candidate.direction === 'next' && candidate.relation.kind === 'series_step',
-  );
-  if (!link) return null;
-  const target = await p.readExactEncounter(scope, { ...ref(link.target), capabilities: base.capabilities });
+/** The Part as the chip shows it, or nothing when this client cannot open it or its series no longer holds it. */
+async function offerOf(p: ResumePorts, scope: PersonalScopeTx, next: NextPart): Promise<ResumeResponse['resume']> {
+  const target = await p.readExactEncounter(scope, { ...next.target, capabilities: next.capabilities });
   if (!target?.series) return null;
-  if ((await p.readHidden(scope, [target.assetId])).length > 0) return null;
-  if ((await p.readVisitedAssets(scope, [target.assetId])).size > 0) return null;
   const total = await p.readSeriesTotal(scope, target.series);
   if (total === undefined || target.series.part > total) return null;
   return { assetId: target.assetId, title: target.metadata.title, part: target.series.part, total };

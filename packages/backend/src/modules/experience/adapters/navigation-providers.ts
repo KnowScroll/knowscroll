@@ -91,7 +91,7 @@ import {
 import { readNotInterested } from './not-interested-store.js';
 import { readSessionCovers, recordCoverOpened, recordCoverPasses } from './cover-outcomes-store.js';
 import { readMetUnitIds } from './met-unit-ids.js';
-import { readRecentExposures } from './resume-store.js';
+import { readNextParts } from './resume-store.js';
 import { readVisitedAssets } from './visited-assets.js';
 import { makeReadResume } from '../application/read-resume.js';
 import { insertExposure, markExposureActivated } from './postgres-store.js';
@@ -253,7 +253,7 @@ export function navigationProviders(
     {
       provide: READ_RESUME,
       inject: [NAVIGATION_PORTS],
-      useFactory: (p: NavigationPorts) => makeReadResume({ ...p, readRecentExposures, readVisitedAssets }),
+      useFactory: (p: NavigationPorts) => makeReadResume({ ...p, readNextParts, readVisitedAssets }),
     },
     // A system's Reels and Scrolls (#697) read the same own map as a region's, so they are mounted with it.
     ...(options.region
