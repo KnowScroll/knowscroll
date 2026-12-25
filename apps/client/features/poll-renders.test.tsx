@@ -22,9 +22,10 @@ const mockPublish = (state: object) => {
   for (const listener of mockHeld.listeners) listener();
 };
 jest.mock('@knowscroll/client-core', () => {
+  // As over a network, the answer comes a moment after the question.
   const read = () => {
     mockReads();
-    return Promise.resolve();
+    return new Promise<void>((resolve) => setTimeout(resolve, 150));
   };
   const create = () => ({
     getState: () => mockHeld.state,
@@ -74,7 +75,10 @@ const hooks: [name: string, everyMs: number, hook: (scope: AccountScope) => unkn
   ['a room’s stage', 20_000, (scope) => useRoomWatch(scope, 'r', true)],
 ];
 
-const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+/** Time passes in short steps, each drawn before the next: one long step would draw many changes as one. */
+async function advance(ms: number) {
+  for (let passed = 0; passed < ms; passed += 100) await act(() => jest.advanceTimersByTimeAsync(100));
+}
 
 async function open(hook: (scope: AccountScope) => unknown) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -97,7 +101,7 @@ async function open(hook: (scope: AccountScope) => unknown) {
     },
   );
   // The first read.
-  await advance(100);
+  await advance(500);
   return {
     renders: () => renders,
     close: async () => {
@@ -119,9 +123,10 @@ it.each(hooks)('%s: ten polls with nothing new draw nothing', async (_name, ever
   const hooked = await open(hook);
   const drawn = hooked.renders();
   mockReads.mockClear();
-  await advance(everyMs - 200);
+  await advance(everyMs - 1_000);
   expect(mockReads).not.toHaveBeenCalled();
-  await advance(9 * everyMs + 200);
+  // The next wait starts when an answer arrives, so ten polls take ten intervals and ten answers.
+  await advance(9 * everyMs + 2_200);
   expect(mockReads).toHaveBeenCalledTimes(10);
   expect(hooked.renders()).toBe(drawn);
   // What the controller says has changed still draws the screen, once.
@@ -134,11 +139,11 @@ it('a thread’s branches are read every 5 s while one is being prepared, and ev
   const hooked = await open((scope) => useScenarioBoard(scope, thread as never, true));
   await act(() => mockPublish({ phase: 'ready', cards: [{ status: 'preparing' }] }));
   mockReads.mockClear();
-  await advance(20_000);
+  await advance(21_000);
   expect(mockReads).toHaveBeenCalledTimes(4);
   await act(() => mockPublish({ phase: 'ready', cards: [{ status: 'ready' }] }));
   mockReads.mockClear();
-  await advance(60_000);
+  await advance(61_000);
   expect(mockReads).toHaveBeenCalledTimes(3);
   await hooked.close();
 });

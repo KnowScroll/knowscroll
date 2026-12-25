@@ -72,7 +72,10 @@ function Stage({ session, joined }: { readonly session: WatchSessionView; readon
     </DisplayProvider>
   );
 }
-const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+/** Time passes a tick at a time, each drawn before the next: one long step would draw many ticks as one. */
+async function advance(ms: number) {
+  for (let passed = 0; passed < ms; passed += 100) await act(() => jest.advanceTimersByTimeAsync(100));
+}
 const line = () => screen.getByTestId('watch-line');
 
 beforeEach(() => {
