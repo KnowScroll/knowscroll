@@ -181,12 +181,14 @@ it('a thread: no message is drawn while its words are typed, and the words are k
   server.scope.end();
 });
 
-it('a room: no message is drawn while its words are typed, and each discussion keeps its own words', async () => {
+it('a room: no message is drawn while its words are typed, and each discussion keeps its own words until sent', async () => {
   const asha = { kind: 'person' as const, personId: id(10), handle: 'ci.asha', displayName: 'Asha fixture' };
   const ravi = { kind: 'person' as const, personId: id(11), handle: 'ci.ravi', displayName: 'Ravi fixture' };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const kept = new Map<string, string>();
   const noteTyping = jest.fn();
+  // No answer comes: what is checked is the box, which does not wait for one.
+  const send = jest.fn(() => new Promise<never>(() => {}));
   const scope = {
     active: true,
     id: 'scope-1',
@@ -200,6 +202,7 @@ it('a room: no message is drawn while its words are typed, and each discussion k
     noteTyping,
     api: {
       rooms: {
+        send,
         readDiscussion: ({ discussionId }: { discussionId: string }) =>
           Promise.resolve({
             status: 'ready',
@@ -247,6 +250,13 @@ it('a room: no message is drawn while its words are typed, and each discussion k
   await other.unmount();
   await render(room(id(2)));
   expect((await screen.findByLabelText(box)).props.value).toBe(WORDS);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Send message' }));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText(box).props.value).toBe('');
+  await screen.unmount();
+  await render(room(id(2)));
+  expect((await screen.findByLabelText(box)).props.value).toBe('');
   await screen.unmount();
   queryClient.clear();
 });

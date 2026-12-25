@@ -200,33 +200,33 @@ jobs:
         run: pnpm format:check
       # A pull request that changes only text stops here.
       - name: Lint (typed)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm lint
       - name: Format and lint in the pre-commit hook
         run: node --test .githooks/staged-tools.test.mjs
       - name: Typecheck
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm typecheck
       - name: Import boundaries (dependency-cruiser)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm boundaries
       - name: Import boundary rules reject the forbidden probe imports
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm boundaries:probe
       - name: Workspace imports in production code are declared dependencies
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm boundaries:manifests
       - name: The unmarked-transaction lint rule rejects every direct form (probe)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm lint:probe
       - name: Network clients stay in infrastructure and the reasoning adapters (probe)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm lint:probe:network
       - name: Unused files, exports and dependencies (knip)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: pnpm knip
       - name: Migration hazards (squawk)
-        if: needs.plan.outputs.static != 'format'
+        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
         run: |
           pnpm --filter @knowscroll/migrations exec squawk --version
           pnpm --filter @knowscroll/migrations lint:sql

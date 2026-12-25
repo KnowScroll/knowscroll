@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { UniverseOnScreen } from '../voyage-control';
 import { HERE_BUTTON_NAME, HERE_WORDS, WebHere, type WebSource } from './web-here';
 
@@ -33,6 +33,8 @@ const props = (over: Partial<Parameters<typeof WebHere>[0]> = {}): Parameters<ty
 });
 
 describe('"You are here" at the web stop', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('draws nothing while none of the web is in, and nothing without a sighting', async () => {
     await render(<WebHere {...props({ source: sourceOf(null) })} />);
     expect(screen.queryByTestId('web-here-layer', hidden)).toBeNull();
@@ -56,6 +58,16 @@ describe('"You are here" at the web stop', () => {
     expect(screen.getByText(HERE_WORDS, hidden)).toBeOnTheScreen();
     expect(screen.queryByText(HERE_WORDS)).toBeNull();
     expect(screen.queryByRole('button', { name: HERE_WORDS })).toBeNull();
+  });
+
+  it('is no tab stop on the web while the knot is far off the stage (#995)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await render(<WebHere {...props()} />);
+    expect(screen.getByRole('button').props.focusable).not.toBe(false);
+    await screen.unmount();
+    await render(<WebHere {...props({ source: sourceOf(knot({ x: 5000 })) })} />);
+    expect(screen.getByRole('button').props.focusable).toBe(false);
+    expect(screen.getByRole('button').props.tabIndex).toBe(-1);
   });
 
   it('flies in when pressed', async () => {

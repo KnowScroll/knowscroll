@@ -7,7 +7,7 @@ Runs background jobs (pg-boss) and the operator commands. Read [README.md](READM
 - A queued job is not permission. Check the account, privacy epoch and authority again before any effect: they may have changed while it waited.
 - A delivery, a business run and a paid attempt are three things. Never resend a paid call whose outcome is unknown: reconcile it.
 - No model call or other network wait inside a database transaction.
-- A new consumer goes in the registry, `src/jobs.ts`.
+- A new consumer goes in its module's file in `src/modules/`; `src/jobs.ts` lists those files' consumers.
 - The worker creates no schedules. `dist/migrate.js` does, from the queue declarations.
 
 ## Test what you changed

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { buildGlobe, chartWorld, type Chart, type GlobeWorld, type Loop, type WorldSpec } from '@knowscroll/scene-core';
 import { paletteOf, type PlanetPalette } from '../planet/planet-palette';
 import { fillLoops, maskShapes, strokeLoops, type PixelTarget, type Rgba } from './fill-loops';
-import { firstPixelNot } from './pixel-checks';
+import { firstPixelNot, pixelOf } from './pixel-checks';
 import {
   BAND_HEIGHT,
   BAND_UNITS_PER_RADIAN,
@@ -125,7 +125,7 @@ describe('painting a world into a texture', () => {
     const texture = standard();
     let clear = 0;
     const { data } = texture;
-    const wrong = firstPixelNot(WIDTH * HEIGHT, (at) => {
+    const holds = (at: number) => {
       const red = data[at * 4]!;
       const green = data[at * 4 + 1]!;
       const blue = data[at * 4 + 2]!;
@@ -134,7 +134,14 @@ describe('painting a world into a texture', () => {
       // Premultiplied: no channel is more than the alpha, and a clear pixel is nothing at all (no sea colour to fringe a coast).
       if (!(Math.max(red, green, blue) <= alpha && (alpha !== 0 || red + green + blue === 0))) return false;
       return !(UNREACHED[at] || CHARTED[at]) || alpha === 255;
-    });
+    };
+    const wrong = firstPixelNot(texture, holds, (at) => ({
+      found: pixelOf(data, at),
+      expected:
+        UNREACHED[at] || CHARTED[at]
+          ? 'land: alpha 255 and no channel above it'
+          : 'no channel above the alpha, and all of them 0 where the alpha is 0',
+    }));
     expect(wrong).toBeNull();
     expect(clear / (WIDTH * HEIGHT)).toBeGreaterThan(0.3);
   });
@@ -163,7 +170,13 @@ describe('painting a world into a texture', () => {
     const { closed } = standard();
     expect(closed).toBeInstanceOf(Uint8Array);
     expect(closed!.length).toBe(WIDTH * HEIGHT);
-    expect(firstPixelNot(WIDTH * HEIGHT, (at) => closed![at] === (UNREACHED[at] === 1 ? 255 : 0))).toBeNull();
+    const mark = (at: number) => (UNREACHED[at] === 1 ? 255 : 0);
+    const wrong = firstPixelNot(
+      { width: WIDTH, height: HEIGHT },
+      (at) => closed![at] === mark(at),
+      (at) => ({ found: pixelOf(closed!, at, 1), expected: [mark(at)] }),
+    );
+    expect(wrong).toBeNull();
     // It cannot tell unformed land from decorative land: one value for both.
     const unformed = world.cells.find((cell) => !FORMED.includes(cell.site) && total(maskOf(cell.loops)) > 200)!;
     const decorative = world.decor.find((decor) => total(maskOf(decor.loops)) > 200)!;
@@ -206,8 +219,9 @@ describe('painting a world into a texture', () => {
     expect(weather!.data.length).toBe(WIDTH * HEIGHT * 4);
     const { data } = weather!;
     const overAlpha = firstPixelNot(
-      WIDTH * HEIGHT,
+      weather!,
       (at) => Math.max(data[at * 4]!, data[at * 4 + 1]!, data[at * 4 + 2]!) <= data[at * 4 + 3]!,
+      (at) => ({ found: pixelOf(data, at), expected: 'no colour channel above the alpha' }),
     );
     expect(overAlpha).toBeNull();
     // The texture is the same with no clouds in the world: nothing of them is in its own pixels.
@@ -219,12 +233,16 @@ describe('painting a world into a texture', () => {
     const { weather } = standard();
     let overSea = 0;
     let overUnreached = 0;
-    const overFormed = firstPixelNot(WIDTH * HEIGHT, (at) => {
+    const holds = (at: number) => {
       if (weather!.data[at * 4 + 3] === 0) return true;
       if (UNREACHED[at]) overUnreached += 1;
       else overSea += 1;
       return CHARTED[at] === 0;
-    });
+    };
+    const overFormed = firstPixelNot(weather!, holds, (at) => ({
+      found: pixelOf(weather!.data, at),
+      expected: 'alpha 0: no weather over formed land',
+    }));
     expect(overFormed).toBeNull();
     expect(overSea).toBeGreaterThan(200);
     expect(overUnreached).toBeGreaterThan(200);

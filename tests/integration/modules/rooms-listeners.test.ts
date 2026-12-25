@@ -121,6 +121,15 @@ describe('the listeners of a room, asked about together (real PostgreSQL, labell
     }
   });
 
+  it("never answers for one account with another account's membership of the same room", async () => {
+    const room = await seedRoom();
+    const [asked, notAsked] = [await seedMember(room), await seedMember(room)];
+    const { accountId: stranger } = await seedPerson(database.db);
+    expect(await readRoomMembership(database.db)(stranger, room)).toBe(false);
+    expect(await readRoomMembersAmong(database.db)([asked, stranger], room)).toEqual(new Set([asked]));
+    expect(await readRoomMembership(database.db)(notAsked, room)).toBe(true);
+  });
+
   it('finds the sessions that hold one by one or together alike: not a revoked, expired or unknown one, or one of a closed account', async () => {
     const ann = await seedPerson(database.db);
     const suspended = await seedPerson(database.db);

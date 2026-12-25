@@ -334,6 +334,78 @@ describe('actual encounter controller over CI transport fixtures', () => {
     }
   });
 
+  it('a Save confirmed after Back does not take the Keep place over for the entry left behind', async () => {
+    const h = harness();
+    try {
+      await ready(h);
+      h.session.navigate({ mode: 'vertical', direction: 'next' });
+      await waitForPhase(h.session, 'active');
+      const origin = h.session.getState().entry!;
+      h.setActionFailure(true);
+      h.session.act('save');
+      await waitFor(() => expect(h.session.getState()).toMatchObject({ actionFailed: true, actionPending: false }));
+      h.session.back();
+      h.setActionFailure(false);
+      h.session.retryAction();
+      await waitFor(() => expect(h.session.getState()).toMatchObject({ actionFailed: false, actionPending: false }));
+      expect(origin.context.actions.saved).toBe(true);
+      expect(commands(h, '/keep/read')).toHaveLength(0);
+      expect(h.session.getState().keepPlace).toBeUndefined();
+    } finally {
+      h.scope.end();
+    }
+  });
+
+  it('keeps the context an opening has read, so the screen does not ask for it again', async () => {
+    const h = harness();
+    try {
+      const entry = await ready(h);
+      expect(h.scope.queryClient.getQueryData(h.scope.queryKey('encounter', 'context', entry.exposureId))).toEqual(
+        entry.context,
+      );
+    } finally {
+      h.scope.end();
+    }
+  });
+
+  it('a move given up while its entry loads leaves nothing recorded for that entry', async () => {
+    const h = harness();
+    let release: () => void = () => undefined;
+    try {
+      await h.scope.recording!.refresh();
+      const first = await ready(h);
+      h.setContextNotFound(true);
+      const gone: unknown = await h.scope.api.experience
+        .exposureContext({ exposureId: first.exposureId })
+        .catch((error: unknown) => error);
+      h.setContextNotFound(false);
+      h.setGate(
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      h.setOffers(['scroll']);
+      const reads = commands(h, '/context').length;
+      h.session.navigate({ mode: 'vertical', direction: 'next' });
+      await waitFor(() => expect(commands(h, '/context')).toHaveLength(reads + 1));
+      // The entry on screen turns out to be gone, which ends the move with it.
+      h.session.contextFailure(first.exposureId, gone);
+      expect(h.session.getState().phase).toBe('revoked');
+      h.setOutcome('exhausted');
+      release();
+      // A new open is refused until the move has unwound.
+      await waitFor(() => expect(h.session.open({ kind: 'discover' })).toBe(true));
+      expect(commands(h, '/document')).toHaveLength(1);
+      await scopeOutbox(h.scope).drain();
+      expect(h.batches.flatMap((batch) => batch.events).filter((event) => event.kind.startsWith('scroll.'))).toEqual(
+        [],
+      );
+    } finally {
+      release();
+      h.scope.end();
+    }
+  });
+
   it('ignores a deferred departed-entry context refusal after Back to an authorized member', async () => {
     const h = harness();
     try {
@@ -2204,5 +2276,41 @@ describe('cover passes and cover time (#748)', () => {
     expect(bodyOf(h, '/activate', 1).passes).toEqual([
       { offerId: left.offers[0]!.offerId, onScreen: '1_5s_to_5s', way: 'left' },
     ]);
+  });
+
+  it('reports at most nine passes with one request, and the rest with the next', async () => {
+    const h = harness();
+    live.push(h);
+    h.setOffers(['reel']);
+    h.session.setForeground(true);
+    h.setRecordingGeneration(3);
+    await h.scope.recording!.refresh();
+    h.session.open({ kind: 'discover' });
+    await waitForPhase(h.session, 'active');
+    h.setOffers(['cover', 'cover', 'cover']);
+    const passed = new Set<string>();
+    const nextHand = async () => {
+      h.session.navigate({ mode: 'vertical', direction: 'next' });
+      await waitForPhase(h.session, 'covers');
+      return h.session.getState().covers!;
+    };
+    // Seven hands looked through and left; neighbouring hands of the fixture share an offer.
+    for (let round = 0; round < 7; round++) {
+      for (const offer of (await nextHand()).offers) passed.add(offer.offerId);
+      h.session.nextCover();
+      h.session.nextCover();
+      expect(h.session.back()).toBe(true);
+    }
+    const reported: string[][] = [];
+    for (const activation of [1, 2]) {
+      const opened = (await nextHand()).offers[0]!.offerId;
+      passed.delete(opened);
+      h.session.openCover();
+      await waitForPhase(h.session, 'active');
+      const passes = bodyOf(h, '/activate', activation).passes as { offerId: string }[];
+      reported.push(passes.map((pass) => pass.offerId));
+    }
+    expect(reported[0]).toHaveLength(9);
+    expect(reported.flat()).toEqual([...passed]);
   });
 });
