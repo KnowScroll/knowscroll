@@ -38,7 +38,7 @@ never mixes raw hexes from both.
 | `src/talk-themes.ts` | `talkThemes` (`sky`, `daylight`), `defaultTalkTheme`: the roles of Talk's two looks (D-503) |
 | `src/appearance.ts` | `Appearance` (`light`, `dark`), `defaultAppearance`, `appearancePalettes`, `talkThemeForAppearance`, `appearanceStyleSheet()`, `appearanceVariable()`, `appearanceReference()`, `appearanceAttribute` |
 | `src/adaptive.ts` / `src/adaptive.web.ts` | `adaptive(role)`: the Light value on native and in tests; `var(--ks-role, <light>)` on the web |
-| `fonts/` | Bricolage Grotesque, Instrument Sans, DM Mono with their OFL licences (byte-for-byte, see `fonts/README.md`) |
+| `fonts/` | Bricolage Grotesque, Instrument Sans, DM Mono with their OFL licences (byte-for-byte; the web loads a WOFF2 copy of each, see `fonts/README.md`) |
 
 The package exports its TypeScript sources (`"."` → `src/index.ts`, `"./fonts/*"`). Its only
 consumers are the Expo app and the UI package, whose bundler (Metro) and test runner (jest-expo)
