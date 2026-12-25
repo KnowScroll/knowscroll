@@ -1,13 +1,38 @@
 /**
  * On the web a screen's code arrives the first time it is opened (`app.json`, granular chunking). This fetches the code of the
- * screens a person can walk to after the first paint, one screen at a time while the browser is idle, so opening one stays
- * immediate. `__prefetchImport` only downloads and registers a route's chunks: no module runs until the screen is opened.
- * A download that fails is forgotten by Expo's loader, so opening the screen asks again. A person who asked their browser to
- * save data gets nothing ahead of time.
+ * screens a person can walk to after the first paint, one file at a time, so opening one stays immediate and a person's own
+ * request keeps the line. A screen's files are only downloaded and registered: no module runs until the screen is opened.
  *
- * `screen-preload.web.test.ts` holds this list to the files in `app/`.
+ * The first file that does not arrive ends it. A page from before a deploy asks for names that are gone, and the server lets
+ * the browser keep that answer for a year, so every further request would leave one more name broken after a rollback.
+ *
+ * Nothing is fetched for a person who asked their browser to save data, nor under `expo start`, where each file asked for
+ * makes Metro build a bundle. `screen-preload.web.test.ts` holds this list to the files in `app/`.
  */
 declare function __prefetchImport(path: string): void;
+
+/** Expo's loader of a screen's files (`expo/src/async-require`), where Metro's `import()` looks for it. */
+type LoadFiles = (files: string | readonly string[]) => Promise<void>;
+const runtime = globalThis as unknown as Record<string, LoadFiles | undefined> & { __METRO_GLOBAL_PREFIX__?: string };
+const loaderName = () => `${runtime.__METRO_GLOBAL_PREFIX__ ?? ''}__loadBundleAsync`;
+
+/**
+ * The files a screen's code is in. `__prefetchImport` returns nothing and swallows a failure, so it cannot be waited for. It
+ * looks the loader up at the moment of the call, so for that one call a stand-in only notes what it is asked for.
+ */
+function filesOf(screen: () => void, loader: LoadFiles): readonly string[] {
+  let files: readonly string[] = [];
+  runtime[loaderName()] = (asked) => {
+    files = typeof asked === 'string' ? [asked] : asked;
+    return Promise.resolve();
+  };
+  try {
+    screen();
+  } finally {
+    runtime[loaderName()] = loader;
+  }
+  return files;
+}
 
 /** Operator pages and the developer gallery are not linked from anything a reader sees, so they are never fetched ahead. */
 const screens: readonly (() => void)[] = [
@@ -65,23 +90,35 @@ const BETWEEN_SCREENS_MS = 100;
 export function preloadScreens(): () => void {
   // eslint-disable-next-line no-restricted-syntax -- The browser's network information, not a database connection.
   const network = (navigator as Navigator & { readonly connection?: { readonly saveData?: boolean } }).connection;
-  if (network?.saveData === true) return () => {};
+  if (__DEV__ || network?.saveData === true) return () => {};
   let next = 0;
+  let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
   let idle: number | undefined;
-  const fetchNext = () => {
-    screens[next++]?.();
-    if (next < screens.length) wait(BETWEEN_SCREENS_MS);
+  const fetchNext = async () => {
+    const screen = screens[next++];
+    const load = runtime[loaderName()];
+    if (screen === undefined || load === undefined) return;
+    try {
+      for (const file of filesOf(screen, load)) {
+        if (stopped) return;
+        await load(file);
+      }
+    } catch {
+      return;
+    }
+    if (!stopped) wait(BETWEEN_SCREENS_MS);
   };
   // Safari has no `requestIdleCallback`: the wait alone keeps the work off the first paint there.
   const wait = (delay: number) => {
     timer = setTimeout(() => {
-      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(fetchNext);
-      else fetchNext();
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(() => void fetchNext());
+      else void fetchNext();
     }, delay);
   };
   wait(AFTER_FIRST_PAINT_MS);
   return () => {
+    stopped = true;
     clearTimeout(timer);
     if (idle !== undefined) cancelIdleCallback(idle);
   };

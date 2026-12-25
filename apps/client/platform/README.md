@@ -35,9 +35,10 @@ what the page being drawn needs, and code two screens share is fetched with whic
 Expo's default strategy hoisted anything two screens shared into one chunk that every page downloaded. Native builds are one
 bundle and are not affected.
 
-- [screen-preload.web.ts](screen-preload.web.ts) fetches the other screens' chunks after the first paint, one at a time while
-  the browser is idle, and only downloads them. A browser asking to save data gets nothing ahead. A new route under `app/`
-  goes into its list (`screen-preload.web.test.ts` fails otherwise).
+- [screen-preload.web.ts](screen-preload.web.ts) fetches the other screens' chunks after the first paint, one file at a time,
+  and only downloads them. The first file that does not arrive ends it, so a page older than the last deploy asks for one
+  missing name, not all of them. Nothing is fetched ahead for a browser asking to save data, or under `expo start`. A new
+  route under `app/` goes into its list (`screen-preload.web.test.ts` fails otherwise).
 - [screen-load-boundary.web.tsx](screen-load-boundary.web.tsx) is what a person sees when a screen's code does not arrive
   (offline, or an old page after a deploy): the shared error or offline state with "Try again", which loads the page again
   once the server answers. It is every navigator's `screenLayout`, so only the missing screen is replaced; a new navigator
