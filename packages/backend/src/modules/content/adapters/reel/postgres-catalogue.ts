@@ -1,11 +1,9 @@
-import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import { reelFingerprints, type ReelOnRecord } from '../../domain/reel/fingerprint.js';
 import { ReelBriefSchema } from '../../domain/reel/script.js';
 import type { ReelCatalogue } from '../../application/reel/ports.js';
-
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+import { sha256 } from '../sha256.js';
 
 /**
  * What the Reel commands read of this world's shared content: whether the twin Scroll is admitted
