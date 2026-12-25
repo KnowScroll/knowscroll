@@ -106,6 +106,55 @@ export const NAVIGATE_ENCOUNTER = Symbol('experience.navigateEncounter');
 export const ACTIVATE_OFFER = Symbol('experience.activateOffer');
 export const READ_EXPOSURE_CONTEXT = Symbol('experience.readExposureContext');
 export const READ_RESUME = Symbol('experience.readResume');
+/** The three regional ports and the statistics they read: mounted together by `region`, refusing without it. */
+type RegionServices = Pick<
+  NavigationPorts,
+  'readRegionConstraint' | 'readRegionCandidates' | 'lockRegionCandidates' | 'readTopicStatistics'
+>;
+const REGION_SERVICES = Symbol('experience.navigationRegionServices');
+function regionServices(mounted: boolean | undefined) {
+  return {
+    provide: REGION_SERVICES,
+    inject: mounted
+      ? [
+          READ_OWN_REGION_CONSTRAINT,
+          READ_REGION_ENCOUNTER_CANDIDATES,
+          LOCK_REGION_ENCOUNTER_CANDIDATES,
+          READ_ACTIVITY_STATISTICS,
+        ]
+      : [],
+    useFactory: (
+      readRegionConstraint?: ReadOwnRegionConstraint,
+      readRegionCandidates?: ReadRegionEncounterCandidates,
+      lockRegionCandidates?: LockRegionEncounterCandidates,
+      readTopicStatistics?: ReadActivityStatistics,
+    ): RegionServices => ({
+      // Explicitly unmounted legacy composition cannot inherit/activate a regional offer.
+      // The API opts in to all three actual owning ports together; there is no broad fallback.
+      readRegionConstraint: readRegionConstraint ?? (() => Promise.resolve({ kind: 'refused' })),
+      readRegionCandidates: readRegionCandidates ?? (() => Promise.resolve({ kind: 'unsupported' })),
+      lockRegionCandidates: lockRegionCandidates ?? (() => Promise.resolve(false)),
+      readTopicStatistics: readTopicStatistics ?? (() => Promise.resolve([])),
+    }),
+  };
+}
+/** The worker-prepared buffer's four services under `buffers`, or no such key at all. */
+type BufferServices = Pick<NavigationPorts, 'buffers'>;
+const BUFFER_SERVICES = Symbol('experience.navigationBufferServices');
+function bufferServices(mounted: boolean | undefined) {
+  return {
+    provide: BUFFER_SERVICES,
+    inject: mounted
+      ? [READ_COMPOSER_BUFFER, RELEASE_COMPOSER_BUFFER, PURGE_EXPIRED_COMPOSER_BUFFER, REQUEST_BUFFER_PREPARATION]
+      : [],
+    useFactory: (
+      read: ReadComposerBuffer,
+      release: ReleaseComposerBuffer,
+      purgeExpired: PurgeExpiredComposerBuffer,
+      requestPreparation: RequestBufferPreparation,
+    ): BufferServices => (mounted ? { buffers: { read, release, purgeExpired, requestPreparation } } : {}),
+  };
+}
 export function navigationProviders(
   t: { readonly withPersonalScope: symbol; readonly enqueueJob: symbol },
   options: {
@@ -136,18 +185,9 @@ export function navigationProviders(
         READ_ENCOUNTER_ATTRIBUTION,
         CATALOGUE,
         READ_INTEREST_CONTEXT,
-        ...(options.region
-          ? [
-              READ_OWN_REGION_CONSTRAINT,
-              READ_REGION_ENCOUNTER_CANDIDATES,
-              LOCK_REGION_ENCOUNTER_CANDIDATES,
-              READ_ACTIVITY_STATISTICS,
-            ]
-          : []),
+        REGION_SERVICES,
+        BUFFER_SERVICES,
         ...(options.recordingEffects ? [options.recordingEffects] : []),
-        ...(options.buffers
-          ? [READ_COMPOSER_BUFFER, RELEASE_COMPOSER_BUFFER, PURGE_EXPIRED_COMPOSER_BUFFER, REQUEST_BUFFER_PREPARATION]
-          : []),
       ],
       useFactory: (
         withPersonalScope: WithPersonalScope,
@@ -167,34 +207,16 @@ export function navigationProviders(
         readAttribution: ReadEncounterAttribution,
         catalogue: Catalogue,
         readInterestContext: ReadInterestContext,
-        ...optional: readonly unknown[]
+        region: RegionServices,
+        buffered: BufferServices,
+        recordingEffects?: ExperienceRecordingEffects,
       ): NavigationPorts => {
-        const readRegionConstraint = options.region ? (optional[0] as ReadOwnRegionConstraint) : undefined;
-        const readRegionCandidates = options.region ? (optional[1] as ReadRegionEncounterCandidates) : undefined;
-        const lockRegionCandidates = options.region ? (optional[2] as LockRegionEncounterCandidates) : undefined;
-        const readTopicStatistics = options.region ? (optional[3] as ReadActivityStatistics) : undefined;
-        const effects = options.recordingEffects
-          ? requireRecordingEffects(optional[options.region ? 4 : 0] as ExperienceRecordingEffects | undefined)
-          : undefined;
-        const bufferOffset = (options.region ? 4 : 0) + (options.recordingEffects ? 1 : 0);
-        const buffers = options.buffers
-          ? {
-              read: optional[bufferOffset] as ReadComposerBuffer,
-              release: optional[bufferOffset + 1] as ReleaseComposerBuffer,
-              purgeExpired: optional[bufferOffset + 2] as PurgeExpiredComposerBuffer,
-              requestPreparation: optional[bufferOffset + 3] as RequestBufferPreparation,
-            }
-          : undefined;
+        const effects = options.recordingEffects ? requireRecordingEffects(recordingEffects) : undefined;
         return {
           catalogue,
           withPersonalScope: withExperienceScope(withPersonalScope, fenceOwn),
           recording: recordingCommandHooks(readAttribution, lifecycle, effects),
-          // Explicitly unmounted legacy composition cannot inherit/activate a regional offer.
-          // The API opts in to all three actual owning ports together; there is no broad fallback.
-          readRegionConstraint: readRegionConstraint ?? (() => Promise.resolve({ kind: 'refused' })),
-          readRegionCandidates: readRegionCandidates ?? (() => Promise.resolve({ kind: 'unsupported' })),
-          lockRegionCandidates: lockRegionCandidates ?? (() => Promise.resolve(false)),
-          readTopicStatistics: readTopicStatistics ?? (() => Promise.resolve([])),
+          ...region,
           readSession,
           writeSession,
           readOffer,
@@ -208,7 +230,7 @@ export function navigationProviders(
           readPrepared,
           compose,
           persistDecision,
-          ...(buffers ? { buffers } : {}),
+          ...buffered,
           readDiscoveryCandidates,
           readMetUnitIds,
           readInterestContext,
@@ -246,6 +268,8 @@ export function navigationProviders(
         };
       },
     },
+    regionServices(options.region),
+    bufferServices(options.buffers),
     {
       provide: REGION_ENCOUNTERS,
       inject: [NAVIGATION_PORTS, NAVIGATE_ENCOUNTER],
