@@ -518,7 +518,7 @@ checks real registered stores and retries. The installed HTTP journey is
 [account-http.test.ts](../../../../../tests/integration/release/account-http.test.ts); run it through
 hosted release CI against a disposable database. These are test entry points, not a claim that
 this cleanup exercised account deletion on dev or a physical device. Historical behavior choices
-are in [D-043](../../../../../docs/v2/decisions.md); current storage is described above.
+are in [D-043](../../../../../docs/v2/decisions/D-043.md); current storage is described above.
 
 ## Personal data export (D-043)
 

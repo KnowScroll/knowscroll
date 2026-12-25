@@ -484,5 +484,5 @@ CI fixtures only; real-provider runs are summarised in the pull request for #239
 
 ## Related
 
-Production jobs and recipes: `../content/production/README.md`. Decisions: `docs/v2/decisions.md` D-035,
+Production jobs and recipes: `../content/production/README.md`. Decisions: `docs/v2/decisions/` D-035,
 D-037, D-218, D-230 to D-232, D-250 to D-252, D-410, D-412, D-414. Client: `apps/client/features/requests/`. Operator runbook: `docs/v2/operations/scroll-production.md`.
