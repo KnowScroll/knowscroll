@@ -26,7 +26,7 @@ import {
   type Database,
   type DatabaseHandle,
 } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
@@ -37,7 +37,7 @@ const version = 'sharing.v1' as const,
   canary = 'PRIVATE-SOCIAL-HTTP-BODY-CANARY';
 type Person = FixturePerson & { tokens: Awaited<ReturnType<typeof seedKeepSessions>> };
 describe('explicit Friends installed HTTP lifecycle (authored disposable accounts)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     db: DatabaseHandle<Database>,
     other: DatabaseHandle<Database>,
     api: ReleaseProcess,
@@ -69,10 +69,7 @@ describe('explicit Friends installed HTTP lifecycle (authored disposable account
     return process;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('social_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('social_http');
     const settings = { url: database.url, applicationName: 'ci-social-http', poolMax: 5, statementTimeoutMs: 15000 };
     db = createDatabase<Database>(settings, { onIdleClientError: () => undefined });
     other = createDatabase<Database>(

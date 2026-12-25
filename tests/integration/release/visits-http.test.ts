@@ -14,7 +14,7 @@ import {
 } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { apiClient } from '../support/api-client.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedFriend, seedFriends, talkCases, type Friend } from '../support/talk.js';
@@ -23,7 +23,7 @@ import { seedAuthoredGeography, type SeededWorld } from '../support/visit-world.
 type Person = Friend & { tokens: Awaited<ReturnType<typeof seedKeepSessions>> };
 
 describe('visibility, availability and the friend visit over the installed API (disposable accounts)', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let db: DatabaseHandle<Database>;
   let api: ReleaseProcess;
   let origin: string;
@@ -35,10 +35,7 @@ describe('visibility, availability and the friend visit over the installed API (
   const secrets = new Set<string>();
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('visits_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('visits_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-visits-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },

@@ -1,15 +1,5 @@
-import { spawn } from 'node:child_process';
-import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
-import {
-  freePort,
-  releaseDirectory,
-  startReleaseProcess,
-  waitForHttp,
-  type ReleaseProcess,
-} from '../support/processes.js';
+import { describe, expect, it } from 'vitest';
+import { canaryWorld } from '../support/canary-world.js';
 
 /**
  * The post-deploy canary (#674, D-413) through the deployed release trees: the worker's `canary run` command mints
@@ -23,151 +13,14 @@ import {
  * parked. Passing proves the canary runs end to end against the release, that a signal or a kill is followed by the
  * deletion of its accounts, and that it says plainly which invariants this fixture never exercised; it says nothing
  * about dev content.
+ *
+ * The `--strict` run is in `canary-strict.test.ts`: it takes its two minutes of reading beside this file's.
  */
-const pattern = '*@test.knowscroll.space';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 describe('the canary operator command from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
-  let handle: DatabaseHandle<Database>;
-  let api: ReleaseProcess;
-  let worker: ReleaseProcess;
-  let origin: string;
-  const outputs: string[] = [];
-
-  /** Runs the worker tree's operator command with a clean environment; stdout and stderr apart. */
-  async function operator(tree: 'api' | 'worker', env: Record<string, string>, args: readonly string[]) {
-    const child = spawn(process.execPath, [join('dist', 'operator.js'), ...args], {
-      cwd: join(releaseDirectory(), tree),
-      env: { PATH: process.env['PATH'] ?? '', ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
-    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
-    const code = await new Promise<number | null>((resolve) => child.once('exit', resolve));
-    outputs.push(stdout, stderr);
-    const lines = stdout.split('\n').filter((line) => line !== '');
-    return { code, stdout, stderr, result: oneJsonLine(lines) };
-  }
-  /** The result of a command that prints exactly one JSON line; `undefined` for any other output (a sign-in link, say). */
-  function oneJsonLine(lines: readonly string[]): Record<string, unknown> | undefined {
-    if (lines.length !== 1) return undefined;
-    try {
-      return JSON.parse(lines[0] ?? '') as Record<string, unknown>;
-    } catch {
-      return undefined;
-    }
-  }
-  /** Starts the worker tree's operator command and hands back its streams, to be signalled while it runs. */
-  function spawnCanary(env: Record<string, string>, args: readonly string[]) {
-    const child = spawn(process.execPath, [join('dist', 'operator.js'), 'canary', ...args], {
-      cwd: join(releaseDirectory(), 'worker'),
-      env: { PATH: process.env['PATH'] ?? '', ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
-    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
-    const exited = new Promise<number | null>((resolve) => child.once('exit', resolve)).then((code) => {
-      outputs.push(stdout, stderr);
-      return code;
-    });
-    return {
-      child,
-      exited,
-      stdout: () => stdout,
-      stderr: () => stderr,
-      /** The one JSON line on stdout. */
-      result: () => {
-        const lines = stdout.split('\n').filter((line) => line !== '');
-        expect(lines).toHaveLength(1);
-        return JSON.parse(lines[0] ?? '{}') as Record<string, unknown>;
-      },
-    };
-  }
-  /** Waits, within a bound, for a database condition: a canary reader has opened a Scroll, say. */
-  async function until(what: string, condition: () => Promise<boolean>, timeoutMs = 60_000) {
-    const deadline = Date.now() + timeoutMs;
-    while (!(await condition())) {
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-  const exposures = async () => (await handle.db.selectFrom('experience.exposures').select('id').execute()).length;
-  const accounts = async () => (await handle.db.selectFrom('identity.accounts').select('id').execute()).length;
-  const canaryEnv = () => ({
-    KS_WORLD: 'ci',
-    DATABASE_URL: database.url,
-    KS_PUBLIC_ORIGIN: origin,
-    KS_ALLOW_OPERATOR_SIGN_IN: '1',
-    KS_OPERATOR_SIGN_IN_PATTERN: pattern,
-  });
-
-  beforeAll(async () => {
-    database = await createEmptyDatabase('release_canary');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
-    handle = createDatabase<Database>(
-      { url: database.url, applicationName: 'knowscroll-it-fixtures', poolMax: 2, statementTimeoutMs: 10_000 },
-      { onIdleClientError: () => undefined },
-    );
-    origin = `http://127.0.0.1:${await freePort()}`;
-    // The library of the fixture world: the authored starter Scroll the release tree carries.
-    const starter = join(
-      releaseDirectory(),
-      'api',
-      'node_modules',
-      '@knowscroll',
-      'backend',
-      'dist',
-      'modules',
-      'content',
-      'starter',
-      'why-the-sky-is-blue.editorial-scroll.json',
-    );
-    const imported = await operator('api', { KS_WORLD: 'ci', DATABASE_URL: database.url }, [
-      'content',
-      'import-editorial',
-      '--file',
-      starter,
-    ]);
-    expect(imported.code).toBe(0);
-    const shared = {
-      NODE_ENV: 'test',
-      KS_WORLD: 'ci',
-      DATABASE_URL: database.url,
-      KS_REASONING_PROVIDER: 'none',
-      KS_SHUTDOWN_GRACE_SECONDS: '10',
-    };
-    api = startReleaseProcess('api', 'main', {
-      ...shared,
-      PORT: new URL(origin).port,
-      KS_PUBLIC_ORIGIN: origin,
-      KS_AUTH_ADAPTER: 'session',
-      KS_ALLOW_OPERATOR_SIGN_IN: '1',
-      KS_OPERATOR_SIGN_IN_PATTERN: pattern,
-      KS_MAIL_SENDER: 'fixture',
-      AGENTMAIL_API_KEY: 'fixture-not-a-key',
-      AGENTMAIL_INBOX_ID: 'fixture@agentmail.invalid',
-    });
-    worker = startReleaseProcess('worker', 'main', shared);
-    await Promise.all([api.waitForEvent('process.started'), worker.waitForEvent('process.started')]);
-    await waitForHttp(`${origin}/health`);
-  });
-
-  afterAll(async () => {
-    try {
-      if (worker) expect(await worker.stop()).toBe(0);
-      if (api) expect(await api.stop()).toBe(0);
-    } finally {
-      await handle?.close();
-      await database?.drop();
-    }
-  });
+  const { operator, spawnCanary, until, exposures, accounts, canaryEnv, outputs, db, databaseUrl } =
+    canaryWorld('release_canary');
 
   it('refuses before touching anything: bad usage, a world that allows no operator tools, another host', async () => {
     for (const args of [
@@ -225,11 +78,11 @@ describe('the canary operator command from the built release', () => {
       expect(refused.code, args.join(' ')).toBe(2);
       expect(refused.result, args.join(' ')).toMatchObject({ result: 'usage' });
     }
-    expect(await handle.db.selectFrom('identity.accounts').select('id').execute()).toHaveLength(0);
+    expect(await db().selectFrom('identity.accounts').select('id').execute()).toHaveLength(0);
   });
 
   it('still prints one JSON line saying it failed, with a code, when something breaks', async () => {
-    const url = new URL(database.url);
+    const url = new URL(databaseUrl());
     url.pathname = '/ks_it_canary_database_that_does_not_exist';
     const crashed = await operator('worker', { ...canaryEnv(), DATABASE_URL: url.toString() }, [
       'canary',
@@ -326,42 +179,13 @@ describe('the canary operator command from the built release', () => {
       expect(ran.stdout + ran.stderr).not.toMatch(/ksl_[A-Za-z0-9_-]{20}|kss_[A-Za-z0-9_-]{20}/);
 
       // The accounts are gone through the real deletion flow; only the audit rows of the mints remain.
-      expect(await handle.db.selectFrom('identity.accounts').select('id').execute()).toHaveLength(0);
-      expect(await handle.db.selectFrom('identity.universes').select('id').execute()).toHaveLength(0);
-      expect(await handle.db.selectFrom('identity.email_addresses').select('address').execute()).toHaveLength(0);
-      const audit = await handle.db.selectFrom('ops.operator_sign_ins').select('account_id').execute();
+      expect(await db().selectFrom('identity.accounts').select('id').execute()).toHaveLength(0);
+      expect(await db().selectFrom('identity.universes').select('id').execute()).toHaveLength(0);
+      expect(await db().selectFrom('identity.email_addresses').select('address').execute()).toHaveLength(0);
+      const audit = await db().selectFrom('ops.operator_sign_ins').select('account_id').execute();
       expect(audit).toHaveLength(2);
       expect(audit.every((row) => row.account_id === null)).toBe(true);
-      expect(await handle.db.selectFrom('evidence.observations').select('id').execute()).toHaveLength(0);
-    },
-  );
-
-  it(
-    'fails a --strict run that never exercised some invariants, though it broke none',
-    { timeout: 300_000 },
-    async () => {
-      const ran = await operator('worker', canaryEnv(), [
-        'canary',
-        'run',
-        '--personas',
-        'cold-start',
-        '--speed',
-        'max',
-        '--wait',
-        '5',
-        '--strict',
-      ]);
-      expect(ran.code).toBe(1);
-      expect(ran.result).toMatchObject({
-        command: 'canary run',
-        result: 'failed',
-        reasonCode: 'strict_unfinished',
-        strict: true,
-        violations: [],
-        cleanup: { kept: false, requested: 1, completed: 1 },
-      });
-      expect((ran.result?.['notExercised'] as string[]).length).toBeGreaterThan(0);
-      expect(await accounts()).toBe(0);
+      expect(await db().selectFrom('evidence.observations').select('id').execute()).toHaveLength(0);
     },
   );
 
@@ -420,13 +244,13 @@ describe('the canary operator command from the built release', () => {
       expect(cleaned.result).toMatchObject({ result: 'done', found: 1, runs: 1, deleted: 1, failed: 0 });
       expect(cleaned.stdout).not.toMatch(UUID);
       expect(cleaned.stdout).not.toContain('canary-');
-      const left = await handle.db.selectFrom('identity.email_addresses').select('address').execute();
+      const left = await db().selectFrom('identity.email_addresses').select('address').execute();
       expect(left.map((row) => row.address)).toEqual(['bystander@test.knowscroll.space']);
       expect(await accounts()).toBe(1);
     },
   );
 
   it('never prints the database URL', () => {
-    for (const output of outputs) expect(output).not.toContain(database.url);
+    for (const output of outputs) expect(output).not.toContain(databaseUrl());
   });
 });

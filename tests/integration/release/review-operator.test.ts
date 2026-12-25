@@ -6,11 +6,11 @@ import { RECIPES } from '../../../packages/backend/src/modules/content/domain/li
 import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
-import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { releaseDirectory } from '../support/processes.js';
 import { orrinV3 } from '../support/scroll-v3.js';
 
 /**
@@ -21,7 +21,7 @@ import { orrinV3 } from '../support/scroll-v3.js';
  * process (the release process the commands run in keeps the library's plan).
  */
 describe('the review gate commands from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const recipe = TOPICS['seasons-elsewhere'];
   const planned = RECIPES['seasons-elsewhere'] as { scrollV3?: ScrollV3Plan };
@@ -30,10 +30,7 @@ describe('the review gate commands from the built release', () => {
   let firstStopText = '';
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_review');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_review');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'review-fixture', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

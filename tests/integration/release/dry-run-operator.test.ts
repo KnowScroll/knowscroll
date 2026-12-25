@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
-import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
+import { createMigratedDatabase } from '../support/release-database.js';
+import { releaseDirectory } from '../support/processes.js';
 
 /**
  * `operator.js geography dry-run` and `planner dry-run` from the built worker tree (#674, D-411): what a run would do for
@@ -13,16 +13,13 @@ import { releaseDirectory, startReleaseProcess } from '../support/processes.js';
  * no provider is called.
  */
 describe('the Cartographer and Planner dry runs from the built release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>;
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const accountId = randomUUID();
   const universeId = randomUUID();
 
   beforeAll(async () => {
-    database = await createEmptyDatabase('release_dry_run');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('release_dry_run');
     handle = createDatabase<Database>(
       { url: database.url, applicationName: 'dry-run-fixture', poolMax: 2, statementTimeoutMs: 10_000 },
       { onIdleClientError: () => undefined },

@@ -17,7 +17,7 @@ import {
   type DatabaseHandle,
 } from '@knowscroll/backend/infrastructure/postgres';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { createMigratedDatabase } from '../support/release-database.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { seedKeepFixture, seedKeepSessions, type KeepFixture } from '../support/keep-fixture.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -25,7 +25,7 @@ import { gate } from '../support/fixture-model.js';
 const path = '/v1/experience/keep/remove',
   canary = 'PRIVATE-REMOVE-BODY-RECEIVED-CANARY';
 describe('exact membership removal in installed HTTP release', () => {
-  let database: Awaited<ReturnType<typeof createEmptyDatabase>>,
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>,
     db: DatabaseHandle<Database>,
     other: DatabaseHandle<Database>,
     api: ReleaseProcess,
@@ -98,10 +98,7 @@ describe('exact membership removal in installed HTTP release', () => {
     ).rows[0]!.n;
   }
   beforeAll(async () => {
-    database = await createEmptyDatabase('keep_remove_http');
-    expect(await startReleaseProcess('api', 'migrate', { DATABASE_URL: database.url, KS_WORLD: 'ci' }).exited()).toBe(
-      0,
-    );
+    database = await createMigratedDatabase('keep_remove_http');
     db = createDatabase<Database>(
       { url: database.url, applicationName: 'ci-remove-http', poolMax: 5, statementTimeoutMs: 15000 },
       { onIdleClientError: () => undefined },
