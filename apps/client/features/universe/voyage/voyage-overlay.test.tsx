@@ -68,6 +68,20 @@ describe('which places are a tab stop (#995)', () => {
     expect(screen.getByRole('button', { name: 'far, a star' })).toBe(button('far'));
   });
 
+  it('does the same for the button of forming dust', async () => {
+    const dust = (id: string, x: number, y: number): SpaceAnchor => ({
+      ...system(id, x, y),
+      kind: 'dust',
+      name: '',
+      systemId: null,
+    });
+    await overlayOf([dust('near', 195, 400), dust('far', 5000, -3000)]);
+    const cue = (id: string) => screen.getByTestId(`voyage-dust-${id}`, { includeHiddenElements: true });
+    expect(cue('near').props.focusable).not.toBe(false);
+    expect(cue('far').props.focusable).toBe(false);
+    expect(cue('far').props.tabIndex).toBe(-1);
+  });
+
   it('keeps a star that the stage’s edge only cuts in the tab order', async () => {
     await overlayOf([system('edge', -20, 400)]);
     expect(button('edge').props.focusable).not.toBe(false);
