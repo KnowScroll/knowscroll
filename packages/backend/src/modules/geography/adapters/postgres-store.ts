@@ -281,6 +281,28 @@ export const geographyStore: GeographyStore = {
       aliases: relations.filter((r) => r.kind === 'alias').map((r) => GeographyAliasSchema.parse(r.payload)),
     };
   },
+  async outline(scope) {
+    const { tx, u, e } = owner(scope);
+    const rows = (
+      await sql<{
+        id: string;
+        semantic_key: string;
+        payload_id: string | null;
+        payload_key: string | null;
+        kind: Place['kind'];
+        truth_status: Place['truthStatus'];
+        concept_id: string;
+      }>`select id,semantic_key,payload->>'id' as payload_id,payload->>'key' as payload_key,payload->>'kind' as kind,
+        payload->>'truthStatus' as truth_status,payload->>'conceptId' as concept_id
+        from geography.objects where universe_id=${u}::uuid and privacy_epoch=${e} order by id limit 1001`.execute(tx)
+    ).rows;
+    if (rows.some((r) => r.id !== r.payload_id || r.semantic_key !== r.payload_key))
+      throw new Error('GEOGRAPHY_STORED_IDENTITY');
+    return {
+      state: await geographyStore.state(scope),
+      places: rows.map((r) => ({ id: r.id, kind: r.kind, truthStatus: r.truth_status, conceptId: r.concept_id })),
+    };
+  },
   async structure(scope) {
     const { tx, u, e } = owner(scope);
     const row = (

@@ -354,7 +354,8 @@ read or an unreadable row answers `temporarily_unavailable`, and a retry simply 
 
 A region shows one explanation: its covering Scroll and, when it exists, that Scroll's Reel twin (#709). The preview puts
 the format the person leans to in the topic first (`formatLeaning` from Composer's public surface: the same per-topic
-reading rates as format fit; a Scroll when nothing says otherwise, D-405). A client that asks with `alternate: true` is
+reading rates as format fit; a Scroll when nothing says otherwise, D-405). Those rates are read from Evidence alone
+(`READ_ACTIVITY_STATISTICS`, #1069), not from the whole prepared input. A client that asks with `alternate: true` is
 also given the other format, and both are locked, so Open takes either one exactly. The offer's region record still names
 the covering Scroll's coverage (D-404); `offerOf` accepts a Reel offer under it, and activation rechecks the twin.
 

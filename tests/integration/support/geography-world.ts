@@ -34,8 +34,8 @@ import {
   MARK_COVERAGE_DIRTY,
   READ_COVERAGE_DIRTY,
   READ_COVERAGE_INPUTS,
-  READ_EXPLORATION_SNAPSHOT,
   READ_FACET_FIRST_READS,
+  READ_TOPIC_UNITS,
   READ_TRUSTED_COVERAGE,
 } from '@knowscroll/backend/modules/personal-context';
 import { personalContextProviders } from '@knowscroll/backend/modules/personal-context/nest-providers';
@@ -132,7 +132,7 @@ export async function geographyWorld(
     [CLEAR_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), CLEAR_COVERAGE_DIRTY, new Map())],
     [MARK_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), MARK_COVERAGE_DIRTY, new Map())],
     [READ_COVERAGE_DIRTY, buildFromProviders(personalContextProviders(), READ_COVERAGE_DIRTY, new Map())],
-    [READ_EXPLORATION_SNAPSHOT, c.readExploration],
+    [READ_TOPIC_UNITS, buildFromProviders(personalContextProviders(), READ_TOPIC_UNITS, new Map())],
     ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
   ]);
   values.set(GEOGRAPHY_APPLIED, buildFromProviders(providers, GEOGRAPHY_APPLIED, values));
