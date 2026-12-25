@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import {
   createRoom,
@@ -37,7 +37,7 @@ import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
-import { Composer } from '../conversations/composer';
+import { KeptComposer } from '../conversations/draft-composer';
 import { useFollowEnd } from '../conversations/use-follow-end';
 import { EpisodeNavigator } from '../threads/episode-navigator';
 import { ShareMomentSheet } from '../threads/share-moment-sheet';
@@ -72,6 +72,18 @@ function useDraft(scope: AccountScope, discussionId: string) {
     else scope.storage.set(draftKey(discussionId), text);
   };
   return [draft, keepDraft] as const;
+}
+
+/** The message box of one discussion with its unsent words, so that a keystroke draws the box and not the discussion. */
+function DiscussionComposer({
+  scope,
+  discussionId,
+  ...box
+}: Omit<ComponentProps<typeof KeptComposer>, 'draft'> & {
+  readonly scope: AccountScope;
+  readonly discussionId: string;
+}) {
+  return <KeptComposer draft={useDraft(scope, discussionId)} {...box} />;
 }
 
 /**
@@ -262,10 +274,8 @@ function ReadyDiscussion({
     }, [markRead, discussionId, newest, rowIsNew]),
   );
   const place = useOwnPlace(scope, discussionId);
-  const [draft, keepDraft] = useDraft(scope, discussionId);
   // Typing is announced so a resident does not answer over a person; the scope sends it at most every few seconds.
-  const typeDraft = (text: string) => {
-    keepDraft(text);
+  const noteTyping = (text: string) => {
     if (text.trim() !== '') scope.noteTyping(roomId, discussionId);
   };
   const [moment, setMoment] = useState<ShareableMoment>();
@@ -420,7 +430,9 @@ function ReadyDiscussion({
               <Text variant="metaS">{outcomeOfAsk}</Text>
             </View>
           )}
-          <Composer
+          <DiscussionComposer
+            scope={scope}
+            discussionId={discussionId}
             mentions={mentionOptions}
             name={
               channelName ??
@@ -431,13 +443,11 @@ function ReadyDiscussion({
                   : 'this post')
             }
             onPlus={onPlus}
-            value={draft}
-            onChange={typeDraft}
+            onWrite={noteTyping}
             focusSignal={focusSignal === undefined && replyFocus === 0 ? undefined : (focusSignal ?? 0) + replyFocus}
             replyTo={waitingReply === undefined ? undefined : roomReplyBar(waitingReply)}
             onCancelReply={() => setReplying(undefined)}
             onSend={(text) => {
-              keepDraft('');
               end.follow();
               void controller.send({ kind: 'text', text }, waitingReply?.messageId);
               setReplying(undefined);

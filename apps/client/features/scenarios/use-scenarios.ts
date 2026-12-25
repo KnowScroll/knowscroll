@@ -13,6 +13,7 @@ import {
 } from '@knowscroll/client-core';
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { RESULT_UNREAD } from '../result-unread';
 
 /**
  * How often the branches are read again while one is preparing or its short answer is being made (about 30 s: the card
@@ -42,6 +43,7 @@ export function useScenarioBoard(
       await controller.load();
       return Date.now();
     },
+    notifyOnChangeProps: RESULT_UNREAD,
     enabled,
     staleTime: 0,
     refetchInterval: preparing ? PREPARING_POLL_MS : IDLE_POLL_MS,

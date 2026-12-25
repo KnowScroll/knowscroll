@@ -25,9 +25,8 @@ import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { ChatColumn } from '../conversations/chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
-import { Composer } from '../conversations/composer';
+import { DraftComposer } from '../conversations/draft-composer';
 import { threadHasList } from '../conversations/talk-columns';
-import { useDraft } from '../conversations/use-draft';
 import { useFollowEnd } from '../conversations/use-follow-end';
 import { useFriends } from '../conversations/use-friends';
 import { useReply } from '../conversations/use-reply';
@@ -111,7 +110,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   );
   /** The part opened last on this device, for the branch map (X04). */
   const last = useOwnPlace(scope, thread.threadId);
-  const [draft, keepDraft] = useDraft(scope, draftKey(thread.threadId));
   const [card, setCard] = useState(false);
   // Beside the messages the card lies open already, so a window that grew that wide closes the sheet.
   if (wide && card) setCard(false);
@@ -344,10 +342,10 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
           />
         )}
         {madeToOrder ? <AsksBar onAsk={branches.scenarios.askFromRoot} /> : null}
-        <Composer
+        <DraftComposer
+          scope={scope}
+          draftKey={draftKey(thread.threadId)}
           name="the thread"
-          value={draft}
-          onChange={keepDraft}
           focusSignal={reply.asked}
           replyTo={reply.target}
           onCancelReply={reply.clear}
@@ -360,7 +358,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
               : () => plus.current?.measureInWindow((x, y, size) => setMenu({ open: true, from: { x, y, size } }))
           }
           onSend={(text) => {
-            keepDraft('');
             end.follow();
             void controller.send({ kind: 'text', text }, reply.messageId);
             reply.clear();
