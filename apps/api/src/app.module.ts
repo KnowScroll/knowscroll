@@ -12,9 +12,11 @@ import type { LogEvent } from '@knowscroll/backend/infrastructure/observability'
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   READ_ACCOUNT_UNIVERSE,
+  READ_LIVE_SESSIONS,
   RESOLVE_SESSION,
   SESSION_VALID,
   type ReadAccountUniverse,
+  type ReadLiveSessions,
   type ResolveSession,
   type SessionValid,
 } from '@knowscroll/backend/modules/identity';
@@ -90,16 +92,18 @@ export class AppModule {
         // test-bearer adapter is refused by configuration and again by selectCallers.
         {
           provide: CALLERS,
-          inject: [READ_ACCOUNT_UNIVERSE, RESOLVE_SESSION, SESSION_VALID],
+          inject: [READ_ACCOUNT_UNIVERSE, RESOLVE_SESSION, SESSION_VALID, READ_LIVE_SESSIONS],
           useFactory: (
             readAccountUniverse: ReadAccountUniverse,
             resolveSession: ResolveSession,
             sessionValid: SessionValid,
+            readLiveSessions: ReadLiveSessions,
           ) =>
             selectCallers(resources.config.authAdapter, resources.config, {
               readAccountUniverse,
               resolveSession,
               sessionValid,
+              readLiveSessions,
               cookieName: sessionCookieName(resources.config.identity.secureCookies),
             }),
         },
