@@ -231,7 +231,10 @@ export function createStageShip(stage: ControllerStage, { pinch, places, flights
     return true;
   };
   return {
-    /** Moves the ship with a frame and says what the screen is told of it. Returns the places it was drawn toward. */
+    /**
+     * Moves the ship with a frame and says what the screen is told of it. Returns the places it was drawn toward.
+     * Each frame calls `frame`, `tellPull` and `drawn(targets)` in this order: the last two read what the first moved.
+     */
     frame(frame: VoyageFrame): ShipTarget[] {
       const { width, height } = frame.size;
       const desktop = stage.inputs.desktop === true;

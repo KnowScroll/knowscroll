@@ -13,11 +13,11 @@ import type { VoyageInputs } from './voyage-inputs';
 export interface ControllerStage {
   readonly control: VoyageControl;
   /** What the screen handed in last. Only the controller's `sync` changes it. */
-  inputs: VoyageInputs;
+  readonly inputs: VoyageInputs;
   /** The named points the last frame put on screen. Only the controller's `setAnchors` changes them. */
-  anchors: readonly SpaceAnchor[];
+  readonly anchors: readonly SpaceAnchor[];
   /** The time of all the frames drawn. Only the controller's frame changes it. */
-  seconds: number;
+  readonly seconds: number;
   /** Says what the fingers did ({@link VoyageInputs.onGesture}), when the line has changed. */
   readonly tell: (line: string) => void;
   /** Your galaxies and whether the person is at a black hole: what the ladder reads of them; null for a universe with none. */
@@ -33,11 +33,18 @@ export interface ControllerStage {
   readonly fallOn: () => boolean;
 }
 
+/** The same state as `voyage-controller.ts` holds it, which alone changes these three. The parts take a `ControllerStage`. */
+interface WritableStage extends ControllerStage {
+  inputs: VoyageInputs;
+  anchors: readonly SpaceAnchor[];
+  seconds: number;
+}
+
 /** The shared state of a controller made with `first`, before any frame. */
-export function createControllerStage(control: VoyageControl, first: VoyageInputs): ControllerStage {
+export function createControllerStage(control: VoyageControl, first: VoyageInputs): WritableStage {
   /** The line last told through `onGesture`. */
   let gestureLine = '';
-  const stage: ControllerStage = {
+  const stage: WritableStage = {
     control,
     inputs: first,
     anchors: [],
