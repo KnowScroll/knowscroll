@@ -1,7 +1,7 @@
 import { createElement, type ComponentProps, type ReactNode } from 'react';
 import type * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AccountScope, ContentThreadController, ContentThreadState } from '@knowscroll/client-core';
 import { conversation, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -249,4 +249,30 @@ it('a room: no message is drawn while its words are typed, and each discussion k
   expect((await screen.findByLabelText(box)).props.value).toBe(WORDS);
   await screen.unmount();
   queryClient.clear();
+});
+
+it('a chat left open over midnight turns Today into Yesterday when a poll comes back with nothing new', async () => {
+  // The chat is opened ten seconds before the midnight that ends the day of its message.
+  const late = new Date('2026-10-24T08:00:00.000Z');
+  late.setHours(23, 59, 50, 0);
+  jest.useFakeTimers({ now: late });
+  const server = talkServer();
+  server.peerSays('see you tomorrow');
+  mockScope = server.scope;
+  await render(
+    around(
+      server.scope.queryClient,
+      <ConversationScreen conversationId={conversation.conversationId} m={conversation.membershipId} r="1" />,
+    ),
+  );
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByText('Today')).toBeTruthy();
+
+  // Past midnight and past the next poll. No day label has a clock of its own: the controller's publish moves it.
+  for (let second = 0; second < 40; second++) await act(() => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByText('Yesterday')).toBeTruthy();
+  expect(screen.queryByText('Today')).toBeNull();
+  await screen.unmount();
+  server.scope.end();
+  jest.useRealTimers();
 });
