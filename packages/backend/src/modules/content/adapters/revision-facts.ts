@@ -28,10 +28,11 @@ export const isOneOf = (keys: readonly RevisionKey[], assetColumn = 'r.asset_id'
  * Facts that code derives from the stored bytes of a revision, remembered for the life of the process, so a read of many revisions
  * neither fetches nor checks again a document it has already read.
  *
- * Only facts of the bytes belong here. A revision is never updated (0010: a change is a new revision), so they cannot go stale, and a
- * deploy starts a new process, so they never outlive the code that derived them. Whether a revision may be read at all (withdrawn,
- * held, retired, no longer current, its coverage head) does change: ask the database every time, and look here only for the rows it
- * returned. Never keep anything about a person, or anything a client declared.
+ * Only facts of the bytes belong here: the document and its provenance are written once (0010: a change is a new revision), so they
+ * cannot go stale, and a deploy starts a new process, so they never outlive the code that derived them. The `reading_facts` column is
+ * not one of them: an import refreshes it in place. Whether a revision may be read at all (withdrawn, held, retired, no longer
+ * current, its coverage head) changes too: ask the database every time, and look here only for the rows it returned. Never keep
+ * anything about a person, or anything a client declared.
  *
  * An entry is named by asset, revision, document hash and moment of admission. The last two tell apart a revision that the old
  * Scroll cleanup removed and an import admitted again under the same number, and two databases in one process. Past `limit`

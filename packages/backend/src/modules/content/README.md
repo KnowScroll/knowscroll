@@ -832,9 +832,11 @@ derives them once and remembers them for the life of the process, so a later rea
 | Which clients can be given the document (its schema and picture kinds, or that it does not parse) and its traits | 2,000 revisions, 1 to 3 KiB each | `readDiscoveryCandidates`, the exact reads |
 | The Scroll's coverage target (hashes and reading units, from the document and its provenance) | 1,000 revisions, about 3 KiB each | `readRegionEncounterCandidates` |
 
-- **What makes an entry invalid: nothing.** It holds only what follows from the bytes of one stored revision, and a revision is never
-  updated. Its name is the asset, the revision, the document hash and the moment of admission; past the limit the oldest entry goes, and a
-  deploy starts empty. So never update a stored `document` or `provenance` by hand: write a new revision.
+- **What makes an entry invalid: nothing.** It holds only what follows from the stored document and provenance of one revision, which
+  every writer inserts once and none updates. Its name is the asset, the revision, the document hash and the moment of admission; past the
+  limit the oldest entry goes, and a deploy starts empty. So never update a stored `document` or `provenance` by hand: write a new
+  revision. No database rule refuses such an update, and a running process would not notice it.
+- **`reading_facts` is not a source.** An import refreshes that column in place (`refreshReadingFacts`), so derive from the document.
 - **What is never remembered:** whether a revision may be read (withdrawn, held, retired, current), its topics, siblings, series and
   coverage head, a client's capabilities, and anything about a person. Every read asks the database for these.
 - **Statements.** Both reads send a fixed number of statements, however many Scrolls they look at (`content-read-cost.test.ts`). The
