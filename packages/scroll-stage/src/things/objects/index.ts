@@ -10,6 +10,12 @@ import { candle } from './candle.js';
 import { chair } from './chair.js';
 import { clock } from './clock.js';
 import { coat } from './coat.js';
+import { spool } from './spool.js';
+import { paperclip } from './paperclip.js';
+import { needle } from './needle.js';
+import { hammer } from './hammer.js';
+import { doorknob } from './doorknob.js';
+import { cloth } from './cloth.js';
 import { coins } from './coins.js';
 import { crate } from './crate.js';
 import { cup } from './cup.js';
@@ -40,6 +46,12 @@ export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
   chair,
   clock,
   coat,
+  spool,
+  paperclip,
+  needle,
+  hammer,
+  doorknob,
+  cloth,
   coins,
   crate,
   cup,
