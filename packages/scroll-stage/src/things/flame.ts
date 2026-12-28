@@ -27,34 +27,38 @@ function tongue(pen: Pen, x: number, y: number, width: number, height: number, l
   pen.closePath();
 }
 
+/** The three tongues of one layer of flame, smaller and narrower the further in it lies. */
+function layer(pen: Pen, { x, y, width, height, seed }: Flame, time: number, inset: number): void {
+  const beat = (index: number): number => Math.sin(time * (7 + index * 1.3) + seed * 2 + index * 2.1);
+  pen.beginPath();
+  [
+    [-0.34, 0.6, 0.55],
+    [0.36, 0.52, 0.5],
+    [-0.02, 1, 0.72],
+  ].forEach(([across = 0, tall = 0, broad = 0], index) => {
+    const high = height * tall * inset * (0.9 + 0.1 * beat(index));
+    tongue(pen, x + across * width * inset, y, width * broad * inset, high, beat(index + 3) * width * 0.16 * inset);
+  });
+}
+
 /**
- * A fire: pale tongues with a black edge, so that it reads on a dark hull and on a day sky alike. Only a fire that is the thread of the
- * story is yellow.
+ * A fire in three layers: a black flame, a pale one inside it and a black heart, so that it reads on a dark hull and on a day sky
+ * alike. Only a fire that is the thread of the story is yellow.
  */
 export function drawFlames(pen: Pen, flame: Flame, time: number, thread: boolean): void {
   const { x, y, width, height, seed } = flame;
   if (height < 1) return;
-  const beat = (index: number): number => Math.sin(time * (7 + index * 1.3) + seed * 2 + index * 2.1);
-  const tongues = [
-    [-0.34, 0.6, 0.55],
-    [0.36, 0.52, 0.5],
-    [-0.02, 1, 0.72],
-  ] as const;
-  pen.beginPath();
-  tongues.forEach(([across, tall, broad], index) => {
-    const high = height * tall * (0.9 + 0.1 * beat(index));
-    tongue(pen, x + across * width, y, width * broad, high, beat(index + 3) * width * 0.16);
-  });
-  pen.stroke(INK, Math.max(1.4, width * 0.11));
+  layer(pen, flame, time, 1);
+  pen.stroke(INK, Math.max(1.2, width * 0.07));
+  pen.fill(INK);
+  layer(pen, { ...flame, y: y - height * 0.03 }, time, 0.76);
   pen.fill(thread ? YELLOW : CREAM);
-  // The heart of the fire: a black fork at its foot with two thin cuts that rise from it.
-  pen.beginPath();
-  tongue(pen, x - width * 0.04, y, width * 0.34, height * (0.42 + 0.04 * beat(5)), beat(6) * width * 0.1);
+  layer(pen, { ...flame, y: y - height * 0.03, seed: seed + 3 }, time, 0.36);
   pen.fill(INK);
   pen.beginPath();
-  gouge(pen, x - width * 0.34, y - 1, height * 0.34, width * 0.04, -1.7 + beat(1) * 0.1);
-  gouge(pen, x + width * 0.3, y - 1, height * 0.28, width * 0.04, -1.35 + beat(2) * 0.1);
-  pen.fill(INK);
+  gouge(pen, x - width * 0.36, y - 1, height * 0.42, width * 0.035, -1.72 + Math.sin(time * 6 + seed) * 0.1);
+  gouge(pen, x + width * 0.34, y - 1, height * 0.36, width * 0.035, -1.38 + Math.sin(time * 5 + seed) * 0.1);
+  pen.fill(thread ? YELLOW : CREAM);
   // Sparks that break away and rise: short slivers, black ones that read on the sky.
   pen.beginPath();
   for (let spark = 0; spark < 5; spark += 1) {
