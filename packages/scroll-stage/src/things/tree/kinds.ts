@@ -204,35 +204,42 @@ export const TREES: Readonly<Record<TreeKind, (pen: Pen, tones: Tones, variant: 
   palm,
 };
 
-/** Where flames catch on each kind: the places in its crown, and how large a flame each holds. */
-export const CROWNS: Readonly<Record<TreeKind, readonly (readonly [x: number, y: number, size: number])[]>> = {
+/**
+ * The flames in the crown of each kind, `x, foot, width, height`, from the top down: each one below covers the foot of one above, so
+ * that they burn as one fire and not as a row of lamps.
+ */
+export const BLAZES: Readonly<Record<TreeKind, readonly (readonly [number, number, number, number])[]>> = {
   bare: [
-    [-24, -62, 0.8],
-    [22, -70, 0.9],
-    [-6, -88, 1.1],
-    [2, -46, 0.7],
-    [34, -96, 0.6],
-    [-32, -92, 0.7],
+    [2, -96, 30, 46],
+    [-32, -78, 24, 34],
+    [31, -84, 24, 36],
+    [-16, -68, 34, 52],
+    [20, -62, 32, 48],
+    [2, -44, 34, 56],
   ],
   leafy: [
-    [-30, -68, 1],
-    [30, -70, 1],
-    [-14, -100, 1.2],
-    [20, -104, 1.1],
-    [2, -74, 0.9],
+    [4, -100, 34, 50],
+    [-34, -82, 30, 44],
+    [34, -86, 30, 46],
+    [-14, -68, 40, 60],
+    [20, -66, 38, 56],
+    [-34, -54, 26, 36],
+    [2, -50, 36, 52],
   ],
   pine: [
-    [-34, -36, 0.8],
-    [30, -42, 0.8],
-    [-18, -62, 1],
-    [16, -78, 1],
-    [0, -104, 1.1],
+    [0, -94, 26, 44],
+    [-13, -62, 30, 46],
+    [15, -68, 28, 44],
+    [-30, -30, 28, 40],
+    [28, -34, 28, 42],
+    [0, -24, 36, 58],
   ],
   palm: [
-    [-18, -100, 1],
-    [30, -98, 1],
-    [6, -106, 1.2],
-    [-30, -84, 0.7],
-    [40, -82, 0.7],
+    [8, -108, 30, 40],
+    [-20, -92, 26, 36],
+    [34, -90, 26, 36],
+    [-2, -84, 34, 44],
+    [20, -86, 30, 40],
+    [-6, -48, 18, 30],
   ],
 };

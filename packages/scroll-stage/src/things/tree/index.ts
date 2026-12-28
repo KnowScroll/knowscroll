@@ -3,7 +3,7 @@ import { chance, clamp, mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
 import { blaze } from './flames.js';
-import { CROWNS, type TreeKind, TREES } from './kinds.js';
+import { BLAZES, type TreeKind, TREES } from './kinds.js';
 
 const AREA = { left: -66, top: -142, width: 132, height: 156 };
 
@@ -99,7 +99,7 @@ function one(pen: Pen, look: Look, kind: TreeKind, spot: Spot, index: number): v
     (sheet) => TREES[kind](sheet, look.tones, variant),
   );
   if (down > 0.5) box(pen, -6, -2, 12, 4, look.tones.ink, 1.4);
-  if (burning > 0) blaze(pen, CROWNS[kind], { burning, time: look.time, seed: look.seed + index * 3, leads });
+  if (burning > 0) blaze(pen, BLAZES[kind], { burning, time: look.time, seed: look.seed + index * 3, leads });
   pen.restore();
 }
 
