@@ -14,9 +14,16 @@ export function wire(pen: Pen, spots: readonly Spot[], width: number, thread: bo
   line(pen, spots, bodyColour(thread), width);
 }
 
-/** Traces a closed outline into the path; `hole` runs it the other way round, so that filling leaves it open. */
+/**
+ * Traces a closed outline into the path, always the same way round, and a `hole` the other way, so that filling leaves it open whatever
+ * order its spots were given in.
+ */
 export function trace(pen: Pen, spots: readonly Spot[], hole = false): void {
-  const ordered = hole ? [...spots].reverse() : spots;
+  const turn = spots.reduce((sum, [x, y], index) => {
+    const [nextX, nextY] = spots[(index + 1) % spots.length] ?? [x, y];
+    return sum + x * nextY - nextX * y;
+  }, 0);
+  const ordered = turn < 0 !== hole ? [...spots].reverse() : spots;
   ordered.forEach((spot, index) => (index === 0 ? pen.moveTo(...spot) : pen.lineTo(...spot)));
   pen.closePath();
 }

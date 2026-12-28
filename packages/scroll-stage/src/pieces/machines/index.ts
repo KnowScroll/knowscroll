@@ -1,4 +1,8 @@
+import { drawBobbin } from './bobbin.js';
+import { drawCloth } from './cloth.js';
 import { drawCoil } from './coil.js';
+import { drawHook } from './hook.js';
+import { drawNeedle } from './needle.js';
 import { drawPiston } from './piston.js';
 import { drawRod } from './rod.js';
 import { drawBlock, drawPlate } from './slab.js';
@@ -14,4 +18,8 @@ export const MACHINE_PIECE_ART = {
   valve: drawValve,
   rod: drawRod,
   coil: drawCoil,
+  needle: drawNeedle,
+  bobbin: drawBobbin,
+  cloth: drawCloth,
+  hook: drawHook,
 };
