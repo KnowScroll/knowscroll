@@ -13,6 +13,7 @@ export * from './public/asset-facts.js';
 export * from './public/catalogue.js';
 export * from './public/coverage.js';
 export * from './public/rendering.js';
+export * from './public/formats.js';
 export * from './public/operator-and-reels.js';
 export * from './public/ask-support.js';
 export * from './public/discovery.js';

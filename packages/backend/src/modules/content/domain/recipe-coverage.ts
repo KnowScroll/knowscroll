@@ -28,8 +28,15 @@ export const RECIPE_COVERAGE_RULE_V2 = 'scroll-recipe-coverage.v2' as const;
  */
 export const RECIPE_COVERAGE_RULE_V3 = 'scroll-recipe-coverage.v3' as const;
 
+/**
+ * The same rule over the paragraphs of a `scroll-document.v4` (D-526): the eligible ones cite a passage, a quotation included. A paragraph
+ * that only carries the reader on cites nothing and binds nothing, so a Scroll needs at least three that cite.
+ */
+export const RECIPE_COVERAGE_RULE_PARAGRAPHS = 'scroll-recipe-coverage.paragraphs.v1' as const;
+
 /** The rule label and the stored facts version of each reading-facts version a Scroll can have. */
-function ruleOf(readingFactsVersion: number): { readonly rule: string; readonly factsVersion: 2 | 3 | 4 } {
+function ruleOf(readingFactsVersion: number): { readonly rule: string; readonly factsVersion: 2 | 3 | 4 | 5 } {
+  if (readingFactsVersion === 5) return { rule: RECIPE_COVERAGE_RULE_PARAGRAPHS, factsVersion: 5 };
   if (readingFactsVersion === 4) return { rule: RECIPE_COVERAGE_RULE_V3, factsVersion: 4 };
   if (readingFactsVersion === 3) return { rule: RECIPE_COVERAGE_RULE_V2, factsVersion: 3 };
   return { rule: RECIPE_COVERAGE_RULE, factsVersion: 2 };

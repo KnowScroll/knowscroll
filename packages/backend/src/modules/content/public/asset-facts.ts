@@ -138,8 +138,10 @@ export interface ScrollQuickAnswerFacts {
   readonly title: string;
   /** The words of the read stops up to and including the anchored one, in reading order; the last is the anchor. */
   readonly passages: readonly QuickAnswerPassage[];
-  /** The anchored stop's plainer words (D-085): a reader may select inside them, so they count as the stop's own. */
-  readonly anchorSimple: string;
+  /**
+   * The anchored stop's plainer words (D-085), where its format has them: a reader may select inside them, so they count as the stop's own.
+   */
+  readonly anchorSimple?: string;
 }
 /**
  * Port: the passages a Quick answer asked from one stop of an exact Scroll revision may rest on, read from its

@@ -8,6 +8,12 @@ export const READING_FACTS_V3_VERSION = 3;
 export const READING_FACTS_V4_VERSION = 4;
 
 /**
+ * Version of the reading facts of a `scroll-document.v4`: a paragraph is the unit of reading (D-526). The numbers of the
+ * facts are not those of the documents (facts 4 belong to a document v3), so this one is named after its unit.
+ */
+export const PARAGRAPH_FACTS_VERSION = 5;
+
+/**
  * How one reading unit comes to count as read. A unit without a rule counts as v1 always has: it was
  * visible long enough while the article was active (the qualification policy's own minimum).
  */
@@ -29,8 +35,14 @@ export type SeenRule =
  * (content); nothing edits it independently of the document.
  */
 export interface ReadingFacts {
-  /** 2: a v1 document or a Reel. 3: a v2 document, whose blocks are its stops and calls. 4: a document v3, whose blocks are its beats. */
-  readonly v: typeof READING_FACTS_VERSION | typeof READING_FACTS_V3_VERSION | typeof READING_FACTS_V4_VERSION;
+  /**
+   * 2: a v1 document or a Reel. 3: a v2 document, whose blocks are its stops and calls. 4: a document v3, whose blocks are its beats.
+   * 5: a `scroll-document.v4`, whose blocks are its paragraphs. */
+  readonly v:
+    | typeof READING_FACTS_VERSION
+    | typeof READING_FACTS_V3_VERSION
+    | typeof READING_FACTS_V4_VERSION
+    | typeof PARAGRAPH_FACTS_VERSION;
   /** Present only for an admitted Reel; no Scroll weighting is used. */
   readonly reelDurationMs?: number;
   /** The measures version the weights come from (`scroll-measures.v1` or `.v2`). */
@@ -39,13 +51,13 @@ export interface ReadingFacts {
   readonly estimatedReadingMs: number;
   /**
    * Runtime block kinds are validated by content's storage adapter. A v2 document's are `stop`, `call_it` and
-   * `final_call`; a document v3's are `beat`.
+   * `final_call`; a document v3's are `beat`; a `scroll-document.v4`'s are `story-paragraph`.
    */
   readonly blocks: readonly {
     readonly id: string;
     readonly weight: number;
     readonly type: string;
-    /** Always present in facts v3 and v4; v2 facts leave every block to the policy's default rule. */
+    /** Always present in facts 3, 4 and 5; v2 facts leave every block to the policy's default rule. */
     readonly seen?: SeenRule;
   }[];
   readonly nested: readonly { readonly id: string; readonly owner: string; readonly type: string }[];

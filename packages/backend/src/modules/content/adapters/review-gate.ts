@@ -1,14 +1,15 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import {
-  parseDocumentV2,
   beatsOfV3,
-  parseDocumentV3,
   readingWords,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
   type PictureKind,
+  type ScrollDocument,
   type ScrollDocumentV3,
 } from '@knowscroll/scroll-model';
-import { ScrollProvenanceV2, ScrollProvenanceV3 } from '@knowscroll/scroll-model/internal';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withTransaction } from '../../../infrastructure/postgres/personal-scope.js';
 import { summariseAnswerChecks, withoutCallText, type AnswerCheckSummary } from '../domain/answer-check.js';
@@ -33,7 +34,11 @@ import {
   type ReviewState,
 } from '../domain/review.js';
 import type { AutoReleaseRefusal } from '../domain/release-policy.js';
+import { readCitedProvenance } from './cited-provenance.js';
+import { finishRelease } from './finish-release.js';
+import { listingFactsOfScroll, reviewTextOfScroll } from './review-scroll.js';
 import { reviewTextOf, reviewTextV3, type ReviewEvidence } from './review-text.js';
+import { readStoredScroll, type StoredScroll } from './stored-scroll.js';
 
 /** One revision at the review gate, as the operator's list shows it. Never any body text. */
 export interface ReviewListing {
@@ -45,11 +50,11 @@ export interface ReviewListing {
   readonly title: string;
   readonly words: number;
   readonly readingMinutes: number;
-  /** The stops of a v2 Scroll; the beats of a document v3, which are its units. */
+  /** The units of the Scroll: the paragraphs of a `scroll-document.v4`, the beats of a document v3, the stops of a v2. */
   readonly stops: number;
-  /** The calls of a v2 Scroll; always 0 for a document v3, which has none. */
+  /** The calls of a v2 Scroll; always 0 for the later formats, which have none. */
   readonly calls: number;
-  /** Whether the Scroll has a picture; a document v3 always has at least one. */
+  /** Whether the Scroll has a picture; the later formats always have one. */
   readonly hasPicture: boolean;
   /** What only a document v3 has: its pictures by kind and its controls. Absent for a v1 or v2 Scroll, so their listings are unchanged. */
   readonly v3?: ReviewListingV3;
@@ -234,20 +239,38 @@ export function listingFactsOfV3(document: ScrollDocumentV3): DocumentFacts {
 
 /** The listing of a held revision, or `undefined` when its document does not parse as the schema it says it has. */
 function listingOf(row: ListingRow, support: SupportView): ReviewListing | undefined {
-  if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const parsed = parseDocumentV3(row.document);
-    return parsed.kind === 'valid' ? listingFrom(row, support, listingFactsOfV3(parsed.document)) : undefined;
+  const document = readReviewedScroll(row);
+  return document === undefined ? undefined : listingFrom(row, support, documentFactsOf(document));
+}
+
+/** A Scroll of a format that goes through the review gate; the first format never did. */
+export type ReviewedScroll = Exclude<StoredScroll, ScrollDocument>;
+
+/** The document of a revision at the gate, or `undefined` when it does not parse as the format the row says it has. */
+export function readReviewedScroll(row: Pick<ListingRow, 'document' | 'document_version'>): ReviewedScroll | undefined {
+  const document = readStoredScroll(row.document);
+  return document === undefined ||
+    document.schemaVersion === SCROLL_DOCUMENT_SCHEMA_VERSION ||
+    document.schemaVersion !== row.document_version
+    ? undefined
+    : document;
+}
+
+function documentFactsOf(document: ReviewedScroll): DocumentFacts {
+  switch (document.schemaVersion) {
+    case SCROLL_SCHEMA:
+      return listingFactsOfScroll(document);
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return listingFactsOfV3(document);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return {
+        words: readingWords(document),
+        readingMinutes: document.measures.readingMinutes,
+        stops: document.stops.length,
+        calls: document.stops.filter((stop) => stop.kind !== 'read').length,
+        hasPicture: document.stage !== undefined,
+      };
   }
-  const parsed = parseDocumentV2(row.document);
-  if (parsed.kind !== 'valid') return undefined;
-  const { document } = parsed;
-  return listingFrom(row, support, {
-    words: readingWords(document),
-    readingMinutes: document.measures.readingMinutes,
-    stops: document.stops.length,
-    calls: document.stops.filter((stop) => stop.kind !== 'read').length,
-    hasPicture: document.stage !== undefined,
-  });
 }
 
 /**
@@ -299,35 +322,7 @@ export async function readListingRows(
   return rows;
 }
 
-/** The claims, sources and citations of a stored revision's provenance: the part a v2 and a document v3 share. */
-export interface CitedProvenance {
-  readonly claims: readonly { readonly claimId: string; readonly quote: string; readonly sourceId: string }[];
-  readonly sources: readonly { readonly sourceId: string; readonly title: string; readonly url: string }[];
-  /** For each part (a stop or beat, an aside, a picture, `recap` or `takeaway`), the claims it cites in order. */
-  readonly citations: readonly { readonly partId: string; readonly claimIds: readonly string[] }[];
-}
-
-/**
- * The provenance of a stored v2 or document v3 Scroll, or `undefined` when none is stored or it does not parse as either. The parts of
- * a v3 are its beat, aside and picture ids and `takeaway`; the provenance says which schema it is.
- */
-export async function readCitedProvenance(
-  db: Kysely<Database> | Transaction<Database>,
-  assetId: string,
-  revision: number,
-): Promise<CitedProvenance | undefined> {
-  const row = await db
-    .selectFrom('content.asset_provenance')
-    .select('provenance')
-    .where('asset_id', '=', assetId)
-    .where('revision', '=', revision)
-    .executeTakeFirst();
-  const parsedV2 = ScrollProvenanceV2.safeParse(row?.provenance);
-  const parsedV3 = parsedV2.success ? undefined : ScrollProvenanceV3.safeParse(row?.provenance);
-  return parsedV2.success ? parsedV2.data : parsedV3?.success ? parsedV3.data : undefined;
-}
-
-/** The quotes each part of a stored v2 or document v3 Scroll cites and the pages they come from, for a factual read. */
+/** The quotes each part of a stored Scroll cites and the pages they come from, for a factual read. */
 async function readEvidence(
   db: Kysely<Database> | Transaction<Database>,
   assetId: string,
@@ -408,31 +403,38 @@ async function showRevision(
   const listing = listingOf(row, support);
   if (listing === undefined) return { kind: 'refused', reason: 'document_unreadable' };
   const evidence = request.withSources ? await readEvidence(db, row.asset_id, row.revision) : undefined;
-  if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    // The listing parsed, so the document does: a document v3 has no calls, so there is no answer check to print.
-    const parsedV3 = parseDocumentV3(row.document);
-    if (parsedV3.kind !== 'valid') return { kind: 'refused', reason: 'document_unreadable' };
-    return { kind: 'shown', listing, text: reviewTextV3(parsedV3.document, evidence, support) };
+  const document = readReviewedScroll(row);
+  if (document === undefined) return { kind: 'refused', reason: 'document_unreadable' };
+  return { kind: 'shown', listing, text: textOf(document, row, evidence, support) };
+}
+
+/** The Scroll as the operator reads it. Only a v2 has calls, so only its text says what the answer check found. */
+function textOf(
+  document: ReviewedScroll,
+  row: ListingRow,
+  evidence: ReviewEvidence | undefined,
+  support: SupportView,
+): string {
+  switch (document.schemaVersion) {
+    case SCROLL_SCHEMA:
+      return reviewTextOfScroll(document, evidence, support);
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return reviewTextV3(document, evidence, support);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return reviewTextOf(document, evidence, answerCheckOf(row.outcomes), support);
   }
-  const parsed = parseDocumentV2(row.document);
-  if (parsed.kind !== 'valid') return { kind: 'refused', reason: 'document_unreadable' };
-  return {
-    kind: 'shown',
-    listing,
-    text: reviewTextOf(parsed.document, evidence, answerCheckOf(row.outcomes), support),
-  };
 }
 
 /**
- * Whether a revision may be served as far as coverage goes: any v1 or v2 revision, and a document v3 revision only with
- * an active coverage head (#761, decision G1). Read in the release transaction after the asset's lock.
+ * Whether a revision may be served as far as coverage goes: a document v3 or a `scroll-document.v4` only with an active coverage head
+ * (#761, decision G1), any older revision without one. Read in the release transaction after the asset's lock.
  */
-async function coveredIfDocumentV3(
+async function coveredIfItMust(
   trx: Transaction<Database>,
   target: { readonly assetId: string; readonly revision: number },
 ): Promise<boolean> {
-  const row = await sql<{ document_v3: boolean; covered: boolean }>`select
-      r.document_version = ${SCROLL_DOCUMENT_V3_SCHEMA_VERSION} as document_v3,
+  const row = await sql<{ needs_coverage: boolean; covered: boolean }>`select
+      r.document_version in (${SCROLL_DOCUMENT_V3_SCHEMA_VERSION}, ${SCROLL_SCHEMA}) as needs_coverage,
       exists(select 1 from content.coverage_heads h join content.coverage_revisions c
         on c.asset_id = h.asset_id and c.asset_revision = h.asset_revision and c.revision = h.revision
         where h.asset_id = r.asset_id and h.asset_revision = r.revision and c.status = 'active') as covered
@@ -440,12 +442,13 @@ async function coveredIfDocumentV3(
     trx,
   );
   const found = row.rows[0];
-  return found === undefined || !found.document_v3 || found.covered;
+  return found === undefined || !found.needs_coverage || found.covered;
 }
 
 /**
  * Publishes exactly this revision: it becomes the asset's current revision (and a held asset becomes
- * admitted), so discovery, navigation, series reads and the Universe see it from now on. Repeating it
+ * admitted), so discovery, navigation, series reads and the Universe see it from now on, with its coverage and
+ * what comes before and after it (`finishRelease`). Repeating it
  * changes nothing. A `guard` (the release policy's) may refuse a release that would otherwise go ahead; it never
  * refuses a repeat.
  */
@@ -475,7 +478,7 @@ function releaseRevision(
       assetStatus: asset.status === 'admitted' || asset.status === 'held' ? asset.status : 'withdrawn',
     });
     if (refusal !== undefined) return { kind: 'refused', reason: refusal };
-    if (!(await coveredIfDocumentV3(trx, common))) return { kind: 'refused', reason: 'coverage_missing' };
+    if (!(await coveredIfItMust(trx, common))) return { kind: 'refused', reason: 'coverage_missing' };
     await trx
       .updateTable('content.assets')
       .set({ revision: request.revision, status: 'admitted' })
@@ -487,6 +490,7 @@ function releaseRevision(
       .where('asset_id', '=', request.assetId)
       .where('revision', '=', request.revision)
       .execute();
+    await finishRelease(trx, common);
     return { kind: 'released', ...common, replacedRevision: asset.status === 'admitted' ? asset.revision : null };
   });
 }

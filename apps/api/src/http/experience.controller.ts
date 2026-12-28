@@ -230,6 +230,7 @@ export class ExperienceController {
         degradedEssential: [...result.degradedEssential],
         ...(result.pictureStyle === undefined ? {} : { pictureStyle: result.pictureStyle }),
         ...(result.livePictures === undefined ? {} : { livePictures: [...result.livePictures] }),
+        ...(result.earlierParts === undefined ? {} : { earlierParts: [...result.earlierParts] }),
       };
     });
   }

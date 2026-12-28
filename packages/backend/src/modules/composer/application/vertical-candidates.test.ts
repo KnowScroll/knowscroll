@@ -259,6 +259,6 @@ describe('the formats a client declares it can render', () => {
 
   it('offers nothing to a client that declares no document schema it knows, a cover alone included', () => {
     expect(renderableFormats([])).toEqual([]);
-    expect(renderableFormats(['offer-cover.v2', 'scroll-document.v4'])).toEqual([]);
+    expect(renderableFormats(['offer-cover.v3', 'scroll-document.v9'])).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { canonicalSha256 } from '@knowscroll/scroll-model';
 import seasons from '../fixtures/document-v3/seasons.editorial-scroll-v3.json' with { type: 'json' };
 import type { CoverageRef } from '../domain/coverage.js';
 import { coverageTargetOfV3 } from './coverage-target-v3.js';
-import type { StoredRevisionV2 } from './coverage-target-v2.js';
+import type { StoredRevision } from './coverage-target-paragraphs.js';
 import { compileEditorialSourceV3 } from './scroll-compiler-v3.js';
 
 const compiled = compileEditorialSourceV3(seasons, 1);
@@ -11,7 +11,7 @@ if (compiled.kind !== 'compiled') throw new Error('the seasons fixture must comp
 const ref: CoverageRef = { assetId: seasons.assetId, assetRevision: 1 };
 
 /** The row the coverage store reads for the hand-written seasons Scroll. */
-const authoredRow: StoredRevisionV2 = {
+const authoredRow: StoredRevision = {
   document: compiled.document,
   document_sha256: compiled.documentSha256,
   explanation_unit_id: compiled.explanationUnitId,
@@ -20,7 +20,7 @@ const authoredRow: StoredRevisionV2 = {
   provenance: compiled.provenance,
 };
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const provenanceOf = (row: StoredRevisionV2) => row.provenance as Record<string, unknown> & { claims: Claim[] };
+const provenanceOf = (row: StoredRevision) => row.provenance as Record<string, unknown> & { claims: Claim[] };
 interface Claim {
   claimId: string;
   truthState: string;
@@ -147,7 +147,7 @@ describe('the coverage target of a stored scroll-document.v3 revision', () => {
     it('for a document that is not factual, with its hash, its row and its provenance all sealed to match', () => {
       // Resealed on purpose: with the integrity hash left stale the document would fail admission for that reason
       // and the framing rule would never be reached.
-      const resealed = (framing: unknown): StoredRevisionV2 => {
+      const resealed = (framing: unknown): StoredRevision => {
         const row = clone(authoredRow);
         const document = row.document as Record<string, unknown>;
         document['framing'] = framing;

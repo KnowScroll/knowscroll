@@ -1,22 +1,14 @@
 import type { ReadEncounterAttribution, ReadPlayLevel } from '../public.js';
-import { traitsOfDocument, type EncounterTraits } from '../domain/traits.js';
+import type { EncounterTraits } from '../domain/traits.js';
+import { traitsOfStored } from './stored-traits.js';
 import { coverOfDocument } from './offer-cover.js';
 import { createHash } from 'node:crypto';
-import { ClientCapabilities, declaredCoverSchema, ReelDocumentSchema } from '@knowscroll/contracts';
+import { ClientCapabilities, declaredCoverSchemas, ReelDocumentSchema } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
-import {
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-} from '@knowscroll/scroll-model';
+import { SCROLL_DOCUMENT_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
-import {
-  canRenderOutline,
-  isScrollDocumentV2,
-  isScrollDocumentV3,
-  renderOutlineOf,
-  type RenderOutline,
-} from './render-scroll.js';
+import { canRenderOutline, renderOutlineOf, type RenderOutline } from './render-scroll.js';
+import { declaredFormat } from './stored-scroll.js';
 import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity } from './revision-facts.js';
 import { notRetired } from './retirement-sql.js';
 import { usableLinks } from './continuity-sql.js';
@@ -26,6 +18,7 @@ import { distance, notOrdered, rotationCursor } from './discovery-sql.js';
 import { laneAssetIds as laneAssetIdsOf } from './discovery-lanes.js';
 import {
   DISCOVERY_MAX_TOPICS,
+  SCROLL_FORMATS,
   validateDiscoveryLanes,
   validateTopics,
   validateUnseenFirst,
@@ -63,13 +56,18 @@ type StoredDocument = RevisionIdentity & { kind: Row['kind']; document: unknown 
 interface DocumentFacts {
   /** `reel` for a valid Reel, the outline of a valid Scroll, `undefined` for a document no client can be given. */
   readonly renders: 'reel' | RenderOutline | undefined;
-  /** A v2 or a v3 by its declared schema: an earlier revision may stand in for it (`olderRows`). */
+  /** Any format but the first, by its declared schema: an earlier revision may stand in for it (`olderRows`). */
   readonly newerFormat: boolean;
   readonly traits: EncounterTraits;
 }
 
 /** An entry is about 1 to 3 KiB, and one retrieval needs at most 100 current revisions and 100 stand-ins. */
 const REMEMBERED_DOCUMENTS = 2_000;
+
+function isNewerFormat(document: unknown): boolean {
+  const format = declaredFormat(document);
+  return format !== undefined && format !== SCROLL_DOCUMENT_SCHEMA_VERSION;
+}
 
 const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
   REMEMBERED_DOCUMENTS,
@@ -85,8 +83,8 @@ const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
         : ReelDocumentSchema.safeParse(document).success
           ? 'reel'
           : undefined,
-    newerFormat: kind === 'scroll' && (isScrollDocumentV2(document) || isScrollDocumentV3(document)),
-    traits: traitsOfDocument(document),
+    newerFormat: kind === 'scroll' && isNewerFormat(document),
+    traits: traitsOfStored(document),
   }),
 );
 
@@ -96,17 +94,10 @@ function canRender({ renders }: DocumentFacts, capabilities: unknown): boolean {
   const c = ClientCapabilities.safeParse(capabilities);
   return c.success && c.data.documentSchemas.includes('reel-document.v1');
 }
-/** The Scroll schemas, oldest first; an earlier revision of one of them may stand in for a revision a client cannot render. */
-const SCROLL_SCHEMAS = [
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-];
-
-/** The Scroll schemas a client declares; none when its capabilities do not parse. */
+/** The Scroll formats a client declares; none when its capabilities do not parse. */
 function declaredScrollSchemas(capabilities: unknown): readonly string[] {
   const parsed = ClientCapabilities.safeParse(capabilities);
-  return parsed.success ? SCROLL_SCHEMAS.filter((schema) => parsed.data.documentSchemas.includes(schema)) : [];
+  return parsed.success ? SCROLL_FORMATS.filter((schema) => parsed.data.documentSchemas.includes(schema)) : [];
 }
 
 /**
@@ -116,8 +107,8 @@ function declaredScrollSchemas(capabilities: unknown): readonly string[] {
  * review never stands in; an asset with none is simply not offered to that client. Only discovery substitutes: an
  * exact revision pinned by an offer or a link is never swapped (D-129).
  *
- * An asset whose current revision is a document v3 has no fallback at all: its earlier revisions are retired (D-435,
- * `notRetired`), so a client that cannot read the v3 is offered nothing for it, however old it is.
+ * An asset whose current revision is a document v3 or a `scroll-document.v4` has no fallback at all: its earlier formats are retired
+ * (D-435, D-526, `notRetired`), so a client that cannot read it is offered nothing for it, however old it is.
  */
 async function olderRows(
   db: Kysely<Database>,
@@ -367,11 +358,9 @@ export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   if (!found) return undefined;
   const { row, facts } = found;
   const declared = ClientCapabilities.safeParse(q.capabilities);
-  const version = declared.success ? declaredCoverSchema(declared.data.documentSchemas) : undefined;
+  const versions = declared.success ? declaredCoverSchemas(declared.data.documentSchemas) : [];
   const cover =
-    row.kind === 'scroll' && version !== undefined
-      ? coverOfDocument(row.document, version, pictureStyleOfTopics(row.topics))
-      : undefined;
+    row.kind === 'scroll' ? coverOfDocument(row.document, versions, pictureStyleOfTopics(row.topics)) : undefined;
   return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
@@ -531,7 +520,7 @@ export const readPlayLevel: ReadPlayLevel = async (scope, ref) => {
       transactionOf(scope),
     )
   ).rows[0];
-  return row === undefined ? 'plain' : traitsOfDocument(row.document).playLevel;
+  return row === undefined ? 'plain' : traitsOfStored(row.document).playLevel;
 };
 
 export { rotationCursor };

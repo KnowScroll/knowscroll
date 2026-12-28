@@ -4,7 +4,8 @@ import { storedOrrinV2 } from '../production/orrin.fixture.js';
 import { fixtureSnapshot } from '../public.js';
 import { readFileSync } from 'node:fs';
 import { beatsOfV3, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
-import { proseBlocksOf, topicIdsOf } from './library-passages.js';
+import { topicIdsOf } from './library-passages.js';
+import { proseBlocksOf } from './prose-blocks.js';
 
 /** A labelled CI fixture: the stored v2 Scroll of the seasons recipe, as the v2 writer stored it. */
 function fixtureDocument(): ScrollDocumentV2 {

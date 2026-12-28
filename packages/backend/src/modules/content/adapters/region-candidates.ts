@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { ClientCapabilities } from '@knowscroll/contracts';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import {
+  readsSomeScroll,
   validateUnseenFirst,
   type ReadRegionEncounterCandidates,
   type LockRegionEncounterCandidates,
@@ -28,13 +29,10 @@ const Query = z.strictObject({
   capabilities: ClientCapabilities,
   expected: CoverageRefSchema.optional(),
 });
-const SCROLL_SCHEMAS = ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3'];
 const supported = (
   q: RegionEncounterQuery & { readonly capabilities: z.infer<typeof ClientCapabilities> },
   catalogue: CatalogueSnapshot,
-) =>
-  catalogue.meaning(q.topicId, q.facetId) !== undefined &&
-  SCROLL_SCHEMAS.some((schema) => q.capabilities.documentSchemas.includes(schema));
+) => catalogue.meaning(q.topicId, q.facetId) !== undefined && readsSomeScroll(q.capabilities.documentSchemas);
 
 /**
  * Whether `reel` is the current admitted Reel twin of the exact covering Scroll revision: the same explanation unit, the

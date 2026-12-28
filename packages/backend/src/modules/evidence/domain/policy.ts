@@ -92,8 +92,10 @@ export const SCROLL_SHARED_RECORDING_QUALIFICATION_POLICY: ScrollQualificationPo
   version: 'scroll-qualification.shared.recording.v1',
 });
 
-/** The reading-facts version whose readings the shared clock qualifies: a document v3's beats. */
-export const SHARED_CLOCK_FACTS_VERSION = 4;
+/** The reading-facts versions whose readings the shared clock qualifies: the beats of a document v3 and the paragraphs of a `scroll-document.v4`. */
+const SHARED_CLOCK_FACTS_VERSIONS: readonly number[] = [4, 5];
+export const readOnSharedClock = (readingFactsVersion: number): boolean =>
+  SHARED_CLOCK_FACTS_VERSIONS.includes(readingFactsVersion);
 
 /** Every Scroll qualification policy, so a stored label can be read back to its record. */
 export const SCROLL_QUALIFICATION_POLICIES: readonly ScrollQualificationPolicy[] = [

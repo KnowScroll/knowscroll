@@ -6,22 +6,21 @@ import {
   momentOf,
   momentOfBeat,
   repointLocator,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  validateDocumentV2,
-  validateDocumentV3,
+  SCROLL_SCHEMA,
   validateLocator,
   type Moment,
   type ScrollDocument,
-  type ScrollDocumentV2,
-  type ScrollDocumentV3,
   type ScrollLocator,
 } from '@knowscroll/scroll-model';
-import { admitDocument } from '@knowscroll/scroll-model/admission';
 import type { Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { reelRangeHolds } from '../domain/snippets.js';
+import { readParagraphMap } from './paragraph-map-store.js';
+import { readExactScroll, type StoredScroll } from './stored-scroll.js';
 import type {
   ContentLocation,
   ContentRef,
@@ -65,75 +64,34 @@ async function readReelDuration(trx: Transaction<Database>, ref: ContentRef): Pr
 }
 
 /**
- * An exact Scroll revision, admitted again from its stored bytes: integrity, measures and bounds are
- * verified, so a snippet can never anchor into a document the platform would not serve.
+ * An exact Scroll revision, proved again from its stored bytes, so a snippet can never anchor into a document the platform would not
+ * serve.
  */
-async function readScrollDocument(trx: Transaction<Database>, ref: ContentRef): Promise<ScrollDocument | undefined> {
+async function readScrollRevision(trx: Transaction<Database>, ref: ContentRef): Promise<StoredScroll | undefined> {
   const row = await trx
     .selectFrom('content.asset_revisions')
     .select(['document', 'document_sha256'])
     .where('asset_id', '=', ref.assetId)
     .where('revision', '=', ref.assetRevision)
-    .where('document_version', '=', 'scroll-document.v1')
     .executeTakeFirst();
-  if (row === undefined) return undefined;
-  const result = admitDocument(row.document);
-  if (result.kind !== 'valid') return undefined;
-  const document = result.document;
-  return document.assetId.toLowerCase() === ref.assetId &&
-    document.revision === ref.assetRevision &&
-    document.integrity.sha256 === row.document_sha256
-    ? document
-    : undefined;
+  return row === undefined ? undefined : readExactScroll(row, ref);
 }
 
-/**
- * An exact v2 Scroll revision, admitted again from its stored bytes. A v2 Scroll has stops, not blocks, so a snippet of one
- * is a moment (D-292); `undefined` for a v1 Scroll, a document that no longer admits or one that is not this revision.
- */
-async function readStageDocument(trx: Transaction<Database>, ref: ContentRef): Promise<ScrollDocumentV2 | undefined> {
-  const row = await trx
-    .selectFrom('content.asset_revisions')
-    .select(['document', 'document_sha256'])
-    .where('asset_id', '=', ref.assetId)
-    .where('revision', '=', ref.assetRevision)
-    .where('document_version', '=', SCROLL_DOCUMENT_V2_SCHEMA_VERSION)
-    .executeTakeFirst();
-  if (row === undefined) return undefined;
-  const result = validateDocumentV2(row.document);
-  if (result.kind !== 'valid') return undefined;
-  const document = result.document;
-  return document.assetId.toLowerCase() === ref.assetId &&
-    document.revision === ref.assetRevision &&
-    document.integrity.sha256 === row.document_sha256
-    ? document
-    : undefined;
+/** The moment a part of a Scroll is: what a snippet of every format after the first quotes, whole (D-292). */
+function momentIn(scroll: Exclude<StoredScroll, ScrollDocument>, partId: string): Moment | undefined {
+  switch (scroll.schemaVersion) {
+    case SCROLL_SCHEMA: {
+      const paragraph = scroll.paragraphs.find((candidate) => candidate.id === partId);
+      return paragraph === undefined ? undefined : { stopId: paragraph.id, quote: paragraph.text };
+    }
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return momentOfBeat(scroll, partId);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return momentOf(scroll, partId);
+  }
 }
 
-/**
- * An exact document v3 Scroll revision, admitted again from its stored bytes. Its places are beats, so a snippet of one is
- * a moment too; `undefined` for any other schema, a document that no longer admits or one that is not this revision.
- */
-async function readBeatDocument(trx: Transaction<Database>, ref: ContentRef): Promise<ScrollDocumentV3 | undefined> {
-  const row = await trx
-    .selectFrom('content.asset_revisions')
-    .select(['document', 'document_sha256'])
-    .where('asset_id', '=', ref.assetId)
-    .where('revision', '=', ref.assetRevision)
-    .where('document_version', '=', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)
-    .executeTakeFirst();
-  if (row === undefined) return undefined;
-  const result = validateDocumentV3(row.document);
-  if (result.kind !== 'valid') return undefined;
-  const document = result.document;
-  return document.assetId.toLowerCase() === ref.assetId &&
-    document.revision === ref.assetRevision &&
-    document.integrity.sha256 === row.document_sha256
-    ? document
-    : undefined;
-}
-
-/** A moment of a v2 or v3 Scroll: exactly one whole read stop or beat, with the hash of the words the sender saw. */
+/** Exactly one whole part of a Scroll, with the hash of the words the sender saw. */
 function validateMoment(
   moment: Moment | undefined,
   anchor: Exclude<SnippetAnchorInput, { kind: 'reel_range' }>,
@@ -218,19 +176,13 @@ export const validateSnippetAnchor: ValidateSnippetAnchor = async (scope, target
       : { status: 'invalid' };
   }
   if (head.kind !== 'scroll') return { status: 'invalid' };
-  const stage = await readStageDocument(trx, ref);
-  if (stage !== undefined) {
-    const moment = validateMoment(momentOf(stage, anchor.blockId), anchor);
+  const scroll = await readScrollRevision(trx, ref);
+  if (scroll === undefined) return { status: 'unavailable' };
+  if (scroll.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) {
+    const moment = validateMoment(momentIn(scroll, anchor.blockId), anchor);
     return moment === undefined ? { status: 'invalid' } : { status: 'valid', anchor: moment };
   }
-  const beats = await readBeatDocument(trx, ref);
-  if (beats !== undefined) {
-    const moment = validateMoment(momentOfBeat(beats, anchor.blockId), anchor);
-    return moment === undefined ? { status: 'invalid' } : { status: 'valid', anchor: moment };
-  }
-  const document = await readScrollDocument(trx, ref);
-  if (document === undefined) return { status: 'unavailable' };
-  const checked = validateScrollAnchor(document, ref, anchor);
+  const checked = validateScrollAnchor(scroll, ref, anchor);
   return checked === undefined ? { status: 'invalid' } : { status: 'valid', anchor: checked };
 };
 
@@ -244,6 +196,29 @@ function readyOn(
   return { status: 'ready', content, anchor, ...how };
 }
 
+/**
+ * A Scroll that was replaced: the moment is the paragraph that tells the same thing now, by the map kept when the revision was stored
+ * (D-527). The sender's own words stay on the card, and `mapped` says that the Scroll says it its own way now. When no paragraph tells it, or
+ * nothing was kept about the two revisions, the moment changed.
+ */
+async function followMoment(
+  trx: Transaction<Database>,
+  target: ContentRef,
+  anchor: Exclude<StoredSnippetAnchor, { kind: 'reel_range' }>,
+  next: Exclude<StoredScroll, ScrollDocument>,
+  current: ContentLocation,
+): Promise<SnippetResolution> {
+  const map = await readParagraphMap(trx, target.assetId, { from: target.assetRevision, to: current.assetRevision });
+  const now = map?.[anchor.blockId];
+  const moment = typeof now === 'string' ? momentIn(next, now) : undefined;
+  if (moment === undefined) return { status: 'changed', current };
+  return readyOn(
+    current,
+    { kind: 'scroll_passage', blockId: moment.stopId, start: 0, end: moment.quote.length },
+    { mapped: anchor.kind !== 'scroll_passage' || !anchorIsMoment(moment, anchor), settingsReset: false },
+  );
+}
+
 /** A correction of a Scroll: the anchor follows the explicit map of the two revisions or is reported changed. */
 async function resolveCorrectedScroll(
   trx: Transaction<Database>,
@@ -253,9 +228,11 @@ async function resolveCorrectedScroll(
 ): Promise<SnippetResolution> {
   const changed: SnippetResolution = { status: 'changed', current };
   const locator = locatorOf(target, anchor);
-  const previous = await readScrollDocument(trx, target);
-  const next = await readScrollDocument(trx, { assetId: target.assetId, assetRevision: current.assetRevision });
-  if (!previous || !next) return changed;
+  const next = await readScrollRevision(trx, { assetId: target.assetId, assetRevision: current.assetRevision });
+  if (next === undefined) return changed;
+  if (next.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) return followMoment(trx, target, anchor, next, current);
+  const previous = await readScrollRevision(trx, target);
+  if (previous?.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) return changed;
   const map = deriveAnchorMap(previous, next);
   if (map.kind !== 'derived') return changed;
   const outcome = repointLocator(locator, previous, next, map.map);

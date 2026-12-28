@@ -1,4 +1,10 @@
-import { SCROLL_DOCUMENT_V2_SCHEMA_VERSION, SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import {
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
+} from '@knowscroll/scroll-model';
+import { scrollFormatOf } from '../adapters/stored-scroll.js';
 import { LIBRARY_SUPPORT_CHECK_VERSION } from './library-support.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from './library-support-v3.js';
 import { scrollV3PlanOf } from './topics.js';
@@ -21,11 +27,18 @@ export const LIBRARY_CHECKER_VERSION_LIST: readonly string[] = [
   LIBRARY_SUPPORT_V3_CHECK_VERSION,
 ];
 
-/** The checker version for a stored revision's `document_version`, or `undefined` for a schema no library check reads (a v1 Scroll, a reel). */
+/** The checker version for a stored revision's `document_version`, or `undefined` for a schema no library check reads: a v1 Scroll, a Reel, and a `scroll-document.v4`, whose sentences were proved while it was written. */
 export function checkerVersionOfDocument(documentVersion: string): string | undefined {
-  if (documentVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) return LIBRARY_SUPPORT_CHECK_VERSION;
-  if (documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) return LIBRARY_SUPPORT_V3_CHECK_VERSION;
-  return undefined;
+  switch (scrollFormatOf(documentVersion)) {
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return LIBRARY_SUPPORT_CHECK_VERSION;
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return LIBRARY_SUPPORT_V3_CHECK_VERSION;
+    case SCROLL_SCHEMA:
+    case SCROLL_DOCUMENT_SCHEMA_VERSION:
+    case undefined:
+      return undefined;
+  }
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   INTERACTION_KINDS_V2,
   pictureStyleOfTopic,
   type PictureStyleId,
+  type Scroll,
   type ScrollDocument,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
@@ -17,16 +18,20 @@ import type { TopicAttribution } from '../domain/discovery.js';
  */
 export type CannotRenderReason =
   'capabilities_invalid' | 'unsupported_document' | 'unsupported_picture_kind' | 'missing_baseline';
+/** Where the ids a Scroll's paragraphs had in its earlier revisions lead: to a paragraph of this one, or nowhere (`null`). */
+export type EarlierParts = readonly { readonly partId: string; readonly paragraphId: string | null }[];
 export type RenderScrollResult =
   | {
       readonly kind: 'rendition';
       /**
        * The document negotiated for the client: unsupported blocks replaced by fallbacks, never provenance.
-       * A `scroll-document.v2` or `scroll-document.v3` is served whole, to a client that declared the schema.
+       * Every format after the first is served whole, to a client that declared the schema.
        */
-      readonly document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3;
+      readonly document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3 | Scroll;
       /** Essential blocks the client will see only as fallback text. */
       readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
+      /** Only with a `scroll-document.v4` that took the place of another revision (D-527). */
+      readonly earlierParts?: EarlierParts;
     }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'cannot_render'; readonly reason: CannotRenderReason };

@@ -1,15 +1,30 @@
 import { KeepAssetRefSchema, ReelDocumentSchema } from '@knowscroll/contracts';
 import {
   beatsOfV3,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  validateDocumentV2,
-  validateDocumentV3,
+  SCROLL_SCHEMA,
 } from '@knowscroll/scroll-model';
-import { admitDocument } from '@knowscroll/scroll-model/admission';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { LockKeepPositionTarget } from '../public.js';
 import { readReelMediaBinding } from './media-access.js';
+import { readParagraphMap } from './paragraph-map-store.js';
+import { readExactScroll, type StoredScroll } from './stored-scroll.js';
+
+/** The places a reader can keep in a Scroll, in reading order: the units the recorder and the reader name. */
+function placesOf(scroll: StoredScroll): string[] {
+  switch (scroll.schemaVersion) {
+    case SCROLL_SCHEMA:
+      return scroll.paragraphs.map((paragraph) => paragraph.id);
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return beatsOfV3(scroll).map((beat) => beat.id);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return scroll.stops.map((stop) => stop.id);
+    case SCROLL_DOCUMENT_SCHEMA_VERSION:
+      return scroll.sections.flatMap((section) => section.blocks.map((block) => block.id));
+  }
+}
 
 /** Caller already holds its own Identity account gate and has checked the Saved membership.
  * AccountAccess is plain context, not proof of that gate. Content owns only its SHARE lock,
@@ -40,52 +55,27 @@ export const lockKeepPositionTarget: LockKeepPositionTarget = async (scope, owne
     .select(['kind', 'revision', 'status'])
     .where('id', '=', ref.assetId)
     .executeTakeFirst();
-  if (!head || head.status !== 'admitted' || head.revision !== ref.assetRevision) return undefined;
+  if (head?.status !== 'admitted') return undefined;
+  // A Scroll replaced since it was saved keeps its place through the paragraph map; a Reel's place is a time of that Reel only.
+  const earlierPlaces =
+    head.revision === ref.assetRevision
+      ? undefined
+      : await readParagraphMap(trx, ref.assetId, { from: ref.assetRevision, to: head.revision });
+  if (head.revision !== ref.assetRevision && earlierPlaces === undefined) return undefined;
   const row = await trx
     .selectFrom('content.asset_revisions')
     .select(['document', 'document_version', 'document_sha256'])
     .where('asset_id', '=', ref.assetId)
-    .where('revision', '=', ref.assetRevision)
+    .where('revision', '=', head.revision)
     .executeTakeFirst();
   if (!row) return undefined;
-  if (head.kind === 'scroll' && row.document_version === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
-    // A v2 Scroll's places are its stops: the units the recorder and the reader name.
-    const result = validateDocumentV2(row.document);
-    if (
-      result.kind !== 'valid' ||
-      result.document.assetId.toLowerCase() !== ref.assetId.toLowerCase() ||
-      result.document.revision !== ref.assetRevision ||
-      result.document.integrity.sha256 !== row.document_sha256
-    )
-      return undefined;
-    return { kind: 'scroll', topLevelBlockIds: result.document.stops.map((stop) => stop.id) };
-  }
-  if (head.kind === 'scroll' && row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    // A document v3's places are its beats.
-    const result = validateDocumentV3(row.document);
-    if (
-      result.kind !== 'valid' ||
-      result.document.assetId.toLowerCase() !== ref.assetId.toLowerCase() ||
-      result.document.revision !== ref.assetRevision ||
-      result.document.integrity.sha256 !== row.document_sha256
-    )
-      return undefined;
-    return { kind: 'scroll', topLevelBlockIds: beatsOfV3(result.document).map((beat) => beat.id) };
-  }
-  if (head.kind === 'scroll' && row.document_version === 'scroll-document.v1') {
-    // Stored admission validation verifies integrity/measures/bounds and excludes renditions.
-    const result = admitDocument(row.document);
-    if (result.kind !== 'valid') return undefined;
-    const document = result.document;
-    if (
-      document.assetId.toLowerCase() !== ref.assetId.toLowerCase() ||
-      document.revision !== ref.assetRevision ||
-      document.integrity.sha256 !== row.document_sha256
-    )
-      return undefined;
+  if (head.kind === 'scroll') {
+    const scroll = readExactScroll(row, { assetId: ref.assetId, assetRevision: head.revision });
+    if (scroll === undefined) return undefined;
     return {
       kind: 'scroll',
-      topLevelBlockIds: document.sections.flatMap((section) => section.blocks.map((block) => block.id)),
+      topLevelBlockIds: placesOf(scroll),
+      ...(earlierPlaces === undefined ? {} : { earlierPlaces }),
     };
   }
   if (head.kind !== 'reel' || row.document_version !== 'reel-document.v1') return undefined;

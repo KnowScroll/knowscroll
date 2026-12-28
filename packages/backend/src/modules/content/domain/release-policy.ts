@@ -197,7 +197,7 @@ export interface AutoReleaseFacts {
    * for a document v3 over a served document v1 or v2 (`mayReplaceServed`).
    */
   readonly assetStatus: 'held' | 'admitted' | 'withdrawn';
-  /** The schema of the revision judged (`scroll-document.v2` or `.v3`). */
+  /** The schema of the revision judged (`scroll-document.v2`, `.v3` or `.v4`). */
   readonly documentVersion: string;
   /** The schema of the revision the asset serves now, or `null` when it serves none (a new asset, or a withdrawn one). */
   readonly servedDocumentVersion: string | null;
@@ -260,7 +260,7 @@ const OLDER_DOCUMENTS: readonly string[] = ['scroll-document.v1', 'scroll-docume
 /**
  * Whether a revision may take the place of the one a reader is served without a person (decisions 6 and 9 on #771, D-435): a document v3 over a served
  * document v1 or v2, which its release then retires. A v2 over a served revision, a v3 over a served v3 (no decision covers releasing one again) and anything
- * over a withdrawn asset still wait for a person.
+ * over a withdrawn asset still wait for a person, and so does every `scroll-document.v4` that would replace a served Scroll (D-526).
  */
 export function mayReplaceServed(
   facts: Pick<AutoReleaseFacts, 'assetStatus' | 'documentVersion' | 'servedDocumentVersion'>,

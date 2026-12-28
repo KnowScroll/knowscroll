@@ -12,7 +12,7 @@ import {
   storedPlanRefusalOf,
 } from './topics.js';
 import { isHeldForReview } from './review-hold.js';
-import { plannedDocumentVersionOf } from '../adapters/production-state.js';
+import { satisfiesPlan } from '../adapters/production-state.js';
 
 const stored = 'gen-heart-valves-and-blood-flow-1a2b3c4d';
 
@@ -21,7 +21,8 @@ describe('production keys of stored recipes (D-412, #781)', () => {
   it('runs a stored recipe as a document v3 recipe: the v3 production version and the v3 request bound', () => {
     expect(productionVersionOf(stored)).toBe(SCROLL_PRODUCTION_V3_VERSION);
     expect(requestBoundOf(stored)).toBe(REQUEST_BOUND_V3_PER_TOPIC);
-    expect(plannedDocumentVersionOf(stored)).toBe('scroll-document.v3');
+    expect(satisfiesPlan(stored, 'scroll-document.v3')).toBe(true);
+    expect(satisfiesPlan(stored, 'scroll-document.v2')).toBe(false);
     // Its key-only v3 plan is a marker: no misconception, no pictures.
     expect(scrollV3PlanOf(stored)).toMatchObject({ misconception: { kind: 'none' } });
     expect(scrollV3PlanOf(stored)?.pictures).toBeUndefined();

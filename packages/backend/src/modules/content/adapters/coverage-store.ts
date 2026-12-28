@@ -4,8 +4,10 @@ import {
   admitDocument,
   canonicalJson,
   canonicalSha256,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
   utf8ByteLength,
   walkBlocks,
 } from '@knowscroll/scroll-model';
@@ -36,6 +38,7 @@ import { RELEASE_1_PLAN } from '../domain/catalogue/release-1.fixture.js';
 import { seedSnapshot } from '../domain/catalogue/seed.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import { admissionTransaction, makeAdmissionStore } from './postgres-store.js';
+import { coverageTargetOfParagraphs, type StoredRevision } from './coverage-target-paragraphs.js';
 import { coverageTargetOfV2 } from './coverage-target-v2.js';
 import { coverageTargetOfV3 } from './coverage-target-v3.js';
 import { coverageTargetOfReel } from './coverage-target-reel.js';
@@ -43,6 +46,7 @@ import { ReelTwinOfProvenanceSchema } from '../domain/cutroom-v2/provenance.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity, type RevisionKey } from './revision-facts.js';
 import { readingFactsOf } from './scroll-compiler.js';
+import { scrollFormatOf } from './stored-scroll.js';
 
 /**
  * The coverage catalogue of one release: its digest, the identity of each facet's wording, and which recorded identities still stand.
@@ -111,7 +115,7 @@ async function readReelTarget(
     explanation_unit_id: string;
     framing_kind: string | null;
     provenance: unknown;
-  }>`select r.explanation_unit_id,r.document->'framing'->>'kind' as framing_kind,p.provenance
+  }>`select r.explanation_unit_id,case when r.document_version=${SCROLL_SCHEMA} then 'factual' else r.document->'framing'->>'kind' end as framing_kind,p.provenance
     from content.assets a join content.asset_revisions r on r.asset_id=a.id and r.revision=a.revision
     join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
     where a.id=${twin.assetId}::uuid and a.kind='scroll' and ${reachable} and r.revision=${twin.assetRevision}`.execute(
@@ -121,14 +125,8 @@ async function readReelTarget(
 }
 
 /** The stored bytes a Scroll's coverage target is derived from. */
-interface StoredScroll {
-  readonly document: unknown;
-  readonly document_sha256: string;
-  readonly explanation_unit_id: string;
+interface ScrollTargetRow extends StoredRevision {
   readonly document_version: string;
-  readonly provenance_kind: string;
-  readonly provenance_version: string;
-  readonly provenance: unknown;
 }
 const storedScrollColumns = sql`r.document,r.document_sha256,r.explanation_unit_id,r.document_version,r.provenance_kind,p.provenance_version,p.provenance`;
 
@@ -141,7 +139,7 @@ async function readTarget(
   scope: TargetScope,
 ): Promise<CoverageTarget | undefined> {
   const reachable = scope === 'served' ? served() : sql`a.status in ('admitted','held')`;
-  const result = await sql<StoredScroll>`select ${storedScrollColumns}
+  const result = await sql<ScrollTargetRow>`select ${storedScrollColumns}
     from content.assets a join content.asset_revisions r on r.asset_id=a.id
     join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
     where a.id=${ref.assetId}::uuid and a.kind='scroll' and ${reachable}
@@ -151,9 +149,23 @@ async function readTarget(
 }
 
 /** The coverage target of a stored Scroll of any format; `undefined` when the revision, its provenance and its lineage do not agree. */
-function scrollTargetOf(row: StoredScroll, ref: CoverageRef): CoverageTarget | undefined {
-  if (row.document_version === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) return coverageTargetOfV2(row, ref);
-  if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) return coverageTargetOfV3(row, ref);
+function scrollTargetOf(row: ScrollTargetRow, ref: CoverageRef): CoverageTarget | undefined {
+  switch (scrollFormatOf(row.document_version)) {
+    case SCROLL_SCHEMA:
+      return coverageTargetOfParagraphs(row, ref);
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return coverageTargetOfV3(row, ref);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return coverageTargetOfV2(row, ref);
+    case SCROLL_DOCUMENT_SCHEMA_VERSION:
+      return coverageTargetOfBlocks(row, ref);
+    case undefined:
+      return undefined;
+  }
+}
+
+/** The coverage target of a document v1: the blocks it is written in. */
+function coverageTargetOfBlocks(row: ScrollTargetRow, ref: CoverageRef): CoverageTarget | undefined {
   const parsed = admitDocument(row.document);
   const provenance = ScrollProvenance.safeParse(row.provenance);
   if (parsed.kind !== 'valid' || !provenance.success || provenance.data.production.kind === 'fixture') return undefined;
@@ -316,14 +328,14 @@ const REMEMBERED_TARGETS = 1_000;
  * together. A Reel's is not here: it depends on whether its twin is still served.
  */
 const scrollTargets = makeRevisionFacts<
-  StoredScroll & RevisionIdentity,
+  ScrollTargetRow & RevisionIdentity,
   { readonly target: CoverageTarget | undefined }
 >(
   REMEMBERED_TARGETS,
   async (db, keys) =>
     (
       await sql<
-        StoredScroll & RevisionIdentity
+        ScrollTargetRow & RevisionIdentity
       >`select r.asset_id,r.revision as asset_revision,r.admitted_at,${storedScrollColumns}
         from content.asset_revisions r join content.asset_provenance p on p.asset_id=r.asset_id and p.revision=r.revision
         where ${isOneOf(keys)}`.execute(db)

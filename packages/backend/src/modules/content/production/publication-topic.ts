@@ -1,11 +1,10 @@
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import {
-  parseDocument,
-  parseDocumentV2,
-  parseDocumentV3,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
 } from '@knowscroll/scroll-model';
 import {
   ScrollProvenance,
@@ -23,7 +22,9 @@ import type {
 } from '../../../reasoning/public.js';
 import { coverageHeadPorts } from '../adapters/coverage-store.js';
 import { inAdmissionTransaction } from '../adapters/postgres-store.js';
+import { readStoredScroll } from '../adapters/stored-scroll.js';
 import { makeStoredRecipes } from '../adapters/stored-recipes.js';
+import type { ScrollFormat } from '../public.js';
 import { attributePrimaryTopic } from '../adapters/topic-attribution.js';
 import { admitRecipeCoverage } from '../application/admit-recipe-coverage.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
@@ -198,27 +199,26 @@ interface StoredLineage {
   };
 }
 
-/**
- * The lineage a revision states, by its document schema, or `undefined` when document or provenance do not parse. A schema this
- * function does not know must never fall into the v1 branch's answer silently, so each stored schema has its own branch.
- */
+/** The lineage a revision states, or `undefined` when its document or its provenance does not parse. */
 function storedLineage(row: PublishedRevisionRow): StoredLineage | undefined {
-  if (row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const document = parseDocumentV3(row.document);
-    const provenance = ScrollProvenanceV3.safeParse(row.provenance);
-    if (document.kind !== 'valid' || !provenance.success) return undefined;
-    return { document: document.document, provenance: provenance.data };
+  const document = readStoredScroll(row.document);
+  if (document === undefined || document.schemaVersion !== row.document_version) return undefined;
+  const provenance = provenanceOf(document.schemaVersion, row.provenance);
+  return provenance === undefined ? undefined : { document, provenance };
+}
+
+function provenanceOf(format: ScrollFormat, stored: unknown): StoredLineage['provenance'] | undefined {
+  switch (format) {
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return ScrollProvenanceV3.safeParse(stored).data;
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return ScrollProvenanceV2.safeParse(stored).data;
+    case SCROLL_DOCUMENT_SCHEMA_VERSION:
+      return ScrollProvenance.safeParse(stored).data;
+    // The jobs whose runs are proved here write no `scroll-document.v4`: one that claims to be theirs is not.
+    case SCROLL_SCHEMA:
+      return undefined;
   }
-  if (row.document_version === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
-    const document = parseDocumentV2(row.document);
-    const provenance = ScrollProvenanceV2.safeParse(row.provenance);
-    if (document.kind !== 'valid' || !provenance.success) return undefined;
-    return { document: document.document, provenance: provenance.data };
-  }
-  const document = parseDocument(row.document);
-  const provenance = ScrollProvenance.safeParse(row.provenance);
-  if (document.kind !== 'valid' || !provenance.success) return undefined;
-  return { document: document.document, provenance: provenance.data };
 }
 
 /**

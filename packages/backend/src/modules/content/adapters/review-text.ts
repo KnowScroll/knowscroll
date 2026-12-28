@@ -81,7 +81,7 @@ function interactiveLines(interactive: Interactive): string[] {
   }
 }
 
-function quoteLines(evidence: ReviewEvidence | undefined, part: string): string[] {
+export function quoteLines(evidence: ReviewEvidence | undefined, part: string): string[] {
   return (evidence?.quotesByPart.get(part) ?? []).map((quote) => `  > source passage: ${quote}`);
 }
 

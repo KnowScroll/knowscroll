@@ -8,7 +8,13 @@ import {
   type KeepPlaceAcceptance,
 } from '@knowscroll/contracts';
 import type { PersonalAuthority, PersonalScopeTx, ScopeOutcome } from '../../identity/public.js';
-import { KEEP_ROOT_MAX_REVISION, nextKeepRevision, positionForTarget } from '../domain/keep-place.js';
+import {
+  KEEP_ROOT_MAX_REVISION,
+  nextKeepRevision,
+  positionForTarget,
+  type PlacePosition,
+  type PositionTarget,
+} from '../domain/keep-place.js';
 import { keepRefuse, type KeepPorts, type KeepResult } from './keep-ports.js';
 export const KEEP_PLACE_OPERATION = 'experience.keep-place-set';
 export const KEEP_PLACE_OUTCOME_VERSION = 1;
@@ -22,6 +28,13 @@ function envelope(scope: PersonalScopeTx) {
     version: 'keep-place.v1' as const,
     scope: { accountId: scope.authority.actor.accountId, privacyEpoch: scope.authority.privacyEpoch },
   };
+}
+/** Whether a stored place can be believed: it is one of the content's own, unless the content was replaced and the place moved with it. */
+function isWholePlace(stored: PlacePosition, now: PlacePosition | undefined, target: PositionTarget): boolean {
+  if (now === undefined) return false;
+  return (
+    (target.kind === 'scroll' && target.earlierPlaces !== undefined) || JSON.stringify(now) === JSON.stringify(stored)
+  );
 }
 function entered<T>(result: ScopeOutcome<KeepResult<T>>): KeepResult<T> {
   return result.kind === 'entered'
@@ -51,17 +64,18 @@ export function makeReadKeepEntry(p: KeepPorts) {
             value: KeepEntrySnapshotSchema.parse({ ...common, status: 'saved_unavailable', entry }),
           };
         const place = await p.store.place(scope, entry.savedEntryId);
-        if (place && JSON.stringify(positionForTarget(place.position, target)) !== JSON.stringify(place.position))
-          return keepRefuse('SERVICE_UNAVAILABLE');
+        const position = place && positionForTarget(place.position, target);
+        if (place && !isWholePlace(place.position, position, target)) return keepRefuse('SERVICE_UNAVAILABLE');
         return {
           kind: 'ok',
           value: KeepEntrySnapshotSchema.parse({
             ...common,
             status: 'available',
             entry,
-            place: place
-              ? { status: 'set', placeRevision: place.revision, position: place.position }
-              : { status: 'none', placeRevision: 0 },
+            place:
+              place && position
+                ? { status: 'set', placeRevision: place.revision, position }
+                : { status: 'none', placeRevision: 0 },
           }),
         };
       }),
@@ -92,7 +106,7 @@ export function makeSetKeepPlace(p: KeepPorts) {
         });
         if (!target) return keepRefuse('KEEP_ENTRY_UNAVAILABLE');
         const current = await p.store.place(scope, membership.savedEntryId);
-        if (current && JSON.stringify(positionForTarget(current.position, target)) !== JSON.stringify(current.position))
+        if (current && !isWholePlace(current.position, positionForTarget(current.position, target), target))
           return keepRefuse('SERVICE_UNAVAILABLE');
         const lookup = await p.store.findReceipt(scope, key);
         if (lookup.kind === 'replay') {

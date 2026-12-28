@@ -8,7 +8,7 @@ import {
   parseDocumentV2,
   parseDocumentV3,
 } from '@knowscroll/scroll-model';
-import { canRenderOutline, canRenderScroll, isScrollDocumentV3, renderOutlineOf } from './render-scroll.js';
+import { canRenderOutline, canRenderScroll, renderOutlineOf } from './render-scroll.js';
 
 /** scroll-model's labelled CI fixtures: a Scroll v1, a v2 with a stage and a document v3. Not product content. */
 const fixture = (name: string): unknown =>
@@ -129,12 +129,6 @@ describe('whether a client can be given a stored Scroll document', () => {
     // A v1 and a v2 are not affected by what a client declares of picture kinds.
     expect(canRenderScroll(v1, { ...declaring('scroll-document.v1'), pictureKinds: [] })).toBe(true);
     expect(canRenderScroll(v2, { ...declaring('scroll-document.v2'), pictureKinds: [] })).toBe(true);
-  });
-
-  it('names a document v3 by its declared schema', () => {
-    expect(isScrollDocumentV3(v3)).toBe(true);
-    expect(isScrollDocumentV3(v2)).toBe(false);
-    expect(isScrollDocumentV3(null)).toBe(false);
   });
 
   it('decides from the outline exactly what negotiation decides from the whole document', () => {
