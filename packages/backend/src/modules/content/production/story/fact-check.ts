@@ -52,7 +52,7 @@ How strict to be:
 - An ending that happens to the object or the person and that no passage tells is "not-said", even when it sounds like poetry: "the thorn lies there still".
 - Flag a stronger or wider claim than the passage makes: "refused" for "hesitated", "everyone" for "many", "proved" for "suggested".
 - Flag two true facts joined by a cause that no passage gives.
-- Flag a thing that happens to the wrong person, object, date or place.
+- Flag a thing that happens to the wrong person, object, date or place. "That summer", "the same day" and "three days later" count from the last date or event that the sentences before gave: when that lands on the wrong day or year, it is "not-said".
 - The first two sentences are the title and the line under it. They name things and promise something. They are "loose" unless they claim something that is wrong.
 - What a passage reports as somebody's belief, guess or finding is "not-said" when the sentence tells it as what happened: the passage says that an inspector believed they had gone down to the landing, and the sentence says "They went down to the landing".
 - A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether that person spoke or wrote them. Words in which the passage tells about the person are "not-said".

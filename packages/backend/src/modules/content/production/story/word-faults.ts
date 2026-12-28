@@ -15,7 +15,7 @@ export interface WordFaults {
 const SCHOOL_WORDS =
   /\b(in short|this shows|this means that|notice (?:how|that)|imagine|it turns out|little did|in conclusion|lesson|learn(?:ed|t)? (?:how|that|about)|understand(?:ing)?|explore|fascinating|remarkabl[ey]|crucial|pivotal|testament)\b/iu;
 const ABOUT_ITSELF =
-  /\b(you could draw|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader)\b/iu;
+  /\b(you could draw|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader|the (?:sources?|passages?|records?) (?:do|does|did|say|says)|(?:is|are|was) not (?:given|recorded in the sources?))\b/iu;
 /** Somebody who speaks for themselves does not say "he said". */
 const ABOUT_THE_SPEAKER = /\b(?:he|she|they) (?:said|says|wrote|told|recalled|added|explained)\b/iu;
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;

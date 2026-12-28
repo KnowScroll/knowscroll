@@ -148,6 +148,11 @@ describe('the words step', () => {
       { text: 'Each one is a change you could draw.', cites: [] },
       'talks about the telling',
     ],
+    [
+      'a word about the sources',
+      { text: 'Why they changed ships the sources do not say.', cites: [] },
+      'talks about the telling',
+    ],
     ['the voice of school', { text: 'This shows how dangerous the work was.', cites: ['e1'] }, 'sounds like school'],
     ['a question to the reader', { text: 'Where did the three men go?', cites: ['e1'] }, 'no questions'],
   ])('refuses %s', (_, paragraph, problem) => {
