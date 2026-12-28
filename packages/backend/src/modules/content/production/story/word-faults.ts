@@ -1,0 +1,147 @@
+import { countWords } from '@knowscroll/scroll-model/producer';
+import type { Fault } from '@knowscroll/scroll-model/admission';
+import { bannedNames } from '../banned-names.js';
+import { STORY_LIMITS, wordsOfParagraph, type StoryWriterInput, type WrittenStory } from './story-writer.js';
+import { copiedFrom, wrongFigures } from './words-check.js';
+
+/** What code can know about the words, without asking a model. Whether a sentence is true is the question of `fact-check.ts`. */
+export interface WordFaults {
+  /** Wrong figures, copies, quotations nobody said. What stays wrong after the repair is cut out. */
+  readonly truth: readonly Fault[];
+  /** Lengths, tone, too many numbers. The repair is told of them; what stays is for the review to weigh. */
+  readonly style: readonly Fault[];
+}
+
+const SCHOOL_WORDS =
+  /\b(in short|this shows|this means that|notice (?:how|that)|imagine|it turns out|little did|in conclusion|lesson|learn(?:ed|t)? (?:how|that|about)|understand(?:ing)?|explore|fascinating|remarkabl[ey]|crucial|pivotal|testament)\b/iu;
+const ABOUT_ITSELF =
+  /\b(you could draw|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader)\b/iu;
+const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
+
+const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<string> =>
+  new Set(
+    wordsOfParagraph(paragraph)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]{4,}/gu) ?? [],
+  );
+/** Two paragraphs that share nearly all their words tell the reader one thing twice. */
+function sayTheSame(one: WrittenStory['paragraphs'][number], other: WrittenStory['paragraphs'][number]): boolean {
+  const words = longWords(one);
+  const others = longWords(other);
+  const shared = [...words].filter((word) => others.has(word)).length;
+  return shared >= 4 && shared / Math.min(words.size, others.size) >= 0.8;
+}
+
+/** What makes a text weaker and not wrong. */
+function styleFaults(story: WrittenStory): Fault[] {
+  const faults: Fault[] = [];
+  const counts = story.paragraphs.map((paragraph) => countWords(wordsOfParagraph(paragraph)));
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const [least, most] = STORY_LIMITS.words.allowed;
+  if (total < least || total > most)
+    faults.push({
+      at: 'paragraphs',
+      problem: `${String(total)} words in all; it must be ${STORY_LIMITS.words.asked.join(' to ')}`,
+    });
+  counts.forEach((count, index) => {
+    const quote = 'quote' in (story.paragraphs[index] ?? {});
+    const limit = quote ? STORY_LIMITS.quoteWords : STORY_LIMITS.paragraphWords;
+    if (count > limit)
+      faults.push({ at: `paragraphs.${String(index)}`, problem: `${String(count)} words; at most ${String(limit)}` });
+  });
+  const figures = story.paragraphs.flatMap(
+    (paragraph) => wordsOfParagraph(paragraph).match(/\d[\d,.]*/gu) ?? [],
+  ).length;
+  if (figures > STORY_LIMITS.figures)
+    faults.push({
+      at: 'paragraphs',
+      problem: `${String(figures)} numbers and dates; keep the ten that the story turns on, never more than ${String(STORY_LIMITS.figures)}`,
+    });
+  if (story.paragraphs.filter((paragraph) => 'quote' in paragraph).length > 2)
+    faults.push({ at: 'paragraphs', problem: 'more than two quotations' });
+  story.paragraphs.forEach((paragraph, index) => {
+    const twin = story.paragraphs.findIndex((other, at) => at < index && sayTheSame(paragraph, other));
+    if (twin >= 0)
+      faults.push({
+        at: `paragraphs.${String(index)}`,
+        problem: `it says the same as paragraph ${String(twin)}; send all paragraphs again without it`,
+      });
+  });
+  story.paragraphs.forEach((paragraph, index) => {
+    if ('quote' in paragraph) return;
+    const at = `paragraphs.${String(index)}`;
+    const school = SCHOOL_WORDS.exec(paragraph.text);
+    if (school !== null) faults.push({ at, problem: `"${school[0]}" sounds like school; say it another way` });
+    if (paragraph.text.includes('?')) faults.push({ at, problem: 'no questions to the reader' });
+    const aside = ABOUT_ITSELF.exec(paragraph.text);
+    if (aside !== null) faults.push({ at, problem: `"${aside[0]}" talks about the telling; just tell` });
+  });
+  const counted = story.paragraphs.length;
+  if (counted < STORY_LIMITS.paragraphs.min || counted > STORY_LIMITS.paragraphs.max)
+    faults.push({
+      at: 'paragraphs',
+      problem: `${String(counted)} paragraphs; it must be ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)}`,
+    });
+  if (TITLE_QUESTION.test(story.title) || /[:?]/u.test(story.title))
+    faults.push({
+      at: 'title',
+      problem: 'a title is a thing or a moment: no question word, no colon, no question mark',
+    });
+  return faults;
+}
+
+const plain = (text: string): string =>
+  text
+    .replace(/[‘’]/gu, "'")
+    .replace(/[“”]/gu, '"')
+    .replace(/\s+/gu, ' ')
+    .replace(/\.\.\.|…/gu, '')
+    .trim()
+    .toLowerCase();
+
+/** What may never reach a reader. */
+function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
+  const passages = new Map(input.passages.map((passage) => [passage.handle, passage.text]));
+  const all = [...passages.values()];
+  const names = bannedNames({ sources: input.pages });
+  const faults: Fault[] = [];
+  const check = (at: string, text: string, quotes: readonly string[], isQuote: boolean): void => {
+    const figures = wrongFigures(text, quotes);
+    if (figures.length > 0)
+      faults.push({ at, problem: `the cited passages do not write these figures so: ${figures.join(', ')}` });
+    if (!isQuote)
+      for (const run of copiedFrom(text, all, STORY_LIMITS.copyRun))
+        faults.push({ at, problem: `copied from a passage: "${run}". Say it in your own words` });
+    for (const name of names) if (name.pattern.test(text)) faults.push({ at, problem: name.hint });
+  };
+  check('title', story.title, all, false);
+  check('dek', story.dek, all, false);
+  story.paragraphs.forEach((paragraph, index) => {
+    const at = `paragraphs.${String(index)}`;
+    const missing = paragraph.cites.filter((handle) => !passages.has(handle));
+    if (missing.length > 0) faults.push({ at: `${at}.cites`, problem: `there is no passage ${missing.join(', ')}` });
+    const quotes = paragraph.cites.flatMap((handle) => passages.get(handle) ?? []);
+    check(at, wordsOfParagraph(paragraph), quotes, 'quote' in paragraph);
+    if ('quote' in paragraph && !quotes.some((passage) => plain(passage).includes(plain(paragraph.quote))))
+      faults.push({ at, problem: 'this quotation is not word for word in the passages it cites' });
+  });
+  return faults;
+}
+
+export const wordFaults = (story: WrittenStory, input: StoryWriterInput): WordFaults => ({
+  truth: truthFaults(story, input),
+  style: styleFaults(story),
+});
+
+const PARAGRAPH = /^paragraphs\.(\d+)/u;
+/** The paragraph a fault lies in, or null when it lies in the title or in the whole. */
+export const paragraphOfFault = ({ at }: Fault): number | null => {
+  const found = PARAGRAPH.exec(at)?.[1];
+  return found === undefined ? null : Number(found);
+};
+
+/** Whether enough is left of a story after lines were cut. */
+export function isWhole(story: WrittenStory): boolean {
+  const words = story.paragraphs.reduce((sum, paragraph) => sum + countWords(wordsOfParagraph(paragraph)), 0);
+  return words >= STORY_LIMITS.words.least && story.paragraphs.length >= STORY_LIMITS.paragraphs.least;
+}
