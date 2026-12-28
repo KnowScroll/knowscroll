@@ -33,11 +33,19 @@ Answer with one JSON object and nothing else: {"<name of the picture>": {"see": 
   stills,
 });
 
-export function readSeen(reply: string): Seen {
+/** What was seen in these stills, by paragraph, or null when one of them got no answer. A model may call "p7" "Picture p7". */
+export function readSeen(reply: string, stills: readonly Still[]): Seen | null {
   const json = readJsonReply(reply);
-  const seen = Seen.safeParse(json.ok ? json.value : null);
-  if (!seen.success) throw new Error('the model that looks gave no answer that can be read');
-  return seen.data;
+  const read = Seen.safeParse(json.ok ? json.value : null);
+  if (!read.success) return null;
+  const named = new Map(Object.entries(read.data).map(([name, saw]) => [name.split(/\s+/).at(-1), saw]));
+  const seen: Record<string, Seen[string]> = {};
+  for (const { paragraph } of stills) {
+    const saw = named.get(paragraph);
+    if (saw === undefined) return null;
+    seen[paragraph] = saw;
+  }
+  return seen;
 }
 
 export const VERDICTS = ['good', 'weak', 'false', 'unreadable'] as const;
@@ -49,14 +57,14 @@ const COMPARE = `You check the pictures of a short true story on a phone. For ea
 Give each picture one verdict:
 - "good": the stranger saw what the paragraph tells, or something plainly right for it.
 - "weak": true, but beside the point, nearly empty, or the same as the picture before although something new is told.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way.
+- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not.
 - "unreadable": the stranger could not tell what the main thing is.
 What is never a fault:
 - the style: people are plain black figures without faces, sizes may be told large, a setting may be simple;
 - how many people or things there are, unless the paragraph itself says a number and the picture shows clearly another;
 - another word for the same thing, or a name the stranger could not know;
 - something the paragraph tells that a picture beside it cannot hold too: one picture shows one thing.
-For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence.
+For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence: things, people, places and what they do, never words, labels or symbols.
 Answer with one JSON object and nothing else: {"p1": {"verdict": "good"}, "p2": {"verdict": "false", "why": "...", "do": "..."}}`;
 
 export function askWhetherRight(input: StageWriterInput, staging: Staging, seen: Seen): StepRequest {

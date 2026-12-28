@@ -108,6 +108,15 @@ interface Looked {
   readonly verdicts: Verdicts;
 }
 
+/** An answer that leaves a picture out is asked for once more. A picture that nobody has seen is not a checked picture. */
+async function seeOnce(eyes: Eyes, step: string, stills: readonly Still[]): Promise<Seen> {
+  for (const name of [step, `${step}-again`]) {
+    const seen = readSeen(await eyes.look(name, askWhatIsSeen(stills)), stills);
+    if (seen !== null) return seen;
+  }
+  throw new Error(`the model that looks did not say what is in the pictures of ${step}`);
+}
+
 /** Looks at every picture that is new, and keeps what was said about the others. */
 async function lookAt(
   ask: Ask,
@@ -122,10 +131,10 @@ async function lookAt(
   const batches = Array.from({ length: Math.ceil(fresh.length / STILLS_AT_ONCE) }, (_, index) =>
     fresh.slice(index * STILLS_AT_ONCE, (index + 1) * STILLS_AT_ONCE),
   );
-  const replies = await Promise.all(
-    batches.map((batch, index) => eyes.look(`seen-${String(round)}-${String(index)}`, askWhatIsSeen(batch))),
+  const parts = await Promise.all(
+    batches.map((batch, index) => seeOnce(eyes, `seen-${String(round)}-${String(index)}`, batch)),
   );
-  const seen = replies.map(readSeen).reduce((all, each) => ({ ...all, ...each }), {});
+  const seen: Seen = parts.reduce((all, each) => ({ ...all, ...each }), {});
   const stills = new Map(all.map(({ paragraph, jpeg }) => [paragraph, jpeg]));
   if (fresh.length === 0) return { stills, seen: before?.seen ?? {}, verdicts: before?.verdicts ?? {} };
   const { result } = await askOnce(ask, {
