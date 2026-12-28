@@ -44,6 +44,11 @@ function frond(pen: Pen, [x, y]: Spot, angle: number, long: number, look: Look):
   pen.moveTo(x, y);
   pen.quadraticCurveTo(...bend, ...end);
   pen.stroke(look.tones.ink, 2.2);
+  // A light along the rib, or the crown is lost against a night sky.
+  pen.beginPath();
+  pen.moveTo(x, y);
+  pen.quadraticCurveTo(...bend, ...end);
+  pen.stroke(look.tones.cut, 0.55);
 }
 
 /** A leaning palm with a ringed trunk and coconuts under its crown. */
