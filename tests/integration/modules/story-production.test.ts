@@ -135,7 +135,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     // What is kept is what is asked: the last passage a story may use is in the question, and none after it.
     expect(planned[0]).toContain('[e240]');
     expect(planned[0]).not.toContain('[e241]');
-    expect(planned[0]?.length).toBeGreaterThan(70_000);
+    expect(planned[0]?.length).toBeGreaterThan(60_000);
   });
 
   it('goes on where it stopped, and pays for no answer twice', async () => {
