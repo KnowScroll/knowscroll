@@ -1,7 +1,7 @@
-import { curve, type Spot } from '../../pen/marks.js';
+import { curve, cuts, type Spot } from '../../pen/marks.js';
 import { chance, clamp, mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { CREAM, INK, PAPER, RUST, WARM, YELLOW } from '../../pen/tones.js';
+import { CREAM, FLESH, INK, PAPER, RUST, WARM, YELLOW } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
 import { body, inked } from '../nature/edge.js';
 import { along } from './along.js';
@@ -19,7 +19,7 @@ interface Vessel {
   readonly wall: number;
 }
 
-/** One wall, above for side -1 and below for side 1: a soft band made of cells, with what has settled on it. */
+/** One wall, above for side -1 and below for side 1: a soft band of living stuff, with what has settled on it. */
 function wall(pen: Pen, side: -1 | 1, { long, half, wall }: Vessel, look: PieceLook): void {
   const { thread, time, seed } = look;
   const narrow = clamp(look.is('narrow') + look.is('blocked') * 0.5);
@@ -42,37 +42,48 @@ function wall(pen: Pen, side: -1 | 1, { long, half, wall }: Vessel, look: PieceL
     pen.stroke(INK, 3.2);
     pen.fill(CREAM);
   }
-  // Each cell of the wall bulges a little: a soft tube, not a pipe.
-  const cells = Math.max(2, Math.round(long / 28));
-  const step = long / cells;
+  // One smooth soft wall that swells and sags along its length, with no joints in it.
+  const reaches = Math.max(1, Math.round(long / 90));
+  const step = long / reaches;
   const at = (x: number, from: number): number => side * (from + breathing(x));
+  /** A wavy edge at `depth` from the middle, traced on from where the pen is. */
+  const edge = (depth: number, way: 1 | -1): void => {
+    for (let index = 0; index < reaches; index += 1) {
+      const from = way === 1 ? -long / 2 + index * step : long / 2 - index * step;
+      const [middle, to] = [from + (way * step) / 2, from + way * step];
+      const bulge = (index % 2 === 0 ? 2.4 : -1.2) * way;
+      pen.quadraticCurveTo(middle, at(middle, depth + bulge), to, at(to, depth));
+    }
+  };
   pen.beginPath();
   pen.moveTo(-long / 2, at(-long / 2, half - 1));
-  for (let index = 0; index < cells; index += 1) {
-    const x = -long / 2 + index * step;
-    pen.quadraticCurveTo(x + step / 2, at(x + step / 2, half + 2.6), x + step, at(x + step, half - 1));
-  }
-  for (let index = cells; index > 0; index -= 1) {
-    const x = -long / 2 + index * step;
-    pen.quadraticCurveTo(x - step / 2, at(x - step / 2, half - wall - 1.4), x - step, at(x - step, half - wall + 0.6));
-  }
+  edge(half - 1, 1);
+  pen.quadraticCurveTo(long / 2 + 3, at(long / 2, half - wall / 2), long / 2, at(long / 2, half - wall));
+  edge(half - wall, -1);
+  pen.quadraticCurveTo(-long / 2 - 3, at(-long / 2, half - wall / 2), -long / 2, at(-long / 2, half - 1));
   pen.closePath();
   inked(pen, 2.4);
-  pen.fill(thread ? YELLOW : RUST);
-  // The joints between the cells, slanting, and the flat kernel in each.
-  pen.beginPath();
-  for (let index = 1; index < cells; index += 1) {
-    const x = -long / 2 + index * step;
-    pen.moveTo(x - 3, at(x, half - 1));
-    pen.quadraticCurveTo(x + 2, at(x, half - wall / 2), x + 3, at(x, half - wall + 0.6));
-  }
-  pen.stroke(INK, 1.3);
-  for (let index = 0; index < cells; index += 1) {
-    const x = -long / 2 + (index + 0.5) * step;
+  pen.fill(thread ? YELLOW : FLESH);
+  // The inner lining: a pale skin with a fine dark line behind it, and the grain of the muscle outside.
+  for (const [depth, colour, width] of [
+    [half - wall + 2, thread ? CREAM : PAPER, 2.4],
+    [half - wall + 4.4, RUST, 1.3],
+  ] as const) {
     pen.beginPath();
-    pen.ellipse(x, at(x, half - wall / 2), Math.min(5.5, step * 0.2), Math.max(1.4, wall * 0.17), 0, 0, Math.PI * 2);
-    pen.fill(thread ? INK : PAPER);
+    pen.moveTo(-long / 2 + 2, at(-long / 2, depth));
+    edge(depth, 1);
+    pen.stroke(colour, width);
   }
+  const fibres = Math.round(long / 22);
+  cuts(
+    pen,
+    INK,
+    Array.from({ length: fibres }, (_, index) => {
+      const x = -long / 2 + 6 + (index / fibres) * (long - 24) + chance(index + side * 7) * 8;
+      const depth = mix(half - wall * 0.5, half - 3, chance(index * 3 + side));
+      return [x, at(x, depth), 9 + chance(index + 5) * 6, 0.7, 0] as const;
+    }),
+  );
 }
 
 /** The clot that stops the way: cells caught in a tangle of threads. */
@@ -115,7 +126,7 @@ function clot(pen: Pen, share: number, { long, half, wall }: Vessel, { seed }: P
 }
 
 function vessel(pen: Pen, long: number, thick: number, look: PieceLook): void {
-  const size: Vessel = { long: long - 4, half: thick / 2 - 3, wall: clamp(thick * 0.16, 5, 14) };
+  const size: Vessel = { long: long - 4, half: thick / 2 - 3, wall: clamp(thick * 0.21, 6, 20) };
   const blocked = look.is('blocked');
   // What flows in it is only hinted: a thin wash between the walls.
   pen.save();
