@@ -2,9 +2,10 @@ import { box, blob, bricks, cuts, dot, line, shape, smoke, type Gouge } from '..
 import { series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { type Tones, WARM } from '../pen/tones.js';
-import { halo, type Pane, windows } from './building/lamps.js';
+import { halo, lightOf, type Pane, windows } from './building/lamps.js';
 import { slates } from './building/masonry.js';
 import type { DrawThing, Look } from './look.js';
+import { drawChest } from './strongbox.js';
 
 type Kind = 'town' | 'cottage' | 'modern';
 
@@ -170,6 +171,42 @@ function mullions(pen: Pen, tones: Tones): void {
     for (let at = x + width / 3; at < x + width - 2; at += width / 3) box(pen, at - 0.45, y, 0.9, height, tones.ink, 0);
 }
 
+/** The ground floor of a town house as one great window with its curtains drawn aside, and what the house keeps standing in it. */
+function treasureWindow(pen: Pen, look: Look): void {
+  const { ink, cut } = look.tones;
+  const { glass, shine, rgb } = lightOf(look);
+  box(pen, -28, -24.4, 56, 26, ink, 0.2);
+  pen.glow(-6, -12, 30, rgb, 0.5);
+  box(pen, -24.5, -24, 37, 1.6, cut, 0.2);
+  box(pen, -23, -22.4, 34, 17, glass, 0.15);
+  box(pen, -23, -22.4, 34, 3, shine, 0.1);
+  box(pen, -24.5, -5.4, 37, 1.6, cut, 0.2);
+  for (const side of [-1, 1]) {
+    const edge = -6 + side * 17;
+    shape(
+      pen,
+      [
+        [edge, -22.4],
+        [edge - side * 7, -22.4],
+        [edge - side * 4.6, -14],
+        [edge - side * 1.2, -10],
+        [edge, -5.6],
+      ],
+      ink,
+      0.2,
+      side,
+    );
+  }
+  pen.save();
+  pen.translate(-6, -6);
+  pen.scale(0.72);
+  drawChest(pen, { open: 0, thread: look.thread, tones: look.tones });
+  pen.restore();
+  box(pen, 16, -20, 9.6, 21, cut, 0.15);
+  box(pen, 17.2, -18.8, 7.2, 20, ink, 0.1);
+  dot(pen, 23, -8.6, 0.7, cut);
+}
+
 const kindOf = (look: Look): Kind => (look.look === 'cottage' || look.look === 'modern' ? look.look : 'town');
 
 export const house: DrawThing = (pen, look) => {
@@ -182,4 +219,11 @@ export const house: DrawThing = (pen, look) => {
   pen.sprite(`house ${kind} ${tones.ink}`, area, look.detail, (sheet) => HOUSES[kind](sheet, tones));
   windows(pen, look, { name: `house ${kind}`, area, panes: PANES[kind] });
   if (kind === 'modern') mullions(pen, tones);
+  const treasure = look.is('treasure');
+  if (treasure > 0) {
+    pen.save();
+    pen.fade(treasure);
+    treasureWindow(pen, look);
+    pen.restore();
+  }
 };
