@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { measuredOut } from './stage-bends.js';
 import { fitStage } from './stage-fit.js';
 
 const hall = (beat: object) => ({
@@ -21,6 +22,75 @@ describe('what code puts right in a stage', () => {
   });
   it('leaves it to the writer when the picture is about the palace', () => {
     expect(fitStage(hall({ shot: 'beside', main: 'palace', small: 'king' }), 'watch')).toHaveProperty('things.palace');
+  });
+  it('measures the new course of a wire out in as many points as it had, and drops a state that no piece has', () => {
+    const bench = {
+      kind: 'bench',
+      sheet: 'paper',
+      words: 'a lamp',
+      parts: [
+        { id: 'glass', is: 'tube', at: [50, 50], size: [90, 90] },
+        {
+          id: 'wire',
+          strokes: [
+            {
+              draw: 'line',
+              points: [
+                [10, 10],
+                [50, 50],
+                [90, 90],
+              ],
+              width: 2,
+              tone: 'ink',
+            },
+          ],
+        },
+      ],
+      beats: [
+        {
+          p: 'p1',
+          moves: [
+            { do: 'become', part: 'glass', state: 'narrow' },
+            {
+              do: 'bend',
+              part: 'wire',
+              points: [
+                [10, 90],
+                [90, 90],
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(fitStage(bench, 'wire')).toMatchObject({
+      beats: [
+        {
+          moves: [
+            {
+              do: 'bend',
+              points: [
+                [10, 90],
+                [50, 90],
+                [90, 90],
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      measuredOut(
+        [
+          [0, 0],
+          [10, 0],
+          [10, 10],
+          [0, 10],
+        ],
+        8,
+        true,
+      ),
+    ).toHaveLength(8);
   });
   it('does not touch what has no right shape', () => {
     expect(fitStage({ kind: 'scene' }, 'watch')).toEqual({ kind: 'scene' });

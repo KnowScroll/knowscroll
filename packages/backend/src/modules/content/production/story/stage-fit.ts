@@ -7,6 +7,7 @@ import {
   type SceneBeat,
   type Thing,
 } from '@knowscroll/scroll-model/stage';
+import { withPossibleMoves } from './stage-bends.js';
 
 /** A ship or a palace: something no room can hold. */
 const isTooLargeForRooms = (thing: Thing): boolean =>
@@ -69,7 +70,7 @@ function withoutStrays(stage: SceneStage, thread: unknown): SceneStage {
 /** What code can put right by itself in a stage that has the right shape. Any other stage stays as it came. */
 export function fitStage(stage: unknown, thread: unknown): unknown {
   const bench = BenchStage.safeParse(stage);
-  if (bench.success) return fitBench(bench.data);
+  if (bench.success) return fitBench(withPossibleMoves(bench.data));
   const scene = SceneStage.safeParse(stage);
   return scene.success ? withoutStrays(scene.data, thread) : stage;
 }
