@@ -4,7 +4,7 @@ import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
-export const STORY_PLAN_VERSION = 'story-plan.v5';
+export const STORY_PLAN_VERSION = 'story-plan.v6';
 
 const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))
@@ -69,12 +69,11 @@ Give this:
 - "follow": who or what we follow from the first line to the last: a person, an object or a place, by name. Never a concept, a field or "scientists".
 - "wants": what they want, in plain words.
 - "stake": what is lost if it goes wrong, in plain words.
-- "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake.
+- "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake. How the thing works is never a beat, because nobody does anything in it: that goes into "inside".
   The first beat is a moment with something already happening. Around the sixth, it goes another way than you expect.
 - "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. Otherwise null.
 - "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. "opens" and "closes" say what it is doing then, and "cites" names the passages that tell its end. Do not give the object an end that nobody reports.
 - "lastLine": the last line of the story. It ends on the thread. It is not a summary, a lesson or a prize.
-
 - "quote": something that one of the people really said or wrote, at most 40 words, copied letter by letter from a passage, when it is worth hearing and belongs to a beat: {"words": "...", "by": "...", "cites": ["e12"]}. Otherwise null.
 
 The writer sees only the passages you cite, so cite for each beat everything it needs: where, when, who, and what makes it alive.

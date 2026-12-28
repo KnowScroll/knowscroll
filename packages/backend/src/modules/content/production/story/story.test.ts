@@ -181,6 +181,12 @@ describe('the words step', () => {
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
+  it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
+    const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';
+    expect(problems(read({ text: heavy, strong: [], cites: ['e1'] }))).toContain('encyclopedia (compartment,');
+    const light = 'The pocket turned sour, and whatever was in it began to come apart.';
+    expect(problems(read({ text: light, strong: [], cites: ['e1'] }))).not.toContain('encyclopedia');
+  });
   it('refuses more numbers than anybody remembers', () => {
     const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
     expect(problems(read(listed))).toContain('18 numbers and dates');

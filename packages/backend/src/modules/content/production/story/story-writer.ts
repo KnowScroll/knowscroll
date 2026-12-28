@@ -17,6 +17,8 @@ export const STORY_LIMITS = {
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
   figures: 16,
+  /** Letters in a word, on average, names left out. Stories told well have about four; a paragraph over this reads like an encyclopedia. */
+  letters: 5.1,
   /** A run of this many words that also stands in a source is a copy, outside a quotation. */
   copyRun: 12,
 } as const;
@@ -169,13 +171,18 @@ export function readWords(reply: string): StepResult<WrittenStory> {
   return json.ok ? shaped(json.value) : json;
 }
 
-const Loose = z.looseObject({ paragraphs: z.array(z.unknown()) });
+const Loose = z.looseObject({ paragraphs: z.array(z.unknown()), questions: z.array(z.unknown()).default([]) });
+const Changes = z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]);
 const Mend = z.strictObject({
   title: z.string().optional(),
   dek: z.string().optional(),
-  questions: z.array(z.string()).optional(),
-  paragraphs: z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]).optional(),
+  questions: Changes.optional(),
+  paragraphs: Changes.optional(),
 });
+
+/** A whole new list, or only the places that change. */
+const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
+  Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
 
 /** Lays a repair over the answer it repairs. */
 export function readMendedWords(before: string, reply: string): StepResult<WrittenStory> {
@@ -185,10 +192,12 @@ export function readMendedWords(before: string, reply: string): StepResult<Writt
   if (!mend.success) return { ok: false, faults: shapeFaults(mend.error.issues) };
   const old = readJsonReply(before);
   const base = Loose.safeParse(old.ok ? old.value : null);
-  const { paragraphs, ...rest } = mend.data;
+  const { paragraphs, questions, ...rest } = mend.data;
   if (!base.success) return shaped(json.value);
-  const laid = Array.isArray(paragraphs)
-    ? paragraphs
-    : base.data.paragraphs.map((paragraph, index) => paragraphs?.[String(index)] ?? paragraph);
-  return shaped({ ...base.data, ...rest, paragraphs: laid });
+  return shaped({
+    ...base.data,
+    ...rest,
+    paragraphs: layOver(base.data.paragraphs, paragraphs),
+    questions: layOver(base.data.questions, questions),
+  });
 }

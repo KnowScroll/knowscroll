@@ -7,7 +7,7 @@ import { ANSWER_RULES, EXAMPLES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInpu
  * Reads the draft as a bored stranger would and writes it again. A model that writes from research keeps too much of it, whatever it is
  * told; the same model sees that at once when the draft is somebody else's.
  */
-export const STORY_EDITOR_VERSION = 'story-editor.v4';
+export const STORY_EDITOR_VERSION = 'story-editor.v5';
 
 const RULES = `You are the last editor of a page that people open instead of a feed. You get the draft of a short true story, its plan, and the research behind it. The draft has the facts. You make it a story that nobody puts down, and you send back the whole text.
 
@@ -32,6 +32,13 @@ Draft: "On October 6, Tew reported 65,000 unique visitors. Eleven days later, th
 You: "Then strangers began to buy. By the end of October half the page was gone."
 Draft: "Tew ignored two extortion threats and paid no ransom. Extra traffic and emails flooded the website until its pages crashed."
 You: "On 7 January an email came. Pay $5,000 within three days, it said, or the page goes down." "He did not believe it." "A week later the page went dark."
+
+Draft: "The pocket grew more acidic, activating degradative enzymes inside it. More enzymes arrived in granules, including lysozyme and defensins."
+You: "The pocket turned sour. Whatever was in it began to come apart."
+Draft: "Diamond pallets formed the escapement. It advanced the movement with each swing, recorded the oscillations, and countered friction."
+You: "Inside, a wheel swung to and fro. Every swing let one tooth go by, and the hand moved one step."
+Draft: "Leading specialists doubted him. Most bacteriologists believed that the cells swallowed pathogens and spread them farther through the body."
+You: "The great names of the day said he had it the wrong way round. Those cells carried the germs, they said."
 
 ${TRUTH_RULES}
 

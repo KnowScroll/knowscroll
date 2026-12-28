@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v4';
+export const FACT_CHECK_VERSION = 'story-fact-check.v5';
 
 export interface StorySentence {
   readonly number: number;
@@ -53,6 +53,7 @@ How strict to be:
 - Flag a stronger or wider claim than the passage makes: "refused" for "hesitated", "everyone" for "many", "proved" for "suggested".
 - Flag two true facts joined by a cause that no passage gives.
 - Flag a thing that happens to the wrong person, object, date or place.
+- The first two sentences are the title and the line under it. They name things and promise something. They are "loose" unless they claim something that is wrong.
 - A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether they are that person's.
 - Judge by all the passages, also those that the sentence does not cite, and never by what you know. A name that any passage or page title gives is said.
 
@@ -157,7 +158,10 @@ export function readFacts(reply: string, { story, passages }: FactCheckInput): S
       case 'carries':
         return mayCarry(sentence.text) ? [] : [{ sentence, words: sentence.text, problem: NO_PROOF }];
       case 'said':
-        return isProof(verdict.proof, texts) ? [] : [{ sentence, words: sentence.text, problem: NO_PROOF }];
+        // A title names a moment of the story and has seldom a passage to itself.
+        return sentence.at === 'title' || isProof(verdict.proof, texts)
+          ? []
+          : [{ sentence, words: sentence.text, problem: NO_PROOF }];
       case 'loose':
       case undefined:
         return [];
