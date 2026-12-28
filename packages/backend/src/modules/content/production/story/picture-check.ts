@@ -8,7 +8,7 @@ import { readJsonReply, type StepRequest, type StepResult } from './step.js';
  * Pictures are checked by looking. One model sees them without knowing the story and says what it sees; another compares that with the
  * text. Whoever knows the story sees what was meant, so the two must not be the same question.
  */
-export const PICTURE_CHECK_VERSION = 'picture-check.v1';
+export const PICTURE_CHECK_VERSION = 'picture-check.v2';
 
 /** The picture of one paragraph as a reader sees it, without a word of the text. */
 export interface Still {
@@ -19,33 +19,34 @@ export interface LookRequest extends StepRequest {
   readonly stills: readonly Still[];
 }
 
-const Seen = z.record(z.string(), z.object({ see: z.string(), unclear: z.string().default('') }));
-export type Seen = z.infer<typeof Seen>;
+/** What somebody without the text saw in each picture, and what they could not make out. */
+export type Seen = Readonly<Record<string, { readonly see: string; readonly unclear: string }>>;
 
 export const askWhatIsSeen = (stills: readonly Still[]): LookRequest => ({
   system: `You see pictures from a phone app, one for each moment of a story you do not know. They are linocuts: black shapes with cut lines, few colours, one yellow thing.
 For each picture say what an ordinary person sees at first glance, before thinking:
-- "see": one plain sentence: which things and people, and what is happening. Name the kind of thing exactly as it looks (a sailing ship, a steam ship of 1900, an alarm clock, a pocket watch), and whether it is whole, broken, lit, open.
-- "unclear": what you cannot recognise, or parts that lie on top of each other, or that are cut off or too small to tell; "" when all is clear.
+- What you see: one plain sentence: which things and people, and what is happening. Name the kind of thing exactly as it looks (a sailing ship, a steam ship of 1900, an alarm clock, a pocket watch), and whether it is whole, broken, lit, open.
+- What is unclear: what you cannot recognise, or parts that lie on top of each other, or that are cut off or too small to tell; "nothing" when all is clear.
 Do not guess a story. Do not be kind. A shape you can only call "a shape" or "an abstract form" is unclear.
-Answer with one JSON object and nothing else: {"<name of the picture>": {"see": "...", "unclear": "..."}}`,
+Answer with one line for each picture and nothing else, in three parts with a stroke between them:
+<name of the picture> | <what you see> | <what is unclear>`,
   user: 'Look at these pictures.',
   stills,
 });
 
-/** What was seen in these stills, by paragraph, or null when one of them got no answer. A model may call "p7" "Picture p7". */
+/**
+ * What was seen in these stills, by paragraph, or null when one of them got no line. The answer is lines and not JSON, because the model
+ * that sees loses its brackets. It may call "p7" "Picture p7".
+ */
 export function readSeen(reply: string, stills: readonly Still[]): Seen | null {
-  const json = readJsonReply(reply);
-  const read = Seen.safeParse(json.ok ? json.value : null);
-  if (!read.success) return null;
-  const named = new Map(Object.entries(read.data).map(([name, saw]) => [name.split(/\s+/).at(-1), saw]));
   const seen: Record<string, Seen[string]> = {};
-  for (const { paragraph } of stills) {
-    const saw = named.get(paragraph);
-    if (saw === undefined) return null;
-    seen[paragraph] = saw;
+  for (const line of reply.split('\n')) {
+    const [name = '', see = '', unclear = ''] = line.split('|').map((part) => part.trim());
+    const paragraph = /p\d+/u.exec(name)?.[0];
+    if (!stills.some((still) => still.paragraph === paragraph) || paragraph === undefined || see === '') continue;
+    seen[paragraph] = { see, unclear: /^(nothing|none)?\.?$/iu.test(unclear) ? '' : unclear };
   }
-  return seen;
+  return stills.every(({ paragraph }) => paragraph in seen) ? seen : null;
 }
 
 export const VERDICTS = ['good', 'weak', 'false', 'unreadable'] as const;
@@ -65,7 +66,7 @@ What is never a fault:
 - another word for the same thing, or a name the stranger could not know;
 - something the paragraph tells that a picture beside it cannot hold too: one picture shows one thing.
 For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence: things, people, places and what they do, never words, labels or symbols.
-Answer with one JSON object and nothing else: {"p1": {"verdict": "good"}, "p2": {"verdict": "false", "why": "...", "do": "..."}}`;
+Answer with one JSON object and nothing else: {"<id of the paragraph>": {"verdict": "good"}, "<id of the next>": {"verdict": "false", "why": "...", "do": "..."}}`;
 
 export function askWhetherRight(input: StageWriterInput, staging: Staging, seen: Seen): StepRequest {
   const meant = describeStaging(staging);
@@ -75,7 +76,8 @@ export function askWhetherRight(input: StageWriterInput, staging: Staging, seen:
     const unclear = saw.unclear === '' ? '' : ` UNCLEAR: ${saw.unclear}`;
     return [`${id}\n  words: ${text}\n  meant: ${meant[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
   });
-  return { system: COMPARE, user: `${input.title}\n\n${lines.join('\n')}` };
+  const asked = Object.keys(seen).join(', ');
+  return { system: COMPARE, user: `${input.title}\n\n${lines.join('\n')}\n\nOne verdict for each of: ${asked}.` };
 }
 
 export function readVerdicts(reply: string, seen: Seen): StepResult<Verdicts> {

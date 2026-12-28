@@ -58,9 +58,7 @@ function scripted(replies: Readonly<Record<string, string>>) {
     look: (step, { stills }) => {
       asked.push(step);
       looked.push(stills.map(({ paragraph }) => paragraph));
-      return Promise.resolve(
-        JSON.stringify(Object.fromEntries(stills.map(({ paragraph }) => [paragraph, { see: 'a lamp', unclear: '' }]))),
-      );
+      return Promise.resolve(stills.map(({ paragraph }) => `${paragraph} | a lamp | nothing`).join('\n'));
     },
   };
   return { ask, eyes, asked, looked };
@@ -104,8 +102,8 @@ describe('staging a story', () => {
     const steps: string[] = [];
     const look: Eyes['look'] = (step) => {
       steps.push(step);
-      const all = { 'Picture p1': { see: 'a lamp' }, 'Picture p2': { see: 'a hand' } };
-      return Promise.resolve(JSON.stringify(steps.length === 1 ? { 'Picture p1': all['Picture p1'] } : all));
+      const all = ['Picture p1 | a lamp | nothing', '- p2 | a hand | the thing in it'];
+      return Promise.resolve(all.slice(0, steps.length).join('\n'));
     };
     expect(await stageStory(ask, { ...eyes, look }, TOLD)).toMatchObject({ kind: 'staged' });
     expect(steps).toEqual(['seen-0-0', 'seen-0-0-again']);
