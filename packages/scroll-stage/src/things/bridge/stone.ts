@@ -42,6 +42,49 @@ const road = (from: number, to: number): Spot[] =>
     return [x, topAt(x)];
   });
 
+function dressing(pen: Pen, side: -1 | 1, tones: Tones): void {
+  // Wedge stones round the whole arch, the road, and the coping of the parapet.
+  const wedges: Gouge[] = [];
+  for (let step = 0; step <= 10; step += 1) {
+    const angle = (step / 10) * Math.PI;
+    const x = side * 104 + Math.cos(angle) * (ARCH.half + 1.5);
+    const y = ARCH.spring - Math.sin(angle) * (ARCH.rise + 1.5);
+    wedges.push([x, y, 9, 0.9, Math.atan2(-Math.sin(angle) * ARCH.half, Math.cos(angle) * ARCH.rise)]);
+  }
+  for (let step = 0; step <= 4; step += 1) {
+    const angle = (step / 10) * Math.PI;
+    const x = -side * Math.cos(angle) * -(ARCH.half + 1.5);
+    const y = ARCH.spring - Math.sin(angle) * (ARCH.rise + 1.5);
+    wedges.push([x, y, 9, 0.9, Math.atan2(-Math.sin(angle) * ARCH.half, side * Math.cos(angle) * ARCH.rise)]);
+  }
+  const from = side === -1 ? -178 : 22;
+  for (let x = from; x < from + 150; x += 13) {
+    wedges.push([x, topAt(x) + 1.6, 10, 0.8, (x / 180) * 0.13]);
+    wedges.push([x + 3, topAt(x) + 11, 11, 0.55, (x / 180) * 0.13]);
+  }
+  cuts(pen, tones.cut, wedges);
+}
+
+function cutwater(pen: Pen, pier: number, tones: Tones): void {
+  // The pier has a sharp nose against the water.
+  shape(
+    pen,
+    [
+      [pier - 13, 2],
+      [pier - 8, -24],
+      [pier, -34],
+      [pier + 8, -24],
+      [pier + 13, 2],
+    ],
+    tones.ink,
+    0.3,
+  );
+  cuts(pen, tones.cut, [
+    [pier, -31, 30, 0.7, Math.PI / 2],
+    [pier - 7, -23, 10, 0.6, -0.75],
+  ]);
+}
+
 /** One side of the bridge: its abutment, pier and arch, up to the broken end over the middle. */
 function half(pen: Pen, side: -1 | 1, tones: Tones): void {
   const end = side === -1 ? LEFT : RIGHT;
@@ -69,45 +112,9 @@ function half(pen: Pen, side: -1 | 1, tones: Tones): void {
           ...jag.map(([x, y]): Spot => [x - 1, y]).toReversed(),
         ];
   shape(pen, spots, tones.ink, 0.35, side + 3);
-  // Wedge stones round the whole arch, the road, and the coping of the parapet.
-  const wedges: Gouge[] = [];
-  for (let step = 0; step <= 10; step += 1) {
-    const angle = (step / 10) * Math.PI;
-    const x = side * 104 + Math.cos(angle) * (ARCH.half + 1.5);
-    const y = ARCH.spring - Math.sin(angle) * (ARCH.rise + 1.5);
-    wedges.push([x, y, 9, 0.9, Math.atan2(-Math.sin(angle) * ARCH.half, Math.cos(angle) * ARCH.rise)]);
-  }
-  for (let step = 0; step <= 4; step += 1) {
-    const angle = (step / 10) * Math.PI;
-    const x = -side * Math.cos(angle) * -(ARCH.half + 1.5);
-    const y = ARCH.spring - Math.sin(angle) * (ARCH.rise + 1.5);
-    wedges.push([x, y, 9, 0.9, Math.atan2(-Math.sin(angle) * ARCH.half, side * Math.cos(angle) * ARCH.rise)]);
-  }
-  const from = side === -1 ? -178 : 22;
-  for (let x = from; x < from + 150; x += 13) {
-    wedges.push([x, topAt(x) + 1.6, 10, 0.8, (x / 180) * 0.13]);
-    wedges.push([x + 3, topAt(x) + 11, 11, 0.55, (x / 180) * 0.13]);
-  }
-  cuts(pen, tones.cut, wedges);
+  dressing(pen, side, tones);
   bricks(pen, { x: side === -1 ? -178 : 148, y: -68, width: 30, height: 64 }, tones.mid, 16, 4);
-  // The pier has a sharp nose against the water.
-  const pier = side * 52;
-  shape(
-    pen,
-    [
-      [pier - 13, 2],
-      [pier - 8, -24],
-      [pier, -34],
-      [pier + 8, -24],
-      [pier + 13, 2],
-    ],
-    tones.ink,
-    0.3,
-  );
-  cuts(pen, tones.cut, [
-    [pier, -31, 30, 0.7, Math.PI / 2],
-    [pier - 7, -23, 10, 0.6, -0.75],
-  ]);
+  cutwater(pen, side * 52, tones);
 }
 
 export function stoneSides(pen: Pen, tones: Tones): void {

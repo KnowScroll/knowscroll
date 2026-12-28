@@ -110,6 +110,9 @@ function lamps(pen: Pen, { light, palette, pan }: PlaceView): void {
     for (const at of [96, 508]) {
       const x = left + at;
       if (x < -50 || x > 462) continue;
+      pen.save();
+      // Thinner to the eye than anything that stands in front of it.
+      pen.fade(0.65);
       if (lit) pen.glow(x, -92, 34, [214, 205, 178], 0.36);
       box(pen, x - 1.3, -86, 2.6, 88, palette.near, 0);
       box(pen, x - 3.4, -5, 6.8, 7, palette.near, 0.2);
@@ -127,6 +130,7 @@ function lamps(pen: Pen, { light, palette, pan }: PlaceView): void {
       );
       box(pen, x - 3.2, -97, 6.4, 9, lit ? LIT : palette.farCut, 0);
       box(pen, x - 7.4, -101.4, 14.8, 2.4, palette.near, 0);
+      pen.restore();
     }
   });
 }

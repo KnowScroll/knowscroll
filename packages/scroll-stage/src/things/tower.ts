@@ -8,6 +8,33 @@ import type { DrawThing, Look } from './look.js';
 
 const AREA = { left: -34, top: -214, width: 68, height: 218 };
 
+function archway(pen: Pen, { ink, cut }: Tones): void {
+  shape(
+    pen,
+    [
+      [-9, 2],
+      [-9, -18],
+      [0, -27],
+      [9, -18],
+      [9, 2],
+    ],
+    cut,
+    0.2,
+  );
+  shape(
+    pen,
+    [
+      [-7, 2],
+      [-7, -17],
+      [0, -24],
+      [7, -17],
+      [7, 2],
+    ],
+    ink,
+    0.1,
+  );
+}
+
 /** A watch tower of stone: a broad foot, a slight taper and a crown that leans out. */
 function stone(pen: Pen, tones: Tones): void {
   const { ink, cut, mid } = tones;
@@ -47,30 +74,7 @@ function stone(pen: Pen, tones: Tones): void {
     [-19, -19, 38, 0.8],
   ]);
   bricks(pen, { x: -10, y: -164, width: 24, height: 144 }, mid, 34, 11);
-  shape(
-    pen,
-    [
-      [-9, 2],
-      [-9, -18],
-      [0, -27],
-      [9, -18],
-      [9, 2],
-    ],
-    cut,
-    0.2,
-  );
-  shape(
-    pen,
-    [
-      [-7, 2],
-      [-7, -17],
-      [0, -24],
-      [7, -17],
-      [7, 2],
-    ],
-    ink,
-    0.1,
-  );
+  archway(pen, tones);
 }
 
 const STONE_PANES: readonly Pane[] = [
@@ -82,9 +86,26 @@ const STONE_PANES: readonly Pane[] = [
 
 const legAt = (y: number): number => 25 - (-y / 188) * 21.5;
 
+function dishes(pen: Pen, { ink, cut }: Tones): void {
+  for (const [x, y, turn] of [
+    [-14, -156, -0.3],
+    [15, -131, 0.35],
+  ] as const) {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(turn);
+    pen.beginPath();
+    pen.ellipse(0, 0, 5.5, 9, 0, 0, TAU);
+    pen.fill(ink);
+    cuts(pen, cut, [[x < 0 ? -2.8 : 2.8, -5.5, 11, 1, Math.PI / 2]]);
+    pen.restore();
+  }
+  for (const x of [-7, 4.6]) box(pen, x, -199, 2.4, 10, ink, 0.1);
+}
+
 /** A radio mast of thin steel, braced all the way up, with two dishes. */
 function mast(pen: Pen, tones: Tones): void {
-  const { ink, cut } = tones;
+  const { ink } = tones;
   for (const side of [-1, 1])
     line(
       pen,
@@ -136,20 +157,7 @@ function mast(pen: Pen, tones: Tones): void {
     ink,
     1.8,
   );
-  for (const [x, y, turn] of [
-    [-14, -156, -0.3],
-    [15, -131, 0.35],
-  ] as const) {
-    pen.save();
-    pen.translate(x, y);
-    pen.rotate(turn);
-    pen.beginPath();
-    pen.ellipse(0, 0, 5.5, 9, 0, 0, TAU);
-    pen.fill(ink);
-    cuts(pen, cut, [[x < 0 ? -2.8 : 2.8, -5.5, 11, 1, Math.PI / 2]]);
-    pen.restore();
-  }
-  for (const x of [-7, 4.6]) box(pen, x, -199, 2.4, 10, ink, 0.1);
+  dishes(pen, tones);
 }
 
 /** The lamp at the top of the mast and the waves that go out from it. */
