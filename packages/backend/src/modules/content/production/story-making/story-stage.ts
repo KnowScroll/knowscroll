@@ -2,7 +2,7 @@ import type { ResearchPage } from '../../../../infrastructure/research/public-pa
 import type { ProductionAuthority, WithProductionScope } from '../../../../reasoning/public.js';
 import type { PictureCheck } from '../../adapters/picture-check-store.js';
 import type { CompileOutcome } from '../../application/ports.js';
-import { EvidenceRefusal, evidencePassages, type EvidencePassage } from '../evidence.js';
+import { EvidenceRefusal, evidencePassages, STORY_EVIDENCE_PASSAGES, type EvidencePassage } from '../evidence.js';
 import { withAccounting } from '../receipts.js';
 import {
   PICTURE_CHECK_VERSION,
@@ -102,7 +102,7 @@ export function makeStoryStage(
   ): Promise<ProduceScrollResult> {
     let passages: readonly EvidencePassage[];
     try {
-      passages = evidencePassages(pages);
+      passages = evidencePassages(pages, STORY_EVIDENCE_PASSAGES);
     } catch (error) {
       return ops.end(row, 'rejected', [error instanceof EvidenceRefusal ? error.code : 'evidence_failed'], [], []);
     }

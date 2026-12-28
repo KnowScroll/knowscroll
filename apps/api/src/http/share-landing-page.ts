@@ -12,8 +12,6 @@ export type LandingState =
 
 export interface LandingOptions {
   readonly signedIn: boolean;
-  /** The address of a picture of what is shared, for the preview an app draws of a public link. Nothing draws one yet, so none is given. */
-  readonly pictureUrl?: string;
 }
 
 const escapeMap: Readonly<Record<string, string>> = {
@@ -161,7 +159,6 @@ export function renderLanding(state: LandingState, options: LandingOptions): str
     `<meta property="og:type" content="website">`,
     `<meta property="og:title" content="${escape(current.title)}">`,
     `<meta property="og:description" content="${escape(current.summary.slice(0, 200))}">`,
-    ...(options.pictureUrl === undefined ? [] : [`<meta property="og:image" content="${escape(options.pictureUrl)}">`]),
   ].join('\n');
   return page({
     title: `${current.title} · KnowScroll`,

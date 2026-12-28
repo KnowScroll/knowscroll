@@ -15,7 +15,7 @@ import {
   type ScrollDocumentV3,
 } from '@knowscroll/scroll-model';
 import { admitDocument } from '@knowscroll/scroll-model/admission';
-import { SCROLL_FORMATS, type ScrollFormat } from '../public.js';
+import { SCROLL_FORMATS, type ScrollFormat } from '../public/formats.js';
 
 /**
  * The one place that knows which formats a stored Scroll can have. A caller gets the document as a value whose `schemaVersion` says which
@@ -28,11 +28,6 @@ export type StoredScroll = OlderScroll | Scroll;
 /** The format a stored `document_version` names, or `undefined` for a Reel's and for one this code does not know. */
 export function scrollFormatOf(documentVersion: string): ScrollFormat | undefined {
   return SCROLL_FORMATS.find((format) => format === documentVersion);
-}
-
-/** Every Scroll is a true story since v4, which has no word for it; the older formats say it in their framing. */
-export function isFactual(scroll: StoredScroll): boolean {
-  return scroll.schemaVersion === SCROLL_SCHEMA || scroll.framing.kind === 'factual';
 }
 
 /** The format a stored document says it has; `undefined` for a Reel and for one this code does not know. */

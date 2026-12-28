@@ -37,7 +37,7 @@ import type { AutoReleaseRefusal } from '../domain/release-policy.js';
 import { readPictureCheck, type PictureCheck } from './picture-check-store.js';
 import { readCitedProvenance } from './cited-provenance.js';
 import { coverForRelease, linkForRelease } from './finish-release.js';
-import { listingFactsOfScroll, reviewTextOfScroll } from './review-scroll.js';
+import { listingFactsOfScroll, reviewTextOfScroll, type DocumentFacts, type ReviewListingV3 } from './review-scroll.js';
 import { reviewTextOf, reviewTextV3, type ReviewEvidence } from './review-text.js';
 import { readStoredScroll, type StoredScroll } from './stored-scroll.js';
 
@@ -80,15 +80,6 @@ export interface ReviewListing {
    * its verdict, or the decisions would no longer be the operator's own.
    */
   readonly supportCheck?: SupportCheckSummary | null;
-}
-
-/** What a reviewer counts in a document v3 before reading it. */
-export interface ReviewListingV3 {
-  readonly beats: number;
-  /** How many pictures of each kind the document declares. */
-  readonly pictures: Readonly<Partial<Record<PictureKind, number>>>;
-  /** How many beats carry a scrub, a switch or a pick. */
-  readonly controls: number;
 }
 
 /** What the support check said about a revision, by the policy in force (the verdict is decided again from the stored sentences, so a policy change shows at once). */
@@ -183,16 +174,6 @@ export function answerCheckOf(outcomes: unknown): AnswerCheckSummary | null {
 
 /** The check's result for a listing: `undefined` leaves it out (hidden), `null` says none ran, a result becomes its summary. */
 type SupportView = StoredLibraryCheck | null | undefined;
-
-/** What a listing says about the document itself; everything else in it comes from the review row. */
-export interface DocumentFacts {
-  readonly words: number;
-  readonly readingMinutes: number;
-  readonly stops: number;
-  readonly calls: number;
-  readonly hasPicture: boolean;
-  readonly v3?: ReviewListingV3;
-}
 
 function listingFrom(row: ListingRow, support: SupportView, facts: DocumentFacts): ReviewListing {
   const check = answerCheckOf(row.outcomes);

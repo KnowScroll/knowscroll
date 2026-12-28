@@ -156,7 +156,7 @@ function bodyOf(html: string): string {
   return body;
 }
 /** How much of a page is kept when nobody asks for more. */
-const PAGE_CHARACTERS = 8000;
+export const PAGE_CHARACTERS = 8000;
 /** A story is seldom in the first lines of a long article, so the search for one reads much further. */
 export const STORY_PAGE_CHARACTERS = 40_000;
 /** Extracts stable paragraph snapshots; scripts/styles/navigation are excluded and never executed. */
@@ -372,9 +372,10 @@ export async function fetchResearchPage(
   raw: string,
   deps: ResearchNetwork = network,
   now: () => Date = () => new Date(),
+  characters: number = PAGE_CHARACTERS,
 ): Promise<ResearchPage> {
   const { html, url } = await readResearchHtml(raw, deps);
-  return extractResearch(html, url.href, now().toISOString());
+  return extractResearch(html, url.href, now().toISOString(), characters);
 }
 /**
  * The same fetch, and the links of the page's prose besides its passages (#674, D-422): what topic growth reads a research page that is

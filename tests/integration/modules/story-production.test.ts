@@ -15,7 +15,7 @@ import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixtur
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { answerOfStory, seenBy, stepOf, storyResearchFor } from '../support/story-model.js';
 
-const TOPIC = 'stars-fusion';
+const TOPIC = 'industrial-towns';
 const plenty = { requestsPerDay: 1_000, tokensPerDay: 100_000_000 };
 
 describe('making a story (CI fixture model, real PostgreSQL)', () => {
@@ -30,6 +30,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
 
   function maker(answer: (user: string) => FixtureScenario = answerOfStory, budget = plenty) {
     const asked: string[] = [];
+    const planned: string[] = [];
     const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5_000 });
     const harnessOver = (model: ModelPort) =>
       makeProductionReasoningHarness(
@@ -44,7 +45,9 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
       );
     const named = (model: string, script: (user: string) => FixtureScenario): ModelPort => ({
       ...fixtureModel((_sequence, call) => {
-        asked.push(stepOf(call.request.user));
+        const step = stepOf(call.request.user);
+        asked.push(step);
+        if (step.startsWith('plan')) planned.push(call.request.user);
         return script(call.request.user);
       }),
       provider: 'minimax',
@@ -57,7 +60,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
       withScope,
       harness,
       model: 'MiniMax-M3.1-Flash',
-      research: (url) => Promise.resolve(storyResearchFor(url)),
+      research: (url, characters) => Promise.resolve(storyResearchFor(url, characters)),
       story: {
         harness,
         model: 'MiniMax-M3.1-Flash',
@@ -76,7 +79,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
         budget,
       },
     });
-    return { asked, make: (resume = false) => produce(TOPIC, false, signal(), resume, 1, 'story') };
+    return { asked, planned, make: (resume = false) => produce(TOPIC, false, signal(), resume, 1, 'story') };
   }
   const openRuns = async () =>
     (
@@ -117,6 +120,22 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
       'PICTURE CHECK: weak. The riders are small.',
     ]);
     expect(await openRuns()).toBe(0);
+  });
+
+  it('looks for the story in the whole of long pages: 240 passages from up to 40,000 letters of each', async () => {
+    const { make, planned } = maker();
+    expect(await make()).toMatchObject({ outcome: 'published' });
+    const { research } = await sql<{ research: { passages: { text: string }[] }[] }>`
+      select research from content.scroll_production_runs`
+      .execute(database.db)
+      .then(({ rows }) => rows[0] ?? { research: [] });
+    const lettersOf = (page: (typeof research)[number]) =>
+      page.passages.reduce((sum, { text }) => sum + text.length, 0);
+    for (const page of research) expect(lettersOf(page)).toBeGreaterThan(35_000);
+    // What is kept is what is asked: the last passage a story may use is in the question, and none after it.
+    expect(planned[0]).toContain('[e240]');
+    expect(planned[0]).not.toContain('[e241]');
+    expect(planned[0]?.length).toBeGreaterThan(70_000);
   });
 
   it('goes on where it stopped, and pays for no answer twice', async () => {

@@ -18,12 +18,22 @@ const { title, dek, questions, staging } = MANCHESTER_PARTS;
 const scattered = (text: string): string =>
   `Notes about the town, in no order: ${text.replace(/["“”]/gu, '').split(' ').reverse().join(' ')}`;
 const noted = MANCHESTER_PARTS.paragraphs.map((each) => (each.kind === 'quote' ? each.text : scattered(each.text)));
+/** The page sets a quotation apart, and the page reader gives it its marks. */
+const setApart = MANCHESTER_PARTS.paragraphs.map((each, index) =>
+  each.kind === 'quote' ? `<blockquote><p>${each.text}</p></blockquote>` : `<p>${noted[index] ?? ''}</p>`,
+);
 
-export const storyResearchFor = (url: string): ResearchPage =>
+/** The rest of a long article: nothing of the story is in it. It makes a request as large as the ones a real page makes. */
+const REST = Array.from({ length: 200 }, (_, index) =>
+  `Paragraph ${index} of the long rest of the page. ${`The archive lists entry ${index} with its shelf, its box and its keeper. `.repeat(4)}`.trim(),
+);
+
+export const storyResearchFor = (url: string, characters?: number): ResearchPage =>
   extractResearch(
-    `<html><title>CI fixture</title><main>${noted.map((text) => `<p>${text}</p>`).join('')}<p>This invented page for ${url} adds nothing.</p></main></html>`,
+    `<html><title>CI fixture</title><main>${setApart.join('')}<p>This invented page for ${url} adds nothing.</p>${REST.map((text) => `<p>${text}</p>`).join('')}</main></html>`,
     url,
     '2026-12-01T00:00:00.000Z',
+    characters,
   );
 
 /** The passages of the first page that hold the words of a paragraph. Every page has the same, so the handles are right for any recipe. */

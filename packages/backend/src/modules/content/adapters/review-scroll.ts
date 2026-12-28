@@ -1,9 +1,27 @@
-import { readingMinutesOf, wordsOf, type Scroll } from '@knowscroll/scroll-model';
+import { readingMinutesOf, wordsOf, type PictureKind, type Scroll } from '@knowscroll/scroll-model';
 import { describeStaging } from '@knowscroll/scroll-model/stage';
 import type { StoredLibraryCheck } from '../production/library-support-store.js';
 import type { PictureCheck } from './picture-check-store.js';
-import type { DocumentFacts } from './review-gate.js';
 import { quoteLines, supportCheckLines, type ReviewEvidence } from './review-text.js';
+
+/** What a reviewer counts in a document v3 before reading it. */
+export interface ReviewListingV3 {
+  readonly beats: number;
+  /** How many pictures of each kind the document declares. */
+  readonly pictures: Readonly<Partial<Record<PictureKind, number>>>;
+  /** How many beats carry a scrub, a switch or a pick. */
+  readonly controls: number;
+}
+
+/** What a listing says about the document itself; everything else in it comes from the review row. */
+export interface DocumentFacts {
+  readonly words: number;
+  readonly readingMinutes: number;
+  readonly stops: number;
+  readonly calls: number;
+  readonly hasPicture: boolean;
+  readonly v3?: ReviewListingV3;
+}
 
 const wordCountOf = (scroll: Scroll): number =>
   scroll.paragraphs.reduce((total, paragraph) => total + wordsOf(paragraph), 0);

@@ -46,14 +46,6 @@ describe('share landing page', () => {
     expect(reel).not.toMatch(/<(img|video|audio)\b/);
   });
 
-  it('names a picture for the preview of a public link, only when there is one', () => {
-    const pictureUrl = 'https://pictures.example/a?b=1&c=2';
-    const named = '<meta property="og:image" content="https://pictures.example/a?b=1&amp;c=2">';
-    expect(renderLanding(available, { signedIn: false, pictureUrl })).toContain(named);
-    expect(renderLanding(available, { signedIn: false })).not.toContain('og:image');
-    expect(renderLanding({ kind: 'unavailable' }, { signedIn: false, pictureUrl })).not.toContain('og:image');
-  });
-
   it('leaves out the sign-in prompts for a signed-in person', () => {
     const html = renderLanding(available, { signedIn: true });
     expect(html).not.toContain('Sign in');

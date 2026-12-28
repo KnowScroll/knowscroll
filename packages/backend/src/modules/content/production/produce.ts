@@ -3,6 +3,8 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import { productionTransactionOf } from '../../../infrastructure/postgres/index.js';
 import {
   fetchResearchPage,
+  PAGE_CHARACTERS,
+  STORY_PAGE_CHARACTERS,
   ResearchRefusal,
   type ResearchPage,
 } from '../../../infrastructure/research/public-pages.js';
@@ -51,7 +53,8 @@ export interface ProduceScrollDependencies {
   /** The checker of the writer stage's support repair and its off switch (D-484, D-487): see `WriterStageDependencies`. */
   readonly supportChecker?: WriterStageDependencies['supportChecker'];
   readonly supportRepair?: WriterStageDependencies['supportRepair'];
-  readonly research?: (url: string) => Promise<ResearchPage>;
+  /** Reads one page and keeps at most `characters` of its text. */
+  readonly research?: (url: string, characters: number) => Promise<ResearchPage>;
 }
 
 const TERMINAL_STATES: readonly ProductionRow['state'][] = ['published', 'rejected', 'unknown'];
@@ -182,7 +185,9 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
   ): Promise<{ readonly pages: readonly ResearchPage[]; readonly row: ProductionRow } | ProduceScrollResult> {
     let pages: readonly ResearchPage[];
     try {
-      pages = await Promise.all(subject.pages.map((url) => (deps.research ?? fetchResearchPage)(url)));
+      const read = deps.research ?? ((url, characters) => fetchResearchPage(url, undefined, undefined, characters));
+      const characters = writerArmOfVersion(row.policy_version) === 'story' ? STORY_PAGE_CHARACTERS : PAGE_CHARACTERS;
+      pages = await Promise.all(subject.pages.map((url) => read(url, characters)));
     } catch (error) {
       const refusal = error instanceof ResearchRefusal ? error : undefined;
       // A take is spent only on a verdict about the sources or the answer, never on a blip.
