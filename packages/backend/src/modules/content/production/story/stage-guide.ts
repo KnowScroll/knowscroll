@@ -4,6 +4,7 @@ import {
   LIGHTS,
   MAP_LOOKS,
   MAP_STATES,
+  PIECES,
   PLACES,
   SHEETS,
   STAGE_LIMITS,
@@ -11,6 +12,7 @@ import {
   TONES,
   TRAVELLERS,
   WEATHERS,
+  type PieceEntry,
   type PlaceEntry,
   type ThingEntry,
 } from '@knowscroll/scroll-model/stage';
@@ -74,16 +76,28 @@ const MAPS = `MAPS: places seen from above, for journeys and for things that spr
 - Each beat: {"p": "p7", "show": ["home", "bury"], "now": {"bury": "smoking"}}, and one of these when the text says so: "travel": {"by": "ship", "from": "home", "to": "bury"} (${either(TRAVELLERS)}); "joins": [["bury", "home"]]; "ring": {"around": "home", "text": "12 miles"}; "villages": 280.
 - At most ${String(L.mapPlaces)} places. Directions must be true.`;
 
-const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a machine, a body or a piece of nature does one thing. Use it for the two to six paragraphs that tell what happens inside, never for a whole story.
-{"kind": "bench", "sheet": "paper", "words": "a lock, cut open, with a key", "parts": [{"id": "plug", "strokes": [...]}, ...], "beats": [...]}
+const pieceLines = (): string =>
+  Object.entries(PIECES)
+    .map(([name, entry]: readonly [string, PieceEntry]) => {
+      const shape = entry.ratio === undefined ? 'any shape' : `${String(entry.ratio)} times as wide as high`;
+      const words = entry.note === undefined ? entry.words : `${entry.words} (${entry.note})`;
+      return `- ${name}: ${words}. ${shape}${entry.states.length > 1 ? `; state: ${either(entry.states)}` : ''}`;
+    })
+    .join('\n');
+
+const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a machine, a body or a piece of nature does one thing. Use it for the two to six paragraphs that tell what happens inside, never for a whole story. If the text does not say how it works, use no bench.
+{"kind": "bench", "sheet": "paper", "words": "a pump, cut open", "parts": [{"id": "barrel", "is": "tube", "at": [50, 55], "size": [40, 70]}, ...], "beats": [...]}
 - "sheet": ${either(SHEETS)} is what lies behind it.
-- You draw the parts on a square sheet, 0 to 100 from left to right and 0 to 100 from top to bottom. Fill the sheet: the object should reach from about 8 to about 92. The first part lies at the back, the last in front. 2 to ${String(L.benchParts)} parts, each with 1 to 12 strokes.
-- Strokes: {"draw": "shape", "points": [[x,y],...], "tone": "ink"} straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "line", "points": [...], "width": 2} is a line that can bend later, and always with the same number of points; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black.
-- Tones: ${either(TONES)}. "thread" is the yellow and only for the part that is the thread of the story. Put pale and mid parts on ink ones and ink parts on pale ones, so that every part can be told from what lies behind it.
-- A part that moves must have room to move, and must not pass through another part that is solid. A part may wait outside the sheet and slide in.
-- Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "key", "right": 0, "down": 0}]}. Moves: slide (right, down: how far from where you drew it), turn (degrees from how you drew it, about its own middle), bend (points: a new course for a part that is one line), show, hide. A move says where the part ends up, so going back to where you drew it is slide 0, 0. A part with "hidden": true waits for a show.
-- "close": "plug" in a beat brings the picture nearer to one part. Name a part of this bench.
-- Draw only what the text says about how it works. A bench that shows it wrong is worse than none.`;
+- You build the object from ready pieces on a square sheet: 0 to 100 from left to right, 0 to 100 from top to bottom. "at" is the middle of the piece, "size" is the width and height of the box it fills. "turn": degrees, clockwise. Fill the sheet: the whole object reaches from about 6 to about 94.
+- Think of the real thing first: what lies in what, what touches what, what is above. Then work out the numbers. A piece in the middle at [50, 60] with size [40, 50] reaches from 30 to 70 and from 35 to 85. What goes inside a tube is 10 narrower than the tube.
+- The first part lies at the back, the last in front: first the ground or the tube, then what is inside it. 2 to ${String(L.benchParts)} parts. Better four large parts than ten small ones.
+- For a thread, a wire, a rope, or a shape no piece has, draw the part yourself with "strokes" instead of "is", "at" and "size": {"draw": "line", "points": [[x,y],...], "width": 2} can bend later, always with the same number of points; {"draw": "shape", "points": [...], "tone": "ink"} has straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black. Tones: ${either(TONES)}; "thread" only for the thread of the story. Never draw what a piece can show.
+- Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "plunger", "right": 0, "down": 24}, {"do": "become", "part": "flap", "state": "open"}]}. Every beat moves what this paragraph tells. Moves: slide (right, down: how far from where you put it); turn (degrees from how you put it); grow (size: the new box: water rises, a spring is pressed); become (state); bend (points: a new course for a line); show; hide. A move says where the part ends up, so going back is slide 0, 0. A part with "hidden": true waits for a show.
+- A part that moves must have room to move, and must not pass through something solid. It may wait outside the sheet and slide in.
+- "close": "flap" in a beat brings the picture nearer to one part of this bench.
+- Show only what the text says about how it works. A bench that shows it wrong is worse than none.
+The pieces:
+${pieceLines()}`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
 - "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing. At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.

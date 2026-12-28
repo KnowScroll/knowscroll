@@ -3,7 +3,7 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
@@ -41,14 +41,15 @@ describe('the examples the model is shown', () => {
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
 
-  it('hold a bench that passes it too', () => {
-    const story = [
-      { id: 'p4', text: 'She put the key in the lock.', quote: false },
-      { id: 'p5', text: 'Its teeth lifted four pins.', quote: false },
-    ];
+  it.each([
+    [0, 'plunger'],
+    [1, 'red'],
+  ] as const)('hold benches that pass it too (%i)', (index, thread) => {
+    const { bench } = EXAMPLE_BENCHES[index];
+    const story = bench.beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false }));
     const checked = checkStaging(
-      { language: STAGE_LANGUAGE_VERSION, thread: 'key', drawings: [], stages: [EXAMPLE_BENCH] },
-      'The key',
+      { language: STAGE_LANGUAGE_VERSION, thread, drawings: [], stages: [bench] },
+      'How it works',
       story,
     );
     expect(checked.ok ? [] : checked.faults).toEqual([]);
@@ -249,7 +250,7 @@ describe('the pictures step', () => {
   });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'pin-three'])
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'plunger', '- piston:'])
       expect(system).toContain(word);
     expect(system.length).toBeLessThan(40_000);
   });
