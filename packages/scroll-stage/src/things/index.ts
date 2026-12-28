@@ -14,6 +14,7 @@ import { house } from './house.js';
 import { lighthouse } from './lighthouse.js';
 import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
+import { OBJECT_ART } from './objects/index.js';
 import { person } from './person/index.js';
 import { portrait } from './portrait/index.js';
 import { rider } from './rider.js';
@@ -23,6 +24,7 @@ import { strongbox } from './strongbox.js';
 import { warehouse } from './warehouse.js';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
+  ...OBJECT_ART,
   bank,
   boat,
   cart,
