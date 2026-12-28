@@ -1,0 +1,87 @@
+/**
+ * Where a swipe leads, for everything a person moves through: a Reel, the cover of a Scroll and the Scroll itself. This is the
+ * whole table, so the four directions mean the same everywhere (D-531).
+ *
+ * | Where            | up                   | down                   | left      | right         |
+ * | ---------------- | -------------------- | ---------------------- | --------- | ------------- |
+ * | A Reel           | something new        | the one before         | next part | previous part |
+ * | A cover          | something new        | the one before         | inside    | inside        |
+ * | Inside a Scroll  | past the end: next   | past the top: back     | next part | previous part |
+ */
+
+/** The way the finger goes. */
+export type Way = 'up' | 'down' | 'left' | 'right';
+
+/** What a person asks for with a swipe, a key or a screen reader's action. The screen does it, as its buttons do. */
+export type Move = 'next-topic' | 'topic-before' | 'next-part' | 'previous-part' | 'back';
+
+/** A direction that leads nowhere has no move: it gives a soft edge, and says why in its word. */
+export interface Lead {
+  readonly move: Move | undefined;
+  readonly word: string;
+}
+
+export type Ways = Readonly<Record<Way, Lead>>;
+
+/** The parts beside this one by name ("Part 2", "Related"); `undefined` where there is none. */
+export interface PartsBeside {
+  readonly next: string | undefined;
+  readonly previous: string | undefined;
+}
+
+/** What is on the screen, and what lies around it. */
+export type Place =
+  | { readonly on: 'reel'; readonly hasBefore: boolean; readonly parts: PartsBeside }
+  /** The server does not say what parts a Scroll has before it is opened, so a cover has none to go to. */
+  | { readonly on: 'cover'; readonly hasBefore: boolean }
+  /** `hasNext`: something comes after its end. A Scroll read in a thread may have nothing. */
+  | { readonly on: 'scroll'; readonly hasNext: boolean; readonly parts: PartsBeside };
+
+const onwards: Lead = { move: 'next-topic', word: 'Something new' };
+const inside: Lead = { move: undefined, word: 'Open it first' };
+
+const before = (hasBefore: boolean): Lead =>
+  hasBefore ? { move: 'topic-before', word: 'The one before' } : { move: undefined, word: 'You started here' };
+
+function sideways({ next, previous }: PartsBeside): Pick<Ways, 'left' | 'right'> {
+  const alone = next === undefined && previous === undefined;
+  return {
+    left:
+      next === undefined
+        ? { move: undefined, word: alone ? 'Just the one part' : 'That was the last part' }
+        : { move: 'next-part', word: next },
+    right:
+      previous === undefined
+        ? { move: undefined, word: alone ? 'Just the one part' : 'This is where it starts' }
+        : { move: 'previous-part', word: previous },
+  };
+}
+
+export function waysOf(place: Place): Ways {
+  switch (place.on) {
+    case 'reel':
+      return { up: onwards, down: before(place.hasBefore), ...sideways(place.parts) };
+    case 'cover':
+      return { up: onwards, down: before(place.hasBefore), left: inside, right: inside };
+    case 'scroll':
+      return {
+        up: place.hasNext ? onwards : { move: undefined, word: 'That was the end' },
+        down: { move: 'back', word: 'Back' },
+        ...sideways(place.parts),
+      };
+  }
+}
+
+const WAY_OF_KEY: Readonly<Record<string, Way>> = {
+  ArrowDown: 'up',
+  j: 'up',
+  ArrowUp: 'down',
+  k: 'down',
+  ArrowRight: 'left',
+  ArrowLeft: 'right',
+};
+
+/** The way a key goes, by its `KeyboardEvent.key`. It names where the page goes, and a finger pushes the page the other way. */
+export function wayOfKey(key: string): Way | undefined {
+  return WAY_OF_KEY[key.length === 1 ? key.toLowerCase() : key];
+}
