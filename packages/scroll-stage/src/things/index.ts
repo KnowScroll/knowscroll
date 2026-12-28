@@ -1,6 +1,7 @@
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 import { bank } from './bank.js';
 import { boat } from './boat/index.js';
+import { bridge } from './bridge/index.js';
 import { cart } from './cart.js';
 import { castle } from './castle.js';
 import { chimneys } from './chimneys.js';
@@ -10,6 +11,7 @@ import { crowd } from './crowd.js';
 import { fire } from './fire.js';
 import { flag } from './flag.js';
 import { flower } from './flower.js';
+import { gate } from './gate.js';
 import { hand } from './hand/index.js';
 import { horse } from './horse.js';
 import { house } from './house.js';
@@ -27,13 +29,16 @@ import { shop } from './shop.js';
 import { strongbox } from './strongbox.js';
 import { tent } from './tent.js';
 import { tower } from './tower.js';
+import { town } from './town/index.js';
 import { tree } from './tree/index.js';
+import { wall } from './wall.js';
 import { warehouse } from './warehouse.js';
 import { windmill } from './windmill.js';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
   boat,
+  bridge,
   cart,
   castle,
   chimneys,
@@ -43,6 +48,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   fire,
   flag,
   flower,
+  gate,
   hand,
   horse,
   house,
@@ -59,7 +65,9 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   strongbox,
   tent,
   tower,
+  town,
   tree,
+  wall,
   warehouse,
   windmill,
 };
