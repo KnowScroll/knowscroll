@@ -5,6 +5,7 @@ import { crowd } from './crowd.js';
 import { horse } from './horse.js';
 import type { DrawThing } from './look.js';
 import { person } from './person/index.js';
+import { portrait } from './portrait/index.js';
 import { rider } from './rider.js';
 import { strongbox } from './strongbox.js';
 
@@ -14,6 +15,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   crowd,
   horse,
   person,
+  portrait,
   rider,
   strongbox,
 };

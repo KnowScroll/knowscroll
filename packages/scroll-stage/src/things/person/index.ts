@@ -3,6 +3,7 @@ import { drawPerson } from './draw-person.js';
 
 export { drawPerson, type Person } from './draw-person.js';
 export { drawFigure } from './figure.js';
+export { drawHat } from './hats.js';
 export { hatPlace } from './hat-place.js';
 export { STANDING } from './poses.js';
 export { blend, solve, type Joints, type Pose } from './skeleton.js';
