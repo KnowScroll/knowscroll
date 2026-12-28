@@ -55,6 +55,28 @@ const widthOf = async (placed: PlacedThing): Promise<number> => {
 };
 
 describe('where the layout puts things', () => {
+  it('does not come close while a big number stands above', () => {
+    const near = (number?: string) =>
+      sceneAt(
+        Staging.parse({
+          language: 'stage-language.v1',
+          thread: 'one',
+          drawings: [],
+          stages: [
+            {
+              kind: 'scene',
+              place: 'study',
+              light: 'day',
+              things: { one: { is: 'clock' } },
+              beats: [{ p: 'p1', shot: 'close', main: 'one', ...(number === undefined ? {} : { number }) }],
+            },
+          ],
+        }),
+        1,
+      ).camera.zoom;
+    expect([near(), near('24 hours')]).toEqual([1.5, 1]);
+  });
+
   it('keeps every thing whole inside the picture, whatever the shot', async () => {
     await fc.assert(
       fc.asyncProperty(stagings, async (staging) => {

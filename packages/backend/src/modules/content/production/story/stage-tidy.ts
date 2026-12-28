@@ -117,6 +117,10 @@ function asWritten(number: string, paragraph: string): string {
   return whole.length <= STAGE_LIMITS.numberLetters ? whole : (whole.match(FIGURE)?.[0] ?? whole);
 }
 
+/** "One third of a second" is no reason to write a big 1: a single digit counts only with its unit, or as a figure of the paragraph. */
+const isBareDigit = (number: string, paragraph: string): boolean =>
+  /^\d$/u.test(number.trim()) && !(paragraph.match(FIGURE) ?? []).includes(number.trim());
+
 function tidyWords(told: Json, text: TextOfStory): Json {
   if (!isFields(told)) return told;
   const paragraph = text.paragraphs.get(String(told.p)) ?? '';
@@ -124,7 +128,12 @@ function tidyWords(told: Json, text: TextOfStory): Json {
   const { number, label }: Fields = beat;
   const strangeNumber =
     number !== undefined &&
-    !(typeof number === 'string' && saysNumber(paragraph, number) && saysWords(paragraph, number));
+    !(
+      typeof number === 'string' &&
+      saysNumber(paragraph, number) &&
+      saysWords(paragraph, number) &&
+      !isBareDigit(number, paragraph)
+    );
   const strangeLabel = isFields(label) && typeof label.text === 'string' && !saysWords(text.whole, label.text);
   return without(beat, ...(strangeNumber ? ['number'] : []), ...(strangeLabel ? ['label'] : []));
 }
