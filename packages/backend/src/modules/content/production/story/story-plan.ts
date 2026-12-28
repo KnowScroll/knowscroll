@@ -1,7 +1,7 @@
-import { shapeFaults } from '@knowscroll/scroll-model/stage';
+import { shapeFaults, type Fault } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
-import { readJsonReply, type StepRequest, type StepResult } from './step.js';
+import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
 export const STORY_PLAN_VERSION = 'story-plan.v1';
@@ -66,6 +66,14 @@ export function askForStory(input: StoryPlanInput): StepRequest {
   return {
     system: RULES,
     user: `THE SUBJECT\n${input.brief}\n\nTHE PASSAGES\n${evidenceText(input.passages)}`,
+  };
+}
+
+export function askToMendStory(input: StoryPlanInput, reply: string, faults: readonly Fault[]): StepRequest {
+  const first = askForStory(input);
+  return {
+    system: first.system,
+    user: `${first.user}\n\nYOUR ANSWER\n${reply}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nSend the whole object again, put right.`,
   };
 }
 

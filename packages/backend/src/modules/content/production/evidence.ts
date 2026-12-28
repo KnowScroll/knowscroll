@@ -27,6 +27,8 @@ export class EvidenceRefusal extends Error {
 export const MIN_EVIDENCE_PASSAGES = 4;
 /** More passages than this are not offered; the earliest in page order stay. */
 export const MAX_EVIDENCE_PASSAGES = 64;
+/** What the search for a story may read: it needs the odd detail deep in a page more than it needs a short request. */
+export const STORY_EVIDENCE_PASSAGES = 240;
 const MIN_CHARS = 40;
 // The canonical claim statement is at most 600 characters.
 const MAX_CHARS = 600;
@@ -114,7 +116,10 @@ function verifyFrozenResearch(pages: readonly ResearchPage[]): void {
  * what the first attempt saw. Throws `EvidenceRefusal` when the stored research no longer matches
  * its identities (`research_integrity`) or fewer than four passages exist (`evidence_insufficient`).
  */
-export function evidencePassages(pages: readonly ResearchPage[]): readonly EvidencePassage[] {
+export function evidencePassages(
+  pages: readonly ResearchPage[],
+  most: number = MAX_EVIDENCE_PASSAGES,
+): readonly EvidencePassage[] {
   verifyFrozenResearch(pages);
   const passages: EvidencePassage[] = [];
   for (const page of pages) {
@@ -127,7 +132,7 @@ export function evidencePassages(pages: readonly ResearchPage[]): readonly Evide
     }
   }
   if (passages.length < MIN_EVIDENCE_PASSAGES) throw new EvidenceRefusal('evidence_insufficient');
-  return passages.slice(0, MAX_EVIDENCE_PASSAGES);
+  return passages.slice(0, most);
 }
 
 /**

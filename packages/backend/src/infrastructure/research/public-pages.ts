@@ -130,8 +130,17 @@ function bodyOf(html: string): string {
   if (main?.[2]) body = main[2];
   return body;
 }
+/** How much of a page is kept when nobody asks for more. */
+const PAGE_CHARACTERS = 8000;
+/** A story is seldom in the first lines of a long article, so the search for one reads much further. */
+export const STORY_PAGE_CHARACTERS = 40_000;
 /** Extracts stable paragraph snapshots; scripts/styles/navigation are excluded and never executed. */
-export function extractResearch(html: string, url: string, retrievedAt: string): ResearchPage {
+export function extractResearch(
+  html: string,
+  url: string,
+  retrievedAt: string,
+  characters: number = PAGE_CHARACTERS,
+): ResearchPage {
   if (!/<html\b|<!doctype\s+html/iu.test(html)) throw new ResearchRefusal('html_invalid');
   const title = decode(
     /<title[^>]*>([\s\S]*?)<\/title\s*>/iu.exec(html)?.[1]?.replace(/<[^>]*>/gu, '') ?? 'Research page',
@@ -156,11 +165,11 @@ export function extractResearch(html: string, url: string, retrievedAt: string):
         ),
     );
   const unique: string[] = [];
-  let characters = 0;
+  let kept = 0;
   for (const text of new Set(paragraphs)) {
-    if (characters + text.length + 1 > 8000) break;
+    if (kept + text.length + 1 > characters) break;
     unique.push(text);
-    characters += text.length + 1;
+    kept += text.length + 1;
   }
   if (unique.join(' ').length < 400 || /^(?:404|page not found)\b/iu.test(unique[0] ?? ''))
     throw new ResearchRefusal('page_empty_or_soft_404');
