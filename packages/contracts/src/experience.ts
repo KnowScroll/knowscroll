@@ -253,7 +253,7 @@ export const ExposureDocumentResponseSchema = z.object({
   /** A v1 document, or a newer one for a client that declared its schema (`schemaVersion` names which). */
   document: z.union([ScrollDocument, ScrollDocumentV2, ScrollDocumentV3, Scroll]),
   /**
-   * What became of the parts of the revisions this `scroll-document.v4` replaced, for a place or a link that names one of them (D-523).
+   * What became of the parts of the revisions this `scroll-document.v4` replaced, for a place or a link that names one of them (D-527).
    * `paragraphId` is the paragraph that tells the same thing now; `null` says it is gone, and the Scroll opens at its start. An id that
    * is neither here nor in the document is unknown and opens at the start too. Absent when nothing was replaced.
    */
