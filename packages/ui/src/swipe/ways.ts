@@ -5,7 +5,7 @@
  * | Where            | up                   | down                    | left      | right         |
  * | ---------------- | -------------------- | ----------------------- | --------- | ------------- |
  * | A Reel           | something new        | the one before, or back | next part | previous part |
- * | A cover          | something new        | the one before          | (open it first)           |
+ * | A cover          | something new        | the one before          | next part | previous part |
  * | Inside a Scroll  | past the end: next   | past the top: back      | next part | previous part |
  */
 
@@ -36,8 +36,8 @@ export interface PartsBeside {
 export type Place =
   /** `before`: the one before it in the feed, or for one opened by its address the place it was opened from. */
   | { readonly on: 'reel'; readonly before: 'topic-before' | 'back' | undefined; readonly parts: PartsBeside }
-  /** The server does not say what parts a Scroll has before it is opened, so a cover has none to go to. */
-  | { readonly on: 'cover'; readonly hasBefore: boolean }
+  /** `parts`: not every cover knows the parts of its Scroll, and then sideways says to open it first. */
+  | { readonly on: 'cover'; readonly hasBefore: boolean; readonly parts?: PartsBeside | undefined }
   /** `next`: what comes after its end, by name. A Scroll read in a thread may have nothing, and one that is only looked at has no way back. */
   | {
       readonly on: 'scroll';
@@ -76,7 +76,11 @@ export function waysOf(place: Place): Ways {
         ...sideways(place.parts),
       };
     case 'cover':
-      return { up: onwards, down: place.hasBefore ? topicBefore : start, left: inside, right: inside };
+      return {
+        up: onwards,
+        down: place.hasBefore ? topicBefore : start,
+        ...(place.parts === undefined ? { left: inside, right: inside } : sideways(place.parts)),
+      };
     case 'scroll':
       return {
         up:

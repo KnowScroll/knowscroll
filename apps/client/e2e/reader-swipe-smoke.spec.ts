@@ -1,57 +1,34 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import manchester from '@knowscroll/ui/stories/manchester.json';
-import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
+import { encounterFixture, id, readCover } from './encounter-fixture';
 import { fingerDown, middleOf, pinchOut, swipe, type Point } from './finger';
+import {
+  cover,
+  coverIs,
+  down,
+  exploreCovers,
+  exploreReels,
+  intents,
+  left,
+  middle,
+  opened,
+  phone,
+  reelIs,
+  right,
+  serveReel,
+  stage,
+  to,
+  topOf,
+  toTheVeryEnd,
+  up,
+} from './swipe-screens';
 
 /**
  * Swipes by finger (D-531) in the production export over labelled HTTP fixtures: Reels in Explore and at their address, covers, and
  * the page of a Scroll. The whole table and the distances are unit tests of `packages/ui/src/swipe`; here is what only a browser can
  * say: who gets the finger, the page or the browser.
  */
-const phone = { width: 360, height: 692 };
-const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'));
-
-type Commands = { path: string; body: Record<string, unknown> }[];
-const to = (commands: Commands, path: string) => commands.filter((call) => call.path === `/v1/experience/${path}`);
-const intents = (commands: Commands) => to(commands, 'navigate').map((call) => call.body['intent']);
-const opened = (commands: Commands) => to(commands, 'activate').length;
-
-const up = { y: -260 };
-const down = { y: 260 };
-const left = { x: -150 };
-const right = { x: 150 };
-/** Of the screen, not of a picture: that may still be sliding in. */
-const middle: Point = { x: 180, y: 346 };
-
 test.use({ hasTouch: true });
-
-/** With no `video` the player says it cannot play, and the stage is still there to swipe on. */
-async function serveReel(page: Page, options: EncounterFixtureOptions = {}, video?: 'plays') {
-  const served = await encounterFixture(page, 'reel', { viewport: phone, ...options });
-  await page.route('**/media/gesture-fixture', (route) =>
-    route.fulfill(
-      video === 'plays'
-        ? { status: 200, contentType: 'video/webm', body: playableVideo }
-        : { status: 404, body: 'fixture only' },
-    ),
-  );
-  return served;
-}
-
-/** The screen under it stays in the page when a Reel is opened by its address, so the last one is the one on screen. */
-const stage = (page: Page) => page.getByTestId('reel-navigation-stage').last();
-const caption = (page: Page) => page.getByTestId('encounter-reel-caption');
-const reelIs = (page: Page, n: number) => expect(caption(page)).toContainText(`CI encounter fixture ${String(n)}`);
-
-async function exploreReels(page: Page, options: EncounterFixtureOptions = {}, video?: 'plays') {
-  const served = await serveReel(page, options, video);
-  await page.goto('/explore');
-  await reelIs(page, 1);
-  await page.getByRole('button', { name: 'Got it' }).click();
-  return served;
-}
 
 test('a swipe that starts on the play button turns the Reel once and does not press the button (#1106)', async ({
   page,
@@ -145,32 +122,20 @@ test('at its own address a Reel has the same swipes: the parts beside it, back, 
   await expect(page).toHaveURL(/\/explore$/);
 });
 
-test('the word of a swipe up stands clear of the tab bar', async ({ page }) => {
+test('with reduced motion nothing slides, and the word of a swipe up stands clear of the tab bar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await exploreReels(page);
   const finger = await fingerDown(page, middle);
   await finger.to({ x: middle.x, y: middle.y - 130 });
   const word = page.getByTestId('swipe-word');
   await expect(word).toHaveText('Something new');
+  await expect(page.getByTestId('swipe-beside')).toHaveCount(0);
   const wordBox = await word.boundingBox();
   const barBox = await page.getByRole('navigation').getByRole('link', { name: 'Universe' }).boundingBox();
   if (wordBox === null || barBox === null) throw new Error('the word and the tab bar are on the page');
   expect(wordBox.y + wordBox.height).toBeLessThan(barBox.y);
   await finger.up();
 });
-
-const cover = (page: Page) => page.getByTestId('story-cover');
-const coverIs = (page: Page, name: string) => expect(cover(page).getByRole('heading', { level: 1 })).toHaveText(name);
-
-async function exploreCovers(page: Page) {
-  const served = await encounterFixture(page, 'scroll', {
-    viewport: phone,
-    scrollDocument: manchester,
-    covers: { hand: 3 },
-  });
-  await page.goto('/explore');
-  await expect(cover(page)).toBeVisible();
-  return served;
-}
 
 test('a cover turns up and down under a finger, from its words and from its button, and none is opened by it', async ({
   page,
@@ -197,15 +162,6 @@ test('a cover turns up and down under a finger, from its words and from its butt
   await expect(page.getByTestId('story-reader')).toBeVisible();
   await expect.poll(() => opened(commands)).toBe(1);
 });
-
-const pageOf = (page: Page) => page.getByTestId('story-page');
-const topOf = (page: Page) => pageOf(page).evaluate((node) => node.scrollTop);
-const leftOf = (page: Page) => pageOf(page).evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop);
-
-async function toTheVeryEnd(page: Page) {
-  await page.getByTestId('scroll-reader').last().press('End');
-  await expect.poll(() => leftOf(page)).toBeLessThan(2);
-}
 
 test('inside a Scroll the page scrolls by itself, and only a pull past its end goes on', async ({ page }) => {
   const { commands } = await exploreCovers(page);

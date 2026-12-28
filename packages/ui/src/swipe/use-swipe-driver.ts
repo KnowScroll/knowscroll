@@ -1,18 +1,26 @@
-import { useImperativeHandle, useLayoutEffect, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useState } from 'react';
 import { useDisplay } from '../display/display';
-import { createSwipeDriver, type SwipeDriver, type SwipeSettings } from './driver';
+import { createSwipeDriver } from './driver';
+import type { Beside, SwipeDriver, SwipeSettings } from './driver.types';
 import type { SwipeFrameProps } from './swipe-frame.types';
 import { useSwipeWords, type Words } from './swipe-word';
+import type { Way } from './ways';
 
-/** The part of a frame that both platforms share: the driver with the newest props, and what is said beside the picture. */
-export function useSwipeDriver({ ways, onMove, enabled, swapsInPlace = false, onFollow, ref }: SwipeFrameProps): {
+const NONE = {};
+
+/** The part of a frame that both platforms share: the driver with the newest props, and what is drawn beside the picture. */
+export function useSwipeDriver(props: SwipeFrameProps): {
   readonly driver: SwipeDriver;
   readonly words: Words;
+  /** The way whose neighbour is there. */
+  readonly shown: Way | undefined;
 } {
+  const { ways, onMove, enabled, itemKey, swapsInPlace = false, beside = NONE, onHint, onFollow, ref } = props;
   const { reducedMotion: still } = useDisplay();
-  const settings: SwipeSettings = { ways, enabled, still, swapsInPlace, onMove, onFollow };
+  const settings: SwipeSettings = { ways, enabled, still, swapsInPlace, beside, onMove, onHint, onFollow };
   const [words, tell] = useSwipeWords();
-  const [driver] = useState(() => createSwipeDriver(settings, tell));
+  const [there, setThere] = useState<Beside | undefined>();
+  const [driver] = useState(() => createSwipeDriver(settings, { tell, show: setThere }));
   useLayoutEffect(() => {
     driver.update(settings);
   });
@@ -20,13 +28,19 @@ export function useSwipeDriver({ ways, onMove, enabled, swapsInPlace = false, on
   useLayoutEffect(() => {
     if (!enabled) driver.drop();
   }, [driver, enabled]);
-  return { driver, words };
+  useEffect(() => {
+    if (!enabled) return undefined;
+    driver.hint();
+    return driver.stopHint;
+  }, [driver, enabled, itemKey]);
+  // The neighbours of the picture before are not those of this one.
+  return { driver, words, shown: there?.of === itemKey ? there.way : undefined };
 }
 
 /** Lets what is new come in, when it is mounted and whenever another takes its place. After the picture is placed. */
 export function useArrival(driver: SwipeDriver, itemKey: string): void {
   useLayoutEffect(() => {
-    driver.arrive();
+    driver.arrive(itemKey);
   }, [driver, itemKey]);
   useLayoutEffect(() => () => driver.stop(), [driver]);
 }

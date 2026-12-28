@@ -201,8 +201,11 @@ export function ReelEncounter({
     <ReelSwipe
       itemKey={entry.exposureId}
       before={session.canBack() ? 'topic-before' : undefined}
+      // From a planet, Back goes to the planet, and only its word is right.
+      titleBefore={session.regionOriginOf(entry) === undefined ? state.trail.at(-2)?.offer.metadata.title : undefined}
       continuations={reelContinuations(entry.context.continuations)}
       enabled={playable}
+      leans={hint === null}
       onMove={(move) => moveFromReel(session, entry, move)}
     >
       <ActivatedReelView

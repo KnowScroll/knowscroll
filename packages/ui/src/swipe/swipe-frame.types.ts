@@ -1,5 +1,13 @@
 import type { ReactNode, Ref } from 'react';
+import type { Neighbour } from './neighbour';
 import type { Move, Way, Ways } from './ways';
+
+/** A neighbour that a frame can draw. `draw` is called when the picture leaves its place that way, never before. */
+export interface DrawnNeighbour extends Neighbour {
+  readonly draw: () => ReactNode;
+}
+
+export type DrawnNeighbours = Readonly<Partial<Record<Way, DrawnNeighbour | undefined>>>;
 
 export interface SwipeHandle {
   /** The same move without a finger: a key, a screen reader's action. A direction that leads nowhere says so. */
@@ -13,6 +21,10 @@ export interface SwipeFrameProps {
   readonly onMove: (move: Move) => void;
   /** What is in the frame. When it changes, the new one comes in from the side the last one left the room on. */
   readonly itemKey: string;
+  /** What comes in beside the picture, for each way that has something to show. Without it a way has only its word. */
+  readonly beside?: DrawnNeighbours | undefined;
+  /** It leans to the next part once, if the person leaves it alone, and then calls this. Absent for a person who has seen it. */
+  readonly onHint?: (() => void) | undefined;
   /** Off while a sheet is open, the next one is being opened, or the screen is not in front. */
   readonly enabled: boolean;
   /** The next one takes the place of this one inside this same frame, so it is asked for once this one is out of sight. */

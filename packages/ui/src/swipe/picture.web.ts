@@ -1,4 +1,4 @@
-import type { Picture } from './driver';
+import type { Picture } from './driver.types';
 import type { Offset } from './swipe';
 
 const transformOf = ({ x, y }: Offset): string => `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;

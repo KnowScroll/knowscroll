@@ -57,9 +57,9 @@ export interface EncounterFixtureOptions {
    * open of discovery (and every move to a new subject) deals a new hand: that many distinct Scrolls, the first as the
    * offer and the rest as buffered offers; each Scroll activates and serves its own document. `absent` sends Scroll
    * offers with no cover, as a server that predates covers does, so the page's fallback (a Scroll with no cover opens
-   * at once) can be proven.
+   * at once) can be proven. `others` are the stories whose covers follow the first one; each needs its own drawings.
    */
-  readonly covers?: { readonly hand?: number; readonly absent?: true };
+  readonly covers?: { readonly hand?: number; readonly absent?: true; readonly others?: readonly object[] };
   /**
    * The picture style the server sends with each Scroll (D-455) and with a cover that carries a picture (#895), as it does
    * for a Scroll with a topic. Absent, as for a Scroll with none: the pictures are drawn as they always were.
@@ -241,18 +241,21 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     };
   };
   const recording = options.play?.recordingPaused === true ? { on: false, generation: 2 } : { on: true, generation: 1 };
+  const otherAt = (n: number) => options.covers?.others?.[n - 1] as Scroll | undefined;
+  const storyAt = (n: number) => otherAt(n) ?? story;
   /**
    * What a Scroll offer shows before it opens, from the document served for it and the cover the session declared: a v2
    * essay has its read-stop count and no figure (its stage is not drawn, #835); a document v3's picture is sent only under
    * `offer-cover.v2`, as the server does.
    */
   const coverOf = (n: number): NonNullable<EncounterOffer['cover']> => {
-    if (story !== undefined)
+    const told = storyAt(n);
+    if (told !== undefined)
       return {
         version: OFFER_COVER_V3_SCHEMA,
-        readingMinutes: readingMinutesOf(story),
-        paragraphs: story.paragraphs.length,
-        picture: firstPictureOf(story),
+        readingMinutes: readingMinutesOf(told),
+        paragraphs: told.paragraphs.length,
+        picture: firstPictureOf(told),
       };
     const declaredCover = declaredCovers.find((version) => version !== OFFER_COVER_V3_SCHEMA);
     const figure =
@@ -283,8 +286,8 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       title:
         n === 0 && (options.firstTitle ?? story?.title) !== undefined
           ? (options.firstTitle ?? story?.title ?? '')
-          : `CI encounter fixture ${String(n + 1)}`,
-      summary: story?.dek ?? 'HTTP fixture only',
+          : (otherAt(n)?.title ?? `CI encounter fixture ${String(n + 1)}`),
+      summary: storyAt(n)?.dek ?? 'HTTP fixture only',
       language: 'en',
     },
     ...(options.covers?.absent !== true && coverIsDeclared() && kind === 'scroll' ? { cover: coverOf(n) } : {}),

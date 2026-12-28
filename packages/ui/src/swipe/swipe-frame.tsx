@@ -8,7 +8,8 @@ import {
   type GestureResponderEvent,
   type GestureResponderHandlers,
 } from 'react-native';
-import type { SwipeDriver } from './driver';
+import type { SwipeDriver } from './driver.types';
+import { besideStyle } from './beside-style';
 import { pictureOf } from './picture';
 import type { Finger, PageEnds, Size } from './swipe';
 import { SwipeContext } from './swipe-context';
@@ -80,7 +81,9 @@ export function SwipeFrame(props: SwipeFrameProps) {
   useLayoutEffect(() => {
     room.change({ screenWidth, ends: { top: !holdsPage, end: !holdsPage } });
   }, [room, screenWidth, holdsPage]);
-  const { driver, words } = useSwipeDriver(props);
+  const { driver, words, shown } = useSwipeDriver(props);
+  const { beside = {} } = props;
+  const neighbour = shown === undefined ? undefined : beside[shown];
   const around = useMemo(() => ({ go: driver.go, ways }), [driver, ways]);
   useLayoutEffect(() => {
     driver.place(pictureOf(offset, () => room.read().size));
@@ -100,7 +103,24 @@ export function SwipeFrame(props: SwipeFrameProps) {
           {...(startsIn === 'anywhere' ? handlers : {})}
         >
           <Animated.View style={[styles.moving, { transform: offset.getTranslateTransform() }]}>
-            {children}
+            {/* Keyed, so that a neighbour that becomes the picture stays the same view: nothing is drawn again. */}
+            {[
+              <View key={itemKey} style={styles.moving}>
+                {children}
+              </View>,
+              shown === undefined || neighbour === undefined ? null : (
+                <View
+                  key={neighbour.key}
+                  style={besideStyle(shown, neighbour)}
+                  pointerEvents="none"
+                  aria-hidden
+                  importantForAccessibility="no-hide-descendants"
+                  testID="swipe-beside"
+                >
+                  {neighbour.draw()}
+                </View>
+              ),
+            ]}
           </Animated.View>
           <SwipeWord words={words} foot={foot} />
         </View>

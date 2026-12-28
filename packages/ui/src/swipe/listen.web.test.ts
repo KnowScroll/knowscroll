@@ -1,5 +1,5 @@
 /** Web-only (jest-expo/web): which events of the browser reach the driver. How a real finger feels is in the browser tests. */
-import type { SwipeDriver } from './driver';
+import type { SwipeDriver } from './driver.types';
 import { listenTo, type Listening } from './listen.web';
 
 const listening: Listening = { mouseDrags: false, wheelTurns: true, startsIn: () => true };
@@ -21,6 +21,9 @@ function setup(html: string, overrides: Partial<Listening> = {}) {
     holdsPage: jest.fn(() => true),
     go: jest.fn(),
     arrive: jest.fn(),
+    hint: jest.fn(),
+    stopHint: jest.fn(),
+    leaveBe: jest.fn(),
     stop: jest.fn(),
   } satisfies SwipeDriver;
   const capture = jest.fn();

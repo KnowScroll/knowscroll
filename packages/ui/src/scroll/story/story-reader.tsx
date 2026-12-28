@@ -72,6 +72,8 @@ export interface StoryReaderProps {
   readonly previousPart?: NamedWay | undefined;
   /** Where a pull down past the very top goes. */
   readonly onBack?: (() => void) | undefined;
+  /** Leans to the next Part once, for a person who has not seen it, and then calls this. */
+  readonly onHint?: (() => void) | undefined;
   /** What the screen puts under a paragraph: a quick answer. */
   readonly stopFooter?: ((stopId: string) => ReactNode) | undefined;
   /** What the phone covers at the top and at the foot. */
@@ -159,7 +161,13 @@ export function StoryReader(props: StoryReaderProps) {
         itemKey={scroll.assetId}
         handle={swipe}
         paused={paused}
-        ways={{ onwards: next, nextPart: props.nextPart, previousPart: props.previousPart, back: props.onBack }}
+        onHint={start === 0 ? props.onHint : undefined}
+        ways={{
+          onwards: next && { ...next, peek },
+          nextPart: props.nextPart,
+          previousPart: props.previousPart,
+          back: props.onBack,
+        }}
       >
         <Animated.ScrollView
           ref={scroller}

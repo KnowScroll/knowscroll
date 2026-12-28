@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import type { AccountScope } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Button, useDisplay, type ReaderHandle } from '@knowscroll/ui';
+import { coverBeside } from '../explore/offer-cover';
 import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
 import { isStory, positionIds, type OpenedScrollFolio } from '../scroll/scroll-session';
 import { EVERY_READER, readerFor } from '../scroll/scroll-readers';
@@ -33,6 +35,7 @@ export function isScrollV2Entry(entry: Extract<EncounterEntry, { kind: 'scroll' 
  * is only ever one the server admitted (the displayed link travels with the move).
  */
 export function ScrollV2Encounter({
+  scope,
   entry,
   state,
   session,
@@ -40,6 +43,7 @@ export function ScrollV2Encounter({
   back,
   hint,
 }: {
+  readonly scope: AccountScope;
   readonly entry: ScrollV2Entry;
   readonly state: EncounterState;
   readonly session: EncounterSession;
@@ -61,6 +65,7 @@ export function ScrollV2Encounter({
   );
   const series = entry.context.series;
   const after = isStory(entry.scroll) ? session.coverAfter(entry) : undefined;
+  const offerAfter = after?.hand.offers[after.index];
   const reel = entry.context.variants.find((variant) => variant.kind === 'reel');
   const switchToReel = () =>
     reel?.status === 'ready' ? session.navigate({ mode: 'variant', to: 'reel' }) : session.openRequest('reel');
@@ -121,11 +126,13 @@ export function ScrollV2Encounter({
           // The whole Scroll: the dock's Share where the stop on screen cannot be a moment, and the ••• sheet's button.
           shareScroll: () => session.openShare(),
           nextTopic: () => session.navigate({ mode: 'vertical', direction: 'next' }),
-          nextCover: after && {
-            title: after.metadata.title,
-            picture: 'picture' in after.cover ? after.cover.picture : undefined,
-            onPress: () => session.goToCoverAfter(entry),
-          },
+          nextCover: after &&
+            offerAfter && {
+              title: offerAfter.metadata.title,
+              picture: 'picture' in offerAfter.cover ? offerAfter.cover.picture : undefined,
+              beside: coverBeside({ ...after, scope, session, height: metrics.window.height }),
+              onPress: () => session.goToCoverAfter(entry),
+            },
           ...moves,
           // The question is anchored to the stop (the beat, for a v3 Scroll) on screen, or the last one at the end of the Scroll.
           ask: () => {

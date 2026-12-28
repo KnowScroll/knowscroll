@@ -46,6 +46,11 @@ describe('where a swipe leads', () => {
       ['next-topic', 'You started here', 'Open it first', 'Open it first'],
     ],
     [
+      'a cover that knows its parts',
+      { on: 'cover', hasBefore: false, parts: { next: 'Part 2', previous: undefined } },
+      ['next-topic', 'You started here', 'next-part', 'This is where it starts'],
+    ],
+    [
       'inside a Scroll',
       { on: 'scroll', next: 'Something new', hasBack: true, parts: both },
       ['onwards', 'back', 'next-part', 'previous-part'],

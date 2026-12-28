@@ -95,6 +95,8 @@ export interface FolioReaderProps {
   readonly onDone?: (() => void) | undefined;
   /** Where a pull down past the very top goes: the place this Scroll was opened from. */
   readonly onBack?: (() => void) | undefined;
+  /** Leans to the next Part once, for a person who has not seen it, and then calls this. */
+  readonly onHint?: (() => void) | undefined;
   readonly endSlot?: ReactNode;
   /**
    * The picture style of this Scroll (every Scroll of a topic shares one). Given one that is ported, the figures are drawn
@@ -187,6 +189,7 @@ function FolioEssay({
   commands,
   nextPart,
   previousPart,
+  onHint,
   arrival,
   onDone,
   onBack,
@@ -563,6 +566,8 @@ function FolioEssay({
           itemKey="scroll"
           handle={swipe}
           paused={paused}
+          look="paper"
+          onHint={initialStopId === undefined ? onHint : undefined}
           onFollow={onFollow}
           ways={{
             onwards: commands.nextTopic && { label: 'Next topic', onPress: commands.nextTopic },

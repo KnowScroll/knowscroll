@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { content, layer, radius, spacing } from '@knowscroll/design-tokens';
 import { screenReaderOnly } from '../display/screen-reader-only';
 import { Text } from '../text/text';
-import type { Told } from './driver';
+import type { Told } from './driver.types';
 import type { Way } from './ways';
 
 type Shown = Omit<Told, 'clear'> & { readonly heard: boolean };

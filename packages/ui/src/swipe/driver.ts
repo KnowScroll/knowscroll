@@ -1,3 +1,6 @@
+import type { Drawing, Picture, SwipeDriver, SwipeSettings } from './driver.types';
+import { createHint } from './hint';
+import { besideTo, minus, type Neighbour } from './neighbour';
 import {
   NOWHERE,
   OVER,
@@ -8,13 +11,10 @@ import {
   moveSwipe,
   outOf,
   type Caught,
-  type Finger,
   type Offset,
-  type Size,
   type Swipe,
-  type SwipeStart,
 } from './swipe';
-import type { Move, Way, Ways } from './ways';
+import type { Move, Way } from './ways';
 
 /** How long a picture takes to leave, to come in and to go back to its place. */
 const LEAVE_MS = 180;
@@ -26,62 +26,27 @@ const WAIT_MS = 600;
 const WORD_MS = 900;
 /** How far a key moves the picture at a soft edge. */
 const NUDGE = 28;
+/** How far a picture with parts leans to the side, the first time a person meets one. */
+const LEAN = 32;
 /** The next one comes in from its side only if it is there this soon after the last one left. */
 const FOLLOWS_MS = 3000;
 
-/** What moves: the platform's own way to put it somewhere and to slide it. */
-export interface Picture {
-  readonly size: () => Size;
-  /** Where it is drawn now, also in the middle of a slide. */
-  readonly at: () => Offset;
-  readonly put: (offset: Offset) => void;
-  /** Slides it from `from`, or from where it is. A new slide replaces the one before it, and `done` of that one is not called. */
-  readonly slide: (to: Offset, ms: number, options?: { readonly from?: Offset; readonly done?: () => void }) => void;
-}
-
-/** A word beside the picture, on the side it moves away from. `clear` goes from 0 to 1. */
-export interface Told {
-  readonly way: Way;
-  readonly word: string;
-  readonly isEdge: boolean;
-  readonly clear: number;
-}
-
-export interface SwipeSettings {
-  readonly ways: Ways;
-  readonly enabled: boolean;
-  /** Reduced motion: nothing slides, and everything still works. */
-  readonly still: boolean;
-  /** The next one takes the place of this one inside the same frame, so it must wait until this one is out of sight. */
-  readonly swapsInPlace: boolean;
-  readonly onMove: (move: Move) => void;
-  /** How far a pull has got, from 0 to 1, for a meter; `undefined` when there is none. */
-  readonly onFollow: ((way: Way | undefined, share: number) => void) | undefined;
-}
-
-export interface SwipeDriver {
-  /** What it moves, once that is there. */
-  readonly place: (picture: Picture) => void;
-  /** The newest settings; it follows no finger before it has them. */
-  readonly update: (settings: SwipeSettings) => void;
-  readonly begin: (start: SwipeStart) => void;
-  readonly move: (finger: Finger) => void;
-  readonly release: (finger: Finger) => void;
-  /** Forgets the finger: a second one came, the browser took it, or a sheet opened. */
-  readonly drop: () => void;
-  readonly isFollowing: () => boolean;
-  readonly holdsPage: () => boolean;
-  /** The same move without a finger: a key, or an action of a screen reader. */
-  readonly go: (way: Way) => void;
-  /** What is in the frame is new. */
-  readonly arrive: () => void;
-  readonly stop: () => void;
-}
-
 /** The way the last picture left. Each Reel and each Scroll has a frame of its own, so the next frame reads it here. */
-let lastLeft: { readonly way: Way; readonly until: number } | undefined;
+interface Left {
+  readonly way: Way;
+  readonly until: number;
+  /** How far the one beside it still was from its place. The next one begins there. */
+  readonly rest: (() => Offset) | undefined;
+}
+let lastLeft: Left | undefined;
 
 const OPPOSITE: Readonly<Record<Way, Way>> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+/** A neighbour that is drawn, and where the picture is once that one has its place. */
+interface Placed extends Neighbour {
+  readonly way: Way;
+  readonly to: Offset;
+}
 
 /** Before the frame is laid out nothing moves. */
 const unplaced: Picture = {
@@ -92,32 +57,68 @@ const unplaced: Picture = {
 };
 
 /** Joins the rules of a swipe to the picture that moves. The same on every platform. */
-export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | undefined) => void): SwipeDriver {
+export function createSwipeDriver(first: SwipeSettings, { tell, show }: Drawing): SwipeDriver {
   let picture = unplaced;
   let settings = first;
+  let item = '';
   let swipe: Swipe = OVER;
   let caught: Caught | undefined;
+  let beside: Placed | undefined;
+  /** The neighbour that was there when the next one was asked for. */
+  let awaited: Placed | undefined;
   /** Asks for the next one now. Set while the picture leaves and the next one has not been asked for. */
   let ask: (() => void) | undefined;
+  let leaving: Way | undefined;
+  let left: Left | undefined;
+  /** The next one is late, and what stands in its place stays until the screen has an answer. */
+  let isLate = false;
   let later: ReturnType<typeof setTimeout> | undefined;
 
   const after = (ms: number, act: (() => void) | undefined) => {
     clearTimeout(later);
     later = act === undefined ? undefined : setTimeout(act, ms);
   };
+  const showBeside = (way: Way | undefined) => {
+    if (way === beside?.way) return;
+    const next = way === undefined || settings.still ? undefined : settings.beside[way];
+    if (way === undefined || next === undefined) {
+      if (beside !== undefined) show(undefined);
+      beside = undefined;
+      return;
+    }
+    beside = { ...next, way, to: besideTo(way, picture.size(), next) };
+    show({ way, of: item });
+  };
   const settle = () => {
-    if (!settings.still) picture.slide(NOWHERE, SETTLE_MS);
+    if (!settings.still) picture.slide(NOWHERE, SETTLE_MS, { done: () => showBeside(undefined) });
   };
   const quiet = () => {
     tell(undefined);
     settings.onFollow?.(undefined, 0);
   };
   const comeBack = () => {
+    isLate = false;
+    awaited = undefined;
     lastLeft = undefined;
     quiet();
     settle();
   };
+  const hint = createHint(() => {
+    const { enabled, still, ways, onHint } = settings;
+    if (onHint === undefined || !enabled || still || ways.left.move === undefined) return false;
+    if (swipe.step !== 'over' || ask !== undefined) return false;
+    showBeside('left');
+    picture.slide({ x: -LEAN, y: 0 }, SETTLE_MS);
+    onHint();
+    return true;
+  }, settle);
 
+  const goOut = (way: Way, from?: Offset) => {
+    showBeside(way);
+    const options = { done: () => ask?.(), ...(from === undefined ? {} : { from }) };
+    if (beside === undefined) picture.slide(outOf(way, picture.size()), LEAVE_MS, options);
+    else picture.slide(beside.to, ARRIVE_MS, options);
+  };
   const leave = (way: Way, move: Move) => {
     const { still, swapsInPlace, onMove } = settings;
     const { width, height } = picture.size();
@@ -126,15 +127,27 @@ export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | unde
       onMove(move);
       return;
     }
-    lastLeft = { way, until: Date.now() + FOLLOWS_MS };
+    showBeside(way);
+    const next = beside;
+    left = {
+      way,
+      until: Date.now() + FOLLOWS_MS,
+      rest: next && (() => minus(picture.at(), next.to)),
+    };
+    lastLeft = left;
+    leaving = way;
     const request = () => {
       ask = undefined;
-      after(WAIT_MS, comeBack);
+      awaited = next;
+      after(WAIT_MS, () => {
+        if (next === undefined || settings.enabled) comeBack();
+        else isLate = true;
+      });
       onMove(move);
     };
-    if (swapsInPlace) ask = request;
+    if (swapsInPlace || next?.whole === true) ask = request;
     else request();
-    picture.slide(outOf(way, { width, height }), LEAVE_MS, { done: () => ask?.() });
+    goOut(way);
   };
 
   const showEdge = (way: Way, word: string) => {
@@ -149,10 +162,29 @@ export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | unde
     if (following === undefined) return;
     const { way, lead, offset, share } = following;
     if (!still) picture.put(offset);
+    showBeside(lead.move === undefined ? undefined : way);
     const away = Math.max(Math.abs(offset.x), Math.abs(offset.y));
     const clear = still ? Math.min(1, share * 2) : Math.min(1, Math.max(0, (away - 34) / 26));
-    tell({ way, word: lead.word, isEdge: lead.move === undefined, clear });
+    // What comes in says by itself what it is.
+    tell(beside === undefined ? { way, word: lead.word, isEdge: lead.move === undefined, clear } : undefined);
     onFollow?.(way, share);
+  };
+
+  /** The neighbour is the picture now. It is drawn at the same spot as before, and goes on from there. */
+  const land = ({ to }: Placed) => {
+    const from = minus(picture.at(), to);
+    awaited = undefined;
+    beside = undefined;
+    // The person is already on to the one after it.
+    if (ask !== undefined && leaving !== undefined) {
+      goOut(leaving, from);
+      return;
+    }
+    after(0, undefined);
+    lastLeft = undefined;
+    show(undefined);
+    quiet();
+    picture.slide(NOWHERE, SETTLE_MS, { from });
   };
 
   return {
@@ -161,8 +193,10 @@ export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | unde
     },
     update: (next) => {
       settings = next;
+      if (isLate && next.enabled) comeBack();
     },
     begin: (start) => {
+      hint.end();
       // A quick finger does not wait for the slide of the last one.
       ask?.();
       swipe = settings.enabled ? beginSwipe(start) : OVER;
@@ -203,6 +237,7 @@ export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | unde
     isFollowing: () => swipe.step === 'following',
     holdsPage: () => holdsPage(swipe),
     go: (way) => {
+      hint.end();
       ask?.();
       if (!settings.enabled || swipe.step === 'following') return;
       const { move, word } = settings.ways[way];
@@ -216,23 +251,40 @@ export function createSwipeDriver(first: SwipeSettings, tell: (told: Told | unde
       }
       showEdge(way, word);
     },
-    arrive: () => {
+    arrive: (itemKey) => {
+      item = itemKey;
+      isLate = false;
+      if (awaited?.key === itemKey) {
+        land(awaited);
+        return;
+      }
       // The person is already on to the one after it: let that slide finish.
       if (ask !== undefined) return;
       after(0, undefined);
       quiet();
-      const left = lastLeft;
+      showBeside(undefined);
+      const last = lastLeft;
       lastLeft = undefined;
-      if (settings.still || left === undefined || Date.now() > left.until) {
+      if (settings.still || last === undefined || Date.now() > last.until) {
         picture.slide(NOWHERE, 0);
         return;
       }
-      picture.slide(NOWHERE, ARRIVE_MS, { from: outOf(OPPOSITE[left.way], picture.size()) });
+      const from = last.rest?.() ?? outOf(OPPOSITE[last.way], picture.size());
+      picture.slide(NOWHERE, ARRIVE_MS, { from });
     },
+    hint: hint.start,
+    stopHint: hint.stop,
+    leaveBe: hint.end,
     stop: () => {
+      hint.stop();
       after(0, undefined);
       ask = undefined;
       swipe = OVER;
+      // The frame goes, and the next one still asks where its neighbour was.
+      if (left !== undefined && left === lastLeft && left.rest !== undefined) {
+        const rest = left.rest();
+        lastLeft = { ...left, rest: () => rest };
+      }
     },
   };
 }

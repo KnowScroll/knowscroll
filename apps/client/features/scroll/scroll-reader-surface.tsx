@@ -17,6 +17,7 @@ import {
 import { QUICK_ANSWER_LABEL, QUICK_ANSWER_QUESTION_MAX } from '@knowscroll/contracts';
 import type { FeedbackTarget } from '@knowscroll/client-core';
 import { useMadeToOrder } from '../../providers/made-to-order';
+import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
 import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
@@ -100,6 +101,7 @@ function EssaySurface({
     [handleRef],
   );
   const { breakpoint } = useDisplay();
+  const onHint = usePartsHint();
   const { document } = scroll;
   // The Scroll as a v2 one, where a move needs its calls; a v3 Scroll has none.
   const withCalls = isScrollV2(scroll) ? scroll : undefined;
@@ -149,6 +151,7 @@ function EssaySurface({
           arrival={arrival}
           onDone={moves.done}
           onBack={moves.back ?? moves.done}
+          onHint={onHint}
           endSlot={endSlot}
           commands={{
             universe: moves.universe,

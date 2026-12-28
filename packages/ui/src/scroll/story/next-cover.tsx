@@ -4,6 +4,7 @@ import { story } from '@knowscroll/design-tokens';
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
+import type { DrawnNeighbour } from '../../swipe/swipe-frame.types';
 import { evenLines } from './web-styles';
 import type { StoryFrame } from './frame';
 import { createMotion } from './motion';
@@ -20,6 +21,8 @@ export interface NextStory {
   readonly title: string;
   /** Its first picture. Not known for every next Part. */
   readonly picture?: Staging | undefined;
+  /** The whole cover, for the finger that pulls it up. Without it a panel with the title comes up. */
+  readonly beside?: DrawnNeighbour | undefined;
   readonly onPress: () => void;
 }
 

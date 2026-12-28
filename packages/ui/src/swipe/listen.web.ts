@@ -1,4 +1,4 @@
-import type { SwipeDriver } from './driver';
+import type { SwipeDriver } from './driver.types';
 import { isBusyWith, isZoomed, pageUnder } from './page-under-finger.web';
 import type { Finger } from './swipe';
 import { createWheel } from './wheel';
@@ -32,6 +32,7 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
     driver.drop();
   };
   const down = (event: PointerEvent) => {
+    driver.leaveBe();
     // A second finger is a pinch, and the first one is part of it.
     if (!event.isPrimary) {
       letGo();
@@ -107,6 +108,9 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
   root.addEventListener('lostpointercapture', lost, { signal });
   root.addEventListener('touchmove', hold, { signal, passive: false });
   root.addEventListener('click', click, { signal, capture: true });
+  // Whoever reads on, with the wheel or a key, needs no hint.
+  root.addEventListener('wheel', driver.leaveBe, { signal, passive: true });
+  window.addEventListener('keydown', driver.leaveBe, { signal, capture: true });
   root.addEventListener('wheel', roll, { signal, passive: false });
   window.visualViewport?.addEventListener('resize', zoom, { signal });
   return () => stop.abort();

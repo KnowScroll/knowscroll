@@ -1,5 +1,5 @@
 import { Animated, Easing } from 'react-native';
-import type { Picture } from './driver';
+import type { Picture } from './driver.types';
 import type { Offset, Size } from './swipe';
 
 /** Android: the picture is an animated view. Its slides run on the UI thread. */

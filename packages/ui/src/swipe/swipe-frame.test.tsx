@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, useEffect } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
 import { DisplayProvider } from '../display/display';
@@ -45,6 +45,13 @@ interface Responder {
   readonly onResponderRelease: (event: object) => void;
 }
 
+/** Called by hand: `fireEvent` leaves out a view that takes no touch itself. */
+const layOut = () =>
+  act(() => {
+    const { onLayout } = screen.getByTestId('frame').props as { onLayout: (event: object) => void };
+    onLayout({ nativeEvent: { layout: { width: 360, height: 692 } } });
+  });
+
 async function setup(props: Partial<SwipeFrameProps> = {}) {
   const onMove = jest.fn();
   const handle = createRef<SwipeHandle>();
@@ -59,7 +66,7 @@ async function setup(props: Partial<SwipeFrameProps> = {}) {
       </SwipeFrame>
     </DisplayProvider>,
   );
-  await fireEvent(screen.getByTestId('frame'), 'layout', { nativeEvent: { layout: { width: 360, height: 692 } } });
+  await layOut();
   const responder = screen.getByTestId('frame').props as Responder;
   /** Whether the frame took the finger. */
   const swipe = async (touches: readonly Touch[], fingers = 1): Promise<boolean> => {
@@ -120,6 +127,39 @@ test('without a finger the same move goes the same way, and a direction that lea
   await act(() => handle.current?.go('right'));
   expect(onMove).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('swipe-edge')).toHaveTextContent('This is where it starts');
+});
+
+test('a neighbour is drawn once a finger goes its way, never before, and stays when it becomes the picture', async () => {
+  const mounted = jest.fn<void, [string]>();
+  function Picture({ name }: { readonly name: string }) {
+    useEffect(() => mounted(name), [name]);
+    return <Text>{name}</Text>;
+  }
+  const draw = jest.fn(() => <Picture name="Two" />);
+  const frame = (item: 'one' | 'two') => (
+    <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: false }}>
+      <SwipeFrame
+        ways={ways}
+        onMove={jest.fn()}
+        itemKey={item}
+        enabled
+        ref={handle}
+        testID="frame"
+        beside={item === 'one' ? { up: { key: 'two', whole: true, draw } } : {}}
+      >
+        <Picture name={item === 'one' ? 'One' : 'Two'} />
+      </SwipeFrame>
+    </DisplayProvider>
+  );
+  const handle = createRef<SwipeHandle>();
+  const { rerender } = await render(frame('one'));
+  await layOut();
+  expect(draw).not.toHaveBeenCalled();
+  await act(() => handle.current?.go('up'));
+  expect(screen.getByTestId('swipe-beside', { includeHiddenElements: true })).toHaveTextContent('Two');
+  await rerender(frame('two'));
+  expect(screen.queryByTestId('swipe-beside', { includeHiddenElements: true })).toBeNull();
+  expect(mounted.mock.calls).toEqual([['One'], ['Two']]);
 });
 
 test('TalkBack has every direction that leads somewhere as an action', async () => {

@@ -17,6 +17,7 @@ import type { FeedbackTarget } from '@knowscroll/client-core';
 import { readingMinutesOf } from '@knowscroll/scroll-model';
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { useMadeToOrder } from '../../providers/made-to-order';
+import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { ShareStopSheet } from '../threads/share-stop-sheet';
@@ -75,6 +76,7 @@ export function StorySurface(props: ScrollReaderSurfaceProps & { readonly scroll
   const insets = useSafeAreaInsets();
   const { preferences } = useDevicePreferences();
   useReadingNow(props.paused !== true);
+  const onHint = usePartsHint();
   // A way into a Scroll made for one person is drawn only while the API says that those are made (D-436).
   const madeToOrder = useMadeToOrder();
   const ask = madeToOrder ? moves.ask : undefined;
@@ -175,6 +177,7 @@ export function StorySurface(props: ScrollReaderSurfaceProps & { readonly scroll
         nextPart={moves.nextPart}
         previousPart={moves.previous}
         onBack={back}
+        onHint={onHint}
         stopFooter={answerUnder}
         insets={insets}
       />

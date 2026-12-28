@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { besideStyle } from './beside-style';
 import { listenTo, type Listening } from './listen.web';
 import { pictureOf } from './picture.web';
 import { SwipeContext } from './swipe-context';
@@ -24,14 +25,15 @@ const AreaContext = createContext<(area: Element | null) => void>(() => undefine
  */
 export function SwipeFrame(props: SwipeFrameProps) {
   const { children, ways, itemKey, startsIn = 'anywhere', mouseDrags = false, wheelTurns = false, testID } = props;
-  const { ground, foot = 0 } = props;
+  const { beside = {}, ground, foot = 0 } = props;
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef<HTMLDivElement>(null);
   const area = useRef<Element>(null);
   const setArea = useCallback((element: Element | null) => {
     area.current = element;
   }, []);
-  const { driver, words } = useSwipeDriver(props);
+  const { driver, words, shown } = useSwipeDriver(props);
+  const neighbour = shown === undefined ? undefined : beside[shown];
   const around = useMemo(() => ({ go: driver.go, ways }), [driver, ways]);
   const listening = useRef<Listening>({ mouseDrags, wheelTurns, startsIn: () => false });
   useLayoutEffect(() => {
@@ -53,8 +55,25 @@ export function SwipeFrame(props: SwipeFrameProps) {
     <SwipeContext.Provider value={around}>
       <AreaContext.Provider value={setArea}>
         <div ref={root} style={{ ...frame, backgroundColor: ground }} data-testid={testID}>
-          <div ref={moving} style={filled}>
-            {children}
+          <div ref={moving} style={{ ...filled, position: 'relative' }}>
+            {/* Keyed, so that a neighbour that becomes the picture stays the same element: nothing is drawn again. */}
+            {[
+              <div key={itemKey} style={filled}>
+                {children}
+              </div>,
+              shown === undefined || neighbour === undefined ? null : (
+                <div
+                  key={neighbour.key}
+                  ref={neighbour.peek === undefined ? undefined : clearUp}
+                  style={{ ...filled, ...besideStyle(shown, neighbour) }}
+                  data-testid="swipe-beside"
+                  aria-hidden
+                  inert
+                >
+                  {neighbour.draw()}
+                </div>
+              ),
+            ]}
           </div>
           <SwipeWord words={words} foot={foot} />
         </div>
@@ -70,6 +89,12 @@ export function SwipeArea({ children }: { readonly children: ReactNode }) {
     </div>
   );
 }
+
+/** Where some of it is on the screen already, it comes over that softly: the same picture with other words. */
+const CLEARS_MS = 140;
+const clearUp = (element: HTMLElement | null) => {
+  element?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CLEARS_MS });
+};
 
 const filled: CSSProperties = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 };
 const frame: CSSProperties = {

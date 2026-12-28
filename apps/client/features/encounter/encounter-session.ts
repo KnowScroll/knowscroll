@@ -446,9 +446,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     return true;
   }
   /** The cover after the one this Scroll was opened from, while its hand can still open: it can be shown without asking the server. */
-  function coverAfter(entry: EncounterEntry): CoveredOffer | undefined {
+  function coverAfter(entry: EncounterEntry): { readonly hand: CoverHand; readonly index: number } | undefined {
     const hand = hands.last();
-    return handOpen(hand) && entry.fromCover?.handId === hand.id ? hand.offers[entry.fromCover.index + 1] : undefined;
+    if (!handOpen(hand) || entry.fromCover?.handId !== hand.id) return undefined;
+    const index = entry.fromCover.index + 1;
+    return index < hand.offers.length ? { hand, index } : undefined;
   }
   /** Back from an essay opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
   function backToCover(index: number) {
