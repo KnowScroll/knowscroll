@@ -13,6 +13,7 @@ const workspacePackages: Readonly<Record<string, string>> = {
   '@knowscroll/migrations': 'migrations',
   '@knowscroll/scene-core': 'packages/scene-core',
   '@knowscroll/scroll-model': 'packages/scroll-model',
+  '@knowscroll/scroll-stage': 'packages/scroll-stage',
 };
 
 const repositoryRoot = fileURLToPath(new URL('.', import.meta.url));

@@ -1,0 +1,44 @@
+/**
+ * What the stage can show. An entry says how a thing behaves on a stage, never what it looks like: the drawing is in
+ * `@knowscroll/scroll-stage`, under the same name. The writer model reads these entries, the checker refuses what they do not
+ * allow, the layout uses the sizes, and the description for screen readers uses the words.
+ */
+
+/** Where a thing stands when nothing else holds it. */
+export type Rest =
+  /** On the ground line. */
+  | 'ground'
+  /** Afloat when the place has water, else on the ground. */
+  | 'water'
+  /** Small enough to need something under it: a table indoors, an open hand outdoors. */
+  | 'table'
+  /** In the air or the sky. */
+  | 'air';
+
+export interface ThingEntry {
+  /** Width and height in stage units at its natural size. A standing grown-up is 46 high; all other things are true to that where the eye would mind. */
+  readonly size: readonly [width: number, height: number];
+  readonly rest: Rest;
+  /** The states it can be in. The first is the one it starts in. Every change between two states is animated by the drawing. */
+  readonly states: readonly [string, ...string[]];
+  /** Kinds of this thing. The first is used when the writer names none. */
+  readonly looks?: readonly [string, ...string[]];
+  /** How many of it one drawing can hold. */
+  readonly count?: readonly [least: number, most: number];
+  /** It has a sign, a plate or a page that can carry a word of at most this many letters. */
+  readonly lettering?: number;
+  /** It has something that can be the one yellow thing of the story: a light, metal, a flag, a page. */
+  readonly canBeThread?: true;
+  /** It faces a way and moves by itself: it walks, rolls, sails or flies across the picture. */
+  readonly travels?: true;
+  /** It looks to the right without going anywhere, so it may be turned round to face something. */
+  readonly faces?: true;
+  /** Named places on it that a `close` shot can look at, as fractions of its width (from its left) and height (from its foot). */
+  readonly parts?: Readonly<Record<string, readonly [across: number, up: number]>>;
+  /** For the description: "a coach and horses". */
+  readonly words: string;
+  /** What the writer model should know, when the name does not say it. */
+  readonly note?: string;
+}
+
+export type Catalogue = Readonly<Record<string, ThingEntry>>;

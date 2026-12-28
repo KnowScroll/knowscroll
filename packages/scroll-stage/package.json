@@ -1,0 +1,32 @@
+{
+  "name": "@knowscroll/scroll-stage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Draws the stage of a Scroll: every thing and place of the stage language, on a pen that a canvas or an SVG can be behind. No React and no DOM outside the canvas pen.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@knowscroll/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@knowscroll/scroll-model": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

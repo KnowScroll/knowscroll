@@ -15,6 +15,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./stage": {
+      "@knowscroll/source": "./src/stage/index.ts",
+      "types": "./dist/stage/index.d.ts",
+      "default": "./dist/stage/index.js"
+    },
     "./producer": {
       "@knowscroll/source": "./src/producer/index.ts",
       "types": "./dist/producer/index.d.ts",
