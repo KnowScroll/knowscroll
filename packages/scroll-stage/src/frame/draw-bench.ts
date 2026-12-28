@@ -50,7 +50,7 @@ function drawPart(pen: Pen, part: BenchPartFrame, unit: number, { time }: FrameV
     // A piece is drawn in stage units, so that its lines are as thick as everywhere else.
     pen.scale(1 / unit);
     const { from, to, share } = part.state;
-    PIECE_ART[part.name]?.(pen, {
+    PIECE_ART[part.name](pen, {
       width: part.width * unit,
       height: part.height * unit,
       time,
