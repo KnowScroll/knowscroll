@@ -249,7 +249,15 @@ export function drawHead(pen: Pen, { at, turn, wardrobe, tones, hat }: Head): vo
   // The ear, and the line of the jaw.
   if (wardrobe.hat !== 'scarf') cuts(pen, tones.cut, [[-0.9, -0.8, 1.9, 0.45, 1.9]]);
   cuts(pen, tones.cut, [[0, 2.3, 2.6, 0.22, -0.25]]);
-  if (wardrobe.beard !== 'none') drawBeard(pen, wardrobe.beard, tones);
+  if (wardrobe.beard !== 'none') {
+    // A beard hangs: with the head tipped back it falls towards the chest and does not stick up like a hat.
+    pen.save();
+    pen.translate(1.4, 1.8);
+    pen.rotate(Math.max(0, -turn) * 0.8);
+    pen.translate(-1.4, -1.8);
+    drawBeard(pen, wardrobe.beard, tones);
+    pen.restore();
+  }
   if (wardrobe.extras.includes('mask')) {
     shape(
       pen,
