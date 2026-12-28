@@ -9,6 +9,7 @@ import { PALETTES, SMOKE_SKY, type Palette } from '../places/palette.js';
 import type { PlaceArt, PlaceView } from '../places/place.js';
 import { road } from '../places/road.js';
 import { drawSky } from '../places/sky.js';
+import { drawPassersBy, standsBehindPassersBy } from './draw-passers-by.js';
 import { drawShare } from './share/draw-share.js';
 import { drawSupport } from './draw-support.js';
 import { drawThing, ROLLING_SPEED } from './draw-thing.js';
@@ -96,7 +97,9 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   throughCamera(pen, frame, () => {
     inLight(pen, frame.light, (light) => art.scenery?.(pen, placeView(light)));
     for (const support of frame.supports) drawSupport(pen, support);
-    for (const thing of frame.things) drawThing(pen, thing, view);
+    for (const thing of frame.things) if (standsBehindPassersBy(thing)) drawThing(pen, thing, view);
+    drawPassersBy(pen, frame, view);
+    for (const thing of frame.things) if (!standsBehindPassersBy(thing)) drawThing(pen, thing, view);
     inLight(pen, frame.light, (light) => art.front?.(pen, placeView(light)));
   });
   if (frame.share !== null) drawShare(pen, frame.share, view);

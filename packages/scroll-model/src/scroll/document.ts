@@ -23,7 +23,13 @@ export const SCROLL_SIZE = {
 
 /** The id is what a kept place, a shared moment, a question and the reading record name. It never changes and never moves to other words. */
 export const Paragraph = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('told'), id: LocalId, text: plainText(1, SCROLL_SIZE.paragraphLetters) }),
+  z.strictObject({
+    kind: z.literal('told'),
+    id: LocalId,
+    text: plainText(1, SCROLL_SIZE.paragraphLetters),
+    /** The few words an eye that only skims should catch, exactly as they stand in the text. They are set in bold. */
+    strong: z.array(plainText(1, 60)).max(3),
+  }),
   /** Somebody's own words, and who said them. */
   z.strictObject({
     kind: z.literal('quote'),

@@ -13,7 +13,6 @@ export {
   askForWords,
   askToMendWords,
   readMendedWords,
-  judgeWords,
   readWords,
   STORY_WRITER_VERSION,
   wordsOfParagraph,
@@ -38,9 +37,20 @@ export {
   factFaults,
   readFacts,
   sentencesOf,
-  withoutUnproven,
+  withoutWrong,
   type FactCheckInput,
   type StorySentence,
   type Unproven,
 } from './fact-check.js';
 export { askForEdit, STORY_EDITOR_VERSION, type StoryEditorInput } from './story-editor.js';
+export { isWhole, paragraphOfFault, wordFaults, type WordFaults } from './word-faults.js';
+export {
+  paragraphsOf,
+  stageStory,
+  tellStory,
+  type Ask,
+  type NoStory,
+  type StoryResearch,
+  type ToldStory,
+  type Unfinished,
+} from './make-story.js';

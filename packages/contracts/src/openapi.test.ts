@@ -765,7 +765,8 @@ describe('RegionEncounterOpen declaration OpenAPI metadata', () => {
       info: { title: 'KnowScroll API', version: '1' },
       commonSchemas: {
         RegionEncounterOpenRequest: { schema: RegionEncounterOpenRequestSchema },
-        RegionEncounterOpenResponse: { schema: RegionEncounterOpenResponseSchema },
+        // A cover's picture has fields the server fills in (`weather`), so as an answer it is described as it is sent.
+        RegionEncounterOpenResponse: { schema: RegionEncounterOpenResponseSchema, strategy: 'output' },
         RegionEncounterProblem: { schema: RegionEncounterProblemSchema },
         ...Object.fromEntries(
           Object.entries(errors).map(([code, definition]) => [

@@ -29,25 +29,27 @@ export interface Pane {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  /** A round top, as in a church or a gate. */
-  readonly arched?: boolean;
+  /** A round top, as over a gate, or a pointed one, as in a church. */
+  readonly head?: 'round' | 'pointed';
   /** No cross in it: a slit or a small round window. */
   readonly plain?: boolean;
 }
 
-function paneShape(pen: Pen, { x, y, width, height, arched }: Pane, colour: string): void {
-  if (arched !== true) {
+function paneShape(pen: Pen, { x, y, width, height, head }: Pane, colour: string): void {
+  if (head === undefined) {
     box(pen, x, y, width, height, colour, 0.2);
     return;
   }
+  const spring = y + width * (head === 'pointed' ? 0.75 : 0.45);
+  const shoulder = y + width * (head === 'pointed' ? 0.28 : 0.14);
   shape(
     pen,
     [
-      [x, y + width * 0.45],
-      [x + width * 0.18, y + width * 0.14],
+      [x, spring],
+      [x + width * 0.18, shoulder],
       [x + width * 0.5, y],
-      [x + width * 0.82, y + width * 0.14],
-      [x + width, y + width * 0.45],
+      [x + width * 0.82, shoulder],
+      [x + width, spring],
       [x + width, y + height],
       [x, y + height],
     ],
@@ -66,7 +68,7 @@ function drawPane(pen: Pen, look: Look, pane: Pane, on: number): void {
     pen.save();
     pen.fade(on);
     paneShape(pen, pane, glass);
-    box(pen, x + 0.4, y + (pane.arched === true ? width * 0.3 : 0.4), width - 0.8, height * 0.24, shine, 0.1);
+    box(pen, x + 0.4, y + (pane.head === undefined ? 0.4 : width * 0.55), width - 0.8, height * 0.2, shine, 0.1);
     pen.restore();
   }
   if (plain === true) return;

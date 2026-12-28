@@ -81,10 +81,10 @@ export function drawWeatherBehind(pen: Pen, weather: Between<Weather>, view: Fra
 /** Weather before the things: what falls, and fog at their feet. */
 export function drawWeatherBefore(pen: Pen, weather: Between<Weather>, view: FrameView, palette: Palette): void {
   const wet = amount(weather, 'wet');
-  if (wet > 0.01) rain(pen, wet, view, palette.stars ? '#7D8E9A' : '#EFE6D0');
+  if (wet > 0.01) rain(pen, wet, view, palette.disc === 'moon' ? '#7D8E9A' : '#EFE6D0');
   const snow = amount(weather, 'snow');
   if (snow > 0.01) snowfall(pen, snow, view);
   const fog = amount(weather, 'fog');
-  const colour = palette.stars ? '#55636F' : '#DDD3BA';
+  const colour = palette.disc === 'moon' ? '#55636F' : '#DDD3BA';
   if (fog > 0.01) banks(pen, { y: -6, size: 92, colour, alpha: fog, time: view.time });
 }

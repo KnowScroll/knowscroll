@@ -1,15 +1,16 @@
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
-import type { EvidencePassage } from '../evidence.js';
+import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
-import { wordsOfParagraph, type WrittenStory } from './story-writer.js';
+import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
+import { paragraphOfFault } from './word-faults.js';
 
 /**
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v2';
+export const FACT_CHECK_VERSION = 'story-fact-check.v5';
 
 export interface StorySentence {
   readonly number: number;
@@ -27,7 +28,7 @@ export function sentencesOf(story: WrittenStory): readonly StorySentence[] {
     { at: 'dek', text: story.dek, cites: all },
     ...story.paragraphs.flatMap((paragraph, at) =>
       'quote' in paragraph
-        ? [{ at, text: `${paragraph.by} said or wrote: ${paragraph.quote}`, cites: paragraph.cites }]
+        ? [{ at, text: `${paragraph.by}: “${paragraph.quote}”`, cites: paragraph.cites }]
         : splitSentences(wordsOfParagraph(paragraph)).map((text) => ({ at, text, cites: paragraph.cites })),
     ),
   ];
@@ -41,19 +42,23 @@ You get the passages, each with a handle such as [e7], and the sentences, one JS
 Give one verdict for every sentence, in order:
 - "said": a passage says it, in these or in other words, or it follows from the passages in one plain step with nothing added. Give "proof": one to three pieces of 3 to 20 words, each copied exactly, letter by letter, from one passage.
 - "carries": the sentence only carries the reader on and tells nothing that could be false: "Then he looked." "Now look again at those mills." "Cells came." when the sentences beside it say the same with proof.
+- "loose": the telling goes a little further than the passages, and still nobody who reads it would come to believe something about the world that is wrong or that nobody knows. The passage says he "hypothesised" and the sentence says he "wondered whether"; the passage names a "marine watch" and the sentence speaks of its case; the passage says a release "was sent out" and the sentence says that he sent it; two steps are counted as two.
 - "not-said": anything else. Give "words", the few words of the sentence that the passages do not say, copied from the sentence; and "problem", one short sentence that says what the passages do say instead.
 
 How strict to be:
 - A story tells things in its own words, shorter and plainer than its sources, in the past tense, one step at a time. That is right. Do not flag a simpler word for the same thing.
-- Do not flag a describing word that anybody would use who reads the passage: a block of ten by ten points is "tiny", a man who gets up in the night "gets up in the dark".
-- Flag every added fact, however likely or true in general: a cause, a feeling, a wish, a thought, a place, a time of day, a direction, a "first", an "only", an "always", a "never", how something works, what somebody said.
+- The test between "loose" and "not-said": would somebody who knows the subject well say "that did not happen", "nobody knows that" or "that is not how it works"? Then it is "not-said".
+- An added event, gesture, feeling, motive, cause, place, date, "first", "only", "always" or "never" is "not-said", however likely it is: "he bent close to the glass", "he was afraid", "it was raining". So is anything added about how a thing works.
+- An ending that happens to the object or the person and that no passage tells is "not-said", even when it sounds like poetry: "the thorn lies there still".
 - Flag a stronger or wider claim than the passage makes: "refused" for "hesitated", "everyone" for "many", "proved" for "suggested".
 - Flag two true facts joined by a cause that no passage gives.
 - Flag a thing that happens to the wrong person, object, date or place.
-- Judge by the passages alone, never by what you know.
+- The first two sentences are the title and the line under it. They name things and promise something. They are "loose" unless they claim something that is wrong.
+- A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether they are that person's.
+- Judge by all the passages, also those that the sentence does not cite, and never by what you know. A name that any passage or page title gives is said.
 
 Answer with one JSON object and nothing else:
-{"sentences": [{"n": 1, "verdict": "said", "proof": ["..."]}, {"n": 2, "verdict": "carries"}, {"n": 3, "verdict": "not-said", "words": "...", "problem": "..."}]}`;
+{"sentences": [{"n": 1, "verdict": "said", "proof": ["..."]}, {"n": 2, "verdict": "carries"}, {"n": 3, "verdict": "loose"}, {"n": 4, "verdict": "not-said", "words": "...", "problem": "..."}]}`;
 
 export interface FactCheckInput {
   readonly story: WrittenStory;
@@ -61,13 +66,10 @@ export interface FactCheckInput {
 }
 
 export function askForFacts({ story, passages }: FactCheckInput): StepRequest {
-  const sentences = sentencesOf(story);
-  const cited = new Set(sentences.flatMap((sentence) => sentence.cites));
-  const shown = passages.filter((passage) => cited.has(passage.handle));
-  const lines = sentences.map(({ number, cites, text }) => JSON.stringify({ n: number, cites, text }));
+  const lines = sentencesOf(story).map(({ number, cites, text }) => JSON.stringify({ n: number, cites, text }));
   return {
     system: RULES,
-    user: `THE PASSAGES\n${shown.map(({ handle, text }) => `[${handle}] ${text}`).join('\n')}\n\nTHE SENTENCES\n${lines.join('\n')}`,
+    user: `THE PASSAGES\n${evidenceText(passages)}\n\nTHE SENTENCES\n${lines.join('\n')}`,
   };
 }
 
@@ -85,7 +87,7 @@ const Verdict = z.discriminatedUnion('verdict', [
     verdict: z.literal('said'),
     proof: z.union([z.string(), z.array(z.string()).min(1)]),
   }),
-  z.object({ n: z.number().int(), verdict: z.literal('carries') }),
+  z.object({ n: z.number().int(), verdict: z.enum(['carries', 'loose']) }),
   z.object({
     n: z.number().int(),
     verdict: z.literal('not-said'),
@@ -108,13 +110,29 @@ export interface Unproven {
 const mayCarry = (text: string): boolean =>
   text.split(/\s+/u).length <= 14 && !statesFigure(text.replace(/\bone\b/giu, ''));
 
+const wordsIn = (text: string): readonly string[] =>
+  text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,]*[\p{L}\p{N}]|\p{N}/gu) ?? [];
+
+/**
+ * Whether a passage holds these words, or nearly: a model that copies a line often puts "Harrison" for "he". Every figure and four of
+ * five words have to be there; a proof that was made up does not come near that.
+ */
+function standsIn(piece: string, text: string): boolean {
+  if (quoteIsIn(piece, text)) return true;
+  const there = new Set(wordsIn(text));
+  const words = wordsIn(piece);
+  const found = words.filter((word) => there.has(word));
+  const figures = words.filter((word) => /\d/u.test(word));
+  return words.length >= 5 && found.length >= words.length * 0.8 && figures.every((figure) => there.has(figure));
+}
+
 /** Every piece of a proof stands in a passage. Left-out words cut it into pieces, whoever wrote it so. */
 function isProof(proof: string | readonly string[], texts: readonly string[]): boolean {
   const pieces = [proof]
     .flat()
     .flatMap((piece) => piece.split(/\s*(?:…|\.{3})\s*/u))
     .filter((piece) => piece !== '');
-  return pieces.length > 0 && pieces.every((piece) => texts.some((text) => quoteIsIn(piece, text)));
+  return pieces.length > 0 && pieces.every((piece) => texts.some((text) => standsIn(piece, text)));
 }
 
 /** The sentences without proof. Words given as proof that stand in no passage are no proof. */
@@ -140,7 +158,11 @@ export function readFacts(reply: string, { story, passages }: FactCheckInput): S
       case 'carries':
         return mayCarry(sentence.text) ? [] : [{ sentence, words: sentence.text, problem: NO_PROOF }];
       case 'said':
-        return isProof(verdict.proof, texts) ? [] : [{ sentence, words: sentence.text, problem: NO_PROOF }];
+        // A title names a moment of the story and has seldom a passage to itself.
+        return sentence.at === 'title' || isProof(verdict.proof, texts)
+          ? []
+          : [{ sentence, words: sentence.text, problem: NO_PROOF }];
+      case 'loose':
       case undefined:
         return [];
     }
@@ -156,17 +178,24 @@ export const factFaults = (unproven: readonly Unproven[]): readonly Fault[] =>
   }));
 
 /**
- * The last resort: takes unproven sentences out. A paragraph that loses all its sentences goes; a story that loses its title's truth or
- * becomes too short is not saved this way.
+ * The last resort: takes out the unproven sentences and the paragraphs that code found wrong. Null when the title or the line under it
+ * is wrong, because a story cannot do without them.
  */
-export function withoutUnproven(story: WrittenStory, unproven: readonly Unproven[]): WrittenStory | null {
-  if (unproven.some(({ sentence }) => typeof sentence.at !== 'number')) return null;
+export function withoutWrong(
+  story: WrittenStory,
+  unproven: readonly Unproven[],
+  faults: readonly Fault[],
+): WrittenStory | null {
+  const places = faults.map(paragraphOfFault);
+  if (places.includes(null) || unproven.some(({ sentence }) => typeof sentence.at !== 'number')) return null;
   const paragraphs = story.paragraphs.flatMap((paragraph, at) => {
+    if (places.includes(at)) return [];
     const wrong = new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
     if (wrong.size === 0) return [paragraph];
     if ('quote' in paragraph) return [];
     const kept = splitSentences(paragraph.text).filter((text) => !wrong.has(text));
-    return kept.length === 0 ? [] : [{ ...paragraph, text: kept.join(' ') }];
+    const text = kept.join(' ');
+    return text === '' ? [] : [{ ...paragraph, text, strong: strongIn(text, paragraph.strong) }];
   });
   return { ...story, paragraphs };
 }

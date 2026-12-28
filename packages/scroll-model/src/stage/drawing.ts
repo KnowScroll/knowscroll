@@ -50,7 +50,7 @@ const DrawingId = z.string().regex(/^[a-z][a-z0-9-]{1,38}\.v[1-9]\d{0,2}$/u);
 export const Drawing = z.strictObject({
   id: DrawingId,
   /** For the description: "a brass diving helmet". */
-  words: z.string().min(3).max(60),
+  words: z.string().min(3).max(100),
   /** How it compares with a grown-up of 46 units, so that the layout can stand them side by side. */
   height: z.number().min(6).max(300),
   rest: z.enum(['ground', 'water', 'table', 'air']),
