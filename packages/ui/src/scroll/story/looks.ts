@@ -5,8 +5,6 @@ import { clamp, ease } from './numbers';
 /** The title goes away as the first paragraph comes. */
 export const coverOpacity = (position: number): number => 1 - ease(0.12, 0.6, position);
 
-export const minutesOpacity = (position: number): number => 1 - ease(0, 0.22, position);
-
 export interface QuoteLook {
   readonly opacity: number;
   /** How far under its place it still is. */
@@ -36,5 +34,5 @@ export const UNLIT = 0.22;
 export const shareOpacity = (position: number, index: number): number =>
   ease(0.72, 0.9, position - index) * (1 - ease(1.2, 1.32, position - index));
 
-/** How far the picture has moved from one share to the other, when nobody has taken the slider. */
-export const shareAt = (position: number, index: number): number => ease(0.94, 1.12, position - index);
+/** The share the picture goes to by itself: the first one while its paragraph comes, the second as soon as it has come. */
+export const shareGoal = (position: number, index: number): 0 | 1 => (position - index > 0.97 ? 1 : 0);

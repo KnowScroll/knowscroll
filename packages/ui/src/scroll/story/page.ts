@@ -23,15 +23,16 @@ export interface PageShape {
   readonly beside: boolean;
   /** What the phone itself covers at the foot of the page. */
   readonly safeBottom: number;
-  /** How much of the next cover is seen under the last paragraph. */
+  /** How much of what comes next is seen under the last paragraph, with what the phone covers. 0 when nothing comes. */
   readonly peek: number;
 }
 
 export interface PlacedRow {
   readonly kind: RowKind;
-  /** The room of the paragraph in the page. */
+  /** The room of the paragraph in the page, and where in the page its words begin. */
   readonly top: number;
   readonly room: number;
+  readonly wordsTop: number;
   /** The page is scrolled this far when its words can be read, and this far when the last of them has been read. */
   readonly rest: number;
   readonly leave: number;
@@ -39,11 +40,11 @@ export interface PlacedRow {
 
 export interface Page {
   readonly rows: readonly PlacedRow[];
-  /** Where the words end and what comes next begins. */
+  /** Where the words end and what comes next begins. The room of the last paragraph reaches down to it. */
   readonly end: number;
 }
 
-/** Where words can be read on the screen: from here to there. */
+/** A part of the screen: from here to there. */
 interface Band {
   readonly from: number;
   readonly to: number;
@@ -61,16 +62,16 @@ export const roomOf = (kind: RowKind, { height, beside }: Pick<PageShape, 'heigh
 /** The height of the cover's own room: the first paragraph has its middle at the same place on every page. */
 export const coverRoom = (height: number): number => (story.page.first - story.page.step / 2) * height;
 
-function bandOf({ kind, shares }: PageRow, shape: PageShape): Band {
+/** Where the words of a paragraph can be read. */
+export function bandOf({ kind, shares }: Pick<PageRow, 'kind' | 'shares'>, shape: PageShape): Band {
   const { height, unit, beside, safeBottom, peek } = shape;
   const { middle, ground } = story.page;
   const controls = story.controls.inset + story.controls.height + story.breath;
-  const under = kind === 'last' ? peek + controls : story.breath;
-  const to = height - safeBottom - under;
+  const to = height - (kind === 'last' ? Math.max(peek, safeBottom) + controls : safeBottom + story.breath);
   if (beside) return { from: controls, to, middle: middle.beside * height };
   if (kind === 'quote') return { from: controls, to: ground.quote * height, middle: middle.quote * height };
   const slider = shares ? story.share.gap + story.share.height : story.edge * unit;
-  const from = ground.reading * height + slider + story.breath / 2;
+  const from = (kind === 'last' ? ground.last : ground.reading) * height + slider + story.breath / 2;
   return { from, to, middle: kind === 'last' ? (from + to) / 2 : middle.reading * height };
 }
 
@@ -88,11 +89,11 @@ export function pageOf(rows: readonly PageRow[], shape: PageShape): Page {
     const { least, around } = roomOf(row.kind, shape);
     const room = Math.max(least, row.height + 2 * around);
     const wordsTop = top + (room - row.height) / 2;
-    placed.push({ kind: row.kind, top, room, ...restOf(wordsTop, row.height, bandOf(row, shape)) });
-    top += room;
+    const placedRow = { kind: row.kind, top, wordsTop, ...restOf(wordsTop, row.height, bandOf(row, shape)) };
+    top = row.kind === 'last' ? placedRow.leave + shape.height - shape.peek : top + room;
+    placed.push({ ...placedRow, room: top - placedRow.top });
   }
-  const last = placed.at(-1);
-  return { rows: placed, end: last === undefined ? top : last.leave + shape.height - shape.peek };
+  return { rows: placed, end: top };
 }
 
 /** The position at which a page stands that is scrolled this far. */
@@ -125,8 +126,11 @@ export function groundAt(
 ): number {
   const { ground } = story.page;
   if (beside) return ground.cover * height;
-  const at = (index: number) =>
-    index <= 0 ? ground.cover : page.rows[index - 1]?.kind === 'quote' ? ground.quote : ground.reading;
+  const at = (index: number) => {
+    const kind = page.rows[index - 1]?.kind;
+    if (kind === undefined) return ground.cover;
+    return kind === 'quote' || kind === 'last' ? ground[kind] : ground.reading;
+  };
   const index = Math.floor(position);
   const next = Math.min(index + 1, page.rows.length);
   return mix(at(index), at(next), ease(0.1, 0.9, position - index)) * height;
@@ -138,3 +142,12 @@ export function groundAt(
  */
 export const paragraphAt = (position: number): number | null =>
   position < 0.5 ? null : Math.floor(position + 0.5) - 1;
+
+/** Where the arrow keys and the space bar go: the next place to read from, or the one before. A tall paragraph is read in two steps. */
+export function stepFrom(page: Page, scrolled: number, way: 1 | -1): number {
+  const stops = [0, ...page.rows.flatMap(({ rest, leave }) => (leave > rest ? [rest, leave] : [rest]))];
+  const slack = 2;
+  const next =
+    way === 1 ? stops.find((stop) => stop > scrolled + slack) : stops.findLast((stop) => stop < scrolled - slack);
+  return next ?? scrolled;
+}

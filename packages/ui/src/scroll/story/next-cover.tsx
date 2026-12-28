@@ -1,0 +1,96 @@
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { story } from '@knowscroll/design-tokens';
+import type { Staging } from '@knowscroll/scroll-model/stage';
+import { useDisplay } from '../../display/display';
+import { useFocusRing } from '../../display/focus-ring';
+import { evenLines } from './web-styles';
+import type { StoryFrame } from './frame';
+import { createMotion } from './motion';
+import { PictureLayer } from './stage/picture-layer';
+import { lateStage } from './stage/load-stage';
+import { useLate } from './use-late';
+import { storyStyle } from './story-type';
+import { fittingSize, holdLastWords, sizeAt } from './type-size';
+
+/** What comes after the last paragraph: the next Part of a series, or another story. */
+export interface NextStory {
+  /** "Next", or "Next: Part 2 of 3". */
+  readonly label: string;
+  readonly title: string;
+  /** Its first picture. Not known for every next Part. */
+  readonly picture?: Staging | undefined;
+  readonly onPress: () => void;
+}
+
+const LEAST_TITLE = 20;
+
+/** The edge of the next cover, seen under the last paragraph. A press, or a pull past the end, goes on to it. */
+export function NextCover({
+  next,
+  frame,
+  height,
+}: {
+  readonly next: NextStory;
+  readonly frame: StoryFrame;
+  readonly height: number;
+}) {
+  const { textScale } = useDisplay();
+  const focus = useFocusRing('onDark');
+  const stage = useLate(lateStage);
+  const [motion] = useState(() => createMotion(story.page.ground.cover * frame.height));
+  const pale = useMemo(
+    () => next.picture !== undefined && stage?.isPaleCover(next.picture) === true,
+    [stage, next.picture],
+  );
+  // It fills the page from side to side, also where the words of this Scroll stand beside their picture.
+  const wide = useMemo<StoryFrame>(
+    () => ({
+      ...frame,
+      beside: false,
+      picture: { width: frame.width, unit: frame.width / story.units, inset: 0 },
+    }),
+    [frame],
+  );
+  const { left, top, titleTop, peek } = story.next;
+  const width = frame.width - 2 * left;
+  const title = holdLastWords(next.title, 'nextTitle', width, LEAST_TITLE);
+  const label = sizeAt('nextLabel', textScale);
+  const titleAt = titleTop + (label - story.type.nextLabel.size);
+  const size = fittingSize(
+    title,
+    'nextTitle',
+    { width, height: peek - titleAt },
+    LEAST_TITLE,
+    story.type.nextTitle.size,
+  );
+  const colour = pale ? story.colour.titleOnPale : story.colour.strong;
+  return (
+    <Pressable
+      {...focus.props}
+      role="button"
+      testID="story-next"
+      accessibilityLabel={`${next.label}. ${next.title}`}
+      onPress={next.onPress}
+      style={[styles.cover, { height }, focus.style]}
+    >
+      {next.picture === undefined ? null : <PictureLayer staging={next.picture} frame={wide} motion={motion} />}
+      <Text
+        allowFontScaling={false}
+        style={[storyStyle('nextLabel', label), styles.words, { left, top, color: colour }]}
+      >
+        {next.label}
+      </Text>
+      <View style={[styles.words, { left, width, top: titleAt }]}>
+        <Text allowFontScaling={false} style={[storyStyle('nextTitle', size), evenLines, { color: colour }]}>
+          {title}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  cover: { zIndex: 4, overflow: 'hidden', backgroundColor: story.colour.control },
+  words: { position: 'absolute' },
+});

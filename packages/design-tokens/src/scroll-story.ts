@@ -19,7 +19,7 @@ const storyType = {
   told: { font: 'text', weight: 400, size: 19, at200: 28, line: 1.5, tracking: 0 },
   /** A paragraph of a few words. */
   short: { font: 'text', weight: 400, size: 25, at200: 34, line: 1.32, tracking: 0 },
-  /** The last paragraph. */
+  /** The last paragraph. A long one is set smaller. */
   last: { font: 'display', weight: 800, size: 28, at200: 36, line: 1.14, tracking: -0.012 },
   /** Somebody's own words. The size follows the width of the page and how much is said. */
   quote: { font: 'display', weight: 800, size: 38, at200: 42, line: 1.12, tracking: -0.018 },
@@ -64,15 +64,19 @@ export const story = {
     dekGap: 16,
     /** The longest line of the dek, in em. */
     dekMeasure: 19,
-    /** The least a long title shrinks to. */
-    leastTitle: 32,
-    /** Above the controls and above the tab bar, so that it stands at the same place in the feed and in the reader. */
-    minutesBottom: 104,
+    /** The least a long title and a long dek shrink to. */
+    leastTitle: 26,
+    leastDek: 17,
+    /** The minutes stand under the dek: at the foot of the page are the controls, and under the ground the names in the picture. */
+    footGap: 16,
   },
   /** Shares of the height of the page. */
   page: {
-    /** Where the ground of the picture lies: low on the cover, in the middle while reading, near the foot under a quotation. */
-    ground: { cover: 0.8, reading: 0.52, quote: 0.9 },
+    /**
+     * Where the ground of the picture lies: low on the cover, in the middle while reading, near the foot under a quotation, and a little
+     * higher at the end, where the controls and the next cover need room too.
+     */
+    ground: { cover: 0.8, reading: 0.52, quote: 0.9, last: 0.46 },
     /** Where the middle of what is read rests. */
     middle: { reading: 0.765, quote: 0.45, beside: 0.5 },
     /** How far down the page the first paragraph has its middle. */
@@ -84,6 +88,8 @@ export const story = {
     /** The room of a quotation: it stays where it is while the page goes on, and its words light up one after another. */
     quote: 1.54,
   },
+  /** The width of a picture in its own units, the same as STAGE_WIDTH of the scroll-model. */
+  units: 412,
   /** The carved edge of the ground, in units of the picture. Words slide under it. */
   edge: 44,
   /** Free space above and below words that are being read. */

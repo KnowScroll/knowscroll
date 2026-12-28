@@ -1,5 +1,5 @@
 import { story } from '@knowscroll/design-tokens';
-import { groundAt, pageOf, paragraphAt, positionAt, scrolledAt, type PageRow, type PageShape } from './page';
+import { groundAt, pageOf, paragraphAt, positionAt, scrolledAt, stepFrom, type PageRow, type PageShape } from './page';
 
 const row = (height: number, kind: PageRow['kind'] = 'told'): PageRow => ({ kind, height, shares: false });
 const phone: PageShape = { height: 692, unit: 360 / 412, beside: false, safeBottom: 0, peek: story.next.peek };
@@ -23,9 +23,8 @@ describe.each(shapes)('the page on %s', (_name, shape) => {
   });
 
   test('a resting paragraph is wholly on the screen, or starts at the top of its room and ends at the foot of it', () => {
-    page.rows.forEach(({ top, room, rest, leave }, index) => {
+    page.rows.forEach(({ wordsTop, rest, leave }, index) => {
       const { height } = rows[index]!;
-      const wordsTop = top + (room - height) / 2;
       expect(wordsTop - rest).toBeGreaterThanOrEqual(0);
       expect(wordsTop + height - leave).toBeLessThanOrEqual(shape.height);
     });
@@ -63,7 +62,8 @@ test('the ground is low on the cover, in the middle while reading and near the f
   expect(groundAt(page, 0, phone)).toBeCloseTo(0.8 * 692);
   expect(groundAt(page, 1, phone)).toBeCloseTo(0.52 * 692);
   expect(groundAt(page, 4, phone)).toBeCloseTo(0.9 * 692);
-  expect(groundAt(page, 6, phone)).toBeCloseTo(0.52 * 692);
+  expect(groundAt(page, 5, phone)).toBeCloseTo(0.52 * 692);
+  expect(groundAt(page, 6, phone)).toBeCloseTo(0.46 * 692);
 });
 
 test('beside the words the ground does not move', () => {
@@ -74,4 +74,14 @@ test('beside the words the ground does not move', () => {
 
 test('the paragraph being read is the nearest one, and none on the cover', () => {
   expect([0, 0.49, 0.5, 1, 1.49, 1.5, 6].map(paragraphAt)).toEqual([null, null, 0, 0, 0, 1, 5]);
+});
+
+test('steps go from paragraph to paragraph, and through a tall one in two', () => {
+  const page = pageOf(rows, phone);
+  const down: number[] = [];
+  for (let at = 0, next = stepFrom(page, 0, 1); next !== at; at = next, next = stepFrom(page, at, 1)) down.push(next);
+  const { rest, leave } = page.rows[2]!;
+  expect(down).toEqual(page.rows.flatMap((placed) => (placed.rest === rest ? [rest, leave] : [placed.rest])));
+  expect(stepFrom(page, down[0]!, -1)).toBe(0);
+  expect(stepFrom(page, leave, -1)).toBe(rest);
 });
