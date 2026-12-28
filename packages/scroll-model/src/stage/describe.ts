@@ -113,7 +113,11 @@ function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
 
 function describeMapBeat(stage: MapStage, beat: MapBeat): string {
   const name = (id: string): string => stage.places[id]?.name ?? id;
-  const parts = [`${LANDS[stage.land]} with ${list(beat.show.map(name))}`];
+  const placed = (id: string): string => {
+    const where = stage.places[id]?.where;
+    return where === undefined ? name(id) : `${name(id)} in the ${spoken(where)}`;
+  };
+  const parts = [`${LANDS[stage.land]} with ${list(beat.show.map(placed))}`];
   if (beat.travel !== undefined) parts.push(`a way from ${name(beat.travel.from)} to ${name(beat.travel.to)}`);
   if (beat.ring !== undefined) parts.push(`a circle of ${beat.ring.text} around ${name(beat.ring.around)}`);
   if (beat.villages !== undefined) parts.push(`${beat.villages} villages`);

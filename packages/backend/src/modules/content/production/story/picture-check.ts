@@ -64,14 +64,15 @@ export type Verdicts = Readonly<Record<string, Verdict>>;
 
 const COMPARE = `You check the pictures of a short true story on a phone. For each paragraph you get its words and what its picture shows.
 - "shown" comes from a library of good drawings: it is exactly that, and nobody mistakes it. Ask only whether it is the right thing to show here.
-- "meant" and "seen" stand together when the picture was built for this story. "meant" is what it should be. "seen" is what a stranger made of it who does not know the story and has poor eyes: take it as a hint. When the stranger names something else but its form and its parts fit what was meant, the picture is good. When the stranger sees nothing they can name, or something that contradicts the paragraph, it is not.
+- "meant" and "seen" stand together when the picture was built for this story. "meant" is what it should be. "seen" is what a stranger made of it who does not know the story. They often have the wrong name for a thing, so go by the form they describe. "A box that hangs from a wheel in a tall frame" has the form of a lift: good. "A board with a block, a coil and two bars" has the form of nothing: unreadable, however well it was meant.
 Give each picture one verdict:
 - "good": it shows what the paragraph tells, or something plainly right for it.
 - "weak": true, but beside the point; or the thing that counts is one of many small ones; or it is the same as the picture before although something new is told.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that stands in for another (a kettle where the text has a geyser), a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not.
+- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that is only a bit like the one the text tells of (a kettle for a geyser), a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not; on a map, a place that lies in the wrong direction from another one: compare it with the real world.
 - "unreadable": only for a picture with "seen": nobody could tell what the main thing is.
 What is never a fault:
-- the style: people are plain black figures without faces, sizes may be told large, a setting may be simple;
+- the style: people are plain black figures without faces, sizes may be told large;
+- the setting: a hall, a court house or a plain room can be any building, office or committee;
 - how many people or things there are, unless the paragraph itself says a number and the picture shows clearly another;
 - another word for the same thing;
 - something the paragraph tells that a picture cannot hold too: one picture shows one thing.

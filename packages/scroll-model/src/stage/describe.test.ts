@@ -33,6 +33,29 @@ describe('a picture in words', () => {
     );
   });
 
+  it('says where the places of a map lie', () => {
+    const staging = Staging.parse({
+      language: 'stage-language.v1',
+      thread: 'home',
+      drawings: [],
+      stages: [
+        {
+          kind: 'map',
+          land: 'open-sea',
+          light: 'day',
+          places: {
+            home: { name: 'Portsmouth', where: 'north-east', as: 'port' },
+            away: { name: 'Jamaica', where: 'south-west', as: 'port' },
+          },
+          beats: [{ p: 'p1', show: ['home', 'away'] }],
+        },
+      ],
+    });
+    expect(describeStaging(staging).p1).toBe(
+      'A map of the sea with Portsmouth in the north east and Jamaica in the south west.',
+    );
+  });
+
   it('counts a crowd', () => {
     const things = { one: { is: 'crowd', look: 'sailors', count: 12 } };
     expect(describeStaging(staged(things, { shot: 'alone', main: 'one' })).p1).toBe(
