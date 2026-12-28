@@ -1,7 +1,9 @@
 import type { PieceName } from '@knowscroll/scroll-model/stage';
 import type { DrawPiece } from './look.js';
+import { drawBits } from './nature/bits.js';
 import { drawFlame } from './nature/flame.js';
 import { drawSteam } from './nature/steam.js';
+import { drawStream } from './nature/stream.js';
 import { drawWater } from './nature/water.js';
 import { drawPiston } from './piston.js';
 
@@ -11,4 +13,6 @@ export const PIECE_ART: Readonly<Partial<Record<PieceName, DrawPiece>>> = {
   water: drawWater,
   steam: drawSteam,
   flame: drawFlame,
+  bits: drawBits,
+  stream: drawStream,
 };
