@@ -14,7 +14,6 @@ import { drawGround } from '../places/ground.js';
 import { PLACE_ART } from '../places/index.js';
 import { PALETTES, SMOKE_SKY, type Palette } from '../places/palette.js';
 import type { PlaceArt, PlaceView } from '../places/place.js';
-import { road } from '../places/road.js';
 import { drawSky } from '../places/sky.js';
 import { drawPassersBy, standsBehindPassersBy } from './draw-passers-by.js';
 import { drawShare } from './share/draw-share.js';
@@ -70,7 +69,7 @@ function hush(pen: Pen, amount: number, { above, time }: FrameView): void {
   pen.restore();
 }
 
-const artOf = ({ place }: SceneFrame): PlaceArt => PLACE_ART[place] ?? road;
+const artOf = ({ place }: SceneFrame): PlaceArt => PLACE_ART[place];
 const paletteOf = ({ light }: SceneFrame): Palette => PALETTES[light.share < 0.5 ? light.from : light.to];
 const panOf = (frame: SceneFrame, view: FrameView): number => frame.pan + frame.rolling * view.time * ROLLING_SPEED;
 

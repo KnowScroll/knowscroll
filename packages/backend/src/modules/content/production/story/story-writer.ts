@@ -7,7 +7,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v7';
+export const STORY_WRITER_VERSION = 'story-writer.v8';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -91,7 +91,7 @@ THE SHAPE
 - End on the thread, changed. Not on a summary, a lesson, a prize or a thought about today.
 
 THE SENTENCES
-- Past tense. People do things: "Highwaymen attacked many of the coaches." Not "security was a concern".
+- The story is told in the past tense. How a thing always works, a machine or the water under the ground, is told in the present, and then all of it. Never change between the two inside one explanation. People do things: "Highwaymen attacked many of the coaches." Not "security was a concern".
 - Plain words that a friend would use across a table. Short sentences beside longer ones. Say a thing once.
 - At most four people have a name. At most five dates. No official titles, no institutions unless something happens there, no measurements unless the reader gasps at them.
 - Say who somebody is by what they do in the story, not by their career.

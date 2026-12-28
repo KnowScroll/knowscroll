@@ -1,5 +1,16 @@
 import { story } from '@knowscroll/design-tokens';
-import { groundAt, pageOf, paragraphAt, positionAt, scrolledAt, stepFrom, type PageRow, type PageShape } from './page';
+import {
+  bandOf,
+  groundAt,
+  isAtEnd,
+  pageOf,
+  paragraphAt,
+  positionAt,
+  scrolledAt,
+  stepFrom,
+  type PageRow,
+  type PageShape,
+} from './page';
 
 const row = (height: number, kind: PageRow['kind'] = 'told'): PageRow => ({ kind, height, shares: false });
 const phone: PageShape = { height: 692, unit: 360 / 412, beside: false, safeBottom: 0, peek: story.next.peek };
@@ -76,12 +87,23 @@ test('the paragraph being read is the nearest one, and none on the cover', () =>
   expect([0, 0.49, 0.5, 1, 1.49, 1.5, 6].map(paragraphAt)).toEqual([null, null, 0, 0, 0, 1, 5]);
 });
 
-test('steps go from paragraph to paragraph, and through a tall one in two', () => {
+test('steps go from paragraph to paragraph, and through a tall one without jumping over a line', () => {
   const page = pageOf(rows, phone);
   const down: number[] = [];
   for (let at = 0, next = stepFrom(page, 0, 1); next !== at; at = next, next = stepFrom(page, at, 1)) down.push(next);
-  const { rest, leave } = page.rows[2]!;
-  expect(down).toEqual(page.rows.flatMap((placed) => (placed.rest === rest ? [rest, leave] : [placed.rest])));
+  const { rest, leave, stands } = page.rows[2]!;
+  expect(down).toEqual(page.rows.flatMap((placed) => placed.stands));
+  expect([stands[0], stands.at(-1)]).toEqual([rest, leave]);
+  // No line is jumped over: every step is shorter than what is seen of the words at one time.
+  const { from, to } = bandOf(rows[2]!, phone);
+  stands.slice(1).forEach((stand, at) => expect(stand - stands[at]!).toBeLessThan(to - from));
+  expect(stands.length).toBeGreaterThan(2);
   expect(stepFrom(page, down[0]!, -1)).toBe(0);
-  expect(stepFrom(page, leave, -1)).toBe(rest);
+  expect(stepFrom(page, leave, -1)).toBe(stands.at(-2));
+});
+
+test('the Scroll has ended when the last of its words has been read, not when they begin', () => {
+  const page = pageOf([row(114), row(900, 'last')], phone);
+  const { rest, leave } = page.rows[1]!;
+  expect([isAtEnd(page, 0), isAtEnd(page, rest), isAtEnd(page, leave)]).toEqual([false, false, true]);
 });

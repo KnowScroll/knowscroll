@@ -164,7 +164,7 @@ export function ThreadScrollArticle({
 }
 
 /**
- * A v2 or v3 Scroll opened from a thread: the essay `/scroll/<id>` draws, with the same recorder, so what is read
+ * A v2, v3 or v4 Scroll opened from a thread: the reader `/scroll/<id>` draws, with the same recorder, so what is read
  * here is an ordinary encounter of the original Scroll. The thread supplies the way back and `endSlot`, its foot (the
  * finish of a part). Parts and related Scrolls are not offered: the next part is chosen in the thread, whose player is
  * the only thing that tells a place (D-153).
@@ -203,7 +203,7 @@ export function ThreadScrollV2({
       paused={!focused}
       initialStopId={initialStopId}
       momentThread={thread}
-      moves={{ universe: () => router.navigate('/universe'), done: onBack }}
+      moves={{ universe: () => router.navigate('/universe'), done: onBack, backLabel: 'Back to thread' }}
       headerNote={
         <View style={styles.back}>
           <Button label="Back to thread" icon="back" variant="ghost" size="sm" onPress={onBack} />

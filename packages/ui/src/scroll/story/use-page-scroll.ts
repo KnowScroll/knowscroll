@@ -15,11 +15,12 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { usePersonInput } from '../folio/person-input';
+import { stopScrolling, usePersonInput } from '../folio/person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
 import { scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
+import { scrollableNodeOf } from './scroller';
 import type { StoryPage } from './use-story-page';
 
 /** A place that is kept while the page settles: letters load, a card opens, the phone is turned. */
@@ -33,9 +34,13 @@ export interface PageScroll {
   readonly onSettled: () => void;
   /** The paragraph being read, or null on the cover. */
   readonly paragraph: number | null;
+  /** All of it has been read. */
+  readonly ended: boolean;
   readonly shown: boolean;
   readonly setShown: (shown: boolean) => void;
   readonly goTo: (position: number) => void;
+  /** To the end of the last words, which is further than where they begin when they are tall. */
+  readonly goToEnd: () => void;
   readonly step: (way: 1 | -1) => void;
 }
 
@@ -52,6 +57,7 @@ export function usePageScroll(
   const [scrolled] = useState(() => new Animated.Value(0));
   const [here] = useState(() => createPlace(start));
   const paragraph = useSyncExternalStore(motion.follow, motion.paragraph, motion.paragraph);
+  const ended = useSyncExternalStore(motion.follow, motion.ended, motion.ended);
   const [shown, setShown] = useState(controlsAtStart.shown);
 
   const place = useCallback(
@@ -74,7 +80,15 @@ export function usePageScroll(
     const timer = setTimeout(here.letGo, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [here]);
-  usePersonInput(scroller, here.letGo);
+  // A glide the reader started stops under a finger or a wheel. Otherwise it goes on below the tap, and hides what the tap called up.
+  const taken = useCallback(() => {
+    here.letGo();
+    if (!here.glided()) return;
+    stopScrolling(scroller);
+    // The browser tells of the last part of the glide only after this, and that was not the reader's own move either.
+    here.put(scrollableNodeOf(scroller)?.scrollTop ?? here.top());
+  }, [here]);
+  usePersonInput(scroller, taken);
   const onSettled = useCallback(() => {
     const kept = here.kept();
     if (kept !== null) place(kept);
@@ -101,6 +115,7 @@ export function usePageScroll(
   const go = useCallback(
     (y: number) => {
       here.letGo();
+      here.glides();
       scroller.current?.scrollTo({ y, animated: !still });
     },
     [here, still],
@@ -111,6 +126,7 @@ export function usePageScroll(
     onScroll,
     onSettled,
     paragraph,
+    ended,
     shown,
     setShown: useCallback(
       (next: boolean) => {
@@ -120,6 +136,7 @@ export function usePageScroll(
       [here],
     ),
     goTo: useCallback((position: number) => go(scrolledAt(page, position)), [page, go]),
+    goToEnd: useCallback(() => go(page.rows.at(-1)?.leave ?? 0), [page, go]),
     step: useCallback((way: 1 | -1) => go(stepFrom(page, here.top(), way)), [page, here, go]),
   };
 }

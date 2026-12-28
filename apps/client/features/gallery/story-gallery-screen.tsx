@@ -2,10 +2,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { readingMinutesOf, readScroll, type Scroll } from '@knowscroll/scroll-model';
+import { coverOf, readingMinutesOf, readScroll, type Scroll } from '@knowscroll/scroll-model';
 import {
   DisplayProvider,
   StoryActions,
+  StoryCover,
   StoryReader,
   StoryTopRow,
   type ReaderHandle,
@@ -39,7 +40,7 @@ interface StoryGalleryRecord {
 /**
  * The reader of a Scroll over a test story (`/gallery-story`, gallery builds only). Query: `story` (manchester, homepage, watch,
  * longest, shortest), `stop` (open at that paragraph), `motion=reduce`, `scale` (text size, 1 to 2), `end=slot` (something of the
- * screen's own at the end), `next=none`.
+ * screen's own at the end), `next=none`, `view=cover` (its cover as the feed shows it).
  */
 export function StoryGalleryScreen() {
   useDocumentTitle('Story gallery');
@@ -77,14 +78,30 @@ export function StoryGalleryScreen() {
     { icon: 'more', label: 'More', onPress: press('more') },
   ];
   const scale = Number(first(params.scale) ?? '1');
+  const display = { textScale: scale, ...(first(params.motion) === 'reduce' ? { reducedMotion: true } : {}) };
+  const foot = `${String(Math.max(1, Math.round(readingMinutesOf(scroll))))} min`;
+  if (first(params.view) === 'cover')
+    return (
+      <DisplayProvider value={display}>
+        <StoryCover
+          title={scroll.title}
+          dek={scroll.dek}
+          foot={foot}
+          picture={coverOf(scroll)}
+          paused={false}
+          safeTop={insets.top}
+          open={{ word: 'Continue', label: `Continue ${scroll.title}`, onPress: press('open') }}
+          next={{ label: 'Next cover', onPress: press('next') }}
+          previous={{ label: 'Cover before', onPress: press('previous') }}
+        />
+      </DisplayProvider>
+    );
   return (
-    <DisplayProvider
-      value={{ textScale: scale, ...(first(params.motion) === 'reduce' ? { reducedMotion: true } : {}) }}
-    >
+    <DisplayProvider value={display}>
       <StoryReader
         key={scroll.assetId}
         scroll={scroll}
-        foot={`${String(Math.max(1, Math.round(readingMinutesOf(scroll))))} min`}
+        foot={foot}
         observer={observer}
         paused={false}
         initialStopId={first(params.stop)}

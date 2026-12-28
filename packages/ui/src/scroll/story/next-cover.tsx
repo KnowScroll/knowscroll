@@ -82,7 +82,11 @@ export function NextCover({
         {next.label}
       </Text>
       <View style={[styles.words, { left, width, top: titleAt }]}>
-        <Text allowFontScaling={false} style={[storyStyle('nextTitle', size), evenLines, { color: colour }]}>
+        <Text
+          allowFontScaling={false}
+          testID="story-next-title"
+          style={[storyStyle('nextTitle', size), evenLines, { color: colour }]}
+        >
           {title}
         </Text>
       </View>

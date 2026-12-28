@@ -36,6 +36,8 @@ export interface PlacedRow {
   /** The page is scrolled this far when its words can be read, and this far when the last of them has been read. */
   readonly rest: number;
   readonly leave: number;
+  /** Where the page stands while it is read, one after another: only words that are taller than their band have more than one. */
+  readonly stands: readonly number[];
 }
 
 export interface Page {
@@ -75,11 +77,20 @@ export function bandOf({ kind, shares }: Pick<PageRow, 'kind' | 'shares'>, shape
   return { from, to, middle: kind === 'last' ? (from + to) / 2 : middle.reading * height };
 }
 
+/** One step through tall words leaves some of what was just read on the screen. */
+const STEP_SHARE = 0.75;
+
 /** Where words of this height stand in their band. Words that are taller than it start at its top and are read on by scrolling. */
-function restOf(wordsTop: number, tall: number, band: Band): { readonly rest: number; readonly leave: number } {
-  if (tall > band.to - band.from) return { rest: wordsTop - band.from, leave: wordsTop + tall - band.to };
+function restOf(wordsTop: number, tall: number, band: Band): Pick<PlacedRow, 'rest' | 'leave' | 'stands'> {
+  const seen = band.to - band.from;
+  if (tall > seen) {
+    const rest = wordsTop - band.from;
+    const leave = wordsTop + tall - band.to;
+    const steps = Math.ceil((leave - rest) / (STEP_SHARE * seen));
+    return { rest, leave, stands: Array.from({ length: steps + 1 }, (_, step) => mix(rest, leave, step / steps)) };
+  }
   const rest = wordsTop - clamp(band.middle - tall / 2, band.from, band.to - tall);
-  return { rest, leave: rest };
+  return { rest, leave: rest, stands: [rest] };
 }
 
 export function pageOf(rows: readonly PageRow[], shape: PageShape): Page {
@@ -143,9 +154,15 @@ export function groundAt(
 export const paragraphAt = (position: number): number | null =>
   position < 0.5 ? null : Math.floor(position + 0.5) - 1;
 
-/** Where the arrow keys and the space bar go: the next place to read from, or the one before. A tall paragraph is read in two steps. */
+/** The last words have been read to their end, or as good as: a thumb rarely stops at the very last pixel. */
+export function isAtEnd(page: Page, scrolled: number): boolean {
+  const last = page.rows.at(-1);
+  return last !== undefined && scrolled >= last.leave - story.breath;
+}
+
+/** Where the arrow keys and the space bar go: the next place to read from, or the one before. */
 export function stepFrom(page: Page, scrolled: number, way: 1 | -1): number {
-  const stops = [0, ...page.rows.flatMap(({ rest, leave }) => (leave > rest ? [rest, leave] : [rest]))];
+  const stops = [0, ...page.rows.flatMap(({ stands }) => stands)];
   const slack = 2;
   const next =
     way === 1 ? stops.find((stop) => stop > scrolled + slack) : stops.findLast((stop) => stop < scrolled - slack);

@@ -54,6 +54,13 @@ describe('the sentences of a text (labelled CI text, an invented planet)', () =>
     ]);
   });
 
+  it('never cuts a name at its initials', () => {
+    expect(splitSentences('The shop of E.V. Haughwout had it first. John F. Marin came later.')).toEqual([
+      'The shop of E.V. Haughwout had it first.',
+      'John F. Marin came later.',
+    ]);
+  });
+
   it('gives nothing for empty text and one sentence for text with no end mark', () => {
     expect(splitSentences('   ')).toEqual([]);
     expect(splitSentences('A beam with no full stop')).toEqual(['A beam with no full stop']);

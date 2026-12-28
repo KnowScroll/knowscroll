@@ -6,8 +6,8 @@ import type { PageScroll } from './use-page-scroll';
 export function pressKey(
   key: FolioKey,
   commands: ReaderCommands,
-  scroll: Pick<PageScroll, 'step' | 'goTo'>,
-  { last, toggleTextVersion }: { readonly last: number; readonly toggleTextVersion: () => void },
+  scroll: Pick<PageScroll, 'step' | 'goTo' | 'goToEnd'>,
+  toggleTextVersion: () => void,
 ): boolean {
   const go = (move: () => void): true => {
     move();
@@ -23,7 +23,7 @@ export function pressKey(
     case 'to-start':
       return go(() => scroll.goTo(0));
     case 'to-end':
-      return go(() => scroll.goTo(last));
+      return go(() => scroll.goToEnd());
     case 'text-version':
       return go(toggleTextVersion);
     case 'next-part':

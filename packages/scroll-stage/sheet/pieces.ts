@@ -62,7 +62,7 @@ export function pieceCells(name: PieceName, time: number): readonly Cell[] {
       pen.stroke('rgba(200,60,40,.5)', 0.5, [3, 3]);
       pen.save();
       pen.translate(MARGIN + width / 2, -MARGIN - height / 2);
-      PIECE_ART[name]?.(pen, { width, height, time, is: view.is, thread: view.thread, seed: 7 + index });
+      PIECE_ART[name](pen, { width, height, time, is: view.is, thread: view.thread, seed: 7 + index });
       pen.restore();
     },
   }));

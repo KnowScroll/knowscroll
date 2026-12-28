@@ -18,11 +18,11 @@ function drawSun(pen: Pen): void {
     [272, -92, 14, 0.7],
   ]);
 }
-/** A crescent, open to the left: the edge of one circle and, back again, of another. */
+/** A crescent, open to the left: the edge of one circle and, back again, of another. It hangs above the place of a big number. */
 function drawMoon(pen: Pen): void {
   pen.beginPath();
-  pen.arc(352, -262, 17, -2, 2);
-  pen.arc(341, -262, 16, 1.324, -1.324, true);
+  pen.arc(352, -322, 17, -2, 2);
+  pen.arc(341, -322, 16, 1.324, -1.324, true);
   pen.fill(DISC);
 }
 

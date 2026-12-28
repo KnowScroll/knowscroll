@@ -5,6 +5,7 @@ import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
 import { NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
+import { useIsTabBarAway } from './tab-bar-away';
 
 type NavigationTone = 'paper' | 'space' | 'daylight';
 
@@ -41,6 +42,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
   const { state: account } = useAccountScopeIfPresent();
   // Talk shows a dot (never a count) while a friend's message waits.
   const unread = useTalkInbox(account.status === 'signed_in' ? account.scope : undefined).unread;
+  const away = useIsTabBarAway();
   const routeName = state.routes[state.index]?.name;
   const active = asDestination(routeName);
   // Talk's navigation stands on Talk's ground: the dark sky, or Daylight (D-154, D-503).
@@ -66,6 +68,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
       />
     );
   }
+  if (away) return null;
   return (
     <FloatingTabBar
       active={active}

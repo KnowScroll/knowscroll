@@ -10,6 +10,10 @@ export interface Place {
   /** The position to come back to while the page settles, or null once the reader has moved on their own. */
   readonly kept: () => number | null;
   readonly letGo: () => void;
+  /** The page starts to glide by itself. */
+  readonly glides: () => void;
+  /** Whether it has glided since this was last asked. */
+  readonly glided: () => boolean;
   readonly showControls: (shown: boolean) => void;
 }
 
@@ -17,6 +21,7 @@ export function createPlace(start: number): Place {
   let top = 0;
   let kept: number | null = start;
   let controls: Controls = controlsAtStart;
+  let gliding = false;
   return {
     top: () => top,
     moved(next) {
@@ -30,6 +35,14 @@ export function createPlace(start: number): Place {
     kept: () => kept,
     letGo() {
       kept = null;
+    },
+    glides() {
+      gliding = true;
+    },
+    glided() {
+      const was = gliding;
+      gliding = false;
+      return was;
     },
     showControls(shown) {
       controls = controlsSet(shown);

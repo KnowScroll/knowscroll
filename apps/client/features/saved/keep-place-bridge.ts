@@ -6,7 +6,7 @@ import {
 } from '@knowscroll/client-core';
 import type { KeepAssetRef, KeepEntrySnapshot, KeepPosition } from '@knowscroll/contracts';
 import type { EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
-import { positionIds } from '../scroll/scroll-session';
+import { placeIn, positionIds } from '../scroll/scroll-session';
 import { newCommandId } from '../../platform/command-id';
 
 export type AvailableKeep = Extract<KeepEntrySnapshot, { status: 'available' }>;
@@ -215,13 +215,15 @@ export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep)
       playing: false,
       muted: false,
     };
-  if (entry.kind === 'scroll' && p.kind === 'scroll' && positionIds(entry.scroll).includes(p.blockId))
+  // A place kept in an earlier revision may have another name now.
+  const place = entry.kind === 'scroll' && p.kind === 'scroll' ? placeIn(entry.scroll, p.blockId) : undefined;
+  if (p.kind === 'scroll' && place !== undefined)
     return {
       kind: 'scroll',
       value: {
         assetId: entry.offer.assetId,
         revision: entry.offer.assetRevision,
-        blockId: p.blockId,
+        blockId: place,
         offsetWithinBlock: p.offsetWithinBlock,
       },
     };

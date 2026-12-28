@@ -26,7 +26,7 @@ export const OBJECTS = {
     size: [70, 70],
     rest: 'table',
     looks: ['round', 'tall', 'pocket'],
-    states: ['running', 'stopped'],
+    states: ['running', 'stopped', 'broken'],
     canBeThread: true,
     words: 'a clock',
   },
