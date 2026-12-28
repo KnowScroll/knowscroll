@@ -22,8 +22,10 @@ const ROWS = [
 ] as const;
 
 const SHADES = [undefined, WARM[3], '#57524A', '#847C6B'] as const;
-const WALK_FRAMES = 8;
-const CHEER_FRAMES = 6;
+/** How many drawings a stride and a cheer are cut into, near and far. */
+const NEAR = { walk: 8, cheer: 6, kinds: 9 };
+/** Far off, where nobody can tell: fewer drawings and fewer kinds of people, so that a host of a hundred stays light. */
+const FAR = { walk: 4, cheer: 3, kinds: 3 };
 const CHEER_PERIOD = Math.PI / 2.5;
 
 interface Place {
@@ -57,19 +59,19 @@ function tonesOf(shade: number, tones: Tones): Tones {
 const frameOf = (share: number, frames: number): number => Math.floor((((share % 1) + 1) % 1) * frames);
 
 /** What one person of the crowd is doing now, rounded so that a few drawings serve everybody. */
-function momentOf(look: Look, index: number): Parameters<typeof drawPerson>[1] {
+function momentOf(look: Look, index: number, frames: typeof NEAR): Parameters<typeof drawPerson>[1] {
   const weight = (state: string): number => Math.round(look.is(state) * 4) / 4;
   const walking = weight('walking');
   const cheering = weight('cheering');
   const standing = clamp(1 - walking - cheering);
-  const walkFrame = walking > 0 ? frameOf(look.travelled / 27 + chance(index + 3), WALK_FRAMES) : 0;
-  const cheerFrame = cheering > 0 ? frameOf(look.time / CHEER_PERIOD + chance(index + 5), CHEER_FRAMES) : 0;
+  const walkFrame = walking > 0 ? frameOf(look.travelled / 27 + chance(index + 3), frames.walk) : 0;
+  const cheerFrame = cheering > 0 ? frameOf(look.time / CHEER_PERIOD + chance(index + 5), frames.cheer) : 0;
   return {
     look: '',
     is: (state) =>
       state === 'walking' ? walking : state === 'cheering' ? cheering : state === 'standing' ? standing : 0,
-    time: (cheerFrame / CHEER_FRAMES) * CHEER_PERIOD,
-    travelled: (walkFrame / WALK_FRAMES) * 27,
+    time: (cheerFrame / frames.cheer) * CHEER_PERIOD,
+    travelled: (walkFrame / frames.walk) * 27,
     seed: 0,
     tones: look.tones,
   };
@@ -77,8 +79,9 @@ function momentOf(look: Look, index: number): Parameters<typeof drawPerson>[1] {
 
 function drawMember(pen: Pen, look: Look, { x, row, index }: Place, fade: number): void {
   const members = MEMBERS[look.look] ?? MEMBERS.people!;
-  const who = members[Math.floor(chance(index + 11) * members.length)] ?? 'man';
-  const moment = momentOf(look, index);
+  const detail = row.shade > 1 ? FAR : NEAR;
+  const who = members[Math.floor(chance(index + 11) * Math.min(members.length, detail.kinds))] ?? 'man';
+  const moment = momentOf(look, index, detail);
   const tones = tonesOf(row.shade, look.tones);
   const mix = `${moment.is('walking')} ${moment.is('cheering')}`;
   const key = `crowd ${who} ${tones.ink} ${mix} ${moment.time} ${moment.travelled}`;
