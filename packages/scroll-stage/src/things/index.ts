@@ -43,6 +43,7 @@ import { sheaves } from './sheaves.js';
 import { star } from './star/index.js';
 import { strongbox } from './strongbox.js';
 import { sun } from './sun.js';
+import { train } from './vehicles/train.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
@@ -91,6 +92,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   star,
   strongbox,
   sun,
+  train,
   warehouse,
   wave,
   whale,
