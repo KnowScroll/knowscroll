@@ -197,7 +197,7 @@ function drawLoad(pen: Pen, look: Look): void {
   pen.save();
   pen.fade(Math.min(1, loaded * 1.6));
   // It is heaved off the roof and back.
-  pen.translate(-9 - (1 - loaded) * 14, -47.6 - (1 - loaded) * 16);
+  pen.translate(-4.4 - (1 - loaded) * 14, -47.6 - (1 - loaded) * 16);
   pen.scale(1.2);
   pen.rotate(-(1 - loaded) * 0.5);
   drawChest(pen, { open: 0, thread: look.thread, tones: look.tones });
