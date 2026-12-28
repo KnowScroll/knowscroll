@@ -63,12 +63,7 @@ function townHouse(pen: Pen, tones: Tones): void {
   box(pen, -8, -23.5, 16, 1.8, cut, 0.2);
 }
 
-/** A low cottage under thatch, with one little window looking out of the straw. */
-function cottageHouse(pen: Pen, tones: Tones): void {
-  const { ink, cut, mid } = tones;
-  box(pen, 13, -70, 8, 26, ink, 0.6);
-  box(pen, -28, -30, 56, 32, ink, 0.7);
-  bricks(pen, { x: -26, y: -26, width: 52, height: 24 }, mid, 20, 3);
+function thatch(pen: Pen, { ink, cut, mid }: Tones): void {
   blob(
     pen,
     [
@@ -120,6 +115,15 @@ function cottageHouse(pen: Pen, tones: Tones): void {
     cut,
     0.9,
   );
+}
+
+/** A low cottage under thatch, with one little window looking out of the straw. */
+function cottageHouse(pen: Pen, tones: Tones): void {
+  const { ink, cut, mid } = tones;
+  box(pen, 13, -70, 8, 26, ink, 0.6);
+  box(pen, -28, -30, 56, 32, ink, 0.7);
+  bricks(pen, { x: -26, y: -26, width: 52, height: 24 }, mid, 20, 3);
+  thatch(pen, tones);
   door(pen, tones, 23, true);
   cuts(pen, cut, [
     [-23, -8.6, 12, 0.7],

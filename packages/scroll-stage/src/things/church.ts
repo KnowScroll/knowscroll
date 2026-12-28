@@ -68,32 +68,9 @@ function nave(pen: Pen, tones: Tones): void {
   bricks(pen, { x: -12, y: -13, width: 52, height: 12 }, mid, 12, 2);
 }
 
-/** The west tower: a clock, the open belfry, battlements and a needle of a spire. */
-function tower(pen: Pen, tones: Tones): void {
+/** What the tower shows the street: the open belfry, the clock and the door. */
+function towerFace(pen: Pen, tones: Tones): void {
   const { ink, cut, mid, paper } = tones;
-  box(pen, -46, -104, 31, 106, ink, 0.4);
-  box(pen, -48, -107, 35, 5, ink, 0.2);
-  for (const x of [-48, -38, -28, -18]) box(pen, x, -112, 5, 6, ink, 0.2);
-  shape(
-    pen,
-    [
-      [-42, -106],
-      [-30.5, -141],
-      [-19, -106],
-    ],
-    ink,
-    0.25,
-    3,
-  );
-  box(pen, -31.3, -147, 1.6, 9, ink, 0);
-  box(pen, -34, -144, 7, 1.5, ink, 0);
-  cuts(pen, cut, [
-    [-39, -108, 30, 0.8, -1.3],
-    [-46, -103.4, 31, 0.7],
-    [-46, -74, 31, 0.8],
-    [-46, -45, 31, 0.8],
-    [-44, -100, 70, 0.5, Math.PI / 2],
-  ]);
   // The belfry, with slats across its two openings.
   for (const x of [-41, -28]) {
     pen.beginPath();
@@ -134,6 +111,35 @@ function tower(pen: Pen, tones: Tones): void {
     0.15,
   );
   cuts(pen, mid, [[-31, -22, 22, 0.6, Math.PI / 2]]);
+}
+
+/** The west tower: a clock, the open belfry, battlements and a needle of a spire. */
+function tower(pen: Pen, tones: Tones): void {
+  const { ink, cut } = tones;
+  box(pen, -46, -104, 31, 106, ink, 0.4);
+  box(pen, -48, -107, 35, 5, ink, 0.2);
+  for (const x of [-48, -38, -28, -18]) box(pen, x, -112, 5, 6, ink, 0.2);
+  shape(
+    pen,
+    [
+      [-42, -106],
+      [-30.5, -141],
+      [-19, -106],
+    ],
+    ink,
+    0.25,
+    3,
+  );
+  box(pen, -31.3, -147, 1.6, 9, ink, 0);
+  box(pen, -34, -144, 7, 1.5, ink, 0);
+  cuts(pen, cut, [
+    [-39, -108, 30, 0.8, -1.3],
+    [-46, -103.4, 31, 0.7],
+    [-46, -74, 31, 0.8],
+    [-46, -45, 31, 0.8],
+    [-44, -100, 70, 0.5, Math.PI / 2],
+  ]);
+  towerFace(pen, tones);
 }
 
 export const church: DrawThing = (pen, look) => {

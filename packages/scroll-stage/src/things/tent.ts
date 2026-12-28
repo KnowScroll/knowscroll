@@ -92,6 +92,28 @@ function frame(pen: Pen, tones: Tones): void {
   );
 }
 
+/** The shadow of somebody sitting up with a book, thrown on the wall of the tent. */
+function reader(pen: Pen, lit: number, ink: string): void {
+  pen.save();
+  pen.fade(lit * 0.85);
+  dot(pen, -13, -23, 4, ink);
+  blob(
+    pen,
+    [
+      [-21, -2],
+      [-19, -14],
+      [-14, -19],
+      [-9, -15],
+      [-8, -9],
+      [-1, -8],
+      [-2, -2],
+    ],
+    ink,
+  );
+  box(pen, -5, -14, 4, 6, ink, 0.2);
+  pen.restore();
+}
+
 /** The canvas itself, dull by day and glowing when somebody has a lamp inside. */
 function canvas(pen: Pen, look: Look): void {
   const { ink } = look.tones;
@@ -128,25 +150,7 @@ function canvas(pen: Pen, look: Look): void {
     pen.fade(lit);
     panels(glass, shine);
     pen.restore();
-    // The shadow of somebody sitting up with a book is thrown on the wall of the tent.
-    pen.save();
-    pen.fade(lit * 0.85);
-    dot(pen, -13, -23, 4, ink);
-    blob(
-      pen,
-      [
-        [-21, -2],
-        [-19, -14],
-        [-14, -19],
-        [-9, -15],
-        [-8, -9],
-        [-1, -8],
-        [-2, -2],
-      ],
-      ink,
-    );
-    box(pen, -5, -14, 4, 6, ink, 0.2);
-    pen.restore();
+    reader(pen, lit, ink);
   }
   // The door flaps are tied back.
   shape(
