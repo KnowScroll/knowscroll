@@ -1,4 +1,5 @@
-import { checkStaging, STAGE_LANGUAGE_VERSION, type StagedParagraph } from '@knowscroll/scroll-model/stage';
+import { checkStaging, type StagedParagraph } from '@knowscroll/scroll-model/admission';
+import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutUnproven } from './fact-check.js';

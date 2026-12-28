@@ -1,5 +1,5 @@
 import { countWords } from '@knowscroll/scroll-model/producer';
-import { shapeFaults, type Fault } from '@knowscroll/scroll-model/stage';
+import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { bannedNames } from '../banned-names.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';

@@ -1,4 +1,4 @@
-import { shapeFaults, type Fault } from '@knowscroll/scroll-model/stage';
+import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';

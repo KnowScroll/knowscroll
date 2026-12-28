@@ -1,13 +1,5 @@
-import {
-  checkStaging,
-  shapeFaults,
-  STAGE_LANGUAGE_VERSION,
-  STAGE_LIMITS,
-  type Drawing,
-  type Fault,
-  type StagedParagraph,
-  type Staging,
-} from '@knowscroll/scroll-model/stage';
+import { checkStaging, shapeFaults, type Fault, type StagedParagraph } from '@knowscroll/scroll-model/admission';
+import { STAGE_LANGUAGE_VERSION, STAGE_LIMITS, type Drawing, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';

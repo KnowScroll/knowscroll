@@ -1,4 +1,4 @@
-import type { Fault } from '@knowscroll/scroll-model/stage';
+import type { Fault } from '@knowscroll/scroll-model/admission';
 
 /** What a model is asked in one step of making a Scroll. The research is data and stands in `user`; `system` holds only rules. */
 export interface StepRequest {
