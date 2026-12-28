@@ -4,12 +4,15 @@ import { barrel } from './barrel.js';
 import { bed } from './bed.js';
 import { bell } from './bell.js';
 import { book } from './book.js';
+import { bottle } from './bottle.js';
 import { candle } from './candle.js';
 import { chair } from './chair.js';
 import { clock } from './clock.js';
 import { coins } from './coins.js';
 import { crate } from './crate.js';
+import { cup } from './cup.js';
 import { door } from './door.js';
+import { jar } from './jar.js';
 import { key } from './key.js';
 import { lamp } from './lamp.js';
 import { letter } from './letter.js';
@@ -24,12 +27,15 @@ export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
   bed,
   bell,
   book,
+  bottle,
   candle,
   chair,
   clock,
   coins,
   crate,
+  cup,
   door,
+  jar,
   key,
   lamp,
   letter,
