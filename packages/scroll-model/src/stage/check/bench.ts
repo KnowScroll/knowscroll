@@ -104,15 +104,18 @@ function checkSlide(part: BenchPart, move: Extract<Move, { do: 'slide' }>, fault
 }
 
 function checkBend(part: BenchPart, move: Extract<Move, { do: 'bend' }>, faults: Faults): void {
-  const lines = 'strokes' in part ? part.strokes.filter((stroke) => stroke.draw === 'line') : [];
-  const line = lines[0];
-  if (line === undefined || lines.length > 1)
-    return faults.add(`only a part you drew with exactly one line can bend, and "${move.part}" has ${lines.length}`);
+  const courses =
+    'strokes' in part ? part.strokes.flatMap((stroke) => ('points' in stroke ? [stroke.points] : [])) : [];
+  const course = courses[0];
+  if (course === undefined || courses.length > 1)
+    return faults.add(
+      `only a part you drew with exactly one line or shape can bend, and "${move.part}" has ${courses.length}`,
+    );
   faults
     .at('points')
     .need(
-      line.points.length === move.points.length,
-      `the line has ${line.points.length} points: give it ${line.points.length} again, not ${move.points.length}`,
+      course.length === move.points.length,
+      `it has ${course.length} points: give it ${course.length} again, not ${move.points.length}`,
     );
 }
 
