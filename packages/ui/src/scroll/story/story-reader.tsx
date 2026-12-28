@@ -167,6 +167,21 @@ export function StoryReader(props: StoryReaderProps) {
                 <ShareSlider key={index} pair={pair} index={index} frame={frame} motion={motion} />
               ))}
             </Pinned>
+            {/* The controls lie in the page itself, so that a thumb or a wheel that starts on them moves the page too. */}
+            <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.controls}>
+              <View pointerEvents="box-none" style={[styles.screen, { height: frame.height }]}>
+                <ControlsLayer
+                  shown={there}
+                  still={still}
+                  top={props.top}
+                  actions={props.actions}
+                  insets={insets}
+                  frame={frame}
+                  motion={motion}
+                  onWanted={() => setShown(true)}
+                />
+              </View>
+            </Pinned>
             <View style={[styles.cover, { height: coverRoom(frame.height) }]}>
               <CoverWords text={cover} picture={scroll.staging} frame={frame} motion={motion} />
             </View>
@@ -205,16 +220,6 @@ export function StoryReader(props: StoryReaderProps) {
           </View>
         </ReaderFocus>
       </Animated.ScrollView>
-      <ControlsLayer
-        shown={there}
-        still={still}
-        top={props.top}
-        actions={props.actions}
-        insets={insets}
-        frame={frame}
-        motion={motion}
-        onWanted={() => setShown(true)}
-      />
       <SelectionMenu onAsk={commands.askAbout === undefined ? undefined : askAbout} />
     </View>
   );
@@ -225,6 +230,8 @@ const styles = StyleSheet.create({
   scroller: { flex: 1, minHeight: 0 },
   picture: { height: 0, zIndex: 2 },
   sliders: { height: 0, zIndex: 5 },
+  controls: { height: 0, zIndex: 7 },
+  screen: { position: 'absolute', top: 0, left: 0, right: 0 },
   cover: { zIndex: 3 },
   end: { zIndex: 4, backgroundColor: story.colour.ground, paddingHorizontal: story.side.left },
 });

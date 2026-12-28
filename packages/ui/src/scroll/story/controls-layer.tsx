@@ -7,7 +7,8 @@ import { Moving } from './moving';
 
 const { controls, colour } = story;
 const SLIDE_MS = 180;
-const AWAY = controls.height + 2 * controls.inset;
+/** They slide this far as they fade, and no further: a browser scrolls the page to a control that takes the focus outside the screen. */
+const AWAY = controls.inset;
 
 /** 0 when the controls are away, 1 when they are there. */
 function useShown(shown: boolean, still: boolean): Animated.Value {
@@ -70,7 +71,7 @@ export function ControlsLayer({
         pointerEvents={over}
         onFocus={onWanted}
         testID="story-top"
-        style={[styles.up, { top: insets.top + controls.inset }, slide(-AWAY - insets.top)]}
+        style={[styles.up, { top: insets.top + controls.inset }, slide(-AWAY)]}
       >
         {top}
       </Animated.View>
@@ -80,12 +81,7 @@ export function ControlsLayer({
         pointerEvents="box-none"
         style={[styles.down, frame.beside ? { left: frame.words.left, width: frame.words.width } : styles.across]}
       >
-        <Animated.View
-          pointerEvents={over}
-          onFocus={onWanted}
-          testID="story-actions"
-          style={slide(AWAY + insets.bottom)}
-        >
+        <Animated.View pointerEvents={over} onFocus={onWanted} testID="story-actions" style={slide(AWAY)}>
           <View pointerEvents="none" style={styles.ground} />
           <View style={{ paddingHorizontal: controls.inset, paddingBottom: controls.inset + insets.bottom }}>
             {actions}

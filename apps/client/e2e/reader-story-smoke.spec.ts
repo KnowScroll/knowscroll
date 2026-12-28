@@ -96,6 +96,18 @@ test('a story fills the phone: the tab bar is away, and the controls step back w
   await expect(tabBar(page)).toBeVisible();
 });
 
+test('the page moves too when the wheel turns over the row of actions', async ({ page }) => {
+  await openFromExplore(page, { devicePreferences: { keepControls: true } });
+  const before = await topOf(page);
+  const { x, y, width, height } = (await controls(page).getByRole('group').boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  // The first turn may only stop the glide to the first paragraph.
+  await expect(async () => {
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => topOf(page), { timeout: 300 }).toBeGreaterThan(before + 100);
+  }).toPass();
+});
+
 test('the setting keeps the controls on the page', async ({ page }) => {
   await openFromExplore(page, { devicePreferences: { keepControls: true } });
   await readTo(page, third.id);
