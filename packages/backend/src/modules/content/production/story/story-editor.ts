@@ -7,7 +7,7 @@ import { ANSWER_RULES, EXAMPLES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInpu
  * Reads the draft as a bored stranger would and writes it again. A model that writes from research keeps too much of it, whatever it is
  * told; the same model sees that at once when the draft is somebody else's.
  */
-export const STORY_EDITOR_VERSION = 'story-editor.v5';
+export const STORY_EDITOR_VERSION = 'story-editor.v6';
 
 const RULES = `You are the last editor of a page that people open instead of a feed. You get the draft of a short true story, its plan, and the research behind it. The draft has the facts. You make it a story that nobody puts down, and you send back the whole text.
 
@@ -21,7 +21,8 @@ First read the draft as somebody standing in a queue with a phone. Then:
 - What has to be explained takes three paragraphs at most, as things that move before our eyes, in words that a fourteen-year-old uses.
 - The last paragraph ends on the thread of the plan, changed, with something that the research really says. No lesson, no "today", no summary.
 - The one we follow is never gone for more than two paragraphs. What happened decades later, to others, goes.
-- The first paragraph is a moment with somebody in it. No background before it.
+- The first paragraph is a moment with somebody in it, and says where and when we are. No background before it.
+- Take out whatever tells the end too early, and whatever the paragraph before has already said.
 - The title is a thing or a moment, not a question. The line under it makes you want the first paragraph and gives nothing away.
 - ${STORY_LIMITS.words.asked.join(' to ')} words, ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} paragraphs, most of 10 to 35 words, none over ${String(STORY_LIMITS.paragraphWords)}.
 
