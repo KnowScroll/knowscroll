@@ -20,6 +20,7 @@ const passage = (handle: string, text: string): EvidencePassage => ({
 const passages = [
   passage('e1', 'The lamp of the lighthouse was reported dark on 15 December 1900 by a passing steamer.'),
   passage('e2', 'The relief keeper said: "The clock was stopped, the beds were empty and the gate was shut."'),
+  passage('e3', 'That day, he said, was the longest of his life. He called and nobody came.'),
 ];
 const problems = (result: {
   readonly ok: boolean;
@@ -64,9 +65,9 @@ describe('the story step', () => {
       value: { kind: 'none', why: 'Nobody is named.' },
     });
   });
-  it('refuses a passage that does not exist', () => {
-    const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: ['e9'] };
-    const plan = {
+  const planned = (cite: string): string => {
+    const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: [cite] };
+    return JSON.stringify({
       follow: 'the keepers',
       wants: 'to keep the light',
       stake: 'three lives',
@@ -74,8 +75,15 @@ describe('the story step', () => {
       inside: null,
       thread: { object: 'the lamp', opens: 'dark', closes: 'lit', cites: ['e1'] },
       lastLine: 'The lamp was lit again.',
-    };
-    expect(problems(readStory(JSON.stringify(plan), input))).toContain('no passage e9');
+    });
+  };
+  it('refuses a passage that does not exist', () => {
+    expect(problems(readStory(planned('e9'), input))).toContain('no passage e9');
+  });
+  it('shows how it works when the subject asks for that', () => {
+    expect(problems(readStory(planned('e1'), input))).toBe('');
+    const asked = { ...input, brief: 'Three keepers. Show how the lamp turns.' };
+    expect(problems(readStory(planned('e1'), asked))).toContain('the subject asks to show how it works');
   });
 });
 
@@ -131,6 +139,11 @@ describe('the words step', () => {
       'not word for word',
     ],
     [
+      'a sentence about the speaker, given as their own words',
+      { quote: 'That day, he said, was the longest of his life.', by: 'the relief keeper', cites: ['e3'] },
+      'it is not what they said',
+    ],
+    [
       'a word about the telling',
       { text: 'Each one is a change you could draw.', cites: [] },
       'talks about the telling',
@@ -181,6 +194,18 @@ describe('the words step', () => {
     };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
+  });
+  it('hears a repeat sooner when it stands beside what it repeats', () => {
+    const said = (text: string) => ({ text, strong: [], cites: [] });
+    const patched = said(
+      'So Caesar pulls back across the Channel. He takes only the ships that can be patched with wreckage from the others.',
+    );
+    const again = said(
+      'Only the ships that can be patched with wreckage go with him, and they cross back over the sea.',
+    );
+    const rest = story(good).paragraphs.slice(1);
+    expect(problems(read(good, { paragraphs: [patched, again, ...rest] }))).toContain('says the same as paragraph 0');
+    expect(problems(read(good, { paragraphs: [patched, ...rest, again] }))).not.toContain('says the same');
   });
   it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
     const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';

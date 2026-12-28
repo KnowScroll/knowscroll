@@ -1,6 +1,6 @@
 import { blob, cuts, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import type { Scene } from './props.js';
+import type { Scene } from './scene.js';
 
 /** A full sack on the back, tied at the neck and held over the shoulder. */
 export function sack(pen: Pen, { joints, tones }: Scene): void {

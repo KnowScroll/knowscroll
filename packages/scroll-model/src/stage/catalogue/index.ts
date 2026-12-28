@@ -4,7 +4,7 @@ import { LIVING } from './living.js';
 import { OBJECTS } from './objects.js';
 import { WORLD } from './world.js';
 
-export type { Catalogue, Rest, ThingEntry } from './entry.js';
+export type { Rest, ThingEntry } from './entry.js';
 export { PERSON_LOOKS } from './living.js';
 
 const catalogue = { ...LIVING, ...BUILT, ...OBJECTS, ...WORLD } as const;
