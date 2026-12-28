@@ -333,6 +333,11 @@ describe('slips that can only mean one thing', () => {
     const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '20000' }] };
     expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '£20,000' }] });
   });
+  it('leaves out the unit of a number that would be too long for the picture', () => {
+    const paragraphs = new Map([['p1', 'The grid had 1,000,000 pixels.']]);
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '1000000 pixels' }] };
+    expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '1,000,000' }] });
+  });
   it('leaves out a number, a label and a state that say nothing true', () => {
     const beat = { p: 'p1', shot: 'alone', main: 'lamp' };
     const strange = { number: '82', label: { on: 'lamp', text: 'despair' }, now: { lamp: 'sad' } };

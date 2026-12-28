@@ -1,5 +1,5 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import { isThingName, THINGS } from '@knowscroll/scroll-model/stage';
+import { isThingName, STAGE_LIMITS, THINGS } from '@knowscroll/scroll-model/stage';
 
 /**
  * Reads a slip that can only mean one thing as that thing: a line without a width, "left 20" for "right -20", a wide view that does not
@@ -90,12 +90,13 @@ export interface TextOfStory {
 
 const FIGURE = /[£$€]?\d(?:[\d,.]*\d)?%?/gu;
 const digitsOf = (figure: string): string => figure.replace(/\D/gu, '');
-/** The number as the paragraph writes it: a model leaves out the comma or the pound sign. */
-const asWritten = (number: string, paragraph: string): string =>
-  number.replace(FIGURE, (figure) => {
-    const written = paragraph.match(FIGURE) ?? [];
-    return written.find((each) => digitsOf(each) === digitsOf(figure)) ?? figure;
-  });
+/** The number as the paragraph writes it: a model leaves out the comma or the pound sign. A unit that makes it too long is left out. */
+function asWritten(number: string, paragraph: string): string {
+  const written = paragraph.match(FIGURE) ?? [];
+  const same = (figure: string): string => written.find((each) => digitsOf(each) === digitsOf(figure)) ?? figure;
+  const whole = number.replace(FIGURE, same);
+  return whole.length <= STAGE_LIMITS.numberLetters ? whole : (whole.match(FIGURE)?.[0] ?? whole);
+}
 
 function tidyWords(told: Json, text: TextOfStory): Json {
   if (!isFields(told)) return told;
