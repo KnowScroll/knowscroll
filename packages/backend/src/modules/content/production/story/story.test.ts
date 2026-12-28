@@ -139,6 +139,11 @@ describe('the words step', () => {
       'not word for word',
     ],
     [
+      'the words of the encyclopedia, given to a person',
+      { quote: 'He called and nobody came.', by: 'the relief keeper', cites: ['e3'] },
+      'the words of the passage, not of the relief keeper',
+    ],
+    [
       'a sentence about the speaker, given as their own words',
       { quote: 'That day, he said, was the longest of his life.', by: 'the relief keeper', cites: ['e3'] },
       'it is not what they said',

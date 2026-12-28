@@ -2,6 +2,7 @@ import { countWords } from '@knowscroll/scroll-model/producer';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { bannedNames } from '../banned-names.js';
 import { STORY_LIMITS, wordsOfParagraph, type StoryWriterInput, type WrittenStory } from './story-writer.js';
+import { quotationFault } from './quotation.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
 /** What code can know about the words, without asking a model. Whether a sentence is true is the question of `fact-check.ts`. */
@@ -16,8 +17,6 @@ const SCHOOL_WORDS =
   /\b(in short|this shows|this means that|notice (?:how|that)|imagine|it turns out|little did|in conclusion|lesson|learn(?:ed|t)? (?:how|that|about)|understand(?:ing)?|explore|fascinating|remarkabl[ey]|crucial|pivotal|testament)\b/iu;
 const ABOUT_ITSELF =
   /\b(you could draw|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader|the (?:sources?|passages?|records?) (?:do|does|did|say|says)|(?:is|are|was) not (?:given|recorded in the sources?))\b/iu;
-/** Somebody who speaks for themselves does not say "he said". */
-const ABOUT_THE_SPEAKER = /\b(?:he|she|they) (?:said|says|wrote|told|recalled|added|explained)\b/iu;
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
 const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<string> =>
@@ -102,15 +101,6 @@ function styleFaults(story: WrittenStory): Fault[] {
   return faults;
 }
 
-const plain = (text: string): string =>
-  text
-    .replace(/[‘’]/gu, "'")
-    .replace(/[“”]/gu, '"')
-    .replace(/\s+/gu, ' ')
-    .replace(/\.\.\.|…/gu, '')
-    .trim()
-    .toLowerCase();
-
 /** What may never reach a reader. */
 function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
   const passages = new Map(input.passages.map((passage) => [passage.handle, passage.text]));
@@ -142,13 +132,8 @@ function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
         at,
         problem: `it says the same as paragraph ${String(twin)}; send all paragraphs again without it`,
       });
-    if ('quote' in paragraph && !quotes.some((passage) => plain(passage).includes(plain(paragraph.quote))))
-      faults.push({ at, problem: 'this quotation is not word for word in the passages it cites' });
-    if ('quote' in paragraph && ABOUT_THE_SPEAKER.test(paragraph.quote))
-      faults.push({
-        at,
-        problem: `the passage tells this about ${paragraph.by}; it is not what they said. Tell it, or quote their own words`,
-      });
+    const misquoted = 'quote' in paragraph ? quotationFault(paragraph, quotes) : null;
+    if (misquoted !== null) faults.push({ at, problem: misquoted });
   });
   return faults;
 }
