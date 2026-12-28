@@ -335,6 +335,14 @@ describe('the hint that there are parts', () => {
     expect(covered.onHint).toHaveBeenCalledTimes(1);
   });
 
+  test('is not needed any more by whoever goes to a part without it', () => {
+    const { driver, onHint } = hinted();
+    driver.go('up');
+    expect(onHint).not.toHaveBeenCalled();
+    driver.go('left');
+    expect(onHint).toHaveBeenCalledTimes(1);
+  });
+
   test('gives way to a finger that comes while it leans', () => {
     const { at, down } = hinted();
     jest.advanceTimersByTime(810);

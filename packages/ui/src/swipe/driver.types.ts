@@ -30,7 +30,7 @@ export interface SwipeSettings {
   /** What comes in beside the picture. A way without one shows its word in the empty room. */
   readonly beside: Neighbours;
   readonly onMove: (move: Move) => void;
-  /** The person has seen the picture lean to its next part. Absent for whoever has seen it before. */
+  /** The person knows now that there are parts: the picture leaned to the next one, or they went to one. Absent for whoever knew. */
   readonly onHint: (() => void) | undefined;
   /** How far a pull has got, from 0 to 1, for a meter; `undefined` when there is none. */
   readonly onFollow: ((way: Way | undefined, share: number) => void) | undefined;

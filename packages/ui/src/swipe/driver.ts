@@ -120,7 +120,9 @@ export function createSwipeDriver(first: SwipeSettings, { tell, show }: Drawing)
     else picture.slide(beside.to, ARRIVE_MS, options);
   };
   const leave = (way: Way, move: Move) => {
-    const { still, swapsInPlace, onMove } = settings;
+    const { still, swapsInPlace, onMove, onHint } = settings;
+    // Whoever goes to a part has found out that there are parts.
+    if (way === 'left' || way === 'right') onHint?.();
     const { width, height } = picture.size();
     if (still || width === 0 || height === 0) {
       quiet();

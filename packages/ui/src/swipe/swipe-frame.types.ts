@@ -23,7 +23,10 @@ export interface SwipeFrameProps {
   readonly itemKey: string;
   /** What comes in beside the picture, for each way that has something to show. Without it a way has only its word. */
   readonly beside?: DrawnNeighbours | undefined;
-  /** It leans to the next part once, if the person leaves it alone, and then calls this. Absent for a person who has seen it. */
+  /**
+   * It leans to the next part once, if the person leaves it alone, and then calls this; also when they go to a part by themselves.
+   * Absent for a person who knows.
+   */
   readonly onHint?: (() => void) | undefined;
   /** Off while a sheet is open, the next one is being opened, or the screen is not in front. */
   readonly enabled: boolean;
