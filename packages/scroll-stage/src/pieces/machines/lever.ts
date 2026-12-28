@@ -1,38 +1,47 @@
 import { cuts, type Spot } from '../../pen/marks.js';
+import type { Pen } from '../../pen/pen.js';
 import type { DrawPiece } from '../look.js';
 import { cutColour, edged, RIM } from '../rim.js';
 import { alongLonger, circle, hatch, pierced, pin } from './metal.js';
 
-/** A long beam, thickest at the pin in its middle, with a hole at each end for what it moves. */
+/** The wedge a beam rocks on, its point under the middle, standing on a small foot. */
+function wedge(pen: Pen, under: number, high: number, thread: boolean): void {
+  const wide = high * 0.95;
+  const spots: readonly Spot[] = [
+    [0, under - 1],
+    [wide * 0.8, under + high - 3],
+    [wide, under + high - 3],
+    [wide, under + high],
+    [-wide, under + high],
+    [-wide, under + high - 3],
+    [-wide * 0.8, under + high - 3],
+  ];
+  pierced(pen, spots, [], thread);
+  cuts(pen, cutColour(thread), [[-wide * 0.16, under + high * 0.36, high * 0.44, 1, 2.05]]);
+}
+
+/** A straight beam with a hole at each end for what it moves, resting across a triangular pivot. */
 export const drawLever: DrawPiece = (pen, look) => {
   const { thread } = look;
   alongLonger(pen, look, (long, short) => {
-    const boss = Math.max(2, Math.min(short / 2 - RIM, 11));
-    const thick = Math.max(1.4, Math.min(boss * 0.8, short / 2 - RIM));
-    const end = thick * 0.68;
+    const thick = Math.max(1.6, Math.min(7, short * 0.11));
+    const high = Math.max(3, Math.min(short / 2 - thick - RIM, long * 0.16, 34));
     const half = long / 2 - RIM;
+    wedge(pen, thick, high, thread);
     const beam: readonly Spot[] = [
-      [-half + end, -end],
-      [0, -thick],
-      [half - end, -end],
-      [half, -end * 0.4],
-      [half, end * 0.4],
-      [half - end, end],
-      [0, thick],
-      [-half + end, end],
-      [-half, end * 0.4],
-      [-half, -end * 0.4],
+      [-half, -thick],
+      [half, -thick],
+      [half, thick],
+      [-half, thick],
     ];
-    const holes = end < 3 || long < 40 ? [] : [-1, 1].map((way) => circle(way * (half - end * 1.3), 0, end * 0.45));
+    const holes = long < 40 ? [] : [-1, 1].map((way) => circle(way * (half - thick * 1.4), 0, thick * 0.55));
     pierced(pen, beam, holes, thread);
-    const ink = cutColour(thread);
     if (long > 50)
-      cuts(pen, ink, [
-        [-half + end * 3, -end * 0.35, half - end * 3 - boss, Math.min(1.3, end * 0.2), -thick / long],
-        [boss, -thick * 0.45, half - end * 3 - boss, Math.min(1.3, end * 0.2), thick / long],
+      cuts(pen, cutColour(thread), [
+        [-half + thick * 3, -thick * 0.45, half - thick * 5, Math.min(1.3, thick * 0.22)],
+        [thick * 2, -thick * 0.45, half - thick * 5, Math.min(1.3, thick * 0.22)],
       ]);
-    pierced(pen, circle(0, 0, boss), [], thread);
-    pin(pen, 0, 0, boss * 0.7, thread);
+    pin(pen, 0, 0, thick * 0.9, thread);
   });
 };
 

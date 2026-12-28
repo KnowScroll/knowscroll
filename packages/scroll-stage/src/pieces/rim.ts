@@ -1,4 +1,4 @@
-import { curve, shape, type Spot } from '../pen/marks.js';
+import { shape, type Spot } from '../pen/marks.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER, YELLOW } from '../pen/tones.js';
 
@@ -16,18 +16,3 @@ export function edged(pen: Pen, spots: readonly Spot[], thread: boolean, seed = 
   pen.stroke(thread ? INK : PAPER, RIM * 2);
   shape(pen, spots, bodyColour(thread), 0.35, seed);
 }
-
-/** The same with round edges. */
-export function rounded(pen: Pen, spots: readonly Spot[], thread: boolean): void {
-  curve(pen, spots);
-  pen.stroke(thread ? INK : PAPER, RIM * 2);
-  curve(pen, spots);
-  pen.fill(bodyColour(thread));
-}
-
-export const corners = (width: number, height: number): readonly Spot[] => [
-  [-width / 2, -height / 2],
-  [width / 2, -height / 2],
-  [width / 2, height / 2],
-  [-width / 2, height / 2],
-];

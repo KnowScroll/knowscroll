@@ -5,7 +5,7 @@ import type { Wardrobe } from '../person/index.js';
 /** The four kinds of profile. They differ in the nose, the lips and the chin, never in a likeness. */
 export type Age = 'man' | 'woman' | 'child' | 'old';
 
-const WOMEN: ReadonlySet<string> = new Set(['dress', 'bustle', 'gown']);
+const WOMEN: ReadonlySet<string> = new Set(['dress', 'bustle', 'gown', 'jumper']);
 
 export function ageOf({ height, stoop, coat }: Wardrobe): Age {
   if (height < 0.8) return 'child';
@@ -37,20 +37,20 @@ export const FEATURES: Readonly<Record<Age, Features>> = {
   woman: {
     nose: [23.6, -50.6],
     bridge: [16.2, -62],
-    upperLip: [20.2, -43.2],
-    lowerLip: [19.4, -39.4],
+    upperLip: [21.4, -43.6],
+    lowerLip: [20.8, -39],
     chin: [17.4, -33],
     brow: [17.4, -66.5],
     throat: 3,
   },
   child: {
-    nose: [22, -51.5],
-    bridge: [16, -61],
-    upperLip: [19, -44],
-    lowerLip: [18, -40.4],
-    chin: [16.2, -34],
-    brow: [18.2, -68],
-    throat: 3,
+    nose: [20.4, -52],
+    bridge: [16.4, -59],
+    upperLip: [18, -45.4],
+    lowerLip: [17, -42],
+    chin: [14.6, -37],
+    brow: [20.4, -69],
+    throat: 2,
   },
   old: {
     nose: [26.8, -48],
@@ -76,7 +76,7 @@ export function jawed([x, y]: Spot, drop: number): Spot {
 export function outlineOf(features: Features, open: number): readonly Spot[] {
   const { nose, bridge, upperLip, lowerLip, chin, brow, throat } = features;
   const drop = open * 0.4;
-  const corner: Spot = [mix(17.4, 5, open), mix(-41.6, -40, open)];
+  const corner: Spot = [mix(upperLip[0] - 3.2, 5, open), mix(upperLip[1] + 1.8, -40, open)];
   return [
     [-15.4, -18],
     [-14.4, -40],

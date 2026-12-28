@@ -121,7 +121,8 @@ export function reviewShowCommand(
 
 /**
  * `content release --asset <id> --revision <n>`: serves exactly that held revision. Idempotent. Records
- * who released it and when. Afterwards run `content admit-continuity` and `content readmit-coverage`.
+ * who released it and when. Its coverage and what comes before and after it are admitted with it (D-528); `content admit-continuity` and
+ * `content readmit-coverage` are for a plan that changed.
  */
 export function releaseCommand(
   options: { readonly asset?: string; readonly revision?: string; readonly decidedBy: string },

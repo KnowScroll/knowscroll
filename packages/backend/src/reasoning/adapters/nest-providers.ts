@@ -44,6 +44,7 @@ import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
 import { makeAnthropicModelPort } from './anthropic/anthropic-model.js';
 import { dispatchStaleAfterSeconds } from './streamed-call.js';
 import { MAX_PICTURE_REQUEST_BYTES, withPictures, type PictureAttachment } from './anthropic/pictures.js';
+import { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 import { makeAttemptLedger } from './postgres-ledger.js';
 import { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 import { makeRejectedAnswerReader } from './postgres-rejected-answers.js';
@@ -85,8 +86,9 @@ export {
 export { guardedModelPort } from './guarded-model.js';
 export { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-model.js';
 export { makeAnthropicModelPort, type AnthropicSettings } from './anthropic/anthropic-model.js';
-export { configuredLivePictureWriterPort, dispatchStaleAfterSeconds } from './streamed-call.js';
+export { configuredLivePictureWriterPort, configuredStoryPort, dispatchStaleAfterSeconds } from './streamed-call.js';
 export { type PictureAttachment, type PictureMediaType } from './anthropic/pictures.js';
+export { type PlainQuestion } from './plain-words.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 
@@ -179,6 +181,29 @@ export function configuredPictureJudgePort(
     }),
     pictures,
   );
+}
+
+/**
+ * The model that looks at the pictures of a story (D-525): MiniMax-M3, the one model of the token plan that sees. It gets the question as code
+ * wrote it, with each picture under its name, and answers in lines. `undefined` when the world has no MiniMax provider.
+ */
+export function configuredStoryEyePort(
+  settings: ReasoningSettings,
+  question: PlainQuestion,
+  pictures: readonly PictureAttachment[],
+): ModelPort | undefined {
+  if (settings.provider === 'none' || settings.minimax === undefined) return undefined;
+  const { apiKey, requestTimeoutMs, quotaFloorPercent } = settings.minimax;
+  const eye = makeMiniMaxModelPort({
+    apiKey,
+    model: 'MiniMax-M3',
+    requestTimeoutMs,
+    quotaTimeoutMs: 10_000,
+    quotaFloorPercent,
+    maxReplyBytes: 262_144,
+    maxRequestBytes: MAX_PICTURE_REQUEST_BYTES,
+  });
+  return askingInPlainWords(withPictures(eye, pictures), question);
 }
 
 /**

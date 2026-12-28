@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import { SCROLL_FORMATS } from '../public.js';
 import type { ScrollV3Plan } from '../domain/library/plan.js';
 import { TOPICS } from '../production/topics.js';
-import { isPlannedAsV2OrV3, plannedDocumentVersionOf } from './production-state.js';
+import { isPlannedAsV2OrV3, satisfiesPlan } from './production-state.js';
 
 const v3: ScrollV3Plan = {
   shape: 'mechanism',
@@ -27,26 +27,28 @@ function mark(plan: { scrollV3?: ScrollV3Plan }): void {
 }
 afterEach(() => undo.splice(0).forEach((restore) => restore()));
 
+const formatsThatSatisfy = (recipe: string) => SCROLL_FORMATS.filter((format) => satisfiesPlan(recipe, format));
+
 describe('which document a recipe must have to count as published', () => {
-  it('asks a recipe of the library for a document v3, because the plan marks every recipe so since #790', () => {
-    expect(plannedDocumentVersionOf('exoplanet-kinds')).toBe(SCROLL_DOCUMENT_V3_SCHEMA_VERSION);
+  it('asks a recipe of the library for a document v3 or later, because the plan marks every recipe so since #790', () => {
+    expect(formatsThatSatisfy('exoplanet-kinds')).toEqual(['scroll-document.v3', 'scroll-document.v4']);
     expect(isPlannedAsV2OrV3('exoplanet-kinds')).toBe(true);
   });
 
   it('lets any admitted Scroll satisfy a v1 recipe and an order', () => {
     mark({});
-    expect(plannedDocumentVersionOf('exoplanet-kinds')).toBeUndefined();
-    expect(plannedDocumentVersionOf(`order-${'a'.repeat(32)}`)).toBeUndefined();
+    expect(formatsThatSatisfy('exoplanet-kinds')).toEqual([...SCROLL_FORMATS]);
+    expect(formatsThatSatisfy(`order-${'a'.repeat(32)}`)).toEqual([...SCROLL_FORMATS]);
     expect(isPlannedAsV2OrV3('exoplanet-kinds')).toBe(false);
   });
 
-  it('asks a document v3 recipe for a document v3, so a served v2 revision does not stand for it', () => {
+  it('asks a document v3 recipe for a document v3 or later, so a served v2 revision does not stand for it', () => {
     mark({ scrollV3: v3 });
-    expect(plannedDocumentVersionOf('exoplanet-kinds')).toBe(SCROLL_DOCUMENT_V3_SCHEMA_VERSION);
+    expect(formatsThatSatisfy('exoplanet-kinds')).toEqual(['scroll-document.v3', 'scroll-document.v4']);
     expect(isPlannedAsV2OrV3('exoplanet-kinds')).toBe(true);
   });
 
-  it('asks a stored recipe for a document v3: every proposal is a document v3 recipe (#781)', () => {
-    expect(plannedDocumentVersionOf(`gen-${'a'.repeat(8)}`)).toBe(SCROLL_DOCUMENT_V3_SCHEMA_VERSION);
+  it('asks a stored recipe for a document v3 or later: every proposal is a document v3 recipe (#781)', () => {
+    expect(formatsThatSatisfy(`gen-${'a'.repeat(8)}`)).toEqual(['scroll-document.v3', 'scroll-document.v4']);
   });
 });

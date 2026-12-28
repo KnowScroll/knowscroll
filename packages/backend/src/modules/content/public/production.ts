@@ -119,6 +119,8 @@ export {
   REQUEST_BOUND_V3_PER_TOPIC,
   requestBoundOf,
   SCROLL_PRODUCTION_VERSION,
+  QUEUED_ARMS,
+  STORY_REQUEST_BOUND,
   WRITER_ARMS,
   WRITER_ROLE_IDS,
 } from '../production/topics.js';
@@ -128,3 +130,4 @@ export type { ProductionRecipeKey } from '../domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */
 export { RECIPE_STATUSES, type RecipeStatus } from '../domain/library/generated.js';
 export type { ProduceScrollResult } from '../production/types.js';
+export type { LookRequest } from '../production/story/index.js';

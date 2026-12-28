@@ -117,7 +117,7 @@ client is never refused for naming one this build does not know. A client that l
 for a document the same capabilities passed, so a cover never holds a picture the client did not declare (#895, D-476). `ExposureDocumentResponseSchema.document` is a v1, v2, v3 or v4
 document, as the schema names it (`ScrollDocumentV3` and `Scroll`, re-exported from scroll-model). With a v4 that replaced earlier
 revisions comes `earlierParts` (`[{ partId, paragraphId }]`): where a place, a link or a moment that names an old part leads now;
-`paragraphId: null` says that part is gone and the Scroll opens at its start (D-523). Implemented, CI-tested; not
+`paragraphId: null` says that part is gone and the Scroll opens at its start (D-527). Implemented, CI-tested; not
 runtime-verified.
 
 Cover outcomes (#745, #748). `OpenDiscoveryRequestSchema` takes optional `after: { decisionId, format }` (more covers: another hand

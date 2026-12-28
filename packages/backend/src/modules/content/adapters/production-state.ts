@@ -1,5 +1,5 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION, SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
@@ -109,11 +109,15 @@ async function readRecipeIdentities(
 }
 
 /**
- * The document schema a recipe's Scroll must have to count as published, or `undefined` for a v1 recipe, which any
- * admitted Scroll satisfies. A recipe the plan marks `scrollV3` needs a `scroll-document.v3`. Pure.
+ * Whether the Scroll an asset serves is the one its recipe asks for. A recipe the plan marks `scrollV3` asks for a `scroll-document.v3` or
+ * the format after it; any other is satisfied by whatever Scroll was admitted. Pure.
  */
-export function plannedDocumentVersionOf(recipe: string): string | undefined {
-  return scrollV3PlanOf(recipe) === undefined ? undefined : SCROLL_DOCUMENT_V3_SCHEMA_VERSION;
+export function satisfiesPlan(recipe: string, documentVersion: string | null): boolean {
+  return (
+    scrollV3PlanOf(recipe) === undefined ||
+    documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION ||
+    documentVersion === SCROLL_SCHEMA
+  );
 }
 
 /** Whether the plan marks a recipe as a document v3 Scroll: such a Scroll is read by an operator and may be regenerated. Pure. */
@@ -124,7 +128,7 @@ export function isPlannedAsV2OrV3(recipe: string): boolean {
 /**
  * Every named recipe's production standing: its Scroll is admitted, its jobs at the current recipe
  * version are running, rejected (and may be taken again) or ended for good, or nothing has happened.
- * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3: a Scroll of an earlier
+ * A recipe the plan marks `scrollV3` is published only once its current revision is a document v3 or later: a Scroll of an earlier
  * schema (a v1 or a stored v2) admitted before does not satisfy it, so the
  * recipe is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
  * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
@@ -165,9 +169,7 @@ export async function readLibraryStatus(
   return recipes.map((recipe) => {
     const jobs = runs.filter((run) => run.topic === recipe);
     const asset = assets.find((row) => row.id === assetOf(recipe));
-    const plannedVersion = plannedDocumentVersionOf(recipe);
-    const admitted =
-      asset?.status === 'admitted' && (plannedVersion === undefined || asset.document_version === plannedVersion);
+    const admitted = asset?.status === 'admitted' && satisfiesPlan(recipe, asset.document_version);
     const latest = jobs.at(-1);
     const jobStates = jobs.map((job) => standingStateOf(job, asset?.status));
     const counted = countedTakes(jobStates);

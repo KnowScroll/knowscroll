@@ -15,6 +15,13 @@ export interface Mood {
 /** The eye in profile: a pale wedge with the dark of the eye at its front, or a shut lid with lashes. */
 function drawEye(pen: Pen, { eye }: Mood, age: Age, { ink, cut, paper }: Tones): void {
   const lift = 2.7 * eye;
+  pen.save();
+  // A child's eye is large in its face.
+  if (age === 'child') {
+    pen.translate(11.8, -61.6);
+    pen.scale(1.35, 1.45);
+    pen.translate(-11.8, 61.6);
+  }
   if (eye > 0.12) {
     pen.beginPath();
     pen.moveTo(8, -61.6);
@@ -34,6 +41,7 @@ function drawEye(pen: Pen, { eye }: Mood, age: Age, { ink, cut, paper }: Tones):
       [[13.4, -60.4], [14.4, -58.8], [15.6, -58.2], 0.45],
     ]);
   sweep(pen, [8.6, -58.6], [12, -57.8], [15, -59.2], 0.45, cut);
+  pen.restore();
 }
 
 function drawBrow(pen: Pen, features: Features, { shout }: Mood, { cut }: Tones): void {

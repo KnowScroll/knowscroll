@@ -173,6 +173,36 @@ describe('public research boundary (CI fixture)', () => {
   });
 });
 
+describe('a quotation that a page sets apart', () => {
+  const said = 'Poor fellows, they must have been blown over the cliffs or drowned trying to secure a crane.';
+  const passagesOf = (quotation: string): readonly string[] =>
+    extractResearch(
+      `<html><title>Public research</title><main><p>${paragraph}</p><p>${paragraph} ${paragraph} ${paragraph}</p>${quotation}</main></html>`,
+      page,
+      '2026-12-29T00:00:00.000Z',
+    ).passages.map((passage) => passage.text);
+
+  it('keeps marks around each of its paragraphs, so that its words stay the words of somebody', () => {
+    expect(
+      passagesOf(`<blockquote class="templatequote"><p>${said}</p><p>${said} Night came.</p></blockquote>`),
+    ).toEqual(expect.arrayContaining([`“${said}”`, `“${said} Night came.”`]));
+  });
+  it('names who said it, when the page does', () => {
+    expect(passagesOf(`<blockquote><p>${said}</p><div>— <cite>Robert Muirhead</cite></div></blockquote>`)).toContain(
+      `“${said}” (Robert Muirhead)`,
+    );
+  });
+  it('keeps its marks when it is too long for one passage', () => {
+    const long = Array.from({ length: 12 }, (_, night) => `Night ${String(night)} came. ${said}`).join(' ');
+    const pieces = passagesOf(`<blockquote><p>${long}</p></blockquote>`).slice(2);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.every((piece) => piece.startsWith('“') && piece.endsWith('”') && piece.length <= 600)).toBe(true);
+  });
+  it('is read when it has no paragraph of its own', () => {
+    expect(passagesOf(`<blockquote>${said}</blockquote>`)).toContain(`“${said}”`);
+  });
+});
+
 describe('the links of a research page (topic growth, CI fixture)', () => {
   const wiki = 'https://en.wikipedia.org/wiki/Tide';
   const prose = (links: string) => `<p>${paragraph} ${links}</p>`;

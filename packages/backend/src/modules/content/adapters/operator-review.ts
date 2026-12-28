@@ -2,18 +2,13 @@ import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import {
   OFFER_COVER_V2_SCHEMA,
+  OFFER_COVER_V3_SCHEMA,
   type ReviewListItem,
   type ReviewReleaseResult,
   type ReviewRejectResult,
   type ReviewShow,
 } from '@knowscroll/contracts';
-import {
-  parseDocumentV2,
-  parseDocumentV3,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  type ScrollDocumentV2,
-  type ScrollDocumentV3,
-} from '@knowscroll/scroll-model';
+import { readingMinutesOf, SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { OPERATOR_WORLDS } from '../../identity/public.js';
 import type {
@@ -24,16 +19,19 @@ import type {
 } from '../application/operator-review.js';
 import type { AnswerCheckSummary } from '../domain/answer-check.js';
 import type { StoredLibraryCheck } from '../production/library-support-store.js';
+import { readPictureCheck, type PictureCheck } from './picture-check-store.js';
+import { readCitedProvenance } from './cited-provenance.js';
 import { coverOfDocument } from './offer-cover.js';
 import {
   answerCheckOf,
   makeReviewGate,
-  readCitedProvenance,
   readListingRows,
+  readReviewedScroll,
   readSupportChecks,
   supportCheckSummaryOf,
   type ListingRow,
   type ReleaseResult,
+  type ReviewedScroll,
   type RejectResult,
 } from './review-gate.js';
 
@@ -45,23 +43,6 @@ import {
  */
 export function deciderOfAccount(accountId: string): string {
   return `app:${createHash('sha256').update(accountId.toLowerCase()).digest('hex').slice(0, 16)}`;
-}
-
-const isV3 = (row: ListingRow): boolean => row.document_version === SCROLL_DOCUMENT_V3_SCHEMA_VERSION;
-
-interface ReadDocument {
-  readonly version: 'scroll-document.v2' | 'scroll-document.v3';
-  readonly document: ScrollDocumentV2 | ScrollDocumentV3;
-}
-
-/** The stored document, parsed as the schema the row says it has; `undefined` when it does not parse. */
-function readDocument(row: ListingRow): ReadDocument | undefined {
-  if (isV3(row)) {
-    const parsed = parseDocumentV3(row.document);
-    return parsed.kind === 'valid' ? { version: 'scroll-document.v3', document: parsed.document } : undefined;
-  }
-  const parsed = parseDocumentV2(row.document);
-  return parsed.kind === 'valid' ? { version: 'scroll-document.v2', document: parsed.document } : undefined;
 }
 
 /** The primary topic of each held revision, by `assetId:revision`. */
@@ -76,7 +57,7 @@ async function primaryTopics(db: Kysely<Database>, rows: readonly ListingRow[]):
 const keyOf = (row: { readonly asset_id: string; readonly revision: number }): string =>
   `${row.asset_id}:${String(row.revision)}`;
 
-/** The answer check's one word for the list; a document v3 has no calls, so none ran. */
+/** The answer check's one word for the list; only a v2 has calls, so none ran for a later format. */
 function answerVerdictOf(check: AnswerCheckSummary | null): ReviewListItem['answerCheck'] {
   return check?.outcome ?? null;
 }
@@ -87,7 +68,7 @@ function supportVerdictOf(check: StoredLibraryCheck | undefined): ReviewListItem
 
 function listItemOf(
   row: ListingRow,
-  read: ReadDocument,
+  document: ReviewedScroll,
   recipe: string | null,
   topic: string | undefined,
   support: StoredLibraryCheck | undefined,
@@ -96,13 +77,14 @@ function listItemOf(
     assetId: row.asset_id,
     revision: row.revision,
     title: row.title,
-    kicker: read.document.kicker,
-    documentVersion: read.version,
+    kicker: document.schemaVersion === SCROLL_SCHEMA ? null : document.kicker,
+    documentVersion: document.schemaVersion,
     heldAt: row.held_at.toISOString(),
     recipe,
     topic: topic ?? null,
     coverage: row.mapped ? 'mapped' : 'unmapped',
-    readingMinutes: read.document.measures.readingMinutes,
+    readingMinutes:
+      document.schemaVersion === SCROLL_SCHEMA ? readingMinutesOf(document) : document.measures.readingMinutes,
     answerCheck: answerVerdictOf(answerCheckOf(row.outcomes)),
     supportCheck: supportVerdictOf(support),
   };
@@ -174,6 +156,16 @@ function supportFindingsOf(check: StoredLibraryCheck | undefined): ReviewShow['s
   };
 }
 
+const pictureFindingsOf = ({ checker, verdicts }: PictureCheck): ReviewShow['pictureCheck'] => ({
+  checker,
+  verdicts: Object.entries(verdicts).map(([partId, { verdict, why, do: advice }]) => ({
+    partId,
+    verdict,
+    why,
+    advice,
+  })),
+});
+
 function releaseResultOf(result: ReleaseResult): ReviewReleaseResult | undefined {
   switch (result.kind) {
     case 'released':
@@ -240,11 +232,11 @@ export function makeOperatorReview(ports: {
       const [supports, topics] = await Promise.all([readSupportChecks(db, rows), primaryTopics(db, rows)]);
       const revisions: ReviewListItem[] = [];
       for (const row of rows) {
-        const read = readDocument(row);
+        const document = readReviewedScroll(row);
         // A revision whose document does not parse is not listed, as `content review-list` does not list it.
-        if (read === undefined) continue;
+        if (document === undefined) continue;
         const recipe = await gate.recipeKeyOf(row.asset_id);
-        revisions.push(listItemOf(row, read, recipe, topics.get(keyOf(row)), supports.get(keyOf(row))));
+        revisions.push(listItemOf(row, document, recipe, topics.get(keyOf(row)), supports.get(keyOf(row))));
       }
       return { kind: 'listed', revisions };
     },
@@ -253,13 +245,14 @@ export function makeOperatorReview(ports: {
       if (!(await mayReview(accountId))) return notOperator;
       const row = await heldRow(target);
       if (row === undefined) return notHeld;
-      const read = readDocument(row);
-      if (read === undefined) return { kind: 'unreadable' };
-      const [supports, topics, parts, recipe] = await Promise.all([
+      const document = readReviewedScroll(row);
+      if (document === undefined) return { kind: 'unreadable' };
+      const [supports, topics, parts, recipe, pictures] = await Promise.all([
         readSupportChecks(db, [row]),
         primaryTopics(db, [row]),
         citedParts(db, row),
         gate.recipeKeyOf(row.asset_id),
+        readPictureCheck(db, row.asset_id, row.revision),
       ]);
       const support = supports.get(keyOf(row));
       return {
@@ -271,11 +264,12 @@ export function makeOperatorReview(ports: {
           recipe,
           topic: topics.get(keyOf(row)) ?? null,
           coverage: row.mapped ? 'mapped' : 'unmapped',
-          document: read.document,
-          cover: coverOfDocument(read.document, OFFER_COVER_V2_SCHEMA) ?? null,
+          document,
+          cover: coverOfDocument(document, [OFFER_COVER_V3_SCHEMA, OFFER_COVER_V2_SCHEMA]) ?? null,
           parts,
           answerCheck: answerFindingsOf(answerCheckOf(row.outcomes)),
           supportCheck: supportFindingsOf(support),
+          ...(pictures === null ? {} : { pictureCheck: pictureFindingsOf(pictures) }),
         },
       };
     },

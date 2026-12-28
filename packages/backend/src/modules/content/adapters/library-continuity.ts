@@ -12,7 +12,8 @@ import {
 import type { ContinuityLink } from '../domain/discovery.js';
 import { LIBRARY_RELATED, LIBRARY_SERIES } from '../domain/library/continuity.js';
 import { RECIPES, RECIPE_KEYS, type RecipeKey } from '../domain/library/index.js';
-import { admitContinuity } from './continuity-admission.js';
+import type { AdmissionTx } from '../application/ports.js';
+import { admitContinuity, lockContinuity } from './continuity-admission.js';
 import { admissionTransaction, makeAdmissionStore } from './postgres-store.js';
 
 /** A name-based (version 5 style) UUID of the content, so equal links have equal ids. */
@@ -108,6 +109,35 @@ async function readStoredContinuity(trx: Transaction<Database>): Promise<StoredC
   };
 }
 
+type BatchPlan<T extends ContinuityBatch> = (admitted: AdmittedScrolls, stored: StoredContinuity) => T;
+
+/** Reads, plans and (unless dry) admits one batch in the caller's admission transaction. */
+async function admitBatch<T extends ContinuityBatch>(tx: AdmissionTx, dryRun: boolean, plan: BatchPlan<T>): Promise<T> {
+  const trx = admissionTransaction(tx);
+  const planned = plan(await readAdmittedScrolls(trx), await readStoredContinuity(trx));
+  const { series, links } = planned.admission;
+  if (!dryRun && (series.length > 0 || links.length > 0))
+    await admitContinuity(tx, { authorityReference: LIBRARY_CONTINUITY_AUTHORITY, series, links });
+  return planned;
+}
+
+/**
+ * The Next, Previous and Related of one Scroll whose served revision just changed (D-528), in the transaction that changed it: they join exact
+ * revisions, so without this the new one leads nowhere. The series it is a part of and the related moves it is an end of, as the library plan
+ * declares them; a Scroll the plan does not name has none. What `content admit-continuity` would do for it, and safe to repeat.
+ */
+export async function continueLibraryScroll(tx: AdmissionTx, assetId: string): Promise<void> {
+  const key = RECIPE_KEYS.find((candidate) => RECIPES[candidate].assetId === assetId.toLowerCase());
+  if (key === undefined) return;
+  // Taken before the read, so that two parts of one series released at the same time see each other.
+  await lockContinuity(tx);
+  for (const series of LIBRARY_SERIES.filter((declared) => declared.parts.includes(key)))
+    await admitBatch(tx, false, (admitted, stored) => planSeries(series, admitted, stored, deriveLinkId));
+  const related = LIBRARY_RELATED.filter((declared) => declared.from === key || declared.to === key);
+  if (related.length > 0)
+    await admitBatch(tx, false, (admitted, stored) => planRelated(related, admitted, stored, deriveLinkId));
+}
+
 /**
  * The operator's `content admit-continuity`: admits the library plan's series and related moves
  * (`domain/library/continuity.ts`) through `admitContinuity`.
@@ -122,19 +152,8 @@ async function readStoredContinuity(trx: Transaction<Database>): Promise<StoredC
  */
 export function admitLibraryContinuityUseCase(db: Kysely<Database>) {
   const store = makeAdmissionStore(db);
-  /** Reads, plans and (unless dry) admits one batch in one admission transaction. */
-  const run = <T extends ContinuityBatch>(
-    dryRun: boolean,
-    plan: (admitted: AdmittedScrolls, stored: StoredContinuity) => T,
-  ): Promise<T> =>
-    store.inAdmission(async (tx) => {
-      const trx = admissionTransaction(tx);
-      const planned = plan(await readAdmittedScrolls(trx), await readStoredContinuity(trx));
-      const { series, links } = planned.admission;
-      if (!dryRun && (series.length > 0 || links.length > 0))
-        await admitContinuity(tx, { authorityReference: LIBRARY_CONTINUITY_AUTHORITY, series, links });
-      return planned;
-    });
+  const run = <T extends ContinuityBatch>(dryRun: boolean, plan: BatchPlan<T>): Promise<T> =>
+    store.inAdmission((tx) => admitBatch(tx, dryRun, plan));
 
   return async (options: { readonly dryRun: boolean }): Promise<LibraryContinuitySummary> => {
     let seriesRevisionsAdmitted = 0;

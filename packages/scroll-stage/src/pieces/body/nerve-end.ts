@@ -1,77 +1,41 @@
-import { curve, line, type Spot } from '../../pen/marks.js';
-import { mix, ramp } from '../../pen/numbers.js';
+import type { Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import { INK, PAPER, YELLOW } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
-import { pulse } from './pulse.js';
-import { membrane, mitochondrion } from './wall.js';
+import { core, firing, flesh, pocket } from './nerve-parts.js';
+import { mitochondrion } from './wall.js';
 
-/** The upper wall from the left end to the flat face at the right, as parts of the box. The lower is its mirror. */
-const UPPER: readonly Spot[] = [
-  [-0.5, -0.12],
-  [-0.34, -0.11],
-  [-0.2, -0.14],
-  [-0.08, -0.32],
-  [0.12, -0.44],
-  [0.33, -0.43],
-  [0.44, -0.33],
-  [0.465, -0.18],
-];
-
-function outline({ width, height }: PieceLook): Spot[] {
-  const upper = UPPER.map(([x, y]): Spot => [x * width, y * height]);
-  const lower = upper.map(([x, y]): Spot => [x, -y]).reverse();
-  return [...upper, ...lower];
+/** A thin arm from the left that flares, hollow-sided, into a broad foot with a flat sole at the right. */
+function foot(pen: Pen, { width, height }: PieceLook): void {
+  const [left, sole] = [-width / 2, width / 2 - 4];
+  const [arm, broad] = [height * 0.1, height / 2 - 4];
+  pen.beginPath();
+  pen.moveTo(left, -arm);
+  pen.lineTo(-width * 0.12, -arm);
+  pen.bezierCurveTo(width * 0.14, -arm, width * 0.12, -broad, width * 0.28, -broad);
+  pen.lineTo(sole - 6, -broad);
+  pen.quadraticCurveTo(sole, -broad, sole, -broad + 7);
+  pen.lineTo(sole, broad - 7);
+  pen.quadraticCurveTo(sole, broad, sole - 6, broad);
+  pen.lineTo(width * 0.28, broad);
+  pen.bezierCurveTo(width * 0.12, broad, width * 0.14, arm, -width * 0.12, arm);
+  pen.lineTo(left, arm);
+  pen.closePath();
 }
 
-/** How far the wall stands from the middle line at x. */
-function halfAt(x: number, { width, height }: PieceLook): number {
-  return mix(0.11, 0.42, ramp(-0.2 * width, 0.14 * width, x)) * height;
-}
-
-/** The threads that run down the nerve, and the small bodies that feed it. */
-function insides(pen: Pen, { width, height }: PieceLook): void {
-  for (const side of [-1, 1]) {
-    line(
-      pen,
-      [
-        [-width / 2, side * height * 0.04],
-        [-width * 0.2, side * height * 0.045],
-        [-width * 0.08, side * height * 0.1],
-      ],
-      INK,
-      1,
-      [9, 3],
-    );
-  }
-  if (height < 60) return;
-  mitochondrion(pen, -width * 0.02, -height * 0.23, -0.7, height * 0.07);
-  mitochondrion(pen, -width * 0.01, height * 0.24, 0.6, height * 0.06);
-}
-
-/** The end of a nerve: it comes in from the left and swells to a knob with a flat face at the right. */
+/** The end of a nerve: its arm comes in from the edge and swells into a foot full of pockets. */
 export const drawNerveEnd: DrawPiece = (pen, look) => {
-  const { width, height, time, thread } = look;
-  const spots = outline(look);
-  pen.save();
-  pen.fade(0.45);
-  curve(pen, spots, false);
-  pen.fill(thread ? YELLOW : PAPER);
-  pen.restore();
-  insides(pen, look);
-  const road = { from: -width / 2 + 4, to: width * 0.34, half: (x: number) => halfAt(x, look) };
-  pulse(pen, road, look.is('firing'), time + look.seed, thread);
-  curve(pen, spots, false);
-  membrane(pen, thread);
-  // The face that lies against the next nerve is thick with the places where bags dock.
-  line(
-    pen,
-    [
-      [width * 0.447, -height * 0.19],
-      [width * 0.447, height * 0.19],
-    ],
-    INK,
-    2.6,
-    [2.4, 3.4],
-  );
+  const { width, height, thread } = look;
+  flesh(pen, () => foot(pen, look), thread);
+  core(pen, -width / 2 + 2, -width * 0.06);
+  const size = Math.min(height * 0.1, width * 0.075);
+  for (const y of [-0.24, 0, 0.24]) pocket(pen, width * 0.34, y * height, size);
+  mitochondrion(pen, width * 0.14, height * 0.06, -0.5, Math.min(height * 0.14, width * 0.09));
+  const [broad, sole] = [height / 2 - 4, width / 2 - 4];
+  const glows: readonly Spot[] = [
+    [width * 0.3, -broad],
+    [sole, 0],
+    [width * 0.3, broad],
+  ];
+  const arm = { from: -width / 2 + 6, to: width * 0.02, half: height * 0.1 };
+  firing(pen, () => foot(pen, look), glows, arm, look);
 };

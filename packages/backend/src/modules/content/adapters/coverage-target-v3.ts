@@ -2,7 +2,7 @@ import { canonicalSha256, validateDocumentV3 } from '@knowscroll/scroll-model';
 import { ScrollProvenanceV3 } from '@knowscroll/scroll-model/internal';
 import type { CoverageRef, CoverageTarget } from '../domain/coverage.js';
 import { readingFactsOfV3 } from './reading-facts-v3.js';
-import type { StoredRevisionV2 } from './coverage-target-v2.js';
+import type { StoredRevision } from './coverage-target-paragraphs.js';
 
 /** Which stored provenance kind goes with which production record: a person's authored Scroll, or a model's. */
 const LINEAGE: Readonly<Record<string, string>> = { authored_editorial: 'authored-editorial', generated: 'model' };
@@ -14,7 +14,7 @@ const LINEAGE: Readonly<Record<string, string>> = { authored_editorial: 'authore
  * and its lineage do not agree, or when it is not a factual Scroll. Unlike v2 it admits an authored editorial Scroll
  * as well as a model's: the hand-written fixtures are the first document v3 Scrolls (D-430).
  */
-export function coverageTargetOfV3(row: StoredRevisionV2, ref: CoverageRef): CoverageTarget | undefined {
+export function coverageTargetOfV3(row: StoredRevision, ref: CoverageRef): CoverageTarget | undefined {
   const admitted = validateDocumentV3(row.document);
   const provenance = ScrollProvenanceV3.safeParse(row.provenance);
   if (admitted.kind !== 'valid' || !provenance.success) return undefined;

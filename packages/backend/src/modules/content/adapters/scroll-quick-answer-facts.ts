@@ -1,42 +1,56 @@
-import { beatsOfV3, SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import {
+  beatsOfV3,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
+} from '@knowscroll/scroll-model';
 import type { ReadScrollQuickAnswerFacts } from '../public.js';
-import { readStoredEssay } from './scroll-ask-facts.js';
+import { readAskedPart, type AskedPart } from './scroll-ask-facts.js';
 
-/** More passages than this are not offered: the nearest ones before the reader's stop are the ones a question is about. */
+/** More passages than this are not offered: the nearest ones before the reader's place are the ones a question is about. */
 const MAX_PASSAGES = 24;
 
+/** One part a reader reads: its words, and its plainer words where the format has them. */
+interface ReadPart {
+  readonly id: string;
+  readonly text: string;
+  readonly simple?: string;
+}
+
+/** The parts that are read, in order. The calls of a v2, their options and explanations, its guide lines and play blocks are not among them. */
+function readPartsOf({ scroll }: AskedPart): readonly ReadPart[] {
+  switch (scroll.schemaVersion) {
+    case SCROLL_SCHEMA:
+      return scroll.paragraphs.map(({ id, text }) => ({ id, text }));
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return beatsOfV3(scroll).map(({ id, text, simple }) => ({ id, text, simple }));
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return scroll.stops.flatMap((stop) =>
+        stop.kind === 'read'
+          ? [{ id: stop.id, text: stop.blocks.map((block) => block.text).join(' '), simple: stop.simple }]
+          : [],
+      );
+  }
+}
+
 /**
- * See `ReadScrollQuickAnswerFacts`. The reader's stop must be a read stop (for a document v3, any beat). The passages are
- * the words of the read stops (the beats) from the start of the Scroll up to and including that one, nothing after it: a
- * Quick answer cannot spoil a call or a later stop it never saw. Calls, their options and explanations, the stops' simpler
- * words, guide lines and play blocks are never offered. A revision the review gate holds, a v1 document or an anchor that
- * is not a read stop of it reads as absent.
+ * See `ReadScrollQuickAnswerFacts`. The passages are the parts from the start of the Scroll up to and including the reader's own, nothing
+ * after it: a Quick answer cannot spoil what the reader has not come to. A revision the review gate holds, a v1 document or an anchor that is
+ * not a part that is read is absent.
  */
 export const readScrollQuickAnswerFacts: ReadScrollQuickAnswerFacts = async (scope, ref, stopId) => {
-  const document = await readStoredEssay(scope, ref);
-  if (document === undefined) return undefined;
-  if (document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const beats = beatsOfV3(document);
-    const anchorIndex = beats.findIndex((beat) => beat.id === stopId);
-    const anchor = beats[anchorIndex];
-    if (anchor === undefined) return undefined;
-    return {
-      title: document.title,
-      passages: beats
-        .slice(0, anchorIndex + 1)
-        .map((beat) => ({ stopId: beat.id, text: beat.text }))
-        .slice(-MAX_PASSAGES),
-      anchorSimple: anchor.simple,
-    };
-  }
-  const anchorIndex = document.stops.findIndex((stop) => stop.id === stopId);
-  const anchor = document.stops[anchorIndex];
-  if (anchor?.kind !== 'read') return undefined;
-  const passages = document.stops
-    .slice(0, anchorIndex + 1)
-    .flatMap((stop) =>
-      stop.kind === 'read' ? [{ stopId: stop.id, text: stop.blocks.map((block) => block.text).join(' ') }] : [],
-    )
-    .slice(-MAX_PASSAGES);
-  return { title: document.title, passages, anchorSimple: anchor.simple };
+  const asked = await readAskedPart(scope, ref, stopId);
+  if (asked === undefined) return undefined;
+  const parts = readPartsOf(asked);
+  const at = parts.findIndex((part) => part.id === asked.partId);
+  const anchor = parts[at];
+  if (anchor === undefined) return undefined;
+  return {
+    title: asked.scroll.title,
+    passages: parts
+      .slice(0, at + 1)
+      .slice(-MAX_PASSAGES)
+      .map(({ id, text }) => ({ stopId: id, text })),
+    ...(anchor.simple === undefined ? {} : { anchorSimple: anchor.simple }),
+  };
 };

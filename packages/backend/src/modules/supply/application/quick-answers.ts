@@ -131,7 +131,8 @@ async function sourceOf(p: QuickAnswerPorts, scope: PersonalScopeTx, asked: AskQ
   const facts = await p.readFacts(scope, { assetId, assetRevision }, asked.stopId);
   const anchor = facts?.passages.at(-1);
   if (facts === undefined || anchor === undefined) return undefined;
-  if (!isFromStop(asked.passage, anchor.text) && !isFromStop(asked.passage, facts.anchorSimple)) return undefined;
+  const words = [anchor.text, ...(facts.anchorSimple === undefined ? [] : [facts.anchorSimple])];
+  if (!words.some((text) => isFromStop(asked.passage, text))) return undefined;
   return { assetId, assetRevision, stopId: asked.stopId };
 }
 

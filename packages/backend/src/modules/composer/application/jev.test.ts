@@ -40,28 +40,26 @@ function game(index: number, extra: Partial<EncounterSnapshot> = {}): EncounterS
     traits: {
       playLevel: 'game',
       readingMinutes: 6.4,
-      misconceptionClaim: 'The seasons happen because Earth moves closer to the Sun.',
       seriesTotal: 3,
     },
     ...extra,
   };
 }
 
-describe('jev.2 describes an item by its public facts (D-193)', () => {
+describe('jev.3 describes an item by its public facts (D-193)', () => {
   const textOf = (source: EncounterSnapshot, candidate: EncounterSnapshot) =>
     jevContext(source, [candidate]).context.items[1]!.text;
 
-  it('says the kind, the play level, the minutes, the place in the series and the myth', () => {
+  it('says the kind, the play level, the minutes, and the place in the series', () => {
     const text = textOf(encounter(99), game(1));
     expect(text).toContain('Kind: scroll, several questions to call, ending in a final one, about 6 min');
     expect(text).toContain('Series: part 2 of 3');
-    expect(text).toContain('Corrects the common myth: The seasons happen because Earth moves closer to the Sun.');
     expect(text.indexOf('Title:')).toBeLessThan(text.indexOf('Summary:'));
   });
 
   it('describes a plain Scroll, a Reel and an item with no traits without inventing facts', () => {
     expect(textOf(encounter(99), encounter(1))).toContain('Kind: scroll, nothing to play');
-    expect(textOf(encounter(99), encounter(1))).not.toMatch(/Series:|myth|min/);
+    expect(textOf(encounter(99), encounter(1))).not.toMatch(/Series:|min/);
     const reel = { ...encounter(2), kind: 'reel' as const, traits: { playLevel: 'plain' as const } };
     expect(textOf(encounter(99), reel)).toContain('Kind: reel, nothing to play');
     const stage = encounter(3);
@@ -75,11 +73,10 @@ describe('jev.2 describes an item by its public facts (D-193)', () => {
     expect(textOf(encounter(99), noTotal)).not.toContain('Series:');
   });
 
-  it('keeps the myth when the summary is long: the summary is cut, never the structure', () => {
+  it('keeps the structure when the summary is long: only the summary is cut', () => {
     const long = game(1, { metadata: { kind: 'scroll', title: 'T', summary: 'x'.repeat(2000), language: 'en' } });
     const text = textOf(encounter(99), long);
     expect(text.length).toBeLessThanOrEqual(900);
-    expect(text).toContain('Corrects the common myth:');
     expect(text).toContain('Series: part 2 of 3');
   });
 
@@ -100,10 +97,10 @@ describe('jev.2 describes an item by its public facts (D-193)', () => {
       expect(text).not.toContain(word);
   });
 
-  it('is a new role version, so an assessment made under jev.1 is never reused', () => {
-    expect(JEV_ROLE_VERSION).toBe('jev.2');
-    expect(JEV_ASSESSMENT_VERSION.startsWith('jev.2/')).toBe(true);
-    expect(JEV_ROLE.instructions).toContain('Two items that correct the same common myth are redundant');
+  it('is a new role version, so an assessment made under jev.2 is never reused', () => {
+    expect(JEV_ROLE_VERSION).toBe('jev.3');
+    expect(JEV_ASSESSMENT_VERSION.startsWith('jev.3/')).toBe(true);
+    expect(JEV_ROLE.instructions).not.toContain('myth');
     expect(JEV_ROLE.instructions).toContain('do not reward or penalise a candidate for being in a series');
     expect(
       JEV_ROLE.outputSchema.safeParse({ assessments: [{ ref: 'c1', relevance: 1, appropriateness: 1, redundancy: 0 }] })

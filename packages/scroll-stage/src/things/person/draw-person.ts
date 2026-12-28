@@ -7,7 +7,7 @@ import { POSES, type Clock } from './poses.js';
 import { PROPS } from './props.js';
 import type { Scene } from './scene.js';
 import { blend, solve, type Limb, type Pose } from './skeleton.js';
-import { drawTool } from './tools.js';
+import { drawHammering } from './tools.js';
 import { wardrobeOf, type Wardrobe } from './wardrobe.js';
 
 export interface Person {
@@ -76,7 +76,7 @@ function layersOf(
     onBody: (pen) => props(pen, 'onBody'),
     inHand: (pen) => {
       faded(pen, holding, () => item?.inHand?.(pen, scene.joints, scene.tones));
-      faded(pen, person.is('working'), () => drawTool(pen, wardrobe.work, scene));
+      faded(pen, person.is('hammering'), () => drawHammering(pen, scene));
       props(pen, 'inHand');
     },
     over: (pen) => props(pen, 'over'),

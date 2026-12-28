@@ -17,6 +17,7 @@ import {
 import {
   READ_DISCOVERY_CANDIDATES,
   READ_EXACT_ENCOUNTER,
+  SCROLL_FORMATS,
   type ReadDiscoveryCandidates,
   type ReadExactEncounter,
 } from '../../content/public.js';
@@ -66,7 +67,7 @@ const hash = (value: unknown) => requestHash('personal-planner.v0', value as Par
 // app which has not learned the newer kinds (#895) could not open.
 const capabilities = {
   ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3', 'reel-document.v1'],
+  documentSchemas: [...SCROLL_FORMATS, 'reel-document.v1'],
 };
 const now = () => new Date();
 const key = (commandId: string, requestHash: string) => ({

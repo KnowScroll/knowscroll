@@ -302,6 +302,20 @@ export interface ContentMediaObjects {
   size_bytes: number;
 }
 
+export interface ContentParagraphMaps {
+  asset_id: string;
+  from_revision: number;
+  places: Json;
+  revision: number;
+}
+
+export interface ContentPictureChecks {
+  asset_id: string;
+  checker_version: string;
+  revision: number;
+  verdicts: Json;
+}
+
 export interface ContentRecipeProposals {
   accepted: Generated<number>;
   context: Json;
@@ -2829,6 +2843,8 @@ export interface DB {
   "content.live_pictures": ContentLivePictures;
   "content.made_to_order_scrolls": ContentMadeToOrderScrolls;
   "content.media_objects": ContentMediaObjects;
+  "content.paragraph_maps": ContentParagraphMaps;
+  "content.picture_checks": ContentPictureChecks;
   "content.recipe_proposals": ContentRecipeProposals;
   "content.recipes": ContentRecipes;
   "content.reel_attempts": ContentReelAttempts;

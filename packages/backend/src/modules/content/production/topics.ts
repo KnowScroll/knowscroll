@@ -46,11 +46,20 @@ export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v9';
  * and not `.anthropic` because the harness bounds a run's policy version at 32 characters (`scroll-production-v3.v7.anthropic` is 33).
  */
 export const SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_VERSION}.sonnet`;
-/** Who writes a Scroll's take: the job's identity names it (D-477). MiniMax is every job that is not an Anthropic one. */
-export const WRITER_ARMS = ['minimax', 'anthropic'] as const;
+/**
+ * The version of the jobs that make a `scroll-document.v4`: a story, told and staged in steps (D-526). It must change when a step's version does
+ * in a way that is worth new takes. A recipe has three takes at it beside those of the other arms.
+ */
+export const SCROLL_PRODUCTION_V4_VERSION = 'scroll-production-v4.v1';
+/** The most questions one story may ask. A good one asks about 30, one with many repairs and drawings of its own about 80. */
+export const STORY_REQUEST_BOUND = 120;
+/** The arms a queued job may name. A story takes longer than the queue waits for a job, so a person starts it (`--writer story`). */
+export const QUEUED_ARMS = ['minimax', 'anthropic'] as const;
+/** Who writes a Scroll's take: the job's identity names it (D-477). MiniMax is every job that is not another arm's. */
+export const WRITER_ARMS = [...QUEUED_ARMS, 'story'] as const;
 export type WriterArm = (typeof WRITER_ARMS)[number];
 /** The role id the writer's requests are counted under, for its own daily cap and failure brake (D-477 amends D-197's "same role"). */
-export const WRITER_ROLE_IDS: Readonly<Record<WriterArm, string>> = {
+export const WRITER_ROLE_IDS: Readonly<Record<(typeof QUEUED_ARMS)[number], string>> = {
   minimax: 'content.scroll-writer',
   anthropic: 'content.scroll-writer.anthropic',
 };
@@ -216,12 +225,18 @@ export function planRefusalOf(key: string): 'misconception_source_unreviewed' | 
  */
 export function productionVersionOf(key: string, arm: WriterArm = 'minimax'): string {
   if (scrollV3PlanOf(key) === undefined) return SCROLL_PRODUCTION_VERSION;
-  return arm === 'anthropic' ? SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION : SCROLL_PRODUCTION_V3_VERSION;
+  return ARM_VERSIONS[arm];
 }
 
-/** The writer arm a job's production version names: the Anthropic one for its own version, MiniMax for every other. */
+const ARM_VERSIONS: Readonly<Record<WriterArm, string>> = {
+  minimax: SCROLL_PRODUCTION_V3_VERSION,
+  anthropic: SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
+  story: SCROLL_PRODUCTION_V4_VERSION,
+};
+
+/** The writer arm a job's production version names: MiniMax for every version that is not another arm's. */
 export function writerArmOfVersion(version: string): WriterArm {
-  return version === SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION ? 'anthropic' : 'minimax';
+  return WRITER_ARMS.find((arm) => ARM_VERSIONS[arm] === version) ?? 'minimax';
 }
 
 /**
@@ -239,4 +254,5 @@ export const PRODUCTION_VERSIONS: readonly string[] = [
   SCROLL_PRODUCTION_V2_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
   SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V4_VERSION,
 ];

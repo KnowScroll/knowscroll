@@ -75,6 +75,7 @@ import { train } from './vehicles/train.js';
 import { truck } from './vehicles/truck.js';
 import { wall } from './wall.js';
 import { warehouse } from './warehouse.js';
+import { waterJet } from './water-jet/index.js';
 import { wave } from './wave.js';
 import { windmill } from './windmill.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
@@ -155,6 +156,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   truck,
   wall,
   warehouse,
+  'water-jet': waterJet,
   wave,
   whale,
   windmill,

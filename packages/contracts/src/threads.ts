@@ -755,7 +755,10 @@ export const ResolvedSnippetAnchorSchema = z.discriminatedUnion('kind', [
     blockId: LocalId,
     start: z.number().int().min(0),
     end: z.number().int().min(1),
-    /** What the sender quoted; the passage was found again under the same words. */
+    /**
+     * What the sender quoted. The passage has the same words, unless the reply says `mapped`: then the Scroll was told anew, `start` to `end` is
+     * the whole paragraph that tells the same thing now, and it may say it in other words.
+     */
     quote: z.string().min(1).max(600),
   }),
   z.strictObject({

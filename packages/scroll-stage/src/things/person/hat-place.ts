@@ -35,5 +35,7 @@ export function hatPlace(joints: Joints, wardrobe: Wardrobe, is: (state: string)
       turn = mix(turn, to.turn, share);
       gone += share;
     }
+  // A face turned to the sky pushes the hat to the back of the head; turned as far as the face, its brim would cross it.
+  turn *= 1 - 0.6 * is('looking-up');
   return { at: [x, y], turn, off: gone > 0.5 };
 }

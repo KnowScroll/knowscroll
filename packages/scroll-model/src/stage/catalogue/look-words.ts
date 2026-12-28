@@ -57,6 +57,7 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   arrow: { bow: 'an arrow from a bow' },
   tree: { bare: 'a bare tree', leafy: 'a leafy tree', pine: 'a pine', palm: 'a palm' },
   mountain: { peak: 'a mountain peak', cliff: 'a cliff', volcano: 'a volcano' },
+  'water-jet': { geyser: 'a geyser', fountain: 'a fountain', 'burst-pipe': 'a burst water pipe' },
   planet: {
     rocky: 'a rocky planet',
     gas: 'a gas planet',

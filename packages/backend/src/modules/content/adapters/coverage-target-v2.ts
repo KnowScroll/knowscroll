@@ -1,17 +1,8 @@
 import { canonicalSha256, validateDocumentV2 } from '@knowscroll/scroll-model';
 import { ScrollProvenanceV2 } from '@knowscroll/scroll-model/internal';
 import type { CoverageRef, CoverageTarget } from '../domain/coverage.js';
+import type { StoredRevision } from './coverage-target-paragraphs.js';
 import { readingFactsOfV2 } from './reading-facts-v2.js';
-
-/** The stored rows a coverage target is read from. */
-export interface StoredRevisionV2 {
-  readonly document: unknown;
-  readonly document_sha256: string;
-  readonly explanation_unit_id: string;
-  readonly provenance_kind: string;
-  readonly provenance_version: string;
-  readonly provenance: unknown;
-}
 
 /**
  * The coverage target of a stored `scroll-document.v2` revision: its document re-admitted from the
@@ -20,7 +11,7 @@ export interface StoredRevisionV2 {
  * never eligible (`coverageLocatorTypes`). `undefined` when the revision, its provenance and its
  * lineage do not agree, or when it is not a factual model-produced Scroll.
  */
-export function coverageTargetOfV2(row: StoredRevisionV2, ref: CoverageRef): CoverageTarget | undefined {
+export function coverageTargetOfV2(row: StoredRevision, ref: CoverageRef): CoverageTarget | undefined {
   const admitted = validateDocumentV2(row.document);
   const provenance = ScrollProvenanceV2.safeParse(row.provenance);
   if (admitted.kind !== 'valid' || !provenance.success) return undefined;

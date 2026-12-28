@@ -1,6 +1,7 @@
 import {
   UNSEEN_FIRST_MAX_UNITS,
   type CatalogueSnapshot,
+  readsSomeScroll,
   type DiscoveryLanes,
   type EncounterSnapshot,
   type ReadDiscoveryCandidates,
@@ -141,8 +142,6 @@ export async function readVerticalCandidates(
 /** The renderable formats a client's declared document schemas allow. */
 export function renderableFormats(documentSchemas: readonly string[]): readonly ('reel' | 'scroll')[] {
   return (['reel', 'scroll'] as const).filter((format) =>
-    [`${format}-document.v1`, ...(format === 'scroll' ? ['scroll-document.v2', 'scroll-document.v3'] : [])].some(
-      (schema) => documentSchemas.includes(schema),
-    ),
+    format === 'scroll' ? readsSomeScroll(documentSchemas) : documentSchemas.includes('reel-document.v1'),
   );
 }

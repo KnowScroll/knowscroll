@@ -1,5 +1,6 @@
 import type { ReasoningSettings } from '../../infrastructure/config/index.js';
 import type { ModelPort } from '../application/ports.js';
+import type { StreamSettings } from './messages/transport.js';
 import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
 
 /**
@@ -16,6 +17,7 @@ export function dispatchStaleAfterSeconds(settings: ReasoningSettings): number {
     settings.minimax?.requestTimeoutMs,
     settings.anthropic?.requestTimeoutMs,
     settings.livePictureWriterStream?.ceilingMs,
+    settings.story?.stream.ceilingMs,
   ].filter((deadline): deadline is number => deadline !== undefined);
   return Math.ceil((deadlines.length === 0 ? 300_000 : Math.max(...deadlines)) / 1000) + 120;
 }
@@ -26,14 +28,20 @@ export function dispatchStaleAfterSeconds(settings: ReasoningSettings): number {
  * gives up waiting for response headers at 300 s). Only the live code writer's harness is given this port; every other role keeps
  * `configuredModelPort`. `undefined` when there is no MiniMax provider or the world has no live writer cap.
  */
-export function configuredLivePictureWriterPort(settings: ReasoningSettings): ModelPort | undefined {
-  if (settings.provider === 'none' || settings.minimax === undefined || settings.livePictureWriterStream === undefined)
-    return undefined;
+export const configuredLivePictureWriterPort = (settings: ReasoningSettings): ModelPort | undefined =>
+  streamedPort(settings, settings.livePictureWriterStream);
+
+/** The same for the steps that write a story: the model thinks for minutes over most of them. `undefined` in a world that makes no stories. */
+export const configuredStoryPort = (settings: ReasoningSettings): ModelPort | undefined =>
+  streamedPort(settings, settings.story?.stream);
+
+function streamedPort(settings: ReasoningSettings, stream: StreamSettings | undefined): ModelPort | undefined {
+  if (settings.provider === 'none' || settings.minimax === undefined || stream === undefined) return undefined;
   return makeMiniMaxModelPort({
     apiKey: settings.minimax.apiKey,
     model: settings.minimax.model,
     requestTimeoutMs: settings.minimax.requestTimeoutMs,
-    stream: settings.livePictureWriterStream,
+    stream,
     quotaTimeoutMs: 10_000,
     quotaFloorPercent: settings.minimax.quotaFloorPercent,
     maxReplyBytes: 524_288,

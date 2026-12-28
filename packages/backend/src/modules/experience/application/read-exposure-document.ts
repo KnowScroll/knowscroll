@@ -3,6 +3,7 @@ import {
   pictureStyleOfTopics,
   type LivePicture,
   type CannotRenderReason,
+  type EarlierParts,
   type PictureStyleId,
   type RenderScrollResult,
 } from '../../content/public.js';
@@ -20,10 +21,14 @@ export type ReadExposureDocumentResult =
       readonly assetRevision: number;
       readonly document: RenderedDocument;
       readonly degradedEssential: readonly { readonly blockId: string; readonly originalType: string }[];
-      /** The style the Scroll's pictures are drawn in, chosen by its primary topic; absent when it has no topic. */
+      /**
+       * The style the Scroll's pictures are drawn in, chosen by its primary topic; absent when it has no topic, and
+       * for a `scroll-document.v4`, whose pictures carry their own colours. */
       readonly pictureStyle?: PictureStyleId;
       /** Live code programs for pictures of the document; only for a client that declared `livePictures: 1`, in a world with the switch on. */
       readonly livePictures?: readonly LivePicture[];
+      /** Where a link or a moment that names a part of an earlier revision leads (D-527). */
+      readonly earlierParts?: EarlierParts;
     }
   | {
       readonly kind: 'refused';
@@ -70,7 +75,9 @@ export function makeReadExposureDocument(ports: ReadExposureDocumentPorts) {
         return { kind: 'refused', reason: 'cannot_render', cannotRender: rendered.reason };
       case 'rendition': {
         const ref = { assetId: exposure.assetId, assetRevision: exposure.assetRevision };
-        const pictureStyle = pictureStyleOfTopics(await ports.readTopics(ref));
+        const pictureStyle = drawnInOneStyle(rendered.document)
+          ? pictureStyleOfTopics(await ports.readTopics(ref))
+          : undefined;
         const livePictures =
           ports.readLivePictures !== undefined && declaresLivePictures(exposure.capabilities)
             ? await ports.readLivePictures(ref)
@@ -84,11 +91,15 @@ export function makeReadExposureDocument(ports: ReadExposureDocumentPorts) {
           degradedEssential: rendered.degradedEssential,
           ...(pictureStyle === undefined ? {} : { pictureStyle }),
           ...(livePictures.length === 0 ? {} : { livePictures }),
+          ...(rendered.earlierParts === undefined ? {} : { earlierParts: rendered.earlierParts }),
         };
       }
     }
   };
 }
+
+/** The picture styles belong to the formats before `scroll-document.v4`. */
+const drawnInOneStyle = (document: RenderedDocument): boolean => document.schemaVersion !== 'scroll-document.v4';
 
 /** Whether the client said, when it opened the exposure, that it can run a live code picture. The capabilities are stored data, read loosely. */
 function declaresLivePictures(capabilities: unknown): boolean {

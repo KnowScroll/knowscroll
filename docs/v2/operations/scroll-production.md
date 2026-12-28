@@ -75,6 +75,7 @@ node dist/operator.js content production-status --writer anthropic --only $WAVE
 node dist/operator.js content produce-scroll --topic seasons --dry-run
 node dist/operator.js content produce-scroll --topic seasons [--take 2]
 node dist/operator.js content produce-scroll --topic seasons --resume   # after a crash only
+node dist/operator.js content produce-scroll --topic seasons --writer story [--resume]   # a scroll-document.v4, up to an hour in this shell; `paused` goes on with --resume (D-526)
 ```
 
 `produce-library` sends a job for every recipe that needs one and prints what it queued

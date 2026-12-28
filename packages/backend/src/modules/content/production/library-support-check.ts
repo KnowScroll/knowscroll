@@ -1,5 +1,10 @@
 import type { Kysely } from 'kysely';
-import { parseDocumentV2, parseDocumentV3 } from '@knowscroll/scroll-model';
+import {
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
+} from '@knowscroll/scroll-model';
 import { ScrollProvenanceV2, ScrollProvenanceV3 } from '@knowscroll/scroll-model/internal';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { productionTransactionOf } from '../../../infrastructure/postgres/index.js';
@@ -8,6 +13,7 @@ import type {
   ProductionReasoningHarness,
   WithProductionScope,
 } from '../../../reasoning/public.js';
+import { readStoredScroll } from '../adapters/stored-scroll.js';
 import { LIBRARY_SUPPORT_POLICY, countsOf, decideRevision, type SupportPolicy } from '../domain/library-support.js';
 import {
   LIBRARY_SUPPORT_BATCH_SENTENCES,
@@ -155,6 +161,21 @@ export function makeCheckLibrarySupport(deps: CheckLibrarySupportDependencies) {
     },
   });
 
+  function trackOf(stored: unknown): Track | undefined {
+    const document = readStoredScroll(stored);
+    switch (document?.schemaVersion) {
+      case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+        return trackV2(document);
+      case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+        return trackV3(document);
+      // A `scroll-document.v4` had every sentence proved while it was written (`story/fact-check.ts`), before it was ever stored.
+      case SCROLL_SCHEMA:
+      case SCROLL_DOCUMENT_SCHEMA_VERSION:
+      case undefined:
+        return undefined;
+    }
+  }
+
   /** Stores a result and closes the runs it used in one transaction; `kept` means another delivery already stored one. */
   async function store(
     check: Omit<StoredLibraryCheck, 'checkedAt'>,
@@ -173,14 +194,7 @@ export function makeCheckLibrarySupport(deps: CheckLibrarySupportDependencies) {
     if (subject === undefined) return { kind: 'not_found', reason: 'revision_missing' };
     // Only a Scroll that went through the review gate is checked: a made-to-order revision has no row there and is never stored here.
     if (subject.review === null) return { kind: 'not_found', reason: 'not_under_review' };
-    const parsedV2 = parseDocumentV2(subject.document);
-    const parsedV3 = parsedV2.kind === 'valid' ? undefined : parseDocumentV3(subject.document);
-    const track =
-      parsedV2.kind === 'valid'
-        ? trackV2(parsedV2.document)
-        : parsedV3?.kind === 'valid'
-          ? trackV3(parsedV3.document)
-          : undefined;
+    const track = trackOf(subject.document);
     if (track === undefined) return { kind: 'not_found', reason: 'not_a_v2_or_v3_scroll' };
     const { checkerVersion, step, batchSentences } = track;
     if (input.checkerVersion !== undefined && input.checkerVersion !== checkerVersion)

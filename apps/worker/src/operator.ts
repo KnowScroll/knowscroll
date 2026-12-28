@@ -14,6 +14,7 @@ import { catalogueCommand } from './catalogue-operator.js';
 import { cleanupOldScrollsCommand } from './old-scroll-cleanup-operator.js';
 import { proposeRecipesCommand, recipesCommand, retireRecipeCommand } from './recipes-operator.js';
 import { livePictureCommand } from './live-picture-operator.js';
+import { produceStoryCommand } from './story-operator.js';
 import { livePictureMakeCommand } from './live-picture-make-operator.js';
 import { findPagesCommand, searchLedgerCommand, searchSettleCommand } from './research-search-operator.js';
 import { proposeTopicCommand, topicCandidatesCommand, topicDecisionCommand } from './topic-operator.js';
@@ -60,6 +61,8 @@ import {
   parseProductionRecipe,
   REQUEST_BOUND_PER_TOPIC,
   requestBoundOf,
+  STORY_REQUEST_BOUND,
+  WRITER_ARMS,
 } from '@knowscroll/backend/modules/content';
 import {
   produceScrollUseCase,
@@ -259,7 +262,7 @@ async function main(): Promise<number> {
     }
     const arm = writerArmOf(args.values.writer);
     if (arm === undefined) {
-      print({ result: 'writer_refused', writers: ['minimax', 'anthropic'] });
+      print({ result: 'writer_refused', writers: WRITER_ARMS });
       return 2;
     }
     try {
@@ -270,10 +273,12 @@ async function main(): Promise<number> {
           command: 'content produce-scroll',
           writer: arm,
           outcome: 'dry_run',
-          requestBound: requestBoundOf(topic),
+          requestBound: arm === 'story' ? STORY_REQUEST_BOUND : requestBoundOf(topic),
         });
         return 0;
       }
+      if (arm === 'story')
+        return await produceStoryCommand(topic, take, args.values.resume, operatorSource(process.env), print, logEvent);
       const contentConfig = readScrollProductionOperatorConfig(process.env);
       const contentDatabase = createDatabase<Database>(contentConfig.database, {
         onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),

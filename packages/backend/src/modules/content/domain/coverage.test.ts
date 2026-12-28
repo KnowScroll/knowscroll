@@ -207,8 +207,8 @@ describe('the units a coverage locator may name, by reading-facts version', () =
       );
     });
 
-    it('is not a facts version the schema admits beyond 4', () => {
-      expect(CoverageMappingSchema.safeParse({ ...beatMapping(['b1']), readingFactsVersion: 5 }).success).toBe(false);
+    it('is not a facts version the schema admits beyond 5', () => {
+      expect(CoverageMappingSchema.safeParse({ ...beatMapping(['b1']), readingFactsVersion: 6 }).success).toBe(false);
     });
   });
 });

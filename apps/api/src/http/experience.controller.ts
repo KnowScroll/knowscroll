@@ -139,11 +139,9 @@ export class ExperienceController {
   openExposureRoute(@Req() request: Request) {
     return implement(apiContract.experience.openExposure).handler(async ({ input }) => {
       const caller = admittedCaller(request);
-      if (input.target.kind === 'discover' || input.target.kind === 'return') {
-        const result = await this.navigate(
-          authorityOf(caller),
-          input.target.kind === 'discover' ? { ...input, target: input.target } : { ...input, target: input.target },
-        );
+      // Only a plain address says where it came from; every other open is a move the Composer answers.
+      if (!('origin' in input)) {
+        const result = await this.navigate(authorityOf(caller), input);
         if (result.kind === 'refused') throw problem(result.code);
         return result.outcome;
       }
@@ -230,6 +228,7 @@ export class ExperienceController {
         degradedEssential: [...result.degradedEssential],
         ...(result.pictureStyle === undefined ? {} : { pictureStyle: result.pictureStyle }),
         ...(result.livePictures === undefined ? {} : { livePictures: [...result.livePictures] }),
+        ...(result.earlierParts === undefined ? {} : { earlierParts: [...result.earlierParts] }),
       };
     });
   }

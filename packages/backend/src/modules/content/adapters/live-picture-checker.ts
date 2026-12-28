@@ -1,10 +1,10 @@
-import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LIVE_PICTURE_KIT_VERSION } from '@knowscroll/scroll-model';
 import type { Browser, Frame, Page } from 'playwright-core';
 import { clip, type ColourScheme, type Fault, type FaultKind } from '../domain/live-picture/faults.js';
 import type { CheckRequest, CheckResult, Shot } from '../production/live-picture/types.js';
+import { closeChrome, launchChrome, type ChromeSettings } from './headless-chrome.js';
 import {
   CHECK_ORIGIN,
   FRAME_PATH,
@@ -53,7 +53,6 @@ const SETTLE_WHOLE_MS = 400;
 const VIEWPORT = { width: 390, height: 844 } as const;
 const SCREENSHOT_SCALE = 1.25;
 const SCREENSHOT_QUALITY = 82;
-const CLOSE_LIMIT_MS = 5_000;
 
 /**
  * The Content-Security-Policy of the frame page, the same text as `ops/vps/ansible/roles/caddy/files/live-frame-content-security-policy.txt`
@@ -64,15 +63,11 @@ export const FRAME_CONTENT_SECURITY_POLICY =
 /** The policy of the checker's own host page: its script (and the checker's own waits, which the browser driver evaluates), its style and the one frame. */
 const HOST_CONTENT_SECURITY_POLICY = `default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'; frame-src ${CHECK_ORIGIN}${FRAME_PATH}; base-uri 'none'; form-action 'none'`;
 
-export interface LiveCheckerSettings {
-  /** The Chrome to drive (`KS_LIVE_PICTURE_CHROME_PATH`: `/usr/bin/google-chrome` on dev). */
-  readonly chromePath: string;
+export interface LiveCheckerSettings extends ChromeSettings {
   /** The folder holding `live-frame.html` and `live-frame.js`: the client export the web serves (`KS_LIVE_PICTURE_FRAME_DIR`). */
   readonly frameDir: string;
   /** Where Patrick Hand and Source Serif 4 are looked for (any depth below it, at most 6 folders deep); the frame dir when not given. */
   readonly fontDir?: string | undefined;
-  /** Start Chrome without its own sandbox. Off unless the server cannot run it otherwise (`KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1`): the network block and the frame's sandbox then stay the boundary. */
-  readonly noSandbox?: boolean | undefined;
   /** Tests only: run with the pen's fallback fonts when the real ones are not found. */
   readonly allowFallbackFonts?: boolean | undefined;
 }
@@ -235,10 +230,6 @@ interface SchemeRun {
   complete: boolean;
 }
 
-async function closeBrowser(browser: Browser): Promise<void> {
-  await Promise.race([browser.close().catch(() => undefined), sleep(CLOSE_LIMIT_MS)]);
-}
-
 export interface LiveProgramChecker {
   /** Runs one program through the checker. Rejects with {@link LiveCheckerUnavailable} only when the checker itself cannot run. */
   readonly check: (request: CheckRequest, signal: AbortSignal) => Promise<CheckResult>;
@@ -281,46 +272,10 @@ export function makeLiveProgramChecker(settings: LiveCheckerSettings): LiveProgr
     return prepared;
   };
 
-  /**
-   * Chrome writes a profile and caches under HOME, and the world's user has a home it may not write (dev's is root's
-   * `/srv/knowscroll/dev`), so it gets a fresh one of its own, removed when the browser closes. It is given only that home, the
-   * paths it needs and a language: never this process's environment, which holds the provider keys and the database's address.
-   */
   const launch = async (): Promise<Browser> => {
-    const { chromium } = await import('playwright-core');
-    const home = await mkdtemp(join(tmpdir(), 'ks-live-chrome-'));
     try {
-      const browser = await chromium.launch({
-        executablePath: settings.chromePath,
-        headless: true,
-        // Playwright starts Chrome without its sandbox unless told: this prefers Chrome's own, as the brief says.
-        chromiumSandbox: settings.noSandbox !== true,
-        timeout: 30_000,
-        env: {
-          HOME: home,
-          XDG_CONFIG_HOME: join(home, '.config'),
-          XDG_CACHE_HOME: join(home, '.cache'),
-          XDG_DATA_HOME: join(home, '.local', 'share'),
-          PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-          LANG: 'C.UTF-8',
-        },
-        args: [
-          '--host-resolver-rules=MAP * ~NOTFOUND',
-          '--disable-dev-shm-usage',
-          '--no-first-run',
-          '--no-default-browser-check',
-          '--disable-background-networking',
-          '--disable-component-update',
-          '--disable-sync',
-          '--mute-audio',
-        ],
-      });
-      browser.on('disconnected', () => {
-        void rm(home, { recursive: true, force: true });
-      });
-      return browser;
+      return await launchChrome(settings);
     } catch (error) {
-      await rm(home, { recursive: true, force: true });
       // The first line of Chrome's own complaint says why (a home it cannot write, a missing library); it holds no secret.
       const why = error instanceof Error ? (error.message.split('\n').find((line) => line.trim() !== '') ?? '') : '';
       throw new LiveCheckerUnavailable('chrome_launch_failed', why.slice(0, 300));
@@ -500,7 +455,7 @@ export function makeLiveProgramChecker(settings: LiveCheckerSettings): LiveProgr
         finish();
       }
     } finally {
-      await closeBrowser(browser);
+      await closeChrome(browser);
     }
   }
 

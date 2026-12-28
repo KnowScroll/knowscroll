@@ -1,5 +1,10 @@
-import { ClientCapabilities, declaredCoverSchema } from '@knowscroll/contracts';
-import type { OpenDiscoveryRequest, ProblemCode, RegionEncounterOpenRequest } from '@knowscroll/contracts';
+import { ClientCapabilities, declaredCoverSchemas } from '@knowscroll/contracts';
+import type {
+  OpenDiscoveryRequest,
+  OpenPartRequest,
+  ProblemCode,
+  RegionEncounterOpenRequest,
+} from '@knowscroll/contracts';
 import type { EncounterRef } from '../../content/public.js';
 import type { GeographyRegionConstraint } from '../../geography/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
@@ -20,17 +25,19 @@ export const isRegionOpen = (command: NavigationCommand): command is RegionEncou
   !('intent' in command) && command.target.kind === 'region';
 export const isDiscover = (command: NavigationCommand): command is OpenDiscoveryRequest =>
   !('intent' in command) && command.target.kind === 'discover';
+export const isPartOpen = (command: NavigationCommand): command is OpenPartRequest =>
+  !('intent' in command) && command.target.kind === 'part';
 export const sameRegion = (p: NavigationPorts, a: GeographyRegionConstraint, b: GeographyRegionConstraint) =>
   p.hashRequest('region-constraint', json(a)) === p.hashRequest('region-constraint', json(b));
 
 /**
- * Whether a session's stored capabilities say its client draws Scroll offers as covers (`offer-cover.v1` or
- * `offer-cover.v2`; content picks which one it is sent). A client that did not say so is sent offers exactly as
+ * Whether a session's stored capabilities say its client draws Scroll offers as covers (any version of
+ * `offer-cover`; content picks which one it is sent). A client that did not say so is sent offers exactly as
  * before, so an older app never meets the field.
  */
 export function declaresCover(capabilities: unknown): boolean {
   const parsed = ClientCapabilities.safeParse(capabilities);
-  return parsed.success && declaredCoverSchema(parsed.data.documentSchemas) !== undefined;
+  return parsed.success && declaredCoverSchemas(parsed.data.documentSchemas).length > 0;
 }
 
 /**

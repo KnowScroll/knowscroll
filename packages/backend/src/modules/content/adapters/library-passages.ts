@@ -1,19 +1,10 @@
 import { sql, type Kysely } from 'kysely';
-import {
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  beatsOfV3,
-  parseDocument,
-  parseDocumentV2,
-  parseDocumentV3,
-  projectText,
-  walkBlocks,
-} from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import type { LibraryPassageSource, ReadLibraryPassages } from '../public.js';
 import { notUnderReview } from './review-gate-sql.js';
+import { proseBlocksOf } from './prose-blocks.js';
 
 interface Row {
   asset_id: string;
@@ -23,39 +14,8 @@ interface Row {
   document: unknown;
 }
 
-type Block = LibraryPassageSource['blocks'][number];
-
 /** The most Scrolls one read looks at: a bound on the documents parsed, not on the answer. */
 const READ_LIMIT_MAX = 100;
-
-/**
- * The prose blocks of a stored Scroll document, whichever schema it has: a v1 paragraph, a v2 read stop, a v3 beat (its
- * text, a quotation's included). Anything that does not parse has none.
- */
-export function proseBlocksOf(stored: unknown): readonly Block[] {
-  if ((stored as { schemaVersion?: unknown } | null)?.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const parsed = parseDocumentV3(stored);
-    return parsed.kind === 'valid'
-      ? beatsOfV3(parsed.document).map((beat) => ({ blockId: beat.id, text: beat.text }))
-      : [];
-  }
-  if ((stored as { schemaVersion?: unknown } | null)?.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
-    const parsed = parseDocumentV2(stored);
-    if (parsed.kind !== 'valid') return [];
-    return parsed.document.stops.flatMap((stop): Block[] => {
-      if (stop.kind !== 'read') return [];
-      const prose = stop.blocks.flatMap((block) => (block.type === 'heading' ? [] : [block.text]));
-      return prose.length === 0 ? [] : [{ blockId: stop.id, text: prose.join(' ') }];
-    });
-  }
-  const parsed = parseDocument(stored);
-  if (parsed.kind !== 'valid') return [];
-  return [...walkBlocks(parsed.document.sections)].flatMap(({ block }): Block[] => {
-    if (block.type !== 'paragraph') return [];
-    const text = projectText(block);
-    return text === null ? [] : [{ blockId: block.id, text }];
-  });
-}
 
 /**
  * The topic IDs a library topic covers in one release of the catalogue: a system covers each of its servable planets, a planet itself

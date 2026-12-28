@@ -1,9 +1,8 @@
 import {
-  parseDocument,
-  parseDocumentV2,
-  parseDocumentV3,
+  SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
 } from '@knowscroll/scroll-model';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { PersonalScopeTx } from '../../identity/public.js';
@@ -13,9 +12,12 @@ import { readingFactsOf } from './scroll-compiler.js';
 import { notUnderReview } from './review-gate-sql.js';
 import type { AssetKind } from '../domain/provenance.js';
 import { ReadingFactsUnavailableError, type ReadingFacts } from '../domain/reading-facts.js';
+import { storeParagraphMaps } from './paragraph-map-store.js';
+import { paragraphFactsOf } from './paragraph-facts.js';
 import { readingFactsOfV2 } from './reading-facts-v2.js';
 import { readingFactsOfV3 } from './reading-facts-v3.js';
 import { ReadingFactsSchema } from './reading-facts-schema.js';
+import { readStoredScroll, type StoredScroll } from './stored-scroll.js';
 import type { AdmissionTx, ImportEditorialScrollPorts, LockedAsset } from '../application/ports.js';
 import type { AssetForAction, OpenableAsset } from '../public.js';
 
@@ -94,20 +96,22 @@ export async function readScrollReadingFacts(
   if (parsed.success) return parsed.data;
   // A facts-version rollout must not strand existing exposures. The immutable admitted document
   // contains everything needed to derive the current view; operators can persist it on re-import.
-  const stored = row.document as { schemaVersion?: unknown } | null;
-  if (stored?.schemaVersion === SCROLL_DOCUMENT_V2_SCHEMA_VERSION) {
-    const v2 = parseDocumentV2(row.document);
-    if (v2.kind !== 'valid') throw new ReadingFactsUnavailableError();
-    return readingFactsOfV2(v2.document);
+  const scroll = readStoredScroll(row.document);
+  if (scroll === undefined) throw new ReadingFactsUnavailableError();
+  return factsOfStored(scroll);
+}
+
+function factsOfStored(scroll: StoredScroll): ReadingFacts {
+  switch (scroll.schemaVersion) {
+    case SCROLL_SCHEMA:
+      return paragraphFactsOf(scroll);
+    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
+      return readingFactsOfV3(scroll);
+    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
+      return readingFactsOfV2(scroll);
+    case SCROLL_DOCUMENT_SCHEMA_VERSION:
+      return readingFactsOf(scroll);
   }
-  if (stored?.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION) {
-    const v3 = parseDocumentV3(row.document);
-    if (v3.kind !== 'valid') throw new ReadingFactsUnavailableError();
-    return readingFactsOfV3(v3.document);
-  }
-  const document = parseDocument(row.document);
-  if (document.kind !== 'valid') throw new ReadingFactsUnavailableError();
-  return readingFactsOf(document.document);
 }
 
 /** One stored revision's consumer document, read outside any personal transaction. */
@@ -254,6 +258,12 @@ export function makeAdmissionStore(
           provenance: JSON.stringify(compiled.provenance),
         })
         .execute();
+      await storeParagraphMaps(trx, {
+        assetId: admitted.assetId,
+        revision: admitted.revision,
+        document: compiled.document,
+        provenance: compiled.provenance,
+      });
       if (admitted.held === true)
         await trx
           .insertInto('content.revision_reviews')

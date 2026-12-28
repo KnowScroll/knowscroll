@@ -1,4 +1,4 @@
-import { blob } from '../../pen/marks.js';
+import { blob, dot, ring } from '../../pen/marks.js';
 import { clamp } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
@@ -29,6 +29,10 @@ function drawHead(pen: Pen, wardrobe: Wardrobe, mood: Mood, asleep: number, tone
   blob(pen, outlineOf(features, mood.shout), tones.ink);
   drawFace(pen, features, age, mood, tones);
   drawHairOver(pen, wardrobe, tones);
+  if (wardrobe.extras.includes('earring')) {
+    ring(pen, -5, -45.6, 2, 0.9, tones.paper);
+    dot(pen, -5, -40.4, 2.2, tones.paper);
+  }
   if (wardrobe.beard !== 'none') drawBeard(pen, wardrobe.beard, mood.shout, tones);
   if (wardrobe.extras.includes('glasses')) drawSpectacles(pen, tones);
   // A sleeper's hat slips down over the eyes; what is tied or strapped on stays.
@@ -52,13 +56,23 @@ export const portrait: DrawThing = (pen, look) => {
     shout: shout + asleep * (0.2 + breath * 0.08),
   };
   // The head turns on the neck: down to look, back in sleep, up and out to shout. So unlike states never look alike.
-  const tilt = down * 0.4 - asleep * (0.3 + breath * 0.02) - shout * 0.12;
+  const tilt = down * 0.34 - asleep * (0.3 + breath * 0.02) - shout * 0.12;
+  const child = ageOf(wardrobe) === 'child';
+  pen.save();
+  // The sitter stands back far enough for a tall hat, and farther when a bowed or fallen head swings it out.
+  const back = 0.93 - down * 0.07 - asleep * 0.05;
+  pen.scale(back, back);
   pen.save();
   drawRuff(pen, wardrobe, look.tones);
-  pen.translate(-3 + shout * 2 + down * 2 - asleep * 2, -26 + asleep * (2 + breath * 0.6));
+  pen.translate(-3 + shout * 2 - down * 5, -26 + asleep * (2 + breath * 0.6));
   pen.rotate(tilt);
+  // A child's head is large for its shoulders.
+  if (child) pen.scale(1.06, 1.06);
   pen.translate(3, 26);
   drawHead(pen, wardrobe, mood, asleep, look.tones);
   pen.restore();
+  pen.translate(-down * 4, 0);
+  if (child) pen.scale(0.76, 0.9);
   drawBust(pen, wardrobe, look.tones);
+  pen.restore();
 };

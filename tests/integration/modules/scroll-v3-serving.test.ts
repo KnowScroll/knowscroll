@@ -245,7 +245,7 @@ describe('serving a document v3 (real PostgreSQL CI fixtures)', () => {
         readStops: beatsOfV3(onlyV3.document).length,
         figure: coverFrameOfV3(onlyV3.document),
       });
-      expect(first?.cover?.figure).toHaveProperty('picture');
+      expect(first?.cover).toHaveProperty('figure.picture');
       expect(seen.get(threeAges.assetId)?.cover).toMatchObject({
         version: COVER_V2,
         figure: coverFrameOfV3(threeAges.v3.document),

@@ -19,6 +19,19 @@ Database, fake-provider and installed-process checks are in the
 [integration suite](../../../../../tests/integration/README.md). Real provider calls require the
 [provider budget rules](../../../../../docs/v2/engineering/contributing.md#providers-and-money).
 
+## The formats of a Scroll (#1124, D-526, D-527, D-528)
+
+A stored document is `scroll-document.v4` (paragraphs, one staging, questions) or one of the older v1, v2 and v3, which stay readable until
+they are deleted. `adapters/stored-scroll.ts` is the one place that knows them all. Every place that treats them differently
+switches on the format whole, so the compiler names a place that forgets one.
+
+- **Compile and store.** `adapters/compiled-scroll.ts` seals and checks a v4 with its evidence. Storing it also stores where the paragraphs of
+  each earlier revision are told now (`domain/paragraph-map.ts`, `content.paragraph_maps`), or that they are told nowhere.
+- **Serve.** Only an app that declares the format gets the document (`public/rendering.ts`). `offer-cover.ts` makes the cover, and
+  `part-covers.ts` adds the other Parts of its series that can be opened.
+- **Release.** `adapters/finish-release.ts` gives the new revision its coverage and what comes before and after it, in the transaction of the
+  release. The operator commands `admit-continuity` and `readmit-coverage` stay, for Scrolls released before.
+
 ## Library plan and the topic catalogue (#674, D-419)
 
 The topic catalogue (`content-concepts.v1`) is **data in Postgres**: **systems**, **planets** (topics) and **facets** (kinds of angle), each a
@@ -967,13 +980,11 @@ Every candidate that discovery reads carries `traits`, derived from the stored d
 - `playLevel`: `plain` (every v1 Scroll, every Reel, and a v2 Scroll with no stage and no call), `stage` (a stage, or a
   single call) or `game` (at least two calls, one of them the Final call). It is a fact of the document and the same
   for every reader.
-- `readingMinutes`, from the document's own measures.
-- `misconceptionClaim`: the public text of the common wrong idea the Scroll is built to meet (its Plot twist), for a v2
-  Scroll with one.
+- `readingMinutes`: counted from the words of a `scroll-document.v4`, and from the document's own measures for the older formats.
 - `seriesTotal`: the parts of the Scroll's series, counted from `content.series_units` and never declared (D-059).
 
 Composer ranks by `playLevel` (Format per play level, exploration per play level) and describes the rest to Jev
-(`jev.2`). None of it says what any reader did: which option anyone picked, whether it was right, sparks and tiers are
+(`jev.3`). None of it says what any reader did: which option anyone picked, whether it was right, sparks and tiers are
 play results and stay in `play` (D-063).
 
 `ReadPlayLevel` (token `READ_PLAY_LEVEL`) gives Evidence the level of one exact revision when it counts a reading:

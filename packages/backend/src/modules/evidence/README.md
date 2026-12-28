@@ -191,7 +191,9 @@ beat counts once its **share** reaches its own minimum (40 % of its words' time)
 visible fraction reached 0.5 (`sharedVisibleMs`). The thresholds, q and its weights are unchanged. Folio README 7.2's
 table holds: a skimmer (four beats a screen, six seconds a screen) qualifies under the per-unit clock and not under the
 shared one; a fast and a careful reader qualify under both. v1 and v2 readings keep their policies and their numbers.
-`observedBindings` accepts facts v4 only from a shared-clock row, and a shared-clock row only for facts v4.
+A `scroll-document.v4` is read by the same rule on its paragraphs (reading facts v5, unit `story-paragraph`, D-526). Version 4 means a
+document v3 and stays so.
+`observedBindings` accepts facts v4 and v5 only from a shared-clock row, and a shared-clock row only for those two.
 
 ## Tables, jobs, lock order, erasure
 

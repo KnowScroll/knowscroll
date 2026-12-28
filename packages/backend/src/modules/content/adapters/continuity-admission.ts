@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { AdmitContinuity } from '../public.js';
+import type { AdmissionTx } from '../application/ports.js';
 import { admissionTransaction } from './postgres-store.js';
 const Ref = z.strictObject({ assetId: z.uuid(), assetRevision: z.number().int().min(1) });
 const Position = z.strictObject({
@@ -40,14 +41,19 @@ const Admission = z.strictObject({
     )
     .max(100),
 });
+/** One writer of shared continuity at a time, held to the end of the transaction. Disjoint from the order personal roots are locked in. */
+export async function lockContinuity(tx: AdmissionTx): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended('content.continuity-admission',0))`.execute(
+    admissionTransaction(tx),
+  );
+}
 /** Bounded operator admission inside its existing admission transaction, with no personal lock. */
 export const admitContinuity: AdmitContinuity = async (tx, input) => {
   const a = Admission.parse(input);
   const db = admissionTransaction(tx);
   if (JSON.stringify(a).length > 65536 || a.series.reduce((n, s) => n + s.units.length, 0) > 100)
     throw new Error('CONTINUITY_ADMISSION_LIMIT');
-  // One shared metadata writer at a time, disjoint from personal-root lock order.
-  await sql`select pg_advisory_xact_lock(hashtextextended('content.continuity-admission',0))`.execute(db);
+  await lockContinuity(tx);
   const checkRef = async (ref: z.infer<typeof Ref>) => {
     const r = await sql<{
       explanation_unit_id: string;

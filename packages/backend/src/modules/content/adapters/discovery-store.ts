@@ -1,31 +1,30 @@
 import type { ReadEncounterAttribution, ReadPlayLevel } from '../public.js';
-import { traitsOfDocument, type EncounterTraits } from '../domain/traits.js';
+import type { EncounterTraits } from '../domain/traits.js';
+import { traitsOfStored } from './stored-traits.js';
 import { coverOfDocument } from './offer-cover.js';
+import { readPartCovers } from './part-covers.js';
 import { createHash } from 'node:crypto';
-import { ClientCapabilities, declaredCoverSchema, ReelDocumentSchema } from '@knowscroll/contracts';
+import {
+  ClientCapabilities,
+  declaredCoverSchemas,
+  OFFER_COVER_V3_SCHEMA,
+  ReelDocumentSchema,
+} from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
-import {
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-} from '@knowscroll/scroll-model';
+import { SCROLL_DOCUMENT_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
-import {
-  canRenderOutline,
-  isScrollDocumentV2,
-  isScrollDocumentV3,
-  renderOutlineOf,
-  type RenderOutline,
-} from './render-scroll.js';
+import { canRenderOutline, renderOutlineOf, type RenderOutline } from './render-scroll.js';
+import { declaredFormat } from './stored-scroll.js';
 import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity } from './revision-facts.js';
 import { notRetired } from './retirement-sql.js';
-import { usableLinks } from './continuity-sql.js';
+import { linksFrom, partOfRow } from './continuity-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { distance, notOrdered, rotationCursor } from './discovery-sql.js';
 import { laneAssetIds as laneAssetIdsOf } from './discovery-lanes.js';
 import {
   DISCOVERY_MAX_TOPICS,
+  SCROLL_FORMATS,
   validateDiscoveryLanes,
   validateTopics,
   validateUnseenFirst,
@@ -43,7 +42,6 @@ import {
   type ReadRevisionTopics,
   type ReadSavedMetadata,
   type ReadSavedPageMetadata,
-  type ContinuityLink,
 } from '../public.js';
 type Row = RevisionIdentity & {
   kind: 'reel' | 'scroll';
@@ -63,13 +61,18 @@ type StoredDocument = RevisionIdentity & { kind: Row['kind']; document: unknown 
 interface DocumentFacts {
   /** `reel` for a valid Reel, the outline of a valid Scroll, `undefined` for a document no client can be given. */
   readonly renders: 'reel' | RenderOutline | undefined;
-  /** A v2 or a v3 by its declared schema: an earlier revision may stand in for it (`olderRows`). */
+  /** Any format but the first, by its declared schema: an earlier revision may stand in for it (`olderRows`). */
   readonly newerFormat: boolean;
   readonly traits: EncounterTraits;
 }
 
 /** An entry is about 1 to 3 KiB, and one retrieval needs at most 100 current revisions and 100 stand-ins. */
 const REMEMBERED_DOCUMENTS = 2_000;
+
+function isNewerFormat(document: unknown): boolean {
+  const format = declaredFormat(document);
+  return format !== undefined && format !== SCROLL_DOCUMENT_SCHEMA_VERSION;
+}
 
 const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
   REMEMBERED_DOCUMENTS,
@@ -85,8 +88,8 @@ const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
         : ReelDocumentSchema.safeParse(document).success
           ? 'reel'
           : undefined,
-    newerFormat: kind === 'scroll' && (isScrollDocumentV2(document) || isScrollDocumentV3(document)),
-    traits: traitsOfDocument(document),
+    newerFormat: kind === 'scroll' && isNewerFormat(document),
+    traits: traitsOfStored(document),
   }),
 );
 
@@ -96,17 +99,10 @@ function canRender({ renders }: DocumentFacts, capabilities: unknown): boolean {
   const c = ClientCapabilities.safeParse(capabilities);
   return c.success && c.data.documentSchemas.includes('reel-document.v1');
 }
-/** The Scroll schemas, oldest first; an earlier revision of one of them may stand in for a revision a client cannot render. */
-const SCROLL_SCHEMAS = [
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-];
-
-/** The Scroll schemas a client declares; none when its capabilities do not parse. */
+/** The Scroll formats a client declares; none when its capabilities do not parse. */
 function declaredScrollSchemas(capabilities: unknown): readonly string[] {
   const parsed = ClientCapabilities.safeParse(capabilities);
-  return parsed.success ? SCROLL_SCHEMAS.filter((schema) => parsed.data.documentSchemas.includes(schema)) : [];
+  return parsed.success ? SCROLL_FORMATS.filter((schema) => parsed.data.documentSchemas.includes(schema)) : [];
 }
 
 /**
@@ -116,8 +112,8 @@ function declaredScrollSchemas(capabilities: unknown): readonly string[] {
  * review never stands in; an asset with none is simply not offered to that client. Only discovery substitutes: an
  * exact revision pinned by an offer or a link is never swapped (D-129).
  *
- * An asset whose current revision is a document v3 has no fallback at all: its earlier revisions are retired (D-435,
- * `notRetired`), so a client that cannot read the v3 is offered nothing for it, however old it is.
+ * An asset whose current revision is a document v3 or a `scroll-document.v4` has no fallback at all: its earlier formats are retired
+ * (D-435, D-526, `notRetired`), so a client that cannot read it is offered nothing for it, however old it is.
  */
 async function olderRows(
   db: Kysely<Database>,
@@ -182,7 +178,7 @@ async function rows<T = Row>(
     await sql<T>`select r.asset_id,r.revision as asset_revision,a.kind,r.explanation_unit_id,r.title,d.summary,r.language,d.facets,d.attribution_version,r.document_sha256,r.admitted_at${more},
     coalesce((select jsonb_agg(jsonb_build_object('topicId',t.topic_id,'role',t.role,'weight',t.weight) order by t.topic_id) from content.encounter_topics t where t.asset_id=r.asset_id and t.asset_revision=r.revision),'[]') as topics,
     coalesce((select jsonb_agg(s.value order by s.kind) from (select distinct on (aa.kind) aa.kind,jsonb_build_object('assetId',rr.asset_id,'assetRevision',rr.revision,'kind',aa.kind) as value from content.asset_revisions rr join content.assets aa on aa.id=rr.asset_id and aa.revision=rr.revision and aa.status='admitted' where rr.explanation_unit_id=r.explanation_unit_id and aa.kind<>a.kind order by aa.kind,rr.asset_id limit 2) s),'[]') as siblings,
-    (select jsonb_build_object('seriesId',u.series_id,'seriesRevision',u.series_revision,'part',u.part,'total',(select count(*) from content.series_units t where t.series_id=u.series_id and t.series_revision=u.series_revision)) from content.series_units u where u.asset_id=r.asset_id and u.asset_revision=r.revision order by u.series_revision desc,u.series_id limit 1) as series
+    (select jsonb_build_object('seriesId',u.series_id,'seriesRevision',u.series_revision,'part',u.part,'total',(select count(*) from content.series_units t where t.series_id=u.series_id and t.series_revision=u.series_revision)) from content.series_units u where (u.asset_id,u.asset_revision)=${partOfRow} order by u.series_revision desc,u.series_id limit 1) as series
     from content.assets a join content.asset_revisions r on r.asset_id=a.id join content.discovery_revisions d on d.asset_id=r.asset_id and d.asset_revision=r.revision
     where a.status='admitted' and ${notUnderReview('r.asset_id', 'r.revision')} and ${notRetired('r.asset_id', 'r.revision')} and ${filter} order by r.asset_id,r.revision limit ${limit}`.execute(
       db,
@@ -360,19 +356,24 @@ export async function readExactEncounters(
 }
 /**
  * The same read, with the cover taken from the document the row already holds, in the picture style of the topics it
- * also holds: no second query.
+ * also holds. Only a `scroll-document.v4` of a series asks a second question: the covers of its other Parts.
  */
 export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const found = await exactRow(scope, q);
   if (!found) return undefined;
   const { row, facts } = found;
   const declared = ClientCapabilities.safeParse(q.capabilities);
-  const version = declared.success ? declaredCoverSchema(declared.data.documentSchemas) : undefined;
+  const versions = declared.success ? declaredCoverSchemas(declared.data.documentSchemas) : [];
   const cover =
-    row.kind === 'scroll' && version !== undefined
-      ? coverOfDocument(row.document, version, pictureStyleOfTopics(row.topics))
+    row.kind === 'scroll' ? coverOfDocument(row.document, versions, pictureStyleOfTopics(row.topics)) : undefined;
+  const parts =
+    cover?.version === OFFER_COVER_V3_SCHEMA && row.series
+      ? await readPartCovers(transactionOf(scope), q, row.series)
       : undefined;
-  return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
+  return {
+    encounter: snapshot(row, facts),
+    ...(cover ? { cover: parts && cover.version === OFFER_COVER_V3_SCHEMA ? { ...cover, parts } : cover } : {}),
+  };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
 async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {
@@ -392,23 +393,8 @@ export const makeReadRevisionTopics =
   (db: Kysely<Database>): ReadRevisionTopics =>
   (ref) =>
     topicsOf(db, ref);
-type LinkRow = {
-  id: string;
-  revision: number;
-  source_asset_id: string;
-  source_asset_revision: number;
-  target_asset_id: string;
-  target_asset_revision: number;
-  direction: ContinuityLink['direction'];
-  relation: ContinuityLink['relation'];
-  strength: number;
-  authority_reference: string;
-};
 export const readContinuations: ReadContinuations = async (scope, source) => {
-  const result =
-    await sql<LinkRow>`select l.* from ${usableLinks} where l.source_asset_id=${source.assetId}::uuid and l.source_asset_revision=${source.assetRevision} order by l.direction,l.id limit 3`.execute(
-      transactionOf(scope),
-    );
+  const result = await linksFrom(source).execute(transactionOf(scope));
   return result.rows.map((r) => ({
     linkId: r.id,
     revision: r.revision,
@@ -531,7 +517,7 @@ export const readPlayLevel: ReadPlayLevel = async (scope, ref) => {
       transactionOf(scope),
     )
   ).rows[0];
-  return row === undefined ? 'plain' : traitsOfDocument(row.document).playLevel;
+  return row === undefined ? 'plain' : traitsOfStored(row.document).playLevel;
 };
 
 export { rotationCursor };
