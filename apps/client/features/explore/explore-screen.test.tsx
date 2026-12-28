@@ -19,6 +19,10 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resol
 let mockScope: unknown;
 jest.mock('../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: { status: 'signed_in', scope: mockScope }, manager: { refresh: jest.fn() } }),
+  useAccountScopeIfPresent: () => ({
+    state: { status: 'signed_in', scope: mockScope },
+    manager: { refresh: jest.fn() },
+  }),
 }));
 jest.mock('../../platform/api', () => ({
   appApiOrigin: () => ({ ok: true, baseUrl: 'https://fixture.encounter.test' }),
