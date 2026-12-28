@@ -1,4 +1,6 @@
 import type { ThingName } from '@knowscroll/scroll-model/stage';
+import { cat } from './animals/cat.js';
+import { dog } from './animals/dog.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
@@ -40,11 +42,13 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   'black-hole': blackHole,
   boat,
   cart,
+  cat,
   chimneys,
   cloud,
   coach,
   comet,
   crowd,
+  dog,
   earth,
   fire,
   flag,
