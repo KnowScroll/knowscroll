@@ -2,12 +2,12 @@ import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
-import { STORY_EXAMPLE } from './story-example.js';
+import { STORY_EXAMPLE, STORY_EXAMPLE_INSIDE } from './story-example.js';
 import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v6';
+export const STORY_WRITER_VERSION = 'story-writer.v7';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -17,6 +17,8 @@ export const STORY_LIMITS = {
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
   figures: 16,
+  /** Letters in a word, on average, names left out. Stories told well have about four; a paragraph over this reads like an encyclopedia. */
+  letters: 5.1,
   /** A run of this many words that also stands in a source is a copy, outside a quotation. */
   copyRun: 12,
 } as const;
@@ -49,6 +51,14 @@ export const strongIn = (text: string, strong: readonly string[]): string[] =>
     .filter((words) => words !== '' && words.length <= 60 && words.length * 2 <= text.length && text.includes(words))
     .slice(0, 2);
 
+/** Shown to both, because a model learns the sound of a story from a story and from no rule. */
+export const EXAMPLES = `TWO STORIES AS WE WANT THEM, on other subjects. Take their sound, their lengths and their nerve, nothing else.
+---
+${STORY_EXAMPLE}
+---
+${STORY_EXAMPLE_INSIDE}
+---`;
+
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
 {"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"]}, {"quote": "...", "by": "...", "cites": ["e9"]}], "questions": ["..."]}
@@ -69,7 +79,7 @@ const RULES = `You tell one short true story on a phone. It is read one small pa
 
 THE RULE. Something happens to someone, somewhere, and you want to know how it ends.
 
-You get a plan with the beats of the story, and the research it comes from. The plan is the story. Take from the research only what makes a beat clearer or more alive. Most of the research stays out, and that is right.
+You get a plan with the beats of the story, and the passages it rests on. The plan is the story. Take from the passages only what makes a beat clearer or more alive. Much of them stays out, and that is right.
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
@@ -95,10 +105,7 @@ NEVER
 
 ${TRUTH_RULES}
 
-A STORY AS WE WANT IT, on another subject. Take its sound, its lengths and its nerve, nothing else.
----
-${STORY_EXAMPLE}
----
+${EXAMPLES}
 
 Before you answer, read yours as somebody standing in a queue with a phone. Where would they stop reading? Cut that, or make something happen there.
 
@@ -164,13 +171,18 @@ export function readWords(reply: string): StepResult<WrittenStory> {
   return json.ok ? shaped(json.value) : json;
 }
 
-const Loose = z.looseObject({ paragraphs: z.array(z.unknown()) });
+const Loose = z.looseObject({ paragraphs: z.array(z.unknown()), questions: z.array(z.unknown()).default([]) });
+const Changes = z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]);
 const Mend = z.strictObject({
   title: z.string().optional(),
   dek: z.string().optional(),
-  questions: z.array(z.string()).optional(),
-  paragraphs: z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]).optional(),
+  questions: Changes.optional(),
+  paragraphs: Changes.optional(),
 });
+
+/** A whole new list, or only the places that change. */
+const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
+  Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
 
 /** Lays a repair over the answer it repairs. */
 export function readMendedWords(before: string, reply: string): StepResult<WrittenStory> {
@@ -180,10 +192,12 @@ export function readMendedWords(before: string, reply: string): StepResult<Writt
   if (!mend.success) return { ok: false, faults: shapeFaults(mend.error.issues) };
   const old = readJsonReply(before);
   const base = Loose.safeParse(old.ok ? old.value : null);
-  const { paragraphs, ...rest } = mend.data;
+  const { paragraphs, questions, ...rest } = mend.data;
   if (!base.success) return shaped(json.value);
-  const laid = Array.isArray(paragraphs)
-    ? paragraphs
-    : base.data.paragraphs.map((paragraph, index) => paragraphs?.[String(index)] ?? paragraph);
-  return shaped({ ...base.data, ...rest, paragraphs: laid });
+  return shaped({
+    ...base.data,
+    ...rest,
+    paragraphs: layOver(base.data.paragraphs, paragraphs),
+    questions: layOver(base.data.questions, questions),
+  });
 }

@@ -4,7 +4,7 @@ import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
-export const STORY_PLAN_VERSION = 'story-plan.v4';
+export const STORY_PLAN_VERSION = 'story-plan.v6';
 
 const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))
@@ -44,8 +44,14 @@ export const StoryPlan = z.object({
     cites,
   }),
   lastLine: z.string().min(3).max(240),
+  /** Words worth hearing, when somebody said some. */
+  quote: z.object({ words: z.string().min(3).max(320), by: z.string().min(2).max(80), cites }).nullish(),
 });
 export type StoryPlan = z.infer<typeof StoryPlan>;
+
+/** The passages a plan rests on: the writer gets these and no others. */
+export const citedBy = ({ beats, inside, thread, quote }: StoryPlan): readonly string[] =>
+  [...beats, ...(inside?.steps ?? []), thread, ...(quote ? [quote] : [])].flatMap((part) => part.cites);
 
 const NoStory = z.object({ noStory: z.string().min(3).max(300) });
 
@@ -63,11 +69,14 @@ Give this:
 - "follow": who or what we follow from the first line to the last: a person, an object or a place, by name. Never a concept, a field or "scientists".
 - "wants": what they want, in plain words.
 - "stake": what is lost if it goes wrong, in plain words.
-- "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake.
+- "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake. How the thing works is never a beat, because nobody does anything in it: that goes into "inside".
   The first beat is a moment with something already happening. Around the sixth, it goes another way than you expect.
 - "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. Otherwise null.
 - "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. "opens" and "closes" say what it is doing then, and "cites" names the passages that tell its end. Do not give the object an end that nobody reports.
 - "lastLine": the last line of the story. It ends on the thread. It is not a summary, a lesson or a prize.
+- "quote": something that one of the people really said or wrote, at most 40 words, copied letter by letter from a passage, when it is worth hearing and belongs to a beat: {"words": "...", "by": "...", "cites": ["e12"]}. Otherwise null.
+
+The writer sees only the passages you cite, so cite for each beat everything it needs: where, when, who, and what makes it alive.
 
 An abstract subject becomes a story through the person who ran into it: not "how a nerve signal crosses a gap" but the night somebody dreamt the experiment. Look for that person in the pile. Never invent one.
 
@@ -76,7 +85,7 @@ Take only what the passages say. "cites" lists the handles, such as "e7", of the
 If the pile holds no person, thing or turn that a reader could follow, do not force one. Answer {"noStory": "what is missing, in one sentence"}.
 
 AN EXAMPLE, from other research
-{"follow": "the money of Manchester", "wants": "to stay in the town that makes it", "stake": "it is robbed on the road", "beats": [{"link": "open", "what": "In 1772 a bank opens, and every day its money leaves for London by coach.", "see": "a coach and horses on an empty road at dusk", "cites": ["e4"]}, {"link": "but", "what": "Highwaymen attack many of the coaches.", "see": "riders coming up behind the coach", "cites": ["e4"]}, {"link": "so", "what": "The town needs a reserve of its own, and has none until 1829.", "see": "a vault door standing open", "cites": ["e5"]}], "inside": null, "thread": {"object": "the strongbox on the coach", "opens": "It leaves on the road to London.", "closes": "It stays behind a lit window in the town.", "cites": ["e31"]}, "lastLine": "Manchester was named for its cotton and got rich looking after it."}
+{"follow": "the money of Manchester", "wants": "to stay in the town that makes it", "stake": "it is robbed on the road", "beats": [{"link": "open", "what": "In 1772 a bank opens, and every day its money leaves for London by coach.", "see": "a coach and horses on an empty road at dusk", "cites": ["e4"]}, {"link": "but", "what": "Highwaymen attack many of the coaches.", "see": "riders coming up behind the coach", "cites": ["e4"]}, {"link": "so", "what": "The town needs a reserve of its own, and has none until 1829.", "see": "a vault door standing open", "cites": ["e5"]}], "inside": null, "thread": {"object": "the strongbox on the coach", "opens": "It leaves on the road to London.", "closes": "It stays behind a lit window in the town.", "cites": ["e31"]}, "lastLine": "Manchester was named for its cotton and got rich looking after it.", "quote": null}
 
 Answer with one such JSON object and nothing else.`;
 
@@ -110,9 +119,7 @@ export function readStory(reply: string, input: StoryPlanInput): StepResult<Stor
   if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
   const plan = parsed.data;
   const known = new Set(input.passages.map((passage) => passage.handle));
-  const strange = [...plan.beats, ...(plan.inside?.steps ?? []), plan.thread]
-    .flatMap((part) => part.cites)
-    .filter((handle) => !known.has(handle));
+  const strange = citedBy(plan).filter((handle) => !known.has(handle));
   return strange.length === 0
     ? { ok: true, value: { kind: 'story', plan } }
     : { ok: false, faults: [{ at: 'cites', problem: `there is no passage ${[...new Set(strange)].join(', ')}` }] };

@@ -62,6 +62,13 @@ const scripted = (replies: Readonly<Record<string, string>>): { readonly ask: As
     },
   };
 };
+/** Two repairs that change nothing. */
+const stubborn = (story: WrittenStory) => ({
+  mended: '{"paragraphs": {}}',
+  'facts-again': facts(story),
+  'mended-again': '{"paragraphs": {}}',
+  'facts-last': facts(story),
+});
 const start = { plan: JSON.stringify(plan), draft: JSON.stringify(told(WRONG)) };
 
 describe('telling a story', () => {
@@ -81,13 +88,12 @@ describe('telling a story', () => {
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
     expect(asked.slice(3)).toEqual(['facts', 'mended', 'facts-again']);
   });
-  it('cuts a sentence that stays unproven', async () => {
+  it('cuts a sentence that stays unproven after two repairs', async () => {
     const { ask } = scripted({
       ...start,
       edit: JSON.stringify(told(WRONG)),
       facts: facts(told(WRONG)),
-      mended: '{"paragraphs": {}}',
-      'facts-again': facts(told(WRONG)),
+      ...stubborn(told(WRONG)),
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
   });
@@ -97,8 +103,7 @@ describe('telling a story', () => {
       ...start,
       edit: JSON.stringify(story),
       facts: facts(story),
-      mended: '{"paragraphs": {}}',
-      'facts-again': facts(story),
+      ...stubborn(story),
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'failed', step: 'facts' });
   });

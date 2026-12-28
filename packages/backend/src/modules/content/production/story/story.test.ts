@@ -181,6 +181,12 @@ describe('the words step', () => {
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
+  it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
+    const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';
+    expect(problems(read({ text: heavy, strong: [], cites: ['e1'] }))).toContain('encyclopedia (compartment,');
+    const light = 'The pocket turned sour, and whatever was in it began to come apart.';
+    expect(problems(read({ text: light, strong: [], cites: ['e1'] }))).not.toContain('encyclopedia');
+  });
   it('refuses more numbers than anybody remembers', () => {
     const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
     expect(problems(read(listed))).toContain('18 numbers and dates');
@@ -272,6 +278,12 @@ describe('the fact check', () => {
   it('takes a proof in pieces, and none that stands in no passage', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);
     expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3]);
+  });
+  it('takes a proof that was copied with one word changed, and none with another number', () => {
+    const near = said(3, 'The lamp of this lighthouse was reported dark on 15 December 1900');
+    const other = said(4, 'The lamp of the lighthouse was reported dark on 16 December 1900');
+    const result = readFacts(reply(near, other), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([4]);
   });
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {

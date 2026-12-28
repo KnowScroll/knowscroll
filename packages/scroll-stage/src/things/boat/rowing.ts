@@ -8,39 +8,44 @@ const ROWLOCK: Spot = [-5, -25];
 
 function hull(pen: Pen, { look, wreck }: Voyage): void {
   const { ink, cut, mid } = look.tones;
-  pen.sprite(`boat rowing hull`, { left: -70, top: -40, width: 140, height: 44 }, look.detail, (sheet) => {
-    outline(
-      sheet,
-      [
-        [-60, -28],
-        [-52, -27],
-        [-30, -22.5],
-        [0, -21],
-        [30, -23],
-        [50, -28],
-        [66, -37],
-        [62, -24],
-        [52, -9],
-        [36, 0],
-        [-38, 0],
-        [-53, -9],
-      ],
-      0.5,
-      3,
-    );
-    sheet.fill(ink);
-    // Three strakes, each plank overlapping the one below, and the light along the gunwale.
-    cuts(sheet, cut, [
-      [-55, -24.6, 56, 1.1, 0.085],
-      [1, -19.4, 58, 1.1, -0.2],
-    ]);
-    cuts(sheet, mid, [
-      [-52, -17, 54, 1, 0.07],
-      [2, -13.6, 52, 1, -0.16],
-      [-47, -9.6, 50, 0.9, 0.04],
-      [3, -7.8, 44, 0.9, -0.1],
-    ]);
-  });
+  pen.sprite(
+    `boat rowing hull ${look.tones.ink}`,
+    { left: -70, top: -40, width: 140, height: 44 },
+    look.detail,
+    (sheet) => {
+      outline(
+        sheet,
+        [
+          [-60, -28],
+          [-52, -27],
+          [-30, -22.5],
+          [0, -21],
+          [30, -23],
+          [50, -28],
+          [66, -37],
+          [62, -24],
+          [52, -9],
+          [36, 0],
+          [-38, 0],
+          [-53, -9],
+        ],
+        0.5,
+        3,
+      );
+      sheet.fill(ink);
+      // Three strakes, each plank overlapping the one below, and the light along the gunwale.
+      cuts(sheet, cut, [
+        [-55, -24.6, 56, 1.1, 0.085],
+        [1, -19.4, 58, 1.1, -0.2],
+      ]);
+      cuts(sheet, mid, [
+        [-52, -17, 54, 1, 0.07],
+        [2, -13.6, 52, 1, -0.16],
+        [-47, -9.6, 50, 0.9, 0.04],
+        [3, -7.8, 44, 0.9, -0.1],
+      ]);
+    },
+  );
   if (wreck < 0.5) dot(pen, ROWLOCK[0], ROWLOCK[1], 1.8, ink);
 }
 

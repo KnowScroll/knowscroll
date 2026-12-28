@@ -62,15 +62,33 @@ const TOOLS: Readonly<Record<Work, (pen: Pen, scene: Scene) => void>> = {
   },
   scythe: (pen, { joints, tones }) => {
     const [x, y] = joints.nearArm.hand;
-    const heel: Spot = [x + 10, -2.6];
-    line(pen, [[x - 5.6, y - 7], [x, y], heel], tones.ink, 1.2);
+    const heel: Spot = [x + 9, -8];
+    // The snath, bent, with a second grip for the other hand.
+    line(pen, [[x - 6, y - 8], [x, y], [x + 6.4, y + 8], heel], tones.ink, 1.4);
+    line(
+      pen,
+      [
+        [x - 2.6, y - 3.6],
+        [x + 0.8, y - 5.4],
+      ],
+      tones.ink,
+      1.2,
+    );
+    // The blade is held clear of the black ground: a long hook, broad at the heel, its point turned up.
     pen.beginPath();
-    pen.moveTo(heel[0] + 0.6, heel[1] - 1.2);
-    pen.quadraticCurveTo(heel[0] - 9, heel[1] - 2.6, heel[0] - 19, heel[1] + 3.6);
-    pen.quadraticCurveTo(heel[0] - 8, heel[1] + 0.2, heel[0] + 0.8, heel[1] + 1.2);
+    pen.moveTo(heel[0] + 1, heel[1] - 2);
+    pen.quadraticCurveTo(heel[0] - 9, heel[1] - 1, heel[0] - 22, heel[1] - 4);
+    pen.quadraticCurveTo(heel[0] - 12, heel[1] + 6.4, heel[0] + 1, heel[1] + 2);
     pen.closePath();
     pen.fill(tones.ink);
-    cuts(pen, tones.paper, [[heel[0] - 12, heel[1] + 0.4, 11, 0.25, -0.12]]);
+    pen.beginPath();
+    pen.moveTo(heel[0] - 0.4, heel[1] + 1);
+    pen.quadraticCurveTo(heel[0] - 12, heel[1] + 4.6, heel[0] - 20.4, heel[1] - 2.6);
+    pen.stroke(tones.paper, 0.7);
+    cuts(pen, tones.cut, [
+      [heel[0] - 17, heel[1] + 7, 3.6, 0.3, -1.3],
+      [heel[0] - 13, heel[1] + 8, 4.4, 0.3, -1.9],
+    ]);
   },
   stir: (pen, { joints, tones, time }) => {
     const [x, y] = joints.nearArm.hand;

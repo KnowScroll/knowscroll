@@ -11,7 +11,7 @@ import {
 } from './stage-writer.js';
 import type { StepRequest, StepResult } from './step.js';
 import { askForEdit } from './story-editor.js';
-import { askForStory, askToMendStory, readStory, type StoryPlan } from './story-plan.js';
+import { askForStory, askToMendStory, citedBy, readStory, type StoryPlan } from './story-plan.js';
 import {
   askForWords,
   askToMendWords,
@@ -93,6 +93,7 @@ interface Examined {
   readonly style: readonly Fault[];
 }
 
+/** The whole research may prove a sentence, also a passage that the writer never saw. */
 async function examine(ask: Ask, name: string, story: WrittenStory, input: StoryWriterInput): Promise<Examined> {
   const asked = { story, passages: input.passages };
   const facts = await askOnce(ask, {
@@ -107,20 +108,41 @@ async function examine(ask: Ask, name: string, story: WrittenStory, input: Story
   return { unproven: facts.value, ...wordFaults(story, input) };
 }
 
-/** Everything wrong is mended once, together: figures, copies, tone and sentences without proof. What is still untrue after that goes. */
-async function putRight(ask: Ask, edited: WrittenStory, input: StoryWriterInput): Promise<StepResult<WrittenStory>> {
-  const found = await examine(ask, 'facts', edited, input);
-  const wrong = [...found.truth, ...factFaults(found.unproven), ...found.style];
-  if (wrong.length === 0) return { ok: true, value: edited };
-  const before = JSON.stringify(edited);
-  const mended = readMendedWords(before, await ask('mended', askToMendWords(input, before, wrong)));
-  const story = mended.ok ? mended.value : edited;
-  const left = mended.ok ? await examine(ask, 'facts-again', story, input) : found;
-  if (left.unproven.length + left.truth.length === 0) return { ok: true, value: story };
-  const cut = withoutWrong(story, left.unproven, left.truth);
+/** Each repair is followed by a whole new check, because a repair can bring new faults. */
+const REPAIRS = [
+  { mend: 'mended', check: 'facts-again' },
+  { mend: 'mended-again', check: 'facts-last' },
+] as const;
+
+/**
+ * Mends everything that is wrong at once: figures, copies, tone and sentences without proof. What is still untrue after two repairs is
+ * cut out, which leaves a gap in the telling and is therefore the last thing to do.
+ */
+async function putRight(
+  ask: Ask,
+  edited: WrittenStory,
+  input: StoryWriterInput,
+  research: readonly EvidencePassage[],
+): Promise<StepResult<WrittenStory>> {
+  const whole = { ...input, passages: research };
+  let story = edited;
+  let found = await examine(ask, 'facts', story, whole);
+  for (const { mend, check } of REPAIRS) {
+    const untrue = [...found.truth, ...factFaults(found.unproven)];
+    // A weak sentence is worth one repair, and no second one.
+    const wrong = mend === 'mended' || untrue.length > 0 ? [...untrue, ...found.style] : [];
+    if (wrong.length === 0) break;
+    const before = JSON.stringify(story);
+    const mended = readMendedWords(before, await ask(mend, askToMendWords(input, before, wrong)));
+    if (!mended.ok) continue;
+    story = mended.value;
+    found = await examine(ask, check, story, whole);
+  }
+  if (found.unproven.length + found.truth.length === 0) return { ok: true, value: story };
+  const cut = withoutWrong(story, found.unproven, found.truth);
   return cut !== null && isWhole(cut)
     ? { ok: true, value: cut }
-    : { ok: false, faults: [...left.truth, ...factFaults(left.unproven)] };
+    : { ok: false, faults: [...found.truth, ...factFaults(found.unproven)] };
 }
 
 /** The words: found, written, edited, proven. */
@@ -137,10 +159,12 @@ export async function tellStory(
   if (!found.ok) return failed('plan', found.faults);
   if (found.value.kind === 'none') return found.value;
   const { plan } = found.value;
-  const input: StoryWriterInput = { ...research, plan };
-  const edited = await writeStory(ask, input);
+  // A writer who sees everything uses everything. The checks below still know all of it.
+  const cited = new Set(citedBy(plan));
+  const chosen = { ...research, plan, passages: research.passages.filter(({ handle }) => cited.has(handle)) };
+  const edited = await writeStory(ask, chosen);
   if (!edited.ok) return failed('edit', edited.faults);
-  const right = await putRight(ask, edited.value, input);
+  const right = await putRight(ask, edited.value, chosen, research.passages);
   return right.ok ? { kind: 'told', plan, story: right.value } : failed('facts', right.faults);
 }
 
