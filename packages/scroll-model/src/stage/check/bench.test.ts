@@ -48,7 +48,7 @@ describe('a bench of ready pieces', () => {
     expect(faultsOf([TUBE, PLATE, speck]).join()).toContain('too small to see');
   });
 
-  it('lets only a ready piece grow, and only a drawn line bend', () => {
+  it('lets only a ready piece grow, and only a drawn part bend', () => {
     const wire: BenchPart = {
       id: 'wire',
       strokes: [
@@ -81,6 +81,6 @@ describe('a bench of ready pieces', () => {
       ],
     ).join();
     expect(faults).toContain('only a ready piece can');
-    expect(faults).toContain('only a part you drew with exactly one line can bend');
+    expect(faults).toContain('only a part you drew with exactly one line or shape can bend');
   });
 });

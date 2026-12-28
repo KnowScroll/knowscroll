@@ -86,11 +86,11 @@ export function prepareBench(stage: BenchStage, thread: string): PreparedBench {
   return { stage, thread, middles, moments };
 }
 
-/** A line on its way from one course to another. The checker sees to it that both have the same number of points. */
+/** A drawn shape on its way from one course to another. The checker sees to it that both have the same number of points. */
 function bent(strokes: readonly Stroke[], from: Pose, to: Pose, share: number): readonly Stroke[] {
   if (from.points === null && to.points === null) return strokes;
   return strokes.map((stroke) => {
-    if (stroke.draw !== 'line') return stroke;
+    if (!('points' in stroke)) return stroke;
     const start = from.points ?? stroke.points;
     const end = to.points ?? stroke.points;
     return {
