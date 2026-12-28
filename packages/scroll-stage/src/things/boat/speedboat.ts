@@ -16,7 +16,7 @@ const planing = (pen: Pen, moving: number): void => {
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
   pen.sprite(
-    `boat speedboat hull ${look.sign}`,
+    `boat speedboat hull ${look.sign} ${look.tones.ink}`,
     { left: -68, top: -30, width: 140, height: 34 },
     look.detail,
     (sheet) => {

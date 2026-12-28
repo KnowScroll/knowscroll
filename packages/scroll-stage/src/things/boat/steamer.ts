@@ -51,65 +51,70 @@ function funnelAndMasts(pen: Pen, { look, wreck }: Voyage): void {
 
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
-  pen.sprite(`boat steamer hull`, { left: -72, top: -46, width: 144, height: 50 }, look.detail, (sheet) => {
-    // The saloon with its row of windows, and the rail of the deck over it.
-    box(sheet, -44, -37, 76, 18, ink);
-    box(sheet, -48, -39, 84, 3.4, ink);
-    for (let index = 0; index < 10; index += 1) box(sheet, -40 + index * 7.2, -33.5, 3.8, 6.6, CREAM, 0.2);
-    for (let post = -46; post <= 34; post += 10)
+  pen.sprite(
+    `boat steamer hull ${look.tones.ink}`,
+    { left: -72, top: -46, width: 144, height: 50 },
+    look.detail,
+    (sheet) => {
+      // The saloon with its row of windows, and the rail of the deck over it.
+      box(sheet, -44, -37, 76, 18, ink);
+      box(sheet, -48, -39, 84, 3.4, ink);
+      for (let index = 0; index < 10; index += 1) box(sheet, -40 + index * 7.2, -33.5, 3.8, 6.6, CREAM, 0.2);
+      for (let post = -46; post <= 34; post += 10)
+        line(
+          sheet,
+          [
+            [post, -39],
+            [post, -43.5],
+          ],
+          ink,
+          0.9,
+        );
       line(
         sheet,
         [
-          [post, -39],
-          [post, -43.5],
+          [-47, -43.5],
+          [35, -43.5],
         ],
         ink,
         0.9,
       );
-    line(
-      sheet,
-      [
-        [-47, -43.5],
-        [35, -43.5],
-      ],
-      ink,
-      0.9,
-    );
-    outline(
-      sheet,
-      [
-        [-67, -24],
-        [-40, -22],
-        [36, -22],
-        [68, -30],
-        [61, -14],
-        [50, 0],
-        [-56, 0],
-        [-64, -10],
-      ],
-      0.4,
-      7,
-    );
-    sheet.fill(ink);
-    cuts(sheet, cut, [
-      [-64, -20, 40, 0.9, 0.02],
-      [22, -19.4, 44, 0.9, -0.13],
-    ]);
-    cuts(sheet, mid, [
-      [-58, -6.5, 116, 1.2, 0],
-      [-52, -3, 100, 0.9, 0],
-    ]);
-    for (let port = 30; port <= 52; port += 7.4) dot(sheet, port, -14.5, 1.3, paper);
-    line(
-      sheet,
-      [
-        [62, -26],
-        [58, -16],
-      ],
-      paper,
-      0.9,
-    );
-  });
+      outline(
+        sheet,
+        [
+          [-67, -24],
+          [-40, -22],
+          [36, -22],
+          [68, -30],
+          [61, -14],
+          [50, 0],
+          [-56, 0],
+          [-64, -10],
+        ],
+        0.4,
+        7,
+      );
+      sheet.fill(ink);
+      cuts(sheet, cut, [
+        [-64, -20, 40, 0.9, 0.02],
+        [22, -19.4, 44, 0.9, -0.13],
+      ]);
+      cuts(sheet, mid, [
+        [-58, -6.5, 116, 1.2, 0],
+        [-52, -3, 100, 0.9, 0],
+      ]);
+      for (let port = 30; port <= 52; port += 7.4) dot(sheet, port, -14.5, 1.3, paper);
+      line(
+        sheet,
+        [
+          [62, -26],
+          [58, -16],
+        ],
+        paper,
+        0.9,
+      );
+    },
+  );
 }
 
 /** The wheel turns under its box; the box carries the name, as on the old river boats. */
