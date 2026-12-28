@@ -17,9 +17,15 @@ it('takes a move of the reader for the controls, and not a move of the page itse
   expect(place.moved(522)).toBe(true);
 });
 
-it('tells once that the page was gliding, so a hand stops the glide and never its own scrolling', () => {
+it('stops a glide for a hand, once, and does not take the rest of that glide for a move of the reader', () => {
   const place = createPlace(0);
-  expect(place.glided()).toBe(false);
+  expect(place.taken()).toBe(false);
   place.glides();
-  expect([place.glided(), place.glided()]).toEqual([true, false]);
+  expect(place.moved(200)).toBe(false);
+  expect([place.taken(), place.taken()]).toEqual([true, false]);
+  place.glides();
+  expect([place.taken(), place.taken()]).toEqual([true, false]);
+  place.showControls(true);
+  expect(place.moved(240)).toBe(true);
+  expect(place.moved(250)).toBe(false);
 });

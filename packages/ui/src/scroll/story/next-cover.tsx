@@ -28,10 +28,13 @@ const LEAST_TITLE = 20;
 /** The edge of the next cover, seen under the last paragraph. A press, or a pull past the end, goes on to it. */
 export function NextCover({
   next,
+  reached,
   frame,
   height,
 }: {
   readonly next: NextStory;
+  /** The Scroll has been read to its end. Before that the Tab key would jump over all that is left of it. */
+  readonly reached: boolean;
   readonly frame: StoryFrame;
   readonly height: number;
 }) {
@@ -69,6 +72,7 @@ export function NextCover({
     <Pressable
       {...focus.props}
       role="button"
+      tabIndex={reached ? 0 : -1}
       testID="story-next"
       accessibilityLabel={`${next.label}. ${next.title}`}
       onPress={next.onPress}

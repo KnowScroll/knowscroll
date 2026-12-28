@@ -138,16 +138,16 @@ export function StoryReader(props: StoryReaderProps) {
   const { page, kinds, sizes, shares, onHeight } = laid;
   return (
     <View {...measure} testID="story-reader" style={styles.page}>
-      <ReaderFocus keyOf={folioKeyOf} onKey={onKey}>
-        <Animated.ScrollView
-          ref={scroller}
-          onScroll={pageScroll.onScroll}
-          scrollEventThrottle={1}
-          onContentSizeChange={pageScroll.onSettled}
-          showsVerticalScrollIndicator={false}
-          testID="story-page"
-          style={[styles.scroller, ownScroll]}
-        >
+      <Animated.ScrollView
+        ref={scroller}
+        onScroll={pageScroll.onScroll}
+        scrollEventThrottle={1}
+        onContentSizeChange={pageScroll.onSettled}
+        showsVerticalScrollIndicator={false}
+        testID="story-page"
+        style={[styles.scroller, ownScroll]}
+      >
+        <ReaderFocus keyOf={folioKeyOf} onKey={onKey}>
           <View {...tapProps(() => setShown(!there))}>
             <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.picture}>
               <PictureLayer staging={scroll.staging} frame={frame} motion={motion} />
@@ -183,13 +183,13 @@ export function StoryReader(props: StoryReaderProps) {
                 />
               );
             })}
-            {next === undefined ? null : <NextCover next={next} frame={frame} height={peek} />}
+            {next === undefined ? null : <NextCover next={next} reached={ended} frame={frame} height={peek} />}
             {next === undefined && something ? (
               <View style={[styles.end, { minHeight: peek, paddingBottom: insets.bottom }]}>{endSlot}</View>
             ) : null}
           </View>
-        </Animated.ScrollView>
-      </ReaderFocus>
+        </ReaderFocus>
+      </Animated.ScrollView>
       <ControlsLayer
         shown={there}
         // At the end the row at the foot is there without being asked for: it is all there is left to do.
