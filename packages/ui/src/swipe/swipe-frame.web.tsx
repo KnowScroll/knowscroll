@@ -37,7 +37,9 @@ export function SwipeFrame(props: SwipeFrameProps) {
     listening.current = {
       mouseDrags,
       wheelTurns,
-      startsIn: (target) => startsIn === 'anywhere' || area.current?.contains(target) === true,
+      // The frame itself is under a quick finger while the next picture is still on its way in.
+      startsIn: (target) =>
+        startsIn === 'anywhere' || target === root.current || area.current?.contains(target) === true,
     };
   });
   useLayoutEffect(() => {

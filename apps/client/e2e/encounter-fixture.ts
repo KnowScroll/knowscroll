@@ -44,9 +44,9 @@ export interface EncounterFixtureOptions {
    */
   readonly kept?: boolean;
   /**
-   * Serves a Scroll opened by its address (`/scroll/<id>`): a direct open and activation with no session, and a
-   * series of `parts` Scrolls that the context counts and links (each Part has the Part before and the Part after
-   * it). One part is no series.
+   * Serves a Scroll or a Reel opened by its address (`/scroll/<id>`, `/reel/<id>`): a direct open and activation with no
+   * session, and a series of `parts` of them that the context counts and links (each Part has the Part before and the
+   * Part after it). One part is no series.
    */
   readonly direct?: { readonly parts: number };
   /**
@@ -306,7 +306,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       linkId: id(base + target),
       target: { assetId: id(300 + target), assetRevision: document.revision },
       metadata: {
-        kind: 'scroll' as const,
+        kind,
         title: `CI encounter fixture ${String(target + 1)}`,
         summary: 'CI series link',
         language: 'en',
@@ -321,7 +321,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       revision: 1,
       actions: { ...(options.actions ?? { saved: false, liked: false, hidden: false }) },
       ...(direct.parts > 1 ? { series: { seriesId, seriesRevision: 1, part: n + 1, total: direct.parts } } : {}),
-      variants: [{ kind: 'reel', status: 'unavailable' }],
+      variants: [{ kind: other, status: 'unavailable' }],
       continuations: {
         seriesPrevious:
           n > 0
@@ -506,13 +506,14 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       commands.push({ path, body });
       // The asset ids of the fixture count up from 300: the position in the series is the last digits.
       const n = Number(String((body.target as { assetId: string }).assetId).slice(-12)) - 300;
+      current = n;
       await route.fulfill({
         json: {
           commandId: body.commandId,
           exposureId: id(400 + n),
           assetId: id(300 + n),
           assetRevision: document.revision,
-          kind: 'scroll',
+          kind,
           openedAt: '2026-10-20T10:00:00.000Z',
           replayed: false,
           revision: 1,
