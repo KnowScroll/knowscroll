@@ -1,57 +1,49 @@
 import { cuts, type Spot } from '../../pen/marks.js';
 import type { DrawPiece } from '../look.js';
-import { cutColour, edged } from '../rim.js';
-import { circle, pierced, pin } from './metal.js';
+import { bodyColour, cutColour, edged } from '../rim.js';
+import { circle, pierced } from './metal.js';
 
-/** A plate as wide as its box at the foot, and a rod that rises from it to an eye at the top. */
+const rect = (half: number, top: number, foot: number): readonly Spot[] => [
+  [-half, top],
+  [half, top],
+  [half, foot],
+  [-half, foot],
+];
+
+/** A wide flat head with two packing rings round it, and a thin rod that rises to the pin hole at its top. */
 export const drawPiston: DrawPiece = (pen, { width, height, thread, seed }) => {
-  const plate = Math.min(height * 0.42, Math.max(22, width * 0.34), 40);
-  const rod = Math.min(width * 0.14, 12);
+  const head = Math.max(16, Math.min(height * 0.44, width * 0.46, 56));
+  const rod = Math.max(3.4, Math.min(width * 0.075, 8));
   const [foot, top] = [height / 2, -height / 2];
-  const eye = Math.min(rod * 0.95, height * 0.1);
+  const eye = Math.max(rod * 1.05, Math.min(height * 0.085, 9));
+  const crown = foot - head;
+  const half = width / 2 - 4;
+  edged(pen, rect(rod / 2, top + eye * 1.6, crown + 2), thread, seed);
+  pierced(pen, circle(0, top + eye + 1, eye), [circle(0, top + eye + 1, eye * 0.5)], thread);
+  // The boss where the rod enters the head.
   edged(
     pen,
     [
-      [-rod / 2, top + eye * 1.5],
-      [rod / 2, top + eye * 1.5],
-      [rod / 2, foot - plate + 2],
-      [-rod / 2, foot - plate + 2],
-    ],
-    thread,
-    seed,
-  );
-  pierced(pen, circle(0, top + eye, eye), [circle(0, top + eye, eye * 0.45)], thread);
-  // The crown is a little rounded at its corners, so that it can be told from a block.
-  const round = Math.min(4, plate * 0.2);
-  const half = width / 2 - 0.8;
-  const head: readonly Spot[] = [
-    [-half, foot - plate + round],
-    [-half + round, foot - plate],
-    [half - round, foot - plate],
-    [half, foot - plate + round],
-    [half, foot],
-    [-half, foot],
-  ];
-  edged(pen, head, thread, seed + 1);
-  // Three rings run round it in their grooves, and light falls down the left of the rod.
-  const ink = cutColour(thread);
-  cuts(pen, ink, [
-    [-half + 2, foot - plate * 0.76, half * 2 - 4, 1.5],
-    [-half + 2, foot - plate * 0.56, half * 2 - 4, 1.5],
-    [-half + 2, foot - plate * 0.18, half * 2 - 4, 1.1],
-    [-rod * 0.2, top + eye * 2.4, Math.max(0, height - plate - eye * 3), 1.1, Math.PI / 2],
-  ]);
-  pin(pen, 0, foot - plate * 0.37, Math.min(plate * 0.15, 5), thread);
-  // The collar that holds the rod in the crown.
-  edged(
-    pen,
-    [
-      [-rod * 0.9, foot - plate - Math.min(6, plate * 0.2)],
-      [rod * 0.9, foot - plate - Math.min(6, plate * 0.2)],
-      [rod * 1.1, foot - plate + 1],
-      [-rod * 1.1, foot - plate + 1],
+      [-rod * 0.9, crown - Math.min(5, head * 0.16)],
+      [rod * 0.9, crown - Math.min(5, head * 0.16)],
+      [rod * 1.6, crown + 1],
+      [-rod * 1.6, crown + 1],
     ],
     thread,
     seed + 2,
   );
+  edged(pen, rect(half, crown, foot - 1), thread, seed + 1);
+  // Two pale rings lie in their grooves and stand a little proud of the head on both sides.
+  const thick = Math.max(2.8, head * 0.17);
+  for (const share of [0.16, 0.48]) {
+    const y = crown + head * share;
+    pen.beginPath();
+    pen.rect(-half - 3, y, half * 2 + 6, thick);
+    pen.fill(cutColour(thread));
+    pen.stroke(bodyColour(thread), 1.2);
+  }
+  cuts(pen, cutColour(thread), [
+    [-half + 3, crown + head * 0.86, half * 2 - 6, 0.9],
+    [-rod * 0.16, top + eye * 2.6, Math.max(0, height - head - eye * 3.4), 0.8, Math.PI / 2],
+  ]);
 };
