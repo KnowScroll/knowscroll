@@ -32,6 +32,8 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
     driver.drop();
   };
   const down = (event: PointerEvent) => {
+    // While the picture is still coming in, nobody aims at one of its controls: a quick finger is the next swipe, wherever it lands.
+    const isAway = driver.isAway();
     driver.leaveBe();
     // A second finger is a pinch, and the first one is part of it.
     if (!event.isPrimary) {
@@ -42,7 +44,7 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
     const { mouseDrags, startsIn } = listening();
     const { target } = event;
     const counts = event.button === 0 && (event.pointerType === 'touch' || mouseDrags);
-    if (!counts || !(target instanceof Element) || !startsIn(target) || isBusyWith(target, root)) {
+    if (!counts || !(target instanceof Element) || !(isAway || startsIn(target)) || isBusyWith(target, root)) {
       letGo();
       return;
     }

@@ -4,6 +4,7 @@ import { besideTo, minus, type Neighbour } from './neighbour';
 import {
   NOWHERE,
   OVER,
+  SLOP,
   beginSwipe,
   endSwipe,
   followingOf,
@@ -237,6 +238,10 @@ export function createSwipeDriver(first: SwipeSettings, { tell, show }: Drawing)
       if (followed) comeBack();
     },
     isFollowing: () => swipe.step === 'following',
+    isAway: () => {
+      const { x, y } = picture.at();
+      return Math.hypot(x, y) > SLOP;
+    },
     holdsPage: () => holdsPage(swipe),
     go: (way) => {
       hint.end();

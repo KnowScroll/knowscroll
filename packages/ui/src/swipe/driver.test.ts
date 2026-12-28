@@ -229,6 +229,10 @@ test('a finger that takes the next picture before it is at rest finds it where i
   down();
   driver.arrive('two');
   expect(slides.at(-1)).toEqual({ from: { x: 0, y: -400 - GONE }, to: NOWHERE });
+  picture.put({ x: 0, y: 300 });
+  expect(driver.isAway()).toBe(true);
+  picture.put(NOWHERE);
+  expect(driver.isAway()).toBe(false);
 });
 
 test('two quick keys go on from one picture to the one after it without a jump', () => {

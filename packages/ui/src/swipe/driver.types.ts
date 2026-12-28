@@ -59,6 +59,8 @@ export interface SwipeDriver {
   /** Forgets the finger: a second one came, the browser took it, or a sheet opened. */
   readonly drop: () => void;
   readonly isFollowing: () => boolean;
+  /** The picture is still on its way to its place, or leans. */
+  readonly isAway: () => boolean;
   readonly holdsPage: () => boolean;
   /** The same move without a finger: a key, or an action of a screen reader. */
   readonly go: (way: Way) => void;

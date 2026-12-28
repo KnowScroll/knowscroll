@@ -18,6 +18,7 @@ function setup(html: string, overrides: Partial<Listening> = {}) {
     release: jest.fn(),
     drop: jest.fn(),
     isFollowing: () => following,
+    isAway: jest.fn(() => false),
     holdsPage: jest.fn(() => true),
     go: jest.fn(),
     arrive: jest.fn(),
@@ -140,4 +141,13 @@ test('hears nothing any more once it has stopped', () => {
   stop();
   send('#play', 'pointerdown');
   expect(driver.begin).not.toHaveBeenCalled();
+});
+
+test('a finger on a control counts only while the picture is still coming in', () => {
+  const { driver, send } = setup(BUTTON, { startsIn: () => false });
+  send('#play', 'pointerdown');
+  expect(driver.begin).not.toHaveBeenCalled();
+  driver.isAway.mockReturnValue(true);
+  send('#play', 'pointerdown');
+  expect(driver.begin).toHaveBeenCalledTimes(1);
 });
