@@ -57,7 +57,7 @@ export const NATURE_PIECES = {
     states: ['resting', 'reaching', 'burst'],
     open: true,
     words: 'a cell',
-    note: 'soft, with a kernel at its left; reaching puts out two arms to the right; put what is inside after it',
+    note: 'soft, with a kernel at its left; reaching puts out two arms to the right; once it has closed around something it is resting again, with a pocket inside; put what is inside after it',
   },
   'red-cell': { ratio: 1.5, states: ['whole'], words: 'a red blood cell' },
   skin: {

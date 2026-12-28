@@ -217,7 +217,9 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
     case 'close': {
       const kind = kindIn(scene, beat.main);
       const alone = row(scene, [item(scene, beat.main)], { room: { width: 330, height, gap: 0, most: 4.6 } });
-      return beat.shot === 'close' ? closeTo(alone, kind, beat.part) : { ...alone, journey: beat.main };
+      // Under a big number there is no room to come closer.
+      if (beat.shot === 'close') return beat.number === undefined ? closeTo(alone, kind, beat.part) : alone;
+      return { ...alone, journey: beat.main };
     }
     case 'meet':
       return row(scene, [item(scene, beat.left, 70), item(scene, beat.right, 70)], {

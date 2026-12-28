@@ -24,5 +24,6 @@ export type {
   StageFrame,
   Support,
 } from './layout/frame.js';
+export { fitBench } from './layout/fit-bench.js';
 export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, fitLetters, wordWidth } from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';

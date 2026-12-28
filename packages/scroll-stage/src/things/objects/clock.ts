@@ -273,7 +273,7 @@ function drawPocket(pen: Pen, look: Look, stuff: Stuff): void {
 
 export const clock: DrawThing = (pen, look) => {
   const stuff = stuffOf(look);
-  if (look.look === 'tall') drawTall(pen, look, stuff);
-  else if (look.look === 'pocket') drawPocket(pen, look, stuff);
+  if (look.look === 'grandfather-clock') drawTall(pen, look, stuff);
+  else if (look.look === 'pocket-watch') drawPocket(pen, look, stuff);
   else drawRound(pen, look, stuff);
 };

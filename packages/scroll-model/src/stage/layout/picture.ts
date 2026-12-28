@@ -52,6 +52,14 @@ function frameOf(stage: PreparedStage, position: number, slide: number): StageFr
 /** The paper starts to tear when the old paragraph leaves the reading line and is gone when the new one reaches it. */
 const TEAR = { from: 0.22, to: 0.8 } as const;
 
+/** On the cover the title stands where a big number would. The number comes when the title has gone. */
+const NUMBER_COMES = { from: 0.55, to: 0.95 } as const;
+function underTitle<Frame extends StageFrame>(frame: Frame, position: number): Frame {
+  if (frame.number === null || position >= NUMBER_COMES.to) return frame;
+  const here = clamp((position - NUMBER_COMES.from) / (NUMBER_COMES.to - NUMBER_COMES.from), 0, 1);
+  return { ...frame, number: here === 0 ? null : { ...frame.number, alpha: frame.number.alpha * here } };
+}
+
 /**
  * What the reader sees at a reading position. 0 is the cover, 1 the first paragraph with a picture, 1.5 half way to the second. The
  * cover shows the first picture: the reader comes in through it.
@@ -62,7 +70,7 @@ export function pictureAt(staging: PreparedStaging, position: number, slide = 0)
   const stage = staging.stages[at];
   if (stage === undefined) throw new Error('a staging without stages');
   const inside = beat - stage.first;
-  const under = frameOf(stage.stage, inside, slide);
+  const under = underTitle(frameOf(stage.stage, inside, slide), position);
   const next = staging.stages[at + 1];
   const leaving = inside - (stage.beats - 1);
   if (next === undefined || leaving <= TEAR.from) return { under, over: null };

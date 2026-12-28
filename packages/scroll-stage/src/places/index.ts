@@ -27,7 +27,7 @@ import { study } from './study.js';
 import { underwater } from './underwater.js';
 import { workshop } from './workshop.js';
 
-export const PLACE_ART: Partial<Record<PlaceName, PlaceArt>> = {
+export const PLACE_ART: Readonly<Record<PlaceName, PlaceArt>> = {
   beach,
   bedroom,
   body,

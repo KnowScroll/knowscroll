@@ -8,13 +8,13 @@ import {
 } from '@knowscroll/scroll-model/stage';
 import { dot } from '../pen/marks.js';
 import { chance } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { EMBER_RGB } from '../pen/tones.js';
 import { drawGround } from '../places/ground.js';
 import { PLACE_ART } from '../places/index.js';
 import { PALETTES, SMOKE_SKY, type Palette } from '../places/palette.js';
 import type { PlaceArt, PlaceView } from '../places/place.js';
-import { road } from '../places/road.js';
 import { drawSky } from '../places/sky.js';
 import { drawPassersBy, standsBehindPassersBy } from './draw-passers-by.js';
 import { drawShare } from './share/draw-share.js';
@@ -52,9 +52,7 @@ function hush(pen: Pen, amount: number, { above, time }: FrameView): void {
   if (amount <= 0.01) return;
   pen.save();
   pen.fade(amount * 0.93);
-  pen.beginPath();
-  pen.rect(0, -above - 2, STAGE_WIDTH, above + 4);
-  pen.fill('#17140F');
+  paintAcross(pen, '#17140F', -above - 2, above + 4);
   pen.restore();
   pen.save();
   pen.fade(amount);
@@ -70,7 +68,7 @@ function hush(pen: Pen, amount: number, { above, time }: FrameView): void {
   pen.restore();
 }
 
-const artOf = ({ place }: SceneFrame): PlaceArt => PLACE_ART[place] ?? road;
+const artOf = ({ place }: SceneFrame): PlaceArt => PLACE_ART[place];
 const paletteOf = ({ light }: SceneFrame): Palette => PALETTES[light.share < 0.5 ? light.from : light.to];
 const panOf = (frame: SceneFrame, view: FrameView): number => frame.pan + frame.rolling * view.time * ROLLING_SPEED;
 

@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v5';
+export const FACT_CHECK_VERSION = 'story-fact-check.v6';
 
 export interface StorySentence {
   readonly number: number;
@@ -54,7 +54,8 @@ How strict to be:
 - Flag two true facts joined by a cause that no passage gives.
 - Flag a thing that happens to the wrong person, object, date or place.
 - The first two sentences are the title and the line under it. They name things and promise something. They are "loose" unless they claim something that is wrong.
-- A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether they are that person's.
+- What a passage reports as somebody's belief, guess or finding is "not-said" when the sentence tells it as what happened: the passage says that an inspector believed they had gone down to the landing, and the sentence says "They went down to the landing".
+- A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether that person spoke or wrote them. Words in which the passage tells about the person are "not-said".
 - Judge by all the passages, also those that the sentence does not cite, and never by what you know. A name that any passage or page title gives is said.
 
 Answer with one JSON object and nothing else:

@@ -1,7 +1,7 @@
 import type { DrawThing } from '../look.js';
 import { drawPerson } from './draw-person.js';
 
-export { drawPerson, type Person } from './draw-person.js';
+export { drawPerson } from './draw-person.js';
 export { drawFigure } from './figure.js';
 export { drawHat } from './hats.js';
 export { hatPlace } from './hat-place.js';

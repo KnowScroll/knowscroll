@@ -1,6 +1,6 @@
 import { box, cuts, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import type { Scene } from './props.js';
+import type { Scene } from './scene.js';
 
 /** The hammer goes on from the near hand, so that it follows the arm through its swing down to the anvil. */
 export function drawHammering(pen: Pen, { joints, tones }: Scene): void {

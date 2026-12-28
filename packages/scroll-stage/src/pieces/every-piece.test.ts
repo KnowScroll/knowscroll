@@ -5,7 +5,6 @@ import { CheckingPen, type KnownSprites } from '../test-support/checking-pen.js'
 import { PIECE_ART } from './index.js';
 import type { PieceLook } from './look.js';
 
-const drawn = PIECE_NAMES.filter((name) => PIECE_ART[name] !== undefined);
 const TIMES = [0, 0.7, 3.3, 41.9];
 /** Long, tall, square, large and a speck: the boxes a writer may give a piece without a shape of its own. */
 const BOXES = [
@@ -48,10 +47,10 @@ const isYellow = (mark: string): boolean =>
 describe('the drawings of the pieces of a bench', () => {
   const known: KnownSprites = new Map();
 
-  it.each(drawn)('draws %s in every state and box, yellow only as the thread', (name) => {
+  it.each(PIECE_NAMES)('draws %s in every state and box, yellow only as the thread', (name) => {
     for (const look of asked(name)) {
       const pen = new CheckingPen(known);
-      PIECE_ART[name]?.(pen, look);
+      PIECE_ART[name](pen, look);
       expect(pen.finish()).toEqual([]);
       expect(pen.marks.length).toBeGreaterThan(0);
       expect(pen.marks.some(isYellow)).toBe(look.thread);

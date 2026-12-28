@@ -1,50 +1,75 @@
+import type { Spot } from '../../pen/marks.js';
 import { chance, clamp, mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
+import { RIM } from '../rim.js';
 import type { DrawPiece, PieceLook } from '../look.js';
-import { inked } from './edge.js';
 
-/** One stroke of the stream: a fine waved line, its barbed head at x. `head` 0 leaves the line bare. */
-function stroke(pen: Pen, x: number, y: number, long: number, head: number, thread: boolean): void {
-  const wave = Math.min(3.2, long * 0.11);
-  const colour = thread ? YELLOW : INK;
-  const edge = thread ? INK : PAPER;
-  pen.beginPath();
-  pen.moveTo(x - long, y);
-  pen.bezierCurveTo(x - long * 0.66, y - wave * 1.7, x - long * 0.34, y + wave * 1.7, x - head * 4, y);
-  inked(pen, 2.4, colour, edge);
-  if (head <= 0) return;
-  pen.beginPath();
-  pen.moveTo(x + 2, y);
-  pen.lineTo(x - 8 * head, y - 4.8 * head);
-  pen.lineTo(x - 5 * head, y);
-  pen.lineTo(x - 8 * head, y + 4.8 * head);
-  pen.closePath();
-  inked(pen, 1.2, colour, edge);
-  pen.fill(colour);
+/** One line of the current: where its front stands, how long and thick it is, and the course it follows. */
+interface Stroke {
+  readonly front: number;
+  readonly long: number;
+  readonly thick: number;
+  readonly course: (x: number) => number;
+  /** 1 is thick in front and thin behind, as running water is cut; 0 is even at both ends: it stands. */
+  readonly running: number;
 }
 
-/** The rows of strokes, each row a little behind the next. `travel` is how far they have run. */
-function field(pen: Pen, travel: number, shorten: number, look: PieceLook): void {
+const STEPS = 14;
+
+/** The black shape of one stroke inside the box. Towards both sides of the box it thins to nothing. */
+function stroke(pen: Pen, { front, long, thick, course, running }: Stroke, width: number, thread: boolean): void {
+  const tail = Math.max(-width / 2, front - long);
+  const head = Math.min(width / 2, front);
+  if (head - tail < 14) return;
+  const upper: Spot[] = [];
+  const lower: Spot[] = [];
+  for (let step = 0; step <= STEPS; step += 1) {
+    const x = mix(tail, head, step / STEPS);
+    const share = clamp((x - front + long) / long);
+    // The taper: a long thin tail, the full width close behind a blunt front.
+    const tapered = share ** 1.5 * Math.min(1, Math.sqrt((1 - share) * 9 + 0.05));
+    const even = Math.sin(Math.PI * (0.06 + share * 0.88));
+    const inside = clamp((width / 2 - Math.abs(x)) / 12 + 0.12);
+    const half = Math.max(0.45, (thick / 2) * mix(even, tapered, running) * inside);
+    upper.push([x, course(x) - half]);
+    lower.unshift([x, course(x) + half]);
+  }
+  pen.beginPath();
+  [...upper, ...lower].forEach(([x, y], index) => (index === 0 ? pen.moveTo(x, y) : pen.lineTo(x, y)));
+  pen.closePath();
+  pen.stroke(thread ? INK : PAPER, RIM * 2);
+  pen.fill(thread ? YELLOW : INK);
+}
+
+/**
+ * The lines of the current, row under row, all bending with one another. `travel` is how far the water has run;
+ * `running` is 0 for the short even strokes of water that stands.
+ */
+function current(pen: Pen, travel: number, running: number, look: PieceLook): void {
   const { width, height, seed, thread } = look;
-  const rows = Math.round(clamp(height / 24, 1, 8));
+  const rows = Math.round(clamp(height / 21, 1, 8));
   const lane = height / rows;
-  const perRow = Math.round(clamp(width / 62, 1, 5));
-  const long = clamp((width / perRow) * 0.66, 12, 46) * shorten;
-  const head = shorten < 0.7 ? 0 : clamp(lane / 16, 0.75, 1.1);
-  // The way a stroke's head can go: the stroke stays inside the box, and leaves at the right to come in at the left.
-  const room = Math.max(1, width - long);
+  const thick = clamp(lane * 0.3, 3.8, 6) * mix(0.62, 1, running);
+  const each = Math.round(clamp(width / 70, 1, 4));
+  const long = clamp((width / each) * 0.86, 18, 130) * mix(0.55, 1, running);
+  const swell = clamp(lane * 0.24, 2.2, 7);
   for (let row = 0; row < rows; row += 1) {
-    const late = chance(row + seed) * room;
-    const speed = 0.85 + chance(row * 3 + seed) * 0.3;
-    for (let index = 0; index < perRow; index += 1) {
-      const place = ((index * room) / perRow + late + travel * speed) % room;
-      const x = -width / 2 + long + place;
-      const y = -height / 2 + lane * (row + 0.5) + Math.sin(x / 26 + row * 1.7) * Math.min(3, lane * 0.14);
-      pen.save();
-      pen.fade(clamp(Math.min(place / 12 + 0.2, (room - place) / 12 + 0.2)));
-      stroke(pen, x, y, long * (0.84 + chance(row * 7 + index) * 0.16), head, thread);
-      pen.restore();
+    const level = -height / 2 + lane * (row + 0.5);
+    const course = (x: number): number => level + Math.sin(x / 27 + row * 0.55 + seed) * swell;
+    const period = width + long * running;
+    const late = chance(row + seed) * period;
+    const speed = 0.9 + chance(row * 3 + seed) * 0.22;
+    for (let index = 0; index < each; index += 1) {
+      const along = ((((index * period) / each + late + travel * speed) % period) + period) % period;
+      // Still water keeps its strokes well inside the box.
+      const front = running > 0.5 ? -width / 2 + along : -width / 2 + long + (along / period) * (width - long);
+      const size = long * (0.82 + chance(row * 7 + index) * 0.18);
+      stroke(pen, { front, long: size, thick, course, running }, width, thread);
+      if (lane < 19) continue;
+      // A finer line runs beside it, a little behind.
+      const beside = { front: front - size * 0.3, long: size * 0.5, thick: thick * 0.55, running };
+      stroke(pen, { ...beside, course: (x) => course(x) + lane * 0.34 }, width, thread);
     }
   }
 }
@@ -57,13 +82,13 @@ export const drawStream: DrawPiece = (pen, look) => {
   if (still < 0.99) {
     pen.save();
     pen.fade(1 - still);
-    field(pen, time * 34, mix(1, 0.5, still), look);
+    current(pen, time * 40, 1, look);
     pen.restore();
   }
   if (still > 0.01) {
     pen.save();
     pen.fade(still);
-    field(pen, 0, 0.46, look);
+    current(pen, 0, 0, look);
     pen.restore();
   }
 };

@@ -1,6 +1,7 @@
 import { STAGE_WIDTH, type BenchFrame, type BenchPartFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, dot, line } from '../pen/marks.js';
 import { chance, seedOf } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
 import { PIECE_ART } from '../pieces/index.js';
@@ -22,9 +23,7 @@ export const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
 };
 
 function drawSheet(pen: Pen, { wash, cut }: SheetColours, { above }: FrameView): void {
-  pen.beginPath();
-  pen.rect(0, -above - 2, STAGE_WIDTH, above + 4);
-  pen.fill(wash);
+  paintAcross(pen, wash, -above - 2, above + 4);
   cuts(
     pen,
     cut,
@@ -50,7 +49,7 @@ function drawPart(pen: Pen, part: BenchPartFrame, unit: number, { time }: FrameV
     // A piece is drawn in stage units, so that its lines are as thick as everywhere else.
     pen.scale(1 / unit);
     const { from, to, share } = part.state;
-    PIECE_ART[part.name]?.(pen, {
+    PIECE_ART[part.name](pen, {
       width: part.width * unit,
       height: part.height * unit,
       time,
