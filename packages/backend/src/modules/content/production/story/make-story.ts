@@ -22,7 +22,7 @@ import {
   type WrittenStory,
 } from './story-writer.js';
 import { askForThing, askToMendThing, readThing } from './thing-maker.js';
-import { isWhole, wordFaults } from './word-faults.js';
+import { isWhole, paragraphOfFault, wordFaults } from './word-faults.js';
 
 /**
  * The whole way from research to a staged story. It calls no model itself: `ask` does, and whoever gives it may keep every reply by the name
@@ -108,6 +108,24 @@ async function examine(ask: Ask, name: string, story: WrittenStory, input: Story
   return { unproven: facts.value, ...wordFaults(story, input) };
 }
 
+/**
+ * A model that is asked to mend two paragraphs likes to write all of them again, and brings new faults into the good ones. When every
+ * fault lies in a paragraph, or in the title, the others stay as they were.
+ */
+function onlyMended(before: WrittenStory, after: WrittenStory, wrong: readonly Fault[]): WrittenStory {
+  const places = new Set(wrong.map(paragraphOfFault));
+  const inPlaces = wrong.every(
+    (fault) => paragraphOfFault(fault) !== null || fault.at === 'title' || fault.at === 'dek',
+  );
+  if (!inPlaces || before.paragraphs.length !== after.paragraphs.length) return after;
+  return {
+    ...after,
+    paragraphs: after.paragraphs.map((paragraph, index) =>
+      places.has(index) ? paragraph : (before.paragraphs[index] ?? paragraph),
+    ),
+  };
+}
+
 /** Each repair is followed by a whole new check, because a repair can bring new faults. */
 const REPAIRS = [
   { mend: 'mended', check: 'facts-again' },
@@ -128,14 +146,13 @@ async function putRight(
   let story = edited;
   let found = await examine(ask, 'facts', story, whole);
   for (const { mend, check } of REPAIRS) {
-    const untrue = [...found.truth, ...factFaults(found.unproven)];
     // A weak sentence is worth one repair, and no second one.
-    const wrong = mend === 'mended' || untrue.length > 0 ? [...untrue, ...found.style] : [];
+    const wrong = [...found.truth, ...factFaults(found.unproven), ...(mend === 'mended' ? found.style : [])];
     if (wrong.length === 0) break;
     const before = JSON.stringify(story);
     const mended = readMendedWords(before, await ask(mend, askToMendWords(input, before, wrong)));
     if (!mended.ok) continue;
-    story = mended.value;
+    story = onlyMended(story, mended.value, wrong);
     found = await examine(ask, check, story, whole);
   }
   if (found.unproven.length + found.truth.length === 0) return { ok: true, value: story };

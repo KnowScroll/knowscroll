@@ -11,7 +11,7 @@ import { DIRECTIONS, LIGHTS, PLACE_NAMES, WEATHERS } from './places.js';
 export const STAGE_LANGUAGE_VERSION = 'stage-language.v1';
 
 export const STAGE_LIMITS = {
-  stages: { min: 1, max: 12 },
+  stages: { min: 1, max: 16 },
   beatsPerStage: 8,
   thingsPerStage: 8,
   labelLetters: 20,

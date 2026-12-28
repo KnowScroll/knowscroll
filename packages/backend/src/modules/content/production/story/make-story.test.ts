@@ -134,7 +134,7 @@ describe('staging a story', () => {
       make: { 'oil-lamp': { words: 'an oil lamp with a glass', height: 14, rest: 'table' } },
     });
   it('mends a staging once, and then says what stayed wrong', async () => {
-    const wrong = scene({ is: 'lighthouse', state: 'burning' });
+    const wrong = scene({ is: 'torch' });
     const { ask, asked } = scripted({ pictures: wrong, 'pictures-mended': wrong });
     expect(await stageStory(ask, { plan, story: short })).toMatchObject({
       kind: 'failed',

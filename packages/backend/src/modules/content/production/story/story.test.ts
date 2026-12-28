@@ -221,9 +221,18 @@ describe('the pictures step', () => {
     expect(readPictures(`Here it is:\n\`\`\`json\n${reply(scene)}\n\`\`\``, input)).toMatchObject({ ok: true });
   });
   it('mends one stage and leaves the rest', () => {
-    const wrong = reply({ ...scene, things: { lamp: { is: 'lighthouse', state: 'burning' } } });
-    expect(problems(readPictures(wrong, input))).toContain('no state "burning"');
-    expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: scene } }), input)).toMatchObject({ ok: true });
+    const wrong = reply({ ...scene, place: 'moon-base' });
+    expect(problems(readPictures(wrong, input))).toContain('not in the list');
+    for (const mend of [scene, { place: scene.place }])
+      expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: mend } }), input)).toMatchObject({ ok: true });
+  });
+  it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
+    const thorn = { words: 'a small thorn', height: 2 };
+    const stage = { ...scene, things: { ...scene.things, thorn: { drawn: 'thorn' } } };
+    const wrong = reply(stage, { make: { thorn } });
+    expect(readPictures(wrong, input).ok).toBe(false);
+    const mended = readMendedPictures(wrong, JSON.stringify({ make: { thorn: { rest: 'table' } } }), input);
+    expect(mended).toMatchObject({ ok: true, value: { wanted: { thorn: { ...thorn, height: 6, rest: 'table' } } } });
   });
   it('says plainly that a thing is not in the library', () => {
     const wrong = reply({ ...scene, things: { lamp: { is: 'torch' } } });
@@ -301,6 +310,26 @@ describe('the fact check', () => {
 });
 
 describe('slips that can only mean one thing', () => {
+  const text = {
+    whole: 'The lamp stood on a rock.',
+    paragraphs: new Map([['p1', 'The lamp stood on a rock for 81 days.']]),
+  };
+  it('leaves out a number, a label and a state that say nothing true', () => {
+    const beat = { p: 'p1', shot: 'alone', main: 'lamp' };
+    const strange = { number: '82', label: { on: 'lamp', text: 'despair' }, now: { lamp: 'sad' } };
+    const stage = {
+      things: { lamp: { is: 'lighthouse', state: 'burning' } },
+      beats: [
+        { ...beat, ...strange },
+        { ...beat, number: '81', now: { lamp: 'dark' } },
+      ],
+    };
+    expect(tidyStage(stage, text)).toEqual({
+      kind: 'scene',
+      things: { lamp: { is: 'lighthouse' } },
+      beats: [beat, { ...beat, number: '81', now: { lamp: 'dark' } }],
+    });
+  });
   it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
     const stage = {
       kind: 'bench',
@@ -315,7 +344,7 @@ describe('slips that can only mean one thing', () => {
         },
       ],
     };
-    expect(tidyStage(stage)).toMatchObject({
+    expect(tidyStage(stage, text)).toMatchObject({
       parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
       beats: [
         {
@@ -333,7 +362,7 @@ describe('slips that can only mean one thing', () => {
       things: Object.fromEntries(Array.from({ length: count }, (_, index) => [`thing-${String(index)}`, {}])),
       beats: [{ p: 'p1', shot: 'wide' }],
     });
-    expect(tidyStage(scene(3))).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
-    expect(tidyStage(scene(6))).toEqual(scene(6));
+    expect(tidyStage(scene(3), text)).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
+    expect(tidyStage(scene(6), text)).toEqual(scene(6));
   });
 });
