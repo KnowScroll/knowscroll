@@ -2,6 +2,7 @@ import type { ThingName } from '@knowscroll/scroll-model/stage';
 import { cart } from './cart.js';
 import { coach } from './coach.js';
 import { crowd } from './crowd.js';
+import { hand } from './hand/index.js';
 import { horse } from './horse.js';
 import type { DrawThing } from './look.js';
 import { person } from './person/index.js';
@@ -13,6 +14,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   cart,
   coach,
   crowd,
+  hand,
   horse,
   person,
   portrait,
