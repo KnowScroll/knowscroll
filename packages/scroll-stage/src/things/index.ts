@@ -1,7 +1,10 @@
 import { bear } from './animals/bear.js';
+import { bee } from './animals/bee.js';
+import { bird } from './animals/bird.js';
 import { cat } from './animals/cat.js';
 import { cow } from './animals/cow.js';
 import { dog } from './animals/dog.js';
+import { fish } from './animals/fish.js';
 import { frog } from './animals/frog.js';
 import { rat } from './animals/rat.js';
 import { sheep } from './animals/sheep.js';
@@ -46,6 +49,8 @@ import type { ThingName } from '@knowscroll/scroll-model/stage';
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
   bear,
+  bee,
+  bird,
   'black-hole': blackHole,
   boat,
   cart,
@@ -59,6 +64,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   dog,
   earth,
   fire,
+  fish,
   flag,
   flower,
   frog,
