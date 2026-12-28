@@ -1,5 +1,5 @@
 import type { ReviewShow } from '@knowscroll/contracts';
-import type { ScrollDocumentV2, ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import type { Scroll, ScrollDocumentV2, ScrollDocumentV3 } from '@knowscroll/scroll-model';
 
 /** A passage a part cites, word for word, and the title of the page it comes from. */
 export interface SourcedPassage {
@@ -37,7 +37,14 @@ interface PartFacts {
   readonly pictures: readonly { readonly id: string; readonly title: string }[];
 }
 
-function factsOf(document: ScrollDocumentV2 | ScrollDocumentV3): PartFacts {
+function factsOf(document: ScrollDocumentV2 | ScrollDocumentV3 | Scroll): PartFacts {
+  if ('paragraphs' in document) {
+    const units = document.paragraphs.map(({ id, text }, index) => ({
+      id,
+      label: `Paragraph ${String(index + 1)}: ${openingWords(text)}`,
+    }));
+    return { units, asides: [], pictures: [] };
+  }
   if ('sections' in document) {
     const beats = document.sections.flatMap((section) => section.beats);
     return {
@@ -61,7 +68,7 @@ function factsOf(document: ScrollDocumentV2 | ScrollDocumentV3): PartFacts {
  * anchored to it; a picture, the document v3's end summary and a v2 Scroll's recap come after the essay. Pure.
  */
 export function sourcesIndexOf(
-  document: ScrollDocumentV2 | ScrollDocumentV3,
+  document: ScrollDocumentV2 | ScrollDocumentV3 | Scroll,
   parts: ReviewShow['parts'],
 ): SourcesIndex {
   const facts = factsOf(document);

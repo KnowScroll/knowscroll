@@ -29,13 +29,14 @@ describe('which reader draws a Scroll (scroll-readers.ts)', () => {
     expect(readerFor(essay, EVERY_READER)?.scroll).toBe(essay);
   });
 
-  it('declares v2 and v3 only for a screen that draws them', () => {
+  it('declares v2, v3 and v4 only for a screen that draws them', () => {
     expect(capabilitiesFor(EVERY_READER)).toBe(SCROLL_FOLIO_CAPABILITIES);
     expect(capabilitiesFor(ARTICLE_ONLY)).toBe(SCROLL_CAPABILITIES);
     expect(SCROLL_FOLIO_CAPABILITIES.documentSchemas).toEqual([
       'scroll-document.v1',
       'scroll-document.v2',
       'scroll-document.v3',
+      'scroll-document.v4',
     ]);
     expect(SCROLL_CAPABILITIES.documentSchemas).toEqual(['scroll-document.v1']);
   });

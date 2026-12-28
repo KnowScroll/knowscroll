@@ -37,7 +37,9 @@ const callsTo = (commands: Calls, path: string) => commands.filter((call) => cal
 const activations = (commands: Calls) => callsTo(commands, '/v1/experience/activate');
 const opens = (commands: Calls) => callsTo(commands, '/v1/experience/open');
 
-const cover = (page: Page) => page.getByTestId('essay-cover');
+/** The cover on the screen. The one that comes in beside it, or goes, is `inert`. */
+const onScreen = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([inert] *)`);
+const cover = (page: Page) => onScreen(page, 'essay-cover');
 const coverTitle = (page: Page, n: number) =>
   cover(page).getByRole('heading', { level: 1, name: `CI encounter fixture ${String(n)}` });
 const position = (page: Page, of: number) => cover(page).getByText(`${String(of)} OF ${String(HAND)}`, { exact: true });
@@ -83,11 +85,11 @@ test('Explore arrives on a cover and opens nothing; it asked for covers', async 
   await expect(cover(page).getByText('CI cover kicker 1', { exact: true })).toBeVisible();
   // Nothing was chosen on this device, and nothing needed to be: covers are how Explore offers a Scroll.
   expect(await page.evaluate(() => window.localStorage.getItem('ks.device.preferences'))).toBeNull();
-  await expect(page.getByTestId('essay-cover-figure')).toBeVisible();
-  await expect(page.getByTestId('essay-cover-read')).toBeVisible();
+  await expect(onScreen(page, 'essay-cover-figure')).toBeVisible();
+  await expect(onScreen(page, 'essay-cover-read')).toBeVisible();
   // The strip is the way on at the foot of the cover: the floating tab bar must not sit over it.
-  expect(await pressable(page.getByTestId('essay-cover-next'))).toBe(true);
-  expect(await pressable(page.getByTestId('essay-cover-read'))).toBe(true);
+  expect(await pressable(onScreen(page, 'essay-cover-next'))).toBe(true);
+  expect(await pressable(onScreen(page, 'essay-cover-read'))).toBe(true);
   // Looking at a cover is not reading: nothing was activated, so nothing was recorded.
   await page.waitForTimeout(500);
   expect(activations(commands)).toHaveLength(0);
@@ -101,10 +103,10 @@ test('Explore arrives on a cover and opens nothing; it asked for covers', async 
 test('a stored v2 Scroll with a stage has a cover with no picture: the words, Read and the strip', async ({ page }) => {
   await openCovers(page);
   await expect(coverTitle(page, 1)).toBeVisible();
-  await expect(page.getByTestId('essay-cover-figure')).toHaveCount(0);
-  await expect(page.getByTestId('essay-cover-read')).toBeVisible();
-  expect(await pressable(page.getByTestId('essay-cover-next'))).toBe(true);
-  expect(await pressable(page.getByTestId('essay-cover-read'))).toBe(true);
+  await expect(onScreen(page, 'essay-cover-figure')).toHaveCount(0);
+  await expect(onScreen(page, 'essay-cover-read')).toBeVisible();
+  expect(await pressable(onScreen(page, 'essay-cover-next'))).toBe(true);
+  expect(await pressable(onScreen(page, 'essay-cover-read'))).toBe(true);
 });
 
 test('↓, J and the strip turn to the next cover, ↑ and K back; after the last, one more open deals a new hand', async ({
@@ -115,19 +117,19 @@ test('↓, J and the strip turn to the next cover, ↑ and K back; after the las
   await expect(position(page, 2)).toBeVisible();
   await expect(coverTitle(page, 2)).toBeVisible();
   // The strip names the cover that comes next.
-  await expect(page.getByTestId('essay-cover-next')).toContainText('CI encounter fixture 3');
-  await page.getByTestId('essay-cover-next').click();
+  await expect(onScreen(page, 'essay-cover-next')).toContainText('CI encounter fixture 3');
+  await onScreen(page, 'essay-cover-next').click();
   await expect(position(page, 3)).toBeVisible();
   await expect(coverTitle(page, 3)).toBeVisible();
-  await expect(page.getByTestId('essay-cover-next')).toContainText('MORE COVERS');
+  await expect(onScreen(page, 'essay-cover-next')).toContainText('MORE COVERS');
   await page.keyboard.press('ArrowUp');
   await expect(position(page, 2)).toBeVisible();
   await page.keyboard.press('k');
   await expect(position(page, 1)).toBeVisible();
-  await expect(page.getByTestId('essay-cover-previous')).toHaveAttribute('aria-disabled', 'true');
+  await expect(onScreen(page, 'essay-cover-previous')).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('j');
   await expect(position(page, 2)).toBeVisible();
-  await page.getByTestId('essay-cover-down').click();
+  await onScreen(page, 'essay-cover-down').click();
   await expect(position(page, 3)).toBeVisible();
   // Turning through a hand asks for nothing.
   expect(opens(commands)).toHaveLength(1);
@@ -149,7 +151,7 @@ test('Read opens the shown cover with one activation, in Folio; Back returns to 
   const { commands } = await openCovers(page);
   await page.keyboard.press('ArrowDown');
   await expect(coverTitle(page, 2)).toBeVisible();
-  await page.getByTestId('essay-cover-read').click();
+  await onScreen(page, 'essay-cover-read').click();
   // Folio draws its title twice (the bar and the essay's head): the bar's is the one that names the Scroll.
   await expect(readerTitle(page, 2)).toBeVisible();
   await expect(page.getByTestId('folio-page')).toBeVisible();
@@ -162,7 +164,7 @@ test('Read opens the shown cover with one activation, in Folio; Back returns to 
   await expect(coverTitle(page, 2)).toBeVisible();
   await expect(position(page, 2)).toBeVisible();
   // The hand is still the hand: the next cover is the third, and nothing was asked of the server to get here.
-  await expect(page.getByTestId('essay-cover-next')).toContainText('CI encounter fixture 3');
+  await expect(onScreen(page, 'essay-cover-next')).toContainText('CI encounter fixture 3');
   expect(opens(commands)).toHaveLength(1);
   expect(callsTo(commands, '/v1/experience/navigate')).toHaveLength(0);
   expect(activations(commands)).toHaveLength(1);
@@ -178,14 +180,14 @@ test('Next idea from an essay opened from a cover deals a new hand; its Scroll o
   page,
 }) => {
   const { commands } = await openCovers(page);
-  await page.getByTestId('essay-cover-read').click();
+  await onScreen(page, 'essay-cover-read').click();
   await expect(readerTitle(page, 1)).toBeVisible();
   await page.getByRole('button', { name: 'Next topic' }).click();
   await expect(cover(page)).toBeVisible();
   await expect(coverTitle(page, 4)).toBeVisible();
   expect(callsTo(commands, '/v1/experience/navigate')).toHaveLength(1);
   expect(activations(commands)).toHaveLength(1);
-  await page.getByTestId('essay-cover-read').click();
+  await onScreen(page, 'essay-cover-read').click();
   await expect(readerTitle(page, 4)).toBeVisible();
   expect(activations(commands)).toHaveLength(2);
   // Back returns to the cover.
@@ -198,7 +200,7 @@ test('the format switch on an essay opened from a cover changes format at once: 
 }) => {
   // A series serves each Scroll with its Reel ready, so the switch moves instead of asking for one.
   const { commands } = await openCovers(page, { fixture: { series: true } });
-  await page.getByTestId('essay-cover-read').click();
+  await onScreen(page, 'essay-cover-read').click();
   await expect(readerTitle(page, 1)).toBeVisible();
   await page
     .getByRole('radiogroup', { name: 'Format of this explanation' })
@@ -310,7 +312,7 @@ for (const [label, viewport] of [
   for (const appearance of ['light', 'dark'] as const) {
     test(`the cover feed has no serious accessibility violations in ${appearance} at ${label}`, async ({ page }) => {
       await openCovers(page, { viewport, preferences: { appearance }, fixture: pictured });
-      await expect(page.getByTestId('essay-cover-figure')).toBeVisible();
+      await expect(onScreen(page, 'essay-cover-figure')).toBeVisible();
       // The figure draws in as the cover arrives; axe would read it half drawn.
       await page.waitForTimeout(600);
       expect(await seriousViolations(page)).toEqual([]);
@@ -333,7 +335,7 @@ for (const [label, viewport, text] of [
       await openCovers(page, { viewport, preferences: { appearance, textSize: text } });
       await expect(coverTitle(page, 1)).toBeVisible();
       await shot(page, `cover-${label}-${appearance}`);
-      await page.getByTestId('essay-cover-read').click();
+      await onScreen(page, 'essay-cover-read').click();
       await expect(readerTitle(page, 1)).toBeVisible();
       await expect(page.getByTestId('folio-page')).toBeVisible();
       await expect(cover(page)).toHaveCount(0);
@@ -350,14 +352,14 @@ test('at 320 by 568 with the largest text the Read button and the strip are reac
   const settled = async () => {
     const tops: number[] = [];
     for (let i = 0; i < 8; i += 1) {
-      tops.push(Math.round((await page.getByTestId('essay-cover-read').boundingBox())?.y ?? -1));
+      tops.push(Math.round((await onScreen(page, 'essay-cover-read').boundingBox())?.y ?? -1));
       await page.waitForTimeout(100);
     }
     return new Set(tops).size;
   };
   expect(await settled()).toBe(1);
-  const read = page.getByTestId('essay-cover-read');
-  const strip = page.getByTestId('essay-cover-next');
+  const read = onScreen(page, 'essay-cover-read');
+  const strip = onScreen(page, 'essay-cover-next');
   for (const control of [read, strip]) {
     await control.scrollIntoViewIfNeeded();
     await expect(control).toBeVisible();

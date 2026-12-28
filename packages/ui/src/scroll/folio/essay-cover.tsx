@@ -8,6 +8,7 @@ import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
 import { scrollPageSurface } from '../../display/scroll-page-surface';
 import { Icon } from '../../icons/icon';
+import { swipePage } from '../../swipe/page-style';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
 import { PictureDrawing, type PictureStyleId } from '../picture';
@@ -147,6 +148,7 @@ export function EssayCover({
   return (
     <View style={[styles.cover, { height, backgroundColor: page.ground }]} testID={testID} {...scrollPageSurface()}>
       <ScrollView
+        style={swipePage}
         contentContainerStyle={[
           styles.content,
           { minHeight: height, paddingTop: pad, paddingBottom: pad + bottomInset },

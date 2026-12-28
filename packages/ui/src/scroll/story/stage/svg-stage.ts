@@ -1,0 +1,27 @@
+import { fontFamily } from '@knowscroll/design-tokens';
+import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
+import { drawPicture, isPaleBehindTitle, SvgPen } from '@knowscroll/scroll-stage';
+import type { PictureView } from './view';
+
+/** Writes the picture of a Scroll as SVG, for phones: they have no canvas. `height` and `ground` are pixels, `unit` turns them into units. */
+export interface SvgStage {
+  readonly write: (view: PictureView, size: { readonly unit: number; readonly height: number }) => string;
+}
+
+const fonts = { display: fontFamily.display, text: fontFamily.text };
+
+export function createSvgStage(staging: Staging): SvgStage {
+  const prepared = prepareStaging(staging);
+  return {
+    write({ position, share, ground, time }, { unit, height }) {
+      const pen = new SvgPen(fonts);
+      const above = ground / unit;
+      drawPicture(pen, pictureAt(prepared, position, share), { above, time });
+      return pen.toString(STAGE_WIDTH, height / unit, above);
+    },
+  };
+}
+
+export const isPaleCover = (staging: Staging): boolean => isPaleBehindTitle(pictureAt(prepareStaging(staging), 0));
+
+export { describeStaging } from '@knowscroll/scroll-model/stage';

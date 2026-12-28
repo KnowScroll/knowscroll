@@ -74,6 +74,7 @@ export {
   type AppearancePalette,
   type AppearanceRole,
 } from './appearance';
+export { story, type StoryType, type StoryTypeName } from './scroll-story';
 export {
   scrollPageAttribute,
   scrollPagePalettes,

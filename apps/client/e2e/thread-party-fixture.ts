@@ -122,6 +122,8 @@ export function partyWorld(
     readonly call?: boolean;
     readonly nextCall?: boolean;
     readonly scrolls?: boolean;
+    /** The document every part serves, in place of the labelled v2 fixture. */
+    readonly scrollDocument?: Record<string, unknown>;
     readonly reels?: readonly number[];
     readonly listed?: boolean;
     readonly firstThread?: boolean;
@@ -606,7 +608,7 @@ export function partyWorld(
                   exposureId: document[1],
                   assetId: episode.assetId,
                   assetRevision: 1,
-                  document: { ...seasons, assetId: episode.assetId, title: episode.title },
+                  document: { ...(options.scrollDocument ?? seasons), assetId: episode.assetId, title: episode.title },
                   degradedEssential: [],
                 },
               };

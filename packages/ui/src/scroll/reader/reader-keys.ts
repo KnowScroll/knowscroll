@@ -21,6 +21,9 @@ const BY_KEY: Readonly<Record<string, ReaderKey>> = {
   ArrowDown: { action: 'next-stop' },
   ' ': { action: 'next-stop' },
   ArrowUp: { action: 'previous-stop' },
+  // The same letters go up and down through the covers (D-531).
+  j: { action: 'next-stop' },
+  k: { action: 'previous-stop' },
   ArrowRight: { action: 'next-part' },
   ArrowLeft: { action: 'previous-part' },
   n: { action: 'next-topic' },

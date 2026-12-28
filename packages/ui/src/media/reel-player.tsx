@@ -17,6 +17,7 @@ import { useFocusRing } from '../display/focus-ring';
 import { printedSurface } from '../display/printed';
 import { Icon } from '../icons/icon';
 import { Spinner } from '../feedback/spinner';
+import { useSwipeActions } from '../swipe/swipe-actions';
 import { playbackToggleMarker } from './playback-marker';
 import { observeMediaVisibility } from './visibility';
 
@@ -517,6 +518,7 @@ export function ReelPlayer({
     () => ({ toggle: () => controls.current.toggle(), seekBy: (seconds) => controls.current.seekBy(seconds) }),
     [],
   );
+  const swipeActions = useSwipeActions();
   const stage = (
     <>
       <VideoView
@@ -532,6 +534,7 @@ export function ReelPlayer({
         <Pressable
           {...focus.props}
           {...playbackToggleMarker}
+          {...swipeActions}
           testID="reel-playback-toggle"
           accessibilityRole="button"
           accessibilityLabel={status === 'error' ? 'Retry' : playing ? 'Pause' : 'Play'}

@@ -1,4 +1,5 @@
-import type { ContinuationState, NavigateExperienceRequest } from '@knowscroll/contracts';
+import type { ContinuationState, ExposureContextResponse, NavigateExperienceRequest } from '@knowscroll/contracts';
+import type { PartsBeside } from '@knowscroll/ui';
 
 type ReadyContinuation = Extract<ContinuationState, { status: 'ready' }>;
 
@@ -32,5 +33,29 @@ export function continuationName(state: ReadyContinuation, direction: 'next' | '
   const part = `Part ${String(state.relation.part)}`;
   return direction === 'previous' ? `Previous: ${part}, ${title}` : `Continue: ${part}, ${title}`;
 }
+
+/** The two ways on from a Reel, sideways. */
+export interface ReelContinuations {
+  readonly next: ReadyContinuation | undefined;
+  readonly previous: ReadyContinuation | undefined;
+}
+
+/** The Parts either side of a Reel. Where no Part follows, its related Reel stands in the same place (E05). */
+export function reelContinuations({
+  seriesNext,
+  seriesPrevious,
+  related,
+}: ExposureContextResponse['continuations']): ReelContinuations {
+  return {
+    next: seriesNext.status === 'ready' ? seriesNext : related.status === 'ready' ? related : undefined,
+    previous: seriesPrevious.status === 'ready' ? seriesPrevious : undefined,
+  };
+}
+
+/** The same two by name, for a swipe. */
+export const partsBeside = ({ next, previous }: ReelContinuations): PartsBeside => ({
+  next: next && continuationLabel(next),
+  previous: previous && continuationLabel(previous),
+});
 
 export type { ReadyContinuation };

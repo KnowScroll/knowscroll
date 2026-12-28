@@ -4,6 +4,7 @@ import {
   PICTURE_KINDS,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
 } from '@knowscroll/scroll-model';
 import { LIVE_PICTURES, SCROLL_RENDERER_CAPABILITIES } from '@knowscroll/ui';
 
@@ -11,8 +12,8 @@ import { LIVE_PICTURES, SCROLL_RENDERER_CAPABILITIES } from '@knowscroll/ui';
 export { SCROLL_RENDERER_CAPABILITIES as SCROLL_CAPABILITIES };
 
 /**
- * What a surface that draws Folio's essay declares: the same blocks, `scroll-document.v2` (D-129) and
- * `scroll-document.v3` (#762, #763). Neither has block types to substitute, so a client that does not declare one is
+ * What a surface that draws every Scroll declares: the same blocks, `scroll-document.v2` (D-129),
+ * `scroll-document.v3` (#762, #763) and `scroll-document.v4` (#1130). None of them has block types to substitute, so a client that does not declare one is
  * never sent it (the server offers it an earlier revision of the same Scroll in a version it declared, or nothing).
  * It also names every picture kind its renderer can draw (`pictureKinds`, #895): the classic renderer draws the kinds
  * whose styled drawing has not landed yet as a plain list, so every kind is declared and none is refused.
@@ -26,6 +27,7 @@ export const SCROLL_FOLIO_CAPABILITIES: ClientCapabilities = {
     ...SCROLL_RENDERER_CAPABILITIES.documentSchemas,
     SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
     SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+    SCROLL_SCHEMA,
   ],
   pictureKinds: [...PICTURE_KINDS],
 };

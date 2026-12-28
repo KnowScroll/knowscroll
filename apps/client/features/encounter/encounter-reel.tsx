@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import {
-  EdgeTab,
   ReelProgress,
   Tag,
   Text,
@@ -14,17 +13,19 @@ import {
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { ActivatedReelView } from '../reel/activated-reel-view';
 import { useReelPageStage } from '../reel/reel-page';
-import { continuationIntent, continuationLabel, continuationName } from './continuation-intent';
+import { ReelPartTabs } from '../reel/reel-part-tabs';
+import { ReelStage } from '../reel/reel-stage';
+import { ReelSwipe } from '../reel/reel-swipe';
+import { continuationIntent, reelContinuations } from './continuation-intent';
 import { EncounterRail } from './encounter-actions';
 import { retainReelMuted, type EncounterEntry } from './encounter-history';
-import { useEncounterMetrics, type EncounterMetrics } from './encounter-metrics';
+import { useEncounterMetrics } from './encounter-metrics';
 import { EncounterNotices } from './encounter-notices';
 import { encounterOrigin } from './encounter-origin';
 import { EncounterOriginChip } from './encounter-origin-chip';
 import type { EncounterSession, EncounterState } from './encounter-session';
 import { EncounterTopBar } from './encounter-top-bar';
-import type { EncounterGestureMove } from './gestures/arbitration';
-import { ReelGestureStage } from './gestures/reel-gesture-stage';
+import { moveFromReel } from './reel-moves';
 
 type ReelEntry = Extract<EncounterEntry, { kind: 'reel' }>;
 
@@ -33,51 +34,6 @@ const RAIL_CLEARANCE = 64;
 
 /** Room the edge tabs take beside the title and, on a short screen, beside the progress row. */
 const EDGE_TAB_WIDTH = 76;
-
-/** The yellow Part tab, the dashed Related tab and the previous step, on the Reel's edges (E05). */
-function ContinuationTabs({
-  entry,
-  session,
-  disabled,
-  metrics,
-}: {
-  readonly entry: ReelEntry;
-  readonly session: EncounterSession;
-  readonly disabled: boolean;
-  readonly metrics: EncounterMetrics;
-}) {
-  const { seriesNext, seriesPrevious, related } = entry.context.continuations;
-  const next = seriesNext.status === 'ready' ? seriesNext : related.status === 'ready' ? related : undefined;
-  const previous = seriesPrevious.status === 'ready' ? seriesPrevious : undefined;
-  // On a short screen the tabs sit beside the progress row, below the compact rail; otherwise beside the title.
-  const tabBottom = metrics.short ? metrics.bottom + spacing[2] : metrics.bottom + 52 + spacing[4];
-  return (
-    <View testID="encounter-continuation-edges" style={styles.fill} pointerEvents="box-none">
-      {previous ? (
-        <View style={[styles.startEdge, { bottom: tabBottom }]}>
-          <EdgeTab
-            kind="previous"
-            label={continuationLabel(previous)}
-            accessibilityLabel={continuationName(previous, 'previous')}
-            disabled={disabled}
-            onPress={() => session.navigate(continuationIntent(previous, 'previous'))}
-          />
-        </View>
-      ) : null}
-      {next ? (
-        <View style={[styles.endEdge, { bottom: tabBottom }]}>
-          <EdgeTab
-            kind={next.relation.kind === 'series_step' ? 'part' : 'related'}
-            label={continuationLabel(next)}
-            accessibilityLabel={continuationName(next)}
-            disabled={disabled}
-            onPress={() => session.navigate(continuationIntent(next))}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 /**
  * Everything drawn over the video except the stage itself (E01). In a `framed` Reel (D01) the top
@@ -129,7 +85,13 @@ function ReelChrome({
           >
             <EncounterRail entry={entry} state={state} session={session} dense={metrics.short} />
           </View>
-          <ContinuationTabs entry={entry} session={session} disabled={idle} metrics={metrics} />
+          <ReelPartTabs
+            continuations={reelContinuations(entry.context.continuations)}
+            disabled={idle}
+            // On a short screen the tabs sit beside the progress row, below the compact rail; otherwise beside the title.
+            bottom={metrics.short ? progressBottom : metrics.bottom + 52 + spacing[4]}
+            onGo={(target, direction) => session.navigate(continuationIntent(target, direction))}
+          />
         </>
       )}
       <View
@@ -176,8 +138,7 @@ function ReelChrome({
 
 /**
  * A Reel as drawn in E01: the video fills the screen and the chrome sits over it. Swipe up is the
- * next subject, sideways continues the idea, a tap pauses; every one of those also has a control.
- * The chrome is a sibling of the stage's gesture wrapper, so buttons never start a swipe.
+ * next subject, down the one before, sideways continues the idea, a tap pauses; every one of those also has a control.
  */
 export function ReelEncounter({
   scope,
@@ -203,7 +164,6 @@ export function ReelEncounter({
   const reelControls = useRef<ReelControls>(null);
   const { preferences } = useDevicePreferences();
   const retainedGrant = useMemo(() => session.mediaGrant(entry), [entry, session]);
-  const onMove = useCallback((move: EncounterGestureMove) => session.gesture(move), [session]);
   const onMenu = useCallback(() => session.openFeedback('menu'), [session]);
   const playable = foreground && !state.overlay && state.phase === 'active';
   const pause = useCallback(() => reelPosition.current?.pause(), []);
@@ -211,12 +171,12 @@ export function ReelEncounter({
   const renderStage = useCallback(
     (stage: ReactNode) => (
       <View ref={visibility.ref} onLayout={visibility.onLayout} style={styles.fill}>
-        <ReelGestureStage onMove={onMove} onToggle={() => reelControls.current?.toggle()} onMenu={onMenu}>
+        <ReelStage onToggle={() => reelControls.current?.toggle()} onMenu={onMenu}>
           {stage}
-        </ReelGestureStage>
+        </ReelStage>
       </View>
     ),
-    [onMove, onMenu, visibility.ref, visibility.onLayout],
+    [onMenu, visibility.ref, visibility.onLayout],
   );
   const onMutedChange = useCallback(
     (muted: boolean) => {
@@ -238,35 +198,46 @@ export function ReelEncounter({
     return () => session.park(entry);
   }, [entry, session, playable]);
   return (
-    <ActivatedReelView
-      scope={scope}
-      exposureId={entry.exposureId}
-      document={entry.document}
-      recorder={entry.recorder}
-      active={playable && visibility.visible}
-      retainedGrant={retainedGrant}
-      renderStage={renderStage}
-      positionRef={reelPosition}
-      controls={{ controlsRef: reelControls }}
-      initialPositionMs={entry.position?.kind === 'reel' ? entry.position.positionMs : entry.restored ? 0 : undefined}
-      initialPlaying={entry.resumePlaying === true}
-      initialMuted={
-        entry.muted ?? (entry.position?.kind === 'reel' && entry.position.muted ? true : !preferences.reelSound)
-      }
-      onMutedChange={onMutedChange}
+    <ReelSwipe
+      itemKey={entry.exposureId}
+      before={session.canBack() ? 'topic-before' : undefined}
+      // From a planet, Back goes to the planet, and only its word is right.
+      titleBefore={session.regionOriginOf(entry) === undefined ? state.trail.at(-2)?.offer.metadata.title : undefined}
+      continuations={reelContinuations(entry.context.continuations)}
+      enabled={playable}
+      leans={hint === null}
+      onMove={(move) => moveFromReel(session, entry, move)}
     >
-      {(playback) => (
-        <ReelChrome
-          entry={entry}
-          state={state}
-          session={session}
-          playback={playback}
-          back={back}
-          hint={hint}
-          framed={framed}
-        />
-      )}
-    </ActivatedReelView>
+      <ActivatedReelView
+        scope={scope}
+        exposureId={entry.exposureId}
+        document={entry.document}
+        recorder={entry.recorder}
+        active={playable && visibility.visible}
+        retainedGrant={retainedGrant}
+        renderStage={renderStage}
+        positionRef={reelPosition}
+        controls={{ controlsRef: reelControls }}
+        initialPositionMs={entry.position?.kind === 'reel' ? entry.position.positionMs : entry.restored ? 0 : undefined}
+        initialPlaying={entry.resumePlaying === true}
+        initialMuted={
+          entry.muted ?? (entry.position?.kind === 'reel' && entry.position.muted ? true : !preferences.reelSound)
+        }
+        onMutedChange={onMutedChange}
+      >
+        {(playback) => (
+          <ReelChrome
+            entry={entry}
+            state={state}
+            session={session}
+            playback={playback}
+            back={back}
+            hint={hint}
+            framed={framed}
+          />
+        )}
+      </ActivatedReelView>
+    </ReelSwipe>
   );
 }
 
@@ -279,6 +250,4 @@ const styles = StyleSheet.create({
   titleText: { textShadowColor: 'rgba(17,17,17,0.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   progress: { position: 'absolute' },
   hint: { position: 'absolute', left: spacing[4], right: spacing[4] },
-  startEdge: { position: 'absolute', left: 0 },
-  endEdge: { position: 'absolute', right: 0 },
 });

@@ -154,6 +154,7 @@ for (const [earlier, appearance] of [
         lastEmoji: [],
         universeTrial: false,
         universeFrameRate: false,
+        keepControls: false,
       });
     await page.reload();
     await expect.poll(() => appearanceOf(page)).toBe(appearance);
@@ -190,6 +191,7 @@ test('the covers trial choice an earlier version stored is dropped the next time
       lastEmoji: [],
       universeTrial: false,
       universeFrameRate: false,
+      keepControls: false,
     });
 });
 

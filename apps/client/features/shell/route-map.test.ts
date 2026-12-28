@@ -63,6 +63,7 @@ describe('route map', () => {
         '/gallery-folio',
         '/gallery-scroll',
         '/gallery-space',
+        '/gallery-story',
         '/gallery-talk',
         '/operator',
         '/operator/reels',

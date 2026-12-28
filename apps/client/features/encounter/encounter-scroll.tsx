@@ -149,6 +149,6 @@ export function ScrollEncounter({
   readonly back: () => void;
   readonly hint: ReactNode;
 }) {
-  if (isScrollV2Entry(entry)) return <ScrollV2Encounter {...rest} entry={entry} />;
+  if (isScrollV2Entry(entry)) return <ScrollV2Encounter {...rest} scope={scope} entry={entry} />;
   return isArticleEntry(entry) ? <ArticleEncounter {...rest} scope={scope} entry={entry} /> : null;
 }

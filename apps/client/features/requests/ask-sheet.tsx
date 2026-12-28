@@ -69,7 +69,8 @@ export function AskSheet({
   const play = useScrollPlay(scroll);
   const editing = state.phase === 'draft';
   const status = state.status;
-  const suggestions = scroll.document.askSuggestions;
+  const { document: read } = scroll;
+  const suggestions = 'questions' in read ? read.questions : read.askSuggestions;
   const anchorStopId = state.anchor?.stopId ?? positionIds(scroll)[0] ?? '';
   const ask = (question: string) => {
     session.edit({ about: true, text: question });

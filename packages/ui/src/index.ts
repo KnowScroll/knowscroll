@@ -71,3 +71,17 @@ export { ReelProgress, formatClock, type ReelProgressProps } from './media/reel-
 export * from './emoji';
 export * from './talk';
 export * from './motion';
+export { SwipeArea, SwipeFrame } from './swipe/swipe-frame';
+export { useSwipe } from './swipe/swipe-context';
+export type { DrawnNeighbour, DrawnNeighbours, SwipeFrameProps, SwipeHandle } from './swipe/swipe-frame.types';
+export { swipePage } from './swipe/page-style';
+export {
+  wayOfKey,
+  waysOf,
+  type Lead,
+  type Move,
+  type PartsBeside,
+  type Place,
+  type Way,
+  type Ways,
+} from './swipe/ways';

@@ -25,6 +25,8 @@ export interface DevicePreferences {
   readonly chatListHidden: boolean;
   /** Emoji move wherever they are written. Reduced motion stops them too. */
   readonly movingEmoji: boolean;
+  /** Back, Like, Save and the rest stay on the page while a Scroll is read. Off: they step back and come when they are wanted (#1109). */
+  readonly keepControls: boolean;
   /** The skin tone of the hands and people in the emoji picker: 0 is the yellow one, 5 the darkest. */
   readonly emojiTone: 0 | 1 | 2 | 3 | 4 | 5;
   /** The emoji used last here, the newest first, as they stand in a message. */
@@ -50,6 +52,7 @@ export const defaultDevicePreferences: DevicePreferences = {
   inviteBanners: true,
   chatListHidden: false,
   movingEmoji: true,
+  keepControls: false,
   emojiTone: 0,
   lastEmoji: [],
   appearance: defaultAppearance,
@@ -117,6 +120,7 @@ export function parseDevicePreferences(stored: string | null | undefined): Devic
     inviteBanners: typeof record.inviteBanners === 'boolean' ? record.inviteBanners : defaults.inviteBanners,
     chatListHidden: typeof record.chatListHidden === 'boolean' ? record.chatListHidden : defaults.chatListHidden,
     movingEmoji: typeof record.movingEmoji === 'boolean' ? record.movingEmoji : defaults.movingEmoji,
+    keepControls: typeof record.keepControls === 'boolean' ? record.keepControls : defaults.keepControls,
     emojiTone: tones.find((tone) => tone === record.emojiTone) ?? defaults.emojiTone,
     lastEmoji: Array.isArray(record.lastEmoji)
       ? [...new Set(record.lastEmoji.filter((emoji) => typeof emoji === 'string'))].slice(0, MOST_LAST_EMOJI)

@@ -17,6 +17,7 @@ import { continuationIntent, continuationLabel, type ReadyContinuation } from '.
 import { EncounterOverlay } from './encounter-overlay';
 import type { EncounterEntry } from './encounter-history';
 import type { EncounterSession, EncounterState } from './encounter-session';
+import { moveFromReel } from './reel-moves';
 
 /**
  * The bottom sheet every encounter overlay shares: grab handle, title, Close, then its content.
@@ -212,10 +213,10 @@ function MoreSheet({ state, session }: { readonly state: EncounterState; readonl
           <MenuRow
             icon="arrowDown"
             label="Previous subject"
-            disabled={idle}
+            disabled={idle || !session.canBack()}
             onPress={() => {
               close();
-              session.navigate({ mode: 'vertical', direction: 'previous' });
+              moveFromReel(session, entry, 'topic-before');
             }}
           />
         ) : null}

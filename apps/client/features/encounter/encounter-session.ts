@@ -24,7 +24,6 @@ import type {
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { createRequestSession, type AskAnchor, type RequestMode } from '../requests/request-session';
 import { savedRemovalFor, type SavedRemovalState } from '../saved/saved-query';
-import type { EncounterGestureMove } from './gestures/arbitration';
 import { ENCOUNTER_CAPABILITIES } from './capabilities';
 import { coveredOffers, createCoverHands, type CoverHand, type CoveredOffer, type ReadyOutcome } from './cover-hand';
 import { createEncounterHistory, type EncounterEntry } from './encounter-history';
@@ -446,6 +445,13 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     publish({ phase: 'active', outcome: undefined, covers: undefined });
     return true;
   }
+  /** The cover after the one this Scroll was opened from, while its hand can still open: it can be shown without asking the server. */
+  function coverAfter(entry: EncounterEntry): { readonly hand: CoverHand; readonly index: number } | undefined {
+    const hand = hands.last();
+    if (!handOpen(hand) || entry.fromCover?.handId !== hand.id) return undefined;
+    const index = entry.fromCover.index + 1;
+    return index < hand.offers.length ? { hand, index } : undefined;
+  }
   /** Back from an essay opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
   function backToCover(index: number) {
     const hand = hands.last();
@@ -821,6 +827,14 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       const shown = state.covers;
       return shown !== undefined && shown === hands.last() && showCover(shown.index - 1);
     },
+    coverAfter,
+    /** From the end of a Scroll to that cover. Back goes where it would have gone from the cover before. */
+    goToCoverAfter(entry: EncounterEntry): boolean {
+      const { fromCover } = entry;
+      if (!valid() || !fromCover || history.current() !== entry || state.phase !== 'active' || work || busy)
+        return false;
+      return coverAfter(entry) !== undefined && backToCover(fromCover.index + 1);
+    },
     /** Another hand after the last cover, the cover on screen passed by asking. */
     moreCovers: () => moreCovers('more_covers'),
     requests,
@@ -851,37 +865,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (!requests.show(requests.getState().mode)) return false;
       setOverlay(true, 'request');
       return requests.openReady();
-    },
-    gesture(move: EncounterGestureMove) {
-      const entry = history.current();
-      if (!entry || state.phase !== 'active' || !foreground || state.overlay) return;
-      if (move === 'subjectNext' || move === 'subjectPrevious') {
-        navigate({ mode: 'vertical', direction: move === 'subjectNext' ? 'next' : 'previous' });
-        return;
-      }
-      const target =
-        move === 'next' ? entry.context.continuations.seriesNext : entry.context.continuations.seriesPrevious;
-      if (target.status === 'ready')
-        navigate({
-          mode: 'series',
-          direction: move,
-          expectedContinuation: {
-            linkId: target.linkId,
-            assetId: target.target.assetId,
-            assetRevision: target.target.assetRevision,
-          },
-        });
-      else if (move === 'next' && entry.context.continuations.related.status === 'ready') {
-        const related = entry.context.continuations.related;
-        navigate({
-          mode: 'related',
-          expectedContinuation: {
-            linkId: related.linkId,
-            assetId: related.target.assetId,
-            assetRevision: related.target.assetRevision,
-          },
-        });
-      }
     },
     retry() {
       if (state.phase === 'stale') return;

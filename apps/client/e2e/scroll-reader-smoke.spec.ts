@@ -4,6 +4,7 @@ import { InteractionEventSchema } from '@knowscroll/contracts';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { stopWords, WORDS_PER_MINUTE_V2, type ScrollDocumentV2 } from '@knowscroll/scroll-model';
 import { encounterFixture, readCover } from './encounter-fixture';
+import { fingerDown } from './finger';
 
 /**
  * The Folio reader of a v2 Scroll in the production export, from Explore: the ways between Parts and topics, and what
@@ -226,27 +227,6 @@ test.describe('accessibility (axe) of the reader', () => {
     });
   }
 });
-
-/** A finger on the page, moved by the browser's own touch events (the path a phone takes). */
-async function fingerDown(page: Page, at: { x: number; y: number }) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
-  let from = at;
-  return {
-    async to(next: { x: number; y: number }) {
-      for (let step = 1; step <= 6; step += 1) {
-        const along = step / 6;
-        const point = { x: from.x + (next.x - from.x) * along, y: from.y + (next.y - from.y) * along };
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
-      }
-      from = next;
-    },
-    async up() {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await cdp.detach();
-    },
-  };
-}
 
 /** The middle of the essay's visible column, and its height. */
 async function middle(page: Page) {

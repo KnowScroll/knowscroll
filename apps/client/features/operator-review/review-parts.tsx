@@ -180,7 +180,7 @@ export function DecisionPanel({
   readonly title: string;
   readonly revision: number;
   readonly coverage: ReviewShow['coverage'];
-  readonly documentVersion: 'v2' | 'v3';
+  readonly documentVersion: 'v2' | 'v3' | 'v4';
   readonly state: DecisionState;
   readonly onState: (next: DecisionState) => void;
   readonly onRelease: () => void;
@@ -199,7 +199,7 @@ export function DecisionPanel({
       <Text variant="bodyS" color={content.ink2}>
         {`Release serves revision ${String(revision)} of “${title}” to readers from now on. Reject keeps it out for good and frees the recipe’s next take.`}
       </Text>
-      {documentVersion === 'v3' && coverage === 'unmapped' ? (
+      {documentVersion !== 'v2' && coverage === 'unmapped' ? (
         <Banner
           kind="info"
           lead="Coverage is not mapped."

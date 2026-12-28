@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import {
   freezeRecordingCommand,
@@ -20,6 +20,7 @@ import {
   StateBlock,
   Tag,
   Text,
+  type ReelControls,
   type ReelPositionHandle,
 } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
@@ -37,6 +38,10 @@ import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import { useFormatSiblings } from '../encounter/use-format-siblings';
 import { ReelPage, useReelPageStage } from './reel-page';
 import { ActivatedReelView } from './activated-reel-view';
+import { useReelAddressMoves } from './reel-address-moves';
+import { ReelPartTabs } from './reel-part-tabs';
+import { ReelStage } from './reel-stage';
+import { ReelSwipe } from './reel-swipe';
 
 function OpenReel({ scope, assetId }: { scope: AccountScope; assetId: string }) {
   const [opened, setOpened] = useState<{
@@ -124,7 +129,6 @@ function ReadyReel({
   recordingGeneration: number | undefined;
   recordingSessionId: string;
 }) {
-  const router = useRouter();
   const metrics = useEncounterMetrics();
   const { preferences } = useDevicePreferences();
   const siblings = useFormatSiblings(scope, exposureId, 'reel');
@@ -133,12 +137,14 @@ function ReadyReel({
   const removal = useMemo(() => savedRemovalFor(scope, newCommandId), [scope]);
   const removalState = useSyncExternalStore(removal.subscribe, removal.getState, removal.getState);
   const positionRef = useRef<ReelPositionHandle>(null);
+  const controls = useRef<ReelControls>(null);
+  const moves = useReelAddressMoves(scope, exposureId);
   const pause = useCallback(() => positionRef.current?.pause(), []);
   const visibility = useReelPageStage(scope, active, pause);
   const renderStage = useCallback(
     (stage: React.ReactNode) => (
       <View ref={visibility.ref} onLayout={visibility.onLayout} style={styles.stage}>
-        {stage}
+        <ReelStage onToggle={() => controls.current?.toggle()}>{stage}</ReelStage>
       </View>
     ),
     [visibility.ref, visibility.onLayout],
@@ -217,72 +223,99 @@ function ReadyReel({
       if (scope.active) setSaving(false);
     }
   };
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/explore'));
   return (
-    <ActivatedReelView
-      scope={scope}
-      exposureId={exposureId}
-      document={document}
-      recorder={recorder}
-      active={active && visibility.visible}
-      renderStage={renderStage}
-      positionRef={positionRef}
-      initialPositionMs={resume?.kind === 'reel' ? resume.positionMs : undefined}
-      initialMuted={!preferences.reelSound}
+    <ReelSwipe
+      itemKey={exposureId}
+      before="back"
+      continuations={moves.continuations}
+      enabled={active}
+      onMove={moves.onMove}
     >
-      {(playback) => (
-        <>
-          <View
-            style={[styles.top, { top: metrics.top, left: metrics.side, right: metrics.side }]}
-            pointerEvents="box-none"
-          >
-            <View style={styles.topRow} pointerEvents="box-none">
-              <IconButton icon="back" label="Back" variant="onMedia" onPress={goBack} />
-              <View style={styles.spacer} pointerEvents="none" />
-              {document.fixture ? <Tag label="Fixture video" variant="onDark" /> : null}
-              <FormatSwitch selected="reel" availability={siblings.availability} showIcons onSelect={siblings.select} />
+      <ActivatedReelView
+        scope={scope}
+        exposureId={exposureId}
+        document={document}
+        recorder={recorder}
+        active={active && visibility.visible}
+        renderStage={renderStage}
+        positionRef={positionRef}
+        controls={{ controlsRef: controls }}
+        initialPositionMs={resume?.kind === 'reel' ? resume.positionMs : undefined}
+        initialMuted={!preferences.reelSound}
+      >
+        {(playback) => (
+          <>
+            <View
+              style={[styles.top, { top: metrics.top, left: metrics.side, right: metrics.side }]}
+              pointerEvents="box-none"
+            >
+              <View style={styles.topRow} pointerEvents="box-none">
+                <IconButton icon="back" label="Back" variant="onMedia" onPress={moves.goBack} />
+                <View style={styles.spacer} pointerEvents="none" />
+                {document.fixture ? <Tag label="Fixture video" variant="onDark" /> : null}
+                <FormatSwitch
+                  selected="reel"
+                  availability={siblings.availability}
+                  showIcons
+                  onSelect={siblings.select}
+                />
+              </View>
+              <RemovalNotice removal={removalState} undo={() => removal.undo()} retry={() => removal.retry()} />
+              {saveFailed ? <Banner kind="info" lead="Couldn't save." message="Try Save again." /> : null}
+              {kept.state.place.write === 'unknown' || kept.state.place.write === 'conflict' ? (
+                <KeepWriteStatus
+                  state={kept.state.place}
+                  refresh={kept.surface.refresh}
+                  retry={kept.surface.retry}
+                  resolve={kept.surface.resolveConflict}
+                />
+              ) : null}
             </View>
-            <RemovalNotice removal={removalState} undo={() => removal.undo()} retry={() => removal.retry()} />
-            {saveFailed ? <Banner kind="info" lead="Couldn't save." message="Try Save again." /> : null}
-            {kept.state.place.write === 'unknown' || kept.state.place.write === 'conflict' ? (
-              <KeepWriteStatus
-                state={kept.state.place}
-                refresh={kept.surface.refresh}
-                retry={kept.surface.retry}
-                resolve={kept.surface.resolveConflict}
+            <View style={[styles.rail, { bottom: metrics.bottom + 160, right: spacing[3] }]} pointerEvents="box-none">
+              <ActionRail
+                available={['save']}
+                saved={saved}
+                saving={saving}
+                onAction={() => {
+                  void save();
+                }}
               />
-            ) : null}
-          </View>
-          <View style={[styles.rail, { bottom: metrics.bottom + 160, right: spacing[3] }]} pointerEvents="box-none">
-            <ActionRail
-              available={['save']}
-              saved={saved}
-              saving={saving}
-              onAction={() => {
-                void save();
-              }}
+              <IconButton
+                icon="arrowUp"
+                label="Something new"
+                variant="onMedia"
+                onPress={() => moves.onMove('next-topic')}
+              />
+            </View>
+            <ReelPartTabs
+              continuations={moves.continuations}
+              disabled={false}
+              bottom={metrics.short ? metrics.bottom + spacing[2] : metrics.bottom + 52 + spacing[4]}
+              onGo={moves.go}
             />
-          </View>
-          <View
-            style={[styles.title, { bottom: metrics.bottom + 64, left: spacing[5], right: spacing[5] }]}
-            pointerEvents="none"
-          >
-            <Text variant="heading" heading={1} color={content.paper}>
-              {document.title}
-            </Text>
-          </View>
-          <View style={[styles.progress, { bottom: metrics.bottom + spacing[2], left: spacing[5], right: spacing[3] }]}>
-            <ReelProgress
-              positionMs={playback.positionMs}
-              durationMs={playback.durationMs}
-              muted={playback.muted}
-              onToggleMuted={playback.toggleMuted}
-            />
-          </View>
-          <EvidencePanel scope={scope} exposureId={exposureId} />
-        </>
-      )}
-    </ActivatedReelView>
+            <View
+              style={[styles.title, { bottom: metrics.bottom + 64, left: spacing[5], right: spacing[5] }]}
+              pointerEvents="none"
+            >
+              <Text variant="heading" heading={1} color={content.paper}>
+                {document.title}
+              </Text>
+            </View>
+            <View
+              style={[styles.progress, { bottom: metrics.bottom + spacing[2], left: spacing[5], right: spacing[3] }]}
+            >
+              <ReelProgress
+                positionMs={playback.positionMs}
+                durationMs={playback.durationMs}
+                muted={playback.muted}
+                onToggleMuted={playback.toggleMuted}
+              />
+            </View>
+            <EvidencePanel scope={scope} exposureId={exposureId} />
+          </>
+        )}
+      </ActivatedReelView>
+    </ReelSwipe>
   );
 }
 
@@ -303,7 +336,7 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', gap: spacing[2] },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   spacer: { flex: 1 },
-  rail: { position: 'absolute' },
+  rail: { position: 'absolute', alignItems: 'center', gap: spacing[4] },
   title: { position: 'absolute' },
   progress: { position: 'absolute' },
 });

@@ -1,17 +1,19 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
-import { EssayCover, Skeleton, Text, useDisplay } from '@knowscroll/ui';
+import { story } from '@knowscroll/design-tokens';
+import { ComingPanel, SwipeFrame, Text, waysOf, type SwipeHandle } from '@knowscroll/ui';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
-import { readResume } from '../encounter/encounter-history';
 import type { CoverHand, EncounterSession, EncounterState } from '../encounter/encounter-session';
-import { coverFigureOf } from './cover-figure';
-import { useCoverPaging } from './cover-paging';
+import { isEssayOffer } from './cover-figure';
+import { useCoverKeys } from './cover-keys';
+import { coverBeside, OfferCover } from './offer-cover';
+import { OpeningLine } from './opening-line';
 
 /**
  * Explore's hand of covers (#745): one Scroll at a time, opened only when the person taps it. Turning to the next
- * cover, asking for more and going back are all moves of the encounter session; this view draws the cover and
- * binds the web's swipe, wheel and keys to those moves.
+ * cover, asking for more and going back are all moves of the encounter session; this view draws the cover in a frame
+ * that follows the finger (D-531) and binds the web's keys to the same moves. A cover swiped past is not opened.
  */
 export function CoverFeed({
   scope,
@@ -26,23 +28,21 @@ export function CoverFeed({
   readonly hand: CoverHand;
   readonly foreground: boolean;
 }) {
-  const { reducedMotion } = useDisplay();
   const metrics = useEncounterMetrics();
   const root = useRef<ComponentRef<typeof View>>(null);
+  const swipe = useRef<SwipeHandle>(null);
   const [height, setHeight] = useState(0);
   const offer = hand.offers[hand.index]!;
-  const following = hand.offers[hand.index + 1];
   // While a cover opens or more covers are on their way, the cover stays where it is and takes no more moves.
   const waiting = state.phase !== 'covers';
-  useCoverPaging(root, foreground && !waiting && !state.overlay, {
-    onNext: () => session.nextCover(),
-    onPrevious: () => session.previousCover(),
+  const moves = foreground && !waiting && !state.overlay;
+  useCoverKeys(root, moves, {
+    onGo: (way) => swipe.current?.go(way),
     onOpen: () => session.openCover(),
     onBack: () => session.back(),
   });
-  // A Scroll read part of the way before opens where it was left, so its cover says Continue.
-  const continues = readResume(scope, offer.assetId, offer.assetRevision)?.kind === 'scroll';
-  const position = { index: hand.index + 1, count: hand.offers.length };
+  const drawn = { scope, session, hand, height };
+  const essay = isEssayOffer(offer);
   return (
     <View
       ref={root}
@@ -52,31 +52,33 @@ export function CoverFeed({
     >
       {/* The cover's content ends where the floating tab bar begins, so its strip and Read button are never under it. */}
       {height > metrics.bottom ? (
-        <EssayCover
-          kicker={offer.cover.kicker}
-          title={offer.metadata.title}
-          dek={offer.metadata.summary}
-          minutes={offer.cover.readingMinutes}
-          figure={coverFigureOf(offer)}
-          pictureStyle={offer.cover.pictureStyle}
-          way={continues ? 'continue' : 'read'}
-          position={position}
-          next={following ? { kicker: following.cover.kicker, title: following.metadata.title } : 'more'}
-          onOpen={() => session.openCover()}
-          onNext={() => session.nextCover()}
-          {...(hand.index > 0 ? { onPrevious: () => session.previousCover() } : {})}
-          reducedMotion={reducedMotion}
-          height={height}
-          bottomInset={metrics.bottom}
-        />
+        <SwipeFrame
+          ref={swipe}
+          ways={waysOf({ on: 'cover', hasBefore: hand.index > 0 })}
+          itemKey={offer.offerId}
+          enabled={moves}
+          onMove={(move) => (move === 'topic-before' ? session.previousCover() : session.nextCover())}
+          beside={{
+            up: coverBeside({ ...drawn, index: hand.index + 1 }) ?? {
+              key: 'more',
+              draw: () => <ComingPanel title="Something new" look={essay ? 'paper' : 'dark'} />,
+            },
+            down: coverBeside({ ...drawn, index: hand.index - 1 }),
+          }}
+          swapsInPlace
+          wheelTurns
+          foot={metrics.bottom}
+          {...(essay ? {} : { ground: story.colour.ground })}
+          testID="cover-swipe"
+        >
+          <OfferCover {...drawn} index={hand.index} paused={!foreground} />
+        </SwipeFrame>
       ) : null}
       <View style={styles.announcer} accessibilityLiveRegion="polite">
-        <Text variant="uiS">{`Cover ${String(position.index)} of ${String(position.count)}: ${offer.metadata.title}`}</Text>
+        <Text variant="uiS">{`Cover ${String(hand.index + 1)} of ${String(hand.offers.length)}: ${offer.metadata.title}`}</Text>
       </View>
       {waiting ? (
-        <View style={styles.waiting} pointerEvents="none">
-          <Skeleton rows={1} label={state.phase === 'activating' ? 'Opening the Scroll' : 'Finding more covers'} />
-        </View>
+        <OpeningLine label={state.phase === 'activating' ? 'Opening the Scroll' : 'Finding more covers'} />
       ) : null}
     </View>
   );
@@ -84,7 +86,6 @@ export function CoverFeed({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
-  waiting: { position: 'absolute', top: '45%', left: 24, right: 24 },
   // Heard by a screen reader as the cover changes, never seen: the cover itself shows the same words.
   announcer: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });
