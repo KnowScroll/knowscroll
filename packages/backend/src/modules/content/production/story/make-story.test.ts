@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { sentencesOf } from './fact-check.js';
-import { type Ask, stageStory, tellStory } from './make-story.js';
+import type { Ask } from './ask.js';
+import { tellStory } from './make-story.js';
 import type { StoryPlan } from './story-plan.js';
 import type { WrittenStory } from './story-writer.js';
 
@@ -120,32 +121,5 @@ describe('telling a story', () => {
       'facts-mended-again': 'yes',
     });
     await expect(tellStory(ask, research)).rejects.toThrow('gave no verdict');
-  });
-});
-
-describe('staging a story', () => {
-  const short = { ...told(RIGHT), paragraphs: told(RIGHT).paragraphs.slice(0, 1) };
-  const scene = (thing: object) =>
-    JSON.stringify({
-      thread: 'lamp',
-      stages: [
-        {
-          kind: 'scene',
-          place: 'sea',
-          light: 'night',
-          things: { lamp: thing },
-          beats: [{ p: 'p1', shot: 'alone', main: 'lamp' }],
-        },
-      ],
-      make: { 'oil-lamp': { words: 'an oil lamp with a glass', height: 14, rest: 'table' } },
-    });
-  it('mends a staging twice, and then says what stayed wrong', async () => {
-    const wrong = scene({ is: 'torch' });
-    const { ask, asked } = scripted({ pictures: wrong, 'pictures-mended': wrong, 'pictures-mended-again': wrong });
-    expect(await stageStory(ask, { plan, story: short })).toMatchObject({
-      kind: 'failed',
-      step: 'pictures',
-    });
-    expect(asked).toEqual(['pictures', 'pictures-mended', 'pictures-mended-again']);
   });
 });

@@ -1,8 +1,9 @@
-import { STAGE_WIDTH, type BenchFrame } from '@knowscroll/scroll-model/stage';
+import { STAGE_WIDTH, type BenchFrame, type BenchPartFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, dot, line } from '../pen/marks.js';
 import { chance, seedOf } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
+import { PIECE_ART } from '../pieces/index.js';
 import { drawStroke } from '../things/drawn.js';
 import { drawWords } from './draw-words.js';
 import type { FrameView } from './view.js';
@@ -35,15 +36,29 @@ function drawSheet(pen: Pen, { wash, cut }: SheetColours, { above }: FrameView):
   );
 }
 
-function drawPart(pen: Pen, part: BenchFrame['parts'][number]): void {
+function drawPart(pen: Pen, part: BenchPartFrame, unit: number, { time }: FrameView): void {
   if (part.alpha <= 0.01) return;
   pen.save();
   pen.fade(part.alpha);
   pen.translate(part.dx + part.pivot.x, part.dy + part.pivot.y);
   if (part.thread) pen.glow(0, 0, 34, YELLOW_RGB, 0.2);
   pen.rotate((part.turn * Math.PI) / 180);
-  pen.translate(-part.pivot.x, -part.pivot.y);
-  part.strokes.forEach((stroke, index) => drawStroke(pen, stroke, seedOf(part.id) + index));
+  if (part.kind === 'drawn') {
+    pen.translate(-part.pivot.x, -part.pivot.y);
+    part.strokes.forEach((stroke, index) => drawStroke(pen, stroke, seedOf(part.id) + index));
+  } else {
+    // A piece is drawn in stage units, so that its lines are as thick as everywhere else.
+    pen.scale(1 / unit);
+    const { from, to, share } = part.state;
+    PIECE_ART[part.name]?.(pen, {
+      width: part.width * unit,
+      height: part.height * unit,
+      time,
+      is: (name) => (from === name ? 1 - share : 0) + (to === name ? share : 0),
+      thread: part.thread,
+      seed: part.seed,
+    });
+  }
   pen.restore();
 }
 
@@ -59,7 +74,7 @@ export function drawBench(pen: Pen, frame: BenchFrame, view: FrameView): void {
   pen.translate(-camera.x, -camera.y);
   pen.translate(origin.x, origin.y);
   pen.scale(unit);
-  for (const part of frame.parts) drawPart(pen, part);
+  for (const part of frame.parts) drawPart(pen, part, unit, view);
   pen.restore();
 }
 

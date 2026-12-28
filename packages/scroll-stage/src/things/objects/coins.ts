@@ -82,14 +82,16 @@ export const coins: DrawThing = (pen, look) => {
   const count = clamp(look.count, 1, 60);
   const gone = ease(0, 1, look.is('spilled'));
   threadGlow(pen, stuff, 0, -12, 44);
+  // A few coins lie close together and all near the front: drawn large, a far one would seem to float.
+  const spread = Math.min(1, count / 8);
   const lies = Array.from({ length: Math.ceil(count) }, (_, index) => {
     const from = stacked(index, Math.ceil(count));
     const to = spilled(index);
     // On the way each coin hops, the higher ones further.
     const hop = Math.sin(gone * Math.PI) * (3 + chance(index + 31) * 7);
     return {
-      x: mix(from.x, to.x, gone) * (count < 8 ? count / 8 : 1),
-      y: mix(from.y, to.y, gone) - hop,
+      x: mix(from.x, to.x, gone) * spread,
+      y: mix(from.y, -4.4 + (to.y + 4.4) * spread, gone) - hop,
       tilt: mix(from.tilt, to.tilt, gone) + Math.sin(gone * Math.PI) * (chance(index) - 0.5) * 2,
       face: mix(from.face, to.face, gone),
       index,

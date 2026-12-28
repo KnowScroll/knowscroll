@@ -1,5 +1,6 @@
 // Draws a sheet of things, places or a whole staging into a picture, so that a person can look at them.
 //   node sheet/sheet.mjs things person,coach out.png [--light night] [--unit 1.6] [--across 6]
+//   node sheet/sheet.mjs pieces cog,tube out.png
 //   node sheet/sheet.mjs places road,sea out.png
 //   node sheet/sheet.mjs staging story.json out.png [--at 0,1,20:0.5] [--above 412]   (20:0.5 is the 20th beat with its slider half way)
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ const option = (name, otherwise) => {
   const at = rest.indexOf(`--${name}`);
   return at === -1 ? otherwise : rest[at + 1];
 };
-if (out === undefined) throw new Error('usage: sheet.mjs things|places|staging <names or file> <out.png>');
+if (out === undefined) throw new Error('usage: sheet.mjs things|pieces|places|staging <names or file> <out.png>');
 
 // Vite comes with vitest: the package needs no bundler of its own.
 const vitest = createRequire(createRequire(join(here, '../package.json')).resolve('vitest/package.json'));
@@ -45,8 +46,8 @@ await page.evaluate(() =>
   ]),
 );
 const common = {
-  unit: Number(option('unit', kind === 'things' ? 1.6 : 0.7)),
-  across: Number(option('across', kind === 'things' ? 7 : 6)),
+  unit: Number(option('unit', kind === 'things' ? 1.6 : kind === 'pieces' ? 1 : 0.7)),
+  across: Number(option('across', kind === 'things' || kind === 'pieces' ? 7 : 6)),
   time: Number(option('time', 1.3)),
 };
 const order =

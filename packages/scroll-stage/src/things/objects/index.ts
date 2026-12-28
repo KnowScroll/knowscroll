@@ -7,13 +7,25 @@ import { bell } from './bell.js';
 import { book } from './book.js';
 import { bottle } from './bottle.js';
 import { candle } from './candle.js';
+import { gear } from './gear.js';
+import { arrow } from './arrow.js';
+import { snowGlobe } from './snow-globe.js';
+import { plate } from './plate.js';
+import { gift } from './gift.js';
+import { basket } from './basket.js';
+import { stove } from './stove.js';
+import { keg } from './keg.js';
+import { generator } from './generator.js';
+import { slot } from './slot.js';
+import { cards } from './cards.js';
 import { servers } from './servers.js';
 import { robot } from './robot.js';
 import { screen } from './screen.js';
 import { radio } from './radio.js';
 import { computer } from './computer.js';
 import { telephone } from './telephone.js';
-import { microscope, spyglass } from './optics.js';
+import { microscope } from './microscope.js';
+import { spyglass } from './spyglass.js';
 import { camera } from './camera.js';
 import { chair } from './chair.js';
 import { clock } from './clock.js';
@@ -51,6 +63,17 @@ export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
   book,
   bottle,
   candle,
+  gear,
+  arrow,
+  'snow-globe': snowGlobe,
+  plate,
+  gift,
+  basket,
+  stove,
+  keg,
+  generator,
+  slot,
+  cards,
   servers,
   robot,
   screen,

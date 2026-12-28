@@ -1,9 +1,10 @@
-import { blob, curve, cuts, dot, line, type Spot } from '../../pen/marks.js';
+import { blob, curve, cuts, dot, type Spot } from '../../pen/marks.js';
 import { mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
 import { between, bob, drawLeg, FAR, footAt, phaseOf, towards, type Stride } from './rig.js';
 import { taper } from './tail.js';
+import { segment } from '../segment.js';
 
 const STANDING: readonly Spot[] = [
   [-13, -19.6],
@@ -60,16 +61,7 @@ function head(pen: Pen, asleep: number, fly: number, { tones }: Look): void {
   if (asleep < 0.6) {
     dot(pen, 2.2, -1.5, 0.75, paper);
     dot(pen, 2.45, -1.5, 0.35, ink);
-  } else
-    line(
-      pen,
-      [
-        [1.2, -1.2],
-        [3.4, -0.8],
-      ],
-      cut,
-      0.45,
-    );
+  } else segment(pen, [1.2, -1.2], [3.4, -0.8], cut, 0.45);
   cuts(pen, cut, [
     [8.2, 0.9, 4.6, 0.32, Math.PI - 0.08],
     [3.4, -3.3, 3, 0.3, 0.55],
@@ -131,6 +123,44 @@ function tailOf(pen: Pen, running: number, asleep: number, look: Look): void {
   taper(pen, { from: root, bend, to: tip, start: 3.4, end: 1 }, look.tones.ink);
 }
 
+function curledUp(pen: Pen, look: Look): void {
+  const running = look.is('running');
+  const asleep = look.is('asleep');
+  const { ink, cut } = look.tones;
+  const stride: Stride = {
+    phase: phaseOf(look.travelled, look.moving, 17, 0.42, 0.06),
+    go: running,
+    length: 17,
+    lift: 5.4,
+    duty: 0.42,
+  };
+  if (asleep > 0.5) {
+    legs(pen, stride, asleep, running, ink, 0);
+    // The foreleg stretched out under its chin, the hind paw and the tail drawn round.
+    for (const spots of [
+      [
+        [3, -3.6],
+        [9, -2.2],
+        [17.6, -2.4],
+      ],
+      [
+        [-9, -9.6],
+        [-4, -6],
+        [-6, -1.6],
+        [0, -1.8],
+      ],
+      [
+        [-15, -5],
+        [-10, -0.8],
+        [-2, -0.6],
+      ],
+    ] as const) {
+      curve(pen, spots, false);
+      pen.stroke(cut, 0.55);
+    }
+  }
+}
+
 /** A hound: standing, running flat out, or asleep with its chin on its paws. */
 export const dog: DrawThing = (pen, look) => {
   const running = look.is('running');
@@ -171,31 +201,7 @@ export const dog: DrawThing = (pen, look) => {
   pen.rotate(mix(0, 0.26, asleep) + Math.sin(look.time * 1.3 + look.seed) * 0.05 * (1 - asleep));
   head(pen, asleep, running, look);
   pen.restore();
-  if (asleep > 0.5) {
-    legs(pen, stride, asleep, running, ink, 0);
-    // The foreleg stretched out under its chin, the hind paw and the tail drawn round.
-    for (const spots of [
-      [
-        [3, -3.6],
-        [9, -2.2],
-        [17.6, -2.4],
-      ],
-      [
-        [-9, -9.6],
-        [-4, -6],
-        [-6, -1.6],
-        [0, -1.8],
-      ],
-      [
-        [-15, -5],
-        [-10, -0.8],
-        [-2, -0.6],
-      ],
-    ] as const) {
-      curve(pen, spots, false);
-      pen.stroke(cut, 0.55);
-    }
-  }
+  curledUp(pen, look);
   pen.restore();
   pen.restore();
 };

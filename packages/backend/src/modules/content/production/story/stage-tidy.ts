@@ -1,5 +1,5 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import { isThingName, THINGS } from '@knowscroll/scroll-model/stage';
+import { isThingName, PIECE_NAMES, PIECES, STAGE_LIMITS, THINGS } from '@knowscroll/scroll-model/stage';
 
 /**
  * Reads a slip that can only mean one thing as that thing: a line without a width, "left 20" for "right -20", a wide view that does not
@@ -23,8 +23,21 @@ function tidyStroke(stroke: Json): Json {
   return width === undefined || known.width !== undefined ? known : { ...known, width };
 }
 
+/** A box given as one number is a square. A state the piece does not have is left out: it then starts in its first. */
+function tidyPiece(part: Fields): Json {
+  const { size, state } = part;
+  const known = PIECE_NAMES.find((name) => name === part.is);
+  const states: readonly string[] = known === undefined ? [] : PIECES[known].states;
+  const strange = known !== undefined && typeof state === 'string' && !states.includes(state);
+  return without(
+    { ...part, ...(typeof size === 'number' ? { size: [size, size] } : {}) },
+    ...(strange ? ['state'] : []),
+  );
+}
+
 function tidyPart(part: Json): Json {
   if (!isFields(part)) return part;
+  if (part.is !== undefined) return tidyPiece(without(part, 'strokes'));
   const strokes = listOf(part.strokes);
   const allHidden = strokes.length > 0 && strokes.every((stroke) => isFields(stroke) && stroke.hidden === true);
   return { ...part, strokes: strokes.map(tidyStroke), ...(allHidden ? { hidden: true } : {}) };
@@ -46,6 +59,12 @@ function tidyMove(move: Json): Json {
       return { do: 'turn', part, degrees };
     case 'bend':
       return { do: 'bend', part, points };
+    case 'grow': {
+      const { size } = move;
+      return { do: 'grow', part, size: typeof size === 'number' ? [size, size] : size };
+    }
+    case 'become':
+      return { do: 'become', part, state: move.state };
     case 'show':
     case 'hide':
       return { do: move.do, part };
@@ -90,12 +109,13 @@ export interface TextOfStory {
 
 const FIGURE = /[£$€]?\d(?:[\d,.]*\d)?%?/gu;
 const digitsOf = (figure: string): string => figure.replace(/\D/gu, '');
-/** The number as the paragraph writes it: a model leaves out the comma or the pound sign. */
-const asWritten = (number: string, paragraph: string): string =>
-  number.replace(FIGURE, (figure) => {
-    const written = paragraph.match(FIGURE) ?? [];
-    return written.find((each) => digitsOf(each) === digitsOf(figure)) ?? figure;
-  });
+/** The number as the paragraph writes it: a model leaves out the comma or the pound sign. A unit that makes it too long is left out. */
+function asWritten(number: string, paragraph: string): string {
+  const written = paragraph.match(FIGURE) ?? [];
+  const same = (figure: string): string => written.find((each) => digitsOf(each) === digitsOf(figure)) ?? figure;
+  const whole = number.replace(FIGURE, same);
+  return whole.length <= STAGE_LIMITS.numberLetters ? whole : (whole.match(FIGURE)?.[0] ?? whole);
+}
 
 function tidyWords(told: Json, text: TextOfStory): Json {
   if (!isFields(told)) return told;

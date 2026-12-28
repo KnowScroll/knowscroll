@@ -3,7 +3,7 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
@@ -41,14 +41,15 @@ describe('the examples the model is shown', () => {
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
 
-  it('hold a bench that passes it too', () => {
-    const story = [
-      { id: 'p4', text: 'She put the key in the lock.', quote: false },
-      { id: 'p5', text: 'Its teeth lifted four pins.', quote: false },
-    ];
+  it.each([
+    [0, 'plunger'],
+    [1, 'red'],
+  ] as const)('hold benches that pass it too (%i)', (index, thread) => {
+    const { bench } = EXAMPLE_BENCHES[index];
+    const story = bench.beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false }));
     const checked = checkStaging(
-      { language: STAGE_LANGUAGE_VERSION, thread: 'key', drawings: [], stages: [EXAMPLE_BENCH] },
-      'The key',
+      { language: STAGE_LANGUAGE_VERSION, thread, drawings: [], stages: [bench] },
+      'How it works',
       story,
     );
     expect(checked.ok ? [] : checked.faults).toEqual([]);
@@ -249,7 +250,7 @@ describe('the pictures step', () => {
   });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'pin-three'])
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'plunger', '- piston:'])
       expect(system).toContain(word);
     expect(system.length).toBeLessThan(40_000);
   });
@@ -332,6 +333,11 @@ describe('slips that can only mean one thing', () => {
     const paragraphs = new Map([['p1', 'A prize of £20,000 waited.']]);
     const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '20000' }] };
     expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '£20,000' }] });
+  });
+  it('leaves out the unit of a number that would be too long for the picture', () => {
+    const paragraphs = new Map([['p1', 'The grid had 1,000,000 pixels.']]);
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '1000000 pixels' }] };
+    expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '1,000,000' }] });
   });
   it('leaves out a number, a label and a state that say nothing true', () => {
     const beat = { p: 'p1', shot: 'alone', main: 'lamp' };

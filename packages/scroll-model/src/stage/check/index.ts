@@ -151,6 +151,8 @@ function checkThread(staging: Staging, faults: Faults): void {
   stages.forEach((stage, index) => {
     if (stage.kind === 'bench') {
       for (const part of stage.parts) {
+        // A ready piece turns yellow by itself when it is the thread.
+        if ('is' in part) continue;
         const right = usesYellow(part.strokes) === (part.id === thread);
         faults
           .at('stages', index, 'parts', part.id)

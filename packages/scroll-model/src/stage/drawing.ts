@@ -8,7 +8,7 @@ import { z } from '../zod.js';
 export const DRAWING_LIMITS = { strokes: 24, points: 24 } as const;
 
 const coordinate = z.number().min(-10).max(110);
-const Point = z.tuple([coordinate, coordinate]);
+export const Point = z.tuple([coordinate, coordinate]);
 export type Point = z.infer<typeof Point>;
 const Points = z.array(Point).min(3).max(DRAWING_LIMITS.points);
 

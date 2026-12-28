@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
 import { between, bob, drawLeg, FAR, footAt, phaseOf, towards, type Stride } from './rig.js';
 import { taper } from './tail.js';
+import { segment } from '../segment.js';
 
 const STANDING: readonly Spot[] = [
   [-10.6, -16],
@@ -33,9 +34,51 @@ const CURLED: readonly Spot[] = [
   [-12.8, -2.8],
 ];
 
-/** Round skull, two pointed ears, a small muzzle and long whiskers. */
-function head(pen: Pen, asleep: number, { tones }: Look): void {
+function face(pen: Pen, asleep: number, look: Look): void {
+  const { tones } = look;
   const { ink, cut, paper } = tones;
+  if (asleep < 0.6) {
+    blob(
+      pen,
+      [
+        [0.6, -1.2],
+        [2.6, -2.4],
+        [4.4, -1.2],
+        [2.6, -0.2],
+      ],
+      paper,
+    );
+    segment(pen, [2.7, -2], [2.7, -0.5], ink, 0.6);
+  } else
+    line(
+      pen,
+      [
+        [0.8, -1.4],
+        [2.4, -0.7],
+        [4.2, -1.3],
+      ],
+      cut,
+      0.45,
+    );
+  dot(pen, 6.3, 0.9, 0.55, paper);
+  cuts(pen, cut, [
+    [6, 2.4, 3, 0.28, Math.PI - 0.3],
+    [-4.4, 2.6, 3.6, 0.3, 0.45],
+  ]);
+  for (const [x, y] of [
+    [11.6, -0.6],
+    [12, 2],
+    [10.8, 4.4],
+  ] as const) {
+    segment(pen, [5, 1.8], [x, y], ink, 0.35);
+    segment(pen, [4.6, 2], [0.6, 2.2 + (y - 2) * 0.35], cut, 0.26);
+  }
+}
+
+/** Round skull, two pointed ears, a small muzzle and long whiskers. */
+function head(pen: Pen, asleep: number, look: Look): void {
+  const { tones } = look;
+  const { ink, cut } = tones;
   for (const [left, tip] of [
     [-4.8, [-4.4, -9.4]],
     [0.4, [3.6, -9.6]],
@@ -68,66 +111,7 @@ function head(pen: Pen, asleep: number, { tones }: Look): void {
     ],
     ink,
   );
-  if (asleep < 0.6) {
-    blob(
-      pen,
-      [
-        [0.6, -1.2],
-        [2.6, -2.4],
-        [4.4, -1.2],
-        [2.6, -0.2],
-      ],
-      paper,
-    );
-    line(
-      pen,
-      [
-        [2.7, -2],
-        [2.7, -0.5],
-      ],
-      ink,
-      0.6,
-    );
-  } else
-    line(
-      pen,
-      [
-        [0.8, -1.4],
-        [2.4, -0.7],
-        [4.2, -1.3],
-      ],
-      cut,
-      0.45,
-    );
-  dot(pen, 6.3, 0.9, 0.55, paper);
-  cuts(pen, cut, [
-    [6, 2.4, 3, 0.28, Math.PI - 0.3],
-    [-4.4, 2.6, 3.6, 0.3, 0.45],
-  ]);
-  for (const [x, y] of [
-    [11.6, -0.6],
-    [12, 2],
-    [10.8, 4.4],
-  ] as const) {
-    line(
-      pen,
-      [
-        [5, 1.8],
-        [x, y],
-      ],
-      ink,
-      0.35,
-    );
-    line(
-      pen,
-      [
-        [4.6, 2],
-        [0.6, 2.2 + (y - 2) * 0.35],
-      ],
-      cut,
-      0.26,
-    );
-  }
+  face(pen, asleep, look);
 }
 
 function legs(pen: Pen, stride: Stride, asleep: number, colour: string, side: 0 | 1): void {

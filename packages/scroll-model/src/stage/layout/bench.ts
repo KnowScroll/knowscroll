@@ -1,6 +1,8 @@
-import { boundsOf, type Point, type Stroke } from '../drawing.js';
-import type { BenchBeat, BenchStage } from '../language.js';
-import type { BenchFrame, Camera, MapSpot } from './frame.js';
+import type { Point, Stroke } from '../drawing.js';
+import type { BenchBeat, BenchPart, BenchStage, BoxSize, Move } from '../language.js';
+import { PIECES } from '../pieces/index.js';
+import { boundsOfPart, fittedSize, riseOf } from './bench-part.js';
+import type { BenchFrame, BenchPartFrame, Camera, MapSpot } from './frame.js';
 import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
 import { bigNumber, groundLabel, swap } from './words.js';
 
@@ -17,12 +19,16 @@ interface Pose {
   readonly shown: number;
   /** A line that has been bent takes these points. */
   readonly points: readonly Point[] | null;
+  /** The box and the state of a ready piece; a drawn part has neither. */
+  readonly size: BoxSize | null;
+  readonly state: string;
 }
 interface Moment {
   readonly beat: BenchBeat;
   readonly poses: ReadonlyMap<string, Pose>;
   readonly camera: Camera;
 }
+type Pair = readonly [before: Moment, after: Moment];
 export interface PreparedBench {
   readonly stage: BenchStage;
   readonly thread: string;
@@ -30,11 +36,16 @@ export interface PreparedBench {
   readonly moments: readonly Moment[];
 }
 
-function middleOf(strokes: readonly Stroke[]): MapSpot {
-  const { left, right, top, bottom } = boundsOf(strokes);
+function middleOf(part: BenchPart): MapSpot {
+  const { left, right, top, bottom } = boundsOfPart(part);
   return { x: (left + right) / 2, y: (top + bottom) / 2 };
 }
-const START: Pose = { dx: 0, dy: 0, turn: 0, shown: 1, points: null };
+const START: Pose = { dx: 0, dy: 0, turn: 0, shown: 1, points: null, size: null, state: '' };
+function startOf(part: BenchPart): Pose {
+  const shown = part.hidden === true ? 0 : 1;
+  if ('strokes' in part) return { ...START, shown };
+  return { ...START, shown, size: part.size, state: part.state ?? PIECES[part.is].states[0] };
+}
 const onStage = (spot: MapSpot): MapSpot => ({ x: ORIGIN.x + spot.x * UNIT, y: ORIGIN.y + spot.y * UNIT });
 
 function cameraOn(spot: MapSpot | undefined): Camera {
@@ -43,30 +54,30 @@ function cameraOn(spot: MapSpot | undefined): Camera {
   return { x: clamp(at.x, 118, STAGE_WIDTH - 118), y: clamp(at.y, -290, -118), zoom: 1.75 };
 }
 
+function afterMove(pose: Pose, move: Move): Pose {
+  switch (move.do) {
+    case 'slide':
+      return { ...pose, dx: move.right, dy: move.down };
+    case 'turn':
+      return { ...pose, turn: move.degrees };
+    case 'bend':
+      return { ...pose, points: move.points };
+    case 'grow':
+      return { ...pose, size: move.size };
+    case 'become':
+      return { ...pose, state: move.state };
+    case 'show':
+      return { ...pose, shown: 1 };
+    case 'hide':
+      return { ...pose, shown: 0 };
+  }
+}
+
 export function prepareBench(stage: BenchStage, thread: string): PreparedBench {
-  const middles = new Map(stage.parts.map((part) => [part.id, middleOf(part.strokes)]));
-  const poses = new Map(stage.parts.map((part) => [part.id, { ...START, shown: part.hidden === true ? 0 : 1 }]));
+  const middles = new Map(stage.parts.map((part) => [part.id, middleOf(part)]));
+  const poses = new Map(stage.parts.map((part) => [part.id, startOf(part)]));
   const moments = stage.beats.map((beat): Moment => {
-    for (const move of beat.moves ?? []) {
-      const pose = poses.get(move.part) ?? START;
-      switch (move.do) {
-        case 'slide':
-          poses.set(move.part, { ...pose, dx: move.right, dy: move.down });
-          break;
-        case 'turn':
-          poses.set(move.part, { ...pose, turn: move.degrees });
-          break;
-        case 'bend':
-          poses.set(move.part, { ...pose, points: move.points });
-          break;
-        case 'show':
-          poses.set(move.part, { ...pose, shown: 1 });
-          break;
-        case 'hide':
-          poses.set(move.part, { ...pose, shown: 0 });
-          break;
-      }
-    }
+    for (const move of beat.moves ?? []) poses.set(move.part, afterMove(poses.get(move.part) ?? START, move));
     const middle = beat.close === undefined ? undefined : middles.get(beat.close);
     const pose = beat.close === undefined ? undefined : poses.get(beat.close);
     const target = middle && pose ? { x: middle.x + pose.dx, y: middle.y + pose.dy } : undefined;
@@ -90,6 +101,40 @@ function bent(strokes: readonly Stroke[], from: Pose, to: Pose, share: number): 
       }),
     };
   });
+}
+
+/** One part on its way from one pose to the next. */
+function partAt(
+  bench: PreparedBench,
+  part: BenchPart,
+  order: number,
+  [before, after]: Pair,
+  share: number,
+): BenchPartFrame {
+  const from = before.poses.get(part.id) ?? START;
+  const to = after.poses.get(part.id) ?? START;
+  const at = {
+    id: part.id,
+    dx: mix(from.dx, to.dx, share),
+    dy: mix(from.dy + riseOf(part, from.size), to.dy + riseOf(part, to.size), share),
+    turn: mix(from.turn, to.turn, share),
+    pivot: bench.middles.get(part.id) ?? { x: 50, y: 50 },
+    alpha: mix(from.shown, to.shown, share),
+    thread: part.id === bench.thread,
+  };
+  if ('strokes' in part) return { ...at, kind: 'drawn', strokes: bent(part.strokes, from, to, share) };
+  const start = fittedSize(part.is, from.size ?? part.size);
+  const end = fittedSize(part.is, to.size ?? part.size);
+  return {
+    ...at,
+    kind: 'piece',
+    name: part.is,
+    turn: at.turn + (part.turn ?? 0),
+    width: mix(start[0], end[0], share),
+    height: mix(start[1], end[1], share),
+    state: { from: from.state, to: to.state, share },
+    seed: order + 1,
+  };
 }
 
 export function benchAt(bench: PreparedBench, position: number): BenchFrame {
@@ -123,20 +168,7 @@ export function benchAt(bench: PreparedBench, position: number): BenchFrame {
     origin: ORIGIN,
     unit: UNIT,
     camera,
-    parts: bench.stage.parts.map((part) => {
-      const from = before.poses.get(part.id) ?? START;
-      const to = after.poses.get(part.id) ?? START;
-      return {
-        id: part.id,
-        strokes: bent(part.strokes, from, to, share),
-        dx: mix(from.dx, to.dx, share),
-        dy: mix(from.dy, to.dy, share),
-        turn: mix(from.turn, to.turn, share),
-        pivot: bench.middles.get(part.id) ?? { x: 50, y: 50 },
-        alpha: mix(from.shown, to.shown, share),
-        thread: part.id === bench.thread,
-      };
-    }),
+    parts: bench.stage.parts.map((part, order) => partAt(bench, part, order, [before, after], share)),
     label: swap(before, after, share, labelAt),
     number: swap(before, after, share, (moment, alpha) => bigNumber(moment.beat.number, alpha)),
   };
