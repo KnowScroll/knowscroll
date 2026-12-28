@@ -6,9 +6,9 @@ import { copiedFrom, wrongFigures } from './words-check.js';
 
 /** What code can know about the words, without asking a model. Whether a sentence is true is the question of `fact-check.ts`. */
 export interface WordFaults {
-  /** Wrong figures, copies, quotations nobody said. What stays wrong after the repair is cut out. */
+  /** Wrong figures, copies, quotations nobody said, a thing told twice. What stays wrong after the repairs is cut out. */
   readonly truth: readonly Fault[];
-  /** Lengths, tone, too many numbers. The repair is told of them; what stays is for the review to weigh. */
+  /** Lengths, tone, heavy words, too many numbers. The repair is told of them; what stays is for the review to weigh. */
   readonly style: readonly Fault[];
 }
 
@@ -16,6 +16,8 @@ const SCHOOL_WORDS =
   /\b(in short|this shows|this means that|notice (?:how|that)|imagine|it turns out|little did|in conclusion|lesson|learn(?:ed|t)? (?:how|that|about)|understand(?:ing)?|explore|fascinating|remarkabl[ey]|crucial|pivotal|testament)\b/iu;
 const ABOUT_ITSELF =
   /\b(you could draw|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader)\b/iu;
+/** Somebody who speaks for themselves does not say "he said". */
+const ABOUT_THE_SPEAKER = /\b(?:he|she|they) (?:said|says|wrote|told|recalled|added|explained)\b/iu;
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
 const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<string> =>
@@ -24,12 +26,24 @@ const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<s
       .toLowerCase()
       .match(/[\p{L}\p{N}]{4,}/gu) ?? [],
   );
-/** Two paragraphs that share nearly all their words tell the reader one thing twice. */
-function sayTheSame(one: WrittenStory['paragraphs'][number], other: WrittenStory['paragraphs'][number]): boolean {
+const SAME = { anywhere: 0.8, neighbours: 0.62 };
+/** Two paragraphs that share most of their words tell the reader one thing twice. Side by side it takes fewer to notice. */
+function sayTheSame(paragraphs: WrittenStory['paragraphs'], before: number, index: number): boolean {
+  const [one, other] = [paragraphs[before], paragraphs[index]];
+  if (one === undefined || other === undefined) return false;
   const words = longWords(one);
   const others = longWords(other);
   const shared = [...words].filter((word) => others.has(word)).length;
-  return shared >= 4 && shared / Math.min(words.size, others.size) >= 0.8;
+  const most = index - before === 1 ? SAME.neighbours : SAME.anywhere;
+  return shared >= 4 && shared / Math.min(words.size, others.size) >= most;
+}
+
+/** The words that make a paragraph heavy, longest first; none when it reads as people talk. Names cannot be said more simply. */
+function heavyWords(text: string): readonly string[] {
+  const words = (text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => /^\p{Ll}/u.test(word));
+  const letters = words.reduce((sum, word) => sum + word.length, 0);
+  if (words.length < 6 || letters / words.length <= STORY_LIMITS.letters) return [];
+  return [...new Set(words)].toSorted((one, other) => other.length - one.length).slice(0, 4);
 }
 
 /** What makes a text weaker and not wrong. */
@@ -60,16 +74,14 @@ function styleFaults(story: WrittenStory): Fault[] {
   if (story.paragraphs.filter((paragraph) => 'quote' in paragraph).length > 2)
     faults.push({ at: 'paragraphs', problem: 'more than two quotations' });
   story.paragraphs.forEach((paragraph, index) => {
-    const twin = story.paragraphs.findIndex((other, at) => at < index && sayTheSame(paragraph, other));
-    if (twin >= 0)
-      faults.push({
-        at: `paragraphs.${String(index)}`,
-        problem: `it says the same as paragraph ${String(twin)}; send all paragraphs again without it`,
-      });
-  });
-  story.paragraphs.forEach((paragraph, index) => {
     if ('quote' in paragraph) return;
     const at = `paragraphs.${String(index)}`;
+    const heavy = heavyWords(paragraph.text);
+    if (heavy.length > 0)
+      faults.push({
+        at,
+        problem: `it reads like an encyclopedia (${heavy.join(', ')}). Say what happens in short everyday words, or leave the paragraph out`,
+      });
     const school = SCHOOL_WORDS.exec(paragraph.text);
     if (school !== null) faults.push({ at, problem: `"${school[0]}" sounds like school; say it another way` });
     if (paragraph.text.includes('?')) faults.push({ at, problem: 'no questions to the reader' });
@@ -122,8 +134,21 @@ function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
     if (missing.length > 0) faults.push({ at: `${at}.cites`, problem: `there is no passage ${missing.join(', ')}` });
     const quotes = paragraph.cites.flatMap((handle) => passages.get(handle) ?? []);
     check(at, wordsOfParagraph(paragraph), quotes, 'quote' in paragraph);
+    const twin = story.paragraphs.findIndex(
+      (_, before) => before < index && sayTheSame(story.paragraphs, before, index),
+    );
+    if (twin >= 0)
+      faults.push({
+        at,
+        problem: `it says the same as paragraph ${String(twin)}; send all paragraphs again without it`,
+      });
     if ('quote' in paragraph && !quotes.some((passage) => plain(passage).includes(plain(paragraph.quote))))
       faults.push({ at, problem: 'this quotation is not word for word in the passages it cites' });
+    if ('quote' in paragraph && ABOUT_THE_SPEAKER.test(paragraph.quote))
+      faults.push({
+        at,
+        problem: `the passage tells this about ${paragraph.by}; it is not what they said. Tell it, or quote their own words`,
+      });
   });
   return faults;
 }

@@ -30,8 +30,6 @@ export const STILL_CAMERA: Camera = { x: STAGE_WIDTH / 2, y: MIDDLE, zoom: 1 };
 const CENTRE = STAGE_WIDTH / 2;
 const TABLE_HEIGHT = 58;
 const SUPPORT_HEIGHT = { quay: 20, rock: 24, bank: 12 } as const;
-/** Beside people a cup is drawn at this share of its own size: still larger than life, or nobody would see it. */
-const SMALL_IN_COMPANY = 0.42;
 
 interface Item {
   readonly id: string;
@@ -104,8 +102,9 @@ interface RowOptions {
 
 /** Stands things side by side on the ground, on a table or in the air, as large as the room allows. */
 function row(scene: Scene, items: readonly Item[], { room, facesLeft }: RowOptions): Composition {
-  const mixed = items.some(({ kind }) => kind.rest !== 'table') && items.length > 1;
-  const share = (kind: Kind): number => (mixed && kind.rest === 'table' ? SMALL_IN_COMPANY : 1);
+  // Two cups side by side are as large as one: only beside something of full size do they shrink.
+  const mixed = items.length > 1 && items.some(({ kind }) => kind.inCompany === 1);
+  const share = (kind: Kind): number => (mixed ? kind.inCompany : 1);
   const raised = Math.max(0, ...items.map(({ kind }) => heightOf(supportFor(scene, kind))));
   const scales = fitRow(
     items.map(({ kind, least }) => ({
@@ -114,7 +113,7 @@ function row(scene: Scene, items: readonly Item[], { room, facesLeft }: RowOptio
       least: least * Math.max(share(kind), 0.5),
     })),
     { ...room, height: room.height - raised },
-  ).map((scale, index) => scale * share(items[index]?.kind ?? ({ rest: 'ground' } as Kind)));
+  ).map((scale, index) => scale * (mixed ? (items[index]?.kind.inCompany ?? 1) : 1));
   const widths = items.map(({ kind }, index) => kind.width * (scales[index] ?? 1));
   const xs = spread(widths, CENTRE, room.width, room.gap);
   const things = items.map(({ id, kind }, index): Standing => {
@@ -218,7 +217,9 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
     case 'close': {
       const kind = kindIn(scene, beat.main);
       const alone = row(scene, [item(scene, beat.main)], { room: { width: 330, height, gap: 0, most: 4.6 } });
-      return beat.shot === 'close' ? closeTo(alone, kind, beat.part) : { ...alone, journey: beat.main };
+      // Under a big number there is no room to come closer.
+      if (beat.shot === 'close') return beat.number === undefined ? closeTo(alone, kind, beat.part) : alone;
+      return { ...alone, journey: beat.main };
     }
     case 'meet':
       return row(scene, [item(scene, beat.left, 70), item(scene, beat.right, 70)], {

@@ -56,7 +56,7 @@ function faces(pen: Pen, { paper, cut, mid }: Tones): void {
 
 function boulder(pen: Pen, look: Look): void {
   const { ink } = look.tones;
-  pen.sprite(`rock boulder`, { left: -78, top: -88, width: 156, height: 94 }, look.detail, (sheet) => {
+  pen.sprite(`rock boulder ${ink}`, { left: -78, top: -88, width: 156, height: 94 }, look.detail, (sheet) => {
     outline(sheet, BOULDER, 1.6, 7);
     sheet.fill(ink);
     faces(sheet, look.tones);

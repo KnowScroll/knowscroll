@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { sentencesOf } from './fact-check.js';
-import { type Ask, stageStory, tellStory } from './make-story.js';
+import type { Ask } from './ask.js';
+import { tellStory } from './make-story.js';
 import type { StoryPlan } from './story-plan.js';
 import type { WrittenStory } from './story-writer.js';
 
@@ -62,6 +63,13 @@ const scripted = (replies: Readonly<Record<string, string>>): { readonly ask: As
     },
   };
 };
+/** Two repairs that change nothing. */
+const stubborn = (story: WrittenStory) => ({
+  mended: '{"paragraphs": {}}',
+  'facts-again': facts(story),
+  'mended-again': '{"paragraphs": {}}',
+  'facts-last': facts(story),
+});
 const start = { plan: JSON.stringify(plan), draft: JSON.stringify(told(WRONG)) };
 
 describe('telling a story', () => {
@@ -81,13 +89,12 @@ describe('telling a story', () => {
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
     expect(asked.slice(3)).toEqual(['facts', 'mended', 'facts-again']);
   });
-  it('cuts a sentence that stays unproven', async () => {
+  it('cuts a sentence that stays unproven after two repairs', async () => {
     const { ask } = scripted({
       ...start,
       edit: JSON.stringify(told(WRONG)),
       facts: facts(told(WRONG)),
-      mended: '{"paragraphs": {}}',
-      'facts-again': facts(told(WRONG)),
+      ...stubborn(told(WRONG)),
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
   });
@@ -97,8 +104,7 @@ describe('telling a story', () => {
       ...start,
       edit: JSON.stringify(story),
       facts: facts(story),
-      mended: '{"paragraphs": {}}',
-      'facts-again': facts(story),
+      ...stubborn(story),
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'failed', step: 'facts' });
   });
@@ -107,34 +113,13 @@ describe('telling a story', () => {
     expect(await tellStory(ask, research)).toEqual({ kind: 'none', why: 'Nobody is named.' });
   });
   it('does not take a check that cannot be read for a proof', async () => {
-    const { ask } = scripted({ ...start, edit: JSON.stringify(told(RIGHT)), facts: 'yes', 'facts-mended': 'all fine' });
+    const { ask } = scripted({
+      ...start,
+      edit: JSON.stringify(told(RIGHT)),
+      facts: 'yes',
+      'facts-mended': 'yes',
+      'facts-mended-again': 'yes',
+    });
     await expect(tellStory(ask, research)).rejects.toThrow('gave no verdict');
-  });
-});
-
-describe('staging a story', () => {
-  const short = { ...told(RIGHT), paragraphs: told(RIGHT).paragraphs.slice(0, 1) };
-  const scene = (thing: object) =>
-    JSON.stringify({
-      thread: 'lamp',
-      stages: [
-        {
-          kind: 'scene',
-          place: 'sea',
-          light: 'night',
-          things: { lamp: thing },
-          beats: [{ p: 'p1', shot: 'alone', main: 'lamp' }],
-        },
-      ],
-      make: { 'oil-lamp': { words: 'an oil lamp with a glass', height: 14, rest: 'table' } },
-    });
-  it('mends a staging once, and then says what stayed wrong', async () => {
-    const wrong = scene({ is: 'lighthouse', state: 'burning' });
-    const { ask, asked } = scripted({ pictures: wrong, 'pictures-mended': wrong });
-    expect(await stageStory(ask, { plan, story: short })).toMatchObject({
-      kind: 'failed',
-      step: 'pictures',
-    });
-    expect(asked).toEqual(['pictures', 'pictures-mended']);
   });
 });

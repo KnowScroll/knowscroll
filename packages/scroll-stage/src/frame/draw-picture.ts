@@ -1,5 +1,6 @@
 import { STAGE_WIDTH, type Picture, type StageFrame } from '@knowscroll/scroll-model/stage';
 import { chance } from '../pen/numbers.js';
+import { PAST_EDGE } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { PAPER } from '../pen/tones.js';
 import { drawGround } from '../places/ground.js';
@@ -51,7 +52,7 @@ function tearPath(pen: Pen, torn: number, above: number, ahead: number): void {
 export function drawPicture(pen: Pen, { under, over }: Picture, view: FrameView): void {
   pen.save();
   pen.beginPath();
-  pen.rect(0, -view.above, STAGE_WIDTH, view.above + 1);
+  pen.rect(-PAST_EDGE, -view.above, STAGE_WIDTH + 2 * PAST_EDGE, view.above + 1);
   pen.clip();
   drawStage(pen, under, view);
   if (over !== null) {

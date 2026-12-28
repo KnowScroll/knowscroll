@@ -103,7 +103,8 @@ function checkWords(
     const where = faults.at('beats', index);
     if (beat.number !== undefined) {
       const text = paragraphs.get(beat.p)?.text ?? '';
-      where.at('number').need(saysNumber(text, beat.number), `the paragraph does not say ${beat.number}`);
+      const said = saysNumber(text, beat.number) && saysWords(text, beat.number);
+      where.at('number').need(said, `the paragraph does not say ${beat.number}`);
     }
     if (beat.label === undefined) return;
     const shown = shownIn(stage, index);
@@ -150,6 +151,8 @@ function checkThread(staging: Staging, faults: Faults): void {
   stages.forEach((stage, index) => {
     if (stage.kind === 'bench') {
       for (const part of stage.parts) {
+        // A ready piece turns yellow by itself when it is the thread.
+        if ('is' in part) continue;
         const right = usesYellow(part.strokes) === (part.id === thread);
         faults
           .at('stages', index, 'parts', part.id)

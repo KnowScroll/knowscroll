@@ -3,6 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import { WARM } from '../../pen/tones.js';
 import { paintName } from './name.js';
 import { flagstaff, type Ship, type Voyage } from './ship.js';
+import { segment } from '../segment.js';
 
 interface Turret {
   readonly x: number;
@@ -13,24 +14,8 @@ interface Turret {
 
 /** A gun turret: a flat armoured house with two long barrels, a little raised. */
 function turret(pen: Pen, { x, y, facing, barrel }: Turret, droop: number, colour: string, cut: string): void {
-  line(
-    pen,
-    [
-      [x + facing * 6, y - 5.5],
-      [x + facing * barrel, y - 8.5 + droop * 9],
-    ],
-    colour,
-    2.1,
-  );
-  line(
-    pen,
-    [
-      [x + facing * 6, y - 2.8],
-      [x + facing * (barrel - 3), y - 4 + droop * 9],
-    ],
-    colour,
-    2.1,
-  );
+  segment(pen, [x + facing * 6, y - 5.5], [x + facing * barrel, y - 8.5 + droop * 9], colour, 2.1);
+  segment(pen, [x + facing * 6, y - 2.8], [x + facing * (barrel - 3), y - 4 + droop * 9], colour, 2.1);
   shape(
     pen,
     [
@@ -52,52 +37,12 @@ function superstructure(pen: Pen, { look, wreck }: Voyage): void {
   pen.save();
   pen.translate(2, -42);
   pen.rotate(-wreck * 0.85);
-  line(
-    pen,
-    [
-      [0, 0],
-      [0, -44],
-    ],
-    ink,
-    2.2,
-  );
-  line(
-    pen,
-    [
-      [-9, 4],
-      [-1, -28],
-    ],
-    ink,
-    1.3,
-  );
-  line(
-    pen,
-    [
-      [9, 4],
-      [1, -28],
-    ],
-    ink,
-    1.3,
-  );
+  segment(pen, [0, 0], [0, -44], ink, 2.2);
+  segment(pen, [-9, 4], [-1, -28], ink, 1.3);
+  segment(pen, [9, 4], [1, -28], ink, 1.3);
   box(pen, -6, -32, 12, 6, ink);
-  line(
-    pen,
-    [
-      [-10, -40],
-      [10, -40],
-    ],
-    ink,
-    1,
-  );
-  line(
-    pen,
-    [
-      [0, -44],
-      [-34, 8],
-    ],
-    ink,
-    0.5,
-  );
+  segment(pen, [-10, -40], [10, -40], ink, 1);
+  segment(pen, [0, -44], [-34, 8], ink, 0.5);
   cuts(pen, cut, [[-4, -29.4, 8, 0.6]]);
   pen.restore();
   for (const [x, tall] of [
@@ -128,7 +73,7 @@ function superstructure(pen: Pen, { look, wreck }: Voyage): void {
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
   pen.sprite(
-    `boat warship hull ${look.sign}`,
+    `boat warship hull ${look.sign} ${look.tones.ink}`,
     { left: -72, top: -36, width: 144, height: 40 },
     look.detail,
     (sheet) => {
@@ -160,15 +105,7 @@ function hull(pen: Pen, { look }: Voyage): void {
       ]);
       for (let port = -52; port <= 40; port += 9) dot(sheet, port, -10.6, 0.9, paper);
       // The anchor at the bow.
-      line(
-        sheet,
-        [
-          [58, -19],
-          [58, -11],
-        ],
-        paper,
-        1.1,
-      );
+      segment(sheet, [58, -19], [58, -11], paper, 1.1);
       line(
         sheet,
         [

@@ -68,47 +68,52 @@ function cargo(pen: Pen, { look, wreck }: Voyage): void {
 
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
-  pen.sprite(`boat barge hull ${look.sign}`, { left: -72, top: -44, width: 144, height: 48 }, look.detail, (sheet) => {
-    blob(
-      sheet,
-      [
-        [-69, -20],
-        [-61, -15],
-        [-6, -13],
-        [58, -15],
-        [71, -22],
-        [69, -9],
-        [61, 0],
-        [-57, 0],
-        [-66, -7],
-      ],
-      ink,
-    );
-    cuts(sheet, cut, [[-65, -14.6, 131, 0.95, 0.008]]);
-    cuts(sheet, mid, [
-      [-58, -9.4, 46, 0.8, 0.02],
-      [8, -10, 52, 0.8, -0.03],
-      [-54, -3.4, 108, 0.7, 0],
-    ]);
-    if (look.sign.length > STAMP) paintName(sheet, look.sign, -6, -4.2, 62, paper);
-    // The cabin aft of the load, its window and its stove pipe.
-    shape(
-      sheet,
-      [
-        [49, -15],
-        [49, -29],
-        [65.4, -29],
-        [66.2, -17.6],
-      ],
-      ink,
-      0.3,
-    );
-    box(sheet, 47.6, -31, 19.4, 3, ink, 0.2);
-    pane(sheet, { x: 54, y: -26, width: 6, height: 5.4 }, paper);
-    box(sheet, 59.4, -38.4, 2.8, 9, ink, 0);
-    box(sheet, 58.6, -39.4, 4.4, 2, ink, 0);
-    cuts(sheet, cut, [[50.4, -27.6, 13, 0.5]]);
-  });
+  pen.sprite(
+    `boat barge hull ${look.sign} ${look.tones.ink}`,
+    { left: -72, top: -44, width: 144, height: 48 },
+    look.detail,
+    (sheet) => {
+      blob(
+        sheet,
+        [
+          [-69, -20],
+          [-61, -15],
+          [-6, -13],
+          [58, -15],
+          [71, -22],
+          [69, -9],
+          [61, 0],
+          [-57, 0],
+          [-66, -7],
+        ],
+        ink,
+      );
+      cuts(sheet, cut, [[-65, -14.6, 131, 0.95, 0.008]]);
+      cuts(sheet, mid, [
+        [-58, -9.4, 46, 0.8, 0.02],
+        [8, -10, 52, 0.8, -0.03],
+        [-54, -3.4, 108, 0.7, 0],
+      ]);
+      if (look.sign.length > STAMP) paintName(sheet, look.sign, -6, -4.2, 62, paper);
+      // The cabin aft of the load, its window and its stove pipe.
+      shape(
+        sheet,
+        [
+          [49, -15],
+          [49, -29],
+          [65.4, -29],
+          [66.2, -17.6],
+        ],
+        ink,
+        0.3,
+      );
+      box(sheet, 47.6, -31, 19.4, 3, ink, 0.2);
+      pane(sheet, { x: 54, y: -26, width: 6, height: 5.4 }, paper);
+      box(sheet, 59.4, -38.4, 2.8, 9, ink, 0);
+      box(sheet, 58.6, -39.4, 4.4, 2, ink, 0);
+      cuts(sheet, cut, [[50.4, -27.6, 13, 0.5]]);
+    },
+  );
 }
 
 export const barge: Ship = {

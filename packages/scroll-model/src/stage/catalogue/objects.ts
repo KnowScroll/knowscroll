@@ -2,9 +2,16 @@ import type { Catalogue } from './entry.js';
 
 /** Things people use, hold and open. */
 export const OBJECTS = {
-  table: { size: [150, 56], rest: 'ground', states: ['bare', 'laid'], words: 'a table' },
-  chair: { size: [36, 66], rest: 'ground', states: ['standing', 'fallen'], faces: true, words: 'a chair' },
-  bed: { size: [140, 62], rest: 'ground', states: ['made', 'unmade'], words: 'a bed' },
+  table: { size: [150, 56], inCompany: 0.5, rest: 'ground', states: ['bare', 'laid'], words: 'a table' },
+  chair: {
+    size: [36, 66],
+    inCompany: 0.45,
+    rest: 'ground',
+    states: ['standing', 'fallen'],
+    faces: true,
+    words: 'a chair',
+  },
+  bed: { size: [140, 62], inCompany: 0.5, rest: 'ground', states: ['made', 'unmade'], words: 'a bed' },
   door: {
     size: [64, 108],
     rest: 'ground',
@@ -18,10 +25,11 @@ export const OBJECTS = {
   clock: {
     size: [70, 70],
     rest: 'table',
-    looks: ['round', 'tall', 'pocket'],
-    states: ['running', 'stopped'],
+    looks: ['alarm-clock', 'grandfather-clock', 'pocket-watch'],
+    states: ['running', 'stopped', 'broken'],
     canBeThread: true,
-    words: 'a clock',
+    words: 'a clock or a watch',
+    note: "pocket-watch is also any small timekeeper that travels, such as a ship's chronometer; an alarm-clock is of after 1870",
   },
   lamp: {
     size: [40, 78],
@@ -79,7 +87,7 @@ export const OBJECTS = {
     size: [60, 34],
     rest: 'table',
     states: ['stacked', 'spilled'],
-    count: [1, 60],
+    count: [6, 60],
     canBeThread: true,
     words: 'coins',
   },
@@ -176,11 +184,11 @@ export const OBJECTS = {
   screen: {
     size: [190, 130],
     rest: 'ground',
-    states: ['off', 'on', 'filling'],
+    states: ['off', 'on', 'filling', 'chart', 'broken'],
     lettering: 12,
     canBeThread: true,
     words: 'a large screen',
-    note: 'filling fills with small squares',
+    note: 'on shows a web page; filling fills with small squares; chart shows a rising line; broken is a page that does not load',
   },
   servers: {
     size: [150, 130],
@@ -209,7 +217,7 @@ export const OBJECTS = {
     size: [84, 60],
     rest: 'table',
     states: ['stacked', 'fanned', 'dealt'],
-    count: [1, 10],
+    count: [5, 10],
     canBeThread: true,
     words: 'playing cards',
   },

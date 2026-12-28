@@ -7,9 +7,12 @@ import { bigNumber, swap } from './words.js';
 
 const CENTRE: MapSpot = { x: STAGE_WIDTH / 2, y: -186 };
 const NEAR = { x: 112, y: 88 };
-/** Two places stay at least this far apart, so that neither town nor name covers the other. */
+/** Two places stay at least this far apart, or further when their names are long, so that neither town nor name covers the other. */
 const APART = { x: 88, y: 64 };
+const BETWEEN_NAMES = 12;
 const EDGE = { left: 56, right: STAGE_WIDTH - 56, top: -318, bottom: -44 };
+/** A big number takes the top of the picture; every place then lies below it. */
+const TOP_UNDER_NUMBER = -226;
 
 const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   middle: [0, 0],
@@ -23,19 +26,34 @@ const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   'north-west': [-0.86, -0.72],
 };
 
+const NAME = { width: 128, size: 16, below: 27, thread: { size: 21, below: 34 } };
+/** The size of a name's letters, half its width, and the middle it can have without leaving the picture. */
+function letteringOf(name: string, thread: boolean) {
+  const size = fitLetters(name, NAME.width, thread ? NAME.thread.size : NAME.size);
+  const half = (wordWidth(name) * size) / 2;
+  const inside = (x: number): number => clamp(x, STAGE_MARGIN + half, STAGE_WIDTH - STAGE_MARGIN - half);
+  return { size, half, inside };
+}
+
 /** Puts the places by their directions, then pushes apart those that would cover each other. */
-export function layPlaces(places: Readonly<Record<string, MapPlace>>): ReadonlyMap<string, MapSpot> {
+export function layPlaces(
+  places: Readonly<Record<string, MapPlace>>,
+  { thread, top = EDGE.top }: { readonly thread?: string; readonly top?: number } = {},
+): ReadonlyMap<string, MapSpot> {
+  const centre = Math.max(CENTRE.y, (top + EDGE.bottom) / 2);
   const spots = Object.entries(places).map(([id, place]) => {
     const [east, south] = COMPASS[place.where];
     const reach = place.far === true ? 1.45 : 1;
-    return { id, x: CENTRE.x + east * NEAR.x * reach, y: CENTRE.y + south * NEAR.y * reach };
+    const { half, inside } = letteringOf(place.name, id === thread);
+    return { id, half, inside, x: CENTRE.x + east * NEAR.x * reach, y: centre + south * NEAR.y * reach };
   });
   for (let round = 0; round < 60; round += 1) {
     spots.forEach((spot, index) => {
       for (const other of spots.slice(index + 1)) {
         const dx = other.x - spot.x;
         const dy = other.y - spot.y;
-        const lackX = APART.x - Math.abs(dx);
+        const betweenNames = Math.abs(other.inside(other.x) - spot.inside(spot.x)) - spot.half - other.half;
+        const lackX = Math.max(APART.x - Math.abs(dx), BETWEEN_NAMES - betweenNames);
         const lackY = APART.y - Math.abs(dy);
         if (lackX <= 0 || lackY <= 0) continue;
         if (lackY <= lackX) {
@@ -51,7 +69,7 @@ export function layPlaces(places: Readonly<Record<string, MapPlace>>): ReadonlyM
     });
     for (const spot of spots) {
       spot.x = clamp(spot.x, EDGE.left, EDGE.right);
-      spot.y = clamp(spot.y, EDGE.top, EDGE.bottom);
+      spot.y = clamp(spot.y, top, EDGE.bottom);
     }
   }
   return new Map(spots.map(({ id, x, y }) => [id, { x, y }]));
@@ -79,7 +97,8 @@ function cameraOn(shown: readonly MapSpot[]): Camera {
 }
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
-  const spots = layPlaces(stage.places);
+  const numbered = stage.beats.some((beat) => beat.number !== undefined);
+  const spots = layPlaces(stage.places, { thread, top: numbered ? TOP_UNDER_NUMBER : EDGE.top });
   const states = new Map<string, MapState>(
     Object.entries(stage.places).map(([id, place]) => [id, place.state ?? 'quiet']),
   );
@@ -92,17 +111,9 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
   return { stage, thread, spots, villages, moments };
 }
 
-const NAME_SIZE = 16;
 function nameOf(place: MapPlace, spot: MapSpot, alpha: number, thread: boolean): PlacedWords {
-  const size = fitLetters(place.name, 128, thread ? 21 : NAME_SIZE);
-  const half = (wordWidth(place.name) * size) / 2;
-  return {
-    text: place.name,
-    x: clamp(spot.x, STAGE_MARGIN + half, STAGE_WIDTH - STAGE_MARGIN - half),
-    y: spot.y + (thread ? 34 : 27),
-    size,
-    alpha,
-  };
+  const { size, inside } = letteringOf(place.name, thread);
+  return { text: place.name, x: inside(spot.x), y: spot.y + (thread ? NAME.thread.below : NAME.below), size, alpha };
 }
 
 export function mapAt(map: PreparedMap, position: number): MapFrame {

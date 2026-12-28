@@ -6,11 +6,12 @@ export const BUILT = {
     size: [70, 74],
     rest: 'ground',
     looks: ['town', 'cottage', 'modern'],
-    states: ['dark', 'lit'],
+    states: ['dark', 'lit', 'treasure'],
     canBeThread: true,
-    parts: { door: [0.5, 0.18], window: [0.3, 0.45] },
+    parts: { door: [0.5, 0.18], window: [0.3, 0.45], treasure: [0.4, 0.22] },
     outside: true,
     words: 'a house',
+    note: 'treasure is a town house at night with a strongbox in its large lit window',
   },
   bank: {
     size: [176, 204],
@@ -173,7 +174,7 @@ export const BUILT = {
   boat: {
     size: [140, 92],
     rest: 'water',
-    looks: ['rowing', 'sail', 'steamer', 'barge', 'galley', 'warship', 'speedboat'],
+    looks: ['rowing', 'sail', 'steamer', 'barge', 'galley', 'warship', 'speedboat', 'man-of-war'],
     states: ['afloat', 'sinking', 'burning', 'wrecked'],
     lettering: 10,
     canBeThread: true,
@@ -181,7 +182,7 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'galley is an old ship with oars; barge carries bales',
+    note: 'galley is an old ship with oars; barge carries bales; man-of-war is a sailing ship with guns; warship is of iron, after 1890',
   },
   train: {
     size: [250, 78],

@@ -120,15 +120,23 @@ export const MANCHESTER_STAGING = {
       things: {
         cotton: { is: 'boat', look: 'barge', sign: 'LIVERPOOL' },
         bales: { is: 'boat', look: 'barge', sign: 'INDIA' },
-        writer: { is: 'person', look: 'lady', state: 'writing' },
-        mill: { is: 'mill', state: 'working' },
       },
       beats: [
         { p: 'p9', shot: 'alone', main: 'cotton' },
         { p: 'p10', shot: 'alone', main: 'bales' },
         { p: 'p11', shot: 'quote' },
-        { p: 'p12', shot: 'beside', main: 'mill', small: 'writer' },
       ],
+    },
+    {
+      kind: 'scene',
+      place: 'mill-town',
+      light: 'day',
+      weather: 'smoke',
+      things: {
+        mill: { is: 'mill', state: 'working' },
+        writer: { is: 'person', look: 'lady', state: 'reading' },
+      },
+      beats: [{ p: 'p12', shot: 'beside', main: 'mill', small: 'writer' }],
     },
     {
       kind: 'map',
@@ -146,13 +154,13 @@ export const MANCHESTER_STAGING = {
       place: 'street',
       light: 'dusk',
       things: {
-        palace: { is: 'warehouse' },
+        money: { is: 'warehouse' },
         great: { is: 'warehouse', state: 'lit', sign: 'COTTONOPOLIS' },
         visitor: { is: 'person', look: 'gentleman', state: 'looking-up' },
       },
       beats: [
-        { p: 'p16', shot: 'alone', main: 'palace' },
-        { p: 'p17', shot: 'alone', main: 'palace', now: { palace: 'lit' }, light: 'night' },
+        { p: 'p16', shot: 'alone', main: 'money' },
+        { p: 'p17', shot: 'alone', main: 'money', now: { money: 'lit' }, light: 'night' },
         { p: 'p18', shot: 'beside', main: 'great', small: 'visitor' },
       ],
     },
@@ -195,10 +203,10 @@ export const MANCHESTER_STAGING = {
       kind: 'scene',
       place: 'street',
       light: 'night',
-      things: { money: { is: 'house', state: 'lit' } },
+      things: { money: { is: 'house', state: 'treasure' } },
       beats: [
         { p: 'p22', shot: 'alone', main: 'money' },
-        { p: 'p23', shot: 'close', main: 'money', part: 'window' },
+        { p: 'p23', shot: 'close', main: 'money', part: 'treasure' },
       ],
     },
   ],

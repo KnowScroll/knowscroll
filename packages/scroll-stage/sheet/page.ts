@@ -7,6 +7,7 @@ import {
   THINGS,
   LIGHTS,
   type Light,
+  PIECE_NAMES,
   type PlaceName,
   type ThingName,
 } from '@knowscroll/scroll-model/stage';
@@ -16,8 +17,9 @@ import { DARK_TONES } from '../src/pen/tones.js';
 import { drawGround } from '../src/places/ground.js';
 import { PLACE_ART } from '../src/places/index.js';
 import { PALETTES } from '../src/places/palette.js';
-import { road } from '../src/places/road.js';
 import { THING_ART } from '../src/things/index.js';
+import type { Cell } from './cells.js';
+import { pieceCells } from './pieces.js';
 
 /** The browser side of the sheet tool: it draws many small pictures on one canvas, to be looked at together. */
 const PIXELS = 2;
@@ -30,14 +32,6 @@ const sheetTool = (width: number, height: number) => {
   if (context === null) throw new Error('no canvas');
   return { context, image };
 };
-
-interface Cell {
-  readonly name: string;
-  readonly width: number;
-  readonly height: number;
-  /** Draws with 0,0 at the bottom left of the cell. */
-  readonly draw: (pen: CanvasPen) => void;
-}
 
 function show(cells: readonly Cell[], across: number, unit: number): void {
   const rows: Cell[][] = [];
@@ -115,7 +109,7 @@ function thingCells(name: ThingName, light: Light, time: number): readonly Cell[
       pen.stroke('rgba(200,60,40,.5)', 0.5, [3, 3]);
       pen.save();
       pen.translate(margin.x + width / 2, -margin.below);
-      THING_ART[name]?.(pen, {
+      THING_ART[name](pen, {
         time,
         is: (state) =>
           variant.half ? (state === first || state === variant.state ? 0.5 : 0) : state === variant.state ? 1 : 0,
@@ -135,7 +129,7 @@ function thingCells(name: ThingName, light: Light, time: number): readonly Cell[
 }
 
 function placeCell(place: PlaceName, light: Light, time: number): Cell {
-  const art = PLACE_ART[place] ?? road;
+  const art = PLACE_ART[place];
   const view = { light, palette: PALETTES[light], pan: 60, time, above: 412 };
   return {
     name: `${place} ${light}`,
@@ -188,6 +182,13 @@ export type SheetOrder =
       readonly time: number;
     }
   | {
+      readonly kind: 'pieces';
+      readonly names: readonly string[];
+      readonly across: number;
+      readonly unit: number;
+      readonly time: number;
+    }
+  | {
       readonly kind: 'places';
       readonly names: readonly string[];
       readonly across: number;
@@ -209,6 +210,12 @@ function order(what: SheetOrder): void {
     case 'things':
       return show(
         what.names.filter(isThingName).flatMap((name) => thingCells(name, what.light, what.time)),
+        what.across,
+        what.unit,
+      );
+    case 'pieces':
+      return show(
+        PIECE_NAMES.filter((name) => what.names.includes(name)).flatMap((name) => pieceCells(name, what.time)),
         what.across,
         what.unit,
       );

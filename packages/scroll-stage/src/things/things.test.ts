@@ -43,7 +43,7 @@ describe('the drawings of things', () => {
   it.each(drawn)('draws %s in every state', (name) => {
     for (const look of asked(name)) {
       const pen = new CheckingPen(known);
-      THING_ART[name]?.(pen, look);
+      THING_ART[name](pen, look);
       expect(pen.finish()).toEqual([]);
       expect(pen.marks.length).toBeGreaterThan(0);
     }

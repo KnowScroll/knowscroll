@@ -1,5 +1,5 @@
 import type { Light } from '@knowscroll/scroll-model/stage';
-import { INK, PAPER, WATER, YELLOW } from '../pen/tones.js';
+import { INK, PAPER, WATER } from '../pen/tones.js';
 
 /** The colours of the land seen from above, in one light. */
 export interface MapColours {
@@ -71,4 +71,3 @@ export const MAP_COLOURS: Readonly<Record<Light, MapColours>> = {
   day: DAY,
   dawn: { ...DAY, land: '#CDBB93', ridge: '#E9DDB9', furrow: '#B5A47C', sea: '#9DAEB0' },
 };
-export const MAP_LIGHT = YELLOW;

@@ -6,6 +6,7 @@ import { drawFlames } from '../flame.js';
 import type { DrawThing, Look } from '../look.js';
 import { barge } from './barge.js';
 import { galley } from './galley.js';
+import { manOfWar } from './man-of-war.js';
 import { rowing } from './rowing.js';
 import { sail } from './sail.js';
 import type { Ship, Voyage } from './ship.js';
@@ -13,7 +14,16 @@ import { speedboat } from './speedboat.js';
 import { steamer } from './steamer.js';
 import { warship } from './warship.js';
 
-const SHIPS: Readonly<Record<string, Ship>> = { rowing, sail, steamer, barge, galley, warship, speedboat };
+const SHIPS: Readonly<Record<string, Ship>> = {
+  rowing,
+  sail,
+  steamer,
+  barge,
+  galley,
+  warship,
+  speedboat,
+  'man-of-war': manOfWar,
+};
 
 /** The ragged edge where the hull parts, from over the mast to under the keel; `side` closes it round one half. */
 function halfPath(pen: Pen, breakAt: number, side: 1 | -1): void {

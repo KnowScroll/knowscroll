@@ -4,8 +4,6 @@ export const PAPER = '#F2E8D0';
 export const CREAM = '#EBD8AC';
 /** Greys of the day, from light to dark: far things are lighter. */
 export const WARM = ['#CFC2A4', '#A2977F', '#6B655A', '#38352E'] as const;
-/** Greys of the night, from dark to light: far things are lighter. */
-export const COLD = ['#161D28', '#212B39', '#33404F', '#55636F'] as const;
 export const YELLOW = '#FFD83A';
 export const YELLOW_LIGHT = '#FFF0A0';
 export const GOLD = '#C99A17';

@@ -2,12 +2,12 @@ import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
-import { STORY_EXAMPLE } from './story-example.js';
+import { STORY_EXAMPLE, STORY_EXAMPLE_INSIDE } from './story-example.js';
 import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v6';
+export const STORY_WRITER_VERSION = 'story-writer.v9';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -17,6 +17,8 @@ export const STORY_LIMITS = {
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
   figures: 16,
+  /** Letters in a word, on average, names left out. Stories told well have about four; a paragraph over this reads like an encyclopedia. */
+  letters: 5.1,
   /** A run of this many words that also stands in a source is a copy, outside a quotation. */
   copyRun: 12,
 } as const;
@@ -49,6 +51,14 @@ export const strongIn = (text: string, strong: readonly string[]): string[] =>
     .filter((words) => words !== '' && words.length <= 60 && words.length * 2 <= text.length && text.includes(words))
     .slice(0, 2);
 
+/** Shown to both, because a model learns the sound of a story from a story and from no rule. */
+export const EXAMPLES = `TWO STORIES AS WE WANT THEM, on other subjects. Take their sound, their lengths and their nerve, nothing else.
+---
+${STORY_EXAMPLE}
+---
+${STORY_EXAMPLE_INSIDE}
+---`;
+
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
 {"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"]}, {"quote": "...", "by": "...", "cites": ["e9"]}], "questions": ["..."]}
@@ -60,16 +70,16 @@ export const TRUTH_RULES = `THE TRUTH
 - Every fact, number, name, date, quotation and cause stands in a passage that the paragraph cites. Give an effect the size the passage gives it. If the passages do not say why, do not say why.
 - Do not make up what somebody felt, wore, saw, said, wanted or thought. If it is not in a passage, it did not happen. This holds for the plan too: when a beat or the last line of the plan says more than the passages, follow the passages.
 - Write a number as the passage writes it. Do not add up, convert or round.
-- A real doubt is said in the sentence where it belongs: "Nobody saw them go."
+- A real doubt is said in the sentence where it belongs: "Nobody saw them go." What somebody only believed or worked out afterwards is told as theirs and in its place: "He thought the sea had taken them", not "The sea took them".
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
-- A quotation is a paragraph of its own, word for word from a passage and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
+- A quotation is a paragraph of its own, in the person's own mouth (never a sentence that a passage tells about them), word for word from a passage and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
 - A short line that only carries the reader on and adds no fact is welcome, with "cites": []. "Now look again at those 108 mills."`;
 
 const RULES = `You tell one short true story on a phone. It is read one small paragraph at a time, and a drawing above the words changes with each paragraph. People open this instead of a feed. They were not looking to be taught, and they leave the moment it sounds like school or like an encyclopedia.
 
 THE RULE. Something happens to someone, somewhere, and you want to know how it ends.
 
-You get a plan with the beats of the story, and the research it comes from. The plan is the story. Take from the research only what makes a beat clearer or more alive. Most of the research stays out, and that is right.
+You get a plan with the beats of the story, and the passages it rests on. The plan is the story. Take from the passages only what makes a beat clearer or more alive. Much of them stays out, and that is right.
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
@@ -81,10 +91,11 @@ THE SHAPE
 - End on the thread, changed. Not on a summary, a lesson, a prize or a thought about today.
 
 THE SENTENCES
-- Past tense. People do things: "Highwaymen attacked many of the coaches." Not "security was a concern".
+- The story is told in the past tense. How a thing always works, a machine or the water under the ground, is told in the present, and then all of it. Never change between the two inside one explanation. People do things: "Highwaymen attacked many of the coaches." Not "security was a concern".
 - Plain words that a friend would use across a table. Short sentences beside longer ones. Say a thing once.
 - At most four people have a name. At most five dates. No official titles, no institutions unless something happens there, no measurements unless the reader gasps at them.
 - Say who somebody is by what they do in the story, not by their career.
+- How it ends stands at the end. Not in the title, not in the line under it, not in an early paragraph: whoever knows that he got the house stops reading.
 - The title is a thing or a moment, like "The money left by coach". Never Why, How, When, What. No colon. The dek is one line that makes you want the first paragraph, and it gives nothing away.
 
 NEVER
@@ -95,10 +106,7 @@ NEVER
 
 ${TRUTH_RULES}
 
-A STORY AS WE WANT IT, on another subject. Take its sound, its lengths and its nerve, nothing else.
----
-${STORY_EXAMPLE}
----
+${EXAMPLES}
 
 Before you answer, read yours as somebody standing in a queue with a phone. Where would they stop reading? Cut that, or make something happen there.
 
@@ -164,26 +172,29 @@ export function readWords(reply: string): StepResult<WrittenStory> {
   return json.ok ? shaped(json.value) : json;
 }
 
-const Loose = z.looseObject({ paragraphs: z.array(z.unknown()) });
+const Loose = z.looseObject({ paragraphs: z.array(z.unknown()), questions: z.array(z.unknown()).default([]) });
+const Changes = z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]);
 const Mend = z.strictObject({
   title: z.string().optional(),
   dek: z.string().optional(),
-  questions: z.array(z.string()).optional(),
-  paragraphs: z.union([z.record(z.string().regex(/^\d{1,2}$/u), z.unknown()), z.array(z.unknown())]).optional(),
+  questions: Changes.optional(),
+  paragraphs: Changes.optional(),
 });
 
-/** Lays a repair over the answer it repairs. */
-export function readMendedWords(before: string, reply: string): StepResult<WrittenStory> {
-  const json = readJsonReply(reply);
-  if (!json.ok) return json;
-  const mend = Mend.safeParse(json.value);
-  if (!mend.success) return { ok: false, faults: shapeFaults(mend.error.issues) };
-  const old = readJsonReply(before);
-  const base = Loose.safeParse(old.ok ? old.value : null);
-  const { paragraphs, ...rest } = mend.data;
-  if (!base.success) return shaped(json.value);
-  const laid = Array.isArray(paragraphs)
-    ? paragraphs
-    : base.data.paragraphs.map((paragraph, index) => paragraphs?.[String(index)] ?? paragraph);
-  return shaped({ ...base.data, ...rest, paragraphs: laid });
+/** A whole new list, or only the places that change. */
+const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
+  Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
+
+/** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
+export function layWords(before: string, reply: string): string {
+  const [old, json] = [readJsonReply(before), readJsonReply(reply)];
+  const [base, mend] = [Loose.safeParse(old.ok ? old.value : null), Mend.safeParse(json.ok ? json.value : null)];
+  if (!base.success || !mend.success) return reply;
+  const { paragraphs, questions, ...rest } = mend.data;
+  return JSON.stringify({
+    ...base.data,
+    ...rest,
+    paragraphs: layOver(base.data.paragraphs, paragraphs),
+    questions: layOver(base.data.questions, questions),
+  });
 }

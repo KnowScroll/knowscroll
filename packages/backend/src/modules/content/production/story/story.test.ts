@@ -3,11 +3,11 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
-import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
-import { tidyStage } from './stage-tidy.js';
+import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
-import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
+import { layWords, readWords, type StoryWriterInput } from './story-writer.js';
 import { wordFaults } from './word-faults.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
@@ -20,6 +20,7 @@ const passage = (handle: string, text: string): EvidencePassage => ({
 const passages = [
   passage('e1', 'The lamp of the lighthouse was reported dark on 15 December 1900 by a passing steamer.'),
   passage('e2', 'The relief keeper said: "The clock was stopped, the beds were empty and the gate was shut."'),
+  passage('e3', 'That day, he said, was the longest of his life. He called and nobody came.'),
 ];
 const problems = (result: {
   readonly ok: boolean;
@@ -41,14 +42,15 @@ describe('the examples the model is shown', () => {
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
 
-  it('hold a bench that passes it too', () => {
-    const story = [
-      { id: 'p4', text: 'She put the key in the lock.', quote: false },
-      { id: 'p5', text: 'Its teeth lifted four pins.', quote: false },
-    ];
+  it.each([
+    [0, 'plunger'],
+    [1, 'red'],
+  ] as const)('hold benches that pass it too (%i)', (index, thread) => {
+    const { bench } = EXAMPLE_BENCHES[index];
+    const story = bench.beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false }));
     const checked = checkStaging(
-      { language: STAGE_LANGUAGE_VERSION, thread: 'key', drawings: [], stages: [EXAMPLE_BENCH] },
-      'The key',
+      { language: STAGE_LANGUAGE_VERSION, thread, drawings: [], stages: [bench] },
+      'How it works',
       story,
     );
     expect(checked.ok ? [] : checked.faults).toEqual([]);
@@ -63,9 +65,9 @@ describe('the story step', () => {
       value: { kind: 'none', why: 'Nobody is named.' },
     });
   });
-  it('refuses a passage that does not exist', () => {
-    const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: ['e9'] };
-    const plan = {
+  const planned = (cite: string): string => {
+    const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: [cite] };
+    return JSON.stringify({
       follow: 'the keepers',
       wants: 'to keep the light',
       stake: 'three lives',
@@ -73,8 +75,15 @@ describe('the story step', () => {
       inside: null,
       thread: { object: 'the lamp', opens: 'dark', closes: 'lit', cites: ['e1'] },
       lastLine: 'The lamp was lit again.',
-    };
-    expect(problems(readStory(JSON.stringify(plan), input))).toContain('no passage e9');
+    });
+  };
+  it('refuses a passage that does not exist', () => {
+    expect(problems(readStory(planned('e9'), input))).toContain('no passage e9');
+  });
+  it('shows how it works when the subject asks for that', () => {
+    expect(problems(readStory(planned('e1'), input))).toBe('');
+    const asked = { ...input, brief: 'Three keepers. Show how the lamp turns.' };
+    expect(problems(readStory(planned('e1'), asked))).toContain('the subject asks to show how it works');
   });
 });
 
@@ -130,6 +139,11 @@ describe('the words step', () => {
       'not word for word',
     ],
     [
+      'a sentence about the speaker, given as their own words',
+      { quote: 'That day, he said, was the longest of his life.', by: 'the relief keeper', cites: ['e3'] },
+      'it is not what they said',
+    ],
+    [
       'a word about the telling',
       { text: 'Each one is a change you could draw.', cites: [] },
       'talks about the telling',
@@ -154,7 +168,7 @@ describe('the words step', () => {
   });
   it('mends one paragraph and leaves the rest', () => {
     const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
-    const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }));
+    const mended = readWords(layWords(before, JSON.stringify({ paragraphs: { 0: good } })));
     expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler(0) } } } });
   });
   it('knows a small number in either writing, and no copy in a long name', () => {
@@ -180,6 +194,24 @@ describe('the words step', () => {
     };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
+  });
+  it('hears a repeat sooner when it stands beside what it repeats', () => {
+    const said = (text: string) => ({ text, strong: [], cites: [] });
+    const patched = said(
+      'So Caesar pulls back across the Channel. He takes only the ships that can be patched with wreckage from the others.',
+    );
+    const again = said(
+      'Only the ships that can be patched with wreckage go with him, and they cross back over the sea.',
+    );
+    const rest = story(good).paragraphs.slice(1);
+    expect(problems(read(good, { paragraphs: [patched, again, ...rest] }))).toContain('says the same as paragraph 0');
+    expect(problems(read(good, { paragraphs: [patched, ...rest, again] }))).not.toContain('says the same');
+  });
+  it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
+    const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';
+    expect(problems(read({ text: heavy, strong: [], cites: ['e1'] }))).toContain('encyclopedia (compartment,');
+    const light = 'The pocket turned sour, and whatever was in it began to come apart.';
+    expect(problems(read({ text: light, strong: [], cites: ['e1'] }))).not.toContain('encyclopedia');
   });
   it('refuses more numbers than anybody remembers', () => {
     const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
@@ -215,9 +247,20 @@ describe('the pictures step', () => {
     expect(readPictures(`Here it is:\n\`\`\`json\n${reply(scene)}\n\`\`\``, input)).toMatchObject({ ok: true });
   });
   it('mends one stage and leaves the rest', () => {
-    const wrong = reply({ ...scene, things: { lamp: { is: 'lighthouse', state: 'burning' } } });
-    expect(problems(readPictures(wrong, input))).toContain('no state "burning"');
-    expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: scene } }), input)).toMatchObject({ ok: true });
+    const wrong = reply({ ...scene, place: 'moon-base' });
+    expect(problems(readPictures(wrong, input))).toContain('not in the list');
+    for (const mend of [scene, { place: scene.place }])
+      expect(readPictures(layPictures(wrong, JSON.stringify({ stages: { 0: mend } })), input)).toMatchObject({
+        ok: true,
+      });
+  });
+  it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
+    const thorn = { words: 'a small thorn', height: 2 };
+    const stage = { ...scene, things: { ...scene.things, thorn: { drawn: 'thorn' } } };
+    const wrong = reply(stage, { make: { thorn } });
+    expect(readPictures(wrong, input).ok).toBe(false);
+    const mended = readPictures(layPictures(wrong, JSON.stringify({ make: { thorn: { rest: 'table' } } })), input);
+    expect(mended).toMatchObject({ ok: true, value: { wanted: { thorn: { ...thorn, height: 6, rest: 'table' } } } });
   });
   it('says plainly that a thing is not in the library', () => {
     const wrong = reply({ ...scene, things: { lamp: { is: 'torch' } } });
@@ -232,7 +275,7 @@ describe('the pictures step', () => {
   });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'pin-three'])
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'plunger', '- piston:'])
       expect(system).toContain(word);
     expect(system.length).toBeLessThan(40_000);
   });
@@ -273,6 +316,12 @@ describe('the fact check', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);
     expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3]);
   });
+  it('takes a proof that was copied with one word changed, and none with another number', () => {
+    const near = said(3, 'The lamp of this lighthouse was reported dark on 15 December 1900');
+    const other = said(4, 'The lamp of the lighthouse was reported dark on 16 December 1900');
+    const result = readFacts(reply(near, other), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([4]);
+  });
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
       const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
@@ -289,6 +338,56 @@ describe('the fact check', () => {
 });
 
 describe('slips that can only mean one thing', () => {
+  const text = {
+    whole: 'The lamp stood on a rock.',
+    paragraphs: new Map([['p1', 'The lamp stood on a rock for 81 days.']]),
+  };
+  it('writes ids small, and leaves names that are read as they are', () => {
+    const stage = {
+      things: { H4: { is: 'clock', sign: 'H4' } },
+      beats: [{ p: 'p1', main: 'H4', now: { H4: 'stopped' } }],
+    };
+    expect(withPlainIds({ thread: 'H4', stages: [stage] })).toEqual({
+      thread: 'h4',
+      stages: [
+        { things: { h4: { is: 'clock', sign: 'H4' } }, beats: [{ p: 'p1', main: 'h4', now: { h4: 'stopped' } }] },
+      ],
+    });
+  });
+  it.each([
+    ['1', 'Accurate to one third of a second a day.'],
+    ['23', 'On March 23, 1857, the first one was put in.'],
+  ])('makes no big %s out of: %s', (number, words) => {
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number }] };
+    const text = { whole: '', paragraphs: new Map([['p1', words]]) };
+    expect(tidyStage(stage, text)).not.toMatchObject({ beats: [{ number }] });
+  });
+  it('writes a number as its paragraph writes it', () => {
+    const paragraphs = new Map([['p1', 'A prize of £20,000 waited.']]);
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '20000' }] };
+    expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '£20,000' }] });
+  });
+  it('leaves out the unit of a number that would be too long for the picture', () => {
+    const paragraphs = new Map([['p1', 'The grid had 1,000,000 pixels.']]);
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '1000000 pixels' }] };
+    expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '1,000,000' }] });
+  });
+  it('leaves out a number, a label and a state that say nothing true', () => {
+    const beat = { p: 'p1', shot: 'alone', main: 'lamp' };
+    const strange = { number: '82', label: { on: 'lamp', text: 'despair' }, now: { lamp: 'sad' } };
+    const stage = {
+      things: { lamp: { is: 'lighthouse', state: 'burning' } },
+      beats: [
+        { ...beat, ...strange },
+        { ...beat, number: '81', now: { lamp: 'dark' } },
+      ],
+    };
+    expect(tidyStage(stage, text)).toEqual({
+      kind: 'scene',
+      things: { lamp: { is: 'lighthouse' } },
+      beats: [beat, { ...beat, number: '81', now: { lamp: 'dark' } }],
+    });
+  });
   it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
     const stage = {
       kind: 'bench',
@@ -303,7 +402,7 @@ describe('slips that can only mean one thing', () => {
         },
       ],
     };
-    expect(tidyStage(stage)).toMatchObject({
+    expect(tidyStage(stage, text)).toMatchObject({
       parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
       beats: [
         {
@@ -321,7 +420,7 @@ describe('slips that can only mean one thing', () => {
       things: Object.fromEntries(Array.from({ length: count }, (_, index) => [`thing-${String(index)}`, {}])),
       beats: [{ p: 'p1', shot: 'wide' }],
     });
-    expect(tidyStage(scene(3))).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
-    expect(tidyStage(scene(6))).toEqual(scene(6));
+    expect(tidyStage(scene(3), text)).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
+    expect(tidyStage(scene(6), text)).toEqual(scene(6));
   });
 });
