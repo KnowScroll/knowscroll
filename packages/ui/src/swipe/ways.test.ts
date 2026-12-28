@@ -12,22 +12,27 @@ describe('where a swipe leads', () => {
   test.each<[string, Place, readonly string[]]>([
     [
       'a Reel in the middle of a series',
-      { on: 'reel', hasBefore: true, parts: both },
+      { on: 'reel', before: 'topic-before', parts: both },
       ['next-topic', 'topic-before', 'next-part', 'previous-part'],
     ],
     [
       'the first Reel, of one part',
-      { on: 'reel', hasBefore: false, parts: alone },
+      { on: 'reel', before: undefined, parts: alone },
       ['next-topic', 'You started here', 'Just the one part', 'Just the one part'],
     ],
     [
+      'a Reel opened from a thread',
+      { on: 'reel', before: 'back', parts: both },
+      ['next-topic', 'back', 'next-part', 'previous-part'],
+    ],
+    [
       'the first Part of a series',
-      { on: 'reel', hasBefore: true, parts: { next: 'Part 2', previous: undefined } },
+      { on: 'reel', before: 'topic-before', parts: { next: 'Part 2', previous: undefined } },
       ['next-topic', 'topic-before', 'next-part', 'This is where it starts'],
     ],
     [
       'the last Part of a series',
-      { on: 'reel', hasBefore: true, parts: { next: undefined, previous: 'Part 2' } },
+      { on: 'reel', before: 'topic-before', parts: { next: undefined, previous: 'Part 2' } },
       ['next-topic', 'topic-before', 'That was the last part', 'previous-part'],
     ],
     [
@@ -60,7 +65,7 @@ describe('where a swipe leads', () => {
   });
 
   test('a part is called by its own name', () => {
-    expect(waysOf({ on: 'reel', hasBefore: true, parts: both }).left.word).toBe('Part 3');
+    expect(waysOf({ on: 'reel', before: 'topic-before', parts: both }).left.word).toBe('Part 3');
     expect(waysOf({ on: 'scroll', hasNext: true, parts: both }).right.word).toBe('Part 1');
   });
 });

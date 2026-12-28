@@ -2,11 +2,11 @@
  * Where a swipe leads, for everything a person moves through: a Reel, the cover of a Scroll and the Scroll itself. This is the
  * whole table, so the four directions mean the same everywhere (D-531).
  *
- * | Where            | up                   | down                   | left      | right         |
- * | ---------------- | -------------------- | ---------------------- | --------- | ------------- |
- * | A Reel           | something new        | the one before         | next part | previous part |
- * | A cover          | something new        | the one before         | inside    | inside        |
- * | Inside a Scroll  | past the end: next   | past the top: back     | next part | previous part |
+ * | Where            | up                   | down                    | left      | right         |
+ * | ---------------- | -------------------- | ----------------------- | --------- | ------------- |
+ * | A Reel           | something new        | the one before, or back | next part | previous part |
+ * | A cover          | something new        | the one before          | inside    | inside        |
+ * | Inside a Scroll  | past the end: next   | past the top: back      | next part | previous part |
  */
 
 /** The way the finger goes. */
@@ -31,7 +31,8 @@ export interface PartsBeside {
 
 /** What is on the screen, and what lies around it. */
 export type Place =
-  | { readonly on: 'reel'; readonly hasBefore: boolean; readonly parts: PartsBeside }
+  /** `before`: the one before it in the feed, or for one opened by its address the place it was opened from. */
+  | { readonly on: 'reel'; readonly before: 'topic-before' | 'back' | undefined; readonly parts: PartsBeside }
   /** The server does not say what parts a Scroll has before it is opened, so a cover has none to go to. */
   | { readonly on: 'cover'; readonly hasBefore: boolean }
   /** `hasNext`: something comes after its end. A Scroll read in a thread may have nothing. */
@@ -40,8 +41,9 @@ export type Place =
 const onwards: Lead = { move: 'next-topic', word: 'Something new' };
 const inside: Lead = { move: undefined, word: 'Open it first' };
 
-const before = (hasBefore: boolean): Lead =>
-  hasBefore ? { move: 'topic-before', word: 'The one before' } : { move: undefined, word: 'You started here' };
+const back: Lead = { move: 'back', word: 'Back' };
+const topicBefore: Lead = { move: 'topic-before', word: 'The one before' };
+const start: Lead = { move: undefined, word: 'You started here' };
 
 function sideways({ next, previous }: PartsBeside): Pick<Ways, 'left' | 'right'> {
   const alone = next === undefined && previous === undefined;
@@ -60,13 +62,17 @@ function sideways({ next, previous }: PartsBeside): Pick<Ways, 'left' | 'right'>
 export function waysOf(place: Place): Ways {
   switch (place.on) {
     case 'reel':
-      return { up: onwards, down: before(place.hasBefore), ...sideways(place.parts) };
+      return {
+        up: onwards,
+        down: place.before === undefined ? start : place.before === 'back' ? back : topicBefore,
+        ...sideways(place.parts),
+      };
     case 'cover':
-      return { up: onwards, down: before(place.hasBefore), left: inside, right: inside };
+      return { up: onwards, down: place.hasBefore ? topicBefore : start, left: inside, right: inside };
     case 'scroll':
       return {
         up: place.hasNext ? onwards : { move: undefined, word: 'That was the end' },
-        down: { move: 'back', word: 'Back' },
+        down: back,
         ...sideways(place.parts),
       };
   }

@@ -24,7 +24,6 @@ import type {
 import { afterPendingBack } from '../../platform/after-pending-back';
 import { createRequestSession, type AskAnchor, type RequestMode } from '../requests/request-session';
 import { savedRemovalFor, type SavedRemovalState } from '../saved/saved-query';
-import type { EncounterGestureMove } from './gestures/arbitration';
 import { ENCOUNTER_CAPABILITIES } from './capabilities';
 import { coveredOffers, createCoverHands, type CoverHand, type CoveredOffer, type ReadyOutcome } from './cover-hand';
 import { createEncounterHistory, type EncounterEntry } from './encounter-history';
@@ -851,37 +850,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (!requests.show(requests.getState().mode)) return false;
       setOverlay(true, 'request');
       return requests.openReady();
-    },
-    gesture(move: EncounterGestureMove) {
-      const entry = history.current();
-      if (!entry || state.phase !== 'active' || !foreground || state.overlay) return;
-      if (move === 'subjectNext' || move === 'subjectPrevious') {
-        navigate({ mode: 'vertical', direction: move === 'subjectNext' ? 'next' : 'previous' });
-        return;
-      }
-      const target =
-        move === 'next' ? entry.context.continuations.seriesNext : entry.context.continuations.seriesPrevious;
-      if (target.status === 'ready')
-        navigate({
-          mode: 'series',
-          direction: move,
-          expectedContinuation: {
-            linkId: target.linkId,
-            assetId: target.target.assetId,
-            assetRevision: target.target.assetRevision,
-          },
-        });
-      else if (move === 'next' && entry.context.continuations.related.status === 'ready') {
-        const related = entry.context.continuations.related;
-        navigate({
-          mode: 'related',
-          expectedContinuation: {
-            linkId: related.linkId,
-            assetId: related.target.assetId,
-            assetRevision: related.target.assetRevision,
-          },
-        });
-      }
     },
     retry() {
       if (state.phase === 'stale') return;

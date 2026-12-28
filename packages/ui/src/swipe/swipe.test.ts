@@ -6,6 +6,7 @@ import {
   followingOf,
   holdsPage,
   moveSwipe,
+  type Caught,
   type Finger,
   type PageEnds,
   type Release,
@@ -16,8 +17,8 @@ import { waysOf, type Way, type Ways } from './ways';
 
 const WIDTH = 360;
 const HEIGHT = 692;
-const everywhere = waysOf({ on: 'reel', hasBefore: true, parts: { next: 'Part 3', previous: 'Part 1' } });
-const nowhereElse = waysOf({ on: 'reel', hasBefore: false, parts: { next: undefined, previous: undefined } });
+const everywhere = waysOf({ on: 'reel', before: 'topic-before', parts: { next: 'Part 3', previous: 'Part 1' } });
+const nowhereElse = waysOf({ on: 'reel', before: undefined, parts: { next: undefined, previous: undefined } });
 const picture: PageEnds = { top: true, end: true };
 const middleOfPage: PageEnds = { top: false, end: false };
 
@@ -25,10 +26,8 @@ const startAt = (overrides: Partial<SwipeStart> = {}): SwipeStart => ({
   finger: { x: 180, y: 350, at: 0 },
   screenWidth: WIDTH,
   size: { width: WIDTH, height: HEIGHT },
-  ways: everywhere,
   ends: picture,
   scrollsSideways: false,
-  caught: NOWHERE,
   ...overrides,
 });
 
@@ -45,10 +44,15 @@ function drag(swipe: Swipe, from: Finger, by: { x: number; y: number }, ms: numb
   return { swipe: now, finger };
 }
 
-function swiped(by: { x: number; y: number }, ms: number, overrides: Partial<SwipeStart> = {}): Release {
+function swiped(
+  by: { x: number; y: number },
+  ms: number,
+  overrides: Partial<SwipeStart> = {},
+  ways: Ways = everywhere,
+): Release {
   const start = startAt(overrides);
   const { swipe, finger } = drag(beginSwipe(start), start.finger, by, ms);
-  return endSwipe(swipe, finger);
+  return endSwipe(swipe, finger, ways);
 }
 
 const FLICKS: Readonly<Record<Way, { x: number; y: number }>> = {
@@ -75,7 +79,7 @@ describe('every cell of the table', () => {
     '%s, %s',
     (_, way, ways) => {
       const { move, word } = ways[way];
-      expect(swiped(FLICKS[way], 90, { ways })).toEqual(
+      expect(swiped(FLICKS[way], 90, {}, ways)).toEqual(
         move === undefined ? { kind: 'edge', way, word } : { kind: 'go', way, move },
       );
     },
@@ -99,13 +103,16 @@ describe('how far and how fast', () => {
     const start = startAt();
     const out = drag(beginSwipe(start), start.finger, { x: 0, y: -260 }, 400);
     const back = drag(out.swipe, out.finger, { x: 0, y: 100 }, 400);
-    expect(endSwipe(back.swipe, back.finger)).toEqual({ kind: 'stay' });
+    expect(endSwipe(back.swipe, back.finger, everywhere)).toEqual({ kind: 'stay' });
   });
 
   test('a finger that rests far out before it lifts meant it', () => {
     const start = startAt();
     const out = drag(beginSwipe(start), start.finger, { x: 0, y: -200 }, 100);
-    expect(endSwipe(out.swipe, { ...out.finger, at: out.finger.at + 600 })).toMatchObject({ kind: 'go', way: 'up' });
+    expect(endSwipe(out.swipe, { ...out.finger, at: out.finger.at + 600 }, everywhere)).toMatchObject({
+      kind: 'go',
+      way: 'up',
+    });
   });
 
   test('a finger that hardly moves is a tap', () => {
@@ -125,15 +132,15 @@ describe('the direction is locked once', () => {
     const reading = drag(beginSwipe(start), start.finger, { x: -30, y: -40 }, 100);
     expect(reading.swipe).toEqual(OVER);
     const across = drag(reading.swipe, reading.finger, { x: -150, y: 0 }, 100);
-    expect(endSwipe(across.swipe, across.finger)).toEqual({ kind: 'nothing' });
+    expect(endSwipe(across.swipe, across.finger, everywhere)).toEqual({ kind: 'nothing' });
   });
 
   test('a swipe that locked upwards stays upwards when the finger wanders across', () => {
     const start = startAt();
     const up = drag(beginSwipe(start), start.finger, { x: 0, y: -60 }, 60);
     const across = drag(up.swipe, up.finger, { x: -140, y: -90 }, 90);
-    expect(followingOf(across.swipe)?.offset.x).toBe(0);
-    expect(endSwipe(across.swipe, across.finger)).toMatchObject({ kind: 'go', way: 'up' });
+    expect(followingOf(across.swipe, everywhere)?.offset.x).toBe(0);
+    expect(endSwipe(across.swipe, across.finger, everywhere)).toMatchObject({ kind: 'go', way: 'up' });
   });
 });
 
@@ -160,8 +167,8 @@ describe('a page that scrolls', () => {
     const start = startAt({ ends: { top: false, end: true } });
     const out = drag(beginSwipe(start), start.finger, { x: 0, y: -80 }, 100);
     const back = drag(out.swipe, out.finger, { x: 0, y: 200 }, 200);
-    expect(followingOf(back.swipe)?.offset).toEqual(NOWHERE);
-    expect(endSwipe(back.swipe, back.finger)).toEqual({ kind: 'stay' });
+    expect(followingOf(back.swipe, everywhere)?.offset).toEqual(NOWHERE);
+    expect(endSwipe(back.swipe, back.finger, everywhere)).toEqual({ kind: 'stay' });
   });
 
   test('is held still from the first lean past an end, and never while it can be read on', () => {
@@ -201,15 +208,15 @@ describe('what is not ours', () => {
 
   test('after a second finger nothing the first one does counts', () => {
     const { swipe, finger } = drag(OVER, { x: 180, y: 350, at: 0 }, { x: 0, y: -300 }, 100);
-    expect(followingOf(swipe)).toBeUndefined();
-    expect(endSwipe(swipe, finger)).toEqual({ kind: 'nothing' });
+    expect(followingOf(swipe, everywhere)).toBeUndefined();
+    expect(endSwipe(swipe, finger, everywhere)).toEqual({ kind: 'nothing' });
   });
 });
 
 describe('the picture under the finger', () => {
-  const drawn = (by: { x: number; y: number }, ms: number, overrides: Partial<SwipeStart> = {}) => {
-    const start = startAt(overrides);
-    return followingOf(drag(beginSwipe(start), start.finger, by, ms).swipe);
+  const drawn = (by: { x: number; y: number }, ms: number, ways: Ways = everywhere, caught?: Caught) => {
+    const start = startAt();
+    return followingOf(drag(beginSwipe(start), start.finger, by, ms).swipe, ways, caught);
   };
 
   test('goes as far as the finger, less the first few pixels', () => {
@@ -223,17 +230,17 @@ describe('the picture under the finger', () => {
   });
 
   test('gives way softly where nothing is, never more than a little', () => {
-    const near = drawn({ x: -60, y: 0 }, 200, { ways: nowhereElse });
+    const near = drawn({ x: -60, y: 0 }, 200, nowhereElse);
     expect(near?.lead.word).toBe('Just the one part');
     expect(near?.offset.x).toBeGreaterThan(-50);
     expect(near?.offset.x).toBeLessThan(-15);
-    expect(drawn({ x: -5000, y: 0 }, 200, { ways: nowhereElse })?.offset.x).toBeGreaterThan(-170);
+    expect(drawn({ x: -5000, y: 0 }, 200, nowhereElse)?.offset.x).toBeGreaterThan(-170);
   });
 
   test('goes on from where a settling slide was caught, and what was left melts away', () => {
-    const caught = { x: 0, y: 200 };
-    const early = drawn({ x: 0, y: -20 }, 16, { caught });
-    const late = drawn({ x: 0, y: -20 }, 400, { caught });
+    const caught: Caught = { offset: { x: 0, y: 200 }, at: 0 };
+    const early = drawn({ x: 0, y: -20 }, 16, everywhere, caught);
+    const late = drawn({ x: 0, y: -20 }, 400, everywhere, caught);
     expect(early?.offset.y).toBeGreaterThan(100);
     expect(late?.offset.y).toBeCloseTo(-10, 0);
   });

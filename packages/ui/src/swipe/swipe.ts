@@ -30,6 +30,11 @@ export interface Offset {
 }
 export const NOWHERE: Offset = { x: 0, y: 0 };
 
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface Finger extends Offset {
   readonly at: number;
 }
@@ -45,13 +50,16 @@ export interface SwipeStart {
   readonly finger: Finger;
   readonly screenWidth: number;
   /** The size of what moves. */
-  readonly size: { readonly width: number; readonly height: number };
-  readonly ways: Ways;
+  readonly size: Size;
   readonly ends: PageEnds;
   /** Something under the finger scrolls sideways by itself: a wide table, a line of code. */
   readonly scrollsSideways: boolean;
-  /** Where the picture stood when the finger caught it: not at rest while the last slide was still settling. */
-  readonly caught: Offset;
+}
+
+/** Where the picture stood when the finger took it: away from its place while the last slide was still settling. */
+export interface Caught {
+  readonly offset: Offset;
+  readonly at: number;
 }
 
 type Axis = 'x' | 'y';
@@ -143,18 +151,22 @@ function travelled(swipe: Extract<Swipe, { step: 'following' }>): { readonly way
   return { way, distance: isLeft(way, start.ends) ? distance : 0 };
 }
 
-const lengthAlong = (axis: Axis, { width, height }: SwipeStart['size']): number => (axis === 'x' ? width : height);
+const lengthAlong = (axis: Axis, { width, height }: Size): number => (axis === 'x' ? width : height);
+
+function leftOver(caught: Caught | undefined, now: number): Offset {
+  if (caught === undefined) return NOWHERE;
+  const share = Math.exp(-Math.max(0, now - caught.at) * FADE_PER_MS);
+  return { x: caught.offset.x * share, y: caught.offset.y * share };
+}
 
 /** Where the picture stands under the finger, or nothing while the finger has not chosen a direction. */
-export function followingOf(swipe: Swipe): Following | undefined {
+export function followingOf(swipe: Swipe, ways: Ways, caught?: Caught): Following | undefined {
   if (swipe.step !== 'following') return undefined;
   const { axis, start, trail } = swipe;
   const { way, distance } = travelled(swipe);
-  const lead = start.ways[way];
-  const now = trail.at(-1)?.at ?? start.finger.at;
-  const fade = Math.exp(-(now - start.finger.at) * FADE_PER_MS);
+  const lead = ways[way];
   const along = lead.move === undefined ? softly(distance) : distance;
-  const left = { x: start.caught.x * fade, y: start.caught.y * fade };
+  const left = leftOver(caught, trail.at(-1)?.at ?? start.finger.at);
   return {
     way,
     lead,
@@ -170,7 +182,7 @@ export type Release =
   | { readonly kind: 'stay' }
   | { readonly kind: 'nothing' };
 
-export function endSwipe(swipe: Swipe, finger: Finger): Release {
+export function endSwipe(swipe: Swipe, finger: Finger, ways: Ways): Release {
   const last = moveSwipe(swipe, finger);
   if (last.step !== 'following') return { kind: 'nothing' };
   const { axis, start, trail } = last;
@@ -183,6 +195,20 @@ export function endSwipe(swipe: Swipe, finger: Finger): Release {
   // Far enough, but on its way back when it let go: the person changed their mind.
   const meant = (goesOn && (far || quick)) || (far && Math.abs(speed) < RESTING);
   if (!meant) return { kind: 'stay' };
-  const { move, word } = start.ways[way];
+  const { move, word } = ways[way];
   return move === undefined ? { kind: 'edge', way, word } : { kind: 'go', way, move };
+}
+
+/** Where the picture is once it has left the screen that way. */
+export function outOf(way: Way, { width, height }: Size): Offset {
+  switch (way) {
+    case 'up':
+      return { x: 0, y: -height };
+    case 'down':
+      return { x: 0, y: height };
+    case 'left':
+      return { x: -width, y: 0 };
+    case 'right':
+      return { x: width, y: 0 };
+  }
 }

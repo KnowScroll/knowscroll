@@ -22,8 +22,8 @@
         "e2e/split.mjs",
         "features/emoji/box-emoji.web.tsx",
         "features/encounter/encounter-overlay.web.tsx",
-        "features/encounter/gestures/reel-gesture-stage.web.tsx",
         "features/explore/cover-paging.web.ts",
+        "features/reel/reel-stage.web.tsx",
         "features/universe/space/space-canvas.web.tsx",
         "features/universe/space/low-memory-device.web.ts",
         "features/universe/voyage/galaxy/fall-canvas.web.tsx"

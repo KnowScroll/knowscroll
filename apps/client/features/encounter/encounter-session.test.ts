@@ -435,26 +435,6 @@ describe('actual encounter controller over CI transport fixtures', () => {
     }
   });
 
-  it('previous-subject Reel intent is a new command distinct from local Back', async () => {
-    const h = harness();
-    try {
-      await ready(h);
-      h.session.gesture('subjectPrevious');
-      await waitForPhase(h.session, 'active');
-      expect(commands(h, '/navigate')[0]!.body.intent).toEqual({
-        mode: 'vertical',
-        direction: 'previous',
-        format: 'reel',
-      });
-      expect(commands(h, '/activate')).toHaveLength(2);
-      const count = commands(h, '/navigate').length;
-      h.session.back();
-      expect(commands(h, '/navigate')).toHaveLength(count);
-    } finally {
-      h.scope.end();
-    }
-  });
-
   it('a Reel that was playing under a sheet plays on when it closes, but a parked entry returns paused', async () => {
     const h = harness();
     try {
@@ -1724,7 +1704,7 @@ describe('A move to a new subject names the format the person is in (D-132)', ()
       f.session.setForeground(true);
       f.session.open({ kind: 'discover' });
       await waitFor(() => expect(f.session.getState().phase).toBe('active'));
-      f.session.gesture('subjectNext');
+      f.session.navigate({ mode: 'vertical', direction: 'next' });
       // The fixture has no navigate endpoint; the request it records is what this test is about.
       await waitFor(() => expect(f.calls.some((call) => call.path.endsWith('/navigate'))).toBe(true));
       expect(f.calls.find((call) => call.path.endsWith('/navigate'))!.body.intent).toEqual({

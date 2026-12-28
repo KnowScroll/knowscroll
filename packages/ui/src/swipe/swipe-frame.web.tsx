@@ -1,0 +1,78 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { listenTo, type Listening } from './listen.web';
+import { pictureOf } from './picture.web';
+import { SwipeContext } from './swipe-context';
+import type { SwipeFrameProps } from './swipe-frame.types';
+import { SwipeWord } from './swipe-word';
+import { useArrival, useSwipeDriver } from './use-swipe-driver';
+
+/** Where the fingers of a frame with `startsIn="area"` count. */
+const AreaContext = createContext<(area: Element | null) => void>(() => undefined);
+
+/**
+ * Web: what it holds follows a finger up, down and sideways, and leaves or comes back when the finger lifts. The rules are in
+ * `ways.ts` and `swipe.ts`. A swipe may begin on a picture, a link or a button; a tap still reaches it.
+ */
+export function SwipeFrame(props: SwipeFrameProps) {
+  const { children, ways, itemKey, startsIn = 'anywhere', mouseDrags = false, wheelTurns = false, testID } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const moving = useRef<HTMLDivElement>(null);
+  const area = useRef<Element>(null);
+  const setArea = useCallback((element: Element | null) => {
+    area.current = element;
+  }, []);
+  const { driver, words } = useSwipeDriver(props);
+  const around = useMemo(() => ({ go: driver.go, ways }), [driver, ways]);
+  const listening = useRef<Listening>({ mouseDrags, wheelTurns, startsIn: () => false });
+  useLayoutEffect(() => {
+    listening.current = {
+      mouseDrags,
+      wheelTurns,
+      startsIn: (target) => startsIn === 'anywhere' || area.current?.contains(target) === true,
+    };
+  });
+  useLayoutEffect(() => {
+    if (root.current === null || moving.current === null) return undefined;
+    driver.place(pictureOf(moving.current));
+    return listenTo(root.current, driver, () => listening.current);
+  }, [driver]);
+  useArrival(driver, itemKey);
+  return (
+    <SwipeContext.Provider value={around}>
+      <AreaContext.Provider value={setArea}>
+        <div ref={root} style={frame} data-testid={testID}>
+          <div ref={moving} style={filled}>
+            {children}
+          </div>
+          <SwipeWord words={words} />
+        </div>
+      </AreaContext.Provider>
+    </SwipeContext.Provider>
+  );
+}
+
+export function SwipeArea({ children }: { readonly children: ReactNode }) {
+  return (
+    <div ref={useContext(AreaContext)} style={filled}>
+      {children}
+    </div>
+  );
+}
+
+const filled: CSSProperties = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 };
+const frame: CSSProperties = {
+  ...filled,
+  position: 'relative',
+  // Not `hidden`: that is a box that can scroll, and the focus going to a button in a picture on its way in would scroll it.
+  overflow: 'clip',
+  touchAction: 'var(--ks-swipe-screen, pinch-zoom)',
+};
