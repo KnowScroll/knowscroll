@@ -1,10 +1,15 @@
 import { drawBobbin } from './bobbin.js';
+import { drawBulb } from './bulb.js';
 import { drawCloth } from './cloth.js';
 import { drawCog } from './cog.js';
 import { drawCoil } from './coil.js';
+import { drawHairspring } from './hairspring.js';
 import { drawHook } from './hook.js';
 import { drawKey } from './key.js';
+import { drawLens } from './lens.js';
 import { drawLever, drawStand } from './lever.js';
+import { drawMagnet } from './magnet.js';
+import { drawMeter } from './meter.js';
 import { drawNeedle } from './needle.js';
 import { drawPiston } from './piston.js';
 import { drawRod } from './rod.js';
@@ -36,4 +41,9 @@ export const MACHINE_PIECE_ART = {
   screw: drawScrew,
   weight: drawWeight,
   key: drawKey,
+  hairspring: drawHairspring,
+  magnet: drawMagnet,
+  lens: drawLens,
+  bulb: drawBulb,
+  meter: drawMeter,
 };
