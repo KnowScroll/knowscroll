@@ -17,6 +17,11 @@ it('takes a move of the reader for the controls, and not a move of the page itse
   expect(place.moved(522)).toBe(true);
 });
 
+it('brings a card once, and again when it has grown', () => {
+  const place = createPlace(0);
+  expect([360, 360.2, 520, 520].map((room) => place.isNewCard(2, room))).toEqual([true, false, true, false]);
+});
+
 it('stops a glide for a hand, once, and does not take the rest of that glide for a move of the reader', () => {
   const place = createPlace(0);
   expect(place.taken()).toBe(false);

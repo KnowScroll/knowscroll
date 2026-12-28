@@ -42,7 +42,7 @@ export function rowSizesOf(
   }
   const type = kind === 'quote' ? 'told' : kind;
   const most = sizeAt(type, textScale);
-  const band = bandOf({ kind, shares: false }, shape);
+  const band = bandOf({ kind, shares: false, card: 0 }, shape);
   const words =
     type === 'last'
       ? fittingSize(

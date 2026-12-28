@@ -14,6 +14,8 @@ export interface Place {
   readonly glides: () => void;
   /** A hand is on the page. Says whether a glide has to be stopped for it. */
   readonly taken: () => boolean;
+  /** Whether the card under this paragraph is new, or ends somewhere else than it did. */
+  readonly isNewCard: (index: number, end: number) => boolean;
   readonly showControls: (shown: boolean) => void;
 }
 
@@ -23,6 +25,7 @@ export function createPlace(start: number): Place {
   let controls: Controls = controlsAtStart;
   let gliding = false;
   let stopped = false;
+  let card = '';
   return {
     top: () => top,
     moved(next) {
@@ -49,6 +52,11 @@ export function createPlace(start: number): Place {
       // One tap is two events, a pointer and a touch, and the second finds the glide stopped already.
       stopped ||= stops;
       return stops;
+    },
+    isNewCard(index, end) {
+      const before = card;
+      card = `${String(index)} ${String(Math.round(end))}`;
+      return card !== before;
     },
     showControls(shown) {
       controls = controlsSet(shown);

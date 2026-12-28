@@ -18,7 +18,7 @@ import {
 import { stopScrolling, usePersonInput } from '../folio/person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
-import { scrolledAt, stepFrom } from './page';
+import { paragraphAt, scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
 import type { StoryPage } from './use-story-page';
 
@@ -50,7 +50,7 @@ export interface PageScroll {
 export function usePageScroll(
   motion: Motion,
   { page, shape, shares }: StoryPage,
-  { still, start }: { readonly still: boolean; readonly start: number },
+  { still, start, footed }: { readonly still: boolean; readonly start: number; readonly footed: ReadonlySet<number> },
 ): PageScroll {
   const scroller = useRef<ScrollViewInstance>(null);
   const [scrolled] = useState(() => new Animated.Value(0));
@@ -61,13 +61,17 @@ export function usePageScroll(
 
   const place = useCallback(
     (position: number) => {
-      const target = scrolledAt(page, position);
+      const index = paragraphAt(position) ?? -1;
+      const row = page.rows[index];
+      // A card that has come or grown under the paragraph being read is brought to the reader: they asked for it.
+      const card = row !== undefined && footed.has(index) && here.isNewCard(index, row.leave);
+      const target = card ? row.leave : scrolledAt(page, position);
       if (Math.abs(target - here.top()) >= 1) scroller.current?.scrollTo({ y: target, animated: false });
       here.put(target);
       motion.scrolled(target);
       motion.settle();
     },
-    [motion, page, here],
+    [motion, page, here, footed],
   );
   useLayoutEffect(() => {
     const position = here.kept() ?? motion.position();

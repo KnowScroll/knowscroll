@@ -71,7 +71,7 @@ export function createMotion(coverGround: number): Motion {
       time,
       peeked,
       read: position / page.rows.length,
-      ground: groundAt(page, position, shape),
+      ground: groundAt(page, position, shape.height),
     };
   };
   const tell = (): void => {

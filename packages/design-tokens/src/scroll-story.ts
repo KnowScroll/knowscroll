@@ -74,9 +74,9 @@ export const story = {
   page: {
     /**
      * Where the ground of the picture lies: low on the cover, in the middle while reading, near the foot under a quotation, and a little
-     * higher at the end, where the controls and the next cover need room too.
+     * higher at the end, where the controls and the next cover need room too. It never goes higher than the least.
      */
-    ground: { cover: 0.8, reading: 0.52, quote: 0.9, last: 0.46 },
+    ground: { cover: 0.8, reading: 0.52, quote: 0.9, last: 0.46, least: 0.3 },
     /** Where the middle of what is read rests. */
     middle: { reading: 0.765, quote: 0.45, beside: 0.5 },
     /** How far down the page the first paragraph has its middle. */

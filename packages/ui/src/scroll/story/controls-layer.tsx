@@ -30,7 +30,6 @@ function useShown(shown: boolean, still: boolean): Animated.Value {
  */
 export function ControlsLayer({
   shown,
-  ended,
   still,
   top,
   actions,
@@ -40,8 +39,6 @@ export function ControlsLayer({
   onWanted,
 }: {
   readonly shown: boolean;
-  /** All of the Scroll has been read: its actions are there, and the row at the top is not needed for them. */
-  readonly ended: boolean;
   readonly still: boolean;
   readonly top: ReactNode;
   readonly actions: ReactNode;
@@ -50,17 +47,17 @@ export function ControlsLayer({
   readonly motion: Motion;
   readonly onWanted: () => void;
 }) {
-  const above = useShown(shown, still);
-  const below = useShown(shown || ended, still);
+  const there = useShown(shown, still);
   const lifted = useCallback(
     (look: Look) => ({ opacity: 1, y: -Math.max(0, look.peeked - insets.bottom) }),
     [insets.bottom],
   );
   const progressAt = useCallback(({ read }: Look) => ({ opacity: read === 1 ? 0 : 1, scaleX: read }), []);
-  const slide = (there: Animated.Value, from: number) => ({
+  const slide = (from: number) => ({
     opacity: there,
     transform: [{ translateY: there.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }],
   });
+  const over = shown ? 'box-none' : 'none';
   return (
     <>
       <Moving
@@ -70,10 +67,10 @@ export function ControlsLayer({
         style={[styles.progress, { top: insets.top }]}
       />
       <Animated.View
-        pointerEvents={shown ? 'box-none' : 'none'}
+        pointerEvents={over}
         onFocus={onWanted}
         testID="story-top"
-        style={[styles.up, { top: insets.top + controls.inset }, slide(above, -AWAY - insets.top)]}
+        style={[styles.up, { top: insets.top + controls.inset }, slide(-AWAY - insets.top)]}
       >
         {top}
       </Animated.View>
@@ -84,10 +81,10 @@ export function ControlsLayer({
         style={[styles.down, frame.beside ? { left: frame.words.left, width: frame.words.width } : styles.across]}
       >
         <Animated.View
-          pointerEvents={shown || ended ? 'box-none' : 'none'}
+          pointerEvents={over}
           onFocus={onWanted}
           testID="story-actions"
-          style={slide(below, AWAY + insets.bottom)}
+          style={slide(AWAY + insets.bottom)}
         >
           <View pointerEvents="none" style={styles.ground} />
           <View style={{ paddingHorizontal: controls.inset, paddingBottom: controls.inset + insets.bottom }}>

@@ -13,6 +13,8 @@ export interface PageRow {
   readonly height: number;
   /** The words change between two shares, and the control for it needs room above them. */
   readonly shares: boolean;
+  /** The height of the card under its words, a quick answer, or 0. It is a part of `height`. */
+  readonly card: number;
 }
 
 export interface PageShape {
@@ -33,6 +35,8 @@ export interface PlacedRow {
   readonly top: number;
   readonly room: number;
   readonly wordsTop: number;
+  /** Where the ground of the picture lies while it is read, in pixels from the top of the screen. */
+  readonly ground: number;
   /** The page is scrolled this far when its words can be read, and this far when the last of them has been read. */
   readonly rest: number;
   readonly leave: number;
@@ -64,8 +68,20 @@ export const roomOf = (kind: RowKind, { height, beside }: Pick<PageShape, 'heigh
 /** The height of the cover's own room: the first paragraph has its middle at the same place on every page. */
 export const coverRoom = (height: number): number => (story.page.first - story.page.step / 2) * height;
 
+/** Where the ground of the picture lies while a paragraph is read. It rises for a card, so that the whole card can be seen. */
+function groundOf({ kind, card }: Pick<PageRow, 'kind' | 'card'>, shape: PageShape): number {
+  const { height, unit, beside, safeBottom } = shape;
+  const { ground } = story.page;
+  if (beside) return ground.cover * height;
+  const usual = (kind === 'quote' || kind === 'last' ? ground[kind] : ground.reading) * height;
+  if (card === 0 || kind === 'quote') return usual;
+  const under = height - card - safeBottom - 2 * story.breath - story.edge * unit;
+  return Math.min(usual, Math.max(ground.least * height, under));
+}
+
 /** Where the words of a paragraph can be read. */
-export function bandOf({ kind, shares }: Pick<PageRow, 'kind' | 'shares'>, shape: PageShape): Band {
+export function bandOf(row: Pick<PageRow, 'kind' | 'shares' | 'card'>, shape: PageShape): Band {
+  const { kind, shares } = row;
   const { height, unit, beside, safeBottom, peek } = shape;
   const { middle, ground } = story.page;
   const controls = story.controls.inset + story.controls.height + story.breath;
@@ -73,7 +89,7 @@ export function bandOf({ kind, shares }: Pick<PageRow, 'kind' | 'shares'>, shape
   if (beside) return { from: controls, to, middle: middle.beside * height };
   if (kind === 'quote') return { from: controls, to: ground.quote * height, middle: middle.quote * height };
   const slider = shares ? story.share.gap + story.share.height : story.edge * unit;
-  const from = (kind === 'last' ? ground.last : ground.reading) * height + slider + story.breath / 2;
+  const from = groundOf(row, shape) + slider + story.breath / 2;
   return { from, to, middle: kind === 'last' ? (from + to) / 2 : middle.reading * height };
 }
 
@@ -100,7 +116,8 @@ export function pageOf(rows: readonly PageRow[], shape: PageShape): Page {
     const { least, around } = roomOf(row.kind, shape);
     const room = Math.max(least, row.height + 2 * around);
     const wordsTop = top + (room - row.height) / 2;
-    const placedRow = { kind: row.kind, top, wordsTop, ...restOf(wordsTop, row.height, bandOf(row, shape)) };
+    const ground = groundOf(row, shape);
+    const placedRow = { kind: row.kind, top, wordsTop, ground, ...restOf(wordsTop, row.height, bandOf(row, shape)) };
     top = row.kind === 'last' ? placedRow.leave + shape.height - shape.peek : top + room;
     placed.push({ ...placedRow, room: top - placedRow.top });
   }
@@ -130,21 +147,11 @@ export function scrolledAt(page: Page, position: number): number {
 }
 
 /** Where the ground of the picture lies, in pixels from the top of the screen. */
-export function groundAt(
-  page: Page,
-  position: number,
-  { height, beside }: Pick<PageShape, 'height' | 'beside'>,
-): number {
-  const { ground } = story.page;
-  if (beside) return ground.cover * height;
-  const at = (index: number) => {
-    const kind = page.rows[index - 1]?.kind;
-    if (kind === undefined) return ground.cover;
-    return kind === 'quote' || kind === 'last' ? ground[kind] : ground.reading;
-  };
+export function groundAt(page: Page, position: number, height: number): number {
+  const at = (index: number) => page.rows[index - 1]?.ground ?? story.page.ground.cover * height;
   const index = Math.floor(position);
   const next = Math.min(index + 1, page.rows.length);
-  return mix(at(index), at(next), ease(0.1, 0.9, position - index)) * height;
+  return mix(at(index), at(next), ease(0.1, 0.9, position - index));
 }
 
 /**

@@ -3,7 +3,12 @@ import { pageOf, scrolledAt, type PageShape } from './page';
 
 const shape: PageShape = { height: 692, unit: 360 / 412, beside: false, safeBottom: 0, peek: 92 };
 const page = pageOf(
-  [0, 1, 2, 3, 4, 5].map((index) => ({ kind: index === 5 ? 'last' : 'told', height: 114, shares: index === 2 })),
+  [0, 1, 2, 3, 4, 5].map((index) => ({
+    kind: index === 5 ? 'last' : 'told',
+    height: 114,
+    shares: index === 2,
+    card: 0,
+  })),
   shape,
 );
 function open() {
