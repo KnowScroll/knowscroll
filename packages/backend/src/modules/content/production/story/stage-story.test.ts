@@ -38,19 +38,37 @@ const staging = (first: string, last: string): string =>
       },
     ],
   });
+const BENCH = JSON.stringify({
+  thread: 'plunger',
+  stages: [
+    {
+      kind: 'bench',
+      sheet: 'paper',
+      words: 'a pump, cut open',
+      parts: [
+        { id: 'barrel', is: 'tube', at: [50, 50], size: [40, 88] },
+        { id: 'plunger', is: 'piston', at: [50, 40], size: [30, 40] },
+      ],
+      beats: [
+        { p: 'p1', moves: [{ do: 'slide', part: 'plunger', right: 0, down: 12 }] },
+        { p: 'p2', moves: [{ do: 'slide', part: 'plunger', right: 0, down: 0 }] },
+      ],
+    },
+  ],
+});
 const GOOD = '{"p1":{"verdict":"good"},"p2":{"verdict":"good"}}';
 const FALSE = '{"p1":{"verdict":"good"},"p2":{"verdict":"false","why":"The lamp burns.","do":"A dark lamp."}}';
 
 /** Answers from a script, and draws each beat as the words of its beat, so that a changed beat is a changed picture. */
 function scripted(replies: Readonly<Record<string, string>>) {
   const asked: string[] = [];
-  const answer = (step: string): Promise<string> => {
+  const requests = new Map<string, string>();
+  const ask: Ask = (step, { user }) => {
     asked.push(step);
+    requests.set(step, user);
     const reply = replies[step];
     return reply === undefined ? Promise.reject(new Error(`nobody expected ${step}`)) : Promise.resolve(reply);
   };
-  const ask: Ask = answer;
-  const looked: string[][] = [];
   const eyes: Eyes = {
     draw: ({ stages }: Staging) =>
       Promise.resolve(
@@ -58,21 +76,21 @@ function scripted(replies: Readonly<Record<string, string>>) {
       ),
     look: (step, { stills }) => {
       asked.push(step);
-      looked.push(stills.map(({ paragraph }) => paragraph));
       return Promise.resolve(stills.map(({ paragraph }) => `${paragraph} | a lamp | nothing`).join('\n'));
     },
   };
-  return { ask, eyes, asked, looked };
+  return { ask, eyes, asked, requests };
 }
 
 describe('staging a story', () => {
   it('is done when the eye finds nothing wrong', async () => {
     const { ask, eyes, asked } = scripted({ pictures: staging('lamp', 'dark'), 'right-0': GOOD });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', verdicts: { p2: { verdict: 'good' } } });
-    expect(asked).toEqual(['pictures', 'seen-0-0', 'right-0']);
+    // What the library draws needs nobody to look at it.
+    expect(asked).toEqual(['pictures', 'right-0']);
   });
 
-  it('sends back what somebody saw wrong, and looks again only at what changed', async () => {
+  it('sends back what is wrong, and compares again only what changed', async () => {
     const mend = JSON.stringify({
       stages: {
         0: {
@@ -83,14 +101,15 @@ describe('staging a story', () => {
         },
       },
     });
-    const { ask, eyes, looked } = scripted({
+    const { ask, eyes, requests } = scripted({
       pictures: staging('lamp', 'dark'),
       'right-0': FALSE,
       'pictures-seen-1': mend,
       'right-1': '{"p2":{"verdict":"good"}}',
     });
     const made = await stageStory(ask, eyes, TOLD);
-    expect(looked).toEqual([['p1', 'p2'], ['p2']]);
+    expect(requests.get('right-0')).toContain('One verdict for each of: p1, p2.');
+    expect(requests.get('right-1')).toContain('One verdict for each of: p2.');
     expect(made).toMatchObject({
       kind: 'staged',
       staging: { stages: [{ beats: [{ shot: 'alone' }, { shot: 'alone' }] }] },
@@ -99,7 +118,7 @@ describe('staging a story', () => {
   });
 
   it('takes an answer with other names, and asks again when a picture was left out', async () => {
-    const { ask, eyes } = scripted({ pictures: staging('lamp', 'dark'), 'right-0': GOOD });
+    const { ask, eyes, requests } = scripted({ pictures: BENCH, 'right-0': GOOD });
     const steps: string[] = [];
     const look: Eyes['look'] = (step) => {
       steps.push(step);
@@ -108,6 +127,7 @@ describe('staging a story', () => {
     };
     expect(await stageStory(ask, { ...eyes, look }, TOLD)).toMatchObject({ kind: 'staged' });
     expect(steps).toEqual(['seen-0-0', 'seen-0-0-again']);
+    expect(requests.get('right-0')).toContain('seen: a hand UNCLEAR: the thing in it');
   });
 
   it('keeps the better staging when a repair makes it worse', async () => {
@@ -205,7 +225,7 @@ describe('staging a story', () => {
       'right-0': GOOD,
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', staging: { drawings: [] } });
-    expect(asked.slice(-3)).toEqual(['pictures-without', 'seen-0-0', 'right-0']);
+    expect(asked.slice(-2)).toEqual(['pictures-without', 'right-0']);
   });
 
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
