@@ -65,7 +65,8 @@ const SCENES = `SCENES: people and things in a place.
   hold: the picture stays as it is. At most ${String(L.holdsInARow)} in a row, and best never.
 - "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
-- Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.`;
+- Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
+- Everything has to fit the year of the story. No white coat before 1880, no iron warship or electric lamp in the eighteenth century, no screen before there were any. When the right kind is not in the list, take a plain one.`;
 
 const MAPS = `MAPS: places seen from above, for journeys and for things that spread. Use one when where it happened matters.
 {"kind": "map", "land": "inland", "light": "night", "places": {"home": {"name": "Manchester", "where": "middle", "as": "mills"}, "bury": {"name": "Bury", "where": "north", "as": "town"}}, "beats": [...]}
@@ -86,7 +87,7 @@ const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a mach
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
 - "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing. At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.
-- "number": "108" is a big number in the picture, only when this paragraph says it, and at most three times in a story.
+- "number": "108" is a big number in the picture. Only a number of this paragraph that makes the reader stop, written as the paragraph writes it, with its unit when it needs one: "5 seconds", "£20,000". At most three times in a story.
 - "sign" letters a building, a ship or a page, with a word from the text.`;
 
 /** Everything a model must know to write a staging. */

@@ -184,17 +184,13 @@ const Mend = z.strictObject({
 const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
   Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
 
-/** Lays a repair over the answer it repairs. */
-export function readMendedWords(before: string, reply: string): StepResult<WrittenStory> {
-  const json = readJsonReply(reply);
-  if (!json.ok) return json;
-  const mend = Mend.safeParse(json.value);
-  if (!mend.success) return { ok: false, faults: shapeFaults(mend.error.issues) };
-  const old = readJsonReply(before);
-  const base = Loose.safeParse(old.ok ? old.value : null);
+/** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
+export function layWords(before: string, reply: string): string {
+  const [old, json] = [readJsonReply(before), readJsonReply(reply)];
+  const [base, mend] = [Loose.safeParse(old.ok ? old.value : null), Mend.safeParse(json.ok ? json.value : null)];
+  if (!base.success || !mend.success) return reply;
   const { paragraphs, questions, ...rest } = mend.data;
-  if (!base.success) return shaped(json.value);
-  return shaped({
+  return JSON.stringify({
     ...base.data,
     ...rest,
     paragraphs: layOver(base.data.paragraphs, paragraphs),

@@ -3,7 +3,7 @@ import { STAGE_LANGUAGE_VERSION, STAGE_LIMITS, type Drawing, type Staging } from
 import { z } from 'zod';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
-import { tidyStage } from './stage-tidy.js';
+import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
@@ -163,7 +163,7 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
 export function readPictures(reply: string, input: StageWriterInput): StepResult<WrittenStaging> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
-  const shape = StageReplyShape.safeParse(json.value);
+  const shape = StageReplyShape.safeParse(withPlainIds(json.value));
   if (!shape.success) return { ok: false, faults: shapeFaults(shape.error.issues) };
   return judge(shape.data, input);
 }
@@ -176,23 +176,18 @@ function laidOver(old: unknown, mend: unknown): unknown {
   return before.success && after.success && after.data.kind === undefined ? { ...before.data, ...after.data } : mend;
 }
 
-/** Lays a repair over the answer it repairs, and judges the whole again. */
-export function readMendedPictures(before: string, reply: string, input: StageWriterInput): StepResult<WrittenStaging> {
-  const json = readJsonReply(reply);
-  if (!json.ok) return json;
-  const mend = Loose.safeParse(json.value);
-  if (!mend.success) return { ok: false, faults: shapeFaults(mend.error.issues) };
-  const old = readJsonReply(before);
-  const base = Loose.safeParse(old.ok ? old.value : {});
+/** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
+export function layPictures(before: string, reply: string): string {
+  const [old, json] = [readJsonReply(before), readJsonReply(reply)];
+  const [base, mend] = [Loose.safeParse(old.ok ? old.value : null), Loose.safeParse(json.ok ? json.value : null)];
+  if (!base.success || !mend.success) return reply;
   const { stages, make, ...rest } = mend.data;
-  const first = base.success ? base.data : {};
-  const oldStages = Array.isArray(first.stages) ? first.stages : [];
-  const things = { ...first.make, ...make };
-  const whole = StageReplyShape.safeParse({
-    ...first,
+  const oldStages = Array.isArray(base.data.stages) ? base.data.stages : [];
+  const things = Object.keys({ ...base.data.make, ...make });
+  return JSON.stringify({
+    ...base.data,
     ...rest,
     stages: Array.isArray(stages) ? stages : oldStages.map((stage, index) => laidOver(stage, stages?.[String(index)])),
-    make: Object.fromEntries(Object.keys(things).map((name) => [name, laidOver(first.make?.[name], make?.[name])])),
+    make: Object.fromEntries(things.map((name) => [name, laidOver(base.data.make?.[name], make?.[name])])),
   });
-  return whole.success ? judge(whole.data, input) : { ok: false, faults: shapeFaults(whole.error.issues) };
 }

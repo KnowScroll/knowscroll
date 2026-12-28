@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
-import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
-import { tidyStage } from './stage-tidy.js';
+import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
-import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
+import { layWords, readWords, type StoryWriterInput } from './story-writer.js';
 import { wordFaults } from './word-faults.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
@@ -154,7 +154,7 @@ describe('the words step', () => {
   });
   it('mends one paragraph and leaves the rest', () => {
     const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
-    const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }));
+    const mended = readWords(layWords(before, JSON.stringify({ paragraphs: { 0: good } })));
     expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler(0) } } } });
   });
   it('knows a small number in either writing, and no copy in a long name', () => {
@@ -224,14 +224,16 @@ describe('the pictures step', () => {
     const wrong = reply({ ...scene, place: 'moon-base' });
     expect(problems(readPictures(wrong, input))).toContain('not in the list');
     for (const mend of [scene, { place: scene.place }])
-      expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: mend } }), input)).toMatchObject({ ok: true });
+      expect(readPictures(layPictures(wrong, JSON.stringify({ stages: { 0: mend } })), input)).toMatchObject({
+        ok: true,
+      });
   });
   it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
     const thorn = { words: 'a small thorn', height: 2 };
     const stage = { ...scene, things: { ...scene.things, thorn: { drawn: 'thorn' } } };
     const wrong = reply(stage, { make: { thorn } });
     expect(readPictures(wrong, input).ok).toBe(false);
-    const mended = readMendedPictures(wrong, JSON.stringify({ make: { thorn: { rest: 'table' } } }), input);
+    const mended = readPictures(layPictures(wrong, JSON.stringify({ make: { thorn: { rest: 'table' } } })), input);
     expect(mended).toMatchObject({ ok: true, value: { wanted: { thorn: { ...thorn, height: 6, rest: 'table' } } } });
   });
   it('says plainly that a thing is not in the library', () => {
@@ -314,6 +316,23 @@ describe('slips that can only mean one thing', () => {
     whole: 'The lamp stood on a rock.',
     paragraphs: new Map([['p1', 'The lamp stood on a rock for 81 days.']]),
   };
+  it('writes ids small, and leaves names that are read as they are', () => {
+    const stage = {
+      things: { H4: { is: 'clock', sign: 'H4' } },
+      beats: [{ p: 'p1', main: 'H4', now: { H4: 'stopped' } }],
+    };
+    expect(withPlainIds({ thread: 'H4', stages: [stage] })).toEqual({
+      thread: 'h4',
+      stages: [
+        { things: { h4: { is: 'clock', sign: 'H4' } }, beats: [{ p: 'p1', main: 'h4', now: { h4: 'stopped' } }] },
+      ],
+    });
+  });
+  it('writes a number as its paragraph writes it', () => {
+    const paragraphs = new Map([['p1', 'A prize of £20,000 waited.']]);
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '20000' }] };
+    expect(tidyStage(stage, { whole: '', paragraphs })).toMatchObject({ beats: [{ number: '£20,000' }] });
+  });
   it('leaves out a number, a label and a state that say nothing true', () => {
     const beat = { p: 'p1', shot: 'alone', main: 'lamp' };
     const strange = { number: '82', label: { on: 'lamp', text: 'despair' }, now: { lamp: 'sad' } };
