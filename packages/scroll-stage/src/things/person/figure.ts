@@ -47,7 +47,7 @@ function drawCloak(pen: Pen, { joints, tones, wind, time }: Figure): void {
       [nx, ny - 1.4],
       [nx - 5 - wind * 6, ny + 6 - flutter * 0.4],
       [end[0] - 1.4, end[1] - 1],
-      [end[0] + 3.6, Math.min(0, end[1] + 2.2 + wind * 2)],
+      [end[0] + 3.6, Math.min(0, end[1] + 2.4 + wind * 6)],
       [bx + 2.4, Math.min(0, by + 4 - wind * 3)],
       onSpine(joints, 1.4, 4),
     ],

@@ -14,6 +14,12 @@ export interface Horse {
   readonly behind?: boolean;
 }
 
+/** How far the back of the horse is from where it stands, at this moment of the stride: what rides on it goes with it. */
+export function horseLift({ phase, go, kind }: Gait): number {
+  const gallop = kind === 'gallop';
+  return Math.sin(phase * (gallop ? 1 : 2)) * (gallop ? 2.2 : 1.3) * go - (gallop ? go * 2.6 : 0);
+}
+
 /** A horse in side view with its hooves on 0, some 84 long and 63 high, facing right. */
 export function drawHorse(pen: Pen, { gait, tones, tack, behind = false }: Horse): void {
   const { phase, go, kind } = gait;
@@ -26,7 +32,7 @@ export function drawHorse(pen: Pen, { gait, tones, tack, behind = false }: Horse
   // A trot moves legs in crossed pairs, a gallop moves the fore pair and then the hind pair.
   const pair = gallop ? 0.55 : Math.PI + 0.5;
   pen.save();
-  pen.translate(0, sink - (gallop ? go * 2.6 : 0));
+  pen.translate(0, horseLift(gait));
   if (gallop) {
     pen.translate(0, -28);
     pen.rotate(Math.sin(phase + 1.3) * 0.06 * go);
