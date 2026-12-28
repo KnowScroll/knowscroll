@@ -110,6 +110,29 @@ function decode(text: string): string {
     return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : ' ';
   });
 }
+/** The writer is offered at most 600 letters at a time, so a longer quotation is cut before that, with its marks around each piece. */
+const QUOTED_PIECE = 560;
+function piecesOf(words: string): readonly string[] {
+  if (words.length <= QUOTED_PIECE) return [words];
+  const pieces: string[] = [];
+  for (const sentence of words.replace(/<[^>]*>/gu, ' ').split(/(?<=[.!?])\s+(?=\p{Lu})/u)) {
+    const last = pieces.at(-1);
+    if (last !== undefined && last.length + sentence.length < QUOTED_PIECE)
+      pieces[pieces.length - 1] = `${last} ${sentence}`;
+    else pieces.push(sentence);
+  }
+  return pieces;
+}
+/** The paragraphs of a quotation, each between quotation marks, and then who said it when the page names them. */
+function inMarks(quotation: string): string {
+  const [, speaker = ''] = /<cite\b[^>]*>([\s\S]*?)<\/cite\s*>/iu.exec(quotation) ?? [];
+  const paragraphs = [...quotation.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/giu)].map((found) => found[1] ?? '');
+  const by = speaker === '' ? '' : ` (${speaker})`;
+  return (paragraphs.length === 0 ? [quotation] : paragraphs)
+    .flatMap(piecesOf)
+    .map((piece) => `<p>“${piece.trim()}”${by}</p>`)
+    .join('');
+}
 /**
  * The part of a page that is prose: comments, scripts, navigation, footnote markers, typeset maths and reference lists are gone, an
  * arXiv abstract becomes a paragraph, and the `main` or `article` element is taken when the page has one. Both the passages and the links
@@ -125,7 +148,9 @@ function bodyOf(html: string): string {
     .replace(/<math\b[\s\S]*?<\/math\s*>/giu, ' ')
     .replace(/<ol\b[^>]*\bclass="[^"]*\breferences\b[^"]*"[^>]*>[\s\S]*?<\/ol\s*>/giu, ' ')
     // An arXiv abstract page keeps its abstract in a blockquote rather than a paragraph.
-    .replace(/<blockquote\b[^>]*\bclass="[^"]*\babstract\b[^"]*"[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, '<p>$1</p>');
+    .replace(/<blockquote\b[^>]*\bclass="[^"]*\babstract\b[^"]*"[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, '<p>$1</p>')
+    // A quotation set apart has no marks of its own. Without them nobody can tell later whose words these are.
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote\s*>/giu, (_whole, words: string) => inMarks(words));
   const main = /<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/iu.exec(body);
   if (main?.[2]) body = main[2];
   return body;

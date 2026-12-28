@@ -31,16 +31,17 @@ export const FINE_COLLARS = {
     sweeps(pen, tones.cut, [[[-20, -14], [-18, -5], [-20, 3], 0.9]]);
   },
   bustle: (pen, tones) => {
+    // A string of pearls low on a long neck.
     for (const [x, y] of [
-      [-10, -27],
-      [-6.4, -24],
-      [-2.4, -22],
-      [2, -20.6],
-      [6, -20.6],
+      [-12, -23],
+      [-8, -20.4],
+      [-3.6, -18.8],
+      [1, -18],
+      [5.6, -18.2],
+      [10, -19.4],
     ] as const)
-      dot(pen, x, y, 2.6, tones.ink);
-    sweeps(pen, tones.paper, [[[-10, -25], [-2, -19], [8, -18.4], 0.9]]);
-    for (const y of [-12, -6, 0]) dot(pen, 8 + y * 0.1, y, 1.1, tones.cut);
+      dot(pen, x, y, 1.7, tones.paper);
+    for (const y of [-10, -4, 2]) dot(pen, 8 + y * 0.1, y, 1.1, tones.cut);
     sweeps(pen, tones.cut, [
       [[-22, -17], [-14, -8], [-14, 3], 1.1],
       [[18, -10], [14, -4], [13, 3], 0.9],
@@ -73,6 +74,19 @@ export const FINE_COLLARS = {
       [[13, -18], [8, -8], [2, 3], 1],
       [[-30, -9], [-28, -3], [-29, 3], 0.8],
     ]);
+  },
+  robe: (pen, tones) => {
+    // A cloth thrown over the far shoulder and across the chest, held by a round clasp.
+    sweeps(pen, tones.paper, [
+      [[-12, -22], [-1, -12], [10, -17], 1.3],
+      [[14, -18], [2, -4], [-20, 3], 2.6],
+    ]);
+    sweeps(pen, tones.cut, [
+      [[20, -13], [9, -2], [-6, 3], 1.1],
+      [[-25, -15], [-22, -6], [-25, 3], 1],
+    ]);
+    dot(pen, 14.6, -16, 2.6, tones.paper);
+    dot(pen, 14.6, -16, 1, tones.ink);
   },
   royal: (pen, tones) => {
     blob(

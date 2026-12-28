@@ -1,96 +1,67 @@
-import { curve, dot, line, type Spot } from '../../pen/marks.js';
-import { clamp, mix, ramp } from '../../pen/numbers.js';
+import { line, type Spot } from '../../pen/marks.js';
+import { clamp } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { INK, PAPER, WARM, YELLOW } from '../../pen/tones.js';
+import { INK, PAPER } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
-import { disc, inked } from '../nature/edge.js';
-import { pulse } from './pulse.js';
-import { membrane } from './wall.js';
+import { core, firing, flesh } from './nerve-parts.js';
+import { mitochondrion } from './wall.js';
 
-/** The wall from the end of the arm, over the cup at the left and back, as parts of the box. */
-const WALL: readonly Spot[] = [
-  [0.5, -0.1],
-  [0.3, -0.11],
-  [0.14, -0.15],
-  [0.01, -0.33],
-  [-0.2, -0.45],
-  [-0.42, -0.46],
-  [-0.475, -0.37],
-  [-0.38, -0.27],
-  [-0.3, -0.12],
-  [-0.285, 0],
-  [-0.3, 0.12],
-  [-0.38, 0.27],
-  [-0.475, 0.37],
-  [-0.42, 0.46],
-  [-0.2, 0.45],
-  [0.01, 0.33],
-  [0.14, 0.15],
-  [0.3, 0.11],
-  [0.5, 0.1],
-];
-
-/** The little cups on the face that faces left, which catch what comes across. */
-function catchers(pen: Pen, { width, height }: PieceLook): void {
-  const size = clamp(height * 0.055, 2.6, 7);
-  for (const [x, y, turn] of [
-    [-0.36, -0.25, 0.75],
-    [-0.295, -0.09, 0.2],
-    [-0.295, 0.09, -0.2],
-    [-0.36, 0.25, -0.75],
-  ] as const) {
-    pen.save();
-    pen.translate(x * width - 2, y * height);
-    pen.rotate(turn);
-    curve(
-      pen,
-      [
-        [-size, -size * 0.85],
-        [-size * 0.15, -size * 0.55],
-        [0, 0],
-        [-size * 0.15, size * 0.55],
-        [-size, size * 0.85],
-      ],
-      false,
-    );
-    inked(pen, 2);
-    pen.restore();
-  }
+/** A shallow cup that faces left, drawn out at its back into an arm that leaves at the right. */
+function cup(pen: Pen, { width, height }: PieceLook): void {
+  const [lip, right] = [-width / 2 + width * 0.09, width / 2];
+  const [arm, broad] = [height * 0.1, height / 2 - 4];
+  pen.beginPath();
+  pen.moveTo(lip, -broad);
+  pen.bezierCurveTo(-width * 0.06, -broad, -width * 0.08, -arm, width * 0.14, -arm);
+  pen.lineTo(right, -arm);
+  pen.lineTo(right, arm);
+  pen.lineTo(width * 0.14, arm);
+  pen.bezierCurveTo(-width * 0.08, arm, -width * 0.06, broad, lip, broad);
+  // The hollow of the cup.
+  pen.bezierCurveTo(-width * 0.2, broad * 0.6, -width * 0.2, -broad * 0.6, lip, -broad);
+  pen.closePath();
 }
 
-function kernel(pen: Pen, { width, height, thread }: PieceLook): void {
-  const radius = height * 0.13;
-  disc(pen, -width * 0.09, 0, radius, thread ? YELLOW : WARM[2], 2);
-  dot(pen, -width * 0.08, -radius * 0.16, Math.max(1.6, radius * 0.3), INK);
-  line(
-    pen,
-    [
-      [width * 0.04, -height * 0.02],
-      [width * 0.5, -height * 0.025],
-    ],
-    INK,
-    1,
-    [9, 3],
-  );
+/** The short stubs on the face of the cup, each with a little fork that catches what comes across. */
+function receivers(pen: Pen, { width, height }: PieceLook): void {
+  const size = clamp(height * 0.075, 3, 9);
+  const lip = -width / 2 + width * 0.09;
+  for (const [y, inward] of [
+    [-0.27, 0.105],
+    [-0.09, 0.152],
+    [0.09, 0.152],
+    [0.27, 0.105],
+  ] as const) {
+    const base: Spot = [lip + width * inward, y * height];
+    const neck: Spot = [base[0] - size, base[1]];
+    for (const [colour, extra] of [
+      [PAPER, 2.4],
+      [INK, 0],
+    ] as const) {
+      line(pen, [base, neck], colour, 2.6 + extra);
+      line(
+        pen,
+        [[neck[0] - size * 0.6, neck[1] - size * 0.7], neck, [neck[0] - size * 0.6, neck[1] + size * 0.7]],
+        colour,
+        2.4 + extra,
+      );
+    }
+  }
 }
 
 /** The next nerve: a cup at the left that catches, and an arm that goes off to the right. */
 export const drawNerveStart: DrawPiece = (pen, look) => {
-  const { width, height, time, thread } = look;
-  const spots = WALL.map(([x, y]): Spot => [x * width, y * height]);
-  pen.save();
-  pen.fade(0.45);
-  curve(pen, spots, false);
-  pen.fill(thread ? YELLOW : PAPER);
-  pen.restore();
-  kernel(pen, look);
-  const road = {
-    from: -width * 0.22,
-    to: width / 2 - 4,
-    half: (x: number) => mix(0.36, 0.1, ramp(-0.08 * width, 0.22 * width, x)) * height,
-  };
-  pulse(pen, road, look.is('firing'), time + look.seed, thread);
-  curve(pen, spots, false);
-  membrane(pen, thread);
-  catchers(pen, look);
+  const { width, height, thread } = look;
+  flesh(pen, () => cup(pen, look), thread);
+  core(pen, width * 0.04, width / 2 - 2);
+  mitochondrion(pen, -width * 0.1, 0, 1.45, Math.min(height * 0.15, width * 0.1));
+  const [lip, broad] = [-width / 2 + width * 0.09, height / 2 - 4];
+  const glows: readonly Spot[] = [
+    [lip, -broad],
+    [-width * 0.25, 0],
+    [lip, broad],
+  ];
+  const arm = { from: width * 0.1, to: width / 2 - 8, half: height * 0.1 };
+  firing(pen, () => cup(pen, look), glows, arm, look);
+  receivers(pen, look);
 };

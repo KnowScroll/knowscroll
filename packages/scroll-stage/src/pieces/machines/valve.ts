@@ -1,73 +1,59 @@
-import { line, shape, type Spot } from '../../pen/marks.js';
-import { TAU } from '../../pen/numbers.js';
+import { line, type Spot } from '../../pen/marks.js';
 import type { DrawPiece } from '../look.js';
 import { cutColour, edged } from '../rim.js';
-import { alongLonger, hatch, pin } from './metal.js';
-import { WALL } from './tube.js';
+import { hatch, pin } from './metal.js';
 
-const rect = (left: number, top: number, width: number, height: number): readonly Spot[] => [
-  [left, top],
-  [left + width, top],
-  [left + width, top + height],
-  [left, top + height],
-];
-
-/** A short piece of pipe cut open, and in it a flap that hangs from one wall against a seat on the other. */
-export const drawValve: DrawPiece = (pen, look) => {
-  const { thread, seed, is } = look;
-  alongLonger(pen, look, (long, short) => {
-    const wall = Math.min(WALL, short / 5);
-    const [half, high] = [long / 2, short / 2];
-    const bore = short - wall * 2;
-    shape(pen, rect(-half, -high + wall, long, bore), 'rgba(242,232,208,.2)', 0);
-    for (const top of [-high, high - wall]) {
-      edged(pen, rect(-half, top, long, wall), thread, seed);
-      hatch(pen, -half, top, long, wall, thread);
-    }
-    // A collar at each end, where the pipe would go on.
-    const collar = Math.min(6, long * 0.08);
-    for (const x of [-half, half - collar])
-      for (const top of [-high, high - wall * 1.9]) edged(pen, rect(x, top, collar, wall * 1.9), thread, seed + 1);
-
-    // The hinge stands so that the flap, swung open, still lies inside the pipe.
-    const hinge = -Math.min(bore, long * 0.7) / 2;
-    const thick = Math.min(8, Math.max(2.4, bore * 0.13));
-    const reach = Math.min(bore, long / 2 - hinge - 3);
-    // The seat it shuts against, on the side the flow comes from.
-    edged(
-      pen,
-      [
-        [hinge - thick * 2.2, high - wall],
-        [hinge - thick * 0.6, high - wall - thick * 1.6],
-        [hinge - thick * 0.6, high - wall],
-      ],
-      thread,
-      seed + 2,
-    );
-    pen.save();
-    pen.translate(hinge, -high + wall);
-    pen.rotate(-is('open') * TAU * 0.21);
-    edged(
-      pen,
-      [
-        [-thick / 2, 0],
-        [thick / 2, 0],
-        [thick * 0.66, reach - 1],
-        [-thick * 0.66, reach - 1],
-      ],
-      thread,
-      seed + 3,
-    );
-    line(
-      pen,
-      [
-        [-thick * 0.1, thick],
-        [-thick * 0.1, reach - thick],
-      ],
-      cutColour(thread),
-      0.9,
-    );
-    pen.restore();
-    pin(pen, hinge, -high + wall, thick * 0.9, thread);
-  });
+/** A plate with a sloping hole, and a disc with the same slope that sits in it on a stem; open, the disc is lifted clear. */
+export const drawValve: DrawPiece = (pen, { width, height, thread, seed, is }) => {
+  const [half, high] = [width / 2 - 2, height / 2 - 1];
+  const plate = Math.max(9, Math.min(height * 0.22, 24));
+  const disc = plate * 1.05;
+  const mouth = Math.max(10, Math.min(half * 0.62, height * 0.62, 70));
+  const slope = plate * 0.6;
+  // The seat lies low enough for the disc to rise above it inside the box.
+  const top = Math.min(high - plate - 2, height * 0.14);
+  for (const way of [-1, 1]) {
+    const seat: readonly Spot[] = [
+      [way * half, top],
+      [way * mouth, top],
+      [way * (mouth - slope), top + plate],
+      [way * half, top + plate],
+    ];
+    edged(pen, seat, thread, seed);
+    hatch(pen, way < 0 ? -half : mouth, top, half - mouth, plate, thread);
+  }
+  const lift = is('open') * Math.max(4, Math.min(height * 0.34, top + high - 4));
+  const y = top - lift;
+  const stem = Math.max(2.4, Math.min(5, width * 0.035));
+  // The stem runs up through a guide that holds it straight.
+  edged(
+    pen,
+    [
+      [-stem / 2, -high + 2],
+      [stem / 2, -high + 2],
+      [stem / 2, y + 2],
+      [-stem / 2, y + 2],
+    ],
+    thread,
+    seed + 1,
+  );
+  pin(pen, 0, -high + 3 + stem, stem * 1.1, thread);
+  const face: readonly Spot[] = [
+    [-mouth - 1, y - disc * 0.35],
+    [mouth + 1, y - disc * 0.35],
+    [mouth, y],
+    [mouth - slope, y + disc * 0.85],
+    [-mouth + slope, y + disc * 0.85],
+    [-mouth, y],
+  ];
+  edged(pen, face, thread, seed + 2);
+  line(
+    pen,
+    [
+      [-mouth + 3, y + 1],
+      [mouth - 3, y + 1],
+    ],
+    cutColour(thread),
+    1.2,
+  );
 };

@@ -49,6 +49,16 @@ export const WORLD = {
   },
   wave: { size: [200, 130], rest: 'water', states: ['breaking'], outside: true, words: 'a great wave' },
   fire: { size: [90, 96], rest: 'ground', states: ['burning', 'out'], canBeThread: true, words: 'a fire' },
+  'water-jet': {
+    size: [100, 150],
+    rest: 'ground',
+    looks: ['geyser', 'fountain', 'burst-pipe'],
+    states: ['quiet', 'spouting', 'steaming'],
+    canBeThread: true,
+    outside: true,
+    words: 'water shooting out of the ground',
+    note: 'spouting stands three times as high as a grown person',
+  },
   cloud: { size: [150, 64], rest: 'air', states: ['white', 'dark'], count: [1, 5], outside: true, words: 'clouds' },
   lightning: {
     size: [90, 200],

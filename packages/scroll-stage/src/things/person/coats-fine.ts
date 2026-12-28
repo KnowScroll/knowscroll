@@ -106,6 +106,42 @@ export const FINE_COATS = {
     );
     dot(pen, 2.4, 6.8, 0.75, paper);
   },
+  robe: (pen, { cut, paper }) => {
+    // A band at the neck, against which the beard stands, the fold of a cloth thrown over one shoulder, and a cord.
+    line(
+      pen,
+      [
+        [-1.4, -12.8],
+        [1.4, -9.8],
+        [4.4, -9],
+      ],
+      paper,
+      0.9,
+    );
+    line(
+      pen,
+      [
+        [2.8, -12],
+        [0.4, -7.4],
+        [-3.8, -3.6],
+      ],
+      paper,
+      0.8,
+    );
+    line(
+      pen,
+      [
+        [-3.3, -2],
+        [3.4, -2.6],
+      ],
+      cut,
+      0.8,
+    );
+    cuts(pen, cut, [
+      [-2.6, -10.6, 5.6, 0.35, 1],
+      [1.6, -2.4, 4.4, 0.35, 1.3],
+    ]);
+  },
   royal: (pen, { ink, paper, cut }) => {
     blob(
       pen,

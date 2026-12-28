@@ -24,7 +24,11 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   bustle: { along: 1.92, flare: 5.2, train: 2.4, waist: 1.9 },
   gown: { along: 1.95, flare: 6.4, train: 5.5, waist: 1.9 },
   habit: { along: 1.82, flare: 3.4, train: 0, waist: 3.4 },
-  royal: { along: 1.9, flare: 4.6, train: 4, waist: 3.6 },
+  royal: { along: 0.7, flare: 4, train: 0, waist: 3.8 },
+  sweater: { along: 0.1, flare: 2.7, train: 0, waist: 3.4 },
+  jumper: { along: 0.08, flare: 2.7, train: 0, waist: 2.6 },
+  robe: { along: 1.6, flare: 3.6, train: 0, waist: 3.2 },
+  frockcoat: { along: 0.9, flare: 3, train: 0, waist: 3.4 },
 };
 
 /** A white thing with a black edge: an apron, a coat of the laboratory. */
@@ -40,9 +44,10 @@ function trim(pen: Pen, { hemFront, hemBack }: Skirt, coat: Coat, tones: Tones):
     mix(hemBack[0], hemFront[0], share),
     mix(hemBack[1], hemFront[1], share) - rise + 2.6 * share * (1 - share),
   ];
-  // A band only reads while the hem lies along the ground; lifted by a knee it would be a stripe through the air.
-  const lifted = -Math.min(hemFront[1], hemBack[1]);
-  const flat = clamp(1 - (lifted - 4) / 4);
+  // A band only reads while the hem lies level; thrown over a knee it would be a stripe through the air. A queen's lies
+  // along the ground, a king's hangs at the knee.
+  const askew = coat === 'royal' ? Math.abs(hemFront[1] - hemBack[1]) : -Math.min(hemFront[1], hemBack[1]);
+  const flat = clamp(1 - (askew - 4) / 4);
   if (flat <= 0) return;
   pen.save();
   pen.fade(flat);

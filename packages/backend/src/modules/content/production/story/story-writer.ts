@@ -69,10 +69,10 @@ export const ANSWER_RULES = `Answer with one JSON object and nothing else, the w
 export const TRUTH_RULES = `THE TRUTH
 - Every fact, number, name, date, quotation and cause stands in a passage that the paragraph cites. Give an effect the size the passage gives it. If the passages do not say why, do not say why.
 - Do not make up what somebody felt, wore, saw, said, wanted or thought. If it is not in a passage, it did not happen. This holds for the plan too: when a beat or the last line of the plan says more than the passages, follow the passages.
-- Write a number as the passage writes it. Do not add up, convert or round.
+- Write a number as the passage writes it. Do not add up, convert or round. When the story jumps to another year, say the year: "that summer" and "three days later" count from the last thing you told.
 - A real doubt is said in the sentence where it belongs: "Nobody saw them go." What somebody only believed or worked out afterwards is told as theirs and in its place: "He thought the sea had taken them", not "The sea took them".
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
-- A quotation is a paragraph of its own, in the person's own mouth (never a sentence that a passage tells about them), word for word from a passage and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
+- A quotation is a paragraph of its own, in the person's own mouth: only words that stand between quotation marks in a passage, never a sentence that a passage tells about them. Word for word and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
 - A short line that only carries the reader on and adds no fact is welcome, with "cites": []. "Now look again at those 108 mills."`;
 
 const RULES = `You tell one short true story on a phone. It is read one small paragraph at a time, and a drawing above the words changes with each paragraph. People open this instead of a feed. They were not looking to be taught, and they leave the moment it sounds like school or like an encyclopedia.

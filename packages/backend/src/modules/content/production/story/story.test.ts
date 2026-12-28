@@ -139,6 +139,11 @@ describe('the words step', () => {
       'not word for word',
     ],
     [
+      'the words of the encyclopedia, given to a person',
+      { quote: 'He called and nobody came.', by: 'the relief keeper', cites: ['e3'] },
+      'the words of the passage, not of the relief keeper',
+    ],
+    [
       'a sentence about the speaker, given as their own words',
       { quote: 'That day, he said, was the longest of his life.', by: 'the relief keeper', cites: ['e3'] },
       'it is not what they said',
@@ -146,6 +151,11 @@ describe('the words step', () => {
     [
       'a word about the telling',
       { text: 'Each one is a change you could draw.', cites: [] },
+      'talks about the telling',
+    ],
+    [
+      'a word about the sources',
+      { text: 'Why they changed ships the sources do not say.', cites: [] },
       'talks about the telling',
     ],
     ['the voice of school', { text: 'This shows how dangerous the work was.', cites: ['e1'] }, 'sounds like school'],

@@ -73,13 +73,13 @@ function toque(pen: Pen, { ink, paper, mid }: Tones): void {
     pen,
     [
       [-17, -80],
-      [-28, -92],
-      [-20, -102],
-      [-9, -100],
-      [-2, -108],
-      [9, -101],
-      [20, -103],
-      [24, -92],
+      [-28, -88],
+      [-20, -95],
+      [-9, -93],
+      [-2, -99],
+      [9, -94],
+      [20, -96],
+      [24, -87],
       [15, -79],
     ],
     paper,
@@ -204,29 +204,135 @@ function kerchief(pen: Pen, { ink, cut }: Tones): void {
     dot(pen, x, y, 1, cut);
 }
 
+/** A silk hat that sits on the skull: its curled brim follows the line of the hair, its crown stays in the picture. */
+function topHat(pen: Pen, { ink, cut, paper }: Tones): void {
+  blob(
+    pen,
+    [
+      [-19, -72],
+      [-22, -97],
+      [-4, -100],
+      [15, -98],
+      [13, -74],
+    ],
+    ink,
+  );
+  blob(
+    pen,
+    [
+      [-28, -70],
+      [-23, -74],
+      [-3, -76],
+      [17, -77],
+      [25, -81],
+      [24, -74],
+      [16, -71],
+      [-3, -69],
+      [-22, -67],
+    ],
+    ink,
+  );
+  line(
+    pen,
+    [
+      [-19, -77],
+      [-3, -79],
+      [13, -78.6],
+    ],
+    paper,
+    2.4,
+  );
+  sweeps(pen, cut, [
+    [[-16, -83], [-17, -91], [-18, -96], 1.4],
+    [[-10, -82], [-11, -90], [-11, -97], 0.8],
+    [[-25, -69.6], [-3, -73], [23, -77], 0.9],
+  ]);
+}
+
+/** A lady's hat: a wide brim tipped over the brow, and a white ostrich feather curling back from the crown. */
+function featheredHat(pen: Pen, { ink, cut, paper }: Tones): void {
+  blob(
+    pen,
+    [
+      [-17, -74],
+      [-16, -88],
+      [-2, -92],
+      [11, -88],
+      [13, -78],
+    ],
+    ink,
+  );
+  blob(
+    pen,
+    [
+      [-31, -70],
+      [-10, -78],
+      [12, -82],
+      [33, -77],
+      [31, -73],
+      [10, -74],
+      [-10, -70],
+      [-28, -65],
+    ],
+    ink,
+  );
+  line(
+    pen,
+    [
+      [-17, -79],
+      [-2, -82],
+      [12, -83],
+    ],
+    paper,
+    2,
+  );
+  blob(
+    pen,
+    [
+      [7, -86],
+      [1, -94],
+      [-11, -98],
+      [-24, -97],
+      [-35, -90],
+      [-38, -79],
+      [-33, -73],
+      [-32, -80],
+      [-27, -86],
+      [-15, -87],
+      [-3, -85],
+    ],
+    paper,
+  );
+  pen.stroke(ink, 0.9);
+  // The quill, and the barbs that hang from it on both sides.
+  sweeps(pen, ink, [
+    [[6, -87], [-18, -99], [-35, -77], 1],
+    [[-3, -92], [-4, -89], [-8, -87], 0.6],
+    [[-11, -94], [-13, -90], [-17, -88], 0.6],
+    [[-20, -94], [-22, -89], [-26, -87], 0.6],
+    [[-28, -90], [-31, -84], [-33, -79], 0.6],
+    [[-8, -93], [-12, -97], [-17, -97], 0.6],
+    [[-23, -92], [-29, -94], [-33, -89], 0.6],
+  ]);
+  sweeps(pen, cut, [[[-24, -69], [2, -77], [29, -75.6], 0.9]]);
+}
+
 const CUT_FOR_PORTRAIT: Partial<Record<Wardrobe['hat'], (pen: Pen, tones: Tones) => void>> = {
   crest: helmet,
   chef: toque,
+  top: topHat,
+  plumed: featheredHat,
   wide: (pen, tones) => broadHat(pen, tones, false),
   straw: (pen, tones) => broadHat(pen, tones, true),
   scarf: kerchief,
 };
 
 /** How far the small figure's hat is grown: across and up. The tall ones are pressed down to stay near the frame. */
-const SCALES: Partial<Record<Wardrobe['hat'], readonly [number, number]>> = {
-  top: [6, 3.3],
-  shako: [6, 2.9],
-  plumed: [5, 3.4],
+const SCALES: Partial<Record<Wardrobe['hat'], readonly [number, number, number]>> = {
+  shako: [6, 2.2, -64],
+  crown: [6, 3.5, -62],
 };
-const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set([
-  'felt',
-  'cap',
-  'tricorn',
-  'bicorne',
-  'souwester',
-  'top',
-  'sailor',
-]);
+const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set(['felt', 'cap', 'tricorn', 'bicorne', 'souwester', 'sailor']);
 
 export function drawBigHat(pen: Pen, { hat }: Wardrobe, tones: Tones): void {
   if (hat === 'none') return;
@@ -235,9 +341,9 @@ export function drawBigHat(pen: Pen, { hat }: Wardrobe, tones: Tones): void {
     carved(pen, tones);
     return;
   }
-  const [across, high] = SCALES[hat] ?? [6, 4.3];
+  const [across, high, rim] = SCALES[hat] ?? [6, 4.3, -62];
   pen.save();
-  pen.translate(-2.4, hat in SCALES ? -65 : -62);
+  pen.translate(-2.4, rim);
   pen.scale(across, high);
   drawHat(pen, hat, tones);
   pen.restore();

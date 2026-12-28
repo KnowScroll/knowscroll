@@ -1,6 +1,7 @@
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
+import { quotationFault } from './quotation.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
@@ -77,7 +78,7 @@ Give this:
 - "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. When the subject asks to show how, why or what happens inside, it is never null: the people are the way in, and this is what the reader came to see. Otherwise null.
 - "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. "opens" and "closes" say what it is doing then, and "cites" names the passages that tell its end. Do not give the object an end that nobody reports.
 - "lastLine": the last line of the story. It ends on the thread. It is not a summary, a lesson or a prize.
-- "quote": something that one of the people really said or wrote, in their own mouth ("I will", not "he said that he would"), at most 40 words, copied letter by letter from a passage, when it is worth hearing and belongs to a beat: {"words": "...", "by": "...", "cites": ["e12"]}. Otherwise null.
+- "quote": something that one of the people really said or wrote, in their own mouth ("I will", not "he said that he would"), at most 40 words, copied letter by letter from between quotation marks in a passage, when it is worth hearing and belongs to a beat: {"words": "...", "by": "...", "cites": ["e12"]}. Otherwise null.
 
 The writer sees only the passages you cite, so cite for each beat everything it needs: where, when, who, and what makes it alive.
 
@@ -113,6 +114,13 @@ export function askToMendStory(input: StoryPlanInput, reply: string, faults: rea
   };
 }
 
+/** The quotation of a plan when a passage really quotes it. The story does not need one, so a wrong one is left out and not asked for again. */
+function spokenIn({ quote }: StoryPlan, passages: readonly EvidencePassage[]): StoryPlan['quote'] {
+  if (!quote) return null;
+  const cited = passages.filter((passage) => quote.cites.includes(passage.handle)).map((passage) => passage.text);
+  return quotationFault({ quote: quote.words, by: quote.by }, cited) === null ? quote : null;
+}
+
 export function readStory(reply: string, input: StoryPlanInput): StepResult<StoryFound> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
@@ -128,5 +136,6 @@ export function readStory(reply: string, input: StoryPlanInput): StepResult<Stor
     faults.push({ at: 'cites', problem: `there is no passage ${[...new Set(strange)].join(', ')}` });
   if (plan.inside === null && ASKS_TO_SHOW.test(input.brief))
     faults.push({ at: 'inside', problem: 'the subject asks to show how it works, and the story never shows it' });
-  return faults.length === 0 ? { ok: true, value: { kind: 'story', plan } } : { ok: false, faults };
+  if (faults.length > 0) return { ok: false, faults };
+  return { ok: true, value: { kind: 'story', plan: { ...plan, quote: spokenIn(plan, input.passages) } } };
 }

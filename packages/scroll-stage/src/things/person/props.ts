@@ -1,14 +1,7 @@
 import { box, cuts, line, shape, blob } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import type { Tones } from '../../pen/tones.js';
 import { blanket, dropping, pillow, sack } from './bedding.js';
-import type { Joints } from './skeleton.js';
-
-export interface Scene {
-  readonly joints: Joints;
-  readonly tones: Tones;
-  readonly time: number;
-}
+import type { Scene } from './scene.js';
 
 /** What a state needs besides the body: something to sit on, to climb, to lie under, to be busy with. */
 export interface Prop {

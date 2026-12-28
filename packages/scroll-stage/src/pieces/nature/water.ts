@@ -1,7 +1,7 @@
-import { cuts, gouge, line, type Gouge, type Spot } from '../../pen/marks.js';
+import { cuts, line, type Gouge, type Spot } from '../../pen/marks.js';
 import { chance, clamp, mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { INK, PAPER, WATER, YELLOW } from '../../pen/tones.js';
+import { INK, PAPER, WARM, WATER, YELLOW } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
 import { inked } from './edge.js';
 
@@ -87,41 +87,66 @@ function bubbles(pen: Pen, tank: Tank, share: number, look: PieceLook): void {
   }
 }
 
-/** Ice grows down from the surface: a pale sheet with its facets and a crack. */
-function ice(pen: Pen, tank: Tank, top: readonly Spot[], share: number, look: PieceLook): void {
+/** Ice grows down from the surface: a pale block with round corners, frost on top, bubbles caught in it, two cracks. */
+function ice(pen: Pen, tank: Tank, share: number, look: PieceLook): void {
   const width = tank.right - tank.left;
   const under = tank.level + (tank.foot - tank.level) * share;
-  pen.save();
-  outlineOf(pen, { ...tank, foot: under }, top);
-  pen.fade(0.82);
-  pen.fill(look.thread ? '#FFF0A0' : '#DCE3DE');
-  pen.restore();
-  line(
-    pen,
-    [
-      [tank.left, under],
-      [tank.right, under],
-    ],
-    INK,
-    1.2,
-  );
-  const facets = Math.round(clamp(width / 45, 1, 6));
-  for (let index = 0; index < facets; index += 1) {
-    // A crack that forks, slanting one way or the other.
-    const x = tank.left + ((index + 0.3 + chance(index + look.seed) * 0.4) / facets) * width;
-    const lean = index % 2 === 0 ? 1 : -1;
-    const reach = (under - tank.level) * (0.5 + chance(index + 20) * 0.4);
-    const inside = (along: number): number => clamp(along, tank.left + 3, tank.right - 3);
-    const knee: Spot = [inside(x + lean * reach * 0.22), tank.level + reach * 0.45];
-    line(pen, [[x, tank.level + 2], knee, [inside(knee[0] - lean * reach * 0.1), tank.level + reach]], INK, 1);
-    line(pen, [knee, [inside(knee[0] + lean * reach * 0.3), knee[1] + reach * 0.16]], INK, 0.8);
-  }
+  const deep = under - tank.level;
+  const round = Math.min(14, width * 0.12, deep * 0.3);
   pen.beginPath();
-  for (let index = 0; index < facets * 3; index += 1) {
-    const x = tank.left + 3 + chance(index + 60) * Math.max(0, width - 16);
-    const y = tank.level + 4 + chance(index + 90) * Math.max(0, under - tank.level - 8);
-    gouge(pen, x, y, 9, 1.3, -0.6);
+  pen.moveTo(tank.left, tank.level);
+  pen.lineTo(tank.right - round, tank.level);
+  pen.quadraticCurveTo(tank.right, tank.level, tank.right, tank.level + round);
+  pen.lineTo(tank.right, under - round);
+  pen.quadraticCurveTo(tank.right, under, tank.right - round, under);
+  pen.lineTo(tank.left + round, under);
+  pen.quadraticCurveTo(tank.left, under, tank.left, under - round);
+  pen.closePath();
+  inked(pen, 1.8);
+  pen.fill(look.thread ? '#FFF0A0' : '#C9DAD8');
+  if (deep < 8) return;
+  // Two long cracks, pale with a shadow beside each.
+  for (const [from, to, share2] of [
+    [0.12, 0.5, 0.86],
+    [0.9, 0.62, 0.6],
+  ] as const) {
+    const spots: readonly Spot[] = [
+      [tank.left + width * from, tank.level + 5],
+      [tank.left + width * (from * 0.55 + to * 0.45), tank.level + deep * share2 * 0.36],
+      [tank.left + width * (from * 0.4 + to * 0.6), tank.level + deep * share2 * 0.56],
+      [tank.left + width * to, tank.level + deep * share2],
+    ];
+    line(
+      pen,
+      spots.map(([x, y]): Spot => [x + 1.8, y]),
+      WARM[1],
+      1.2,
+    );
+    line(pen, spots, PAPER, 2.4);
   }
+  for (let index = 0; index < Math.round(clamp(width / 26, 3, 9)); index += 1) {
+    const x = tank.left + 8 + chance(index + 60) * Math.max(0, width - 16);
+    const y = tank.level + 10 + chance(index + 90) * Math.max(0, deep - 16);
+    pen.beginPath();
+    pen.arc(x, y, 1.4 + chance(index + look.seed) * 2.4, 0, TAU);
+    pen.fill(PAPER);
+    pen.stroke(WARM[1], 0.8);
+  }
+  // Frost lies thick and lumpy along the top.
+  pen.beginPath();
+  pen.moveTo(tank.left, tank.level);
+  const lumps = Math.max(4, Math.round(width / 12));
+  for (let index = 0; index < lumps; index += 1) {
+    const x = tank.left + (index * width) / lumps;
+    const fall = 5 + chance(index + look.seed) * 6;
+    pen.quadraticCurveTo(
+      x + width / lumps / 2,
+      tank.level + Math.min(fall, deep * 0.3) * 2,
+      x + width / lumps,
+      tank.level,
+    );
+  }
+  pen.closePath();
   pen.fill(PAPER);
 }
 
@@ -138,17 +163,21 @@ export const drawWater: DrawPiece = (pen, look) => {
     level: -height / 2 + Math.min(height * 0.2, 2 + boiling * 9),
   };
   const top = surface(tank, look);
-  outlineOf(pen, tank, top);
-  inked(pen, 1.6);
-  pen.save();
-  outlineOf(pen, tank, top);
-  pen.fade(0.86);
-  pen.fill(look.thread ? YELLOW : WATER);
-  pen.restore();
-  ripplesInside(pen, tank, look);
-  if (frozen > 0.01) ice(pen, tank, top, frozen, look);
+  // Frozen right through, the ice is the whole body, with its own round edge.
+  if (frozen < 0.99) {
+    outlineOf(pen, tank, top);
+    inked(pen, 1.6);
+    pen.save();
+    outlineOf(pen, tank, top);
+    pen.fade(0.86);
+    pen.fill(look.thread ? YELLOW : WATER);
+    pen.restore();
+    ripplesInside(pen, tank, look);
+  }
+  if (frozen > 0.01) ice(pen, tank, frozen, look);
   if (boiling > 0.01) bubbles(pen, tank, boiling, look);
   // The surface itself, with the light just under it.
+  if (frozen >= 0.99) return;
   line(pen, top, INK, 2.2);
   line(
     pen,

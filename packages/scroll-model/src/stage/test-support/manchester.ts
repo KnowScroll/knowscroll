@@ -91,7 +91,7 @@ export const MANCHESTER_STAGING = {
       place: 'field',
       light: 'dusk',
       things: {
-        hands: { is: 'person', look: 'farmer', state: 'working', count: 7 },
+        hands: { is: 'person', look: 'farmer', state: 'hammering', count: 7 },
         corn: { is: 'sheaves', count: 12 },
       },
       beats: [

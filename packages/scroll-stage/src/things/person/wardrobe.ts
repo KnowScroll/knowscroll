@@ -18,7 +18,11 @@ export type Coat =
   | 'bustle'
   | 'gown'
   | 'habit'
-  | 'royal';
+  | 'royal'
+  | 'sweater'
+  | 'jumper'
+  | 'robe'
+  | 'frockcoat';
 export type Hat =
   | 'none'
   | 'felt'
@@ -37,7 +41,7 @@ export type Hat =
   | 'scarf'
   | 'plumed'
   | 'sailor';
-export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled';
+export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver';
 export type Held =
   | 'nothing'
   | 'cane'
@@ -54,18 +58,19 @@ export type Held =
   | 'phone'
   | 'basket'
   | 'clasp';
-export type Work = 'hammer' | 'scythe' | 'broom' | 'stir' | 'spade' | 'experiment';
 
 export interface Wardrobe {
   readonly coat: Coat;
   readonly hat: Hat;
   readonly hair: Hair;
-  readonly beard: 'none' | 'dark' | 'white';
+  /** A full beard is large enough to be seen on a small figure. */
+  readonly beard: 'none' | 'dark' | 'white' | 'full';
   readonly feet: 'shoe' | 'boot' | 'sandal' | 'trainer';
   readonly held: Held;
-  readonly work: Work;
   /** Small things that tell one look from another. */
-  readonly extras: readonly ('apron' | 'glasses' | 'sword' | 'braces' | 'satchel' | 'mask' | 'shawl' | 'epaulettes')[];
+  readonly extras: readonly (
+    'apron' | 'glasses' | 'sword' | 'braces' | 'satchel' | 'mask' | 'shawl' | 'epaulettes' | 'earring'
+  )[];
   /** Height against a grown man, size of the head against the body, and how bent the back is, in degrees. */
   readonly height: number;
   readonly head: number;
@@ -79,7 +84,6 @@ const GROWN: Wardrobe = {
   beard: 'none',
   feet: 'shoe',
   held: 'nothing',
-  work: 'hammer',
   extras: [],
   height: 1,
   head: 1,
@@ -93,42 +97,44 @@ export type PersonLook = (typeof PERSON_LOOKS)[number];
 
 export const WARDROBES: Readonly<Record<PersonLook, Wardrobe>> = {
   man: wears({ hat: 'felt' }),
-  woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', work: 'broom', extras: ['apron'], height: 0.96 }),
+  woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', extras: ['apron'], height: 0.96 }),
   gentleman: wears({ coat: 'tails', hat: 'top', held: 'cane' }),
-  lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', work: 'broom', height: 0.97 }),
+  lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', extras: ['earring'], height: 0.97 }),
   worker: wears({ coat: 'shirt', hat: 'cap', feet: 'boot', extras: ['braces'] }),
-  cook: wears({ coat: 'shirt', hat: 'chef', held: 'ladle', work: 'stir', extras: ['apron'] }),
-  boy: wears({ hat: 'cap', work: 'hammer', ...CHILD }),
-  girl: wears({ coat: 'girl-dress', hair: 'plaits', work: 'broom', ...CHILD }),
-  'old-man': wears({ coat: 'greatcoat', hair: 'bald', beard: 'white', held: 'stick', height: 0.95, stoop: 17 }),
+  cook: wears({ coat: 'shirt', hat: 'chef', held: 'ladle', extras: ['apron'] }),
+  boy: wears({ hat: 'cap', ...CHILD }),
+  girl: wears({ coat: 'girl-dress', hair: 'plaits', ...CHILD }),
+  'old-man': wears({ coat: 'frockcoat', hair: 'silver', beard: 'white', held: 'stick', height: 0.95, stoop: 26 }),
   'old-woman': wears({
     coat: 'dress',
     hat: 'scarf',
     held: 'stick',
-    work: 'broom',
     extras: ['shawl'],
     height: 0.9,
     stoop: 19,
   }),
   traveller: wears({ coat: 'cape', hat: 'wide', feet: 'boot', held: 'bundle' }),
-  sailor: wears({ coat: 'sailor', hat: 'sailor', work: 'broom' }),
-  soldier: wears({ coat: 'military', hat: 'shako', feet: 'boot', held: 'musket', work: 'spade' }),
+  sailor: wears({ coat: 'sailor', hat: 'sailor' }),
+  soldier: wears({ coat: 'military', hat: 'shako', feet: 'boot', held: 'musket' }),
   officer: wears({ coat: 'tails', hat: 'bicorne', feet: 'boot', extras: ['sword', 'epaulettes'] }),
-  roman: wears({ coat: 'armour', hat: 'crest', feet: 'sandal', held: 'spear', work: 'spade' }),
+  roman: wears({ coat: 'armour', hat: 'crest', feet: 'sandal', held: 'spear' }),
   keeper: wears({
     coat: 'greatcoat',
     hat: 'souwester',
     beard: 'dark',
     feet: 'boot',
     held: 'lantern',
-    work: 'broom',
   }),
-  scientist: wears({ coat: 'labcoat', hair: 'tousled', held: 'flask', work: 'experiment', extras: ['glasses'] }),
-  king: wears({ coat: 'royal', hat: 'crown', hair: 'long', beard: 'dark', held: 'sceptre' }),
-  queen: wears({ coat: 'gown', hat: 'diadem', hair: 'bun', work: 'broom', height: 0.98 }),
-  farmer: wears({ coat: 'smock', hat: 'straw', feet: 'boot', held: 'fork', work: 'scythe' }),
-  monk: wears({ coat: 'habit', hair: 'tonsure', feet: 'sandal', held: 'clasp', work: 'broom' }),
+  scientist: wears({ coat: 'labcoat', hair: 'tousled', held: 'flask', extras: ['glasses'] }),
+  king: wears({ coat: 'royal', hat: 'crown', beard: 'full', held: 'sceptre' }),
+  queen: wears({ coat: 'gown', hat: 'diadem', hair: 'bun', height: 0.98 }),
+  farmer: wears({ coat: 'smock', hat: 'straw', feet: 'boot', held: 'fork' }),
+  monk: wears({ coat: 'habit', hair: 'tonsure', feet: 'sandal', held: 'clasp' }),
   youth: wears({ coat: 'hoodie', hair: 'tousled', feet: 'trainer', held: 'phone', height: 0.93, head: 1.05 }),
+  'modern-man': wears({ coat: 'sweater', feet: 'trainer' }),
+  'modern-woman': wears({ coat: 'jumper', hair: 'ponytail', feet: 'trainer', height: 0.96 }),
+  // The beard keeps a long tunic from being taken for a dress.
+  robed: wears({ coat: 'robe', beard: 'dark', feet: 'sandal' }),
 };
 
 export const wardrobeOf = (look: string): Wardrobe => (WARDROBES as Record<string, Wardrobe>)[look] ?? WARDROBES.man;

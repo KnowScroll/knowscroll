@@ -25,6 +25,26 @@ function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones): void
     dot(pen, -3.7, -1.2, 2.1, ink);
     cuts(pen, cut, [[-5, -1.6, 2.8, 0.3, -0.5]]);
   }
+  if (hair === 'ponytail') {
+    blob(
+      pen,
+      [
+        [-2, -3.8],
+        [-5.4, -3.8],
+        [-7.2, -0.8],
+        [-6.8, 2.8],
+        [-7.8, 6.2],
+        [-4.8, 4],
+        [-4.2, 0],
+        [-2.8, -1.6],
+      ],
+      ink,
+    );
+    cuts(pen, cut, [
+      [-5.6, -1.4, 4.6, 0.3, 1.75],
+      [-4, -3.6, 1.8, 0.45, 2.3],
+    ]);
+  }
   if (hair === 'long') {
     blob(
       pen,
@@ -58,6 +78,24 @@ function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones): void
 function drawHairOver(pen: Pen, { hair }: Wardrobe, bare: boolean, { ink, cut, paper }: Tones): void {
   if (hair === 'bald') {
     cuts(pen, cut, [[-2, -2.6, 3.6, 0.45, -0.3]]);
+    return;
+  }
+  if (hair === 'silver') {
+    // Bald on top, with white hair round the back.
+    cuts(pen, cut, [[-1.6, -2.8, 3.6, 0.45, -0.2]]);
+    blob(
+      pen,
+      [
+        [-1.6, -1.6],
+        [-3.6, -2.4],
+        [-4.4, -0.2],
+        [-3.8, 1.8],
+        [-2.4, 1.2],
+      ],
+      paper,
+    );
+    pen.stroke(ink, 0.5);
+    cuts(pen, ink, [[-3.7, -0.8, 2.2, 0.22, 1.4]]);
     return;
   }
   if (hair === 'tonsure') {
@@ -130,7 +168,30 @@ function drawHairOver(pen: Pen, { hair }: Wardrobe, bare: boolean, { ink, cut, p
     ]);
 }
 
-function drawBeard(pen: Pen, beard: 'dark' | 'white', { ink, cut, paper }: Tones): void {
+/** A king's: square, down to the chest and out past the nose. */
+const FULL_BEARD: readonly Spot[] = [
+  [-2, 0.2],
+  [1.6, 1.8],
+  [5, 1.4],
+  [6.4, 3.6],
+  [6.2, 7.4],
+  [4.4, 10.6],
+  [1.4, 10.2],
+  [-1.6, 7],
+  [-2.8, 3],
+];
+
+function drawBeard(pen: Pen, beard: Exclude<Wardrobe['beard'], 'none'>, { ink, cut, paper }: Tones): void {
+  if (beard === 'full') {
+    blob(pen, FULL_BEARD, ink);
+    cuts(pen, cut, [
+      [-0.6, 2.8, 5.4, 0.3, 1.2],
+      [2.4, 3.6, 5.6, 0.3, 1.4],
+      [4.6, 3.6, 4.6, 0.3, 1.55],
+      [1.4, 2, 3.6, 0.3, 0.05],
+    ]);
+    return;
+  }
   blob(
     pen,
     [
@@ -188,7 +249,15 @@ export function drawHead(pen: Pen, { at, turn, wardrobe, tones, hat }: Head): vo
   // The ear, and the line of the jaw.
   if (wardrobe.hat !== 'scarf') cuts(pen, tones.cut, [[-0.9, -0.8, 1.9, 0.45, 1.9]]);
   cuts(pen, tones.cut, [[0, 2.3, 2.6, 0.22, -0.25]]);
-  if (wardrobe.beard !== 'none') drawBeard(pen, wardrobe.beard, tones);
+  if (wardrobe.beard !== 'none') {
+    // A beard hangs: with the head tipped back it falls towards the chest and does not stick up like a hat.
+    pen.save();
+    pen.translate(1.4, 1.8);
+    pen.rotate(Math.max(0, -turn) * 0.8);
+    pen.translate(-1.4, -1.8);
+    drawBeard(pen, wardrobe.beard, tones);
+    pen.restore();
+  }
   if (wardrobe.extras.includes('mask')) {
     shape(
       pen,
