@@ -1,4 +1,4 @@
-/** How a Scroll is made from its research: find the story, write it, stage it, and draw what the library lacks. Pure: no model is called here. */
+/** How a Scroll is made from its research: find the story, write it, prove it, stage it, and draw what the library lacks. Pure: no model is called here. */
 export { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 export {
   askForStory,
@@ -13,6 +13,7 @@ export {
   askForWords,
   askToMendWords,
   readMendedWords,
+  judgeWords,
   readWords,
   STORY_WRITER_VERSION,
   wordsOfParagraph,
@@ -30,3 +31,15 @@ export {
   type WrittenStaging,
 } from './stage-writer.js';
 export { askForThing, askToMendThing, readThing, THING_MAKER_VERSION, type ThingToMake } from './thing-maker.js';
+export {
+  askForFacts,
+  askToMendFacts,
+  FACT_CHECK_VERSION,
+  factFaults,
+  readFacts,
+  sentencesOf,
+  withoutUnproven,
+  type FactCheckInput,
+  type StorySentence,
+  type Unproven,
+} from './fact-check.js';

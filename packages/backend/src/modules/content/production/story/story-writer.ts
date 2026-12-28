@@ -9,7 +9,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v2';
+export const STORY_WRITER_VERSION = 'story-writer.v3';
 
 export const STORY_LIMITS = {
   /** Asked for, and what still passes: a story three words short is not written again for that. */
@@ -51,7 +51,7 @@ THE SHAPE
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
 - Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again.
 - What the person wants, and what they lose if it fails, is clear by the fourth paragraph.
-- When something has to be explained, it happens before the reader's eyes, step by step, in two to four short paragraphs, at the moment the story needs it.
+- When something has to be explained, it happens before the reader's eyes, step by step, in two to four short paragraphs, at the moment the story needs it, as things a person could see: "The key goes in, and its teeth push four pins up." No word that a fourteen-year-old would have to look up, unless the story is about that word.
 - End on the thread, changed. Not on a summary, a lesson, a prize or a thought about today.
 
 THE SENTENCES
@@ -68,7 +68,7 @@ NEVER
 
 THE TRUTH
 - Every fact, number, name, date, quotation and cause stands in a passage that the paragraph cites. Give an effect the size the passage gives it. If the passages do not say why, do not say why.
-- Do not make up what somebody felt, wore, saw, said or thought. If it is not in a passage, it did not happen.
+- Do not make up what somebody felt, wore, saw, said, wanted or thought. If it is not in a passage, it did not happen. This holds for the plan too: when a beat or the last line of the plan says more than the passages, follow the passages.
 - Write a number as the passage writes it. Do not add up, convert or round.
 - A real doubt is said in the sentence where it belongs: "Nobody saw them go."
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
@@ -122,6 +122,20 @@ const SCHOOL_WORDS =
   /\b(in short|this shows|this means that|notice (?:how|that)|imagine|it turns out|little did|in conclusion|lesson|learn(?:ed|t)? (?:how|that|about)|understand(?:ing)?|explore|fascinating|remarkabl[ey]|crucial|pivotal|testament)\b/iu;
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
+const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<string> =>
+  new Set(
+    wordsOfParagraph(paragraph)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]{4,}/gu) ?? [],
+  );
+/** Two paragraphs that share nearly all their words tell the reader one thing twice. */
+function sayTheSame(one: WrittenStory['paragraphs'][number], other: WrittenStory['paragraphs'][number]): boolean {
+  const words = longWords(one);
+  const others = longWords(other);
+  const shared = [...words].filter((word) => others.has(word)).length;
+  return shared >= 4 && shared / Math.min(words.size, others.size) >= 0.8;
+}
+
 function lengthFaults(story: WrittenStory): Fault[] {
   const faults: Fault[] = [];
   const counts = story.paragraphs.map((paragraph) => countWords(wordsOfParagraph(paragraph)));
@@ -140,6 +154,14 @@ function lengthFaults(story: WrittenStory): Fault[] {
   });
   if (story.paragraphs.filter((paragraph) => 'quote' in paragraph).length > 2)
     faults.push({ at: 'paragraphs', problem: 'more than two quotations' });
+  story.paragraphs.forEach((paragraph, index) => {
+    const twin = story.paragraphs.findIndex((other, at) => at < index && sayTheSame(paragraph, other));
+    if (twin >= 0)
+      faults.push({
+        at: `paragraphs.${String(index)}`,
+        problem: `it says the same as paragraph ${String(twin)}; send all paragraphs again without it`,
+      });
+  });
   if (TITLE_QUESTION.test(story.title) || /[:?]/u.test(story.title))
     faults.push({
       at: 'title',
@@ -191,7 +213,7 @@ function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
 }
 
 /** Everything code can know about the words: their length, their shape, their figures and quotations. Whether a sentence is true is asked later. */
-function judge(story: unknown, input: StoryWriterInput): StepResult<WrittenStory> {
+export function judgeWords(story: unknown, input: StoryWriterInput): StepResult<WrittenStory> {
   const parsed = WrittenStory.safeParse(story);
   if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
   const faults = [...lengthFaults(parsed.data), ...truthFaults(parsed.data, input)];
@@ -200,7 +222,7 @@ function judge(story: unknown, input: StoryWriterInput): StepResult<WrittenStory
 
 export function readWords(reply: string, input: StoryWriterInput): StepResult<WrittenStory> {
   const json = readJsonReply(reply);
-  return json.ok ? judge(json.value, input) : json;
+  return json.ok ? judgeWords(json.value, input) : json;
 }
 
 const Loose = z.looseObject({ paragraphs: z.array(z.unknown()) });
@@ -219,9 +241,9 @@ export function readMendedWords(before: string, reply: string, input: StoryWrite
   const old = readJsonReply(before);
   const base = Loose.safeParse(old.ok ? old.value : null);
   const { paragraphs, ...rest } = mend.data;
-  if (!base.success) return judge(json.value, input);
+  if (!base.success) return judgeWords(json.value, input);
   const laid = Array.isArray(paragraphs)
     ? paragraphs
     : base.data.paragraphs.map((paragraph, index) => paragraphs?.[String(index)] ?? paragraph);
-  return judge({ ...base.data, ...rest, paragraphs: laid }, input);
+  return judgeWords({ ...base.data, ...rest, paragraphs: laid }, input);
 }

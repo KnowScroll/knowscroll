@@ -1,6 +1,7 @@
 import { checkStaging, STAGE_LANGUAGE_VERSION, type StagedParagraph } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
+import { factFaults, readFacts, withoutUnproven } from './fact-check.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { readStory } from './story-plan.js';
@@ -81,11 +82,16 @@ describe('the words step', () => {
     pages: [{ url: 'https://en.wikipedia.org/wiki/Flannan_Isles_Lighthouse' }],
     plan: {} as StoryWriterInput['plan'],
   };
-  const filler = 'The men on the boat looked up at the rock and saw no flag and no light and nobody on the steps';
+  /** Sentences that share no more than their small words, so that none counts as said twice. */
+  const LETTERS = 'bdfgklmnprst';
+  const filler = (index: number) =>
+    Array.from({ length: 32 }, (_, at) =>
+      at % 3 === 0 ? 'the' : `${LETTERS[index % 12]}a${LETTERS[at % 12]}o${LETTERS[(index + at) % 12]}`,
+    ).join(' ');
   const story = (first: object) => ({
     title: 'The dark lamp',
     dek: 'Three men kept a light on a rock.',
-    paragraphs: [first, ...Array.from({ length: 16 }, () => ({ text: filler, cites: [] }))],
+    paragraphs: [first, ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), cites: [] }))],
   });
   const read = (first: object, over: object = {}) => readWords(JSON.stringify({ ...story(first), ...over }), input);
   const good = {
@@ -94,7 +100,7 @@ describe('the words step', () => {
   };
 
   it('lets a right text through', () => {
-    expect(read(good)).toMatchObject({ ok: true });
+    expect(problems(read(good))).toBe('');
   });
   it.each([
     [
@@ -125,7 +131,7 @@ describe('the words step', () => {
   it('mends one paragraph and leaves the rest', () => {
     const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
     const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }), input);
-    expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler } } } });
+    expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler(0) } } } });
   });
   it('knows a small number in either writing, and no copy in a long name', () => {
     expect(wrongFigures('It ticked five times a second.', ['It runs at 5 ticks per second.'])).toEqual([]);
@@ -141,6 +147,11 @@ describe('the words step', () => {
         9,
       ),
     ).toHaveLength(1);
+  });
+  it('refuses a paragraph that says again what another said', () => {
+    const twin = { text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.', cites: ['e1'] };
+    const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
+    expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
   it('refuses a title that asks', () => {
     expect(problems(read(good, { title: 'Why the lamp went dark' }))).toContain('a title is a thing');
@@ -192,5 +203,54 @@ describe('the pictures step', () => {
     for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'pin-three'])
       expect(system).toContain(word);
     expect(system.length).toBeLessThan(40_000);
+  });
+});
+
+describe('the fact check', () => {
+  const story = {
+    title: 'The dark lamp',
+    dek: 'A steamer passed a rock.',
+    paragraphs: [
+      { text: 'The lamp was dark. The keepers were afraid.', cites: ['e1'] },
+      { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'] },
+    ],
+  };
+  const input = { story, passages };
+  const said = (n: number, proof: string) => ({ n, verdict: 'said', proof });
+  const reply = (third: object, fourth: object) =>
+    JSON.stringify({
+      sentences: [
+        said(1, 'was reported dark'),
+        said(2, 'by a passing steamer'),
+        third,
+        fourth,
+        said(5, 'clock was stopped, the beds'),
+      ],
+    });
+  const afraid = { n: 4, verdict: 'not-said', words: 'were afraid', problem: 'No passage tells what they felt.' };
+
+  it('names the paragraph that says more than its passages', () => {
+    const result = readFacts(reply(said(3, 'was reported dark'), afraid), input);
+    expect(result).toMatchObject({ ok: true, value: [{ words: 'were afraid', sentence: { at: 0 } }] });
+    if (!result.ok) return;
+    expect(factFaults(result.value)[0]).toMatchObject({ at: 'paragraphs.0' });
+    expect(withoutUnproven(story, result.value)?.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
+  });
+  it('does not take a proof that stands in no cited passage', () => {
+    const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'the beds were empty')), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3, 4]);
+  });
+  it('lets no line with a number pass as one that only carries the reader on', () => {
+    const carried = (text: string) => {
+      const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
+      const told = { ...story, paragraphs: [{ text, cites: ['e1'] }] };
+      const result = readFacts(JSON.stringify({ sentences }), { story: told, passages });
+      return result.ok && result.value.length;
+    };
+    expect(carried('Then they looked.')).toBe(0);
+    expect(carried('Three men were gone.')).toBe(1);
+  });
+  it('asks again when a sentence got no verdict', () => {
+    expect(problems(readFacts('{"sentences": []}', input))).toContain('no verdict for 1, 2');
   });
 });
