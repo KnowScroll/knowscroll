@@ -1,4 +1,4 @@
-import { curve, cuts, type Spot } from '../../pen/marks.js';
+import { curve, cuts, dot, type Spot } from '../../pen/marks.js';
 import { chance, clamp, mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, FLESH, INK, PAPER, RUST, WARM, YELLOW } from '../../pen/tones.js';
@@ -40,7 +40,16 @@ function wall(pen: Pen, side: -1 | 1, { long, half, wall }: Vessel, look: PieceL
     for (const x of [reach, 0, -reach]) pen.lineTo(x, side * (half - wall / 2 + breathing(x)));
     pen.closePath();
     pen.stroke(INK, 3.2);
-    pen.fill(CREAM);
+    pen.fill(PAPER);
+    // Grains of fat in it, so that it is stuff on the wall and not a gap with two lines.
+    for (const [index, x] of spots.entries()) {
+      const rise = swelling(x, long, narrow) * (half - wall) * 0.72;
+      if (rise < 4) continue;
+      for (const depth of [0.25, 0.65]) {
+        const at = x + (chance(index * 7 + depth * 10) - 0.5) * 7;
+        dot(pen, at, side * (half - wall + breathing(x) - rise * depth), 1.5, WARM[1]);
+      }
+    }
   }
   // One smooth soft wall that swells and sags along its length, with no joints in it.
   const reaches = Math.max(1, Math.round(long / 90));

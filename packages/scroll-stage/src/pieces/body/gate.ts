@@ -1,7 +1,7 @@
 import { cuts, line } from '../../pen/marks.js';
 import { mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { CREAM, FLESH, INK, PAPER, YELLOW } from '../../pen/tones.js';
+import { CREAM, INK, PAPER, WARM, YELLOW } from '../../pen/tones.js';
 import { bodyColour, cutColour } from '../rim.js';
 import type { DrawPiece, PieceLook } from '../look.js';
 import { inked } from '../nature/edge.js';
@@ -36,7 +36,7 @@ function skin(pen: Pen, { side, apart }: Side, { width, height, thread }: PieceL
       pen.beginPath();
       pen.arc(x, middle + way * (deep / 2), head, 0, TAU);
       inked(pen, 1.6);
-      pen.fill(thread ? CREAM : FLESH);
+      pen.fill(thread ? CREAM : WARM[0]);
     }
   }
 }

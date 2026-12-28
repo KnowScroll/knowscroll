@@ -53,7 +53,6 @@ function receivers(pen: Pen, { width, height }: PieceLook): void {
 export const drawNerveStart: DrawPiece = (pen, look) => {
   const { width, height, thread } = look;
   flesh(pen, () => cup(pen, look), thread);
-  receivers(pen, look);
   core(pen, width * 0.04, width / 2 - 2);
   mitochondrion(pen, -width * 0.1, 0, 1.45, Math.min(height * 0.15, width * 0.1));
   const [lip, broad] = [-width / 2 + width * 0.09, height / 2 - 4];
@@ -64,4 +63,5 @@ export const drawNerveStart: DrawPiece = (pen, look) => {
   ];
   const arm = { from: width * 0.1, to: width / 2 - 8, half: height * 0.1 };
   firing(pen, () => cup(pen, look), glows, arm, look);
+  receivers(pen, look);
 };

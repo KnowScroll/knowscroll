@@ -52,10 +52,13 @@ export function firing(pen: Pen, rim: () => void, glows: readonly Spot[], arm: A
   pen.save();
   pen.fade(share);
   for (const [x, y] of glows) pen.glow(x, y, 18, light, 0.6);
+  // The bright rim lies round the black wall and never replaces it: the shape stays.
   rim();
-  pen.stroke(thread ? YELLOW : RUST, 7);
+  pen.stroke(thread ? YELLOW : RUST, 12);
   rim();
-  pen.stroke(thread ? INK : PAPER, 2.6);
+  pen.stroke(thread ? INK : PAPER, 7.4);
+  rim();
+  pen.stroke(INK, 3.6);
   const size = Math.max(3, Math.min(8, look.height * 0.07));
   for (let index = 0; index < 4; index += 1) {
     const along = (((time * 0.6 + index / 4 + seed * 0.13) % 1) + 1) % 1;
