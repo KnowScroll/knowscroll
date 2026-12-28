@@ -21,6 +21,8 @@ export interface Look {
   /** How much it is travelling now, 0 to 1, and how far it has come in its own units: for legs, wheels and oars. */
   readonly moving: number;
   readonly travelled: number;
+  /** How much larger than its natural size it is seen. Give it to `pen.sprite`, so that a large thing is drawn finely. */
+  readonly detail: number;
   readonly tones: Tones;
   /** A fixed number for this thing, so that two people in one picture are not twins. */
   readonly seed: number;

@@ -45,9 +45,7 @@ function cameraOn(spot: MapSpot | undefined): Camera {
 
 export function prepareBench(stage: BenchStage, thread: string): PreparedBench {
   const middles = new Map(stage.parts.map((part) => [part.id, middleOf(part.strokes)]));
-  const poses = new Map(
-    stage.parts.map((part) => [part.id, { ...START, shown: part.hidden === true ? 0 : 1 } as Pose]),
-  );
+  const poses = new Map(stage.parts.map((part) => [part.id, { ...START, shown: part.hidden === true ? 0 : 1 }]));
   const moments = stage.beats.map((beat): Moment => {
     for (const move of beat.moves ?? []) {
       const pose = poses.get(move.part) ?? START;

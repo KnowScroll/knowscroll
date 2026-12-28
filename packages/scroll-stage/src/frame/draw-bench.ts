@@ -1,0 +1,94 @@
+import { STAGE_WIDTH, type BenchFrame } from '@knowscroll/scroll-model/stage';
+import { cuts, dot, line } from '../pen/marks.js';
+import { chance, seedOf } from '../pen/numbers.js';
+import type { Pen } from '../pen/pen.js';
+import { INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
+import { drawStroke } from '../things/drawn.js';
+import { drawWords } from './draw-words.js';
+import type { FrameView } from './view.js';
+
+interface SheetColours {
+  readonly wash: string;
+  readonly cut: string;
+  readonly number: string;
+}
+/** The four backgrounds a cut-open thing can lie on. */
+const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
+  paper: { wash: '#E6D9B8', cut: '#CDBE9A', number: '#A08A56' },
+  water: { wash: '#8FA3A8', cut: '#71868C', number: '#33404F' },
+  flesh: { wash: '#D9A48C', cut: '#C98F78', number: '#8A4E3F' },
+  night: { wash: '#212B39', cut: '#33404F', number: '#B9C2C4' },
+};
+
+function drawSheet(pen: Pen, { wash, cut }: SheetColours, { above }: FrameView): void {
+  pen.beginPath();
+  pen.rect(0, -above - 2, STAGE_WIDTH, above + 4);
+  pen.fill(wash);
+  cuts(
+    pen,
+    cut,
+    Array.from({ length: 70 }, (_, index) => {
+      const x = chance(index) * STAGE_WIDTH - 20;
+      const y = -above + chance(index + 90) * above;
+      return [x, y, 14 + chance(index + 30) * 40, 0.9, (chance(index + 60) - 0.5) * 0.08] as const;
+    }),
+  );
+}
+
+function drawPart(pen: Pen, part: BenchFrame['parts'][number]): void {
+  if (part.alpha <= 0.01) return;
+  pen.save();
+  pen.fade(part.alpha);
+  pen.translate(part.dx + part.pivot.x, part.dy + part.pivot.y);
+  if (part.thread) pen.glow(0, 0, 34, YELLOW_RGB, 0.2);
+  pen.rotate((part.turn * Math.PI) / 180);
+  pen.translate(-part.pivot.x, -part.pivot.y);
+  part.strokes.forEach((stroke, index) => drawStroke(pen, stroke, seedOf(part.id) + index));
+  pen.restore();
+}
+
+export function drawBench(pen: Pen, frame: BenchFrame, view: FrameView): void {
+  const { camera, origin, unit } = frame;
+  const sheet = SHEETS[frame.sheet];
+  drawSheet(pen, sheet, view);
+  drawWords(pen, frame.number, sheet.number);
+  pen.save();
+  // The middle of the sheet of 100 by 100 is the middle of the picture.
+  pen.translate(STAGE_WIDTH / 2, origin.y + 50 * unit);
+  pen.scale(camera.zoom);
+  pen.translate(-camera.x, -camera.y);
+  pen.translate(origin.x, origin.y);
+  pen.scale(unit);
+  for (const part of frame.parts) drawPart(pen, part);
+  pen.restore();
+}
+
+/** The name of a part stands on the dark ground, with a thin line up to the part. */
+export function drawBenchLabel(pen: Pen, { label }: BenchFrame): void {
+  if (label === null) return;
+  const { x, y } = label.to;
+  pen.save();
+  pen.fade(label.alpha);
+  line(
+    pen,
+    [
+      [x, y],
+      [x, 12],
+    ],
+    INK,
+    3.4,
+  );
+  line(
+    pen,
+    [
+      [x, y],
+      [x, 12],
+    ],
+    PAPER,
+    1.4,
+  );
+  dot(pen, x, y, 4.4, INK);
+  dot(pen, x, y, 2.8, YELLOW);
+  pen.restore();
+  drawWords(pen, label);
+}
