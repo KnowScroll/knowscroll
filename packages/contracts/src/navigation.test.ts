@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { coverFrameOfV3, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import {
-  declaredCoverSchema,
+  declaredCoverSchemas,
   OFFER_COVER_SCHEMA,
   OFFER_COVER_V2_SCHEMA,
+  OFFER_COVER_V3_SCHEMA,
   ActivateExposureRequestSchema,
   ActivateExposureResponseSchema,
   ActivateOfferRequestSchema,
@@ -429,15 +430,56 @@ describe('Explore prerequisite wire contracts', () => {
       ).toBe(false);
     });
 
-    it('names the newest cover version a client declares, and none when it declares neither', () => {
+    it('names the cover versions a client declares, the newest first, and none when it declares none', () => {
       expect(OFFER_COVER_V2_SCHEMA).toBe('offer-cover.v2');
-      expect(declaredCoverSchema(['scroll-document.v1', OFFER_COVER_SCHEMA, OFFER_COVER_V2_SCHEMA])).toBe(
+      expect(declaredCoverSchemas(['scroll-document.v1', OFFER_COVER_SCHEMA, OFFER_COVER_V2_SCHEMA])).toEqual([
         'offer-cover.v2',
-      );
-      expect(declaredCoverSchema([OFFER_COVER_V2_SCHEMA])).toBe('offer-cover.v2');
-      expect(declaredCoverSchema(['scroll-document.v3', OFFER_COVER_SCHEMA])).toBe('offer-cover.v1');
-      expect(declaredCoverSchema(['scroll-document.v1', 'scroll-document.v3'])).toBeUndefined();
-      expect(declaredCoverSchema([])).toBeUndefined();
+        'offer-cover.v1',
+      ]);
+      expect(declaredCoverSchemas([OFFER_COVER_V2_SCHEMA, OFFER_COVER_V3_SCHEMA])).toEqual([
+        'offer-cover.v3',
+        'offer-cover.v2',
+      ]);
+      expect(declaredCoverSchemas(['scroll-document.v1', 'scroll-document.v3'])).toEqual([]);
+      expect(declaredCoverSchemas([])).toEqual([]);
+    });
+  });
+
+  describe('offer-cover.v3: the cover of a scroll-document.v4', () => {
+    const cover = {
+      version: 'offer-cover.v3',
+      readingMinutes: 1.4,
+      paragraphs: 9,
+      picture: {
+        language: 'stage-language.v1',
+        thread: 'lamp',
+        stages: [
+          {
+            kind: 'scene',
+            place: 'street',
+            light: 'night',
+            weather: 'clear',
+            things: { lamp: { is: 'lamp' } },
+            beats: [{ shot: 'alone', main: 'lamp', p: 'p1' }],
+          },
+        ],
+        drawings: [],
+      },
+    };
+
+    it('carries the first picture, the minutes and the number of paragraphs, and round-trips', () => {
+      expect(EncounterOfferSchema.parse({ ...offer, cover }).cover).toEqual(cover);
+    });
+
+    it('has none of the words and styles of the older covers', () => {
+      for (const invalid of [
+        { ...cover, kicker: 'Fixture' },
+        { ...cover, pictureStyle: 'paper' },
+        { ...cover, picture: undefined },
+        { ...cover, paragraphs: 0 },
+        { ...cover, version: 'offer-cover.v2' },
+      ])
+        expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
     });
   });
 

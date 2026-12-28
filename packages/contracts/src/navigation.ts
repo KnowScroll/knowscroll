@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
-import { PICTURE_STYLE_IDS, PictureFrame, StageFrame } from '@knowscroll/scroll-model';
+import { PICTURE_STYLE_IDS, PictureFrame, SCROLL_SIZE, StageFrame } from '@knowscroll/scroll-model';
+import { Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { ClientCapabilities } from './content.js';
 import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
@@ -66,8 +67,11 @@ export const OFFER_COVER_SCHEMA = 'offer-cover.v1';
  */
 export const OFFER_COVER_V2_SCHEMA = 'offer-cover.v2';
 
+/** The cover of a `scroll-document.v4` Scroll. A client that declares it also declares that document, or it could not open what it covers. */
+export const OFFER_COVER_V3_SCHEMA = 'offer-cover.v3';
+
 /**
- * What a Scroll offer shows before it is opened, taken from the offered revision's own document. The
+ * The cover of a Scroll written before `scroll-document.v4`, taken from the offered revision's own document. The
  * title is the offer's `metadata.title` and the dek its `metadata.summary` (for a Scroll, discovery
  * stores the document's dek as the summary), so neither is repeated here. `readStops` (the paragraphs
  * of a v2 essay, the beats of a v3 one) and `figure` (a v2's first stage state, or a v3's first picture) exist only
@@ -80,7 +84,7 @@ export const OFFER_COVER_V2_SCHEMA = 'offer-cover.v2';
  * `pictureStyle` is the style the Scroll's pictures are drawn in (D-455: its primary topic's), sent only with a picture
  * frame, so the cover draws its picture as the opened Scroll does (#895). An older client ignores it.
  */
-export const OfferCoverSchema = z
+export const OlderOfferCoverSchema = z
   .strictObject({
     version: z.enum([OFFER_COVER_SCHEMA, OFFER_COVER_V2_SCHEMA]),
     kicker: z.string().min(1).max(40),
@@ -99,21 +103,38 @@ export const OfferCoverSchema = z
   });
 
 /**
- * The cover version a client's declared `documentSchemas` ask for: the newest it names, or `undefined` when it names
- * none (then its offers carry no cover). One rule for the server wherever it decides whether and how to send one.
+ * The cover of a `scroll-document.v4` Scroll: its first picture, how long it takes to read and how many paragraphs it has. The title is
+ * the offer's `metadata.title` and the line under it `metadata.summary`. `picture` is a whole `Staging` with one stage of one beat, so
+ * a client draws it with the code that draws the opened Scroll.
  */
-export function declaredCoverSchema(
-  documentSchemas: readonly string[],
-): typeof OFFER_COVER_V2_SCHEMA | typeof OFFER_COVER_SCHEMA | undefined {
-  if (documentSchemas.includes(OFFER_COVER_V2_SCHEMA)) return OFFER_COVER_V2_SCHEMA;
-  return documentSchemas.includes(OFFER_COVER_SCHEMA) ? OFFER_COVER_SCHEMA : undefined;
+export const ScrollCoverSchema = z.strictObject({
+  version: z.literal(OFFER_COVER_V3_SCHEMA),
+  readingMinutes: z.number().min(0.1).max(240),
+  paragraphs: z.number().int().min(1).max(SCROLL_SIZE.paragraphs.max),
+  picture: Staging,
+});
+export type ScrollCover = z.infer<typeof ScrollCoverSchema>;
+
+/** What a Scroll offer shows before it is opened. Its `version` says which of the two it is. */
+export const OfferCoverSchema = z.union([ScrollCoverSchema, OlderOfferCoverSchema]);
+
+/** Every cover version, the newest first. */
+const OFFER_COVER_SCHEMAS = [OFFER_COVER_V3_SCHEMA, OFFER_COVER_V2_SCHEMA, OFFER_COVER_SCHEMA] as const;
+export type OfferCoverVersion = (typeof OFFER_COVER_SCHEMAS)[number];
+
+/**
+ * The cover versions a client's declared `documentSchemas` name, the newest first; empty when it names none (then its offers carry no
+ * cover). Which one an offer carries depends on its document: a v4 Scroll has only `offer-cover.v3`, an older one never has it.
+ */
+export function declaredCoverSchemas(documentSchemas: readonly string[]): readonly OfferCoverVersion[] {
+  return OFFER_COVER_SCHEMAS.filter((version) => documentSchemas.includes(version));
 }
 
 /**
  * A prepared offer is not an exposure and grants no rendering/evidence authority. Activation must
  * recheck its owner/epoch, session intent, expiry, immutable revision and current asset eligibility
  * independently. Buffered offers are not observations. Decision IDs are opaque ops correlation.
- * A Scroll offer carries a `cover` only for a session that declared {@link OFFER_COVER_SCHEMA} or {@link OFFER_COVER_V2_SCHEMA}.
+ * A Scroll offer carries a `cover` only for a session that declared a cover version its document can make.
  */
 export const EncounterOfferSchema = z.strictObject({
   offerId: UuidSchema,
