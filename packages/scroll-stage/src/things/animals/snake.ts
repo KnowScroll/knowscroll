@@ -2,6 +2,7 @@ import { curve, cuts, dot, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
 import { between } from './rig.js';
+import { segment } from '../segment.js';
 
 /** The neck from where it leaves the coils to the head. */
 const RAISED: readonly Spot[] = [
@@ -94,15 +95,7 @@ function hood(pen: Pen, spread: number, { tones }: Look): void {
   pen.fill(ink);
   for (let rib = 0; rib < 5; rib += 1) {
     for (const side of [-1, 1] as const) {
-      line(
-        pen,
-        [
-          [side * 2.4, -7 + rib * 3.4],
-          [side * (9.4 - rib * 0.9), -6 + rib * 4],
-        ],
-        cut,
-        0.45,
-      );
+      segment(pen, [side * 2.4, -7 + rib * 3.4], [side * (9.4 - rib * 0.9), -6 + rib * 4], cut, 0.45);
     }
   }
   for (const x of [-3, 3]) {
@@ -121,33 +114,9 @@ function head(pen: Pen, raised: number, cobra: boolean, { tones, time, seed }: L
   const flick = Math.max(0, Math.sin(time * 3.4 + seed)) * 0.6 + raised * 0.7;
   if (flick > 0.05) {
     const tip = 8 + flick * 6;
-    line(
-      pen,
-      [
-        [7, 0.6],
-        [tip, 1.4],
-      ],
-      ink,
-      0.8,
-    );
-    line(
-      pen,
-      [
-        [tip, 1.4],
-        [tip + 2.6, 0],
-      ],
-      ink,
-      0.6,
-    );
-    line(
-      pen,
-      [
-        [tip, 1.4],
-        [tip + 2.4, 3.4],
-      ],
-      ink,
-      0.6,
-    );
+    segment(pen, [7, 0.6], [tip, 1.4], ink, 0.8);
+    segment(pen, [tip, 1.4], [tip + 2.6, 0], ink, 0.6);
+    segment(pen, [tip, 1.4], [tip + 2.4, 3.4], ink, 0.6);
   }
   curve(pen, [
     [-4, -2.6],

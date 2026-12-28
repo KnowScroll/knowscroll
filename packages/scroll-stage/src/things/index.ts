@@ -1,4 +1,3 @@
-import type { ThingName } from '@knowscroll/scroll-model/stage';
 import { bear } from './animals/bear.js';
 import { bee } from './animals/bee.js';
 import { bird } from './animals/bird.js';
@@ -10,9 +9,18 @@ import { frog } from './animals/frog.js';
 import { rat } from './animals/rat.js';
 import { sheep } from './animals/sheep.js';
 import { snake } from './animals/snake.js';
+import { whale } from './animals/whale.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
+import { blood } from './body/blood.js';
+import { brain } from './body/brain.js';
+import { eye } from './body/eye.js';
+import { germ } from './body/germ.js';
+import { heart } from './body/heart.js';
+import { lungs } from './body/lungs.js';
+import { nerve } from './body/nerve.js';
+import { skeleton } from './body/skeleton.js';
 import { bridge } from './bridge/index.js';
 import { cart } from './cart.js';
 import { castle } from './castle.js';
@@ -56,21 +64,36 @@ import { tent } from './tent.js';
 import { tower } from './tower.js';
 import { town } from './town/index.js';
 import { tree } from './tree/index.js';
+import { balloon } from './vehicles/balloon.js';
+import { bicycle } from './vehicles/bicycle.js';
+import { car } from './vehicles/car.js';
+import { plane } from './vehicles/plane.js';
+import { rocket } from './vehicles/rocket.js';
+import { satellite } from './vehicles/satellite.js';
+import { snowmobile } from './vehicles/snowmobile.js';
+import { train } from './vehicles/train.js';
+import { truck } from './vehicles/truck.js';
 import { wall } from './wall.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
 import { windmill } from './windmill.js';
+import type { ThingName } from '@knowscroll/scroll-model/stage';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   ...MACHINE_ART,
   ...OBJECT_ART,
+  balloon,
   bank,
   bear,
   bee,
+  bicycle,
   bird,
   'black-hole': blackHole,
+  blood,
   boat,
+  brain,
   bridge,
+  car,
   cart,
   castle,
   cat,
@@ -83,13 +106,16 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   crowd,
   dog,
   earth,
+  eye,
   fire,
   fish,
   flag,
   flower,
   frog,
   gate,
+  germ,
   hand,
+  heart,
   horse,
   house,
   hut,
@@ -97,29 +123,39 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   island,
   lighthouse,
   lightning,
+  lungs,
   mill,
   moon,
   mountain,
+  nerve,
   palace,
   person,
+  plane,
   planet,
   portrait,
   rat,
   rider,
   rock,
+  rocket,
+  satellite,
   sheaves,
   sheep,
   shop,
+  skeleton,
   snake,
+  snowmobile,
   star,
   strongbox,
   sun,
   tent,
   tower,
   town,
+  train,
   tree,
+  truck,
   wall,
   warehouse,
   wave,
+  whale,
   windmill,
 };

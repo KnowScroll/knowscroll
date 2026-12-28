@@ -1,126 +1,104 @@
-import { cuts, gouge, line, shape } from '../pen/marks.js';
-import { chance } from '../pen/numbers.js';
+import { gouge, type Spot } from '../pen/marks.js';
+import { chance, mix, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
-import { CREAM, EMBER_RGB, INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
+import { CREAM, EMBER_RGB, INK, YELLOW, YELLOW_RGB } from '../pen/tones.js';
 import type { DrawThing } from './look.js';
+import { segment } from './segment.js';
 
-/** The nucleus. It flies to the right, so its tails stream to the left. */
+/** The head. It flies to the right, so its tails stream to the left. */
 const HEAD = [58, -32] as const;
 
-/** One lock of the great tail: broad by the head, drawn out to a fine curling end. */
-function lockPath(pen: Pen, [endX, endY]: readonly [number, number], lift: number, broad: number): void {
+/** How far the dust tail reaches behind the head, and how far it has bowed up by its end. */
+const REACH = 140;
+const BOW = 12;
+
+/** A point of the tail: `along` 0 at the head, 1 at its end; `side` -1 the upper edge, 1 the lower. */
+function tailAt(along: number, side: number): Spot {
   const [x, y] = HEAD;
-  pen.beginPath();
-  pen.moveTo(x, y - broad);
-  pen.bezierCurveTo(x - 44, y - broad + lift * 0.2, endX + 48, endY + lift, endX, endY);
-  pen.bezierCurveTo(endX + 50, endY + lift + broad * 0.9, x - 40, y + broad + lift * 0.2, x, y + broad);
-  pen.closePath();
+  return [x - REACH * along, y + side * (13 + along * 15) - BOW * along * along];
 }
 
-/** Where each lock ends, how it bows on the way, and how broad it starts. */
-const LOCKS = [
-  [-80, -63, -7, 11],
-  [-76, -7, 4, 11],
-  [-84, -48, -4, 14],
-  [-83, -21, -1, 13],
-  [-54, -35, -3, 15],
-] as const;
-
-/** The broad tail of dust, streaming in locks that bend away behind, with the grain of the dust cut into it. */
-function dustTail(pen: Pen, time: number, colour: string): void {
-  const sway = (index: number): number => Math.sin(time * 1.4 + index * 1.9) * 2.6;
-  const [x, y] = HEAD;
-  // All the edges first and then all the fills, so that the locks join into one shape.
-  for (const painted of ['edge', 'fill'] as const) {
-    LOCKS.forEach(([endX, endY, lift, broad], index) => {
-      lockPath(pen, [endX, endY + sway(index)], lift, broad);
-      if (painted === 'edge') pen.stroke(INK, 4.6);
-      else pen.fill(colour);
-    });
+/** A line that follows the flow of the tail between two distances from the head. */
+function flowLine(pen: Pen, side: number, from: number, to: number): void {
+  for (let step = 0; step <= 8; step += 1) {
+    const [x, y] = tailAt(mix(from, to, step / 8), side);
+    if (step === 0) pen.moveTo(x, y);
+    else pen.lineTo(x, y);
   }
-  // The line down the middle of each lock, and streaks of dust that run back.
+}
+
+/**
+ * The broad tail of dust: one smooth fan that thins to nothing, so it is painted in five lengths, one over another, with the grain of the dust engraved along it.
+ */
+function dustTail(pen: Pen, time: number, colour: string): void {
+  for (const reach of [1, 0.86, 0.72, 0.58, 0.44]) {
+    pen.save();
+    pen.fade(0.3);
+    pen.beginPath();
+    flowLine(pen, -1, 0, reach);
+    for (let step = 8; step >= 0; step -= 1) pen.lineTo(...tailAt((reach * step) / 8, 1));
+    pen.closePath();
+    pen.fill(colour);
+    pen.restore();
+  }
   pen.beginPath();
-  LOCKS.forEach(([endX, endY, lift], index) => {
-    pen.moveTo(x - 20, y + (endY - y) * 0.08);
-    pen.quadraticCurveTo((x + endX) / 2, (y + endY) / 2 + lift, endX + 18, endY + sway(index) + lift * 0.3 + 1);
-  });
-  pen.stroke(INK, 0.9, [22, 4, 9, 5]);
+  flowLine(pen, -1, 0, 0.66);
+  flowLine(pen, 1, 0, 0.56);
+  pen.stroke(INK, 1.5);
   pen.beginPath();
-  for (let streak = 0; streak < 24; streak += 1) {
-    const side = chance(streak + 40) * 2 - 1;
-    const flow = (((time * 0.22 + chance(streak)) % 1) + 1) % 1;
-    const back = 16 + flow * 88;
-    const long = (8 + chance(streak + 7) * 14) * (1 - flow * 0.4);
-    gouge(pen, x - back, y + side * (6 + back * 0.12) - back * 0.03, long, 0.8, Math.PI + 0.02 + side * 0.14);
+  flowLine(pen, -1, 0.7, 1);
+  flowLine(pen, 1, 0.6, 0.96);
+  for (const side of [-0.64, -0.24, 0.2, 0.62]) flowLine(pen, side, 0.14 + Math.abs(side) * 0.1, 1.02);
+  // The dashes run back from the head.
+  pen.stroke(INK, 0.8, [13, 5, 6, 4]);
+  pen.beginPath();
+  for (let speck = 0; speck < 16; speck += 1) {
+    const flow = (((time * 0.22 + chance(speck)) % 1) + 1) % 1;
+    const [x, y] = tailAt(0.2 + flow * 0.82, chance(speck + 40) * 1.6 - 0.8);
+    gouge(pen, x, y, 9 * (1 - flow * 0.5), 0.8, Math.PI);
   }
   pen.fill(INK);
 }
 
-/** The thin straight tail of gas, blown directly away from the sun. */
+/** The thin straight tail of gas, blown directly away from the sun: two faint rays below the dust. */
 function gasTail(pen: Pen, time: number, colour: string): void {
   const [x, y] = HEAD;
-  for (const [dy, long, width] of [
-    [27, 138, 1.5],
-    [18, 104, 0.9],
+  for (const [dy, long] of [
+    [25, 136],
+    [17, 100],
   ] as const) {
-    const sway = Math.sin(time * 2 + dy) * 1.6;
-    line(
-      pen,
-      [
-        [x - 4, y + 8],
-        [x - long, y + dy + sway],
-      ],
-      INK,
-      width + 2,
-    );
-    line(
-      pen,
-      [
-        [x - 4, y + 8],
-        [x - long, y + dy + sway],
-      ],
-      colour,
-      width,
-    );
+    const end: Spot = [x - long, y + dy + Math.sin(time * 2 + dy) * 1.6];
+    segment(pen, [x - 6, y + 5], end, INK, 2);
+    segment(pen, [x - 6, y + 5], end, colour, 0.8);
   }
 }
 
+/** A bright round head in a crown of short rays, thrown forward the way it flies. */
 function head(pen: Pen, colour: string): void {
   const [x, y] = HEAD;
+  for (let ray = 0; ray < 9; ray += 1) {
+    const angle = -1.6 + ray * 0.4;
+    const reach = ray % 2 === 0 ? 27 : 21;
+    const from: Spot = [x + Math.cos(angle) * 16, y + Math.sin(angle) * 16];
+    const to: Spot = [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach];
+    segment(pen, from, to, INK, 2.8);
+    segment(pen, from, to, colour, 1);
+  }
   pen.beginPath();
-  pen.arc(x, y, 16, 0, Math.PI * 2);
+  pen.arc(x, y, 13, 0, TAU);
   pen.stroke(INK, 2.4);
   pen.fill(colour);
   for (const [radius, from] of [
-    [12.6, -1.9],
-    [9.4, -1.5],
+    [9.4, -1.9],
+    [5.6, 1.2],
   ] as const) {
     pen.beginPath();
-    pen.arc(x, y, radius, from, from + 3.2);
-    pen.stroke(INK, 0.8, [7, 3, 3, 3]);
+    pen.arc(x, y, radius, from, from + 3.4);
+    pen.stroke(INK, 0.9, [7, 3, 3, 3]);
   }
-  // The lump of rock and ice at its heart.
-  shape(
-    pen,
-    [
-      [x - 6, y - 2],
-      [x - 2, y - 6.6],
-      [x + 5, y - 5],
-      [x + 7.4, y + 1],
-      [x + 2, y + 6.4],
-      [x - 4.6, y + 4.6],
-    ],
-    INK,
-    0.7,
-    5,
-  );
-  cuts(pen, PAPER, [
-    [x - 2.6, y - 4.4, 7, 0.8, 0.3],
-    [x - 3.4, y - 0.4, 4, 0.6, 0.6],
-  ]);
 }
 
-/** A comet: a bright head with a rock in it, a great tail of dust and a thin one of gas. */
+/** A comet: a bright head, a great tail of dust and a thin one of gas. */
 export const comet: DrawThing = (pen, look) => {
   const { time, thread } = look;
   const colour = thread ? YELLOW : CREAM;

@@ -25,32 +25,8 @@ const HEADLAND: readonly Spot[] = [
   [96, 2],
 ];
 
-/** The pale face of the drop: beds of stone lying level, broken by upright cracks. */
-function face(pen: Pen, look: Look): void {
-  const { ink, paper, mid } = look.tones;
-  shape(
-    pen,
-    [
-      [44, -143],
-      [84, -147],
-      [88, -140],
-      [77, -121],
-      [85, -97],
-      [74, -84],
-      [81, -55],
-      [72, -36],
-      [82, -12],
-      [88, -2],
-      [38, -2],
-      [46, -30],
-      [36, -52],
-      [46, -78],
-      [38, -104],
-    ],
-    paper,
-    1,
-    6,
-  );
+function chalkMarks(pen: Pen, look: Look): void {
+  const { ink, mid } = look.tones;
   // Buttresses that stand out from the face throw their shadows to the right.
   for (const [x, top, foot, wide] of [
     [52, -144, -46, 9],
@@ -101,6 +77,35 @@ function face(pen: Pen, look: Look): void {
     gouge(pen, x, y, long, 2, -0.08);
   }
   pen.fill(ink);
+}
+
+/** The pale face of the drop: beds of stone lying level, broken by upright cracks. */
+function face(pen: Pen, look: Look): void {
+  const { paper } = look.tones;
+  shape(
+    pen,
+    [
+      [44, -143],
+      [84, -147],
+      [88, -140],
+      [77, -121],
+      [85, -97],
+      [74, -84],
+      [81, -55],
+      [72, -36],
+      [82, -12],
+      [88, -2],
+      [38, -2],
+      [46, -30],
+      [36, -52],
+      [46, -78],
+      [38, -104],
+    ],
+    paper,
+    1,
+    6,
+  );
+  chalkMarks(pen, look);
 }
 
 export function cliffBody(pen: Pen, look: Look): void {
