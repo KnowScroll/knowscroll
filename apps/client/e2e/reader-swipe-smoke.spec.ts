@@ -98,6 +98,17 @@ test('a short drag, a drag from Share, a drag at the edge of the screen and a pi
   expect(intents(commands)).toHaveLength(1);
 });
 
+test('a Reel held away from its place is not a long press: no menu opens', async ({ page }) => {
+  await exploreReels(page);
+  const finger = await fingerDown(page, middle);
+  // The frame takes the finger at the very step at which a long press would still allow it.
+  await finger.to({ x: middle.x - 10, y: middle.y }, 2);
+  await finger.to({ x: middle.x - 40, y: middle.y });
+  await page.waitForFunction((from) => performance.now() > from + 900, await page.evaluate(() => performance.now()));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await finger.up();
+});
+
 test('at its own address a Reel has the same swipes: the parts beside it, back, and something new', async ({
   page,
 }) => {

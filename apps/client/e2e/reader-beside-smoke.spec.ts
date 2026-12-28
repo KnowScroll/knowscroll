@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import manchester from '@knowscroll/ui/stories/manchester.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
 import { fingerDown, swipe } from './finger';
 import {
@@ -136,7 +137,7 @@ test('something new is asked for once the finger lets go, never before, and its 
   // The one before is known, and it is only looked at.
   const back = await fingerDown(page, middle);
   await back.to({ x: middle.x, y: middle.y + 60 });
-  await expect(beside(page)).toHaveText(/CI encounter fixture 1/);
+  await expect(beside(page)).toHaveText(/CI encounter fixture\s1/);
   await back.to({ x: middle.x, y: middle.y + 12 }, 12);
   await back.up();
   await expect(beside(page)).toHaveCount(0);
@@ -144,17 +145,21 @@ test('something new is asked for once the finger lets go, never before, and its 
   expect(intents(commands)).toHaveLength(1);
 });
 
-test('a part beside a Reel and beside a Scroll says its name', async ({ page }) => {
+test('a part beside a Reel says its name', async ({ page }) => {
   await exploreReels(page, { series: true });
   const finger = await fingerDown(page, middle);
   await finger.to({ x: middle.x - 120, y: middle.y });
-  await expect(beside(page)).toHaveText(/Part 2.*CI series part 2/);
+  await expect(beside(page)).toHaveText(/Part 2CI series part\s2/);
   await finger.up();
   await reelIs(page, 2);
 });
 
 test('a part beside a Scroll says its name, and its page takes the same place', async ({ page }) => {
-  const { commands } = await encounterFixture(page, 'scroll', { viewport: phone, direct: { parts: 2 } });
+  const { commands } = await encounterFixture(page, 'scroll', {
+    viewport: phone,
+    scrollDocument: manchester,
+    direct: { parts: 2 },
+  });
   await page.goto(`/scroll/${id(300)}`);
   await expect(page.getByTestId('reader-swipe')).toBeVisible();
   const finger = await fingerDown(page, { x: 280, y: 346 });

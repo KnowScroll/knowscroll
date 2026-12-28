@@ -107,6 +107,8 @@ export function ReelStage({ children, onToggle, onMenu }: ReelStageProps) {
       onPointerMove={menu.drift}
       onPointerUp={menu.release}
       onPointerCancel={menu.release}
+      // The frame has the finger now: it is a swipe, and no more of it comes past here.
+      onLostPointerCapture={menu.release}
     >
       <SwipeArea>{children}</SwipeArea>
     </div>
