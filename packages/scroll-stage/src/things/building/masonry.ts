@@ -100,3 +100,18 @@ export function flag(
     [x + 2, top + fly * 0.5 - 0.3 + wave * 0.8, length - 5, 0.7, -wave * 0.07],
   ]);
 }
+
+/** The teeth along the top of a castle wall or a tower. */
+export function battlements(
+  pen: Pen,
+  { from, to, y, tooth, height }: { from: number; to: number; y: number; tooth: number; height: number },
+  tones: Tones,
+): void {
+  const count = Math.max(2, Math.round((to - from) / (tooth * 1.6)) + 1);
+  const stride = (to - from - tooth) / (count - 1);
+  for (let index = 0; index < count; index += 1) {
+    const x = from + index * stride;
+    box(pen, x, y - height, tooth, height + 1, tones.ink, 0.25);
+    cuts(pen, tones.cut, [[x + 1, y - height + 1.2, tooth - 2, 0.55]]);
+  }
+}

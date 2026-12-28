@@ -118,16 +118,16 @@ function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, {
     pen.quadraticCurveTo(side * 48, y + 4, side * (40 - chance(row) * 6), y + 10);
     pen.stroke(ink, 0.9);
   }
-  line(
+  curve(
     pen,
     [
-      [side * 20, -97],
-      [side * 34, -92],
-      [side * 42, -80],
+      [side * 19, -98],
+      [side * 33, -93],
+      [side * 43, -78],
     ],
-    paper,
-    1.4,
+    false,
   );
+  pen.stroke(paper, 1.4);
   pen.restore();
 }
 

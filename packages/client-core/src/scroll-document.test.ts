@@ -9,6 +9,7 @@ import {
   type Recap,
   type Stop,
 } from '@knowscroll/scroll-model';
+import { MANCHESTER } from '../../scroll-model/src/scroll/test-support/manchester';
 import { parseScrollDocument } from './scroll-document';
 
 const v3 = JSON.parse(
@@ -102,6 +103,12 @@ describe('the device’s way into a document', () => {
     expect(parseScrollDocument(tampered).kind).toBe('valid');
     expect(parseScrollDocument(tampered, { verify: true }).kind).toBe('invalid');
     expect(parseScrollDocument({ ...(v3 as object), sections: 'no' })).toMatchObject({ kind: 'invalid' });
+  });
+
+  it('parses a v4 document as v4, by its shape only', () => {
+    expect(parseScrollDocument(MANCHESTER)).toEqual({ kind: 'valid', schema: 'v4', document: MANCHESTER });
+    expect(parseScrollDocument({ ...MANCHESTER, kicker: 'internal' })).toMatchObject({ kind: 'invalid' });
+    expect(parseScrollDocument({ ...MANCHESTER, paragraphs: 'no' })).toMatchObject({ kind: 'invalid' });
   });
 
   it('checks a v2 document’s measures and hash only when asked, like v1', () => {

@@ -21,8 +21,11 @@ import { heart } from './body/heart.js';
 import { lungs } from './body/lungs.js';
 import { nerve } from './body/nerve.js';
 import { skeleton } from './body/skeleton.js';
+import { bridge } from './bridge/index.js';
 import { cart } from './cart.js';
+import { castle } from './castle.js';
 import { chimneys } from './chimneys.js';
+import { church } from './church.js';
 import { cloud } from './cloud.js';
 import { coach } from './coach.js';
 import { comet } from './comet.js';
@@ -31,9 +34,11 @@ import { earth } from './earth.js';
 import { fire } from './fire.js';
 import { flag } from './flag.js';
 import { flower } from './flower.js';
+import { gate } from './gate.js';
 import { hand } from './hand/index.js';
 import { horse } from './horse.js';
 import { house } from './house.js';
+import { hut } from './hut.js';
 import { iceberg } from './iceberg.js';
 import { island } from './island.js';
 import { lighthouse } from './lighthouse.js';
@@ -42,15 +47,22 @@ import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
 import { moon } from './moon.js';
 import { mountain } from './mountain/index.js';
+import { OBJECT_ART } from './objects/index.js';
+import { palace } from './palace.js';
 import { person } from './person/index.js';
 import { planet } from './planet/index.js';
 import { portrait } from './portrait/index.js';
 import { rider } from './rider.js';
 import { rock } from './rock.js';
 import { sheaves } from './sheaves.js';
+import { shop } from './shop.js';
 import { star } from './star/index.js';
 import { strongbox } from './strongbox.js';
 import { sun } from './sun.js';
+import { tent } from './tent.js';
+import { tower } from './tower.js';
+import { town } from './town/index.js';
+import { tree } from './tree/index.js';
 import { balloon } from './vehicles/balloon.js';
 import { bicycle } from './vehicles/bicycle.js';
 import { car } from './vehicles/car.js';
@@ -60,13 +72,16 @@ import { satellite } from './vehicles/satellite.js';
 import { snowmobile } from './vehicles/snowmobile.js';
 import { train } from './vehicles/train.js';
 import { truck } from './vehicles/truck.js';
+import { wall } from './wall.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
+import { windmill } from './windmill.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
-  bank,
+  ...OBJECT_ART,
   balloon,
+  bank,
   bear,
   bee,
   bicycle,
@@ -75,10 +90,13 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   blood,
   boat,
   brain,
-  cart,
+  bridge,
   car,
+  cart,
+  castle,
   cat,
   chimneys,
+  church,
   cloud,
   coach,
   comet,
@@ -92,11 +110,13 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   flag,
   flower,
   frog,
+  gate,
   germ,
   hand,
   heart,
   horse,
   house,
+  hut,
   iceberg,
   island,
   lighthouse,
@@ -106,6 +126,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   moon,
   mountain,
   nerve,
+  palace,
   person,
   plane,
   planet,
@@ -117,15 +138,22 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   satellite,
   sheaves,
   sheep,
+  shop,
   skeleton,
   snake,
   snowmobile,
   star,
   strongbox,
   sun,
+  tent,
+  tower,
+  town,
   train,
+  tree,
   truck,
+  wall,
   warehouse,
   wave,
   whale,
+  windmill,
 };

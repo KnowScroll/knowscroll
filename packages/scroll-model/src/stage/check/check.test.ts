@@ -114,6 +114,9 @@ describe('what a text says', () => {
       expect.arrayContaining(['1815', '1819', '21']),
     );
     expect(saysNumber('In 1801, 17% of people', '17%')).toBe(true);
+    const spelled =
+      'Eighty-one days, a million squares, two hundred and five men, 1.5 million bricks, twelve thousand six hundred.';
+    expect([...numbersIn(spelled)].toSorted()).toEqual(['1000000', '12600', '1500000', '205', '81']);
     expect(saysNumber('In 1801, 17% of people', '7')).toBe(false);
   });
   it('finds names whatever their accents and marks', () => {

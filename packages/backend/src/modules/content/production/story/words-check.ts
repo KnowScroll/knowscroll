@@ -1,23 +1,16 @@
+import { numbersIn } from '@knowscroll/scroll-model/admission';
 import { copiedRuns, unstatedFigures } from '@knowscroll/scroll-model/producer';
 
-const SMALL_NUMBERS =
-  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
-    ' ',
-  );
-
-/** A small number may be a digit in the passage and a word in the story, or the other way round: 5 ticks are five ticks. */
-function saidTheOtherWay(figure: string, passages: readonly string[]): boolean {
-  const word = figure.toLowerCase();
-  const at = SMALL_NUMBERS.indexOf(word);
-  const other = at >= 0 ? String(at + 1) : SMALL_NUMBERS[Number(figure) - 1];
-  if (other === undefined) return false;
-  const whole = new RegExp(`(?<![\\p{L}\\p{N}.,])${other}(?![\\p{L}\\p{N}]|[.,]\\d)`, 'iu');
-  return passages.some((passage) => whole.test(passage));
+/** The figures of a text that none of its passages states. "Eighty-one" states 81, and 81 states "eighty-one". */
+export function wrongFigures(text: string, passages: readonly string[]): readonly string[] {
+  const unstated = unstatedFigures(text, passages);
+  if (unstated.length === 0) return [];
+  const stated = passages.map(numbersIn);
+  return unstated.filter((figure) => {
+    const values = [...numbersIn(figure)];
+    return values.length === 0 || !values.every((value) => stated.some((numbers) => numbers.has(value)));
+  });
 }
-
-/** The figures of a text that none of its passages states. */
-export const wrongFigures = (text: string, passages: readonly string[]): readonly string[] =>
-  unstatedFigures(text, passages).filter((figure) => !saidTheOtherWay(figure, passages));
 
 /** Words that are names where they stand: a capital that no sentence begins with. */
 function namesIn(text: string): ReadonlySet<string> {

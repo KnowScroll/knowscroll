@@ -1,6 +1,9 @@
+import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
+import { isThingName, THINGS } from '@knowscroll/scroll-model/stage';
+
 /**
  * Reads a slip that can only mean one thing as that thing: a line without a width, "left 20" for "right -20", a wide view that does not
- * list what the stage holds. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
+ * list what the stage holds. What only decorates (a number or a label the text does not say, a state a thing does not have) is left out. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
  */
 type Json = unknown;
 type Fields = Readonly<Record<string, Json>>;
@@ -62,17 +65,65 @@ function tidySceneBeat(beat: Json, things: readonly string[]): Json {
     : beat;
 }
 
-export function tidyStage(stage: Json): Json {
+/** A state that a thing does not have says nothing, so the thing stays as it was. */
+const hasState = (thing: Json, state: Json): boolean =>
+  !isFields(thing) ||
+  typeof thing.is !== 'string' ||
+  !isThingName(thing.is) ||
+  typeof state !== 'string' ||
+  THINGS[thing.is].states.includes(state);
+
+const tidyThing = (thing: Json): Json =>
+  isFields(thing) && !hasState(thing, thing.state) ? without(thing, 'state') : thing;
+
+function tidyNow(beat: Json, things: Fields): Json {
+  if (!isFields(beat) || !isFields(beat.now)) return beat;
+  const now = Object.fromEntries(Object.entries(beat.now).filter(([id, state]) => hasState(things[id], state)));
+  return Object.keys(now).length === 0 ? without(beat, 'now') : { ...beat, now };
+}
+
+export interface TextOfStory {
+  /** Every word a reader reads, the title too. */
+  readonly whole: string;
+  readonly paragraphs: ReadonlyMap<string, string>;
+}
+
+function tidyWords(beat: Json, text: TextOfStory): Json {
+  if (!isFields(beat)) return beat;
+  const { number, label, p } = beat;
+  const strangeNumber =
+    number !== undefined && !saysNumber(text.paragraphs.get(String(p)) ?? '', typeof number === 'string' ? number : '');
+  const strangeLabel = isFields(label) && typeof label.text === 'string' && !saysWords(text.whole, label.text);
+  return without(beat, ...(strangeNumber ? ['number'] : []), ...(strangeLabel ? ['label'] : []));
+}
+
+/** What kind of stage it is shows in what it holds, also when the reply forgot to say so. */
+function kindOf(stage: Fields): Json {
+  if (stage.kind !== undefined) return stage.kind;
+  if (stage.things !== undefined) return 'scene';
+  return stage.places === undefined ? 'bench' : 'map';
+}
+
+export function tidyStage(stage: Json, text: TextOfStory): Json {
   if (!isFields(stage)) return stage;
-  if (stage.kind === 'scene') {
-    const things = isFields(stage.things) ? Object.keys(stage.things) : [];
-    return { ...stage, beats: listOf(stage.beats).map((beat) => tidySceneBeat(beat, things)) };
+  const kind = kindOf(stage);
+  const beats = listOf(stage.beats).map((beat) => tidyWords(beat, text));
+  if (kind === 'scene') {
+    const given = isFields(stage.things) ? stage.things : {};
+    const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing)]));
+    return {
+      ...stage,
+      kind,
+      things,
+      beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),
+    };
   }
-  if (stage.kind !== 'bench') return stage;
+  if (kind !== 'bench') return { ...stage, kind, beats };
   return {
     ...stage,
+    kind,
     parts: listOf(stage.parts).map(tidyPart),
-    beats: listOf(stage.beats).map((beat) =>
+    beats: beats.map((beat) =>
       isFields(beat) && beat.moves !== undefined ? { ...beat, moves: listOf(beat.moves).map(tidyMove) } : beat,
     ),
   };

@@ -2,12 +2,13 @@ import { checkStaging, type StagedParagraph } from '@knowscroll/scroll-model/adm
 import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
-import { factFaults, readFacts, withoutUnproven } from './fact-check.js';
+import { factFaults, readFacts, withoutWrong } from './fact-check.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
 import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
+import { wordFaults } from './word-faults.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
 const passage = (handle: string, text: string): EvidencePassage => ({
@@ -94,11 +95,18 @@ describe('the words step', () => {
     title: 'The dark lamp',
     dek: 'Three men kept a light on a rock.',
     questions: ['Who came to the rock first?'],
-    paragraphs: [first, ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), cites: [] }))],
+    paragraphs: [first, ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), strong: [], cites: [] }))],
   });
-  const read = (first: object, over: object = {}) => readWords(JSON.stringify({ ...story(first), ...over }), input);
+  /** Everything code finds in one answer: its shape first, then its words. */
+  const read = (first: object, over: object = {}) => {
+    const words = readWords(JSON.stringify({ ...story(first), ...over }));
+    if (!words.ok) return words;
+    const { truth, style } = wordFaults(words.value, input);
+    return { ok: truth.length + style.length === 0, faults: [...truth, ...style] };
+  };
   const good = {
     text: 'On 15 December 1900 a steamer passed the rock, and the lamp was dark. It was the first sign.',
+    strong: [],
     cites: ['e1'],
   };
 
@@ -121,6 +129,11 @@ describe('the words step', () => {
       { quote: 'The clock was broken', by: 'the relief keeper', cites: ['e2'] },
       'not word for word',
     ],
+    [
+      'a word about the telling',
+      { text: 'Each one is a change you could draw.', cites: [] },
+      'talks about the telling',
+    ],
     ['the voice of school', { text: 'This shows how dangerous the work was.', cites: ['e1'] }, 'sounds like school'],
     ['a question to the reader', { text: 'Where did the three men go?', cites: ['e1'] }, 'no questions'],
   ])('refuses %s', (_, paragraph, problem) => {
@@ -131,9 +144,17 @@ describe('the words step', () => {
       read({ quote: 'The clock was stopped, the beds were empty', by: 'the relief keeper', cites: ['e2'] }),
     ).toMatchObject({ ok: true });
   });
+  it('reads a text with a speaker as a quotation', () => {
+    const said = { text: '“The clock was stopped, the beds were empty”', by: 'the relief keeper', cites: ['e2'] };
+    expect(problems(read(said))).toBe('');
+  });
+  it('keeps bold words only when they stand in the text', () => {
+    const words = readWords(JSON.stringify(story({ ...good, strong: ['a steamer passed', 'the moon', good.text] })));
+    expect(words).toMatchObject({ ok: true, value: { paragraphs: { 0: { strong: ['a steamer passed'] } } } });
+  });
   it('mends one paragraph and leaves the rest', () => {
     const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
-    const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }), input);
+    const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }));
     expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler(0) } } } });
   });
   it('knows a small number in either writing, and no copy in a long name', () => {
@@ -152,12 +173,22 @@ describe('the words step', () => {
     ).toHaveLength(1);
   });
   it('refuses a paragraph that says again what another said', () => {
-    const twin = { text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.', cites: ['e1'] };
+    const twin = {
+      text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.',
+      strong: [],
+      cites: ['e1'],
+    };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
+  it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
+    const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';
+    expect(problems(read({ text: heavy, strong: [], cites: ['e1'] }))).toContain('encyclopedia (compartment,');
+    const light = 'The pocket turned sour, and whatever was in it began to come apart.';
+    expect(problems(read({ text: light, strong: [], cites: ['e1'] }))).not.toContain('encyclopedia');
+  });
   it('refuses more numbers than anybody remembers', () => {
-    const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, cites: ['e1'] };
+    const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
     expect(problems(read(listed))).toContain('18 numbers and dates');
   });
   it('refuses a title that asks', () => {
@@ -190,9 +221,18 @@ describe('the pictures step', () => {
     expect(readPictures(`Here it is:\n\`\`\`json\n${reply(scene)}\n\`\`\``, input)).toMatchObject({ ok: true });
   });
   it('mends one stage and leaves the rest', () => {
-    const wrong = reply({ ...scene, things: { lamp: { is: 'lighthouse', state: 'burning' } } });
-    expect(problems(readPictures(wrong, input))).toContain('no state "burning"');
-    expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: scene } }), input)).toMatchObject({ ok: true });
+    const wrong = reply({ ...scene, place: 'moon-base' });
+    expect(problems(readPictures(wrong, input))).toContain('not in the list');
+    for (const mend of [scene, { place: scene.place }])
+      expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: mend } }), input)).toMatchObject({ ok: true });
+  });
+  it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
+    const thorn = { words: 'a small thorn', height: 2 };
+    const stage = { ...scene, things: { ...scene.things, thorn: { drawn: 'thorn' } } };
+    const wrong = reply(stage, { make: { thorn } });
+    expect(readPictures(wrong, input).ok).toBe(false);
+    const mended = readMendedPictures(wrong, JSON.stringify({ make: { thorn: { rest: 'table' } } }), input);
+    expect(mended).toMatchObject({ ok: true, value: { wanted: { thorn: { ...thorn, height: 6, rest: 'table' } } } });
   });
   it('says plainly that a thing is not in the library', () => {
     const wrong = reply({ ...scene, things: { lamp: { is: 'torch' } } });
@@ -219,7 +259,7 @@ describe('the fact check', () => {
     dek: 'A steamer passed a rock.',
     questions: ['Who came to the rock first?'],
     paragraphs: [
-      { text: 'The lamp was dark. The keepers were afraid.', cites: ['e1'] },
+      { text: 'The lamp was dark. The keepers were afraid.', strong: [], cites: ['e1'] },
       { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'] },
     ],
   };
@@ -242,16 +282,22 @@ describe('the fact check', () => {
     expect(result).toMatchObject({ ok: true, value: [{ words: 'were afraid', sentence: { at: 0 } }] });
     if (!result.ok) return;
     expect(factFaults(result.value)[0]).toMatchObject({ at: 'paragraphs.0' });
-    expect(withoutUnproven(story, result.value)?.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
+    expect(withoutWrong(story, result.value, [])?.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
   });
   it('takes a proof in pieces, and none that stands in no passage', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);
     expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3]);
   });
+  it('takes a proof that was copied with one word changed, and none with another number', () => {
+    const near = said(3, 'The lamp of this lighthouse was reported dark on 15 December 1900');
+    const other = said(4, 'The lamp of the lighthouse was reported dark on 16 December 1900');
+    const result = readFacts(reply(near, other), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([4]);
+  });
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
       const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
-      const told = { ...story, paragraphs: [{ text, cites: ['e1'] }] };
+      const told = { ...story, paragraphs: [{ text, strong: [], cites: ['e1'] }] };
       const result = readFacts(JSON.stringify({ sentences }), { story: told, passages });
       return result.ok && result.value.length;
     };
@@ -264,6 +310,26 @@ describe('the fact check', () => {
 });
 
 describe('slips that can only mean one thing', () => {
+  const text = {
+    whole: 'The lamp stood on a rock.',
+    paragraphs: new Map([['p1', 'The lamp stood on a rock for 81 days.']]),
+  };
+  it('leaves out a number, a label and a state that say nothing true', () => {
+    const beat = { p: 'p1', shot: 'alone', main: 'lamp' };
+    const strange = { number: '82', label: { on: 'lamp', text: 'despair' }, now: { lamp: 'sad' } };
+    const stage = {
+      things: { lamp: { is: 'lighthouse', state: 'burning' } },
+      beats: [
+        { ...beat, ...strange },
+        { ...beat, number: '81', now: { lamp: 'dark' } },
+      ],
+    };
+    expect(tidyStage(stage, text)).toEqual({
+      kind: 'scene',
+      things: { lamp: { is: 'lighthouse' } },
+      beats: [beat, { ...beat, number: '81', now: { lamp: 'dark' } }],
+    });
+  });
   it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
     const stage = {
       kind: 'bench',
@@ -278,7 +344,7 @@ describe('slips that can only mean one thing', () => {
         },
       ],
     };
-    expect(tidyStage(stage)).toMatchObject({
+    expect(tidyStage(stage, text)).toMatchObject({
       parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
       beats: [
         {
@@ -296,7 +362,7 @@ describe('slips that can only mean one thing', () => {
       things: Object.fromEntries(Array.from({ length: count }, (_, index) => [`thing-${String(index)}`, {}])),
       beats: [{ p: 'p1', shot: 'wide' }],
     });
-    expect(tidyStage(scene(3))).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
-    expect(tidyStage(scene(6))).toEqual(scene(6));
+    expect(tidyStage(scene(3), text)).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
+    expect(tidyStage(scene(6), text)).toEqual(scene(6));
   });
 });
