@@ -38,9 +38,8 @@ function wing(pen: Pen, kind: Kind, lift: number, colour: string, look: Look): v
 function flying(pen: Pen, kind: Kind, phase: number, look: Look): void {
   const { ink } = look.tones;
   const beat = Math.sin(look.time * (kind === GULL ? 5 : 8) + phase);
-  // Mostly raised, for that is what says a bird in the air; a gull glides and hardly beats at all.
-  const stroke = kind === GULL ? 0.78 + beat * 0.22 : 0.34 + beat * 0.76;
-  const lift = Math.abs(stroke) < 0.3 ? (stroke < 0 ? -0.3 : 0.3) : stroke;
+  // It beats between half and fully raised: swept down, a wing this small reads as legs. A gull glides.
+  const lift = kind === GULL ? 0.82 + beat * 0.22 : 0.92 + beat * 0.2;
   pen.save();
   pen.translate(0, -12 + beat * 0.9);
   pen.save();
