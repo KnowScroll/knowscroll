@@ -18,6 +18,7 @@ export {
   readContentAutoReleaseSettings,
   readContentOperatorConfig,
   readLivePictureMakeConfig,
+  readStoryMakeConfig,
   readScrollProductionOperatorConfig,
   readTopicGrowthOperatorConfig,
   readResearchSearchOperatorConfig,

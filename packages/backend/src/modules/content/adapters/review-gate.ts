@@ -34,6 +34,7 @@ import {
   type ReviewState,
 } from '../domain/review.js';
 import type { AutoReleaseRefusal } from '../domain/release-policy.js';
+import { readPictureCheck, type PictureCheck } from './picture-check-store.js';
 import { readCitedProvenance } from './cited-provenance.js';
 import { coverForRelease, linkForRelease } from './finish-release.js';
 import { listingFactsOfScroll, reviewTextOfScroll } from './review-scroll.js';
@@ -405,7 +406,8 @@ async function showRevision(
   const evidence = request.withSources ? await readEvidence(db, row.asset_id, row.revision) : undefined;
   const document = readReviewedScroll(row);
   if (document === undefined) return { kind: 'refused', reason: 'document_unreadable' };
-  return { kind: 'shown', listing, text: textOf(document, row, evidence, support) };
+  const pictures = await readPictureCheck(db, row.asset_id, row.revision);
+  return { kind: 'shown', listing, text: textOf(document, row, evidence, support, pictures) };
 }
 
 /** The Scroll as the operator reads it. Only a v2 has calls, so only its text says what the answer check found. */
@@ -414,10 +416,11 @@ function textOf(
   row: ListingRow,
   evidence: ReviewEvidence | undefined,
   support: SupportView,
+  pictures: PictureCheck | null,
 ): string {
   switch (document.schemaVersion) {
     case SCROLL_SCHEMA:
-      return reviewTextOfScroll(document, evidence, support);
+      return reviewTextOfScroll(document, evidence, support, pictures);
     case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
       return reviewTextV3(document, evidence, support);
     case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:

@@ -13,6 +13,7 @@ import type {
   WithProductionScope,
 } from '../../../reasoning/public.js';
 import { inAdmissionTransaction, makeAdmissionStore } from '../adapters/postgres-store.js';
+import { savePictureCheck, type PictureCheck } from '../adapters/picture-check-store.js';
 import { readRetiredTopics } from '../adapters/retired-topics.js';
 import type { CompileOutcome } from '../application/ports.js';
 import { completeWriterPublication } from './publication-topic.js';
@@ -26,10 +27,12 @@ import {
   planRefusalOf,
   requestBoundOf,
   scrollV3PlanOf,
+  STORY_REQUEST_BOUND,
   storedPlanRefusalOf,
   writerArmOfVersion,
   type WriterArm,
 } from './topics.js';
+import { makeStoryStage, type StoryArmDependencies, type StoryStageOperations } from './story-making/story-stage.js';
 import { makeWriterStage, type WriterArmDependencies, type WriterStageDependencies } from './writer-stage.js';
 
 export interface ProduceScrollDependencies {
@@ -43,6 +46,8 @@ export interface ProduceScrollDependencies {
    * Absent where the world's switch is off; a take asked for the arm then fails before any research or request.
    */
   readonly anthropic?: WriterArmDependencies;
+  /** The arm that makes a story in steps (D-526). Absent where the world gives it no budget; a take asked for it is then refused. */
+  readonly story?: StoryArmDependencies;
   /** The checker of the writer stage's support repair and its off switch (D-484, D-487): see `WriterStageDependencies`. */
   readonly supportChecker?: WriterStageDependencies['supportChecker'];
   readonly supportRepair?: WriterStageDependencies['supportRepair'];
@@ -224,6 +229,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     compiled: Extract<CompileOutcome, { kind: 'compiled' }>,
     writerRunId: string,
     alsoClose: readonly ClosingRun[],
+    pictures?: PictureCheck,
   ): Promise<ProduceScrollResult> {
     const applied = await deps.withScope(deps.authority, async (scope) => {
       const tx = productionTransactionOf(scope);
@@ -265,6 +271,12 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
               createsAsset: asset.kind === 'absent',
               ...(held ? { held } : {}),
             });
+            if (pictures !== undefined)
+              await savePictureCheck(
+                tx,
+                { assetId: subject.identity.assetId, revision: row.target_revision },
+                pictures,
+              );
             await store.finish(
               tx,
               row.id,
@@ -286,11 +298,13 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     return applied.value && isHeldForReview(subject) ? { ...summary(final), held: true } : summary(final);
   }
 
-  const writeAndPublish = makeWriterStage(deps, {
+  const stageOps: StoryStageOperations = {
     replayCurrent,
     end: (row, state, codes, receipts, closing) => end(row, 'writer', state, codes, receipts, undefined, closing),
     publish,
-  });
+  };
+  const writeAndPublish = makeWriterStage(deps, stageOps);
+  const writeStory = deps.story === undefined ? undefined : makeStoryStage(deps, deps.story, stageOps);
 
   /** Runs a subject's job from reserving its take to the end of the writer stage. */
   async function runJob(
@@ -328,7 +342,10 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       ({ row, pages } = frozen);
     }
     if (row.state !== 'writer') return summary(row);
-    return writeAndPublish(subject, row, pages, signal, arm);
+    if (arm !== 'story') return writeAndPublish(subject, row, pages, signal, arm);
+    // A process without the arm never runs its job: the job ends nothing and is resumed where the arm is held.
+    if (writeStory === undefined) throw new Error('SCROLL_WRITER_ARM_UNAVAILABLE');
+    return writeStory(subject, row, pages, signal);
   }
 
   return async (
@@ -347,10 +364,12 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     const refusal = planRefusalOf(key) ?? storedPlanRefusalOf(key, subject) ?? codeRecipeWriterRefusalOf(key, subject);
     if (refusal !== undefined) return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: [refusal] };
     // The bound of what an order answers is known only once the order is read (D-250).
-    // The Sonnet arm writes document v3 recipes only: its version exists for no other, and a take of it needs the arm's port.
-    if (arm === 'anthropic' && (scrollV3PlanOf(key) === undefined || deps.anthropic === undefined))
+    // The other arms write library recipes only: their versions exist for no other key, and a take needs the arm's port.
+    const armMissing =
+      (arm === 'anthropic' && deps.anthropic === undefined) || (arm === 'story' && deps.story === undefined);
+    if (armMissing || (arm !== 'minimax' && scrollV3PlanOf(key) === undefined))
       return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: ['writer_arm_unavailable'] };
     const result = await runJob(subject, key, signal, resume, take, arm);
-    return { ...result, requestBound: requestBoundOf(key, subject.mode) };
+    return { ...result, requestBound: arm === 'story' ? STORY_REQUEST_BOUND : requestBoundOf(key, subject.mode) };
   };
 }

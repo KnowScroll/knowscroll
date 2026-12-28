@@ -21,6 +21,7 @@ import {
   REQUEST_BOUND_ASK_ORDER,
   REQUEST_BOUND_PER_TOPIC,
   PRODUCTION_VERSIONS,
+  SCROLL_PRODUCTION_V4_VERSION,
   REQUEST_BOUND_V2_PER_TOPIC,
   REQUEST_BOUND_V3_PER_TOPIC,
   REQUEST_BOUND_V3_SUPPORT_CHECKS,
@@ -221,7 +222,8 @@ describe('production versions: a recipe the plan marks document v3', () => {
 
   it('is a version a job row may carry, and bounds a take like v2, inside the claim a production delivery holds', () => {
     expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_VERSION);
-    expect(new Set(PRODUCTION_VERSIONS).size).toBe(4);
+    expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V4_VERSION);
+    expect(new Set(PRODUCTION_VERSIONS).size).toBe(5);
     expect(PRODUCTION_VERSIONS).toContain(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
     // The support repair (D-484) lifted the bound from a v2 take's six: the writer run, the repair's run and the two support checks.
     expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(

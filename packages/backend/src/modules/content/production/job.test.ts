@@ -41,3 +41,12 @@ describe('the production job and the made-to-order switch (D-436)', () => {
     expect(produce).toHaveBeenCalledWith(orderKey, false, delivery.signal, true, 1, 'minimax');
   });
 });
+
+it('never makes a story from the queue, which would not wait for it (D-526)', async () => {
+  const produce = neverProduces();
+  const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false, anthropicWriterEnabled: true });
+  expect(await run(produceScrollJob('exoplanet-kinds', 1, 'story'), delivery)).toEqual({
+    kind: 'skipped',
+    reason: 'writer_unavailable',
+  });
+});

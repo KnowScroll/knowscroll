@@ -41,7 +41,7 @@ a private store of every decision, and **worker-prepared buffers** with an optio
 | Retrieval is a rotating sample (D-408): primary before supporting topic roles, never incidental, ordered by a stable random key from a cursor the decision seed picks, text only when the person supplied text | implemented, CI-tested against real PostgreSQL; applies to every policy (retrieval is outside a frozen snapshot) |
 | `composer.prune-decisions`: expired decisions nothing holds are deleted on a schedule, in bounded batches | implemented, CI-tested against real PostgreSQL; offers are not deleted yet, so a decision an offer holds is not reclaimed (see "Private store and lifecycle") |
 | Signals for the gap loop (D-414): a v2 decision that fell to the last resort, or offered the last unseen explanation of its topic, records a count in the same transaction, derived from the decision alone; the decision and its replay are unchanged | implemented, CI-tested (unit, real PostgreSQL); **off unless `KS_SUPPLY_GROWTH_ENABLED=1`**; not yet run on dev |
-| Jev `jev.2` (D-193): kind, play level, minutes, series part n of m and the myth a Scroll corrects; never play | implemented, unit-tested; one real run on dev still to do |
+| Jev `jev.3` (D-193, D-526): kind, play level, minutes and series part n of m; never play | implemented, unit-tested; one real run on dev still to do |
 
 `composeEncounter(snapshot)` takes an already authorized, immutable prepared snapshot. It performs
 no writes, Nest calls, clock reads or network I/O. Experience prepares it

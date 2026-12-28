@@ -10,6 +10,7 @@ import {
   readWorkerOperatorConfig,
   readReelOperatorConfig,
   readLivePictureMakeConfig,
+  readStoryMakeConfig,
   readScrollProductionOperatorConfig,
   readResearchSearchOperatorConfig,
   readTopicGrowthOperatorConfig,
@@ -1332,6 +1333,35 @@ describe('the live code writer’s streamed call (#895, D-485)', () => {
         stream({ KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: '200000', KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: '100000' }),
       ).problems,
     ).toEqual(['KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: below_idle_timeout']);
+  });
+});
+
+describe('the settings for making a story', () => {
+  const env = {
+    KS_WORLD: 'dev',
+    DATABASE_URL: 'postgres://worker@127.0.0.1:5999/ks',
+    KS_REASONING_STORY_REQUESTS_PER_DAY: '300',
+    KS_REASONING_STORY_TOKENS_PER_DAY: '6000000',
+    KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
+  };
+  it('reads its budget and the Chrome that photographs the pictures', () => {
+    const config = readStoryMakeConfig(env);
+    expect(config.reasoning.story?.cap).toEqual({ requestsPerDay: 300, tokensPerDay: 6_000_000 });
+    expect(config.stills).toEqual({
+      chromePath: '/usr/bin/google-chrome',
+      fontDir: '/srv/fonts',
+      noSandbox: false,
+    });
+  });
+  it('makes nothing in a world without a budget, and takes no half of one', () => {
+    const { KS_REASONING_STORY_REQUESTS_PER_DAY: _requests, ...half } = env;
+    const { KS_REASONING_STORY_TOKENS_PER_DAY: _tokens, ...none } = half;
+    expect(configurationError(() => readStoryMakeConfig(half)).problems).toContain(
+      'KS_REASONING_STORY_REQUESTS_PER_DAY: set_both_or_neither_cap',
+    );
+    expect(configurationError(() => readStoryMakeConfig(none)).problems).toEqual([
+      'KS_REASONING_STORY_REQUESTS_PER_DAY: missing',
+    ]);
   });
 });
 

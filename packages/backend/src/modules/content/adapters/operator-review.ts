@@ -19,6 +19,7 @@ import type {
 } from '../application/operator-review.js';
 import type { AnswerCheckSummary } from '../domain/answer-check.js';
 import type { StoredLibraryCheck } from '../production/library-support-store.js';
+import { readPictureCheck, type PictureCheck } from './picture-check-store.js';
 import { readCitedProvenance } from './cited-provenance.js';
 import { coverOfDocument } from './offer-cover.js';
 import {
@@ -155,6 +156,16 @@ function supportFindingsOf(check: StoredLibraryCheck | undefined): ReviewShow['s
   };
 }
 
+const pictureFindingsOf = ({ checker, verdicts }: PictureCheck): ReviewShow['pictureCheck'] => ({
+  checker,
+  verdicts: Object.entries(verdicts).map(([partId, { verdict, why, do: advice }]) => ({
+    partId,
+    verdict,
+    why,
+    advice,
+  })),
+});
+
 function releaseResultOf(result: ReleaseResult): ReviewReleaseResult | undefined {
   switch (result.kind) {
     case 'released':
@@ -236,11 +247,12 @@ export function makeOperatorReview(ports: {
       if (row === undefined) return notHeld;
       const document = readReviewedScroll(row);
       if (document === undefined) return { kind: 'unreadable' };
-      const [supports, topics, parts, recipe] = await Promise.all([
+      const [supports, topics, parts, recipe, pictures] = await Promise.all([
         readSupportChecks(db, [row]),
         primaryTopics(db, [row]),
         citedParts(db, row),
         gate.recipeKeyOf(row.asset_id),
+        readPictureCheck(db, row.asset_id, row.revision),
       ]);
       const support = supports.get(keyOf(row));
       return {
@@ -257,6 +269,7 @@ export function makeOperatorReview(ports: {
           parts,
           answerCheck: answerFindingsOf(answerCheckOf(row.outcomes)),
           supportCheck: supportFindingsOf(support),
+          ...(pictures === null ? {} : { pictureCheck: pictureFindingsOf(pictures) }),
         },
       };
     },

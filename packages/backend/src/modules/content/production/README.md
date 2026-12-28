@@ -31,6 +31,23 @@ Nothing produces a `scroll-document.v2` Scroll. The v2 writer (`writer-v2.ts`), 
 
 What stays, because stage and main still store and serve the v2 Scrolls the writer made: `WRITER_V2_PROMPT_VERSION` (`writer-v2-version.ts`) and `SCROLL_PRODUCTION_V2_VERSION`, which the publication lineage and the stored provenance of those revisions name, and `PRODUCTION_VERSIONS`, which still lists the version so the job rows of that time stay readable. Everything that reads a stored v2 revision stays: the review gate, the release policy, reading facts, coverage, and `answerChecksOf`, which reads the receipts the old job recorded. The tests of that reading side start from a stored v2 revision (`orrin.fixture.ts`, `storedOrrinV2`, a committed snapshot of what the writer stored; `tests/integration/support/stored-v2.ts` writes it through the production admission, attribution and coverage code), never from a writer.
 
+## Making a story, `scroll-document.v4` (#1124, D-526)
+
+Status: **implemented**, covered by an integration test on real PostgreSQL with a labelled fixture model (`tests/integration/modules/story-production.test.ts`).
+**Not runtime-verified**: no real model has been called through this job.
+
+`story/` holds the steps themselves and calls no model. `story-making/` runs them as the `story` arm of the production job:
+
+- `story-steps.ts` asks each question through the harness, as a run of its own. The run is named by the job, the step and what is asked, so
+  the ledger gives a kept answer back on a resume. A refusal of the provider is tried once more. An answer that is no JSON object reaches the
+  step as an empty one, and the step mends it in its own words. One story asks at most `STORY_REQUEST_BOUND` questions.
+- `story-stage.ts` decides what a stop means: a spent budget leaves the job open, an answer that may still be on its way ends it as
+  `unknown`, a story that cannot be put right rejects the take. A failure of Chrome or of the database ends nothing.
+- `story-scroll.ts` makes the document and its evidence. Only cited passages are kept.
+- The stills for the check come from `adapters/story-stills.ts`: the pen and the fonts of the app, photographed by the Chrome of the live pictures.
+
+The job names the run of the plan that was followed. The evidence names the last answer of every step version, and the ledger has all of them.
+
 ## Producing a document v3 Scroll (#772, #783)
 
 Status: **implemented**, covered by unit tests and by an integration test on real PostgreSQL with a labelled fixture model (`tests/integration/modules/writer-v3-publication.test.ts`). **Not runtime-verified**: no real MiniMax call has been made through the job. The v3 writer is in the production job, arm (a) only: the whole Scroll in one reply. Since #787 the 22 recipes that had a drawing kit are marked `scrollV3` (and have no kit and no v2 plan), and since #790 so is every other recipe of the library: the 32 plain v2 recipes and the v1 recipe `exoplanet-kinds`. So **no library recipe is v1 or v2 now**, and each is produced this way once an operator runs `produce-library` for it, kit by kit and then system by system (runbook: "The kit recipes as document v3 Scrolls, kit by kit" and "The other 33 recipes as document v3 Scrolls, by system"). Supply's choice of a recipe skips every code recipe that carries `scrollV2` or `scrollV3` (`chooseScrollRecipe`, `production-state.ts`), so only a stored recipe is ever commissioned by supply (`exoplanet-kinds`, a v1 recipe, was the last code recipe supply could commission, until #790). Marking changes nothing a reader is served: the recipe's v1 or v2 revision keeps serving until a v3 revision is released, and `plannedDocumentVersionOf` makes the recipe `not_started` until then, so its first v3 take is offered. A person decides which recipes are marked (the plan's decision, per recipe, #771).

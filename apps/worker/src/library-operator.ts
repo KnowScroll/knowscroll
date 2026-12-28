@@ -15,6 +15,7 @@ import {
   planLibraryProduction,
   planRegeneration,
   REQUEST_BOUND_V3_PER_TOPIC,
+  QUEUED_ARMS,
   WRITER_ARMS,
 } from '@knowscroll/backend/modules/content';
 import type { ProductionRecipeKey, ProductionSend, WriterArm } from '@knowscroll/backend/modules/content';
@@ -42,12 +43,18 @@ function selectedRecipes(only: string | undefined): readonly ProductionRecipeKey
 }
 
 /**
- * The writer arm `--writer` names (D-477): `minimax` (the default) or `anthropic`; `undefined` for any other value, which the commands
+ * The writer arm `--writer` names (D-477): `minimax` (the default), `anthropic` or `story`; `undefined` for any other value, which the commands
  * refuse before anything is read or sent.
  */
 export function writerArmOf(raw: string | undefined): WriterArm | undefined {
   if (raw === undefined) return 'minimax';
-  return (WRITER_ARMS as readonly string[]).includes(raw) ? (raw as WriterArm) : undefined;
+  return WRITER_ARMS.find((arm) => arm === raw);
+}
+
+/** The same for the commands that send jobs to the queue: a story is never queued. */
+function queuedArmOf(raw: string | undefined): WriterArm | undefined {
+  const arm = writerArmOf(raw);
+  return arm === 'story' ? undefined : arm;
 }
 
 /** Sends the production job of each take through the producer queue; a job already queued or running is not doubled. */
@@ -87,9 +94,9 @@ export async function produceLibraryCommand(
   print: Print,
   logEvent: LogEvent,
 ): Promise<number> {
-  const arm = writerArmOf(options.writer);
+  const arm = queuedArmOf(options.writer);
   if (arm === undefined) {
-    print({ result: 'writer_refused', writers: WRITER_ARMS });
+    print({ result: 'writer_refused', writers: QUEUED_ARMS });
     return 2;
   }
   const recipes = selectedRecipes(options.only);
@@ -163,9 +170,9 @@ export async function regenerateCommand(
   print: Print,
   logEvent: LogEvent,
 ): Promise<number> {
-  const arm = writerArmOf(options.writer);
+  const arm = queuedArmOf(options.writer);
   if (arm === undefined) {
-    print({ result: 'writer_refused', writers: WRITER_ARMS });
+    print({ result: 'writer_refused', writers: QUEUED_ARMS });
     return 2;
   }
   const usage = 'content regenerate --only <keys|all-published> [--writer minimax|anthropic] [--dry-run | --estimate]';

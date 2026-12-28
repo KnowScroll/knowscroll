@@ -113,6 +113,19 @@ export const ReviewSupportFindingsSchema = z.strictObject({
   attention: z.array(ReviewSentenceSchema).max(300),
 });
 
+/** What the making said about one of its own pictures: a help for the one who reads, which decides nothing. */
+export const ReviewPictureVerdictSchema = z.strictObject({
+  partId: z.string().min(1).max(64),
+  verdict: z.string().min(1).max(40),
+  why: z.string().max(2_000),
+  /** What the check would have changed. */
+  advice: z.string().max(2_000),
+});
+export const ReviewPictureCheckSchema = z.strictObject({
+  checker: z.string().min(1).max(64),
+  verdicts: z.array(ReviewPictureVerdictSchema).max(24),
+});
+
 /**
  * One held revision to read: the document exactly as stored (the client parses it with its own parser), the cover a reader
  * would see in Explore, the passages each part cites, and the findings of both checks.
@@ -130,6 +143,8 @@ export const ReviewShowSchema = z.strictObject({
   parts: z.array(ReviewCitedPartSchema).max(64),
   answerCheck: ReviewAnswerFindingsSchema.nullable(),
   supportCheck: ReviewSupportFindingsSchema.nullable(),
+  /** Absent for a Scroll whose making did not look at its pictures. */
+  pictureCheck: ReviewPictureCheckSchema.optional(),
 });
 export type ReviewShow = z.infer<typeof ReviewShowSchema>;
 

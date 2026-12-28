@@ -9,6 +9,8 @@ export type PictureMediaType = 'image/png' | 'image/jpeg' | 'image/webp';
 export interface PictureAttachment {
   readonly mediaType: PictureMediaType;
   readonly bytes: Uint8Array;
+  /** A line of text in front of the picture, so that the answer can name it. */
+  readonly label?: string;
 }
 
 /** At most this many pictures in one request. */
@@ -28,6 +30,7 @@ type StoredPicture = {
   readonly media_type: PictureMediaType;
   readonly bytes: number;
 };
+type StoredLabel = { readonly type: 'text'; readonly text: string };
 
 /**
  * A `ModelPort` over `inner` that also shows the model pictures, for one request set (the picture judge, #895).
@@ -46,14 +49,17 @@ type StoredPicture = {
 export function withPictures(inner: ModelPort, pictures: readonly PictureAttachment[]): ModelPort {
   if (pictures.length < 1 || pictures.length > MAX_PICTURES) throw new Error('Pictures: one to eight pictures');
   const held = new Map<string, PictureAttachment>();
-  const stored: StoredPicture[] = pictures.map((picture) => {
+  const stored = pictures.flatMap((picture): (StoredPicture | StoredLabel)[] => {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(picture.mediaType))
       throw new Error('Pictures: unsupported picture type');
     if (picture.bytes.byteLength < 1 || picture.bytes.byteLength > MAX_PICTURE_BYTES)
       throw new Error('Pictures: picture empty or too large');
     const sha256 = sha256Hex(picture.bytes);
     held.set(sha256, picture);
-    return { type: 'picture-ref', sha256, media_type: picture.mediaType, bytes: picture.bytes.byteLength };
+    return [
+      ...(picture.label === undefined ? [] : [{ type: 'text', text: picture.label } as const]),
+      { type: 'picture-ref', sha256, media_type: picture.mediaType, bytes: picture.bytes.byteLength },
+    ];
   });
 
   return {

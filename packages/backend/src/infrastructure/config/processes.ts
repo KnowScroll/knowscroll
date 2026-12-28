@@ -400,6 +400,14 @@ export interface ReasoningSettings {
    * deadline for that role alone. Present exactly when `livePictureWriterCap` is (the role cannot run without a cap); defaults 120 s and 900 s.
    */
   readonly livePictureWriterStream?: { readonly idleTimeoutMs: number; readonly ceilingMs: number };
+  /**
+   * What the steps that make a story may spend a day (`content.story`, D-526): `KS_REASONING_STORY_REQUESTS_PER_DAY` and `..._TOKENS_PER_DAY`,
+   * both or neither. Absent (the default, in every world) no story is made. The steps stream their answers, as the live code writer does.
+   */
+  readonly story?: {
+    readonly cap: ReasoningCap;
+    readonly stream: { readonly idleTimeoutMs: number; readonly ceilingMs: number };
+  };
   readonly caps: {
     readonly global: ReasoningCap;
     /** Per personal scope (one person's universe). */
@@ -1052,6 +1060,8 @@ const reasoningVariables = z.object({
   KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: positiveInteger(120, 1_000_000),
   KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY: positiveInteger(1_200_000, 1_000_000_000),
   // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
+  KS_REASONING_STORY_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  KS_REASONING_STORY_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
   KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
   KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
   // The live code writer's answers are streamed (D-485): no byte for this long, or this long in all, and the call is `unknown` (never resent).
@@ -1092,6 +1102,9 @@ const reasoningVariables = z.object({
   KS_REASONING_REQUEST_RETENTION_HOURS: positiveInteger(48, 720),
 });
 
+/** Nothing for two minutes is a dead call; the longest answers of the making took thirteen. */
+const STORY_STREAM = { idleTimeoutMs: 120_000, ceilingMs: 900_000 } as const;
+
 /**
  * Reasoning variables of the worker (blueprint §15; providers-and-secrets.md). `MINIMAX_API_KEY`
  * is required, and must be a token-plan key (`sk-cp-…`), only when `KS_REASONING_PROVIDER` is
@@ -1117,6 +1130,11 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
       (parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY === undefined) !==
         (parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY === undefined),
       'KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap',
+    ],
+    [
+      (parsed.KS_REASONING_STORY_REQUESTS_PER_DAY === undefined) !==
+        (parsed.KS_REASONING_STORY_TOKENS_PER_DAY === undefined),
+      'KS_REASONING_STORY_REQUESTS_PER_DAY: set_both_or_neither_cap',
     ],
     [
       parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS < parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
@@ -1187,6 +1205,18 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
           livePictureWriterStream: {
             idleTimeoutMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
             ceilingMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS,
+          },
+        }
+      : {}),
+    ...(parsed.KS_REASONING_STORY_REQUESTS_PER_DAY !== undefined &&
+    parsed.KS_REASONING_STORY_TOKENS_PER_DAY !== undefined
+      ? {
+          story: {
+            cap: {
+              requestsPerDay: parsed.KS_REASONING_STORY_REQUESTS_PER_DAY,
+              tokensPerDay: parsed.KS_REASONING_STORY_TOKENS_PER_DAY,
+            },
+            stream: STORY_STREAM,
           },
         }
       : {}),
@@ -1764,6 +1794,39 @@ export function readLivePictureMakeConfig(env: Environment): LivePictureMakeConf
       frameDir: live.KS_LIVE_PICTURE_FRAME_DIR ?? '',
       ...(live.KS_LIVE_PICTURE_FONT_DIR === undefined ? {} : { fontDir: live.KS_LIVE_PICTURE_FONT_DIR }),
       noSandbox: live.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
+    },
+  };
+}
+
+/** What making a story needs beside the Scroll production operator's settings: a Chrome that photographs the pictures, and the two fonts. */
+export interface StoryMakeConfig extends ScrollProductionOperatorConfig {
+  readonly stills: { readonly chromePath: string; readonly fontDir: string; readonly noSandbox: boolean };
+}
+
+/** The settings of `content produce-scroll --writer story`. It uses the Chrome of the live pictures, under the same names. */
+export function readStoryMakeConfig(env: Environment): StoryMakeConfig {
+  const production = readScrollProductionOperatorConfig(env);
+  const [chrome] = combineChecks(
+    checkEnvironment(
+      z.object({
+        KS_LIVE_PICTURE_CHROME_PATH: z.string().min(1).max(512).default('/usr/bin/google-chrome'),
+        KS_LIVE_PICTURE_FONT_DIR: z.string().min(1).max(512).optional(),
+        KS_LIVE_PICTURE_CHROME_NO_SANDBOX: z.enum(['0', '1']).default('0'),
+      }),
+      pick(env, ['KS_LIVE_PICTURE_CHROME_PATH', 'KS_LIVE_PICTURE_FONT_DIR', 'KS_LIVE_PICTURE_CHROME_NO_SANDBOX']),
+    ),
+  );
+  const fontDir = chrome.KS_LIVE_PICTURE_FONT_DIR;
+  crossChecks([
+    [production.reasoning.story === undefined, 'KS_REASONING_STORY_REQUESTS_PER_DAY: missing'],
+    [fontDir === undefined, 'KS_LIVE_PICTURE_FONT_DIR: missing'],
+  ]);
+  return {
+    ...production,
+    stills: {
+      chromePath: chrome.KS_LIVE_PICTURE_CHROME_PATH,
+      fontDir: fontDir ?? '',
+      noSandbox: chrome.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
     },
   };
 }

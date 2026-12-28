@@ -7,6 +7,7 @@ import {
   SCROLL_SCHEMA,
 } from '@knowscroll/scroll-model';
 import {
+  ScrollEvidence,
   ScrollProvenance,
   ScrollProvenanceV2,
   ScrollProvenanceV3,
@@ -45,8 +46,10 @@ import {
   SCROLL_PRODUCTION_V3_SEVENTH_ANTHROPIC_VERSION,
   SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
   SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
+  SCROLL_PRODUCTION_V4_VERSION,
   scrollV3PlanOf,
 } from './topics.js';
+import { STORY_PLAN_VERSION } from './story/index.js';
 import {
   WRITER_V3_PROMPT_VERSION,
   WRITER_V3_PROMPT_VERSION_V1,
@@ -215,10 +218,20 @@ function provenanceOf(format: ScrollFormat, stored: unknown): StoredLineage['pro
       return ScrollProvenanceV2.safeParse(stored).data;
     case SCROLL_DOCUMENT_SCHEMA_VERSION:
       return ScrollProvenance.safeParse(stored).data;
-    // The jobs whose runs are proved here write no `scroll-document.v4`: one that claims to be theirs is not.
     case SCROLL_SCHEMA:
-      return undefined;
+      return storyLineage(stored);
   }
+}
+
+/** A story is made in many runs. The one the job names is its plan's, and the plan is the first step of the record. */
+function storyLineage(stored: unknown): StoredLineage['provenance'] | undefined {
+  const evidence = ScrollEvidence.safeParse(stored).data;
+  if (evidence?.production.kind !== 'model') return undefined;
+  const { runId, steps } = evidence.production;
+  const [plan] = steps;
+  if (plan === undefined) return undefined;
+  const { model, attemptId, version } = plan;
+  return { ...evidence, production: { kind: 'model', runId, model, attemptIds: [attemptId], promptVersion: version } };
 }
 
 /**
@@ -233,6 +246,7 @@ export function lineagePairsOf(
   key: string,
   documentVersion: string,
 ): readonly (readonly [production: string, prompt: string])[] {
+  if (documentVersion === SCROLL_SCHEMA) return [[SCROLL_PRODUCTION_V4_VERSION, STORY_PLAN_VERSION]];
   const current = [productionVersionOf(key), promptVersionOf(documentVersion)] as const;
   return documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION && scrollV3PlanOf(key) !== undefined
     ? [

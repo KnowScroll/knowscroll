@@ -446,7 +446,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
     row: ProductionRow,
     pages: readonly ResearchPage[],
     signal: AbortSignal,
-    arm: WriterArm = 'minimax',
+    arm: Exclude<WriterArm, 'story'> = 'minimax',
   ): Promise<ProduceScrollResult> {
     const armDeps = arm === 'anthropic' ? deps.anthropic : { harness: deps.harness, model: deps.model };
     // A process without the arm's port never sends its job: the job ends nothing and is sent again where the arm is held.

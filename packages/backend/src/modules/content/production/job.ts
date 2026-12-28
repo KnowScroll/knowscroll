@@ -79,7 +79,7 @@ export function makeRunScrollProduction(produce: ProduceScroll, settings: Scroll
     const arm = writerArmOfVersion(job.policyVersion);
     if (job.policyVersion !== productionVersionOf(job.recipe, arm))
       return { kind: 'skipped', reason: 'policy_version' };
-    if (arm === 'anthropic' && settings.anthropicWriterEnabled !== true)
+    if (arm === 'story' || (arm === 'anthropic' && settings.anthropicWriterEnabled !== true))
       return { kind: 'skipped', reason: 'writer_unavailable' };
     const recipe = parseProductionRecipe(job.recipe) ?? (isMadeToOrderKey(job.recipe) ? job.recipe : undefined);
     if (recipe === undefined) return { kind: 'skipped', reason: 'unknown_recipe' };

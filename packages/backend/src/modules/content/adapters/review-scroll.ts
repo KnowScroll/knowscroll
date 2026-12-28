@@ -1,6 +1,7 @@
 import { readingMinutesOf, wordsOf, type Scroll } from '@knowscroll/scroll-model';
 import { describeStaging } from '@knowscroll/scroll-model/stage';
 import type { StoredLibraryCheck } from '../production/library-support-store.js';
+import type { PictureCheck } from './picture-check-store.js';
 import type { DocumentFacts } from './review-gate.js';
 import { quoteLines, supportCheckLines, type ReviewEvidence } from './review-text.js';
 
@@ -21,12 +22,14 @@ export function listingFactsOfScroll(scroll: Scroll): DocumentFacts {
 /**
  * A `scroll-document.v4` as plain text for the operator's terminal, to read before it is released (D-138): the title, the line under it, every
  * paragraph with what the picture above it shows and the passages it cites, and what the Ask sheet offers. `support` is the support check's
- * stored result: `undefined` leaves its lines out, `null` says it has not run. Pure.
+ * stored result: `undefined` leaves its lines out, `null` says it has not run. `check` is what the making said about its own pictures: only what is
+ * not good is printed, and it decides nothing. Pure.
  */
 export function reviewTextOfScroll(
   scroll: Scroll,
   evidence?: ReviewEvidence,
   support?: StoredLibraryCheck | null,
+  check?: PictureCheck | null,
 ): string {
   const pictures = describeStaging(scroll.staging);
   const lines = [
@@ -41,6 +44,7 @@ export function reviewTextOfScroll(
     lines.push(`[${paragraph.id}]${paragraph.kind === 'quote' ? ' (quotation)' : ''}`, `  ${paragraph.text}`);
     if (paragraph.kind === 'quote') lines.push(`  SAID BY: ${paragraph.by}`);
     if (picture !== undefined) lines.push(`  PICTURE: ${picture}`);
+    lines.push(...doubtLines(check?.verdicts[paragraph.id]));
     lines.push(...quoteLines(evidence, paragraph.id), '');
   }
   lines.push('ASK SUGGESTIONS', ...scroll.questions.map((question) => `  ${question}`));
@@ -48,3 +52,6 @@ export function reviewTextOfScroll(
     lines.push('', 'SOURCES', ...evidence.sources.map((source) => `  ${source}`));
   return lines.join('\n');
 }
+
+const doubtLines = (doubt: PictureCheck['verdicts'][string] | undefined): readonly string[] =>
+  doubt === undefined || doubt.verdict === 'good' ? [] : [`  PICTURE CHECK: ${doubt.verdict}. ${doubt.why}`.trimEnd()];
