@@ -221,27 +221,37 @@ describe('a map', () => {
       as: fc.constant('town' as const),
     });
     fc.assert(
-      fc.property(fc.array(place, { minLength: 2, maxLength: STAGE_LIMITS.mapPlaces }), (all) => {
-        const places = Object.fromEntries(all.map((each, index) => [`place-${index}`, each]));
-        const staging = Staging.parse({
-          language: 'stage-language.v1',
-          thread: 'place-0',
-          drawings: [],
-          stages: [
-            { kind: 'map', land: 'inland', light: 'day', places, beats: [{ p: 'p1', show: Object.keys(places) }] },
-          ],
-        });
-        const { under } = pictureAt(prepareStaging(staging), 1);
-        if (under.kind !== 'map') throw new Error('not a map');
-        under.names.forEach((name, index) => {
-          for (const other of under.names.slice(index + 1)) {
-            const halves = (wordWidth(name.text) * name.size + wordWidth(other.text) * other.size) / 2;
-            const beside = Math.abs(name.x - other.x) - halves;
-            const above = Math.abs(name.y - other.y) - (name.size + other.size) / 2;
-            expect(beside > 4 || above > 4).toBe(true);
-          }
-        });
-      }),
+      fc.property(
+        fc.array(place, { minLength: 2, maxLength: STAGE_LIMITS.mapPlaces }),
+        fc.boolean(),
+        (all, numbered) => {
+          const places = Object.fromEntries(all.map((each, index) => [`place-${index}`, each]));
+          const staging = Staging.parse({
+            language: 'stage-language.v1',
+            thread: 'place-0',
+            drawings: [],
+            stages: [
+              {
+                kind: 'map',
+                land: 'inland',
+                light: 'day',
+                places,
+                beats: [{ p: 'p1', show: Object.keys(places), ...(numbered ? { number: '184' } : {}) }],
+              },
+            ],
+          });
+          const { under } = pictureAt(prepareStaging(staging), 1);
+          if (under.kind !== 'map') throw new Error('not a map');
+          under.names.forEach((name, index) => {
+            for (const other of under.names.slice(index + 1)) {
+              const halves = (wordWidth(name.text) * name.size + wordWidth(other.text) * other.size) / 2;
+              const beside = Math.abs(name.x - other.x) - halves;
+              const above = Math.abs(name.y - other.y) - (name.size + other.size) / 2;
+              expect(beside > 4 || above > 4).toBe(true);
+            }
+          });
+        },
+      ),
       { numRuns: 400 },
     );
   });
