@@ -141,7 +141,7 @@ export const sheaves: DrawThing = (pen, look) => {
     pen.scale(row.size * grown, row.size * grown);
     pen.sprite(
       `sheaf ${straw} ${ink}`,
-      { left: -26, top: -44, width: 52, height: 48 },
+      { left: -26, top: -48, width: 52, height: 52 },
       look.detail * row.size,
       (sheet) => drawSheaf(sheet, straw, ink),
     );

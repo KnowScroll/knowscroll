@@ -159,10 +159,13 @@ function placeCell(place: PlaceName, light: Light, time: number): Cell {
   };
 }
 
-function stagingCells(staging: Staging, positions: readonly number[], time: number, above: number): readonly Cell[] {
+/** A place in the Scroll, and where the reader has put the slider of a share. */
+type Position = readonly [at: number, slide: number];
+
+function stagingCells(staging: Staging, positions: readonly Position[], time: number, above: number): readonly Cell[] {
   const prepared = prepareStaging(staging);
-  return positions.map((position) => ({
-    name: `at ${position}`,
+  return positions.map(([at, slide]) => ({
+    name: `at ${at}`,
     width: STAGE_WIDTH,
     height: above + 60,
     draw: (pen) => {
@@ -170,7 +173,7 @@ function stagingCells(staging: Staging, positions: readonly number[], time: numb
       pen.rect(0, -above - 60, STAGE_WIDTH, above + 60);
       pen.fill('#14120D');
       pen.translate(0, -60);
-      drawPicture(pen, pictureAt(prepared, position), { above, time });
+      drawPicture(pen, pictureAt(prepared, at, slide), { above, time });
     },
   }));
 }
@@ -194,7 +197,7 @@ export type SheetOrder =
   | {
       readonly kind: 'staging';
       readonly staging: unknown;
-      readonly positions: readonly number[];
+      readonly positions: readonly Position[];
       readonly across: number;
       readonly unit: number;
       readonly time: number;
@@ -218,7 +221,7 @@ function order(what: SheetOrder): void {
     case 'staging': {
       const staging = Staging.parse(what.staging);
       const beats = staging.stages.reduce((total, stage) => total + stage.beats.length, 0);
-      const all = Array.from({ length: beats }, (_, index) => index + 1);
+      const all = Array.from({ length: beats }, (_, index): Position => [index + 1, 0]);
       return show(
         stagingCells(staging, what.positions.length > 0 ? what.positions : all, what.time, what.above),
         what.across,

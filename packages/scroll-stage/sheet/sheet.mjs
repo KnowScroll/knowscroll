@@ -1,7 +1,7 @@
 // Draws a sheet of things, places or a whole staging into a picture, so that a person can look at them.
 //   node sheet/sheet.mjs things person,coach out.png [--light night] [--unit 1.6] [--across 6]
 //   node sheet/sheet.mjs places road,sea out.png
-//   node sheet/sheet.mjs staging story.json out.png [--at 0,1,1.5] [--above 412]
+//   node sheet/sheet.mjs staging story.json out.png [--at 0,1,20:0.5] [--above 412]   (20:0.5 is the 20th beat with its slider half way)
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -54,7 +54,11 @@ const order =
     ? {
         kind,
         staging: JSON.parse(readFileSync(what, 'utf8')),
-        positions: option('at', '').split(',').filter(Boolean).map(Number),
+        positions: option('at', '')
+          .split(',')
+          .filter(Boolean)
+          .map((each) => each.split(':').map(Number))
+          .map(([at, slide = 0]) => [at, slide]),
         above: Number(option('above', 412)),
         ...common,
       }
