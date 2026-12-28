@@ -45,6 +45,12 @@ for (const screen of SCREENS)
       const look = async (where: string, reading?: Reading) => {
         for (const fault of await page.evaluate(faultsNow, reading)) faults.push(`${where}: ${fault}`);
       };
+      /** Above the words the picture reaches down to its ground; it stands beside them on a wide screen. */
+      const pictureTo = (kind: string | null) => {
+        const { ground } = measures.page;
+        const share = kind === 'last' || kind === 'quote' ? ground[kind] : ground.reading;
+        return screen.width >= measures.wide.from ? 0 : share * screen.height;
+      };
       const lookAtTitle = async (where: string, testId: string) => {
         const { lines, words, wordsOnLast } = await page.getByTestId(testId).evaluate(lastLineOf);
         if (lines > 1 && words > 2 && wordsOnLast < 2) faults.push(`${where}: a word alone on the last line`);
@@ -63,9 +69,7 @@ for (const screen of SCREENS)
           await page.evaluate((stop) => (globalThis as unknown as GalleryPage).__ksStory.jump(stop), id);
           const words = page.locator(`[data-ks-stop="${id}"]`);
           const kind = await words.getAttribute('data-ks-words');
-          const ground =
-            kind === 'last' || kind === 'quote' ? measures.page.ground[kind] : measures.page.ground.reading;
-          const reading = { id, pictureTo: screen.width >= measures.wide.from ? 0 : ground * screen.height };
+          const reading = { id, pictureTo: pictureTo(kind) };
           await look(`${story}, ${id}`, reading);
           const { above } = await words.evaluate(outside);
           if (above > 0) faults.push(`${story}, ${id}: begins ${String(above)} px above the screen`);
@@ -79,7 +83,7 @@ for (const screen of SCREENS)
           if ((await lastStop(page)) !== id) faults.push(`${story}, ${id}: its end belongs to another paragraph`);
         }
         await page.getByTestId('scroll-reader').press('End');
-        await look(`${story}, the end`);
+        await look(`${story}, the end`, { id: ids.at(-1) ?? '', pictureTo: pictureTo('last') });
         await lookAtTitle(`${story}, next cover`, 'story-next-title');
       }
       expect(faults).toEqual([]);

@@ -7,7 +7,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v8';
+export const STORY_WRITER_VERSION = 'story-writer.v9';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -70,9 +70,9 @@ export const TRUTH_RULES = `THE TRUTH
 - Every fact, number, name, date, quotation and cause stands in a passage that the paragraph cites. Give an effect the size the passage gives it. If the passages do not say why, do not say why.
 - Do not make up what somebody felt, wore, saw, said, wanted or thought. If it is not in a passage, it did not happen. This holds for the plan too: when a beat or the last line of the plan says more than the passages, follow the passages.
 - Write a number as the passage writes it. Do not add up, convert or round.
-- A real doubt is said in the sentence where it belongs: "Nobody saw them go."
+- A real doubt is said in the sentence where it belongs: "Nobody saw them go." What somebody only believed or worked out afterwards is told as theirs and in its place: "He thought the sea had taken them", not "The sea took them".
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
-- A quotation is a paragraph of its own, word for word from a passage and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
+- A quotation is a paragraph of its own, in the person's own mouth (never a sentence that a passage tells about them), word for word from a passage and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
 - A short line that only carries the reader on and adds no fact is welcome, with "cites": []. "Now look again at those 108 mills."`;
 
 const RULES = `You tell one short true story on a phone. It is read one small paragraph at a time, and a drawing above the words changes with each paragraph. People open this instead of a feed. They were not looking to be taught, and they leave the moment it sounds like school or like an encyclopedia.
@@ -95,6 +95,7 @@ THE SENTENCES
 - Plain words that a friend would use across a table. Short sentences beside longer ones. Say a thing once.
 - At most four people have a name. At most five dates. No official titles, no institutions unless something happens there, no measurements unless the reader gasps at them.
 - Say who somebody is by what they do in the story, not by their career.
+- How it ends stands at the end. Not in the title, not in the line under it, not in an early paragraph: whoever knows that he got the house stops reading.
 - The title is a thing or a moment, like "The money left by coach". Never Why, How, When, What. No colon. The dek is one line that makes you want the first paragraph, and it gives nothing away.
 
 NEVER

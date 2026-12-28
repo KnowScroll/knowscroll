@@ -1,6 +1,6 @@
 import { blob, box, cuts, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import type { Scene } from './props.js';
+import type { Scene } from './scene.js';
 import type { Work } from './wardrobe.js';
 
 /** A tool goes on from the near hand to where the work is, so that it follows the arm through its swing. */
