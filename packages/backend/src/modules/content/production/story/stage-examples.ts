@@ -78,90 +78,78 @@ export const EXAMPLE_STAGING = {
   ],
 } as const;
 
-/** A bench alone: a pin lock whose key lifts the pins until the plug can turn. */
-export const EXAMPLE_BENCH = {
-  kind: 'bench',
-  sheet: 'paper',
-  words: 'a lock cut open from the side, with four pins and a key',
-  parts: [
-    {
-      id: 'housing',
-      strokes: [
-        {
-          draw: 'shape',
-          points: [
-            [6, 8],
-            [94, 8],
-            [94, 54],
-            [6, 54],
-          ],
-          tone: 'ink',
-        },
-        { draw: 'bar', from: [22, 14], to: [22, 54], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [40, 14], to: [40, 54], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [58, 14], to: [58, 54], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [76, 14], to: [76, 54], width: 11, tone: 'pale' },
+/** Two benches alone: a bicycle pump, and how air gets from a lung into the blood. */
+export const EXAMPLE_BENCHES = [
+  {
+    text: `p4: Push the handle down, and the air under the plate has nowhere to go. It is squeezed.
+p5: Then it pushes the flap at the foot open and rushes into the tyre.
+p6: Pull the handle up. The flap shuts, and nothing comes back.`,
+    bench: {
+      kind: 'bench',
+      sheet: 'paper',
+      words: 'a bicycle pump, cut open, with a flap at its foot',
+      parts: [
+        { id: 'barrel', is: 'tube', at: [44, 56], size: [44, 72], state: 'open' },
+        { id: 'air', is: 'bits', at: [44, 66], size: [32, 44], state: 'spread' },
+        { id: 'plunger', is: 'piston', at: [44, 26], size: [34, 46] },
+        { id: 'flap', is: 'valve', at: [76, 86], size: [24, 12], state: 'shut' },
       ],
-    },
-    {
-      id: 'plug',
-      strokes: [
+      beats: [
         {
-          draw: 'shape',
-          points: [
-            [6, 56],
-            [94, 56],
-            [94, 94],
-            [6, 94],
+          p: 'p4',
+          moves: [
+            { do: 'slide', part: 'plunger', right: 0, down: 24 },
+            { do: 'grow', part: 'air', size: [32, 16] },
+            { do: 'slide', part: 'air', right: 0, down: 14 },
+            { do: 'become', part: 'air', state: 'crowded' },
           ],
-          tone: 'mid',
         },
-        { draw: 'bar', from: [22, 56], to: [22, 78], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [40, 56], to: [40, 78], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [58, 56], to: [58, 78], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [76, 56], to: [76, 78], width: 11, tone: 'pale' },
-        { draw: 'bar', from: [6, 84], to: [94, 84], width: 13, tone: 'pale' },
-      ],
-    },
-    { id: 'pin-one', strokes: [{ draw: 'bar', from: [22, 40], to: [22, 77], width: 8, tone: 'ink' }] },
-    { id: 'pin-two', strokes: [{ draw: 'bar', from: [40, 46], to: [40, 77], width: 8, tone: 'ink' }] },
-    { id: 'pin-three', strokes: [{ draw: 'bar', from: [58, 36], to: [58, 77], width: 8, tone: 'ink' }] },
-    { id: 'pin-four', strokes: [{ draw: 'bar', from: [76, 43], to: [76, 77], width: 8, tone: 'ink' }] },
-    {
-      id: 'key',
-      strokes: [
         {
-          draw: 'shape',
-          points: [
-            [8, 88],
-            [8, 82],
-            [22, 71],
-            [31, 81],
-            [40, 75],
-            [49, 82],
-            [58, 67],
-            [67, 81],
-            [76, 73],
-            [86, 82],
-            [104, 82],
-            [104, 88],
+          p: 'p5',
+          moves: [
+            { do: 'become', part: 'flap', state: 'open' },
+            { do: 'slide', part: 'plunger', right: 0, down: 38 },
+            { do: 'slide', part: 'air', right: 44, down: 20 },
+            { do: 'grow', part: 'air', size: [24, 10] },
           ],
-          tone: 'thread',
+          close: 'flap',
+        },
+        {
+          p: 'p6',
+          moves: [
+            { do: 'become', part: 'flap', state: 'shut' },
+            { do: 'slide', part: 'plunger', right: 0, down: 0 },
+            { do: 'hide', part: 'air' },
+          ],
         },
       ],
     },
-  ],
-  beats: [
-    { p: 'p4', moves: [{ do: 'slide', part: 'key', right: 96, down: 0 }] },
-    {
-      p: 'p5',
-      moves: [
-        { do: 'slide', part: 'key', right: 0, down: 0 },
-        { do: 'slide', part: 'pin-one', right: 0, down: -7 },
-        { do: 'slide', part: 'pin-two', right: 0, down: -3 },
-        { do: 'slide', part: 'pin-three', right: 0, down: -11 },
-        { do: 'slide', part: 'pin-four', right: 0, down: -5 },
+  },
+  {
+    text: `p7: The air you breathe in ends in tiny bags. Their wall is thinner than paper, and blood runs along the other side.
+p8: Oxygen slips through the wall, and a red cell takes it along.`,
+    bench: {
+      kind: 'bench',
+      sheet: 'flesh',
+      words: 'the thin wall between the air in a lung and the blood',
+      parts: [
+        { id: 'vessel', is: 'tunnel', at: [50, 74], size: [100, 40], state: 'open' },
+        { id: 'red', is: 'red-cell', at: [22, 74], size: [30, 20] },
+        { id: 'wall', is: 'skin', at: [50, 48], size: [100, 9], state: 'whole' },
+        { id: 'oxygen', is: 'bits', at: [50, 22], size: [60, 30], state: 'spread' },
+      ],
+      beats: [
+        { p: 'p7', moves: [{ do: 'slide', part: 'red', right: 26, down: 0 }] },
+        {
+          p: 'p8',
+          moves: [
+            { do: 'grow', part: 'oxygen', size: [20, 12] },
+            { do: 'slide', part: 'oxygen', right: 28, down: 52 },
+            { do: 'become', part: 'oxygen', state: 'crowded' },
+            { do: 'slide', part: 'red', right: 56, down: 0 },
+          ],
+        },
       ],
     },
-  ],
-} as const;
+  },
+] as const;

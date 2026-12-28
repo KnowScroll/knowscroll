@@ -8,6 +8,8 @@ export interface Kind {
     { readonly kind: 'library'; readonly name: ThingName } | { readonly kind: 'drawn'; readonly drawing: Drawing };
   readonly width: number;
   readonly height: number;
+  /** The share of its size it gets beside others. */
+  readonly inCompany: number;
   readonly rest: Rest;
   readonly travels: boolean;
   /** It may be turned round. A thing with a word on it may not: the word would be mirrored. */
@@ -22,6 +24,9 @@ export interface Kind {
 }
 
 const DRAWN_STATES = [''] as const;
+/** Beside people a cup is drawn at this share of its own size: still larger than life, or nobody would see it. */
+const SMALL_IN_COMPANY = 0.42;
+const companyOf = (rest: Rest): number => (rest === 'table' ? SMALL_IN_COMPANY : 1);
 
 export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
   if ('drawn' in thing) {
@@ -33,6 +38,7 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
       draw: { kind: 'drawn', drawing },
       width,
       height: drawing.height,
+      inCompany: companyOf(drawing.rest),
       rest: drawing.rest,
       travels: false,
       turns: false,
@@ -50,6 +56,7 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
     draw: { kind: 'library', name: thing.is },
     width: entry.size[0],
     height: entry.size[1],
+    inCompany: entry.inCompany ?? companyOf(entry.rest),
     rest: entry.rest,
     travels: entry.travels === true,
     turns: (entry.travels === true || entry.faces === true) && sign === '',
