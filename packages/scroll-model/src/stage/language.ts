@@ -219,7 +219,7 @@ export const BenchStage = z.strictObject({
   kind: z.literal('bench'),
   sheet: z.enum(SHEETS),
   /** For the description: "a needle, cloth and the hook below it, cut open". */
-  words: z.string().min(3).max(90),
+  words: z.string().min(3).max(160),
   /** Drawn in this order: the first lies at the back. */
   parts: z
     .array(z.strictObject({ id: StageId, ...BenchPart.shape }))

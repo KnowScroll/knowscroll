@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
+import { tidyStage } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
@@ -150,7 +151,7 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
     {
       language: STAGE_LANGUAGE_VERSION,
       thread: reply.thread,
-      stages: withDrawingIds(reply.stages, new Set(names)),
+      stages: withDrawingIds(reply.stages.map(tidyStage), new Set(names)),
       drawings: Object.entries(wanted).map(([name, thing]) => blank(drawingId(name), thing)),
     },
     input.title,

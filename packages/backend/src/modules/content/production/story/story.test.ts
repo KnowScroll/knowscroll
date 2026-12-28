@@ -4,6 +4,7 @@ import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutUnproven } from './fact-check.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { tidyStage } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
 import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
@@ -252,5 +253,43 @@ describe('the fact check', () => {
   });
   it('asks again when a sentence got no verdict', () => {
     expect(problems(readFacts('{"sentences": []}', input))).toContain('no verdict for 1, 2');
+  });
+});
+
+describe('slips that can only mean one thing', () => {
+  it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
+    const stage = {
+      kind: 'bench',
+      parts: [{ id: 'cell', strokes: [{ draw: 'line', points: [[0, 0]], tone: 'ink', hidden: true }] }],
+      beats: [
+        {
+          p: 'p1',
+          moves: [
+            { do: 'slide', part: 'cell', left: 22 },
+            { do: 'turn', part: 'cell', right: 0, degrees: 9 },
+          ],
+        },
+      ],
+    };
+    expect(tidyStage(stage)).toMatchObject({
+      parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
+      beats: [
+        {
+          moves: [
+            { do: 'slide', part: 'cell', right: -22, down: 0 },
+            { do: 'turn', part: 'cell', degrees: 9 },
+          ],
+        },
+      ],
+    });
+  });
+  it('fills a wide view with what the stage holds, and leaves one that holds too much to the checker', () => {
+    const scene = (count: number) => ({
+      kind: 'scene',
+      things: Object.fromEntries(Array.from({ length: count }, (_, index) => [`thing-${String(index)}`, {}])),
+      beats: [{ p: 'p1', shot: 'wide' }],
+    });
+    expect(tidyStage(scene(3))).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
+    expect(tidyStage(scene(6))).toEqual(scene(6));
   });
 });

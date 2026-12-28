@@ -1,6 +1,7 @@
+import { z } from '../../zod.js';
 import { THINGS, type ThingEntry } from '../catalogue/index.js';
-import type { Stroke } from '../drawing.js';
-import { Staging, type SceneBeat, type Stage } from '../language.js';
+import { Drawing, type Stroke } from '../drawing.js';
+import { Stage, Staging, type SceneBeat } from '../language.js';
 import { checkBench } from './bench.js';
 import { Faults, type Fault, type StagedParagraph } from './fault.js';
 import { checkMap } from './map.js';
@@ -17,30 +18,53 @@ export type Checked =
 /** Checks everything code can know about a staging: its shape, its names, and that no word or number in it is missing from the text. */
 export function checkStaging(input: unknown, title: string, paragraphs: readonly StagedParagraph[]): Checked {
   const parsed = Staging.safeParse(input);
-  if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
-  const staging = parsed.data;
   const faults = new Faults();
-  const byId = new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph]));
-  const whole = [title, ...paragraphs.map((paragraph) => paragraph.text)].join('\n');
+  const text: StoryText = {
+    byId: new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph])),
+    whole: [title, ...paragraphs.map((paragraph) => paragraph.text)].join('\n'),
+  };
+  if (!parsed.success) {
+    checkReadableStages(input, text, faults);
+    return { ok: false, faults: [...shapeFaults(parsed.error.issues), ...faults.all()] };
+  }
+  const staging = parsed.data;
   checkOrder(staging, paragraphs, faults);
-  staging.stages.forEach((stage, index) => {
-    const where = faults.at('stages', index);
-    switch (stage.kind) {
-      case 'scene':
-        checkScene(stage, staging.drawings, byId, where);
-        break;
-      case 'map':
-        checkMap(stage, byId, whole, where);
-        break;
-      case 'bench':
-        checkBench(stage, where);
-    }
-    checkWords(stage, byId, whole, where);
-    checkChanges(stage, where);
-  });
+  staging.stages.forEach((stage, index) => checkStage(stage, staging.drawings, text, faults.at('stages', index)));
   checkThread(staging, faults);
   const list = faults.all();
   return list.length === 0 ? { ok: true, staging } : { ok: false, faults: list };
+}
+
+interface StoryText {
+  readonly byId: ReadonlyMap<string, StagedParagraph>;
+  readonly whole: string;
+}
+
+function checkStage(stage: Stage, drawings: readonly Drawing[], { byId, whole }: StoryText, faults: Faults): void {
+  switch (stage.kind) {
+    case 'scene':
+      checkScene(stage, drawings, byId, faults);
+      break;
+    case 'map':
+      checkMap(stage, byId, whole, faults);
+      break;
+    case 'bench':
+      checkBench(stage, faults);
+  }
+  checkWords(stage, byId, whole, faults);
+  checkChanges(stage, faults);
+}
+
+const Readable = z.object({ stages: z.array(z.unknown()), drawings: z.array(Drawing) });
+
+/** One badly shaped stage must not hide what is wrong with the others: whoever mends them gets one list. */
+function checkReadableStages(input: unknown, text: StoryText, faults: Faults): void {
+  const readable = Readable.safeParse(input);
+  if (!readable.success) return;
+  readable.data.stages.forEach((each, index) => {
+    const stage = Stage.safeParse(each);
+    if (stage.success) checkStage(stage.data, readable.data.drawings, text, faults.at('stages', index));
+  });
 }
 
 function checkOrder(staging: Staging, paragraphs: readonly StagedParagraph[], faults: Faults): void {
