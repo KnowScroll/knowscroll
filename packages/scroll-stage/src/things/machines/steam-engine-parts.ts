@@ -3,8 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import { CREAM, INK, PAPER, WARM } from '../../pen/tones.js';
 import { cord, faded, piece, type Stuff } from '../kit.js';
 import type { Look } from '../look.js';
-import { PIVOT } from './beam.js';
-import { bar, pin, polar } from './linkage.js';
+import { bar, pin } from './linkage.js';
 
 /** Where the cylinder stands and the wheel turns, across the engine. */
 export const CYLINDER = -90;
@@ -295,34 +294,4 @@ export function governor(pen: Pen, turn: number, working: number, stuff: Stuff):
     stuff,
     0.1,
   );
-}
-
-/** The little pump the beam works on its way, which draws the water back to the boiler. */
-export function pump(pen: Pen, angle: number, stuff: Stuff): void {
-  const top = polar(PIVOT, angle, 44);
-  bar(pen, top, [44, -46], 2.8, stuff);
-  piece(
-    pen,
-    [
-      [36, -52],
-      [52, -52],
-      [52, -10],
-      [36, -10],
-    ],
-    stuff,
-    0.2,
-  );
-  for (const y of [-52, -18])
-    piece(
-      pen,
-      [
-        [33, y - 3],
-        [55, y - 3],
-        [55, y + 2],
-        [33, y + 2],
-      ],
-      stuff,
-      0.1,
-    );
-  cuts(pen, stuff.cut, [[40, -22, 24, 0.7, -Math.PI / 2]]);
 }

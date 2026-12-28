@@ -3,9 +3,9 @@ import { INK, PAPER, WARM, YELLOW_RGB } from '../../pen/tones.js';
 import { sweeps } from '../carve.js';
 import { faded, stuffOf } from '../kit.js';
 import type { DrawThing } from '../look.js';
-import { drawBeam, HALF, parallelMotion, PISTON_ROD, PIVOT } from './beam.js';
+import { drawBeam, HALF, parallelMotion, PISTON_ROD, PIVOT, pump } from './beam.js';
 import { bar, flywheel, leverAngle, pin, polar } from './linkage.js';
-import { CYLINDER, cylinder, frame, governor, pump, WHEEL } from './steam-engine-parts.js';
+import { CYLINDER, cylinder, frame, governor, WHEEL } from './steam-engine-parts.js';
 
 const CRANK = 22;
 /** The connecting rod is as long as it must be for the beam to lie level in the middle of its swing. */
