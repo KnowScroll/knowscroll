@@ -3,6 +3,8 @@
  * Drawing it is the work of `@knowscroll/scroll-stage`.
  */
 export { isThingName, PERSON_LOOKS, THING_NAMES, THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
+export { checkStaging, type Checked, type Fault, type StagedParagraph } from './check/index.js';
+export { describeStaging } from './describe.js';
 export { boundsOf, Drawing, Stroke, type Point, type Tone } from './drawing.js';
 export * from './language.js';
 export * from './places.js';

@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { MANCHESTER_PARAGRAPHS, MANCHESTER_STAGING, MANCHESTER_TITLE } from '../test-support/manchester.js';
+import { checkStaging, type StagedParagraph } from './index.js';
+import { numbersIn, saysNumber, saysWords } from './said.js';
+
+const check = (staging: unknown, paragraphs: readonly StagedParagraph[]) =>
+  checkStaging(staging, 'The lamp', paragraphs);
+const TEXT: readonly StagedParagraph[] = [
+  { id: 'p1', text: 'In 1900 three keepers kept a lamp on a rock.', quote: false },
+  { id: 'p2', text: 'One night the lamp went out.', quote: false },
+];
+const lamp = {
+  kind: 'scene',
+  place: 'sea',
+  light: 'night',
+  things: { lamp: { is: 'lighthouse', state: 'lit' }, keeper: { is: 'person', look: 'keeper' } },
+  beats: [
+    { p: 'p1', shot: 'beside', main: 'lamp', small: 'keeper' },
+    { p: 'p2', shot: 'alone', main: 'lamp', now: { lamp: 'dark' } },
+  ],
+};
+const staging = (stage: object, thread = 'lamp') => ({
+  language: 'stage-language.v1',
+  thread,
+  drawings: [],
+  stages: [stage],
+});
+const beats = (...changed: readonly object[]) => ({
+  ...lamp,
+  beats: lamp.beats.map((beat, index) => ({ ...beat, ...changed[index] })),
+});
+/** The places of the faults, with their words, or none. */
+const faults = (input: unknown, paragraphs = TEXT): readonly string[] => {
+  const checked = check(input, paragraphs);
+  return checked.ok ? [] : checked.faults.map((fault) => `${fault.at}: ${fault.problem}`);
+};
+
+describe('checking a staging', () => {
+  it('lets the story of the mock through', () => {
+    const checked = checkStaging(MANCHESTER_STAGING, MANCHESTER_TITLE, MANCHESTER_PARAGRAPHS);
+    expect(checked.ok ? [] : checked.faults).toEqual([]);
+  });
+
+  it('lets a small right story through', () => {
+    expect(faults(staging(lamp))).toEqual([]);
+  });
+
+  it.each([
+    ['a thing that does not exist', beats({ small: 'dog' }), 'stages.0.beats.0.small', 'no thing "dog"'],
+    [
+      'a state the thing does not have',
+      beats({}, { now: { lamp: 'broken' } }),
+      'stages.0.beats.1.now.lamp',
+      'no state "broken"',
+    ],
+    ['a number the paragraph does not say', beats({ number: '1901' }), 'stages.0.beats.0.number', 'does not say 1901'],
+    [
+      'a label that is an idea',
+      beats({ label: { on: 'lamp', text: 'Hope' } }),
+      'stages.0.beats.0.label.text',
+      'a name or a date',
+    ],
+    [
+      'a label on something out of the picture',
+      beats({}, { label: { on: 'keeper', text: 'lamp' } }),
+      'stages.0.beats.1.label.on',
+      'not in this picture',
+    ],
+    [
+      'a quotation where nobody speaks',
+      beats({}, { shot: 'quote', main: undefined }),
+      'stages.0.beats.1',
+      'only a quotation',
+    ],
+    ['a mill in a bedroom', { ...lamp, place: 'bedroom' }, 'stages.0.things.lamp', 'cannot be in a room'],
+  ])('refuses %s', (_, stage, at, problem) => {
+    const clean = JSON.parse(JSON.stringify(stage)) as object;
+    expect(faults(staging(clean)).some((fault) => fault.startsWith(at) && fault.includes(problem))).toBe(true);
+  });
+
+  it('wants every paragraph once and in order', () => {
+    const turned = { ...lamp, beats: [...lamp.beats].reverse() };
+    expect(faults(staging(turned)).join()).toContain('must follow the paragraphs');
+    expect(faults(staging({ ...lamp, beats: lamp.beats.slice(0, 1) })).join()).toContain('no picture: p2');
+  });
+
+  it('wants the thread in the first and in the last picture, and yellow', () => {
+    const without = beats({ shot: 'alone', main: 'keeper', small: undefined });
+    expect(faults(JSON.parse(JSON.stringify(staging(without)))).join()).toContain('first picture does not show "lamp"');
+    expect(faults(staging(lamp, 'keeper')).join()).toContain('has nothing yellow on it');
+  });
+
+  it('refuses a picture that does not change', () => {
+    const paragraphs = [...TEXT, { id: 'p3', text: 'It stayed out.', quote: false }];
+    const again = { ...lamp, beats: [...lamp.beats, { ...lamp.beats[1], p: 'p3' }] };
+    expect(faults(staging(again), paragraphs).join()).toContain('same as the one before');
+  });
+
+  it('says where a wrong shape is', () => {
+    expect(faults(staging({ ...lamp, light: 'noon' })).join()).toContain('stages.0.light');
+  });
+});
+
+describe('what a text says', () => {
+  it('finds numbers in digits and in words', () => {
+    expect([...numbersIn('By 1815 there were 1,819, and twenty-one a day.')]).toEqual(
+      expect.arrayContaining(['1815', '1819', '21']),
+    );
+    expect(saysNumber('In 1801, 17% of people', '17%')).toBe(true);
+    expect(saysNumber('In 1801, 17% of people', '7')).toBe(false);
+  });
+  it('finds names whatever their accents and marks', () => {
+    expect(saysWords('Arthur Heywood’s Bank in Málaga', 'Heywoods Malaga')).toBe(true);
+    expect(saysWords('Within twelve miles of it', '12 miles')).toBe(true);
+    expect(saysWords('The lamp went out', 'despair')).toBe(false);
+  });
+});

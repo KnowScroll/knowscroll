@@ -195,5 +195,5 @@ export function sceneAt(scene: PreparedScene, position: number, slide: number): 
 function shareOf({ beat }: Moment, slide: number, alpha: number): SceneFrame['share'] {
   if (beat.shot !== 'share') return null;
   const part = beat.then === undefined ? beat.part : Math.round(mix(beat.part, beat.then.part, clamp(slide, 0, 1)));
-  return { part, alpha };
+  return { part, inside: beat.inside, alpha };
 }

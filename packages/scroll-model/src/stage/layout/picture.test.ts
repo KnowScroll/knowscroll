@@ -1,0 +1,173 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { THING_NAMES } from '../catalogue/index.js';
+import { Staging, type SceneBeat } from '../language.js';
+import { PLACE_NAMES, PLACES } from '../places.js';
+import { MANCHESTER_STAGING } from '../test-support/manchester.js';
+import type { PlacedThing, SceneFrame } from './frame.js';
+import { layPlaces } from './map.js';
+import { READING_HEIGHT, STAGE_WIDTH } from './measure.js';
+import { pictureAt, prepareStaging } from './picture.js';
+
+const IDS = ['one', 'two', 'three', 'four', 'five'] as const;
+const thing = fc.constantFrom(...THING_NAMES).map((is) => ({ is }));
+const beat: fc.Arbitrary<Omit<SceneBeat, 'p'>> = fc.oneof(
+  fc.constant({ shot: 'alone', main: 'one' } as const),
+  fc.constant({ shot: 'close', main: 'two' } as const),
+  fc.constant({ shot: 'meet', left: 'one', right: 'three' } as const),
+  fc.constant({ shot: 'approach', main: 'two', from: 'one' } as const),
+  fc.constant({ shot: 'beside', main: 'four', small: 'five' } as const),
+  fc.integer({ min: 2, max: 5 }).map((count) => ({ shot: 'wide', things: IDS.slice(0, count) }) as const),
+  fc.integer({ min: 2, max: 5 }).map((count) => ({ shot: 'line-up', things: IDS.slice(0, count) }) as const),
+  fc.integer({ min: 2, max: 60 }).map((count) => ({ shot: 'many', main: 'three', now: { three: count } }) as const),
+);
+const stagings = fc
+  .record({
+    place: fc.constantFrom(...PLACE_NAMES),
+    things: fc.tuple(thing, thing, thing, thing, thing),
+    beats: fc.array(beat, { minLength: 1, maxLength: 4 }),
+  })
+  .map(({ place, things, beats }) =>
+    Staging.parse({
+      language: 'stage-language.v1',
+      thread: 'one',
+      drawings: [],
+      stages: [
+        {
+          kind: 'scene',
+          place,
+          light: 'day',
+          things: Object.fromEntries(IDS.map((id, index) => [id, things[index]])),
+          beats: beats.map((each, index) => ({ ...each, p: `p${index + 1}` })),
+        },
+      ],
+    }),
+  );
+
+const sceneAt = (staging: Staging, position: number): SceneFrame => {
+  const { under } = pictureAt(prepareStaging(staging), position);
+  if (under.kind !== 'scene') throw new Error('not a scene');
+  return under;
+};
+const widthOf = async (placed: PlacedThing): Promise<number> => {
+  const { THINGS } = await import('../catalogue/index.js');
+  return placed.draw.kind === 'library' ? THINGS[placed.draw.name].size[0] * placed.scale : 0;
+};
+
+describe('where the layout puts things', () => {
+  it('keeps every thing whole inside the picture, whatever the shot', async () => {
+    await fc.assert(
+      fc.asyncProperty(stagings, async (staging) => {
+        const beats = staging.stages[0]?.beats.length ?? 0;
+        for (let position = 1; position <= beats; position += 1) {
+          for (const placed of sceneAt(staging, position).things) {
+            const half = (await widthOf(placed)) / 2;
+            expect(placed.x - half).toBeGreaterThanOrEqual(-1);
+            expect(placed.x + half).toBeLessThanOrEqual(STAGE_WIDTH + 1);
+            expect(placed.y).toBeLessThanOrEqual(0.01);
+            expect(placed.y).toBeGreaterThan(-READING_HEIGHT);
+          }
+        }
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it('never lets two things cover each other in a row', async () => {
+    await fc.assert(
+      fc.asyncProperty(stagings, async (staging) => {
+        const stage = staging.stages[0];
+        if (stage?.kind !== 'scene') return;
+        for (const [index, each] of stage.beats.entries()) {
+          if (each.shot === 'many') continue;
+          const row = [...sceneAt(staging, index + 1).things].sort((a, b) => a.x - b.x);
+          for (const [at, placed] of row.entries()) {
+            const right = row[at + 1];
+            if (right === undefined) continue;
+            const room = right.x - placed.x - ((await widthOf(placed)) + (await widthOf(right))) / 2;
+            expect(room).toBeGreaterThanOrEqual(-0.5);
+          }
+        }
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it('moves with the finger and never jumps', () => {
+    fc.assert(
+      fc.property(stagings, (staging) => {
+        const beats = staging.stages[0]?.beats.length ?? 0;
+        for (let position = 1; position < beats; position += 0.05) {
+          const before = new Map(sceneAt(staging, position).things.map((placed) => [placed.key, placed]));
+          for (const placed of sceneAt(staging, position + 0.005).things) {
+            const same = before.get(placed.key);
+            if (same === undefined || same.alpha < 0.02) continue;
+            expect(Math.abs(placed.x - same.x)).toBeLessThan(16);
+            expect(Math.abs(placed.scale / same.scale - 1)).toBeLessThan(0.12);
+          }
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it('puts what cannot float on dry ground', () => {
+    const staging = Staging.parse({
+      ...MANCHESTER_STAGING,
+      stages: [
+        {
+          kind: 'scene',
+          place: 'sea',
+          light: 'night',
+          things: { money: { is: 'boat' }, keeper: { is: 'person', look: 'keeper' } },
+          beats: [{ p: 'p1', shot: 'meet', left: 'keeper', right: 'money' }],
+        },
+      ],
+    });
+    const { supports, things } = sceneAt(staging, 1);
+    expect(PLACES.sea.setting).toBe('water');
+    expect(supports.map((support) => support.kind)).toEqual(['rock']);
+    expect(things.find((placed) => placed.key === 'keeper')?.y).toBeLessThan(0);
+    expect(things.find((placed) => placed.key === 'money')?.y).toBe(0);
+  });
+});
+
+describe('the reading position', () => {
+  const staging = prepareStaging(Staging.parse(MANCHESTER_STAGING));
+
+  it('shows the first picture on the cover', () => {
+    expect(pictureAt(staging, 0)).toEqual(pictureAt(staging, 1));
+  });
+  it('tears the paper only between two stages', () => {
+    expect(pictureAt(staging, 1.5).over).toBeNull();
+    const torn = pictureAt(staging, 2.5).over;
+    expect(torn?.torn).toBeGreaterThan(0);
+    expect(torn?.torn).toBeLessThan(1);
+    expect(pictureAt(staging, 3).over).toBeNull();
+  });
+  it('gives the reader the slider of a share', () => {
+    const at = (slide: number) => {
+      const { under } = pictureAt(staging, 20, slide);
+      return under.kind === 'scene' ? under.share?.part : null;
+    };
+    expect([at(0), at(1)]).toEqual([17, 54]);
+  });
+});
+
+describe('a map', () => {
+  it('keeps places apart that lie in the same direction', () => {
+    const spots = [
+      ...layPlaces({
+        a: { name: 'A', where: 'north', as: 'town' },
+        b: { name: 'B', where: 'north', as: 'town' },
+        c: { name: 'C', where: 'middle', as: 'town' },
+        d: { name: 'D', where: 'north-east', as: 'town' },
+      }).values(),
+    ];
+    spots.forEach((spot, index) => {
+      for (const other of spots.slice(index + 1)) {
+        expect(Math.abs(spot.x - other.x) > 80 || Math.abs(spot.y - other.y) > 58).toBe(true);
+      }
+    });
+  });
+});

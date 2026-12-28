@@ -78,7 +78,7 @@ export interface SceneFrame {
   /** 1 when somebody's words fill the screen and the place lies dark behind them. */
   readonly hushed: number;
   /** A hundred people, some of them inside the light. */
-  readonly share: { readonly part: number; readonly alpha: number } | null;
+  readonly share: { readonly part: number; readonly inside: 'light' | 'town'; readonly alpha: number } | null;
 }
 
 export interface MapFrame {

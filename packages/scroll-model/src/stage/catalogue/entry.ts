@@ -33,6 +33,10 @@ export interface ThingEntry {
   readonly travels?: true;
   /** It looks to the right without going anywhere, so it may be turned round to face something. */
   readonly faces?: true;
+  /** It is too large, or too much a part of the open air, to stand in a room. */
+  readonly outside?: true;
+  /** It is a part of a living body: only such things are shown in the place `body`. */
+  readonly ofBody?: true;
   /** Named places on it that a `close` shot can look at, as fractions of its width (from its left) and height (from its foot). */
   readonly parts?: Readonly<Record<string, readonly [across: number, up: number]>>;
   /** For the description: "a coach and horses". */

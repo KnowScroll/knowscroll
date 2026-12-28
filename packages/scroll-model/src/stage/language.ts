@@ -11,7 +11,7 @@ import { DIRECTIONS, LIGHTS, PLACE_NAMES, WEATHERS } from './places.js';
 export const STAGE_LANGUAGE_VERSION = 'stage-language.v1';
 
 export const STAGE_LIMITS = {
-  stages: { min: 1, max: 9 },
+  stages: { min: 1, max: 12 },
   beatsPerStage: 8,
   thingsPerStage: 8,
   labelLetters: 20,
@@ -86,6 +86,8 @@ export const SceneBeat = z.discriminatedUnion('shot', [
   /** Some of a hundred people: 17 of 100 inside the light. `then` turns it into a second share as the reader goes on. */
   z.strictObject({
     shot: z.literal('share'),
+    /** What the part stands inside: a pool of light, or the wall of a town. */
+    inside: z.enum(['light', 'town']).default('light'),
     part: z.number().int().min(1).max(99),
     when: z.string().min(1).max(12).optional(),
     then: z.strictObject({ part: z.number().int().min(1).max(99), when: z.string().min(1).max(12) }).optional(),
