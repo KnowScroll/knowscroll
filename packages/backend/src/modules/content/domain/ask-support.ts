@@ -124,8 +124,9 @@ export const UNSUPPORTED_HINTS: Readonly<Record<UnsupportedKind, string>> = {
     'A passage you cite says something narrower or different. Say only what it states, without the extra claim.',
 };
 
-/** Abbreviations whose full stop does not end a sentence; a segment that ends in one is joined to the next. */
-const ABBREVIATION_END = /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e|approx|Fig|Figs|Eq)\.$/u;
+/** Abbreviations whose full stop does not end a sentence, and the initials of a name ("E. V. Haughwout"); a segment that ends in one is joined to the next. */
+const ABBREVIATION_END =
+  /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e|approx|Fig|Figs|Eq|\p{Lu}(?:\.\s?\p{Lu})*)\.$/u;
 
 /**
  * The sentences of one text, in order. Sentence ends come from the platform's segmenter; a segment that stops at an

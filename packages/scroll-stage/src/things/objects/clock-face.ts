@@ -28,7 +28,7 @@ function pointer(pen: Pen, { x, y }: Dial, angle: number, reach: number, width: 
 
 /**
  * The white face with its twelve marks and two hands. While the clock runs the hands go round; a stopped one keeps the time it
- * stopped at, and its glass is cracked.
+ * stopped at, and a broken one has a crack in its glass besides.
  */
 export function drawDial(pen: Pen, dial: Dial, look: Look): void {
   const { x, y, radius } = dial;
@@ -65,15 +65,15 @@ export function drawDial(pen: Pen, dial: Dial, look: Look): void {
     );
   dot(pen, x, y, radius * 0.085, INK);
   dot(pen, x, y, radius * 0.03, PAPER);
-  drawCrack(pen, dial, look.is('stopped'));
+  drawCrack(pen, dial, look.is('broken'));
 }
 
-/** The crack in the glass of a clock that has stopped. */
-function drawCrack(pen: Pen, { x, y, radius }: Dial, stopped: number): void {
-  if (stopped <= 0.02) return;
+/** The crack in the glass of a broken clock. */
+function drawCrack(pen: Pen, { x, y, radius }: Dial, broken: number): void {
+  if (broken <= 0.02) return;
   const at = (across: number, down: number): Spot => [x + across * radius, y + down * radius];
   pen.save();
-  pen.fade(stopped);
+  pen.fade(broken);
   line(
     pen,
     [at(0.14, -0.98), at(0.3, -0.56), at(0.16, -0.3), at(0.44, 0.08), at(0.34, 0.36), at(0.62, 0.78)],

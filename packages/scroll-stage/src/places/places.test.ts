@@ -7,7 +7,7 @@ import { PALETTES } from './palette.js';
 describe('the drawings of places', () => {
   const known: KnownSprites = new Map();
 
-  it.each(PLACE_NAMES.filter((name) => PLACE_ART[name] !== undefined))('draws %s in every light', (name) => {
+  it.each(PLACE_NAMES)('draws %s in every light', (name) => {
     const art = PLACE_ART[name];
     for (const light of LIGHTS)
       for (const [pan, time] of [
@@ -17,9 +17,9 @@ describe('the drawings of places', () => {
       ] as const) {
         const pen = new CheckingPen(known);
         const view = { light, palette: PALETTES[light], pan, time, above: 412 };
-        art?.back(pen, view);
-        art?.scenery?.(pen, view);
-        art?.front?.(pen, view);
+        art.back(pen, view);
+        art.scenery?.(pen, view);
+        art.front?.(pen, view);
         expect(pen.finish()).toEqual([]);
       }
   });

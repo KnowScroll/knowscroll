@@ -92,7 +92,8 @@ const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a mach
 - Think of the real thing first: what lies in what, what touches what, what is above. Then work out the numbers. A piece in the middle at [50, 60] with size [40, 50] reaches from 30 to 70 and from 35 to 85. What goes inside a tube is 10 narrower than the tube.
 - The first part lies at the back, the last in front: first the ground or the tube, then what is inside it. 2 to ${String(L.benchParts)} parts. Better four large parts than ten small ones.
 - For a thread, a wire, a rope, or a shape no piece has, draw the part yourself with "strokes" instead of "is", "at" and "size": {"draw": "line", "points": [[x,y],...], "width": 2} can bend later, always with the same number of points; {"draw": "shape", "points": [...], "tone": "ink"} has straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black. Tones: ${either(TONES)}; "thread" only for the thread of the story. Never draw what a piece can show.
-- Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "plunger", "right": 0, "down": 24}, {"do": "become", "part": "flap", "state": "open"}]}. Every beat moves what this paragraph tells. Moves: slide (right, down: how far from where you put it); turn (degrees from how you put it); grow (size: the new box: water rises, a spring is pressed); become (state); bend (points: a new course for a line); show; hide. A move says where the part ends up, so going back is slide 0, 0. A part with "hidden": true waits for a show.
+- Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "plunger", "right": 0, "down": 24}, {"do": "become", "part": "flap", "state": "open"}]}. Every beat moves what this paragraph tells. Moves: slide (right, down: how far from where you put it); turn (degrees from how you put it); grow (size: the new box: water rises, a spring is pressed); become (state); bend (points: a new course for a line or a shape you drew); show; hide. A move says where the part ends up, so going back is slide 0, 0. A part with "hidden": true waits for a show.
+- What is joined moves together: when the piston goes down, its rod goes down by the same way in the same beat. A piece that hangs loose in the air is wrong.
 - A part that moves must have room to move, and must not pass through something solid. It may wait outside the sheet and slide in.
 - "close": "flap" in a beat brings the picture nearer to one part of this bench.
 - Show only what the text says about how it works. A bench that shows it wrong is worse than none.
@@ -100,7 +101,7 @@ The pieces:
 ${pieceLines()}`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
-- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing. At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.
+- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is ("EMPTY GRID" beside a full grid is a lie). At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.
 - "number": "108" is a big number in the picture. Only a number of this paragraph that makes the reader stop, written as the paragraph writes it, with its unit when it needs one: "5 seconds", "£20,000". At most three times in a story.
 - "sign" letters a building, a ship or a page, with a word from the text.`;
 

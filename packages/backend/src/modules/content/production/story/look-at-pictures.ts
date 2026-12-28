@@ -1,0 +1,67 @@
+import type { Staging } from '@knowscroll/scroll-model/stage';
+import { askOnce, type Ask } from './ask.js';
+import {
+  askWhatIsSeen,
+  askWhetherRight,
+  readSeen,
+  readVerdicts,
+  type LookRequest,
+  type Seen,
+  type Still,
+  type Verdicts,
+} from './picture-check.js';
+import type { StageWriterInput } from './stage-writer.js';
+
+/** What the making needs to look at its own pictures: somebody who draws them, and a model that can see. */
+export interface Eyes {
+  /** One still for each beat that is not a quotation, named by its paragraph. */
+  readonly draw: (staging: Staging) => Promise<readonly Still[]>;
+  readonly look: (step: string, request: LookRequest) => Promise<string>;
+}
+
+/** A model that sees twenty pictures at once mixes them up. */
+const STILLS_AT_ONCE = 7;
+
+/** One look at a staging: the stills, what was seen in them, and what that is worth. */
+export interface Looked {
+  readonly stills: ReadonlyMap<string, string>;
+  readonly seen: Seen;
+  readonly verdicts: Verdicts;
+}
+
+/** An answer that leaves a picture out is asked for once more. A picture that nobody has seen is not a checked picture. */
+async function seeOnce(eyes: Eyes, step: string, stills: readonly Still[]): Promise<Seen> {
+  for (const name of [step, `${step}-again`]) {
+    const seen = readSeen(await eyes.look(name, askWhatIsSeen(stills)), stills);
+    if (seen !== null) return seen;
+  }
+  throw new Error(`the model that looks did not say what is in the pictures of ${step}`);
+}
+
+/** Looks at every picture that is new, and keeps what was said about the others. */
+export async function lookAt(
+  ask: Ask,
+  eyes: Eyes,
+  input: StageWriterInput,
+  staging: Staging,
+  name: string,
+  before: Looked | null,
+): Promise<Looked> {
+  const all = await eyes.draw(staging);
+  const fresh = all.filter(({ paragraph, jpeg }) => before?.stills.get(paragraph) !== jpeg);
+  const batches = Array.from({ length: Math.ceil(fresh.length / STILLS_AT_ONCE) }, (_, index) =>
+    fresh.slice(index * STILLS_AT_ONCE, (index + 1) * STILLS_AT_ONCE),
+  );
+  const parts = await Promise.all(batches.map((batch, index) => seeOnce(eyes, `seen-${name}-${String(index)}`, batch)));
+  const seen: Seen = parts.reduce((all, each) => ({ ...all, ...each }), {});
+  const stills = new Map(all.map(({ paragraph, jpeg }) => [paragraph, jpeg]));
+  if (fresh.length === 0) return { stills, seen: before?.seen ?? {}, verdicts: before?.verdicts ?? {} };
+  const { result } = await askOnce(ask, {
+    name: `right-${name}`,
+    request: askWhetherRight(input, staging, seen),
+    read: (reply) => readVerdicts(reply, seen),
+    mend: () => askWhetherRight(input, staging, seen),
+  });
+  if (!result.ok) throw new Error('the model that compares pictures with the text gave no verdict');
+  return { stills, seen: { ...before?.seen, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
+}

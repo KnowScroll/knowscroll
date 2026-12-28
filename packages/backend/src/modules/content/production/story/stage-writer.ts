@@ -3,6 +3,7 @@ import { STAGE_LANGUAGE_VERSION, STAGE_LIMITS, type Drawing, type Staging } from
 import { z } from 'zod';
 import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
+import { fitStage } from './stage-fit.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
@@ -147,8 +148,14 @@ function withDrawingIds(value: unknown, wanted: ReadonlySet<string>): unknown {
   );
 }
 
+/** Whether something in the answer is drawn by this name. A repair may leave a wanted thing behind that no picture shows. */
+function shows(value: unknown, name: string): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  return Object.entries(value).some(([key, each]) => (key === 'drawn' && each === name) || shows(each, name));
+}
+
 function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenStaging> {
-  const wanted = reply.make ?? {};
+  const wanted = Object.fromEntries(Object.entries(reply.make ?? {}).filter(([name]) => shows(reply.stages, name)));
   const names = Object.keys(wanted);
   if (names.length > MOST_WANTED)
     return { ok: false, faults: [{ at: 'make', problem: `at most ${String(MOST_WANTED)} things can be made` }] };
@@ -160,10 +167,9 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
     {
       language: STAGE_LANGUAGE_VERSION,
       thread: reply.thread,
-      stages: withDrawingIds(
-        reply.stages.map((stage) => tidyStage(stage, text)),
-        new Set(names),
-      ),
+      stages: reply.stages
+        .map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)))
+        .map((stage) => fitStage(stage, reply.thread)),
       drawings: Object.entries(wanted).map(([name, thing]) => blank(drawingId(name), thing)),
     },
     input.title,
