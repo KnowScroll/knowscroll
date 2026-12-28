@@ -43,7 +43,11 @@ import { sheaves } from './sheaves.js';
 import { star } from './star/index.js';
 import { strongbox } from './strongbox.js';
 import { sun } from './sun.js';
+import { bicycle } from './vehicles/bicycle.js';
+import { car } from './vehicles/car.js';
+import { snowmobile } from './vehicles/snowmobile.js';
 import { train } from './vehicles/train.js';
+import { truck } from './vehicles/truck.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
@@ -52,10 +56,12 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
   bear,
   bee,
+  bicycle,
   bird,
   'black-hole': blackHole,
   boat,
   cart,
+  car,
   cat,
   chimneys,
   cloud,
@@ -89,10 +95,12 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   sheaves,
   sheep,
   snake,
+  snowmobile,
   star,
   strongbox,
   sun,
   train,
+  truck,
   warehouse,
   wave,
   whale,
