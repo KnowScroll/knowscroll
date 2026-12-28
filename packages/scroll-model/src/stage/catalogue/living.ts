@@ -57,7 +57,7 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: 'one figure; man, woman, gentleman, lady and worker are dressed as in about 1800 to 1940; modern-man, modern-woman and youth are of today; robed is of antiquity and the Middle Ages; keeper wears oilskins, scientist a white coat',
+    note: 'one figure; man, woman, gentleman, lady and worker are dressed as in about 1800 to 1940; modern-man, modern-woman and youth are of today; robed is of antiquity and the Middle Ages; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
   },
   crowd: {
     size: [176, 66],
