@@ -5,15 +5,18 @@
  * | Where            | up                   | down                    | left      | right         |
  * | ---------------- | -------------------- | ----------------------- | --------- | ------------- |
  * | A Reel           | something new        | the one before, or back | next part | previous part |
- * | A cover          | something new        | the one before          | inside    | inside        |
+ * | A cover          | something new        | the one before          | (open it first)           |
  * | Inside a Scroll  | past the end: next   | past the top: back      | next part | previous part |
  */
 
 /** The way the finger goes. */
 export type Way = 'up' | 'down' | 'left' | 'right';
 
-/** What a person asks for with a swipe, a key or a screen reader's action. The screen does it, as its buttons do. */
-export type Move = 'next-topic' | 'topic-before' | 'next-part' | 'previous-part' | 'back';
+/**
+ * What a person asks for with a swipe, a key or a screen reader's action. The screen does it, as its buttons do. `onwards` is past the
+ * end of a Scroll: whatever its last page names as next.
+ */
+export type Move = 'next-topic' | 'topic-before' | 'next-part' | 'previous-part' | 'onwards' | 'back';
 
 /** A direction that leads nowhere has no move: it gives a soft edge, and says why in its word. */
 export interface Lead {
@@ -35,8 +38,13 @@ export type Place =
   | { readonly on: 'reel'; readonly before: 'topic-before' | 'back' | undefined; readonly parts: PartsBeside }
   /** The server does not say what parts a Scroll has before it is opened, so a cover has none to go to. */
   | { readonly on: 'cover'; readonly hasBefore: boolean }
-  /** `hasNext`: something comes after its end. A Scroll read in a thread may have nothing. */
-  | { readonly on: 'scroll'; readonly hasNext: boolean; readonly parts: PartsBeside };
+  /** `next`: what comes after its end, by name. A Scroll read in a thread may have nothing, and one that is only looked at has no way back. */
+  | {
+      readonly on: 'scroll';
+      readonly next: string | undefined;
+      readonly hasBack: boolean;
+      readonly parts: PartsBeside;
+    };
 
 const onwards: Lead = { move: 'next-topic', word: 'Something new' };
 const inside: Lead = { move: undefined, word: 'Open it first' };
@@ -71,8 +79,11 @@ export function waysOf(place: Place): Ways {
       return { up: onwards, down: place.hasBefore ? topicBefore : start, left: inside, right: inside };
     case 'scroll':
       return {
-        up: place.hasNext ? onwards : { move: undefined, word: 'That was the end' },
-        down: back,
+        up:
+          place.next === undefined
+            ? { move: undefined, word: 'That was the end' }
+            : { move: 'onwards', word: place.next },
+        down: place.hasBack ? back : start,
         ...sideways(place.parts),
       };
   }

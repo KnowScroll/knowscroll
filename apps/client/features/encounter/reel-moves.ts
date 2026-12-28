@@ -11,6 +11,7 @@ export function moveFromReel(session: EncounterSession, entry: EncounterEntry, m
   const { next, previous } = reelContinuations(entry.context.continuations);
   switch (move) {
     case 'next-topic':
+    case 'onwards':
       session.navigate({ mode: 'vertical', direction: 'next' });
       return;
     case 'topic-before':

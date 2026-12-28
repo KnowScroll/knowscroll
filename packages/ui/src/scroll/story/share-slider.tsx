@@ -52,6 +52,8 @@ export function ShareSlider({
         if (Math.abs(dx) <= GRAB) motion.sendShare(event.nativeEvent.locationX > width / 2 ? 1 : 0);
         else motion.dropShare();
       },
+      // The page is asked for the finger too, for a swipe to the next part. The knob keeps it.
+      onPanResponderTerminationRequest: () => false,
       onPanResponderTerminate: () => motion.dropShare(),
     });
   }, [motion, track, width]);

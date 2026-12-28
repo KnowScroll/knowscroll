@@ -18,7 +18,7 @@ export interface EndPlateProps {
   readonly nextPart?: NextPartPeek | undefined;
   readonly onClose?: (() => void) | undefined;
   readonly onNextIdea?: (() => void) | undefined;
-  /** How far a finger has pulled up past the end, 0 to 1, where a pull can move on (`use-end-pull`). */
+  /** How far a finger has pulled up past the end, 0 to 1, where a pull can move on (`has-pulls`). */
   readonly pull?: Animated.Value | undefined;
   /** What the screen adds before the ways on (a thread's "I've finished this part"). */
   readonly endSlot?: ReactNode;

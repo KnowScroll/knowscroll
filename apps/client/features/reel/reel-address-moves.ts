@@ -27,6 +27,7 @@ export function useReelAddressMoves(scope: AccountScope, exposureId: string): Re
   const onMove = (move: Move) => {
     switch (move) {
       case 'next-topic':
+      case 'onwards':
         router.navigate('/explore');
         return;
       case 'topic-before':

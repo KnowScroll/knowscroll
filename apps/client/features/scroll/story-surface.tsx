@@ -172,8 +172,9 @@ export function StorySurface(props: ScrollReaderSurfaceProps & { readonly scroll
         actions={<SurfaceActions moves={moves} share={share} ask={ask} more={more} />}
         next={props.endSlot === undefined ? nextOf(moves) : undefined}
         endSlot={props.endSlot}
-        onPullPastEnd={moves.nextPart?.onPress ?? moves.nextCover?.onPress ?? moves.nextTopic}
-        onPullPastTop={back}
+        nextPart={moves.nextPart}
+        previousPart={moves.previous}
+        onBack={back}
         stopFooter={answerUnder}
         insets={insets}
       />

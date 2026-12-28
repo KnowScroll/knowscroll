@@ -1,3 +1,4 @@
+import type { SwipeHandle } from '../../swipe/swipe-frame.types';
 import type { FolioKey } from '../folio/folio-keys';
 import { run, type ReaderCommands } from '../reader/reader-commands';
 import type { PageScroll } from './use-page-scroll';
@@ -7,7 +8,7 @@ export function pressKey(
   key: FolioKey,
   commands: ReaderCommands,
   scroll: Pick<PageScroll, 'step' | 'goTo' | 'goToEnd'>,
-  toggleTextVersion: () => void,
+  { toggleTextVersion, go: swipe }: SwipeHandle & { readonly toggleTextVersion: () => void },
 ): boolean {
   const go = (move: () => void): true => {
     move();
@@ -26,10 +27,11 @@ export function pressKey(
       return go(() => scroll.goToEnd());
     case 'text-version':
       return go(toggleTextVersion);
+    // As a swipe does: a Part that is not there says so.
     case 'next-part':
-      return run(commands.wayOn);
+      return go(() => swipe('left'));
     case 'previous-part':
-      return run(commands.previousPart);
+      return go(() => swipe('right'));
     case 'next-topic':
       return run(commands.nextTopic);
     case 'universe':

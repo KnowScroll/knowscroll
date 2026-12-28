@@ -148,6 +148,7 @@ function EssaySurface({
           previousPart={moves.previous}
           arrival={arrival}
           onDone={moves.done}
+          onBack={moves.back ?? moves.done}
           endSlot={endSlot}
           commands={{
             universe: moves.universe,

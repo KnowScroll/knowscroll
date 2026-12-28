@@ -71,9 +71,12 @@ describe('every cell of the table', () => {
     ['the first cover', waysOf({ on: 'cover', hasBefore: false })],
     [
       'a Scroll that fits the screen',
-      waysOf({ on: 'scroll', hasNext: true, parts: { next: 'Part 2', previous: undefined } }),
+      waysOf({ on: 'scroll', next: 'Something new', hasBack: true, parts: { next: 'Part 2', previous: undefined } }),
     ],
-    ['a Scroll in a thread', waysOf({ on: 'scroll', hasNext: false, parts: { next: undefined, previous: undefined } })],
+    [
+      'a Scroll in a thread',
+      waysOf({ on: 'scroll', next: undefined, hasBack: true, parts: { next: undefined, previous: undefined } }),
+    ],
   ];
   test.each(places.flatMap(([name, ways]) => WAYS.map((way) => [name, way, ways] as const)))(
     '%s, %s',

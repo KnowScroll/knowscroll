@@ -120,8 +120,8 @@ export function StoryGalleryScreen() {
             : { label: 'Next', title: after.title, picture: after.staging, onPress: press('next') }
         }
         endSlot={first(params.end) === 'slot' ? <View testID="end-slot" style={{ height: 180 }} /> : undefined}
-        onPullPastEnd={press('pull past the end')}
-        onPullPastTop={press('pull past the top')}
+        nextPart={{ label: 'Part 2', onPress: press('next part') }}
+        onBack={press('back')}
         insets={insets}
       />
     </DisplayProvider>

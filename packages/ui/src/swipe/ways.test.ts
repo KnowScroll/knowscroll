@@ -47,18 +47,23 @@ describe('where a swipe leads', () => {
     ],
     [
       'inside a Scroll',
-      { on: 'scroll', hasNext: true, parts: both },
-      ['next-topic', 'back', 'next-part', 'previous-part'],
+      { on: 'scroll', next: 'Something new', hasBack: true, parts: both },
+      ['onwards', 'back', 'next-part', 'previous-part'],
     ],
     [
       'a Scroll opened from a thread, with nothing after it',
-      { on: 'scroll', hasNext: false, parts: both },
+      { on: 'scroll', next: undefined, hasBack: true, parts: both },
       ['That was the end', 'back', 'next-part', 'previous-part'],
     ],
     [
       'a Scroll of one part, opened from a link',
-      { on: 'scroll', hasNext: true, parts: alone },
-      ['next-topic', 'back', 'Just the one part', 'Just the one part'],
+      { on: 'scroll', next: 'Something new', hasBack: true, parts: alone },
+      ['onwards', 'back', 'Just the one part', 'Just the one part'],
+    ],
+    [
+      'a Scroll that is only looked at',
+      { on: 'scroll', next: undefined, hasBack: false, parts: alone },
+      ['That was the end', 'You started here', 'Just the one part', 'Just the one part'],
     ],
   ])('%s', (_, place, expected) => {
     expect(row(place)).toEqual(expected);
@@ -66,7 +71,7 @@ describe('where a swipe leads', () => {
 
   test('a part is called by its own name', () => {
     expect(waysOf({ on: 'reel', before: 'topic-before', parts: both }).left.word).toBe('Part 3');
-    expect(waysOf({ on: 'scroll', hasNext: true, parts: both }).right.word).toBe('Part 1');
+    expect(waysOf({ on: 'scroll', next: 'Something new', hasBack: true, parts: both }).right.word).toBe('Part 1');
   });
 });
 
