@@ -99,6 +99,18 @@ describe('staging a story', () => {
     });
   });
 
+  it('takes an answer with other names, and asks again when a picture was left out', async () => {
+    const { ask, eyes } = scripted({ pictures: staging('lamp', 'dark'), 'right-0': GOOD });
+    const steps: string[] = [];
+    const look: Eyes['look'] = (step) => {
+      steps.push(step);
+      const all = { 'Picture p1': { see: 'a lamp' }, 'Picture p2': { see: 'a hand' } };
+      return Promise.resolve(JSON.stringify(steps.length === 1 ? { 'Picture p1': all['Picture p1'] } : all));
+    };
+    expect(await stageStory(ask, { ...eyes, look }, TOLD)).toMatchObject({ kind: 'staged' });
+    expect(steps).toEqual(['seen-0-0', 'seen-0-0-again']);
+  });
+
   it('keeps the better staging when a repair makes it worse', async () => {
     const worse = JSON.stringify({
       stages: {

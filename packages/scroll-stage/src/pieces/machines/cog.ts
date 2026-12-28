@@ -1,10 +1,10 @@
-import { cuts, line, ring, type Spot } from '../../pen/marks.js';
+import { cuts, dot, line, ring, type Spot } from '../../pen/marks.js';
 import { chance, mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { RUST } from '../../pen/tones.js';
 import type { DrawPiece } from '../look.js';
 import { cutColour, RIM } from '../rim.js';
-import { circle, pierced, pin } from './metal.js';
+import { pierced, pin } from './metal.js';
 
 /** The distance from tooth to tooth along the rim. Every wheel has it, so that any two of them mesh. */
 const PITCH = 13;
@@ -87,6 +87,6 @@ export const drawCog: DrawPiece = (pen, { width, thread, seed, is }) => {
   const hub = Math.max(2, radius * (spokes === 0 ? 0.3 : 0.2));
   pin(pen, 0, 0, hub, thread);
   // A key holds the wheel to its shaft, so that its turning can be seen.
-  if (hub > 4) pierced(pen, circle(0, -hub * 0.62, hub * 0.16), [], !thread);
+  if (hub > 4) dot(pen, 0, -hub * 0.62, hub * 0.16, ink);
   if (worn > 0.01) wear(pen, root, worn, seed);
 };
