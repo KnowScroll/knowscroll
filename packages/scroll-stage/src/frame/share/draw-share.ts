@@ -1,6 +1,7 @@
-import { STAGE_WIDTH, type SceneFrame } from '@knowscroll/scroll-model/stage';
+import type { SceneFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, type Gouge } from '../../pen/marks.js';
 import { chance, clamp, ease, mix } from '../../pen/numbers.js';
+import { paintAcross } from '../../pen/paint-across.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, type Tones, YELLOW_RGB } from '../../pen/tones.js';
 import { drawPerson } from '../../things/person/index.js';
@@ -71,9 +72,7 @@ function drawOne(pen: Pen, { place, x, y, walking, inside, right, gone }: Standi
 }
 
 function drawPaper(pen: Pen, above: number): void {
-  pen.beginPath();
-  pen.rect(0, -above, STAGE_WIDTH, above);
-  pen.fill(PAPER);
+  paintAcross(pen, PAPER, -above, above);
   cuts(
     pen,
     '#DDCDA2',

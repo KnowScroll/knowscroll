@@ -14,6 +14,7 @@ import { Pinned } from './pinned';
 import { storyStyle } from './story-type';
 import { quotedWords, runsOf, type RowKind } from './story';
 import type { RowSizes } from './row-sizes';
+import type { MeasureRow } from './use-story-page';
 
 export interface RowProps {
   readonly paragraph: ScrollParagraph;
@@ -29,7 +30,7 @@ export interface RowProps {
   readonly pictureWordsShown: boolean;
   /** What the screen puts under a paragraph: a quick answer. */
   readonly foot: ReactNode;
-  readonly onHeight: (index: number, height: number) => void;
+  readonly onHeight: MeasureRow;
 }
 
 /** The words of the picture come before the words of the paragraph, as the picture stands above them. They are not part of the Scroll's own words. */
@@ -122,7 +123,11 @@ export function Row(props: RowProps) {
   const pinned = isPinned(kind, frame.beside);
   const { least, around } = roomOf(kind, frame);
   const measured = useCallback(
-    (event: LayoutChangeEvent) => onHeight(index, event.nativeEvent.layout.height),
+    (event: LayoutChangeEvent) => onHeight(index, 'all', event.nativeEvent.layout.height),
+    [index, onHeight],
+  );
+  const cardMeasured = useCallback(
+    (event: LayoutChangeEvent) => onHeight(index, 'card', event.nativeEvent.layout.height),
     [index, onHeight],
   );
   const words = (
@@ -140,7 +145,7 @@ export function Row(props: RowProps) {
           <ToldWords paragraph={paragraph} kind={kind} sizes={sizes} />
         )}
       </View>
-      {foot}
+      {foot === null ? null : <View onLayout={cardMeasured}>{foot}</View>}
     </View>
   );
   const lookAt = useCallback(

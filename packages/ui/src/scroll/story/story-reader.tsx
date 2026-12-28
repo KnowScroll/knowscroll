@@ -78,6 +78,9 @@ export interface StoryReaderProps {
   readonly insets: { readonly top: number; readonly bottom: number };
 }
 
+/** What the screen puts at the end is seen whole with the last words, up to this share of the height of the page. */
+const MOST_SLOT = 0.35;
+
 /** The reader of a Scroll: one picture that stays while the words go by under it. `README.md` tells how the parts work together. */
 export function StoryReader(props: StoryReaderProps) {
   const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onControls, onStopChange } = props;
@@ -86,10 +89,16 @@ export function StoryReader(props: StoryReaderProps) {
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
   const [motion] = useState(() => createMotion(story.page.ground.cover * room.height));
   const something = next !== undefined || (endSlot !== undefined && endSlot !== null);
-  const peek = something ? story.next.peek + insets.bottom : 0;
-  const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek });
+  const [slot, setSlot] = useState(0);
+  const slotPeek = Math.min(slot, MOST_SLOT * frame.height);
+  const peek = something ? Math.max(story.next.peek + insets.bottom, next === undefined ? slotPeek : 0) : 0;
+  const { stopFooter } = props;
+  const feet = scroll.paragraphs.map(({ id }) => stopFooter?.(id) ?? null);
+  const footedKey = feet.flatMap((under, index) => (under === null ? [] : [index])).join(',');
+  const footed = useMemo(() => new Set(footedKey.split(',').filter(Boolean).map(Number)), [footedKey]);
+  const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek }, footed);
   const [start] = useState(() => scroll.paragraphs.findIndex(({ id }) => id === props.initialStopId) + 1);
-  const pageScroll = usePageScroll(motion, laid, { still, start });
+  const pageScroll = usePageScroll(motion, laid, { still, start, footed });
   const { scroller, paragraph, ended, shown, setShown, goTo } = pageScroll;
   useClock(motion, scroller, !paused && !still);
 
@@ -99,7 +108,8 @@ export function StoryReader(props: StoryReaderProps) {
     onStopChange?.(stopId);
   }, [onStopChange, stopId]);
 
-  const there = shown || keepControls;
+  // When all of it has been read they are there without being asked for: they are all there is left to do.
+  const there = shown || keepControls || ended;
   useEffect(() => {
     onControls?.(there);
   }, [onControls, there]);
@@ -170,6 +180,21 @@ export function StoryReader(props: StoryReaderProps) {
                   <ShareSlider key={index} pair={pair} index={index} frame={frame} motion={motion} />
                 ))}
               </Pinned>
+              {/* The controls lie in the page itself, so that a thumb or a wheel that starts on them moves the page too. */}
+              <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.controls}>
+                <View pointerEvents="box-none" style={[styles.screen, { height: frame.height }]}>
+                  <ControlsLayer
+                    shown={there}
+                    still={still}
+                    top={props.top}
+                    actions={props.actions}
+                    insets={insets}
+                    frame={frame}
+                    motion={motion}
+                    onWanted={() => setShown(true)}
+                  />
+                </View>
+              </Pinned>
               <View style={[styles.cover, { height: coverRoom(frame.height) }]}>
                 <CoverWords text={cover} picture={scroll.staging} frame={frame} motion={motion} />
               </View>
@@ -191,31 +216,24 @@ export function StoryReader(props: StoryReaderProps) {
                     scrolled={pageScroll.scrolled}
                     pictureWords={described?.[each.id]}
                     pictureWordsShown={textVersion}
-                    foot={props.stopFooter?.(each.id) ?? null}
+                    foot={feet[index] ?? null}
                     onHeight={onHeight}
                   />
                 );
               })}
               {next === undefined ? null : <NextCover next={next} reached={ended} frame={frame} height={peek} />}
               {next === undefined && something ? (
-                <View style={[styles.end, { minHeight: peek, paddingBottom: insets.bottom }]}>{endSlot}</View>
+                <View
+                  onLayout={({ nativeEvent }) => setSlot(Math.ceil(nativeEvent.layout.height))}
+                  style={[styles.end, { minHeight: story.next.peek + insets.bottom, paddingBottom: insets.bottom }]}
+                >
+                  {endSlot}
+                </View>
               ) : null}
             </View>
           </ReaderFocus>
         </Animated.ScrollView>
       </ReaderSwipe>
-      <ControlsLayer
-        shown={there}
-        // At the end the row at the foot is there without being asked for: it is all there is left to do.
-        ended={ended}
-        still={still}
-        top={props.top}
-        actions={props.actions}
-        insets={insets}
-        frame={frame}
-        motion={motion}
-        onWanted={() => setShown(true)}
-      />
       <SelectionMenu onAsk={commands.askAbout === undefined ? undefined : askAbout} />
     </View>
   );
@@ -226,6 +244,8 @@ const styles = StyleSheet.create({
   scroller: { flex: 1, minHeight: 0 },
   picture: { height: 0, zIndex: 2 },
   sliders: { height: 0, zIndex: 5 },
+  controls: { height: 0, zIndex: 7 },
+  screen: { position: 'absolute', top: 0, left: 0, right: 0 },
   cover: { zIndex: 3 },
   end: { zIndex: 4, backgroundColor: story.colour.ground, paddingHorizontal: story.side.left },
 });

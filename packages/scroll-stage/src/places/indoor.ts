@@ -1,6 +1,6 @@
-import { STAGE_WIDTH } from '@knowscroll/scroll-model/stage';
 import { box, cuts, dot, type Gouge } from '../pen/marks.js';
 import { series } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { STRIP } from './ground.js';
 import type { PlaceView } from './place.js';
@@ -8,9 +8,7 @@ import { LAMPLIGHT } from './strip.js';
 
 /** A wall from the floor to the top of the picture, however tall that is. */
 export function drawWall(pen: Pen, { palette, above }: PlaceView): void {
-  pen.beginPath();
-  pen.rect(0, -above - 4, STAGE_WIDTH, above + 8);
-  pen.fill(palette.wall);
+  paintAcross(pen, palette.wall, -above - 4, above + 8);
 }
 
 export interface Opening {

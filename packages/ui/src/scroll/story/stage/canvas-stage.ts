@@ -73,7 +73,9 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): 
       context.save();
       context.setTransform(pixels * unit, 0, 0, pixels * unit, inset * pixels, ground * pixels);
       context.beginPath();
-      context.rect(0, -ground / unit, STAGE_WIDTH, foot / unit);
+      // A picture that fills the canvas is painted a little past its sides, or a thin dark line shows where they are not whole pixels.
+      const past = !frame.beside && inset === 0 ? 1 : 0;
+      context.rect(-past, -ground / unit, STAGE_WIDTH + 2 * past, foot / unit);
       context.clip();
       const pen = new CanvasPen(context, cache, fonts);
       drawPicture(pen, pictureAt(prepared, position, share), { above: ground / unit, time });

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import manchester from '@knowscroll/ui/stories/manchester.json';
 import { id } from './encounter-fixture';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
 import { nextPart, openPart, openThreadCard, threadPanel } from './thread-screen-page';
@@ -144,6 +145,28 @@ test('on a desktop a part is read in place of the thread, and the finish tells t
   await page.getByRole('button', { name: 'I’ve finished this part' }).click();
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'finished' });
   await shot(page, 'thread-scroll-1440-finished');
+  await closeAll(asha.context);
+});
+
+test('a drawn story in a thread ends with the thread’s own finish, and Back goes to the thread', async ({
+  browser,
+}) => {
+  const world = partyWorld({ scrolls: true, scrollDocument: manchester });
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  await readPart(page, 1);
+  await expect(page.getByTestId('story-reader')).toBeVisible();
+  await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'on' });
+  await page.getByRole('group', { name: 'Scroll reader' }).press('End');
+  await expect(page.getByTestId('story-next')).toHaveCount(0);
+  const finish = page.getByRole('button', { name: 'I’ve finished this part' });
+  await expect(finish).toBeInViewport({ ratio: 1 });
+  await shot(page, 'thread-story-390-end');
+  expect(await seriousViolations(page)).toEqual([]);
+  await finish.click();
+  await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'finished' });
+  await page.getByRole('button', { name: 'Back to thread' }).click();
+  await expect(page.getByTestId('chat-face')).toBeVisible();
   await closeAll(asha.context);
 });
 

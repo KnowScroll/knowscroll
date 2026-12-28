@@ -5,10 +5,11 @@ import type { StageWriterInput } from './stage-writer.js';
 import { readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /**
- * Pictures are checked by looking. One model sees them without knowing the story and says what it sees; another compares that with the
- * text. Whoever knows the story sees what was meant, so the two must not be the same question.
+ * Whether the pictures fit the words. The things of the library are drawn by us: what stands on the stage is known, and only has to be
+ * right for its paragraph. What a model built itself, a bench or a drawing of its own, is looked at by somebody who does not know the
+ * story, because nobody else can say whether it can be recognised.
  */
-export const PICTURE_CHECK_VERSION = 'picture-check.v2';
+export const PICTURE_CHECK_VERSION = 'picture-check.v4';
 
 /** The picture of one paragraph as a reader sees it, without a word of the text. */
 export interface Still {
@@ -49,42 +50,61 @@ export function readSeen(reply: string, stills: readonly Still[]): Seen | null {
   return stills.every(({ paragraph }) => paragraph in seen) ? seen : null;
 }
 
+/** The paragraphs whose pictures hold something that a model built itself. */
+export function builtByModel(staging: Staging): ReadonlySet<string> {
+  const drawnIn = (stage: Staging['stages'][number]): boolean =>
+    stage.kind === 'bench' || (stage.kind === 'scene' && Object.values(stage.things).some((thing) => 'drawn' in thing));
+  return new Set(staging.stages.filter(drawnIn).flatMap((stage) => stage.beats.map(({ p }) => p)));
+}
+
 export const VERDICTS = ['good', 'weak', 'false', 'unreadable'] as const;
 const Verdict = z.object({ verdict: z.enum(VERDICTS), why: z.string().default(''), do: z.string().default('') });
 export type Verdict = z.infer<typeof Verdict>;
 export type Verdicts = Readonly<Record<string, Verdict>>;
 
-const COMPARE = `You check the pictures of a short true story on a phone. For each paragraph you get its words, what the picture was meant to show, and what a stranger saw in it who did not know the story.
+const COMPARE = `You check the pictures of a short true story on a phone. For each paragraph you get its words and what its picture shows.
+- "shown" comes from a library of good drawings: it is exactly that, and nobody mistakes it. Ask only whether it is the right thing to show here.
+- "meant" and "seen" stand together when the picture was built for this story. "meant" is what it should be. "seen" is what a stranger made of it who does not know the story. They often have the wrong name for a thing, so go by the form they describe. "A box that hangs from a wheel in a tall frame" has the form of a lift: good. "A board with a block, a coil and two bars" has the form of nothing: unreadable, however well it was meant.
 Give each picture one verdict:
-- "good": the stranger saw what the paragraph tells, or something plainly right for it.
-- "weak": true, but beside the point, nearly empty, or the same as the picture before although something new is told.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not.
-- "unreadable": the stranger could not tell what the main thing is.
+- "good": it shows what the paragraph tells, or something plainly right for it.
+- "weak": true, but beside the point; or the thing that counts is one of many small ones; or it is the same as the picture before although something new is told.
+- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that is only a bit like the one the text tells of (a kettle for a geyser), a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not; on a map, a place that lies in the wrong direction from another one: compare it with the real world.
+- "unreadable": only for a picture with "seen": nobody could tell what the main thing is.
 What is never a fault:
-- the style: people are plain black figures without faces, sizes may be told large, a setting may be simple;
+- the style: people are plain black figures without faces, sizes may be told large;
+- the setting: a hall, a court house or a plain room can be any building, office or committee;
 - how many people or things there are, unless the paragraph itself says a number and the picture shows clearly another;
-- another word for the same thing, or a name the stranger could not know;
-- something the paragraph tells that a picture beside it cannot hold too: one picture shows one thing.
+- another word for the same thing;
+- something the paragraph tells that a picture cannot hold too: one picture shows one thing.
 For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence: things, people, places and what they do, never words, labels or symbols.
 Answer with one JSON object and nothing else: {"<id of the paragraph>": {"verdict": "good"}, "<id of the next>": {"verdict": "false", "why": "...", "do": "..."}}`;
 
-export function askWhetherRight(input: StageWriterInput, staging: Staging, seen: Seen): StepRequest {
-  const meant = describeStaging(staging);
+/** Compares the pictures of these paragraphs with their words. `seen` holds what a stranger saw in the ones a model built. */
+export function askWhetherRight(
+  input: StageWriterInput,
+  staging: Staging,
+  asked: readonly string[],
+  seen: Seen,
+): StepRequest {
+  const told = describeStaging(staging);
   const lines = input.paragraphs.flatMap(({ id, text }) => {
+    if (!asked.includes(id)) return [];
     const saw = seen[id];
-    if (saw === undefined) return [];
+    if (saw === undefined) return [`${id}\n  words: ${text}\n  shown: ${told[id] ?? ''}`];
     const unclear = saw.unclear === '' ? '' : ` UNCLEAR: ${saw.unclear}`;
-    return [`${id}\n  words: ${text}\n  meant: ${meant[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
+    return [`${id}\n  words: ${text}\n  meant: ${told[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
   });
-  const asked = Object.keys(seen).join(', ');
-  return { system: COMPARE, user: `${input.title}\n\n${lines.join('\n')}\n\nOne verdict for each of: ${asked}.` };
+  return {
+    system: COMPARE,
+    user: `${input.title}\n\n${lines.join('\n')}\n\nOne verdict for each of: ${asked.join(', ')}.`,
+  };
 }
 
-export function readVerdicts(reply: string, seen: Seen): StepResult<Verdicts> {
+export function readVerdicts(reply: string, asked: readonly string[]): StepResult<Verdicts> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
   const verdicts = z.record(z.string(), Verdict).safeParse(json.value);
-  const missing = Object.keys(seen).filter((id) => !verdicts.success || verdicts.data[id] === undefined);
+  const missing = asked.filter((id) => !verdicts.success || verdicts.data[id] === undefined);
   if (verdicts.success && missing.length === 0) return { ok: true, value: verdicts.data };
   return { ok: false, faults: [{ at: missing.join(', '), problem: 'this picture has no verdict' }] };
 }
@@ -106,11 +126,11 @@ export function pictureFaults(staging: Staging, seen: Seen, verdicts: Verdicts):
     stage.beats.flatMap(({ p }, beat): readonly Fault[] => {
       const found = verdicts[p];
       if (found === undefined || found.verdict === 'good') return [];
-      const saw = seen[p]?.see ?? '';
+      const saw = seen[p] === undefined ? '' : ` Somebody who does not know the story saw: "${seen[p].see}"`;
       return [
         {
           at: `stages.${String(index)}.beats.${String(beat)} (${p})`,
-          problem: `${found.verdict}. Somebody who does not know the story saw: "${saw}" ${found.why} Better: ${found.do}`,
+          problem: `${found.verdict}.${saw} ${found.why} Better: ${found.do}`,
         },
       ];
     }),

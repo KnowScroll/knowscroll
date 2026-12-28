@@ -12,7 +12,7 @@ import {
   type PageShape,
 } from './page';
 
-const row = (height: number, kind: PageRow['kind'] = 'told'): PageRow => ({ kind, height, shares: false });
+const row = (height: number, kind: PageRow['kind'] = 'told'): PageRow => ({ kind, height, shares: false, card: 0 });
 const phone: PageShape = { height: 692, unit: 360 / 412, beside: false, safeBottom: 0, peek: story.next.peek };
 const rows = [row(114), row(38, 'short'), row(560), row(300, 'quote'), row(90), row(96, 'last')];
 const shapes: readonly (readonly [string, PageShape])[] = [
@@ -70,17 +70,17 @@ test('a paragraph taller than its room keeps its picture until its last line has
 
 test('the ground is low on the cover, in the middle while reading and near the foot under a quotation', () => {
   const page = pageOf(rows, phone);
-  expect(groundAt(page, 0, phone)).toBeCloseTo(0.8 * 692);
-  expect(groundAt(page, 1, phone)).toBeCloseTo(0.52 * 692);
-  expect(groundAt(page, 4, phone)).toBeCloseTo(0.9 * 692);
-  expect(groundAt(page, 5, phone)).toBeCloseTo(0.52 * 692);
-  expect(groundAt(page, 6, phone)).toBeCloseTo(0.46 * 692);
+  expect(groundAt(page, 0, phone.height)).toBeCloseTo(0.8 * 692);
+  expect(groundAt(page, 1, phone.height)).toBeCloseTo(0.52 * 692);
+  expect(groundAt(page, 4, phone.height)).toBeCloseTo(0.9 * 692);
+  expect(groundAt(page, 5, phone.height)).toBeCloseTo(0.52 * 692);
+  expect(groundAt(page, 6, phone.height)).toBeCloseTo(0.46 * 692);
 });
 
 test('beside the words the ground does not move', () => {
   const shape = { height: 820, beside: true };
   const page = pageOf(rows, { ...phone, ...shape });
-  expect(new Set([0, 1, 2.4, 4, 6].map((position) => groundAt(page, position, shape))).size).toBe(1);
+  expect(new Set([0, 1, 2.4, 4, 6].map((position) => groundAt(page, position, shape.height))).size).toBe(1);
 });
 
 test('the paragraph being read is the nearest one, and none on the cover', () => {
@@ -106,4 +106,14 @@ test('the Scroll has ended when the last of its words has been read, not when th
   const page = pageOf([row(114), row(900, 'last')], phone);
   const { rest, leave } = page.rows[1]!;
   expect([isAtEnd(page, 0), isAtEnd(page, rest), isAtEnd(page, leave)]).toEqual([false, false, true]);
+});
+
+test('the picture makes room for a card, so that the whole of it is seen, and never goes away', () => {
+  const card = { ...row(114 + 300), card: 300 };
+  const page = pageOf([row(114), card, { ...row(114 + 900), card: 900 }], phone);
+  const [plain, carded, long] = page.rows;
+  expect(carded!.ground).toBeLessThan(plain!.ground);
+  const { from, to } = bandOf(card, phone);
+  expect(to - from).toBeGreaterThanOrEqual(300);
+  expect(long!.ground).toBeCloseTo(story.page.ground.least * phone.height);
 });

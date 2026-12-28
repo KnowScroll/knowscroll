@@ -1,12 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { THING_NAMES } from '../catalogue/index.js';
-import { Staging, type SceneBeat } from '../language.js';
-import { PLACE_NAMES, PLACES } from '../places.js';
+import { STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
+import { DIRECTIONS, PLACE_NAMES, PLACES } from '../places.js';
 import { MANCHESTER_STAGING } from '../test-support/manchester.js';
 import type { PlacedThing, SceneFrame } from './frame.js';
 import { layPlaces } from './map.js';
-import { READING_HEIGHT, STAGE_WIDTH } from './measure.js';
+import { READING_HEIGHT, STAGE_WIDTH, wordWidth } from './measure.js';
 import { pictureAt, prepareStaging } from './picture.js';
 
 const IDS = ['one', 'two', 'three', 'four', 'five'] as const;
@@ -55,6 +55,48 @@ const widthOf = async (placed: PlacedThing): Promise<number> => {
 };
 
 describe('where the layout puts things', () => {
+  it('leaves the place of the title free on the cover, and brings the number with the first paragraph', () => {
+    const staging = Staging.parse({
+      language: 'stage-language.v1',
+      thread: 'one',
+      drawings: [],
+      stages: [
+        {
+          kind: 'scene',
+          place: 'study',
+          light: 'day',
+          things: { one: { is: 'book' } },
+          beats: [{ p: 'p1', shot: 'alone', main: 'one', number: '1852' }],
+        },
+      ],
+    });
+    expect(sceneAt(staging, 0).number).toBeNull();
+    expect(sceneAt(staging, 0.5).number).toBeNull();
+    expect(sceneAt(staging, 1).number).toMatchObject({ alpha: 1 });
+  });
+
+  it('does not come close while a big number stands above', () => {
+    const near = (number?: string) =>
+      sceneAt(
+        Staging.parse({
+          language: 'stage-language.v1',
+          thread: 'one',
+          drawings: [],
+          stages: [
+            {
+              kind: 'scene',
+              place: 'study',
+              light: 'day',
+              things: { one: { is: 'clock' } },
+              beats: [{ p: 'p1', shot: 'close', main: 'one', ...(number === undefined ? {} : { number }) }],
+            },
+          ],
+        }),
+        1,
+      ).camera.zoom;
+    expect([near(), near('24 hours')]).toEqual([1.5, 1]);
+  });
+
   it('keeps every thing whole inside the picture, whatever the shot', async () => {
     await fc.assert(
       fc.asyncProperty(stagings, async (staging) => {
@@ -170,5 +212,37 @@ describe('a map', () => {
         expect(Math.abs(spot.x - other.x) > 80 || Math.abs(spot.y - other.y) > 58).toBe(true);
       }
     });
+  });
+
+  it('keeps the names of its places apart, however long they are', () => {
+    const place = fc.record({
+      name: fc.constantFrom('Bury', 'Portsmouth', 'Old Faithful', 'Kepler Cascades', 'Manchester', 'Rouen'),
+      where: fc.constantFrom(...DIRECTIONS),
+      as: fc.constant('town' as const),
+    });
+    fc.assert(
+      fc.property(fc.array(place, { minLength: 2, maxLength: STAGE_LIMITS.mapPlaces }), (all) => {
+        const places = Object.fromEntries(all.map((each, index) => [`place-${index}`, each]));
+        const staging = Staging.parse({
+          language: 'stage-language.v1',
+          thread: 'place-0',
+          drawings: [],
+          stages: [
+            { kind: 'map', land: 'inland', light: 'day', places, beats: [{ p: 'p1', show: Object.keys(places) }] },
+          ],
+        });
+        const { under } = pictureAt(prepareStaging(staging), 1);
+        if (under.kind !== 'map') throw new Error('not a map');
+        under.names.forEach((name, index) => {
+          for (const other of under.names.slice(index + 1)) {
+            const halves = (wordWidth(name.text) * name.size + wordWidth(other.text) * other.size) / 2;
+            const beside = Math.abs(name.x - other.x) - halves;
+            const above = Math.abs(name.y - other.y) - (name.size + other.size) / 2;
+            expect(beside > 4 || above > 4).toBe(true);
+          }
+        });
+      }),
+      { numRuns: 400 },
+    );
   });
 });

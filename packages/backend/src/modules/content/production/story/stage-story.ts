@@ -1,7 +1,8 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask.js';
 import { drawMissing, unrecognised, type MadeThing } from './draw-missing.js';
-import { lookAt, type Eyes } from './look-at-pictures.js';
+import { betterOfTwo, type Try } from './better-of-two.js';
+import { lookAt, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
 import { paragraphsOf, type ToldStory } from './make-story.js';
 import { arePublishable, badness, pictureFaults, type Verdicts } from './picture-check.js';
 import {
@@ -69,24 +70,39 @@ async function withoutUnrecognised(ask: Ask, eyes: Eyes, input: StageWriterInput
   return drawn.kind === 'failed' ? first : { answer: again.answer, staging: drawn.staging, made: drawn.made };
 }
 
-/** At most two more tries at the pictures that somebody saw wrong. The best staging is kept, never simply the last. */
+interface SeenPictures extends Pictures {
+  readonly looked: Looked;
+}
+const asTry = ({ answer, staging, looked }: SeenPictures): Try => ({ answer, staging, verdicts: looked.verdicts });
+
+/** The better pictures of both, stage by stage; where that cannot be done, the better of the two as a whole. */
+async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: SeenPictures, after: SeenPictures) {
+  const whole = badness(after.looked.verdicts) < badness(before.looked.verdicts) ? after : before;
+  const mixed = betterOfTwo(asTry(before), asTry(after));
+  if (mixed === null) return whole;
+  const read = readPictures(mixed.answer, input);
+  if (!read.ok) return whole;
+  const drawn = await drawMissing(ask, eyes, read.value, [...after.made, ...before.made]);
+  if (drawn.kind === 'failed') return whole;
+  const looked = lookedAtBoth(before.looked, after.looked, mixed.mended);
+  return { answer: mixed.answer, staging: drawn.staging, made: drawn.made, looked };
+}
+
+const ROUNDS = ['1', '2', '3'] as const;
+/** At most three more tries at the pictures that somebody saw wrong. A picture that was right is never lost to a repair. */
 async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedStory> {
-  let { answer, made } = first;
-  const { staging } = first;
-  let now = { staging, looked: await lookAt(ask, eyes, input, staging, '0', null) };
-  let best = now;
-  for (const round of [1, 2]) {
-    if (arePublishable(best.looked.verdicts)) break;
-    const faults = [...pictureFaults(now.staging, now.looked.seen, now.looked.verdicts), ...unrecognised(made)];
-    const name = `pictures-seen-${String(round)}`;
-    const next = await writePictures(ask, input, name, askToMendWhatWasSeen(input, answer, faults), answer);
-    if (!next.result.ok) break;
+  let best: SeenPictures = { ...first, looked: await lookAt(ask, eyes, input, first.staging, '0', null) };
+  for (const round of ROUNDS) {
+    const { looked, staging, answer, made } = best;
+    if (arePublishable(looked.verdicts)) break;
+    const faults = [...pictureFaults(staging, looked.seen, looked.verdicts), ...unrecognised(made)];
+    const request = askToMendWhatWasSeen(input, answer, faults);
+    const next = await writePictures(ask, input, `pictures-seen-${round}`, request, answer);
+    if (!next.result.ok) continue;
     const drawn = await drawMissing(ask, eyes, next.result.value, made);
-    if (drawn.kind === 'failed') break;
-    ({ made } = drawn);
-    answer = next.answer;
-    now = { staging: drawn.staging, looked: await lookAt(ask, eyes, input, drawn.staging, String(round), now.looked) };
-    if (badness(now.looked.verdicts) < badness(best.looked.verdicts)) best = now;
+    if (drawn.kind === 'failed') continue;
+    const again = await lookAt(ask, eyes, input, drawn.staging, round, looked);
+    best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });
   }
   return { staging: best.staging, verdicts: best.looked.verdicts };
 }

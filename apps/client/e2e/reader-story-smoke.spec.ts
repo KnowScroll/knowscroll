@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import manchester from '@knowscroll/ui/stories/manchester.json';
@@ -12,6 +13,12 @@ const paragraphs = manchester.paragraphs;
 const first = paragraphs[0]!;
 const third = paragraphs[2]!;
 const last = paragraphs.at(-1)!;
+
+/** Screenshots are written only when `KS_STORY_SHOTS` names a folder. */
+async function shot(page: Page, name: string) {
+  const folder = process.env['KS_STORY_SHOTS'];
+  if (folder !== undefined) await page.screenshot({ path: join(folder, `${name}.png`) });
+}
 
 const story = (page: Page) => page.getByTestId('story-reader');
 const cover = (page: Page) => page.getByTestId('story-cover');
@@ -87,6 +94,18 @@ test('a story fills the phone: the tab bar is away, and the controls step back w
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(cover(page)).toBeVisible();
   await expect(tabBar(page)).toBeVisible();
+});
+
+test('the page moves too when the wheel turns over the row of actions', async ({ page }) => {
+  await openFromExplore(page, { devicePreferences: { keepControls: true } });
+  const before = await topOf(page);
+  const { x, y, width, height } = (await controls(page).getByRole('group').boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  // The first turn may only stop the glide to the first paragraph.
+  await expect(async () => {
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => topOf(page), { timeout: 300 }).toBeGreaterThan(before + 100);
+  }).toPass();
 });
 
 test('the setting keeps the controls on the page', async ({ page }) => {
@@ -189,13 +208,30 @@ test('the Parts of a series: the cover says which one it is, the end leads on, a
   await expect(page).toHaveURL(new RegExp(`/scroll/${id(300)}`));
 });
 
-test('words that are selected can be asked about, and a report names the paragraph', async ({ page }) => {
-  const { commands } = await openFromExplore(page);
-  await paragraph(page, first.id).evaluate((node) => getSelection()!.selectAllChildren(node));
-  const menu = page.getByRole('toolbar');
+test('Ask on selected words puts the answer under their paragraph and brings it into view, and the place stays', async ({
+  page,
+}) => {
+  const { commands } = await openFromExplore(page, { quickAnswers: {} });
+  await readTo(page, third.id);
+  await paragraph(page, third.id).evaluate((node) => getSelection()!.selectAllChildren(node));
+  const menu = page.getByRole('toolbar', { name: 'Selected text' });
   await expect(menu.getByRole('button', { name: 'Simpler' })).toHaveCount(0);
-  await menu.getByRole('button', { name: /Ask/ }).click();
-  await expect.poll(() => commands.some(({ body }) => JSON.stringify(body).includes(first.id))).toBe(true);
+  await menu.getByRole('button', { name: 'Ask' }).click();
+  const card = page.getByTestId('quick-answer-card');
+  await expect(card.getByTestId('quick-answer-answer')).toContainText('Nothing turns the axis');
+  await expect(card).toBeInViewport({ ratio: 1 });
+  const asked = commands.filter(({ path }) => path === '/v1/quick-answers');
+  expect(asked.map(({ body }) => body['stopId'])).toEqual([third.id]);
+  await shot(page, 'quick-answer');
+});
+
+test('a report names the paragraph that is read', async ({ page }) => {
+  const { commands } = await openFromExplore(page);
+  await readTo(page, third.id);
+  await key(page, 'r');
+  await page.getByRole('dialog').getByRole('radio').first().click();
+  await page.getByRole('dialog').getByRole('button', { name: /Send/ }).click();
+  await expect.poll(() => commands.filter(({ body }) => JSON.stringify(body).includes(third.id)).length).toBe(1);
 });
 
 test('a slow opening lays nothing over the cover: a thin line at the top, and words for a screen reader', async ({

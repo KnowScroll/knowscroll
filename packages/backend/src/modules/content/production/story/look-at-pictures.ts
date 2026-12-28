@@ -3,6 +3,7 @@ import { askOnce, type Ask } from './ask.js';
 import {
   askWhatIsSeen,
   askWhetherRight,
+  builtByModel,
   readSeen,
   readVerdicts,
   type LookRequest,
@@ -49,19 +50,38 @@ export async function lookAt(
 ): Promise<Looked> {
   const all = await eyes.draw(staging);
   const fresh = all.filter(({ paragraph, jpeg }) => before?.stills.get(paragraph) !== jpeg);
-  const batches = Array.from({ length: Math.ceil(fresh.length / STILLS_AT_ONCE) }, (_, index) =>
-    fresh.slice(index * STILLS_AT_ONCE, (index + 1) * STILLS_AT_ONCE),
+  const stills = new Map(all.map(({ paragraph, jpeg }) => [paragraph, jpeg]));
+  if (fresh.length === 0) return { stills, seen: before?.seen ?? {}, verdicts: before?.verdicts ?? {} };
+  const built = builtByModel(staging);
+  const toSee = fresh.filter(({ paragraph }) => built.has(paragraph));
+  const batches = Array.from({ length: Math.ceil(toSee.length / STILLS_AT_ONCE) }, (_, index) =>
+    toSee.slice(index * STILLS_AT_ONCE, (index + 1) * STILLS_AT_ONCE),
   );
   const parts = await Promise.all(batches.map((batch, index) => seeOnce(eyes, `seen-${name}-${String(index)}`, batch)));
   const seen: Seen = parts.reduce((all, each) => ({ ...all, ...each }), {});
-  const stills = new Map(all.map(({ paragraph, jpeg }) => [paragraph, jpeg]));
-  if (fresh.length === 0) return { stills, seen: before?.seen ?? {}, verdicts: before?.verdicts ?? {} };
+  const asked = fresh.map(({ paragraph }) => paragraph);
   const { result } = await askOnce(ask, {
     name: `right-${name}`,
-    request: askWhetherRight(input, staging, seen),
-    read: (reply) => readVerdicts(reply, seen),
-    mend: () => askWhetherRight(input, staging, seen),
+    request: askWhetherRight(input, staging, asked, seen),
+    read: (reply) => readVerdicts(reply, asked),
+    mend: () => askWhetherRight(input, staging, asked, seen),
   });
   if (!result.ok) throw new Error('the model that compares pictures with the text gave no verdict');
-  return { stills, seen: { ...before?.seen, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
+  const gone = new Set(asked);
+  const kept = Object.fromEntries(Object.entries(before?.seen ?? {}).filter(([id]) => !gone.has(id)));
+  return { stills, seen: { ...kept, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
+}
+
+/** What is known about a staging that is put together from two: of the `taken` paragraphs the later look, of the others the earlier. */
+export function lookedAtBoth(earlier: Looked, later: Looked, taken: ReadonlySet<string>): Looked {
+  const mixed = <Value>(one: Readonly<Record<string, Value>>, other: Readonly<Record<string, Value>>) =>
+    Object.fromEntries([
+      ...Object.entries(one).filter(([id]) => !taken.has(id)),
+      ...Object.entries(other).filter(([id]) => taken.has(id)),
+    ]);
+  return {
+    stills: new Map(Object.entries(mixed(Object.fromEntries(earlier.stills), Object.fromEntries(later.stills)))),
+    seen: mixed(earlier.seen, later.seen),
+    verdicts: mixed(earlier.verdicts, later.verdicts),
+  };
 }

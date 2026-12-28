@@ -8,12 +8,12 @@ import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v3';
+export const STAGE_WRITER_VERSION = 'stage-writer.v5';
 
 /** A thing the library lacks, asked for by name. Another step draws it. */
 const WantedThing = z.strictObject({
   /** What it looked like, in one line: "a paper clip, bent from one wire". */
-  words: z.string().min(3).max(100),
+  words: z.string().min(3).max(200),
   /** A thorn is smaller than anything that can be drawn on a stage, so it is drawn as small as things get. */
   height: z.number().transform((height) => Math.min(300, Math.max(6, height))),
   rest: z.enum(['ground', 'water', 'table', 'air']),
@@ -59,16 +59,17 @@ WHAT MAKES IT GOOD
 - Show what happens in the paragraph, literally: who, doing what, where. A person asleep, a lamp going dark, a boat breaking. Not an idea, not a symbol, not an instrument that stands for something.
 - Something changes in every paragraph, and the change is the thing the paragraph tells. Change the state of a thing that is already there before you bring a new one.
 - Stay in a place while the story stays there: two to five paragraphs on one stage. A new place, or a jump in time, is a new stage. Between stages the paper tears.
-- Vary the shots: far, near, one, many. Go close at the moment that matters most.
+- Most paragraphs want one large thing, or two that do something to each other. Vary the shots: near, far, one, many. Go close at the moment that matters most.
 - The cover is the first picture. It has to make somebody stop.
 - "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a bench, or a place on a map.
+- The thing itself, never one that is a bit like it. A kettle is not a geyser, a torch is not a volcano. A thing the story is about and the list lacks is asked for under "make", or built on a bench.
 - Never show what the text does not say. A person whose looks we do not know is simply a person.
 - A state means what it says: "broken" is broken, not old, stopped or unwanted. Two things of one kind in the text are the same kind in the picture: a second pocket watch is a pocket watch.
 - One picture, one thought. Two or three things are plenty.
 
 ${stageGuide()}
 
-IF THE LIBRARY LACKS A THING that the story cannot do without, ask for it, at most ${String(MOST_WANTED)}: "make": {"paper-clip": {"words": "a paper clip, bent from one wire", "height": 10, "rest": "table"}} and use it as {"drawn": "paper-clip"}. A grown-up is 46 high. "rest" is ground, water, table (small enough to lie on one) or air. It will be drawn from those words alone, and it has no states. First look for something near it in the library.
+IF THE LIBRARY LACKS A THING that the story cannot do without, ask for it, at most ${String(MOST_WANTED)}: "make": {"paper-clip": {"words": "a paper clip, bent from one wire", "height": 10, "rest": "table"}} and use it as {"drawn": "paper-clip"}. A grown-up is 46 high. "rest" is ground, water, table (small enough to lie on one) or air. It will be drawn from those words alone, and it has no states. First look whether the library has it under another name.
 
 AN EXAMPLE
 ${EXAMPLE_TEXT}

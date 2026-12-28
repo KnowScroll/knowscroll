@@ -24,12 +24,8 @@ export interface CoverText {
   readonly foot: string;
 }
 
-/** The title keeps out of the drawing: the tallest things reach this high above the ground, and a big number higher, in units of the picture. */
+/** The title keeps out of the drawing: the tallest things reach this high above the ground, in units of the picture. A big number comes only when the title has gone. */
 const THINGS_HEIGHT = 230;
-const NUMBER_HEIGHT = 350;
-
-const drawnHeight = ({ stages }: Staging): number =>
-  stages[0]?.beats[0]?.number === undefined ? THINGS_HEIGHT : NUMBER_HEIGHT;
 
 const LEAST_WIDTH_SIZE = 46;
 const WIDTH_SHARE = 0.146;
@@ -44,17 +40,12 @@ const dropAt = ({ time }: Look) => ({
 });
 
 /** The sizes of a cover. The title is as large as the sky above the drawing allows, and a long dek gives way before the words touch it. */
-export function coverSizes(
-  { title, dek }: Pick<CoverText, 'title' | 'dek'>,
-  picture: Staging,
-  frame: StoryFrame,
-  textScale: number,
-) {
+export function coverSizes({ title, dek }: Pick<CoverText, 'title' | 'dek'>, frame: StoryFrame, textScale: number) {
   const { cover, page, type } = story;
   const width = frame.beside
     ? textWidth(frame)
     : Math.min(frame.width, frame.words.width * 1.4) - cover.left - cover.right;
-  const sky = page.ground.cover * frame.height - drawnHeight(picture) * frame.picture.unit - cover.top;
+  const sky = page.ground.cover * frame.height - THINGS_HEIGHT * frame.picture.unit - cover.top;
   const footHeight = cover.footGap + sizeAt('minutes', textScale) * type.minutes.line;
   const room = (frame.beside ? BESIDE_SHARE * frame.height : sky) - cover.dekGap - footHeight;
   const most = Math.min(type.title.size, Math.max(LEAST_WIDTH_SIZE, WIDTH_SHARE * frame.width));
@@ -85,7 +76,7 @@ export function CoverWords({
   const { textScale } = useDisplay();
   const stage = useLate(lateStage);
   const pale = useMemo(() => !frame.beside && stage?.isPaleCover(picture) === true, [stage, picture, frame.beside]);
-  const { width, dekSize, dekWidth, title, titleSize } = coverSizes(text, picture, frame, textScale);
+  const { width, dekSize, dekWidth, title, titleSize } = coverSizes(text, frame, textScale);
   const wordsAt = useCallback((look: Look) => ({ opacity: coverOpacity(look.position) }), []);
   const { cover, colour } = story;
   const soft = pale ? colour.dekOnPale : colour.dek;

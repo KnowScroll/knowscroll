@@ -1,4 +1,5 @@
-import { THINGS, type ThingEntry } from './catalogue/index.js';
+import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
+import { LOOK_WORDS } from './catalogue/look-words.js';
 import type { BenchBeat, MapBeat, MapStage, Move, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
 import { PLACES } from './places.js';
 import { visibleIn } from './check/scene.js';
@@ -32,17 +33,26 @@ interface Known {
   readonly counts: Map<string, number>;
 }
 
+const withArticle = (name: string): string => `${/^[aeiou]/u.test(name) ? 'an' : 'a'} ${spoken(name)}`;
+/** The thing in the look it has. Without one it is drawn in the first of its looks. */
+function kindOf(name: ThingName, asked: string | undefined): string {
+  const entry: ThingEntry = THINGS[name];
+  const look = asked ?? entry.looks?.[0];
+  if (look === undefined) return entry.words;
+  if (name === 'person') return withArticle(look);
+  if (name === 'portrait') return `the face of ${withArticle(look)}`;
+  return LOOK_WORDS[name]?.[look] ?? entry.words;
+}
+
 function nameThing(id: string, thing: Thing | undefined, staging: Staging, known: Known): string {
   if (thing === undefined) return id;
   if ('drawn' in thing) return staging.drawings.find((drawing) => drawing.id === thing.drawn)?.words ?? id;
-  const entry: ThingEntry = THINGS[thing.is];
   const count = known.counts.get(id);
   const state = known.states.get(id);
-  // A look says more than the thing: "a keeper" and not "a person".
-  const kind = thing.is === 'person' && thing.look !== undefined ? `a ${spoken(thing.look)}` : entry.words;
-  const many = count === undefined || count < 2 ? kind : `${count} times ${kind}`;
+  const kind = kindOf(thing.is, thing.look);
+  const many = count === undefined || count < 2 ? kind : `${kind}, ${count} of them`;
   const sign = thing.sign === undefined ? '' : ` marked ${thing.sign}`;
-  return `${many}${sign}${state === undefined ? '' : `, ${spoken(state)}`}`;
+  return `${many}${sign}${state === undefined ? '' : ` (${spoken(state)})`}`;
 }
 
 function describeSceneBeat(
@@ -103,7 +113,11 @@ function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
 
 function describeMapBeat(stage: MapStage, beat: MapBeat): string {
   const name = (id: string): string => stage.places[id]?.name ?? id;
-  const parts = [`${LANDS[stage.land]} with ${list(beat.show.map(name))}`];
+  const placed = (id: string): string => {
+    const where = stage.places[id]?.where;
+    return where === undefined ? name(id) : `${name(id)} in the ${spoken(where)}`;
+  };
+  const parts = [`${LANDS[stage.land]} with ${list(beat.show.map(placed))}`];
   if (beat.travel !== undefined) parts.push(`a way from ${name(beat.travel.from)} to ${name(beat.travel.to)}`);
   if (beat.ring !== undefined) parts.push(`a circle of ${beat.ring.text} around ${name(beat.ring.around)}`);
   if (beat.villages !== undefined) parts.push(`${beat.villages} villages`);

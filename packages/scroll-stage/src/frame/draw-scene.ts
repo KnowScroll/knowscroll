@@ -8,6 +8,7 @@ import {
 } from '@knowscroll/scroll-model/stage';
 import { dot } from '../pen/marks.js';
 import { chance } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { EMBER_RGB } from '../pen/tones.js';
 import { drawGround } from '../places/ground.js';
@@ -51,9 +52,7 @@ function hush(pen: Pen, amount: number, { above, time }: FrameView): void {
   if (amount <= 0.01) return;
   pen.save();
   pen.fade(amount * 0.93);
-  pen.beginPath();
-  pen.rect(0, -above - 2, STAGE_WIDTH, above + 4);
-  pen.fill('#17140F');
+  paintAcross(pen, '#17140F', -above - 2, above + 4);
   pen.restore();
   pen.save();
   pen.fade(amount);
