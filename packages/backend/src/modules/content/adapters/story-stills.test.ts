@@ -5,12 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { MANCHESTER } from '../../../../../scroll-model/src/scroll/test-support/manchester.js';
 import { drawingsOf, makeStoryStills } from './story-stills.js';
 
-const beats = MANCHESTER.staging.stages.flatMap((stage) => stage.beats);
 // The browser of the live picture checker's test: without one, only the drawings are checked.
 const chromePath =
   process.env['KS_LIVE_PICTURE_CHROME_PATH'] ??
   (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : chromium.executablePath());
-const pictured = beats.filter((beat) => beat.shot !== 'quote').map((beat) => beat.p);
+const pictured = MANCHESTER.staging.stages.flatMap((stage) =>
+  stage.beats.filter((beat) => !('shot' in beat && beat.shot === 'quote')).map((beat) => beat.p),
+);
 
 describe('the stills of a story', () => {
   it('are one drawing for each beat that is not a quotation, named by its paragraph, and the same every time', () => {

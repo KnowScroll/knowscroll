@@ -29,7 +29,9 @@ export interface StillSettings extends ChromeSettings {
 export function drawingsOf(staging: Staging): readonly { readonly paragraph: string; readonly svg: string }[] {
   const prepared = prepareStaging(staging);
   return staging.stages
-    .flatMap((stage) => stage.beats.map((beat) => ({ paragraph: beat.p, quotes: beat.shot === 'quote' })))
+    .flatMap((stage) =>
+      stage.beats.map((beat) => ({ paragraph: beat.p, quotes: 'shot' in beat && beat.shot === 'quote' })),
+    )
     .flatMap(({ paragraph, quotes }, index) => {
       if (quotes) return [];
       const pen = new SvgPen(FONTS);
