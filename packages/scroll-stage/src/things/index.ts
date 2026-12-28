@@ -9,6 +9,7 @@ import { frog } from './animals/frog.js';
 import { rat } from './animals/rat.js';
 import { sheep } from './animals/sheep.js';
 import { snake } from './animals/snake.js';
+import { whale } from './animals/whale.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
@@ -92,4 +93,5 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   sun,
   warehouse,
   wave,
+  whale,
 };
