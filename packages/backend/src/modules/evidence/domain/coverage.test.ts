@@ -121,6 +121,7 @@ describe('observed beat coverage: facts v4 is read on the shared clock only (#76
 
   it('names beats as the unit of facts v4', () => {
     expect(ELIGIBLE_BY_FACTS_VERSION[4]).toEqual(['beat']);
+    expect(ELIGIBLE_BY_FACTS_VERSION[5]).toEqual(['story-paragraph']);
   });
 
   it('binds facts v4 with an evidence row of the shared policy', () => {

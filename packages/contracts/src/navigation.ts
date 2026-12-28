@@ -107,11 +107,38 @@ export const OlderOfferCoverSchema = z
  * the offer's `metadata.title` and the line under it `metadata.summary`. `picture` is a whole `Staging` with one stage of one beat, so
  * a client draws it with the code that draws the opened Scroll.
  */
-export const ScrollCoverSchema = z.strictObject({
-  version: z.literal(OFFER_COVER_V3_SCHEMA),
+const scrollCoverFields = {
   readingMinutes: z.number().min(0.1).max(240),
   paragraphs: z.number().int().min(1).max(SCROLL_SIZE.paragraphs.max),
   picture: Staging,
+};
+const PartNumber = z.number().int().min(1).max(99);
+
+/**
+ * The cover of another Part of the series an offered Scroll belongs to, whole: it has no offer of its own, so its title and the line under
+ * it are here. Looking at it is not opening it. To open it, {@link OpenPartRequestSchema} names it and the offer it was shown with.
+ */
+export const PartCoverSchema = z.strictObject({
+  part: PartNumber,
+  assetId: AssetIdSchema,
+  assetRevision: Revision,
+  title: z.string().min(1).max(240),
+  dek: z.string().max(2000),
+  ...scrollCoverFields,
+});
+export type PartCover = z.infer<typeof PartCoverSchema>;
+
+/**
+ * `parts` is there only for a Scroll of a series that has another Part to show: which Part this one is, how many the series has, and the
+ * covers of the others in their order. A Part the person cannot be given (hidden, or in a format the app does not read) is left out, so
+ * the numbers may have a gap; the reader goes to the nearest one there is.
+ */
+export const ScrollCoverSchema = z.strictObject({
+  version: z.literal(OFFER_COVER_V3_SCHEMA),
+  ...scrollCoverFields,
+  parts: z
+    .strictObject({ part: PartNumber, total: PartNumber, others: z.array(PartCoverSchema).min(1).max(8) })
+    .optional(),
 });
 export type ScrollCover = z.infer<typeof ScrollCoverSchema>;
 
@@ -222,6 +249,31 @@ export const OpenRevisitRequestSchema = z
     session: ExperienceSessionRefSchema.optional(),
     capabilities: ClientCapabilities,
     recordingGeneration: RecordingGenerationSchema.optional(),
+  })
+  .refine((r) => !Object.hasOwn(r, 'recordingGeneration') || r.recordingGeneration !== undefined, {
+    path: ['recordingGeneration'],
+    message: 'A supplied recording generation must be defined.',
+  });
+
+/**
+ * Opens a Part the person turned to on the cover of another one (`cover.parts`). `offerId` is the offer whose cover showed it: one of the
+ * session's latest hand, not opened. The server checks that both are Parts of one series as it is served now. It answers like any move, with
+ * an offer of the Part that was asked for, which is then activated; so what is stored as opened is that Part, and the offered one stays a
+ * cover that was seen. `passes` may report it.
+ */
+export const OpenPartRequestSchema = z
+  .strictObject({
+    commandId: CommandIdSchema,
+    target: z.strictObject({
+      kind: z.literal('part'),
+      offerId: UuidSchema,
+      assetId: AssetIdSchema,
+      assetRevision: Revision,
+    }),
+    session: ExperienceSessionRefSchema,
+    capabilities: ClientCapabilities,
+    recordingGeneration: RecordingGenerationSchema.optional(),
+    passes: CoverPassesSchema.optional(),
   })
   .refine((r) => !Object.hasOwn(r, 'recordingGeneration') || r.recordingGeneration !== undefined, {
     path: ['recordingGeneration'],
@@ -441,6 +493,7 @@ export type EncounterOffer = z.infer<typeof EncounterOfferSchema>;
 export type OfferCover = z.infer<typeof OfferCoverSchema>;
 export type OpenDiscoveryRequest = z.infer<typeof OpenDiscoveryRequestSchema>;
 export type OpenRevisitRequest = z.infer<typeof OpenRevisitRequestSchema>;
+export type OpenPartRequest = z.infer<typeof OpenPartRequestSchema>;
 export type NavigateExperienceRequest = z.infer<typeof NavigateExperienceRequestSchema>;
 export type NavigationOutcome = z.infer<typeof NavigationOutcomeSchema>;
 export type ActivateOfferRequest = z.infer<typeof ActivateOfferRequestSchema>;

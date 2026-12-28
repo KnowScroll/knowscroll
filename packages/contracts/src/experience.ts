@@ -16,6 +16,7 @@ import {
   ActivateOfferResponseSchema,
   NavigationOutcomeSchema,
   OpenDiscoveryRequestSchema,
+  OpenPartRequestSchema,
   OpenRevisitRequestSchema,
 } from './navigation.js';
 
@@ -172,6 +173,7 @@ export const DirectOpenExposureResponseSchema = z.object({
 /** Direct open keeps its exposure result; discovery/revisit use Composer session outcomes. */
 export const OpenExposureRequestSchema = z.union([
   OpenDiscoveryRequestSchema,
+  OpenPartRequestSchema,
   OpenRevisitRequestSchema,
   DirectOpenExposureRequestSchema,
 ]);

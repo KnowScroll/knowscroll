@@ -2,8 +2,14 @@ import type { ReadEncounterAttribution, ReadPlayLevel } from '../public.js';
 import type { EncounterTraits } from '../domain/traits.js';
 import { traitsOfStored } from './stored-traits.js';
 import { coverOfDocument } from './offer-cover.js';
+import { readPartCovers } from './part-covers.js';
 import { createHash } from 'node:crypto';
-import { ClientCapabilities, declaredCoverSchemas, ReelDocumentSchema } from '@knowscroll/contracts';
+import {
+  ClientCapabilities,
+  declaredCoverSchemas,
+  OFFER_COVER_V3_SCHEMA,
+  ReelDocumentSchema,
+} from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
 import { SCROLL_DOCUMENT_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -11,7 +17,7 @@ import { canRenderOutline, renderOutlineOf, type RenderOutline } from './render-
 import { declaredFormat } from './stored-scroll.js';
 import { isOneOf, makeRevisionFacts, revisionKey, type RevisionIdentity } from './revision-facts.js';
 import { notRetired } from './retirement-sql.js';
-import { usableLinks } from './continuity-sql.js';
+import { linksFrom, partOfRow } from './continuity-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { distance, notOrdered, rotationCursor } from './discovery-sql.js';
@@ -36,7 +42,6 @@ import {
   type ReadRevisionTopics,
   type ReadSavedMetadata,
   type ReadSavedPageMetadata,
-  type ContinuityLink,
 } from '../public.js';
 type Row = RevisionIdentity & {
   kind: 'reel' | 'scroll';
@@ -173,7 +178,7 @@ async function rows<T = Row>(
     await sql<T>`select r.asset_id,r.revision as asset_revision,a.kind,r.explanation_unit_id,r.title,d.summary,r.language,d.facets,d.attribution_version,r.document_sha256,r.admitted_at${more},
     coalesce((select jsonb_agg(jsonb_build_object('topicId',t.topic_id,'role',t.role,'weight',t.weight) order by t.topic_id) from content.encounter_topics t where t.asset_id=r.asset_id and t.asset_revision=r.revision),'[]') as topics,
     coalesce((select jsonb_agg(s.value order by s.kind) from (select distinct on (aa.kind) aa.kind,jsonb_build_object('assetId',rr.asset_id,'assetRevision',rr.revision,'kind',aa.kind) as value from content.asset_revisions rr join content.assets aa on aa.id=rr.asset_id and aa.revision=rr.revision and aa.status='admitted' where rr.explanation_unit_id=r.explanation_unit_id and aa.kind<>a.kind order by aa.kind,rr.asset_id limit 2) s),'[]') as siblings,
-    (select jsonb_build_object('seriesId',u.series_id,'seriesRevision',u.series_revision,'part',u.part,'total',(select count(*) from content.series_units t where t.series_id=u.series_id and t.series_revision=u.series_revision)) from content.series_units u where u.asset_id=r.asset_id and u.asset_revision=r.revision order by u.series_revision desc,u.series_id limit 1) as series
+    (select jsonb_build_object('seriesId',u.series_id,'seriesRevision',u.series_revision,'part',u.part,'total',(select count(*) from content.series_units t where t.series_id=u.series_id and t.series_revision=u.series_revision)) from content.series_units u where (u.asset_id,u.asset_revision)=${partOfRow} order by u.series_revision desc,u.series_id limit 1) as series
     from content.assets a join content.asset_revisions r on r.asset_id=a.id join content.discovery_revisions d on d.asset_id=r.asset_id and d.asset_revision=r.revision
     where a.status='admitted' and ${notUnderReview('r.asset_id', 'r.revision')} and ${notRetired('r.asset_id', 'r.revision')} and ${filter} order by r.asset_id,r.revision limit ${limit}`.execute(
       db,
@@ -351,7 +356,7 @@ export async function readExactEncounters(
 }
 /**
  * The same read, with the cover taken from the document the row already holds, in the picture style of the topics it
- * also holds: no second query.
+ * also holds. Only a `scroll-document.v4` of a series asks a second question: the covers of its other Parts.
  */
 export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const found = await exactRow(scope, q);
@@ -361,7 +366,14 @@ export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const versions = declared.success ? declaredCoverSchemas(declared.data.documentSchemas) : [];
   const cover =
     row.kind === 'scroll' ? coverOfDocument(row.document, versions, pictureStyleOfTopics(row.topics)) : undefined;
-  return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
+  const parts =
+    cover?.version === OFFER_COVER_V3_SCHEMA && row.series
+      ? await readPartCovers(transactionOf(scope), q, row.series)
+      : undefined;
+  return {
+    encounter: snapshot(row, facts),
+    ...(cover ? { cover: parts && cover.version === OFFER_COVER_V3_SCHEMA ? { ...cover, parts } : cover } : {}),
+  };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
 async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {
@@ -381,23 +393,8 @@ export const makeReadRevisionTopics =
   (db: Kysely<Database>): ReadRevisionTopics =>
   (ref) =>
     topicsOf(db, ref);
-type LinkRow = {
-  id: string;
-  revision: number;
-  source_asset_id: string;
-  source_asset_revision: number;
-  target_asset_id: string;
-  target_asset_revision: number;
-  direction: ContinuityLink['direction'];
-  relation: ContinuityLink['relation'];
-  strength: number;
-  authority_reference: string;
-};
 export const readContinuations: ReadContinuations = async (scope, source) => {
-  const result =
-    await sql<LinkRow>`select l.* from ${usableLinks} where l.source_asset_id=${source.assetId}::uuid and l.source_asset_revision=${source.assetRevision} order by l.direction,l.id limit 3`.execute(
-      transactionOf(scope),
-    );
+  const result = await linksFrom(source).execute(transactionOf(scope));
   return result.rows.map((r) => ({
     linkId: r.id,
     revision: r.revision,

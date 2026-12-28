@@ -147,6 +147,7 @@ describe('Qualifying a v2 reading (pure, from the labelled Orrin fixture)', () =
       2: coverageLocatorTypes(2),
       3: coverageLocatorTypes(3),
       4: coverageLocatorTypes(4),
+      5: coverageLocatorTypes(5),
     });
     expect(facts.v).toBe(3);
   });

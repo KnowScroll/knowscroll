@@ -31,6 +31,7 @@ import {
   currentRegionOffers,
   declaresCover,
   isDiscover,
+  isPartOpen,
   isRegionOpen,
   json,
   readWithheld,
@@ -290,7 +291,7 @@ async function selectStillEligible(
       }))
     )
       return undefined;
-    selected.push(read);
+    selected.push(await withoutHiddenParts(p, scope, read));
   }
   // Under the lock the history is authoritative: an explanation met since it was ranked (another device or tab, a slow Jev
   // call, an activation between the two transactions) is never offered again. Drift reranks, and a buffer is discarded.
@@ -304,6 +305,19 @@ async function selectStillEligible(
   )
     return undefined;
   return selected;
+}
+
+/** A Part the person hid is not on the cover of another; one they marked "Not interested" is, because they turn to it themselves. */
+async function withoutHiddenParts(p: NavigationPorts, scope: PersonalScopeTx, selected: Selected): Promise<Selected> {
+  const { cover } = selected;
+  if (cover?.version !== 'offer-cover.v3' || cover.parts === undefined) return selected;
+  const { parts, ...alone } = cover;
+  const hidden = await p.readHidden(
+    scope,
+    parts.others.map((other) => other.assetId),
+  );
+  const others = parts.others.filter((other) => !hidden.includes(other.assetId));
+  return { ...selected, cover: others.length > 0 ? { ...alone, parts: { ...parts, others } } : alone };
 }
 
 /** Whether any of the selected explanations has been met, read now under the personal lock (at most three units). */
@@ -334,11 +348,13 @@ async function buildOffers(
     const link = prepared.links.find((l) => same(l.target, target));
     const relation: EncounterOffer['relation'] = link
       ? link.relation
-      : prepared.mode === 'variant'
-        ? { kind: 'format_variant' }
-        : prepared.mode === 'return'
-          ? { kind: 'return' }
-          : { kind: 'discovery' };
+      : prepared.part
+        ? { kind: 'series_step', ...prepared.part }
+        : prepared.mode === 'variant'
+          ? { kind: 'format_variant' }
+          : prepared.mode === 'return'
+            ? { kind: 'return' }
+            : { kind: 'discovery' };
     offers.push({
       policyVersion: 'offer.v0',
       id,
@@ -392,7 +408,7 @@ async function writeOutcome(
   await p.insertReceipt(scope, key);
   await p.recording?.remember(scope, key, originalRecordingGeneration(command), eligible, p.now());
   // Covers passed before this move (#745): routing state, kept only while recording is on, never evidence.
-  const passes = isDiscover(command) ? command.passes : undefined;
+  const passes = isDiscover(command) || isPartOpen(command) ? command.passes : undefined;
   if (passes && recording?.kind === 'recording') await p.recordCoverPasses(scope, passes, recording.scope.generation);
   await p.writeSession(
     scope,
