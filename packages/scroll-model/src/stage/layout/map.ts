@@ -10,6 +10,8 @@ const NEAR = { x: 112, y: 88 };
 /** Two places stay at least this far apart, so that neither town nor name covers the other. */
 const APART = { x: 88, y: 64 };
 const EDGE = { left: 56, right: STAGE_WIDTH - 56, top: -318, bottom: -44 };
+/** A big number takes the top of the picture; every place then lies below it. */
+const TOP_UNDER_NUMBER = -226;
 
 const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   middle: [0, 0],
@@ -24,11 +26,12 @@ const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
 };
 
 /** Puts the places by their directions, then pushes apart those that would cover each other. */
-export function layPlaces(places: Readonly<Record<string, MapPlace>>): ReadonlyMap<string, MapSpot> {
+export function layPlaces(places: Readonly<Record<string, MapPlace>>, top = EDGE.top): ReadonlyMap<string, MapSpot> {
+  const centre = Math.max(CENTRE.y, (top + EDGE.bottom) / 2);
   const spots = Object.entries(places).map(([id, place]) => {
     const [east, south] = COMPASS[place.where];
     const reach = place.far === true ? 1.45 : 1;
-    return { id, x: CENTRE.x + east * NEAR.x * reach, y: CENTRE.y + south * NEAR.y * reach };
+    return { id, x: CENTRE.x + east * NEAR.x * reach, y: centre + south * NEAR.y * reach };
   });
   for (let round = 0; round < 60; round += 1) {
     spots.forEach((spot, index) => {
@@ -51,7 +54,7 @@ export function layPlaces(places: Readonly<Record<string, MapPlace>>): ReadonlyM
     });
     for (const spot of spots) {
       spot.x = clamp(spot.x, EDGE.left, EDGE.right);
-      spot.y = clamp(spot.y, EDGE.top, EDGE.bottom);
+      spot.y = clamp(spot.y, top, EDGE.bottom);
     }
   }
   return new Map(spots.map(({ id, x, y }) => [id, { x, y }]));
@@ -79,7 +82,8 @@ function cameraOn(shown: readonly MapSpot[]): Camera {
 }
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
-  const spots = layPlaces(stage.places);
+  const numbered = stage.beats.some((beat) => beat.number !== undefined);
+  const spots = layPlaces(stage.places, numbered ? TOP_UNDER_NUMBER : EDGE.top);
   const states = new Map<string, MapState>(
     Object.entries(stage.places).map(([id, place]) => [id, place.state ?? 'quiet']),
   );
