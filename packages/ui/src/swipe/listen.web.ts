@@ -69,8 +69,8 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
   const cancel = (event: PointerEvent) => {
     if (event.pointerId === pointer) letGo();
   };
-  // A touch belongs to the button it went down on. When the frame takes it over, that button loses it, and its event comes past
-  // here too: it is not ours (#1106).
+  // A touch belongs to whatever it went down on. When the frame takes it over, that element loses it, and its event comes past here
+  // too: it is not ours (#1106).
   const lost = (event: PointerEvent) => {
     if (event.target === root) cancel(event);
   };

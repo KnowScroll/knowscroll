@@ -182,6 +182,10 @@ Status: **implemented**, the reader for every `scroll-document.v2` (D-425), unit
 
 Status: **implemented**, the reader for every `scroll-document.v4`; unit-tested, and browser-tested over fixtures. `StoryReader` draws one picture that stays while the words go by under it, and `StoryCover` draws the top of the same page for the feed. The folder's own README says how a story becomes a page and which rule names the paragraph being read.
 
+## Swipes (`src/swipe`, D-531)
+
+Status: **implemented** for covers, Scrolls and Reels; unit-tested, and browser-tested with real touches over fixtures. On Android it is checked by unit tests only, and a page there has no pull past its end. `SwipeFrame` goes around what moves, and `waysOf` says where each direction leads. The folder's own README says how to use it and what breaks easily.
+
 ## Platform files
 
 Only where behaviour differs (blueprint §18):

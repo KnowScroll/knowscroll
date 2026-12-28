@@ -24,6 +24,7 @@ const AreaContext = createContext<(area: Element | null) => void>(() => undefine
  */
 export function SwipeFrame(props: SwipeFrameProps) {
   const { children, ways, itemKey, startsIn = 'anywhere', mouseDrags = false, wheelTurns = false, testID } = props;
+  const { ground, foot = 0 } = props;
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef<HTMLDivElement>(null);
   const area = useRef<Element>(null);
@@ -51,11 +52,11 @@ export function SwipeFrame(props: SwipeFrameProps) {
   return (
     <SwipeContext.Provider value={around}>
       <AreaContext.Provider value={setArea}>
-        <div ref={root} style={frame} data-testid={testID}>
+        <div ref={root} style={{ ...frame, backgroundColor: ground }} data-testid={testID}>
           <div ref={moving} style={filled}>
             {children}
           </div>
-          <SwipeWord words={words} />
+          <SwipeWord words={words} foot={foot} />
         </div>
       </AreaContext.Provider>
     </SwipeContext.Provider>

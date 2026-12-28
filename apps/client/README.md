@@ -81,7 +81,7 @@ Explore by size (D01, V01): below 768 px the encounter fills the screen. From 76
 part, another angle and the other format, from the exposure context only. From 1024 px a Reel is a card
 (`features/explore/reel-frame.tsx`) with Previous subject, the Reel/Scroll switch and ⋯ above, the actions beside and
 Next subject with the key hints below; the card and the phone column are one element tree, so a resize never remounts
-the player. ↑ ↓ (subject), ← → (thread) and Space (play or pause) act while the Reel stage has focus. Not built: the
+the player. ↑ ↓ or K J (the Reel before, the next subject), ← → (thread) and Space (play or pause) act while the Reel stage has focus. Not built: the
 whole list of a thread's parts, the thread's name and a "Talk" card (none is in the exposure context).
 
 Navigation by size (V01): floating tab bar on phones (icon-only ≤ 360 px), a 76 px rail on
@@ -289,7 +289,7 @@ arbitration. The production-export browser fixture lane exercises actual Explore
 browser Back and withdrawn Saved removal. These are CI fixture evidence; real dev J1/J5 and
 native encounter gestures still require the coordinator's connected runtime acceptance.
 
-The two encounter `.web.tsx` platform adapters are explicit app entries in `knip.json`: Expo
+The web files of the Reel stage, the path sheet and the cover keys are explicit app entries in `knip.json`: Expo
 selects them by platform suffix. They remain fully scanned; production-export browser fixtures
 exercise the actual stage and path dialog.
 

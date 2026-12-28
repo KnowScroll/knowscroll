@@ -39,12 +39,17 @@ export function useSwipeWords(): readonly [Words, (told: Told | undefined) => vo
  * The word of a swipe, in the room the picture leaves free. It lies on top, so that it can also be read where nothing slides
  * (reduced motion). A screen reader hears only a direction that leads nowhere: of any other it hears the next one.
  */
-export function SwipeWord({ words: { shown, clear } }: { readonly words: Words }) {
+export function SwipeWord({ words: { shown, clear }, foot }: { readonly words: Words; readonly foot: number }) {
   return (
     <>
       {shown === undefined ? null : (
         <Animated.View
-          style={[styles.place, places[shown.way], { opacity: clear }]}
+          style={[
+            styles.place,
+            places[shown.way],
+            shown.way === 'up' && { bottom: foot + spacing[3] },
+            { opacity: clear },
+          ]}
           pointerEvents="none"
           aria-hidden
           importantForAccessibility="no-hide-descendants"
@@ -77,7 +82,7 @@ const styles = StyleSheet.create({
 });
 
 const places = StyleSheet.create<Record<Way, object>>({
-  up: { left: 0, right: 0, bottom: spacing[5] },
+  up: { left: 0, right: 0 },
   down: { left: 0, right: 0, top: spacing[5] },
   left: { top: 0, bottom: 0, right: spacing[2] },
   right: { top: 0, bottom: 0, left: spacing[2] },

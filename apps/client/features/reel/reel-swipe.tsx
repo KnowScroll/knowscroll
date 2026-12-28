@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { printed } from '@knowscroll/design-tokens';
 import { SwipeFrame, waysOf, type Move } from '@knowscroll/ui';
+import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import { partsBeside, type ReelContinuations } from '../encounter/continuation-intent';
 
 /**
@@ -22,6 +24,7 @@ export function ReelSwipe({
   readonly onMove: (move: Move) => void;
   readonly children: ReactNode;
 }) {
+  const { bottom } = useEncounterMetrics();
   return (
     <SwipeFrame
       ways={waysOf({ on: 'reel', before, parts: partsBeside(continuations) })}
@@ -30,6 +33,8 @@ export function ReelSwipe({
       onMove={onMove}
       startsIn="area"
       mouseDrags
+      ground={printed.ink}
+      foot={bottom}
       testID="reel-swipe"
     >
       {children}

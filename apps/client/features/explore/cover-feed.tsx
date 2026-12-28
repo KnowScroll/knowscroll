@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
+import { story } from '@knowscroll/design-tokens';
 import { EssayCover, StoryCover, SwipeFrame, Text, useDisplay, waysOf, type SwipeHandle } from '@knowscroll/ui';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import { readResume } from '../encounter/encounter-history';
@@ -69,6 +70,8 @@ export function CoverFeed({
           onMove={(move) => (move === 'topic-before' ? session.previousCover() : session.nextCover())}
           swapsInPlace
           wheelTurns
+          foot={metrics.bottom}
+          {...(isEssayOffer(offer) ? {} : { ground: story.colour.ground })}
           testID="cover-swipe"
         >
           {isEssayOffer(offer) ? (

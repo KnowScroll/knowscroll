@@ -25,6 +25,10 @@ export interface SwipeFrameProps {
   readonly wheelTurns?: boolean;
   /** Android: a page in it keeps up and down for itself. The web sees that by itself. */
   readonly holdsPage?: boolean;
+  /** Behind what moves. Without it the page around the frame shows through, which may be pale behind a dark video. */
+  readonly ground?: string;
+  /** The height of what floats over the foot of the frame (the tab bar), for the word of a swipe up to stand above it. */
+  readonly foot?: number;
   readonly onFollow?: (way: Way | undefined, share: number) => void;
   readonly ref?: Ref<SwipeHandle>;
   readonly testID?: string;

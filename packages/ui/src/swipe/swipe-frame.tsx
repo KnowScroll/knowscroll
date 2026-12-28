@@ -73,7 +73,7 @@ const AreaContext = createContext<GestureResponderHandlers>({});
  * takes a finger that goes up or down before JavaScript sees it, so a pull past its end is not a swipe here. Its buttons are.
  */
 export function SwipeFrame(props: SwipeFrameProps) {
-  const { children, ways, itemKey, startsIn = 'anywhere', holdsPage = false, testID } = props;
+  const { children, ways, itemKey, startsIn = 'anywhere', holdsPage = false, ground, foot = 0, testID } = props;
   const { width: screenWidth } = useWindowDimensions();
   const [offset] = useState(() => new Animated.ValueXY());
   const [room] = useState(createRoom);
@@ -92,7 +92,7 @@ export function SwipeFrame(props: SwipeFrameProps) {
     <SwipeContext.Provider value={around}>
       <AreaContext.Provider value={handlers}>
         <View
-          style={styles.frame}
+          style={[styles.frame, { backgroundColor: ground }]}
           onLayout={({ nativeEvent: { layout } }) => {
             room.change({ size: { width: layout.width, height: layout.height } });
           }}
@@ -102,7 +102,7 @@ export function SwipeFrame(props: SwipeFrameProps) {
           <Animated.View style={[styles.moving, { transform: offset.getTranslateTransform() }]}>
             {children}
           </Animated.View>
-          <SwipeWord words={words} />
+          <SwipeWord words={words} foot={foot} />
         </View>
       </AreaContext.Provider>
     </SwipeContext.Provider>

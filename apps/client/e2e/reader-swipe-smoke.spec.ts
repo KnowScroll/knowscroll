@@ -145,6 +145,19 @@ test('at its own address a Reel has the same swipes: the parts beside it, back, 
   await expect(page).toHaveURL(/\/explore$/);
 });
 
+test('the word of a swipe up stands clear of the tab bar', async ({ page }) => {
+  await exploreReels(page);
+  const finger = await fingerDown(page, middle);
+  await finger.to({ x: middle.x, y: middle.y - 130 });
+  const word = page.getByTestId('swipe-word');
+  await expect(word).toHaveText('Something new');
+  const wordBox = await word.boundingBox();
+  const barBox = await page.getByRole('navigation').getByRole('link', { name: 'Universe' }).boundingBox();
+  if (wordBox === null || barBox === null) throw new Error('the word and the tab bar are on the page');
+  expect(wordBox.y + wordBox.height).toBeLessThan(barBox.y);
+  await finger.up();
+});
+
 const cover = (page: Page) => page.getByTestId('story-cover');
 const coverIs = (page: Page, name: string) => expect(cover(page).getByRole('heading', { level: 1 })).toHaveText(name);
 

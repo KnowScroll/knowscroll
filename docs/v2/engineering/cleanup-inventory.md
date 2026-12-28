@@ -138,7 +138,7 @@ deletion unsafe. These decisions close the maintenance pass; they do not invent 
 
 | Candidate class | Examples and caller check | Decision / open question |
 | --- | --- | --- |
-| File routes and platform exports | Expo default route exports; web SpaceCanvas, ReelGestureStage, storage, history and link adapters | Retain: Expo/Metro selects them through filenames/platform resolution, with production/gallery and web/native fixtures. |
+| File routes and platform exports | Expo default route exports; web SpaceCanvas, ReelStage, storage, history and link adapters | Retain: Expo/Metro selects them through filenames/platform resolution, with production/gallery and web/native fixtures. |
 | Policy and stored outcome readers | Composer v0/v1, activity policy versions, action/open/activate outcome schemas | Retain: old decisions and receipts outlive a release. Removing a version needs a supported-record and compatibility retirement decision. |
 | Public package constants/types/helpers | Config release readers, erasure/export helpers, scene/Scroll schemas and producer types | Retain: package exports are supported surfaces; absence of a production import alone does not prove safe removal. Which unused re-exports can be retired is still an explicit contract question. |
 | Operator, native and build-only entry points | Source checker dynamic built imports, vendor compiler, Expo plugins, optional native fixtures | Retain: invoked by commands, runbooks, app config or hosted workflows, not ordinary runtime imports. |
