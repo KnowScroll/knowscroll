@@ -2,20 +2,14 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { Drawing, Staging } from '@knowscroll/scroll-model/stage';
 import type { EvidencePassage } from '../evidence.js';
 import { askForFacts, askToMendFacts, factFaults, readFacts, withoutWrong, type Unproven } from './fact-check.js';
-import {
-  askForPictures,
-  askToMendPictures,
-  readMendedPictures,
-  readPictures,
-  type StageWriterInput,
-} from './stage-writer.js';
+import { askForPictures, askToMendPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import type { StepRequest, StepResult } from './step.js';
 import { askForEdit } from './story-editor.js';
 import { askForStory, askToMendStory, citedBy, readStory, type StoryPlan } from './story-plan.js';
 import {
   askForWords,
   askToMendWords,
-  readMendedWords,
+  layWords,
   readWords,
   wordsOfParagraph,
   type StoryWriterInput,
@@ -58,17 +52,24 @@ interface Mendable<Value> {
   readonly request: StepRequest;
   readonly read: (reply: string) => StepResult<Value>;
   readonly mend: (reply: string, faults: readonly Fault[]) => StepRequest;
-  /** Reads a repair that sends only what changed; without it the repair is a whole answer. */
-  readonly readMended?: (before: string, reply: string) => StepResult<Value>;
+  /** Lays a repair that sends only what changed over the whole answer; without it a repair is a whole answer. */
+  readonly lay?: (before: string, repair: string) => string;
 }
 
-/** One question with at most one repair. */
-async function askOnce<Value>(ask: Ask, step: Mendable<Value>): Promise<StepResult<Value>> {
-  const reply = await ask(step.name, step.request);
-  const first = step.read(reply);
-  if (first.ok) return first;
-  const mended = await ask(`${step.name}-mended`, step.mend(reply, first.faults));
-  return step.readMended === undefined ? step.read(mended) : step.readMended(reply, mended);
+/** One question with at most two repairs. */
+async function askOnce<Value>(
+  ask: Ask,
+  { name, request, read, mend, lay }: Mendable<Value>,
+): Promise<StepResult<Value>> {
+  let answer = await ask(name, request);
+  let result = read(answer);
+  for (const again of ['mended', 'mended-again']) {
+    if (result.ok) return result;
+    const repair = await ask(`${name}-${again}`, mend(answer, result.faults));
+    answer = lay === undefined ? repair : lay(answer, repair);
+    result = read(answer);
+  }
+  return result;
 }
 
 const failed = (step: string, faults: readonly Fault[]): Unfinished => ({ kind: 'failed', step, faults });
@@ -83,7 +84,7 @@ async function writeStory(ask: Ask, input: StoryWriterInput): Promise<StepResult
     request: askForEdit({ ...input, draft, faults: [...wrong.truth, ...wrong.style] }),
     read: readWords,
     mend: (reply, faults) => askToMendWords(input, reply, faults),
-    readMended: readMendedWords,
+    lay: layWords,
   });
 }
 
@@ -150,7 +151,7 @@ async function putRight(
     const wrong = [...found.truth, ...factFaults(found.unproven), ...(mend === 'mended' ? found.style : [])];
     if (wrong.length === 0) break;
     const before = JSON.stringify(story);
-    const mended = readMendedWords(before, await ask(mend, askToMendWords(input, before, wrong)));
+    const mended = readWords(layWords(before, await ask(mend, askToMendWords(input, before, wrong))));
     if (!mended.ok) continue;
     story = onlyMended(story, mended.value, wrong);
     found = await examine(ask, check, story, whole);
@@ -203,7 +204,7 @@ export async function stageStory(
     request: askForPictures(input),
     read: (reply) => readPictures(reply, input),
     mend: (reply, faults) => askToMendPictures(input, reply, faults),
-    readMended: (before, reply) => readMendedPictures(before, reply, input),
+    lay: layPictures,
   });
   if (!pictures.ok) return failed('pictures', pictures.faults);
   const { staging, wanted } = pictures.value;

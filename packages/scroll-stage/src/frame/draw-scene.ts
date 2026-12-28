@@ -1,4 +1,11 @@
-import { MIDDLE, STAGE_WIDTH, type Between, type Light, type SceneFrame } from '@knowscroll/scroll-model/stage';
+import {
+  MIDDLE,
+  settingOf,
+  STAGE_WIDTH,
+  type Between,
+  type Light,
+  type SceneFrame,
+} from '@knowscroll/scroll-model/stage';
 import { dot } from '../pen/marks.js';
 import { chance } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -93,9 +100,11 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
     above: view.above,
   });
   drawBackdrop(pen, frame, view, placeView);
-  drawWords(pen, frame.number, palette.number);
+  throughCamera(pen, frame, () => inLight(pen, frame.light, (light) => art.scenery?.(pen, placeView(light))));
+  // The number hangs before the shelves and the roofs, and behind the things of the story.
+  const wall = settingOf(frame.place) === 'indoors' ? palette.wall : undefined;
+  drawWords(pen, frame.number, palette.number, wall);
   throughCamera(pen, frame, () => {
-    inLight(pen, frame.light, (light) => art.scenery?.(pen, placeView(light)));
     for (const support of frame.supports) drawSupport(pen, support);
     for (const thing of frame.things) if (standsBehindPassersBy(thing)) drawThing(pen, thing, view);
     drawPassersBy(pen, frame, view);

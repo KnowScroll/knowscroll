@@ -13,7 +13,7 @@ interface SheetColours {
   readonly number: string;
 }
 /** The four backgrounds a cut-open thing can lie on. */
-const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
+export const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
   paper: { wash: '#E6D9B8', cut: '#CDBE9A', number: '#A08A56' },
   water: { wash: '#8FA3A8', cut: '#71868C', number: '#33404F' },
   flesh: { wash: '#D9A48C', cut: '#C98F78', number: '#8A4E3F' },

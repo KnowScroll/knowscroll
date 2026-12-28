@@ -88,11 +88,23 @@ export interface TextOfStory {
   readonly paragraphs: ReadonlyMap<string, string>;
 }
 
-function tidyWords(beat: Json, text: TextOfStory): Json {
-  if (!isFields(beat)) return beat;
-  const { number, label, p } = beat;
+const FIGURE = /[£$€]?\d(?:[\d,.]*\d)?%?/gu;
+const digitsOf = (figure: string): string => figure.replace(/\D/gu, '');
+/** The number as the paragraph writes it: a model leaves out the comma or the pound sign. */
+const asWritten = (number: string, paragraph: string): string =>
+  number.replace(FIGURE, (figure) => {
+    const written = paragraph.match(FIGURE) ?? [];
+    return written.find((each) => digitsOf(each) === digitsOf(figure)) ?? figure;
+  });
+
+function tidyWords(told: Json, text: TextOfStory): Json {
+  if (!isFields(told)) return told;
+  const paragraph = text.paragraphs.get(String(told.p)) ?? '';
+  const beat = typeof told.number === 'string' ? { ...told, number: asWritten(told.number, paragraph) } : told;
+  const { number, label }: Fields = beat;
   const strangeNumber =
-    number !== undefined && !saysNumber(text.paragraphs.get(String(p)) ?? '', typeof number === 'string' ? number : '');
+    number !== undefined &&
+    !(typeof number === 'string' && saysNumber(paragraph, number) && saysWords(paragraph, number));
   const strangeLabel = isFields(label) && typeof label.text === 'string' && !saysWords(text.whole, label.text);
   return without(beat, ...(strangeNumber ? ['number'] : []), ...(strangeLabel ? ['label'] : []));
 }
@@ -127,4 +139,42 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
       isFields(beat) && beat.moves !== undefined ? { ...beat, moves: listOf(beat.moves).map(tidyMove) } : beat,
     ),
   };
+}
+
+/** What a reader reads, or what names a paragraph, is never an id of a thing. */
+const NO_IDS: ReadonlySet<string> = new Set(['text', 'sign', 'name', 'words', 'number', 'when', 'p']);
+const keysOf = (value: Json): readonly string[] => (isFields(value) ? Object.keys(value) : []);
+const plainId = (id: string): string =>
+  id
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^[^a-z]+/u, '')
+    .slice(0, 24)
+    .replace(/-$/u, '');
+
+/** Writes the ids that a model chose the way ids are written: a watch called "H4" becomes "h4" wherever it is meant. */
+export function withPlainIds(reply: Json): Json {
+  if (!isFields(reply)) return reply;
+  const chosen = listOf(reply.stages).flatMap((stage) =>
+    isFields(stage)
+      ? [
+          ...keysOf(stage.things),
+          ...keysOf(stage.places),
+          ...listOf(stage.parts).map((part) => (isFields(part) ? String(part.id) : '')),
+        ]
+      : [],
+  );
+  const renamed = new Map([...chosen, ...keysOf(reply.make)].map((id) => [id, plainId(id)]));
+  const write = (value: Json): Json => {
+    if (typeof value === 'string') return renamed.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(write);
+    if (!isFields(value)) return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, each]) =>
+        NO_IDS.has(key) ? [key, each] : [renamed.get(key) ?? key, write(each)],
+      ),
+    );
+  };
+  return write(reply);
 }

@@ -15,7 +15,7 @@ export const STAGE_LIMITS = {
   beatsPerStage: 8,
   thingsPerStage: 8,
   labelLetters: 20,
-  numberLetters: 7,
+  numberLetters: 12,
   mapPlaces: 6,
   benchParts: 10,
   /** A picture may stay as it is for at most this many paragraphs in a row. */
@@ -34,7 +34,7 @@ const beatBase = {
   p: ParagraphId,
   /** One name or date beside one thing. Never a sentence, never an idea. */
   label: label.optional(),
-  /** A big number in the picture, copied from this paragraph. */
+  /** A big number in the picture, with its unit when it has one, copied from this paragraph: "108", "5 seconds". */
   number: z.string().min(1).max(STAGE_LIMITS.numberLetters).optional(),
 };
 
