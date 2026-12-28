@@ -1,11 +1,14 @@
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 import { bank } from './bank.js';
+import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
 import { cart } from './cart.js';
 import { chimneys } from './chimneys.js';
 import { cloud } from './cloud.js';
 import { coach } from './coach.js';
+import { comet } from './comet.js';
 import { crowd } from './crowd.js';
+import { earth } from './earth.js';
 import { fire } from './fire.js';
 import { flag } from './flag.js';
 import { flower } from './flower.js';
@@ -18,24 +21,31 @@ import { lighthouse } from './lighthouse.js';
 import { lightning } from './lightning.js';
 import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
+import { moon } from './moon.js';
 import { mountain } from './mountain/index.js';
 import { person } from './person/index.js';
+import { planet } from './planet/index.js';
 import { portrait } from './portrait/index.js';
 import { rider } from './rider.js';
 import { rock } from './rock.js';
 import { sheaves } from './sheaves.js';
+import { star } from './star/index.js';
 import { strongbox } from './strongbox.js';
+import { sun } from './sun.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
+  'black-hole': blackHole,
   boat,
   cart,
   chimneys,
   cloud,
   coach,
+  comet,
   crowd,
+  earth,
   fire,
   flag,
   flower,
@@ -47,13 +57,17 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   lighthouse,
   lightning,
   mill,
+  moon,
   mountain,
   person,
+  planet,
   portrait,
   rider,
   rock,
   sheaves,
+  star,
   strongbox,
+  sun,
   warehouse,
   wave,
 };
