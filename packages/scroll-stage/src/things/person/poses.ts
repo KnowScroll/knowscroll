@@ -144,8 +144,9 @@ export const POSES: Readonly<Record<string, (clock: Clock) => Pose>> = {
     });
   },
   // The head goes right back and the hands meet behind it, so that nothing hides the lifted nose.
+  // Leaning back with the face to the sky, a free hand held over the eyes as a shade.
   'looking-up': (clock) =>
-    pose({ torso: -10, head: -46 + wave(clock, 0.6) * 2, nearArm: [-22, -8], farArm: [-30, -4], farLeg: [-12, 2] }),
+    pose({ torso: -13, head: -54 + wave(clock, 0.6) * 2, nearArm: [112, 104], farArm: [-32, -4], farLeg: [-14, 2] }),
   // A courtly bow: one foot forward, the hat swept low.
   bowing: () => pose({ torso: 50, head: 12, nearArm: [36, 8], farArm: [-54, 8], nearLeg: [20, 0], farLeg: [-8, 8] }),
   falling: (clock) =>

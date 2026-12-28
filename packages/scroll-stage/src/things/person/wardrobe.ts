@@ -21,7 +21,8 @@ export type Coat =
   | 'royal'
   | 'sweater'
   | 'jumper'
-  | 'robe';
+  | 'robe'
+  | 'frockcoat';
 export type Hat =
   | 'none'
   | 'felt'
@@ -40,7 +41,7 @@ export type Hat =
   | 'scarf'
   | 'plumed'
   | 'sailor';
-export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail';
+export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver';
 export type Held =
   | 'nothing'
   | 'cane'
@@ -67,7 +68,9 @@ export interface Wardrobe {
   readonly feet: 'shoe' | 'boot' | 'sandal' | 'trainer';
   readonly held: Held;
   /** Small things that tell one look from another. */
-  readonly extras: readonly ('apron' | 'glasses' | 'sword' | 'braces' | 'satchel' | 'mask' | 'shawl' | 'epaulettes')[];
+  readonly extras: readonly (
+    'apron' | 'glasses' | 'sword' | 'braces' | 'satchel' | 'mask' | 'shawl' | 'epaulettes' | 'earring'
+  )[];
   /** Height against a grown man, size of the head against the body, and how bent the back is, in degrees. */
   readonly height: number;
   readonly head: number;
@@ -96,12 +99,12 @@ export const WARDROBES: Readonly<Record<PersonLook, Wardrobe>> = {
   man: wears({ hat: 'felt' }),
   woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', extras: ['apron'], height: 0.96 }),
   gentleman: wears({ coat: 'tails', hat: 'top', held: 'cane' }),
-  lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', height: 0.97 }),
+  lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', extras: ['earring'], height: 0.97 }),
   worker: wears({ coat: 'shirt', hat: 'cap', feet: 'boot', extras: ['braces'] }),
   cook: wears({ coat: 'shirt', hat: 'chef', held: 'ladle', extras: ['apron'] }),
   boy: wears({ hat: 'cap', ...CHILD }),
   girl: wears({ coat: 'girl-dress', hair: 'plaits', ...CHILD }),
-  'old-man': wears({ coat: 'greatcoat', hair: 'bald', beard: 'white', held: 'stick', height: 0.95, stoop: 17 }),
+  'old-man': wears({ coat: 'frockcoat', hair: 'silver', beard: 'white', held: 'stick', height: 0.95, stoop: 26 }),
   'old-woman': wears({
     coat: 'dress',
     hat: 'scarf',

@@ -9,7 +9,11 @@ import { PLAIN_COLLARS } from './coats-plain.js';
 
 const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
 
-const COLLARS: Readonly<Record<Wardrobe['coat'], DrawCollar>> = { ...PLAIN_COLLARS, ...FINE_COLLARS };
+const COLLARS: Readonly<Record<Wardrobe['coat'], DrawCollar>> = {
+  ...PLAIN_COLLARS,
+  ...FINE_COLLARS,
+  frockcoat: PLAIN_COLLARS.jacket,
+};
 
 /** The standing lace of a queen, behind the neck; it goes on before the head. */
 export function drawRuff(pen: Pen, { coat }: Wardrobe, tones: Tones): void {

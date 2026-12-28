@@ -80,6 +80,24 @@ function drawHairOver(pen: Pen, { hair }: Wardrobe, bare: boolean, { ink, cut, p
     cuts(pen, cut, [[-2, -2.6, 3.6, 0.45, -0.3]]);
     return;
   }
+  if (hair === 'silver') {
+    // Bald on top, with white hair round the back.
+    cuts(pen, cut, [[-1.6, -2.8, 3.6, 0.45, -0.2]]);
+    blob(
+      pen,
+      [
+        [-1.6, -1.6],
+        [-3.6, -2.4],
+        [-4.4, -0.2],
+        [-3.8, 1.8],
+        [-2.4, 1.2],
+      ],
+      paper,
+    );
+    pen.stroke(ink, 0.5);
+    cuts(pen, ink, [[-3.7, -0.8, 2.2, 0.22, 1.4]]);
+    return;
+  }
   if (hair === 'tonsure') {
     // A shaved crown, all pale, and round it a ring of hair that stands out from the skull: a monk even when small.
     blob(

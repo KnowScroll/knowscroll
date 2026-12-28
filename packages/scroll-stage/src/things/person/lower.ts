@@ -28,6 +28,7 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   sweater: { along: 0.1, flare: 2.7, train: 0, waist: 3.4 },
   jumper: { along: 0.08, flare: 2.7, train: 0, waist: 2.6 },
   robe: { along: 1.6, flare: 3.6, train: 0, waist: 3.2 },
+  frockcoat: { along: 0.9, flare: 3, train: 0, waist: 3.4 },
 };
 
 /** A white thing with a black edge: an apron, a coat of the laboratory. */
