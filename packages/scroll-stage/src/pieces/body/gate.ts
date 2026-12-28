@@ -1,71 +1,96 @@
-import { curve, cuts, type Gouge, type Spot } from '../../pen/marks.js';
+import { cuts, line } from '../../pen/marks.js';
 import { mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { CREAM, INK } from '../../pen/tones.js';
+import { CREAM, FLESH, INK, PAPER, YELLOW } from '../../pen/tones.js';
 import { bodyColour, cutColour } from '../rim.js';
-import type { DrawPiece } from '../look.js';
+import type { DrawPiece, PieceLook } from '../look.js';
 import { inked } from '../nature/edge.js';
 
-/** One half of the gate, the left one, as parts of the half width and half height; its inner face is at x 0. */
-const HALF: readonly Spot[] = [
-  [0, -0.14],
-  [-0.1, -0.62],
-  [-0.24, -0.97],
-  [-0.66, -1],
-  [-0.96, -0.62],
-  [-0.84, 0],
-  [-0.96, 0.62],
-  [-0.66, 1],
-  [-0.24, 0.97],
-  [-0.1, 0.62],
-  [0, 0.14],
-];
-
-interface Lobe {
+interface Side {
   /** -1 the left half, 1 the right, which is its mirror. */
   readonly side: -1 | 1;
   /** How far it stands away from the middle. */
   readonly apart: number;
 }
 
-function lobe(pen: Pen, { side, apart }: Lobe, width: number, height: number, thread: boolean): void {
-  const halfWide = width / 2 - 2 - apart * 0.35;
-  const halfHigh = height / 2 - 2;
-  const spots = HALF.map(([x, y]): Spot => [-side * x * (halfWide - apart * 0.65) + side * apart, y * halfHigh]);
-  curve(pen, spots);
-  inked(pen, 2.4);
-  pen.fill(bodyColour(thread));
-  // The coils the half is wound from: short slanting cuts down its length.
-  const turns: Gouge[] = [];
-  const count = Math.max(3, Math.round(height / 8));
-  const wide = (halfWide - apart * 0.65) * 0.5;
-  for (let turn = 0; turn < count; turn += 1) {
-    const y = -halfHigh * 0.68 + (turn / (count - 1)) * halfHigh * 1.36;
-    const x = side * (apart + (halfWide - apart * 0.65) * 0.56);
-    turns.push([x - wide / 2, y + 1.6, Math.hypot(wide, 3.4), 0.9, -Math.atan2(3.4, wide)]);
+/** A short stretch of the skin, from the edge of the box to the half that stands in it: two rows of round heads. */
+function skin(pen: Pen, { side, apart }: Side, { width, height, thread }: PieceLook): void {
+  const from = side * (apart + width * 0.08);
+  const to = side * (width / 2 - 1);
+  const deep = Math.max(9, Math.min(height * 0.24, 30));
+  const head = deep * 0.19;
+  const count = Math.floor(Math.abs(to - from) / (head * 2.1));
+  const middle = height * 0.06;
+  for (let index = 0; index < count; index += 1) {
+    const x = to - side * head * (1 + index * 2.1);
+    for (const way of [-1, 1] as const) {
+      line(
+        pen,
+        [
+          [x, middle + way * (deep / 2 - head)],
+          [x, middle + way * 1],
+        ],
+        INK,
+        1.3,
+      );
+      pen.beginPath();
+      pen.arc(x, middle + way * (deep / 2), head, 0, TAU);
+      inked(pen, 1.6);
+      pen.fill(thread ? CREAM : FLESH);
+    }
   }
-  cuts(pen, cutColour(thread), turns);
 }
 
-/** A gate in the wall: two halves that fill a pore. Open, they stand apart and a way leads through. */
-export const drawGate: DrawPiece = (pen, { width, height, time, is, thread }) => {
+/** One half of the funnel: a wide lip at the top, a hollow side that draws in, and a stem that goes through the skin. */
+function half(pen: Pen, { side, apart }: Side, { width, height, thread }: PieceLook): void {
+  // An open half draws in a little, so that the pair never leaves the box.
+  const reach = width * 0.9 - apart * 1.5;
+  const x = (share: number): number => side * (apart + share * reach);
+  const y = (share: number): number => share * (height - 6);
+  pen.beginPath();
+  pen.moveTo(x(0), y(-0.3));
+  pen.quadraticCurveTo(x(0.16), y(-0.4), x(0.36), y(-0.48));
+  pen.quadraticCurveTo(x(0.49), y(-0.5), x(0.45), y(-0.39));
+  pen.bezierCurveTo(x(0.26), y(-0.26), x(0.19), y(-0.14), x(0.18), y(0.08));
+  pen.lineTo(x(0.2), y(0.43));
+  pen.quadraticCurveTo(x(0.2), y(0.49), x(0.12), y(0.48));
+  pen.lineTo(x(0), y(0.46));
+  pen.closePath();
+  inked(pen, 2.4);
+  pen.fill(bodyColour(thread));
+  // A pale lining runs down the inner face: this is the wall of a way through.
+  pen.beginPath();
+  pen.moveTo(x(0.36), y(-0.44));
+  pen.quadraticCurveTo(x(0.14), y(-0.34), x(0.045), y(-0.27));
+  pen.lineTo(x(0.045), y(0.43));
+  pen.stroke(cutColour(thread), Math.max(1.4, Math.min(3, width * 0.035)));
+  cuts(
+    pen,
+    cutColour(thread),
+    [-0.14, -0.04, 0.24, 0.34].map((level) => [Math.min(x(0.08), x(0.15)), y(level), reach * 0.07, 0.8, 0] as const),
+  );
+}
+
+/** A channel in a skin: two halves that make one funnel. Open, a way leads through from top to bottom; shut, they touch. */
+export const drawGate: DrawPiece = (pen, look) => {
+  const { width, height, time, is, thread } = look;
   const open = is('open');
-  const apart = mix(0, width * 0.22, open);
+  const apart = mix(0, width * 0.14, open);
   if (open > 0.02) {
-    // The way through hides the wall behind it.
-    pen.beginPath();
-    pen.rect(-apart - 1, -height * 0.34, apart * 2 + 2, height * 0.68);
-    pen.fill(CREAM);
     pen.save();
     pen.fade(open);
+    // What passes falls through the middle.
     for (let step = 0; step < 3; step += 1) {
       const fall = (((time * 0.5 + step / 3) % 1) + 1) % 1;
       pen.beginPath();
-      pen.arc(0, mix(-height * 0.3, height * 0.3, fall), 1.5, 0, TAU);
-      pen.fill(INK);
+      pen.arc(0, mix(-height * 0.44, height * 0.44, fall), Math.max(2.2, Math.min(apart * 0.45, 6)), 0, TAU);
+      inked(pen, 1.8);
+      pen.fill(thread ? YELLOW : PAPER);
     }
     pen.restore();
   }
-  lobe(pen, { side: -1, apart }, width, height, thread);
-  lobe(pen, { side: 1, apart }, width, height, thread);
+  for (const side of [-1, 1] as const) {
+    skin(pen, { side, apart }, look);
+    half(pen, { side, apart }, look);
+  }
 };
