@@ -34,9 +34,13 @@ export interface PageScroll {
   readonly onSettled: () => void;
   /** The paragraph being read, or null on the cover. */
   readonly paragraph: number | null;
+  /** All of it has been read. */
+  readonly ended: boolean;
   readonly shown: boolean;
   readonly setShown: (shown: boolean) => void;
   readonly goTo: (position: number) => void;
+  /** To the end of the last words, which is further than where they begin when they are tall. */
+  readonly goToEnd: () => void;
   readonly step: (way: 1 | -1) => void;
 }
 
@@ -53,6 +57,7 @@ export function usePageScroll(
   const [scrolled] = useState(() => new Animated.Value(0));
   const [here] = useState(() => createPlace(start));
   const paragraph = useSyncExternalStore(motion.follow, motion.paragraph, motion.paragraph);
+  const ended = useSyncExternalStore(motion.follow, motion.ended, motion.ended);
   const [shown, setShown] = useState(controlsAtStart.shown);
 
   const place = useCallback(
@@ -121,6 +126,7 @@ export function usePageScroll(
     onScroll,
     onSettled,
     paragraph,
+    ended,
     shown,
     setShown: useCallback(
       (next: boolean) => {
@@ -130,6 +136,7 @@ export function usePageScroll(
       [here],
     ),
     goTo: useCallback((position: number) => go(scrolledAt(page, position)), [page, go]),
+    goToEnd: useCallback(() => go(page.rows.at(-1)?.leave ?? 0), [page, go]),
     step: useCallback((way: 1 | -1) => go(stepFrom(page, here.top(), way)), [page, here, go]),
   };
 }

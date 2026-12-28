@@ -1,4 +1,4 @@
-import { paragraphAt, groundAt, positionAt, type Page, type PageShape } from './page';
+import { groundAt, isAtEnd, paragraphAt, positionAt, type Page, type PageShape } from './page';
 import { clamp } from './numbers';
 import { shareGoal, shareOpacity } from './looks';
 import type { PictureView } from './stage/view';
@@ -33,6 +33,8 @@ export interface Motion {
   /** The position of the page itself, which the picture is on its way to. */
   readonly position: () => number;
   readonly paragraph: () => number | null;
+  /** All of it has been read. */
+  readonly ended: () => boolean;
   readonly follow: (listener: (look: Look) => void) => () => void;
 }
 
@@ -125,6 +127,7 @@ export function createMotion(coverGround: number): Motion {
     },
     now,
     position: wanted,
+    ended: () => laid !== null && isAtEnd(laid.page, top),
     paragraph: () => {
       const index = paragraphAt(wanted());
       return laid === null || index === null ? null : Math.min(index, laid.page.rows.length - 1);

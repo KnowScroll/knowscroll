@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import type { Scroll } from '@knowscroll/scroll-model';
 import { useDisplay } from '../../display/display';
@@ -79,18 +79,16 @@ export function StoryReader(props: StoryReaderProps) {
   const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek });
   const [start] = useState(() => scroll.paragraphs.findIndex(({ id }) => id === props.initialStopId) + 1);
   const pageScroll = usePageScroll(motion, laid, { still, start });
-  const { scroller, paragraph, shown, setShown, goTo } = pageScroll;
+  const { scroller, paragraph, ended, shown, setShown, goTo } = pageScroll;
   useClock(motion, scroller, !paused && !still);
 
-  const last = scroll.paragraphs.length;
   const stopId = paragraph === null ? undefined : scroll.paragraphs[paragraph]?.id;
   useReadingReport(props.observer, paused, stopId);
   useEffect(() => {
     onStopChange?.(stopId);
   }, [onStopChange, stopId]);
 
-  // At the end the row of actions is there without being asked for: it is all there is left to do.
-  const there = shown || keepControls || paragraph === last - 1;
+  const there = shown || keepControls;
   useEffect(() => {
     onControls?.(there);
   }, [onControls, there]);
@@ -128,7 +126,7 @@ export function StoryReader(props: StoryReaderProps) {
     [onPullPastEnd, onPullPastTop],
   );
   usePulls(scroller, onPull);
-  const onKey = (key: FolioKey) => pressKey(key, commands, pageScroll, { last, toggleTextVersion });
+  const onKey = (key: FolioKey) => pressKey(key, commands, pageScroll, toggleTextVersion);
   const askAbout = (id: string, selected: string) => {
     const passage = passageOf(selected);
     if (passage !== '') commands.askAbout?.(id, passage);
@@ -141,7 +139,7 @@ export function StoryReader(props: StoryReaderProps) {
   return (
     <View {...measure} testID="story-reader" style={styles.page}>
       <ReaderFocus keyOf={folioKeyOf} onKey={onKey}>
-        <ScrollView
+        <Animated.ScrollView
           ref={scroller}
           onScroll={pageScroll.onScroll}
           scrollEventThrottle={1}
@@ -190,10 +188,12 @@ export function StoryReader(props: StoryReaderProps) {
               <View style={[styles.end, { minHeight: peek, paddingBottom: insets.bottom }]}>{endSlot}</View>
             ) : null}
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
       </ReaderFocus>
       <ControlsLayer
         shown={there}
+        // At the end the row at the foot is there without being asked for: it is all there is left to do.
+        ended={ended}
         still={still}
         top={props.top}
         actions={props.actions}
