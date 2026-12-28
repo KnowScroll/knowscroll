@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "scroll-document.v4",
+  "assetId": "fixture-shortest",
+  "revision": 1,
+  "language": "en",
+  "explanationUnitId": "fixture-shortest-unit",
+  "title": "Oil",
+  "dek": "It came up.",
+  "paragraphs": [
+    {
+      "kind": "told",
+      "id": "p1",
+      "text": "It came up.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p2",
+      "text": "It came up.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p3",
+      "text": "It came up.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p4",
+      "text": "It came up.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p5",
+      "text": "It came up.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p6",
+      "text": "Nobody left.",
+      "strong": []
+    }
+  ],
+  "staging": {
+    "language": "stage-language.v1",
+    "thread": "tower",
+    "stages": [
+      {
+        "kind": "scene",
+        "place": "cliff",
+        "light": "day",
+        "weather": "clear",
+        "things": {
+          "tower": {
+            "is": "lighthouse"
+          },
+          "keeper": {
+            "is": "person",
+            "look": "keeper"
+          }
+        },
+        "beats": [
+          {
+            "p": "p1",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          },
+          {
+            "p": "p2",
+            "shot": "close",
+            "main": "keeper"
+          },
+          {
+            "p": "p3",
+            "shot": "alone",
+            "main": "keeper"
+          },
+          {
+            "p": "p4",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          },
+          {
+            "p": "p5",
+            "shot": "alone",
+            "main": "tower"
+          },
+          {
+            "p": "p6",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          }
+        ]
+      }
+    ],
+    "drawings": []
+  },
+  "questions": ["Who came to ask him about it?"],
+  "integrity": {
+    "method": "canonical-json-sha256.v1",
+    "sha256": "c7e6e23f6751c30ca53879602f27a31bef821a9d4d7c2afc2253c16dd0663056"
+  }
+}

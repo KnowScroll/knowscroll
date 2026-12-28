@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "scroll-document.v4",
+  "assetId": "fixture-longest",
+  "revision": 1,
+  "language": "en",
+  "explanationUnitId": "fixture-longest-unit",
+  "title": "Extraordinarily complicated lighthouse bookkeeping in Dundee",
+  "dek": "The keeper wrote down every single ship that passed the harbour for thirty-one years, and then somebody came by to ask him about it all.",
+  "paragraphs": [
+    {
+      "kind": "told",
+      "id": "p1",
+      "text": "The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a.",
+      "strong": ["harbour master"]
+    },
+    {
+      "kind": "told",
+      "id": "p2",
+      "text": "He wrote on.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p3",
+      "text": "The office was called Donaudampfschifffahrtsgesellschaftskapitaenswitwenversicherung, and nobody could say it twice.",
+      "strong": ["nobody could say it twice"]
+    },
+    {
+      "kind": "quote",
+      "id": "p4",
+      "text": "The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on.",
+      "by": "The harbour master, in a letter to the company that owned the lighthouse, 1871"
+    },
+    {
+      "kind": "told",
+      "id": "p5",
+      "text": "The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p6",
+      "text": "Then somebody asked.",
+      "strong": []
+    },
+    {
+      "kind": "told",
+      "id": "p7",
+      "text": "The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on some evenings nobody came to ask him about it at all. The harbour master wrote every ship down in a long book, and on.",
+      "strong": []
+    }
+  ],
+  "staging": {
+    "language": "stage-language.v1",
+    "thread": "tower",
+    "stages": [
+      {
+        "kind": "scene",
+        "place": "cliff",
+        "light": "day",
+        "weather": "clear",
+        "things": {
+          "tower": {
+            "is": "lighthouse"
+          },
+          "keeper": {
+            "is": "person",
+            "look": "keeper"
+          }
+        },
+        "beats": [
+          {
+            "p": "p1",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          },
+          {
+            "p": "p2",
+            "shot": "close",
+            "main": "keeper"
+          },
+          {
+            "p": "p3",
+            "shot": "alone",
+            "main": "keeper"
+          }
+        ]
+      },
+      {
+        "kind": "scene",
+        "place": "beach",
+        "light": "day",
+        "weather": "clear",
+        "things": {
+          "tower": {
+            "is": "lighthouse"
+          },
+          "keeper": {
+            "is": "person",
+            "look": "keeper"
+          }
+        },
+        "beats": [
+          {
+            "p": "p4",
+            "shot": "quote"
+          },
+          {
+            "p": "p5",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          },
+          {
+            "p": "p6",
+            "shot": "alone",
+            "main": "tower"
+          },
+          {
+            "p": "p7",
+            "shot": "wide",
+            "things": ["tower", "keeper"]
+          }
+        ]
+      }
+    ],
+    "drawings": []
+  },
+  "questions": ["Who came to ask him about it?"],
+  "integrity": {
+    "method": "canonical-json-sha256.v1",
+    "sha256": "5c066ce0f7e433bbb69709b71a5f6667c3ef61b9f0e3392b26c951166fcfb9e7"
+  }
+}
