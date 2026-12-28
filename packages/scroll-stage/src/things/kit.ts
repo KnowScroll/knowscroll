@@ -1,3 +1,4 @@
+import { fitLetters } from '@knowscroll/scroll-model/stage';
 import { blob, curve, dot, line, shape, type Spot } from '../pen/marks.js';
 import type { Pen } from '../pen/pen.js';
 import { GOLD, INK, YELLOW, YELLOW_LIGHT, YELLOW_RGB } from '../pen/tones.js';
@@ -76,4 +77,16 @@ export function faded(pen: Pen, alpha: number, draw: () => void): void {
 /** The soft light round the thread of a story. */
 export function threadGlow(pen: Pen, { thread }: Stuff, x: number, y: number, radius: number, strength = 0.34): void {
   if (thread) pen.glow(x, y, radius, YELLOW_RGB, strength);
+}
+
+/** A word on an object, its letters shrunk until it fits `width`. */
+export function lettered(
+  pen: Pen,
+  words: string,
+  place: { readonly x: number; readonly y: number; readonly width: number; readonly most: number },
+  colour: string,
+): void {
+  if (words === '') return;
+  const size = fitLetters(words, place.width, place.most);
+  pen.text(words, place.x, place.y, { size, colour, align: 'center', face: 'display' });
 }
