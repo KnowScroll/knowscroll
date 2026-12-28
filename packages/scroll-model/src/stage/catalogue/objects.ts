@@ -176,11 +176,11 @@ export const OBJECTS = {
   screen: {
     size: [190, 130],
     rest: 'ground',
-    states: ['off', 'on', 'filling'],
+    states: ['off', 'on', 'filling', 'chart', 'broken'],
     lettering: 12,
     canBeThread: true,
     words: 'a large screen',
-    note: 'filling fills with small squares',
+    note: 'on shows a web page; filling fills with small squares; chart shows a rising line; broken is a page that does not load',
   },
   servers: {
     size: [150, 130],
