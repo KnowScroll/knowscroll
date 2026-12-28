@@ -140,66 +140,71 @@ function posts(pen: Pen, colour: string): void {
 
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
-  pen.sprite(`boat galley hull`, { left: -72, top: -62, width: 146, height: 66 }, look.detail, (sheet) => {
-    posts(sheet, ink);
-    outline(
-      sheet,
-      [
-        [-60, -34],
-        [-44, -23],
-        [0, -20],
-        [42, -23],
-        [55, -31],
-        [57, -12],
-        [72, -5],
-        [55, -3],
-        [44, 0],
-        [-38, 0],
-        [-52, -10],
-      ],
-      0.4,
-      11,
-    );
-    sheet.fill(ink);
-    cuts(sheet, cut, [
-      [-50, -18, 50, 1, 0.07],
-      [0, -15, 52, 1, -0.07],
-      [56, -5, 14, 0.8, 0],
-    ]);
-    cuts(sheet, mid, [
-      [-44, -6, 46, 0.8, 0.03],
-      [2, -5, 46, 0.8, -0.02],
-    ]);
-    // Shields hung over the side.
-    for (let index = 0; index < 9; index += 1) {
-      const x = -36 + index * 9.2;
-      dot(sheet, x, -20.5, 4.6, ink);
-      ring(sheet, x, -20.5, 3.3, 0.9, paper);
-      dot(sheet, x, -20.5, 1, paper);
-    }
-    // The eye that looks where she goes.
-    blob(
-      sheet,
-      [
-        [41, -14],
-        [47, -18],
-        [54, -15],
-        [47, -11],
-      ],
-      paper,
-    );
-    dot(sheet, 48.5, -14.6, 2.1, ink);
-    curve(
-      sheet,
-      [
-        [39, -19],
-        [47, -21],
-        [55, -18],
-      ],
-      false,
-    );
-    sheet.stroke(paper, 0.9);
-  });
+  pen.sprite(
+    `boat galley hull ${look.tones.ink}`,
+    { left: -72, top: -62, width: 146, height: 66 },
+    look.detail,
+    (sheet) => {
+      posts(sheet, ink);
+      outline(
+        sheet,
+        [
+          [-60, -34],
+          [-44, -23],
+          [0, -20],
+          [42, -23],
+          [55, -31],
+          [57, -12],
+          [72, -5],
+          [55, -3],
+          [44, 0],
+          [-38, 0],
+          [-52, -10],
+        ],
+        0.4,
+        11,
+      );
+      sheet.fill(ink);
+      cuts(sheet, cut, [
+        [-50, -18, 50, 1, 0.07],
+        [0, -15, 52, 1, -0.07],
+        [56, -5, 14, 0.8, 0],
+      ]);
+      cuts(sheet, mid, [
+        [-44, -6, 46, 0.8, 0.03],
+        [2, -5, 46, 0.8, -0.02],
+      ]);
+      // Shields hung over the side.
+      for (let index = 0; index < 9; index += 1) {
+        const x = -36 + index * 9.2;
+        dot(sheet, x, -20.5, 4.6, ink);
+        ring(sheet, x, -20.5, 3.3, 0.9, paper);
+        dot(sheet, x, -20.5, 1, paper);
+      }
+      // The eye that looks where she goes.
+      blob(
+        sheet,
+        [
+          [41, -14],
+          [47, -18],
+          [54, -15],
+          [47, -11],
+        ],
+        paper,
+      );
+      dot(sheet, 48.5, -14.6, 2.1, ink);
+      curve(
+        sheet,
+        [
+          [39, -19],
+          [47, -21],
+          [55, -18],
+        ],
+        false,
+      );
+      sheet.stroke(paper, 0.9);
+    },
+  );
 }
 
 export const galley: Ship = {

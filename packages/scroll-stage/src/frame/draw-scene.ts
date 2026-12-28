@@ -9,7 +9,7 @@ import { PALETTES, SMOKE_SKY, type Palette } from '../places/palette.js';
 import type { PlaceArt, PlaceView } from '../places/place.js';
 import { road } from '../places/road.js';
 import { drawSky } from '../places/sky.js';
-import { drawShare } from './draw-share.js';
+import { drawShare } from './share/draw-share.js';
 import { drawSupport } from './draw-support.js';
 import { drawThing, ROLLING_SPEED } from './draw-thing.js';
 import { drawWeatherBefore, drawWeatherBehind, smokiness } from './draw-weather.js';
@@ -80,6 +80,8 @@ function drawBackdrop(pen: Pen, frame: SceneFrame, view: FrameView, placeView: (
 }
 
 export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
+  // A hundred people cover the whole picture: nothing is drawn behind them.
+  if (frame.share?.alpha === 1) return drawShare(pen, frame.share, view);
   const art = artOf(frame);
   const palette = paletteOf(frame);
   const placeView = (light: Light): PlaceView => ({

@@ -135,46 +135,51 @@ function mast(pen: Pen, voyage: Voyage): void {
 
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid } = look.tones;
-  pen.sprite(`boat sail hull`, { left: -70, top: -36, width: 140, height: 40 }, look.detail, (sheet) => {
-    // The bowsprit, then the hull with a counter stern and a long forefoot.
-    line(
-      sheet,
-      [
-        [46, -23],
-        [70, -34],
-      ],
-      ink,
-      2.4,
-    );
-    outline(
-      sheet,
-      [
-        [-60, -25],
-        [-34, -20.5],
-        [0, -19],
-        [30, -20],
-        [59, -28],
-        [50, -13],
-        [36, -2],
-        [16, 0],
-        [-30, 0],
-        [-44, -8],
-        [-52, -17],
-      ],
-      0.5,
-      5,
-    );
-    sheet.fill(ink);
-    cuts(sheet, cut, [
-      [-55, -21.6, 52, 1.1, 0.075],
-      [-3, -17.4, 56, 1.1, -0.11],
-    ]);
-    cuts(sheet, mid, [
-      [-43, -12.6, 50, 0.9, 0.04],
-      [6, -10, 38, 0.9, -0.14],
-      [-32, -5.6, 58, 0.9, 0],
-    ]);
-  });
+  pen.sprite(
+    `boat sail hull ${look.tones.ink}`,
+    { left: -70, top: -36, width: 140, height: 40 },
+    look.detail,
+    (sheet) => {
+      // The bowsprit, then the hull with a counter stern and a long forefoot.
+      line(
+        sheet,
+        [
+          [46, -23],
+          [70, -34],
+        ],
+        ink,
+        2.4,
+      );
+      outline(
+        sheet,
+        [
+          [-60, -25],
+          [-34, -20.5],
+          [0, -19],
+          [30, -20],
+          [59, -28],
+          [50, -13],
+          [36, -2],
+          [16, 0],
+          [-30, 0],
+          [-44, -8],
+          [-52, -17],
+        ],
+        0.5,
+        5,
+      );
+      sheet.fill(ink);
+      cuts(sheet, cut, [
+        [-55, -21.6, 52, 1.1, 0.075],
+        [-3, -17.4, 56, 1.1, -0.11],
+      ]);
+      cuts(sheet, mid, [
+        [-43, -12.6, 50, 0.9, 0.04],
+        [6, -10, 38, 0.9, -0.14],
+        [-32, -5.6, 58, 0.9, 0],
+      ]);
+    },
+  );
 }
 
 export const sail: Ship = {

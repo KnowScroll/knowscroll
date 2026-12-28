@@ -1,25 +1,59 @@
 import type { ThingName } from '@knowscroll/scroll-model/stage';
+import { bank } from './bank.js';
 import { boat } from './boat/index.js';
+import { cart } from './cart.js';
+import { chimneys } from './chimneys.js';
 import { cloud } from './cloud.js';
+import { coach } from './coach.js';
+import { crowd } from './crowd.js';
 import { fire } from './fire.js';
+import { flag } from './flag.js';
 import { flower } from './flower.js';
+import { hand } from './hand/index.js';
+import { horse } from './horse.js';
+import { house } from './house.js';
 import { iceberg } from './iceberg.js';
 import { island } from './island.js';
+import { lighthouse } from './lighthouse.js';
 import { lightning } from './lightning.js';
 import type { DrawThing } from './look.js';
+import { mill } from './mill.js';
 import { mountain } from './mountain/index.js';
+import { person } from './person/index.js';
+import { portrait } from './portrait/index.js';
+import { rider } from './rider.js';
 import { rock } from './rock.js';
+import { sheaves } from './sheaves.js';
+import { strongbox } from './strongbox.js';
+import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
+  bank,
   boat,
+  cart,
+  chimneys,
   cloud,
+  coach,
+  crowd,
   fire,
+  flag,
   flower,
+  hand,
+  horse,
+  house,
   iceberg,
   island,
+  lighthouse,
   lightning,
+  mill,
   mountain,
+  person,
+  portrait,
+  rider,
   rock,
+  sheaves,
+  strongbox,
+  warehouse,
   wave,
 };

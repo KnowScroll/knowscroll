@@ -213,3 +213,6 @@ export * from './v2/index.js';
 
 /** `scroll-document.v3`, beside v1 and v2 (#759). */
 export * from './v3/index.js';
+
+/** `scroll-document.v4`: a story in paragraphs, with a stage above it (#1130). */
+export * from './scroll/index.js';

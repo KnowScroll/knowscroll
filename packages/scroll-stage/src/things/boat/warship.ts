@@ -128,7 +128,7 @@ function superstructure(pen: Pen, { look, wreck }: Voyage): void {
 function hull(pen: Pen, { look }: Voyage): void {
   const { ink, cut, mid, paper } = look.tones;
   pen.sprite(
-    `boat warship hull ${look.sign}`,
+    `boat warship hull ${look.sign} ${look.tones.ink}`,
     { left: -72, top: -36, width: 144, height: 40 },
     look.detail,
     (sheet) => {

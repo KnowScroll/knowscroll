@@ -1,0 +1,51 @@
+import { isThingName, THINGS, type ThingEntry, type ThingName } from '@knowscroll/scroll-model/stage';
+import { describe, expect, it } from 'vitest';
+import { DARK_TONES, PALE_TONES } from '../pen/tones.js';
+import { CheckingPen, type KnownSprites } from '../test-support/checking-pen.js';
+import { THING_ART } from './index.js';
+import type { Look } from './look.js';
+
+const drawn = Object.keys(THING_ART).filter(isThingName);
+const TIMES = [0, 0.7, 3.3, 41.9];
+
+/** Everything a story can ask of a thing: each look in each state, on the way from one to the next, few and many, near and far. */
+function* asked(name: ThingName): Generator<Look> {
+  const entry: ThingEntry = THINGS[name];
+  const looks = entry.looks ?? [''];
+  const counts = entry.count ?? [1];
+  let index = 0;
+  for (const look of looks)
+    for (const [at, state] of entry.states.entries())
+      for (const count of counts)
+        for (const share of [1, 0.4]) {
+          const next = entry.states[at + 1] ?? entry.states[0];
+          const travels = entry.travels === true && index % 2 === 1;
+          index += 1;
+          yield {
+            time: TIMES[index % TIMES.length] ?? 0,
+            is: (asking) => (asking === state ? share : 0) + (asking === next ? 1 - share : 0),
+            look,
+            count,
+            sign: entry.lettering === undefined ? '' : 'BANK'.slice(0, entry.lettering),
+            thread: entry.canBeThread === true && index % 3 === 0,
+            moving: travels ? 1 : 0,
+            travelled: index * 13.7,
+            detail: index % 2 === 0 ? 1 : 2.4,
+            tones: index % 5 === 0 ? PALE_TONES : DARK_TONES,
+            seed: index * 7,
+          };
+        }
+}
+
+describe('the drawings of things', () => {
+  const known: KnownSprites = new Map();
+
+  it.each(drawn)('draws %s in every state', (name) => {
+    for (const look of asked(name)) {
+      const pen = new CheckingPen(known);
+      THING_ART[name]?.(pen, look);
+      expect(pen.finish()).toEqual([]);
+      expect(pen.marks.length).toBeGreaterThan(0);
+    }
+  });
+});

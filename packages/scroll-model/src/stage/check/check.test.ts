@@ -99,6 +99,13 @@ describe('checking a staging', () => {
   it('says where a wrong shape is', () => {
     expect(faults(staging({ ...lamp, light: 'noon' })).join()).toContain('stages.0.light');
   });
+
+  it('still says what is wrong with the other stages when one has a wrong shape', () => {
+    const wrong = { ...staging(lamp), stages: [{ ...lamp, light: 'noon' }, beats({ small: 'dog' })] };
+    const found = faults(wrong).join();
+    expect(found).toContain('stages.0.light');
+    expect(found).toContain('stages.1.beats.0.small: ');
+  });
 });
 
 describe('what a text says', () => {

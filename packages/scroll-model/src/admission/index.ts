@@ -17,3 +17,7 @@ export {
   type DocumentOutcome,
   type ValidateOptions,
 } from '../validate.js';
+
+/** A Scroll and its pictures, checked before they are stored. A phone reads what was checked (`readScroll`) and never needs this code. */
+export { checkScroll, sealScroll, stagedParagraphs } from '../scroll/check.js';
+export { checkStaging, shapeFaults, type Checked, type Fault, type StagedParagraph } from '../stage/check/index.js';

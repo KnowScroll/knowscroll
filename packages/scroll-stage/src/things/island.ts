@@ -133,7 +133,7 @@ function land(pen: Pen, look: Look): void {
 export const island: DrawThing = (pen, look) => {
   palm(pen, [-22, -40], [-48, -76], look, 0);
   palm(pen, [20, -40], [40, -68], look, 2);
-  pen.sprite(`island land`, { left: -130, top: -58, width: 260, height: 64 }, look.detail, (sheet) =>
+  pen.sprite(`island land ${look.tones.ink}`, { left: -130, top: -58, width: 260, height: 64 }, look.detail, (sheet) =>
     land(sheet, look),
   );
   for (const [x, size] of [

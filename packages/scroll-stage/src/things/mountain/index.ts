@@ -221,10 +221,15 @@ export const mountain: DrawThing = (pen, look) => {
   const name = look.look === 'cliff' || look.look === 'volcano' ? look.look : 'peak';
   const kind = KINDS[name];
   const erupting = look.is('erupting');
-  pen.sprite(`mountain ${name}`, { left: -152, top: -176, width: 304, height: 182 }, look.detail, (sheet) => {
-    kind.body(sheet, look);
-    pines(sheet, name === 'cliff' ? [-132, -118, -104, -78] : [-124, -112, -101, 92, 104, 121], look);
-  });
+  pen.sprite(
+    `mountain ${name} ${look.tones.ink}`,
+    { left: -152, top: -176, width: 304, height: 182 },
+    look.detail,
+    (sheet) => {
+      kind.body(sheet, look);
+      pines(sheet, name === 'cliff' ? [-132, -118, -104, -78] : [-124, -112, -101, 92, 104, 121], look);
+    },
+  );
   kind.life?.(pen, look);
   // A sleeping volcano still breathes a little.
   if (name === 'volcano' && erupting < 1) {

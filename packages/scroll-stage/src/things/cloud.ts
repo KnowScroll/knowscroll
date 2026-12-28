@@ -45,7 +45,9 @@ function paint(pen: Pen, dark: boolean): void {
   pen.clip();
   // The shadow along its belly.
   pen.beginPath();
-  pen.ellipse(2, 8, 84, 19, 0, 0, TAU);
+  pen.moveTo(-78, 3);
+  pen.quadraticCurveTo(2, -25, 80, 3);
+  pen.closePath();
   pen.fill(dark ? WARM[3] : WARM[0]);
   cuts(pen, dark ? WARM[2] : WARM[1], [
     [-66, -7, 46, 1.2, 0],
