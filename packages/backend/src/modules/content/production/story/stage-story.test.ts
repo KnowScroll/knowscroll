@@ -2,7 +2,8 @@ import type { Staging } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { Ask } from './ask.js';
 import type { ToldStory } from './make-story.js';
-import { stageStory, type Eyes } from './stage-story.js';
+import type { Eyes } from './look-at-pictures.js';
+import { stageStory } from './stage-story.js';
 
 const TOLD: ToldStory = {
   plan: {
@@ -130,6 +131,34 @@ describe('staging a story', () => {
       'pictures-seen-2': '{}',
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ staging: { stages: [{ light: 'night' }] } });
+  });
+
+  it('looks at a thing it had to draw before the thing goes into a picture', async () => {
+    const wants = JSON.parse(staging('lamp', 'dark')) as { stages: { things: object }[] };
+    const written = JSON.stringify({
+      ...wants,
+      make: { 'oil-lamp': { words: 'an oil lamp', height: 14, rest: 'table' } },
+      stages: [{ ...wants.stages[0], things: { lamp: { is: 'lamp' }, old: { drawn: 'oil-lamp' } } }],
+    });
+    const strokes = (r: number) =>
+      JSON.stringify({
+        strokes: [
+          { draw: 'circle', at: [50, 50], r, tone: 'ink' },
+          { draw: 'bar', from: [50, 5], to: [50, 95], width: 6, tone: 'ink' },
+        ],
+      });
+    const { ask, eyes, asked } = scripted({
+      pictures: written,
+      'thing-oil-lamp': strokes(20),
+      'right-oil-lamp-1': '{"p1":{"verdict":"unreadable","why":"It is a wheel.","do":""}}',
+      'thing-oil-lamp-seen-1': strokes(40),
+      'right-oil-lamp-2': '{"p1":{"verdict":"good"}}',
+      'right-0': GOOD,
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({
+      staging: { drawings: [{ id: 'oil-lamp.v1', strokes: [{ r: 40 }, {}] }] },
+    });
+    expect(asked).toContain('seen-oil-lamp-1-0');
   });
 
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {

@@ -9,4 +9,5 @@ export { THING_MAKER_VERSION } from './thing-maker.js';
 export type { Ask, Unfinished } from './ask.js';
 export { paragraphsOf, tellStory, type NoStory, type StoryResearch, type ToldStory } from './make-story.js';
 export { PICTURE_CHECK_VERSION, type LookRequest, type Still, type Verdict, type Verdicts } from './picture-check.js';
-export { stageStory, type Eyes, type StagedStory } from './stage-story.js';
+export type { Eyes } from './look-at-pictures.js';
+export { stageStory, type StagedStory } from './stage-story.js';
