@@ -86,6 +86,13 @@ function drawSheaf(pen: Pen, straw: string, ink: string): void {
     ],
     ink,
   );
+  const ears = [-0.45, 0.45, -0.32, 0.32, -0.16, 0.16, 0].map((side) => {
+    const lean = -Math.PI / 2 + side * 2;
+    const foot = [side * 6 + Math.cos(lean) * 12.6, -18 + Math.sin(lean) * 12.6] as const;
+    return { side, lean, foot };
+  });
+  // Every ear has its stalk, so that none floats free of the bundle.
+  for (const { side, foot } of ears) line(pen, [[side * 5, -18], foot], ink, 2.4);
   pen.beginPath();
   for (let stalk = 0; stalk < 8; stalk += 1) {
     const side = stalk / 7 - 0.5;
@@ -93,22 +100,7 @@ function drawSheaf(pen: Pen, straw: string, ink: string): void {
   }
   pen.fill(straw);
   // The outer ears nod under their weight.
-  for (const side of [-0.45, 0.45, -0.32, 0.32, -0.16, 0.16, 0]) {
-    const lean = -Math.PI / 2 + side * 2;
-    const x = side * 6 + Math.cos(lean) * 12.6;
-    const y = -18 + Math.sin(lean) * 12.6;
-    // Its stalk, so that no ear floats free of the bundle.
-    line(
-      pen,
-      [
-        [side * 5, -18],
-        [x, y],
-      ],
-      ink,
-      2.4,
-    );
-    drawEar(pen, x, y, lean + side * 0.7, straw, ink);
-  }
+  for (const { side, lean, foot } of ears) drawEar(pen, foot[0], foot[1], lean + side * 0.7, straw, ink);
   shape(
     pen,
     [
