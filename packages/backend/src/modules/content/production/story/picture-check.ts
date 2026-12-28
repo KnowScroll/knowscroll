@@ -9,7 +9,7 @@ import { readJsonReply, type StepRequest, type StepResult } from './step.js';
  * right for its paragraph. What a model built itself, a bench or a drawing of its own, is looked at by somebody who does not know the
  * story, because nobody else can say whether it can be recognised.
  */
-export const PICTURE_CHECK_VERSION = 'picture-check.v3';
+export const PICTURE_CHECK_VERSION = 'picture-check.v4';
 
 /** The picture of one paragraph as a reader sees it, without a word of the text. */
 export interface Still {
@@ -68,7 +68,7 @@ const COMPARE = `You check the pictures of a short true story on a phone. For ea
 Give each picture one verdict:
 - "good": it shows what the paragraph tells, or something plainly right for it.
 - "weak": true, but beside the point; or the thing that counts is one of many small ones; or it is the same as the picture before although something new is told.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not.
+- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that stands in for another (a kettle where the text has a geyser), a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the paragraph does not.
 - "unreadable": only for a picture with "seen": nobody could tell what the main thing is.
 What is never a fault:
 - the style: people are plain black figures without faces, sizes may be told large, a setting may be simple;
