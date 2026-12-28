@@ -12,6 +12,7 @@ export {
 export {
   askForWords,
   askToMendWords,
+  readMendedWords,
   readWords,
   STORY_WRITER_VERSION,
   wordsOfParagraph,

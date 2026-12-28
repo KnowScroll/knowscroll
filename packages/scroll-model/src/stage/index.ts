@@ -14,6 +14,8 @@ export type {
   Camera,
   MapFrame,
   MapSpot,
+  MapState,
+  MapTraveller,
   Picture,
   PlacedThing,
   PlacedWords,

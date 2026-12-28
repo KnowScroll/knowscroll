@@ -1,6 +1,6 @@
 import type { ThingName } from '../catalogue/index.js';
 import type { Drawing, Stroke } from '../drawing.js';
-import type { MapPlace, MapStage, BenchStage } from '../language.js';
+import type { BenchStage, MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Light, PlaceName, Weather } from '../places.js';
 
 /** Something on its way from one state to the next. `share` is 0 at `from` and 1 at `to`. */
@@ -81,6 +81,9 @@ export interface SceneFrame {
   readonly share: { readonly part: number; readonly inside: 'light' | 'town'; readonly alpha: number } | null;
 }
 
+export type MapTraveller = NonNullable<MapBeat['travel']>['by'];
+export type MapState = NonNullable<MapPlace['state']>;
+
 export interface MapFrame {
   readonly kind: 'map';
   readonly land: MapStage['land'];
@@ -93,7 +96,7 @@ export interface MapFrame {
     readonly y: number;
     readonly alpha: number;
     readonly scale: number;
-    readonly state: Between<string>;
+    readonly state: Between<MapState>;
     readonly thread: boolean;
     readonly seed: number;
   }[];
@@ -105,10 +108,9 @@ export interface MapFrame {
     readonly drawn: number;
   }[];
   readonly travel: {
-    readonly by: string;
+    readonly by: MapTraveller;
     readonly from: MapSpot;
     readonly to: MapSpot;
-    readonly share: number;
     readonly alpha: number;
   } | null;
   readonly ring: {
@@ -117,8 +119,11 @@ export interface MapFrame {
     readonly rx: number;
     readonly ry: number;
     readonly alpha: number;
+    /** Its size, on its lower edge: "12 miles". */
+    readonly words: PlacedWords;
   } | null;
-  readonly villages: number;
+  /** The villages to be seen now, the nearest to the middle first. */
+  readonly villages: readonly MapSpot[];
   readonly number: PlacedWords | null;
 }
 export interface MapSpot {

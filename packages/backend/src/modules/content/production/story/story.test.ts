@@ -4,7 +4,8 @@ import type { EvidencePassage } from '../evidence.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { readStory } from './story-plan.js';
-import { readWords, type StoryWriterInput } from './story-writer.js';
+import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
+import { copiedFrom, wrongFigures } from './words-check.js';
 
 const passage = (handle: string, text: string): EvidencePassage => ({
   handle,
@@ -59,13 +60,13 @@ describe('the story step', () => {
     });
   });
   it('refuses a passage that does not exist', () => {
-    const cited = { text: 'The lamp went dark', cites: ['e9'] };
+    const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: ['e9'] };
     const plan = {
       follow: 'the keepers',
+      wants: 'to keep the light',
       stake: 'three lives',
-      opening: cited,
-      turn: cited,
-      vivid: [cited, cited, cited, cited],
+      beats: [{ ...beat, link: 'open' }, beat, beat, beat, beat],
+      inside: null,
       thread: { object: 'the lamp', opens: 'dark', closes: 'lit' },
       lastLine: 'The lamp was lit again.',
     };
@@ -120,6 +121,26 @@ describe('the words step', () => {
     expect(
       read({ quote: 'The clock was stopped, the beds were empty', by: 'the relief keeper', cites: ['e2'] }),
     ).toMatchObject({ ok: true });
+  });
+  it('mends one paragraph and leaves the rest', () => {
+    const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
+    const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }), input);
+    expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler } } } });
+  });
+  it('knows a small number in either writing, and no copy in a long name', () => {
+    expect(wrongFigures('It ticked five times a second.', ['It runs at 5 ticks per second.'])).toEqual([]);
+    expect(wrongFigures('It ticked five times a second.', ['It runs at 5.5 ticks per second.'])).toEqual(['five']);
+    const source = 'he went to the National High Tech Crime Unit of the Wiltshire Constabulary in May';
+    expect(copiedFrom('So the National High Tech Crime Unit of the Wiltshire Constabulary came.', [source], 9)).toEqual(
+      [],
+    );
+    expect(
+      copiedFrom(
+        'He said a loan that could take many years to repay.',
+        ['a loan that could take many years to repay'],
+        9,
+      ),
+    ).toHaveLength(1);
   });
   it('refuses a title that asks', () => {
     expect(problems(read(good, { title: 'Why the lamp went dark' }))).toContain('a title is a thing');

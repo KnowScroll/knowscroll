@@ -1,7 +1,8 @@
 import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Direction } from '../places.js';
-import type { Between, Camera, MapFrame, MapSpot, PlacedWords } from './frame.js';
+import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords } from './frame.js';
 import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
+import { layVillages } from './villages.js';
 import { bigNumber, swap } from './words.js';
 
 const CENTRE: MapSpot = { x: STAGE_WIDTH / 2, y: -186 };
@@ -56,7 +57,6 @@ export function layPlaces(places: Readonly<Record<string, MapPlace>>): ReadonlyM
   return new Map(spots.map(({ id, x, y }) => [id, { x, y }]));
 }
 
-type MapState = NonNullable<MapPlace['state']>;
 interface Moment {
   readonly beat: MapBeat;
   readonly shown: ReadonlySet<string>;
@@ -67,6 +67,7 @@ export interface PreparedMap {
   readonly stage: MapStage;
   readonly thread: string;
   readonly spots: ReadonlyMap<string, MapSpot>;
+  readonly villages: readonly MapSpot[];
   readonly moments: readonly Moment[];
 }
 
@@ -87,7 +88,8 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
     const shown = beat.show.map((id) => spots.get(id)).filter((spot) => spot !== undefined);
     return { beat, shown: new Set(beat.show), states: new Map(states), camera: cameraOn(shown) };
   });
-  return { stage, thread, spots, moments };
+  const villages = layVillages(Math.max(...stage.beats.map((beat) => beat.villages ?? 0)), [...spots.values()]);
+  return { stage, thread, spots, villages, moments };
 }
 
 const NAME_SIZE = 16;
@@ -113,7 +115,7 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
   const share = ease((inside - index - 0.18) / 0.64);
   const spotOf = (id: string): MapSpot => map.spots.get(id) ?? CENTRE;
   const places = Object.entries(map.stage.places).map(([id, place], order) => {
-    const state: Between<string> = {
+    const state: Between<MapState> = {
       from: before.states.get(id) ?? 'quiet',
       to: after.states.get(id) ?? 'quiet',
       share,
@@ -148,14 +150,20 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
     travel: swap(before, after, share, ({ beat }, alpha) =>
       beat.travel === undefined
         ? null
-        : { by: beat.travel.by, from: spotOf(beat.travel.from), to: spotOf(beat.travel.to), share: alpha, alpha },
+        : { by: beat.travel.by, from: spotOf(beat.travel.from), to: spotOf(beat.travel.to), alpha },
     ),
     ring: swap(before, after, share, ({ beat }, alpha) =>
-      beat.ring === undefined ? null : { ...spotOf(beat.ring.around), rx: 186, ry: 146, alpha },
+      beat.ring === undefined ? null : ringOf(beat.ring.text, spotOf(beat.ring.around), alpha),
     ),
-    villages: Math.round(mix(before.beat.villages ?? 0, after.beat.villages ?? 0, share)),
+    villages: map.villages.slice(0, Math.round(mix(before.beat.villages ?? 0, after.beat.villages ?? 0, share))),
     number: swap(before, after, share, (moment, alpha) => bigNumber(moment.beat.number, alpha)),
   };
+}
+
+const RING = { rx: 186, ry: 146 };
+function ringOf(text: string, spot: MapSpot, alpha: number): MapFrame['ring'] {
+  const size = fitLetters(text, 150, 15);
+  return { ...spot, ...RING, alpha, words: { text, x: spot.x, y: Math.min(spot.y + RING.ry + 5, -12), size, alpha } };
 }
 
 function joinsOf(before: Moment, after: Moment, share: number, spotOf: (id: string) => MapSpot): MapFrame['joins'] {
