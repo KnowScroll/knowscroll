@@ -1,13 +1,13 @@
 import { checkStaging, shapeFaults, type Fault, type StagedParagraph } from '@knowscroll/scroll-model/admission';
 import { STAGE_LANGUAGE_VERSION, STAGE_LIMITS, type Drawing, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
-import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v2';
+export const STAGE_WRITER_VERSION = 'stage-writer.v3';
 
 /** A thing the library lacks, asked for by name. Another step draws it. */
 const WantedThing = z.strictObject({
@@ -62,6 +62,7 @@ WHAT MAKES IT GOOD
 - The cover is the first picture. It has to make somebody stop.
 - "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a bench, or a place on a map.
 - Never show what the text does not say. A person whose looks we do not know is simply a person.
+- A state means what it says: "broken" is broken, not old, stopped or unwanted. Two things of one kind in the text are the same kind in the picture: a second pocket watch is a pocket watch.
 - One picture, one thought. Two or three things are plenty.
 
 ${stageGuide()}
@@ -73,8 +74,8 @@ ${EXAMPLE_TEXT}
 
 ${JSON.stringify(EXAMPLE_STAGING)}
 
-AN EXAMPLE OF A BENCH, from another story, where p4 says that a key goes into a lock and p5 that its teeth lift four pins
-${JSON.stringify(EXAMPLE_BENCH)}
+TWO EXAMPLES OF A BENCH, from other stories
+${EXAMPLE_BENCHES.map(({ text, bench }) => `${text}\n${JSON.stringify(bench)}`).join('\n\n')}
 
 THE ANSWER is one JSON object and nothing else: {"thread": "...", "stages": [...], "make": {...}}. Leave "make" out when nothing is missing.
 - Every paragraph has exactly one beat, in order, and names it in "p".
@@ -107,6 +108,17 @@ ${faultLines(faults)}
 
 Stages, beats and things are counted from 0: "stages.2.beats.0.main" is the "main" of the first beat of the third stage.
 Send back only what you change, as one JSON object: {"stages": {"2": {the whole third stage, put right}}}, with "thread" or "make" beside it if they change. If a paragraph has no picture or the order is wrong, send all stages as a list: {"stages": [...]}.`,
+  };
+}
+
+/** The way back for what somebody saw wrong. The writer has to change the picture, and cannot argue with the eye. */
+export function askToMendWhatWasSeen(input: StageWriterInput, before: string, faults: readonly Fault[]): StepRequest {
+  const { system, user } = askToMendPictures(input, before, faults);
+  return {
+    system,
+    user: `${user}
+
+Somebody looked at the drawn pictures and saw this. Change every picture that is false or unreadable, and the weak ones where you can. What a stranger does not recognise must become simpler: another shot, a thing of the list that everybody knows, the person or the place itself, or a bench of ready pieces instead of your own strokes. Use only what the list offers, and leave the good pictures as they are.`,
   };
 }
 

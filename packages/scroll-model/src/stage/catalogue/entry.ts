@@ -19,6 +19,11 @@ export interface ThingEntry {
   /** Width and height in stage units at its natural size. A standing grown-up is 46 high; all other things are true to that where the eye would mind. */
   readonly size: readonly [width: number, height: number];
   readonly rest: Rest;
+  /**
+   * The share of that size it gets in a picture with others. Furniture is drawn large, to be seen alone, and beside people it must not
+   * stand as high as they do. Things that rest on a table have a share of their own (`layout/kind.ts`).
+   */
+  readonly inCompany?: number;
   /** The states it can be in. The first is the one it starts in. Every change between two states is animated by the drawing. */
   readonly states: readonly [string, ...string[]];
   /** Kinds of this thing. The first is used when the writer names none. */
