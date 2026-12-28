@@ -1,3 +1,4 @@
+import type { PieceName } from '../pieces/index.js';
 import type { ThingName } from '../catalogue/index.js';
 import type { Drawing, Stroke } from '../drawing.js';
 import type { BenchStage, MapBeat, MapPlace, MapStage } from '../language.js';
@@ -131,6 +132,27 @@ export interface MapSpot {
   readonly y: number;
 }
 
+interface PartPlace {
+  readonly id: string;
+  /** Its middle on the sheet before it moved, and how far it has gone from there. */
+  readonly pivot: MapSpot;
+  readonly dx: number;
+  readonly dy: number;
+  readonly turn: number;
+  readonly alpha: number;
+  readonly thread: boolean;
+}
+export type BenchPartFrame =
+  | (PartPlace & { readonly kind: 'drawn'; readonly strokes: readonly Stroke[] })
+  | (PartPlace & {
+      readonly kind: 'piece';
+      readonly name: PieceName;
+      readonly width: number;
+      readonly height: number;
+      readonly state: Between<string>;
+      readonly seed: number;
+    });
+
 export interface BenchFrame {
   readonly kind: 'bench';
   readonly sheet: BenchStage['sheet'];
@@ -138,16 +160,7 @@ export interface BenchFrame {
   readonly origin: MapSpot;
   readonly unit: number;
   readonly camera: Camera;
-  readonly parts: readonly {
-    readonly id: string;
-    readonly strokes: readonly Stroke[];
-    readonly dx: number;
-    readonly dy: number;
-    readonly turn: number;
-    readonly pivot: MapSpot;
-    readonly alpha: number;
-    readonly thread: boolean;
-  }[];
+  readonly parts: readonly BenchPartFrame[];
   readonly label: (PlacedWords & { readonly to: MapSpot }) | null;
   readonly number: PlacedWords | null;
 }

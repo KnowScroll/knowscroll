@@ -1,5 +1,5 @@
 import { THINGS, type ThingEntry } from './catalogue/index.js';
-import type { BenchBeat, MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
+import type { BenchBeat, MapBeat, MapStage, Move, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
 import { PLACES } from './places.js';
 import { visibleIn } from './check/scene.js';
 
@@ -110,9 +110,27 @@ function describeMapBeat(stage: MapStage, beat: MapBeat): string {
   return `${parts.join('; ')}.`;
 }
 
-const MOVES = { slide: 'moves', turn: 'turns', bend: 'is pulled', show: 'appears', hide: 'is gone' } as const;
+function describeMove(move: Move): string {
+  const part = `the ${spoken(move.part)}`;
+  switch (move.do) {
+    case 'slide':
+      return `${part} moves`;
+    case 'turn':
+      return `${part} turns`;
+    case 'bend':
+      return `${part} is pulled`;
+    case 'grow':
+      return `${part} changes its size`;
+    case 'become':
+      return `${part} is now ${spoken(move.state)}`;
+    case 'show':
+      return `${part} appears`;
+    case 'hide':
+      return `${part} is gone`;
+  }
+}
 const describeBenchBeat = (words: string, beat: BenchBeat): string => {
-  const moves = (beat.moves ?? []).map((move) => `the ${spoken(move.part)} ${MOVES[move.do]}`);
+  const moves = (beat.moves ?? []).map(describeMove);
   return moves.length === 0 ? `${words}.` : `${words}: ${list(moves)}.`;
 };
 

@@ -6,9 +6,11 @@ export { isThingName, PERSON_LOOKS, THING_NAMES, THINGS, type ThingEntry, type T
 export { describeStaging } from './describe.js';
 export { boundsOf, Drawing, Stroke, TONES, type Point, type Tone } from './drawing.js';
 export * from './language.js';
+export { PIECE_NAMES, PIECES, type PieceEntry, type PieceName } from './pieces/index.js';
 export * from './places.js';
 export type {
   BenchFrame,
+  BenchPartFrame,
   Between,
   Camera,
   MapFrame,
