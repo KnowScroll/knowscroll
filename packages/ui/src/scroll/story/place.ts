@@ -12,8 +12,8 @@ export interface Place {
   readonly letGo: () => void;
   /** The page starts to glide by itself. */
   readonly glides: () => void;
-  /** Whether it has glided since this was last asked. */
-  readonly glided: () => boolean;
+  /** A hand is on the page. Says whether a glide has to be stopped for it. */
+  readonly taken: () => boolean;
   readonly showControls: (shown: boolean) => void;
 }
 
@@ -22,10 +22,13 @@ export function createPlace(start: number): Place {
   let kept: number | null = start;
   let controls: Controls = controlsAtStart;
   let gliding = false;
+  let stopped = false;
   return {
     top: () => top,
     moved(next) {
-      controls = controlsAfterScroll(controls, next - top);
+      // The browser tells of the last part of a glide only after it was stopped, and that is not the reader's own move.
+      if (!stopped) controls = controlsAfterScroll(controls, next - top);
+      stopped = false;
       top = next;
       return controls.shown;
     },
@@ -39,10 +42,13 @@ export function createPlace(start: number): Place {
     glides() {
       gliding = true;
     },
-    glided() {
-      const was = gliding;
+    taken() {
+      kept = null;
+      const stops = gliding;
       gliding = false;
-      return was;
+      // One tap is two events, a pointer and a touch, and the second finds the glide stopped already.
+      stopped ||= stops;
+      return stops;
     },
     showControls(shown) {
       controls = controlsSet(shown);

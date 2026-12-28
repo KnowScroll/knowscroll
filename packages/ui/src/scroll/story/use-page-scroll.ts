@@ -20,7 +20,6 @@ import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
 import { scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
-import { scrollableNodeOf } from './scroller';
 import type { StoryPage } from './use-story-page';
 
 /** A place that is kept while the page settles: letters load, a card opens, the phone is turned. */
@@ -82,11 +81,7 @@ export function usePageScroll(
   }, [here]);
   // A glide the reader started stops under a finger or a wheel. Otherwise it goes on below the tap, and hides what the tap called up.
   const taken = useCallback(() => {
-    here.letGo();
-    if (!here.glided()) return;
-    stopScrolling(scroller);
-    // The browser tells of the last part of the glide only after this, and that was not the reader's own move either.
-    here.put(scrollableNodeOf(scroller)?.scrollTop ?? here.top());
+    if (here.taken()) stopScrolling(scroller);
   }, [here]);
   usePersonInput(scroller, taken);
   const onSettled = useCallback(() => {

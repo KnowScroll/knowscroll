@@ -100,13 +100,14 @@ test('on a Reel up is something new, down the one before, left and right the par
   expect(opened(commands)).toBe(4);
 });
 
-test('a short drag, a drag at the edge of the screen and a pinch turn nothing', async ({ page }) => {
+test('a short drag, a drag from Share, a drag at the edge of the screen and a pinch turn nothing', async ({ page }) => {
   const { commands } = await exploreReels(page);
   const at = await middleOf(stage(page));
   const slow = await fingerDown(page, at);
   await slow.to({ x: at.x, y: at.y - 200 });
   await slow.to({ x: at.x, y: at.y - 10 }, 12);
   await slow.up();
+  await swipe(page, await middleOf(page.getByRole('button', { name: 'Share', exact: true })), { y: -200 });
   await swipe(page, { x: 12, y: at.y }, right);
   await swipe(page, { x: phone.width - 12, y: at.y }, left);
   await pinchOut(page, at);

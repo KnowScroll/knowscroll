@@ -80,8 +80,10 @@ test('a story fills the phone: the tab bar is away, and the controls step back w
   await expect(controls(page)).toHaveCSS('opacity', '1');
   await page.mouse.click(180, 200);
   await expect(controls(page)).toHaveCSS('opacity', '0');
+  const before = await topOf(page);
   await page.keyboard.press('Tab');
   await expect(controls(page)).toHaveCSS('opacity', '1');
+  expect(await topOf(page)).toBe(before);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(cover(page)).toBeVisible();
   await expect(tabBar(page)).toBeVisible();
@@ -122,6 +124,8 @@ test('Like, Save, Share, Ask and More are on one row, and each does its work', a
   expect(new Set(middles).size).toBe(1);
   await row.getByRole('button', { name: 'Share' }).click();
   await expect(page.getByTestId('moment-quote')).toContainText(first.text);
+  // The sheet listens to Escape once it has the focus.
+  await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await row.getByRole('button', { name: 'More' }).click();
   const sheet = page.getByRole('dialog', { name: 'More' });
@@ -133,6 +137,19 @@ test('Like, Save, Share, Ask and More are on one row, and each does its work', a
   await expect(page.getByTestId('story-picture-words').first()).toBeAttached();
   await controls(page).getByRole('button', { name: 'Ask about this' }).click();
   await expect(page.getByText(manchester.questions[0]!)).toBeVisible();
+});
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+  test('a tap while the page still glides stops it and brings the controls', async ({ page }) => {
+    await openFromExplore(page);
+    await key(page, 'End');
+    await expect.poll(() => topOf(page)).toBeGreaterThan(900);
+    await page.touchscreen.tap(180, 200);
+    await expect(controls(page)).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('story-top')).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('story-next')).not.toBeInViewport();
+  });
 });
 
 test('at the end are the actions and the edge of the next cover, and it leads there', async ({ page }) => {
