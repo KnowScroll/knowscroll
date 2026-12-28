@@ -13,6 +13,9 @@ import { whale } from './animals/whale.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
+import { brain } from './body/brain.js';
+import { heart } from './body/heart.js';
+import { nerve } from './body/nerve.js';
 import { cart } from './cart.js';
 import { chimneys } from './chimneys.js';
 import { cloud } from './cloud.js';
@@ -65,6 +68,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bird,
   'black-hole': blackHole,
   boat,
+  brain,
   cart,
   car,
   cat,
@@ -82,6 +86,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   flower,
   frog,
   hand,
+  heart,
   horse,
   house,
   iceberg,
@@ -91,6 +96,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   mill,
   moon,
   mountain,
+  nerve,
   person,
   plane,
   planet,
