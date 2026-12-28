@@ -31,7 +31,11 @@ export const StoryPlan = z.object({
     .min(5)
     .max(10),
   /** How the thing works, for a story that turns on it: shown once, at the beat that needs it. */
-  inside: z.object({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(4) }).nullable(),
+  inside: z.preprocess(
+    // A model that sends the bare steps means the middle of the story, where the explaining belongs.
+    (inside) => (Array.isArray(inside) ? { beat: 4, steps: inside } : inside),
+    z.object({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(4) }).nullable(),
+  ),
   thread: z.object({
     object: z.string().min(2).max(100),
     opens: z.string().min(3).max(240),
