@@ -1,6 +1,9 @@
-import type { ThingName } from '@knowscroll/scroll-model/stage';
+import { bear } from './animals/bear.js';
 import { cat } from './animals/cat.js';
+import { cow } from './animals/cow.js';
 import { dog } from './animals/dog.js';
+import { rat } from './animals/rat.js';
+import { sheep } from './animals/sheep.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
@@ -36,9 +39,11 @@ import { strongbox } from './strongbox.js';
 import { sun } from './sun.js';
 import { warehouse } from './warehouse.js';
 import { wave } from './wave.js';
+import type { ThingName } from '@knowscroll/scroll-model/stage';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
+  bear,
   'black-hole': blackHole,
   boat,
   cart,
@@ -47,6 +52,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   cloud,
   coach,
   comet,
+  cow,
   crowd,
   dog,
   earth,
@@ -66,9 +72,11 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   person,
   planet,
   portrait,
+  rat,
   rider,
   rock,
   sheaves,
+  sheep,
   star,
   strongbox,
   sun,
