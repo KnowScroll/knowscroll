@@ -43,8 +43,12 @@ import { sheaves } from './sheaves.js';
 import { star } from './star/index.js';
 import { strongbox } from './strongbox.js';
 import { sun } from './sun.js';
+import { balloon } from './vehicles/balloon.js';
 import { bicycle } from './vehicles/bicycle.js';
 import { car } from './vehicles/car.js';
+import { plane } from './vehicles/plane.js';
+import { rocket } from './vehicles/rocket.js';
+import { satellite } from './vehicles/satellite.js';
 import { snowmobile } from './vehicles/snowmobile.js';
 import { train } from './vehicles/train.js';
 import { truck } from './vehicles/truck.js';
@@ -54,6 +58,7 @@ import type { ThingName } from '@knowscroll/scroll-model/stage';
 
 export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   bank,
+  balloon,
   bear,
   bee,
   bicycle,
@@ -87,11 +92,14 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   moon,
   mountain,
   person,
+  plane,
   planet,
   portrait,
   rat,
   rider,
   rock,
+  rocket,
+  satellite,
   sheaves,
   sheep,
   snake,

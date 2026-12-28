@@ -9,7 +9,7 @@ const CRANK: Spot = [-3, -17];
 /** A wheel of wire: thin tyre, rim and fine spokes. */
 function wheel(pen: Pen, x: number, turn: number, { tones }: Look): void {
   ring(pen, x, -17, 15.6, 2.6, tones.ink);
-  ring(pen, x, -17, 13, 0.6, tones.ink);
+  ring(pen, x, -17, 13, 0.9, tones.cut);
   for (let spoke = 0; spoke < 12; spoke += 1) {
     const angle = turn + (spoke / 12) * TAU;
     line(
@@ -39,6 +39,8 @@ function frame(pen: Pen, turn: number, { tones }: Look): void {
     ],
   ];
   for (const tube of tubes) line(pen, tube, ink, 2.6);
+  // A thread of light on each tube, or the frame is lost against the night.
+  for (const tube of tubes) line(pen, tube, cut, 0.6);
   line(
     pen,
     [
