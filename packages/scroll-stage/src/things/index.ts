@@ -12,6 +12,7 @@ import { palace } from './palace.js';
 import { shop } from './shop.js';
 import { tent } from './tent.js';
 import { tower } from './tower.js';
+import { tree } from './tree/index.js';
 import { warehouse } from './warehouse.js';
 import { windmill } from './windmill.js';
 
@@ -28,6 +29,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   shop,
   tent,
   tower,
+  tree,
   warehouse,
   windmill,
 };
