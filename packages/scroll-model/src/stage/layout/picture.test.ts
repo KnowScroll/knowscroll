@@ -55,6 +55,26 @@ const widthOf = async (placed: PlacedThing): Promise<number> => {
 };
 
 describe('where the layout puts things', () => {
+  it('leaves the place of the title free on the cover, and brings the number with the first paragraph', () => {
+    const staging = Staging.parse({
+      language: 'stage-language.v1',
+      thread: 'one',
+      drawings: [],
+      stages: [
+        {
+          kind: 'scene',
+          place: 'study',
+          light: 'day',
+          things: { one: { is: 'book' } },
+          beats: [{ p: 'p1', shot: 'alone', main: 'one', number: '1852' }],
+        },
+      ],
+    });
+    expect(sceneAt(staging, 0).number).toBeNull();
+    expect(sceneAt(staging, 0.5).number).toBeNull();
+    expect(sceneAt(staging, 1).number).toMatchObject({ alpha: 1 });
+  });
+
   it('does not come close while a big number stands above', () => {
     const near = (number?: string) =>
       sceneAt(
