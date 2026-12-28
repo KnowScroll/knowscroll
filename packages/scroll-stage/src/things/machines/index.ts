@@ -1,6 +1,11 @@
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 import type { DrawThing } from '../look.js';
+import { loom } from './loom.js';
+import { press } from './press.js';
 import { modelEngine } from './model-engine.js';
+import { crane } from './crane.js';
+import { pump } from './pump.js';
+import { waterwheel } from './waterwheel.js';
 import { kettle } from './kettle.js';
 import { sewingMachine } from './sewing-machine.js';
 import { steamEngine } from './steam-engine.js';
@@ -10,5 +15,10 @@ export const MACHINE_ART: Partial<Record<ThingName, DrawThing>> = {
   'steam-engine': steamEngine,
   'sewing-machine': sewingMachine,
   kettle,
+  waterwheel,
+  pump,
+  crane,
+  press,
+  loom,
   'model-engine': modelEngine,
 };
