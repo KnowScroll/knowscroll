@@ -161,6 +161,31 @@ describe('staging a story', () => {
     expect(asked).toContain('seen-oil-lamp-1-0');
   });
 
+  it('tells the story without a thing that nobody recognises after three drawings', async () => {
+    const wants = JSON.parse(staging('lamp', 'dark')) as { stages: { things: object }[] };
+    const written = JSON.stringify({
+      ...wants,
+      make: { lift: { words: 'a lift', height: 60, rest: 'ground' } },
+      stages: [{ ...wants.stages[0], things: { lamp: { is: 'lamp' }, cab: { drawn: 'lift' } } }],
+    });
+    const strokes =
+      '{"strokes":[{"draw":"circle","at":[50,50],"r":30,"tone":"ink"},{"draw":"bar","from":[50,5],"to":[50,95],"width":6,"tone":"ink"}]}';
+    const unlike = '{"p1":{"verdict":"unreadable","why":"It is a gallows.","do":""}}';
+    const { ask, eyes, asked } = scripted({
+      pictures: written,
+      'thing-lift': strokes,
+      'right-lift-1': unlike,
+      'thing-lift-seen-1': strokes,
+      'right-lift-2': unlike,
+      'thing-lift-seen-2': strokes,
+      'right-lift-3': unlike,
+      'pictures-without': JSON.stringify({ stages: { 0: { things: { lamp: { is: 'lamp' } } } } }),
+      'right-0': GOOD,
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', staging: { drawings: [] } });
+    expect(asked.slice(-3)).toEqual(['pictures-without', 'seen-0-0', 'right-0']);
+  });
+
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
     const wrong = staging('torch', 'dark');
     const { ask, eyes, asked } = scripted({
