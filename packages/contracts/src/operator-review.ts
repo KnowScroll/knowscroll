@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
+import { Scroll, SCROLL_SCHEMA, ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
 import { AssetIdSchema } from './ids.js';
 import { OfferCoverSchema } from './navigation.js';
 
@@ -19,8 +19,8 @@ import { OfferCoverSchema } from './navigation.js';
 const Time = z.iso.datetime();
 const Count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
-/** The two stored schemas a held revision can have. */
-export const ReviewDocumentVersionSchema = z.enum(['scroll-document.v2', 'scroll-document.v3']);
+/** The stored schemas a held revision can have. */
+export const ReviewDocumentVersionSchema = z.enum(['scroll-document.v2', 'scroll-document.v3', SCROLL_SCHEMA]);
 
 /** What the answer check of a v2 Scroll said, in one word; `null` where none ran (a document v3 has no calls to check). */
 export const ReviewAnswerVerdictSchema = z.enum(['passed', 'repaired', 'flagged', 'unchecked']);
@@ -33,14 +33,15 @@ export const ReviewListItemSchema = z.strictObject({
   assetId: AssetIdSchema,
   revision: z.number().int().min(1),
   title: z.string().min(1).max(200),
-  kicker: z.string().min(1).max(80),
+  /** `null` for a `scroll-document.v4`, which has none. */
+  kicker: z.string().min(1).max(80).nullable(),
   documentVersion: ReviewDocumentVersionSchema,
   heldAt: Time,
   /** The recipe the Scroll was written for, when the plan or the stored recipes name its asset. */
   recipe: z.string().min(1).max(80).nullable(),
   /** The primary topic it is attributed to, when it has one. */
   topic: z.string().min(1).max(120).nullable(),
-  /** Whether the recipe's planet and angle are mapped to this revision (a document v3 cannot be released without it). */
+  /** Whether the recipe's planet and angle are mapped to this revision (a document v3 or v4 cannot be released without it). */
   coverage: z.enum(['mapped', 'unmapped']),
   readingMinutes: z.number().min(0).max(240),
   answerCheck: ReviewAnswerVerdictSchema.nullable(),
@@ -59,7 +60,7 @@ export const ReviewPassageSchema = z.strictObject({
 
 /**
  * The passages one part cites. `partId` is the id of a stop or beat, of an aside or of a picture in the document, or `recap`
- * (a v2 Scroll's) or `takeaway` (a document v3's end summary).
+ * (a v2 Scroll's) or `takeaway` (a document v3's end summary). In a `scroll-document.v4` it is always the id of a paragraph.
  */
 export const ReviewCitedPartSchema = z.strictObject({
   partId: z.string().min(1).max(64),
@@ -123,8 +124,8 @@ export const ReviewShowSchema = z.strictObject({
   recipe: z.string().min(1).max(80).nullable(),
   topic: z.string().min(1).max(120).nullable(),
   coverage: z.enum(['mapped', 'unmapped']),
-  document: z.union([ScrollDocumentV2, ScrollDocumentV3]),
-  /** `offer-cover.v2`, as Explore is sent it; `null` when the stored shape makes none. */
+  document: z.union([ScrollDocumentV2, ScrollDocumentV3, Scroll]),
+  /** The newest cover of this document, as Explore is sent it; `null` when the stored shape makes none. */
   cover: OfferCoverSchema.nullable(),
   parts: z.array(ReviewCitedPartSchema).max(64),
   answerCheck: ReviewAnswerFindingsSchema.nullable(),

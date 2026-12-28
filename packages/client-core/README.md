@@ -106,8 +106,8 @@ original event IDs and retry behavior across parking; suspension does not dispos
 ## Parsing a document (D-129)
 
 Status: **implemented**, unit-tested. `parseScrollDocument(input, {verify?})` is the device's one way into an
-exposure's document, for either schema: the schema the server named picks `parseDocument` or
-`parseDocumentV2` (also exported), each checking structure and bounds and leaving the measures and hash to
+exposure's document, for every schema: the schema the server named picks `readScroll` (v4: the shape only) or `parseDocument`,
+`parseDocumentV2` or `parseDocumentV3` for the older ones, each checking structure and bounds and leaving the measures and hash to
 `verify`. The result is `valid` with its schema, `unsupported`, or `invalid` with codes and paths. The
 Explore and `/scroll/<id>` use it and draw a v2 document with Folio's essay (D-425).
 Each mounted surface declares what it can render; thread readers also choose the v2-capable

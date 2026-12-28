@@ -94,7 +94,10 @@ interim ID-only adapter and allowlists only kind/title/summary/language and avai
 No internal source, provenance, model or ranking data is a consumer field. Decision IDs are opaque
 ops correlation only.
 
-A Scroll offer may carry a `cover` (`OfferCoverSchema`): the kicker, the reading
+A Scroll offer may carry a `cover` (`OfferCoverSchema`), and its `version` says which kind. A `scroll-document.v4` has
+`offer-cover.v3` (`ScrollCoverSchema`): `readingMinutes`, `paragraphs` (how many) and `picture`, a whole `Staging` with one
+stage of one beat, drawn by the code that draws the opened Scroll. Nothing else: no kicker, no style. The covers of the older
+documents (`OlderOfferCoverSchema`) hold the kicker, the reading
 minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats) and a `figure`. `offer-cover.v1`
 (`OFFER_COVER_SCHEMA`) has a stage frame as its figure (the first state of a v2 stage). `offer-cover.v2`
 (`OFFER_COVER_V2_SCHEMA`) is the same cover whose figure is a stage frame or a `PictureFrame` (`{ picture, state }`,
@@ -104,15 +107,17 @@ cover with no picture frame never carries one (#895). The title and dek stay in 
 `ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most
 16 000 characters): the live code programs of the served revision, sent only to a client that declared `livePictures: 1` in
 `ClientCapabilities` and only in a world with the switch on (#895, D-480); an older client ignores it. The
-server sends the newest version a session declared in `capabilities.documentSchemas` (`declaredCoverSchema`); a
+server sends the newest version the document can make of those a session declared in `capabilities.documentSchemas` (`declaredCoverSchemas`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
 key. An offer stored without a cover still parses. `ClientCapabilities` (scroll-model's, re-exported here) has an optional
 `pictureKinds`: the picture kinds a client can draw, at most 32 names of at most 32 characters each, any string, so a newer
 client is never refused for naming one this build does not know. A client that leaves it out draws the first six
 (`ORIGINAL_PICTURE_KINDS`), and the server serves it no document v3 with a picture of another kind (`negotiateV3`, and
 `CannotRenderReason` `unsupported_picture_kind` for a document opened by id); a discovery offer only ever carries a cover
-for a document the same capabilities passed, so a cover never holds a picture the client did not declare (#895, D-476). `ExposureDocumentResponseSchema.document` is a v1, v2 or v3
-document, as the schema names it (`ScrollDocumentV3`, re-exported from scroll-model). Implemented, CI-tested; not
+for a document the same capabilities passed, so a cover never holds a picture the client did not declare (#895, D-476). `ExposureDocumentResponseSchema.document` is a v1, v2, v3 or v4
+document, as the schema names it (`ScrollDocumentV3` and `Scroll`, re-exported from scroll-model). With a v4 that replaced earlier
+revisions comes `earlierParts` (`[{ partId, paragraphId }]`): where a place, a link or a moment that names an old part leads now;
+`paragraphId: null` says that part is gone and the Scroll opens at its start (D-523). Implemented, CI-tested; not
 runtime-verified.
 
 Cover outcomes (#745, #748). `OpenDiscoveryRequestSchema` takes optional `after: { decisionId, format }` (more covers: another hand
