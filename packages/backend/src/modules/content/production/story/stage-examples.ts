@@ -1,5 +1,3 @@
-import type { StageReply } from './stage-writer.js';
-
 /** A story with people, a town and a map, shortened. Its subject is never one of the library's test stories. */
 export const EXAMPLE_TEXT = `p1: In 1772 a bank opened in Manchester. Every day its money left for London, by coach and horses.
 p2: Highwaymen attacked many of the coaches.
@@ -78,7 +76,7 @@ export const EXAMPLE_STAGING = {
       beats: [{ p: 'p9', shot: 'close', main: 'money', part: 'window', now: { money: 'lit' } }],
     },
   ],
-} as const satisfies StageReply;
+} as const;
 
 /** A bench alone: a pin lock whose key lifts the pins until the plug can turn. */
 export const EXAMPLE_BENCH = {

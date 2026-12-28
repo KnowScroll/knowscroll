@@ -307,6 +307,9 @@ jobs:
       - name: Scroll model unit, property and timing tests (isolated scheduling)
         if: matrix.part == 'unit'
         run: pnpm --filter @knowscroll/scroll-model test
+      - name: Scroll stage unit tests (every thing and place has a drawing)
+        if: matrix.part == 'unit'
+        run: pnpm --filter @knowscroll/scroll-stage test
       - name: Scene core unit tests (bounded descriptors and deterministic geometry)
         if: matrix.part == 'unit'
         run: pnpm --filter @knowscroll/scene-core test

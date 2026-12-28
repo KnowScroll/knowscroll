@@ -18,6 +18,7 @@
 | `packages/contracts` | The shapes that travel between server and apps |
 | `packages/client-core`, `packages/ui`, `packages/design-tokens` | App logic, components and readers, design values |
 | `packages/scroll-model`, `packages/scene-core` | The formats of Scroll documents and Universe scenes |
+| `packages/scroll-stage` | The drawings of a Scroll: every thing and place, on a canvas or as an SVG |
 | `migrations`, `tests/integration` | SQL; tests with a real database |
 | `docs` | Current documents (`v2/`), decisions and history |
 | `scripts`, `ops`, `content` | Repository tools, server operations, frozen v1 data |

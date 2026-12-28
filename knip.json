@@ -62,6 +62,10 @@
     "packages/scroll-model": {
       "project": ["src/**/*.ts"]
     },
+    "packages/scroll-stage": {
+      "entry": ["sheet/sheet.mjs", "sheet/page.ts"],
+      "project": ["src/**/*.ts", "sheet/**/*.{ts,mjs}"]
+    },
     "migrations": {
       "project": ["src/**/*.ts"],
       "ignoreDependencies": ["squawk-cli"]

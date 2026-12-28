@@ -10,9 +10,10 @@ const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))
   .min(1)
   .max(6);
-const cited = z.strictObject({ text: z.string().min(3).max(400), cites });
+const cited = z.object({ text: z.string().min(3).max(400), cites });
 
-export const StoryPlan = z.strictObject({
+/** Only the next step reads it, so whatever else a model puts into it is dropped and not refused. */
+export const StoryPlan = z.object({
   /** A person, an object or a place. Never an idea. */
   follow: z.string().min(2).max(160),
   wants: z.string().min(3).max(200),
@@ -20,7 +21,7 @@ export const StoryPlan = z.strictObject({
   /** What happens, as a chain: each beat follows from the one before it. */
   beats: z
     .array(
-      z.strictObject({
+      z.object({
         link: z.enum(['open', 'but', 'so', 'meanwhile']),
         what: z.string().min(3).max(400),
         see: z.string().min(3).max(240),
@@ -30,8 +31,8 @@ export const StoryPlan = z.strictObject({
     .min(5)
     .max(10),
   /** How the thing works, for a story that turns on it: shown once, at the beat that needs it. */
-  inside: z.strictObject({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(5) }).nullable(),
-  thread: z.strictObject({
+  inside: z.object({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(5) }).nullable(),
+  thread: z.object({
     object: z.string().min(2).max(100),
     opens: z.string().min(3).max(240),
     closes: z.string().min(3).max(240),
@@ -40,7 +41,7 @@ export const StoryPlan = z.strictObject({
 });
 export type StoryPlan = z.infer<typeof StoryPlan>;
 
-const NoStory = z.strictObject({ noStory: z.string().min(3).max(300) });
+const NoStory = z.object({ noStory: z.string().min(3).max(300) });
 
 /** The research holds a story, or it does not and says what is missing: then more pages are read, or the subject waits. */
 export type StoryFound =
@@ -58,8 +59,8 @@ Give this:
 - "stake": what is lost if it goes wrong, in plain words.
 - "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake.
   The first beat is a moment with something already happening. Around the sixth, it goes another way than you expect.
-- "inside": when the story turns on how something works, the two to five steps of what happens inside it, each something that moves, and the number of the beat (counted from 1) where the reader needs it. Otherwise null.
-- "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a needle's thread. "opens" and "closes" say what it is doing then.
+- "inside": when the story turns on how something works, the two to five steps of what happens inside it, each something that moves, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. Otherwise null.
+- "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. "opens" and "closes" say what it is doing then.
 - "lastLine": the last line of the story. It ends on the thread. It is not a summary, a lesson or a prize.
 
 An abstract subject becomes a story through the person who ran into it: not "how a nerve signal crosses a gap" but the night somebody dreamt the experiment. Look for that person in the pile. Never invent one.

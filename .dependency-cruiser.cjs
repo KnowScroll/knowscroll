@@ -328,6 +328,14 @@ module.exports = {
       to: { path: 'node_modules/', pathNot: 'node_modules/zod/' },
     },
     {
+      name: 'scroll-stage-draws-only',
+      comment:
+        'scroll-stage draws what the stage language says, for the client and for the worker: it knows the stage entry of scroll-model and nothing else.',
+      severity: 'error',
+      from: { path: '^packages/scroll-stage/src/', pathNot: [testFile] },
+      to: { pathNot: ['^packages/scroll-stage/src/', '^packages/scroll-model/src/stage/'] },
+    },
+    {
       name: 'clients-never-import-backend',
       comment: 'Client packages and the client app never import backend code, apps or migrations.',
       severity: 'error',
