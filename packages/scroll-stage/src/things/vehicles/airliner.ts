@@ -3,6 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import { PAPER, YELLOW } from '../../pen/tones.js';
 import type { Look } from '../look.js';
 import { tyre } from './tyre.js';
+import { segment } from '../segment.js';
 
 /** A round nose to the right, a long tube, the tail drawn up to the fin. */
 const FUSELAGE: readonly Spot[] = [
@@ -28,15 +29,7 @@ function gear(pen: Pen, down: number, look: Look): void {
     [6, 5.4],
     [62, 4.6],
   ] as const) {
-    line(
-      pen,
-      [
-        [x, -22],
-        [x, -22 + 17 * down],
-      ],
-      look.tones.ink,
-      2.2,
-    );
+    segment(pen, [x, -22], [x, -22 + 17 * down], look.tones.ink, 2.2);
     tyre(pen, { x, y: -22 + (22 - size) * down, radius: size, turn: 0 }, look.tones);
   }
 }
@@ -90,11 +83,8 @@ function engine(pen: Pen, x: number, y: number, { tones }: Look): void {
   );
 }
 
-/** A jet airliner. */
-export function airliner(pen: Pen, flying: number, look: Look): void {
+function farSide(pen: Pen, look: Look): void {
   const { ink, paper, mid } = look.tones;
-  trails(pen, flying, look);
-  gear(pen, 1 - flying, look);
   // The far wing, seen beyond the body.
   shape(
     pen,
@@ -118,15 +108,11 @@ export function airliner(pen: Pen, flying: number, look: Look): void {
     ink,
     0.2,
   );
-  line(
-    pen,
-    [
-      [-68, -57],
-      [-55, -41],
-    ],
-    look.thread ? YELLOW : paper,
-    2.4,
-  );
+  segment(pen, [-68, -57], [-55, -41], look.thread ? YELLOW : paper, 2.4);
+}
+
+function fuselage(pen: Pen, look: Look): void {
+  const { ink, paper, mid } = look.tones;
   blob(pen, FUSELAGE, paper);
   pen.stroke(ink, 1.8);
   line(
@@ -150,15 +136,11 @@ export function airliner(pen: Pen, flying: number, look: Look): void {
     ],
     ink,
   );
-  line(
-    pen,
-    [
-      [56, -36],
-      [56, -23],
-    ],
-    mid,
-    1,
-  );
+  segment(pen, [56, -36], [56, -23], mid, 1);
+}
+
+function nearSide(pen: Pen, look: Look): void {
+  const { ink, paper } = look.tones;
   shape(
     pen,
     [
@@ -182,14 +164,15 @@ export function airliner(pen: Pen, flying: number, look: Look): void {
     ink,
     0.3,
   );
-  line(
-    pen,
-    [
-      [-16, -23],
-      [-30, -12],
-    ],
-    paper,
-    0.8,
-  );
+  segment(pen, [-16, -23], [-30, -12], paper, 0.8);
   engine(pen, 2, -13, look);
+}
+
+/** A jet airliner. */
+export function airliner(pen: Pen, flying: number, look: Look): void {
+  trails(pen, flying, look);
+  gear(pen, 1 - flying, look);
+  farSide(pen, look);
+  fuselage(pen, look);
+  nearSide(pen, look);
 }

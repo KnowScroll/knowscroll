@@ -1,12 +1,12 @@
-import { blob, cuts, dot, line, type Spot } from '../../pen/marks.js';
+import { blob, cuts, dot, type Spot } from '../../pen/marks.js';
 import { chance } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { herd } from '../herd.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
-/** One fish about its own middle, nose to the right. `sway` swings the tail. */
-function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
-  const { ink, cut, mid, paper } = look.tones;
+function tailAndFins(pen: Pen, sway: number, look: Look): void {
+  const { ink, cut } = look.tones;
   const tailX = -22 - Math.abs(sway) * -0.8;
   const tail: Spot[] = [
     [-11, -1.6 + sway * 0.4],
@@ -17,16 +17,7 @@ function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
   ];
   blob(pen, tail, ink);
   pen.stroke(cut, 0.8);
-  for (const tip of [-6, -2, 2, 6])
-    line(
-      pen,
-      [
-        [-13, sway * 0.5],
-        [tailX + 3, tip + sway],
-      ],
-      cut,
-      0.45,
-    );
+  for (const tip of [-6, -2, 2, 6]) segment(pen, [-13, sway * 0.5], [tailX + 3, tip + sway], cut, 0.45);
   // The fins of back and belly.
   blob(
     pen,
@@ -48,6 +39,10 @@ function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
     ],
     ink,
   );
+}
+
+function flank(pen: Pen, sway: number, look: Look): void {
+  const { ink, cut, paper } = look.tones;
   blob(
     pen,
     [
@@ -87,17 +82,13 @@ function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
     pen.arc(10 - column * 3.4 + (scale % 2) * 1.6, -3.6 + (scale % 2) * 3.4, 2.4, 1.9, 4.3);
     pen.stroke(cut, 0.55);
   }
+}
+
+function faceAndFin(pen: Pen, going: number, look: Look): void {
+  const { ink, cut, mid, paper } = look.tones;
   dot(pen, 16.4, -2, 2.3, paper);
   dot(pen, 16.9, -2, 1.2, ink);
-  line(
-    pen,
-    [
-      [23, 1],
-      [19.4, 1.8 + (1 - going) * Math.max(0, Math.sin(look.time * 2.4))],
-    ],
-    cut,
-    0.7,
-  );
+  segment(pen, [23, 1], [19.4, 1.8 + (1 - going) * Math.max(0, Math.sin(look.time * 2.4))], cut, 0.7);
   blob(
     pen,
     [
@@ -109,6 +100,13 @@ function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
     mid,
   );
   cuts(pen, mid, [[-6, -6, 14, 0.5, -0.14]]);
+}
+
+/** One fish about its own middle, nose to the right. `sway` swings the tail. */
+function fishOne(pen: Pen, sway: number, going: number, look: Look): void {
+  tailAndFins(pen, sway, look);
+  flank(pen, sway, look);
+  faceAndFin(pen, going, look);
 }
 
 /** A fish, or a shoal: swimming with a beating tail, or hanging still in the water. */

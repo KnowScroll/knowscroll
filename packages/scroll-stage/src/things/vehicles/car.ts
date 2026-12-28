@@ -5,12 +5,10 @@ import { CREAM, EMBER_RGB, WARM, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
 import { driverHead, fumes } from './road.js';
 import { spoked, tyre } from './tyre.js';
+import { segment } from '../segment.js';
 
-/** An early motor car: tall cab, curved mudguards over spoked wheels, a running board and a great round lamp. */
-function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
+function oldCab(pen: Pen, going: number, look: Look): void {
   const { ink, cut, paper } = look.tones;
-  // The spare wheel carried behind.
-  tyre(pen, { x: -43, y: -21, radius: 8.6, turn: 0 }, look.tones);
   blob(
     pen,
     [
@@ -52,25 +50,13 @@ function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
     );
   }
   if (going > 0.5) driverHead(pen, 0, -33, look);
-  line(
-    pen,
-    [
-      [-30, -22],
-      [10, -22],
-    ],
-    cut,
-    0.8,
-  );
-  line(
-    pen,
-    [
-      [-13, -24],
-      [-13, -13],
-    ],
-    cut,
-    0.6,
-  );
+  segment(pen, [-30, -22], [10, -22], cut, 0.8);
+  segment(pen, [-13, -24], [-13, -13], cut, 0.6);
   dot(pen, -16, -20, 0.9, paper);
+}
+
+function bonnet(pen: Pen, look: Look): void {
+  const { ink, cut, paper } = look.tones;
   // The long bonnet with its louvres, and the radiator before it.
   shape(
     pen,
@@ -83,16 +69,7 @@ function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
     ink,
     0.2,
   );
-  for (let slot = 0; slot < 6; slot += 1)
-    line(
-      pen,
-      [
-        [19 + slot * 2.8, -24],
-        [19 + slot * 2.8, -16],
-      ],
-      cut,
-      0.7,
-    );
+  for (let slot = 0; slot < 6; slot += 1) segment(pen, [19 + slot * 2.8, -24], [19 + slot * 2.8, -16], cut, 0.7);
   shape(
     pen,
     [
@@ -104,18 +81,14 @@ function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
     ink,
     0,
   );
-  line(
-    pen,
-    [
-      [38.5, -27],
-      [38.5, -15],
-    ],
-    paper,
-    1.2,
-  );
+  segment(pen, [38.5, -27], [38.5, -15], paper, 1.2);
   dot(pen, 38.5, -31.6, 1.6, ink);
   dot(pen, 45, -23, 4.4, ink);
   dot(pen, 46, -23, 2.7, look.thread ? YELLOW : CREAM);
+}
+
+function runningGear(pen: Pen, turn: number, look: Look): void {
+  const { ink, cut } = look.tones;
   for (const x of [-27, 31]) spoked(pen, { x, y: -11, radius: 11, turn }, 10, look.tones);
   // Mudguards sweeping over the wheels and down into the running board.
   for (const spots of [
@@ -147,8 +120,16 @@ function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
   }
 }
 
-/** A saloon of today: one low sweeping shape, long glass and broad tyres. */
-function modernCar(pen: Pen, turn: number, going: number, look: Look): void {
+/** An early motor car: tall cab, curved mudguards over spoked wheels, a running board and a great round lamp. */
+function oldCar(pen: Pen, turn: number, going: number, look: Look): void {
+  // The spare wheel carried behind.
+  tyre(pen, { x: -43, y: -21, radius: 8.6, turn: 0 }, look.tones);
+  oldCab(pen, going, look);
+  bonnet(pen, look);
+  runningGear(pen, turn, look);
+}
+
+function shell(pen: Pen, going: number, look: Look): void {
   const { ink, cut, paper } = look.tones;
   blob(
     pen,
@@ -203,25 +184,12 @@ function modernCar(pen: Pen, turn: number, going: number, look: Look): void {
     cut,
     1,
   );
-  line(
-    pen,
-    [
-      [-2, -26],
-      [-2, -9],
-    ],
-    cut,
-    0.6,
-  );
-  for (const x of [-12, 8])
-    line(
-      pen,
-      [
-        [x, -22],
-        [x + 5, -22],
-      ],
-      paper,
-      1.1,
-    );
+  segment(pen, [-2, -26], [-2, -9], cut, 0.6);
+  for (const x of [-12, 8]) segment(pen, [x, -22], [x + 5, -22], paper, 1.1);
+}
+
+function lampsAndWheels(pen: Pen, turn: number, look: Look): void {
+  const { ink, paper } = look.tones;
   blob(
     pen,
     [
@@ -252,6 +220,12 @@ function modernCar(pen: Pen, turn: number, going: number, look: Look): void {
     pen.fill(ink);
     tyre(pen, { x, y: -10.4, radius: 10.4, turn }, look.tones);
   }
+}
+
+/** A saloon of today: one low sweeping shape, long glass and broad tyres. */
+function modernCar(pen: Pen, turn: number, going: number, look: Look): void {
+  shell(pen, going, look);
+  lampsAndWheels(pen, turn, look);
 }
 
 /** A motor car, old or new, at the kerb or on the road. */

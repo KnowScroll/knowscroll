@@ -6,6 +6,7 @@ import { herd } from '../herd.js';
 import type { DrawThing, Look } from '../look.js';
 import { CROW, GULL, KINDS, PIGEON, type Kind } from './bird-kinds.js';
 import { between } from './rig.js';
+import { segment } from '../segment.js';
 
 function head(pen: Pen, kind: Kind, look: Look): void {
   const { ink, paper } = look.tones;
@@ -13,15 +14,7 @@ function head(pen: Pen, kind: Kind, look: Look): void {
   dot(pen, 0, 0, 3.6, kind.head(look));
   shape(pen, kind.beak, kind === CROW ? ink : look.tones.mid, 0);
   line(pen, [...kind.beak, kind.beak[0] ?? [0, 0]], ink, 0.6);
-  line(
-    pen,
-    [
-      [3.4, 0.6],
-      [8, 0.8],
-    ],
-    ink,
-    0.5,
-  );
+  segment(pen, [3.4, 0.6], [8, 0.8], ink, 0.5);
   dot(pen, 1, -1.2, 1, paper);
   dot(pen, 1.2, -1.2, 0.6, ink);
 }
@@ -37,16 +30,7 @@ function wing(pen: Pen, kind: Kind, lift: number, colour: string, look: Look): v
     if (third && tip && fifth) blob(pen, [third, tip, fifth], ink);
   }
   if (kind === PIGEON) {
-    for (const x of [-4, -7.6])
-      line(
-        pen,
-        [
-          [x, -lift * 2],
-          [x - 4, -lift * 8],
-        ],
-        ink,
-        1.3,
-      );
+    for (const x of [-4, -7.6]) segment(pen, [x, -lift * 2], [x - 4, -lift * 8], ink, 1.3);
   }
   if (kind === CROW) cuts(pen, cut, [[0, -lift * 5, 9, 0.45, lift > 0 ? 3.9 : 2.4]]);
 }
@@ -93,20 +77,10 @@ function flying(pen: Pen, kind: Kind, phase: number, look: Look): void {
   pen.restore();
 }
 
-/** Upright on its two feet, wings folded along its sides. */
-function sitting(pen: Pen, kind: Kind, phase: number, look: Look): void {
-  const { ink, cut, paper } = look.tones;
-  const bob = Math.sin(look.time * 1.4 + phase) * 0.6;
+function feetAndTail(pen: Pen, kind: Kind, look: Look): void {
+  const { ink, paper } = look.tones;
   for (const x of [-0.6, 3.4]) {
-    line(
-      pen,
-      [
-        [x - 1, -7],
-        [x, -0.8],
-      ],
-      ink,
-      1.1,
-    );
+    segment(pen, [x - 1, -7], [x, -0.8], ink, 1.1);
     line(
       pen,
       [
@@ -133,6 +107,10 @@ function sitting(pen: Pen, kind: Kind, phase: number, look: Look): void {
     kind === GULL ? paper : kind.body(look),
   );
   pen.stroke(ink, 0.9);
+}
+
+function foldedBody(pen: Pen, kind: Kind, look: Look): void {
+  const { ink, cut } = look.tones;
   blob(
     pen,
     [
@@ -171,22 +149,19 @@ function sitting(pen: Pen, kind: Kind, phase: number, look: Look): void {
       ],
       ink,
     );
-  if (kind === PIGEON)
-    for (const x of [-7, -4])
-      line(
-        pen,
-        [
-          [x, -10 - (x + 4) * -0.3],
-          [x + 2.4, -6.6],
-        ],
-        ink,
-        1.3,
-      );
+  if (kind === PIGEON) for (const x of [-7, -4]) segment(pen, [x, -10 - (x + 4) * -0.3], [x + 2.4, -6.6], ink, 1.3);
   if (kind === CROW)
     cuts(pen, cut, [
       [-10, -5.6, 11, 0.5, -0.5],
       [-5, -10, 8, 0.4, -0.45],
     ]);
+}
+
+/** Upright on its two feet, wings folded along its sides. */
+function sitting(pen: Pen, kind: Kind, phase: number, look: Look): void {
+  const bob = Math.sin(look.time * 1.4 + phase) * 0.6;
+  feetAndTail(pen, kind, look);
+  foldedBody(pen, kind, look);
   pen.save();
   pen.translate(7.6, -19 + bob);
   pen.rotate(Math.sin(look.time * 0.7 + phase) * 0.1);

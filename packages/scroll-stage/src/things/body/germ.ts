@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { PAPER, RUST, WARM, WATER } from '../../pen/tones.js';
 import { herd } from '../herd.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** A virus: a ball crowned all round with knobbed spikes. Dead, it sags, cracks and its spikes droop. */
 function virus(pen: Pen, dead: number, phase: number, { tones, time }: Look): void {
@@ -16,7 +17,7 @@ function virus(pen: Pen, dead: number, phase: number, { tones, time }: Look): vo
     const root: Spot = [Math.cos(angle) * 20, Math.sin(angle) * 20];
     const tip: Spot = [Math.cos(angle + droop * 0.4) * long, Math.sin(angle + droop * 0.4) * long + dead * 3];
     if (dead > 0.5 && spike % 4 === 0) continue;
-    line(pen, [root, tip], ink, 2.6);
+    segment(pen, root, tip, ink, 2.6);
     dot(pen, tip[0], tip[1], 3.8, ink);
     dot(pen, tip[0], tip[1], 2, dead > 0.5 ? WARM[2] : RUST);
   }
@@ -52,22 +53,14 @@ function virus(pen: Pen, dead: number, phase: number, { tones, time }: Look): vo
       ink,
       3,
     );
-    line(
-      pen,
-      [
-        [1, -9],
-        [11, -12],
-      ],
-      ink,
-      1.8,
-    );
+    segment(pen, [1, -9], [11, -12], ink, 1.8);
     pen.restore();
   }
 }
 
-/** A bacterium: a rod with fine hairs and long whipping tails. Dead, it is burst, limp and empty. */
-function bacterium(pen: Pen, dead: number, phase: number, { tones, time }: Look): void {
-  const { ink, paper } = tones;
+function whips(pen: Pen, dead: number, phase: number, look: Look): void {
+  const { tones, time } = look;
+  const { ink } = tones;
   const live = 1 - dead;
   for (const [row, long] of [
     [-6, 17],
@@ -82,6 +75,11 @@ function bacterium(pen: Pen, dead: number, phase: number, { tones, time }: Look)
     curve(pen, tail, false);
     pen.stroke(ink, 1.6);
   }
+}
+
+function innards(pen: Pen, dead: number, look: Look): void {
+  const { tones } = look;
+  const { ink } = tones;
   const body: readonly Spot[] = [
     [-20, -8],
     [-12, -13.6],
@@ -96,22 +94,6 @@ function bacterium(pen: Pen, dead: number, phase: number, { tones, time }: Look)
     [-20, 8],
     [-22, 0],
   ];
-  for (let hair = 0; hair < 26; hair += 1) {
-    const [x, y] = body[hair % body.length] ?? [0, 0];
-    const lean = ((hair / body.length) | 0) * 2.4 - 1.2;
-    line(
-      pen,
-      [
-        [x, y],
-        [x * 1.18 + lean, y * mix(1.45, 1.2, dead)],
-      ],
-      ink,
-      0.8,
-    );
-  }
-  curve(pen, body);
-  pen.stroke(ink, 3, dead > 0.5 ? [9, 3.6] : undefined);
-  pen.fill(dead > 0.5 ? WARM[1] : paper);
   if (dead < 0.5) {
     curve(
       pen,
@@ -143,6 +125,36 @@ function bacterium(pen: Pen, dead: number, phase: number, { tones, time }: Look)
       1.2,
     );
   }
+}
+
+/** A bacterium: a rod with fine hairs and long whipping tails. Dead, it is burst, limp and empty. */
+function bacterium(pen: Pen, dead: number, phase: number, look: Look): void {
+  const { tones } = look;
+  const { ink, paper } = tones;
+  whips(pen, dead, phase, look);
+  const body: readonly Spot[] = [
+    [-20, -8],
+    [-12, -13.6],
+    [0, -12 + dead * 6],
+    [12, -13.6],
+    [22, -9],
+    [25, 0],
+    [22, 9],
+    [12, 13],
+    [0, 12 - dead * 7],
+    [-12, 13],
+    [-20, 8],
+    [-22, 0],
+  ];
+  for (let hair = 0; hair < 26; hair += 1) {
+    const [x, y] = body[hair % body.length] ?? [0, 0];
+    const lean = ((hair / body.length) | 0) * 2.4 - 1.2;
+    segment(pen, [x, y], [x * 1.18 + lean, y * mix(1.45, 1.2, dead)], ink, 0.8);
+  }
+  curve(pen, body);
+  pen.stroke(ink, 3, dead > 0.5 ? [9, 3.6] : undefined);
+  pen.fill(dead > 0.5 ? WARM[1] : paper);
+  innards(pen, dead, look);
   dot(pen, 17, -5, 2, dead > 0.5 ? ink : PAPER);
 }
 

@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { CREAM, YELLOW } from '../../pen/tones.js';
 import { herd } from '../herd.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** A wing of gauze with its veins. `angle` is how it is held from the root. */
 function wing(pen: Pen, angle: number, long: number, look: Look): void {
@@ -27,27 +28,12 @@ function wing(pen: Pen, angle: number, long: number, look: Look): void {
     ink,
     0.35,
   );
-  line(
-    pen,
-    [
-      [long * 0.3, -0.3],
-      [long * 0.6, 1.6],
-    ],
-    ink,
-    0.35,
-  );
+  segment(pen, [long * 0.3, -0.3], [long * 0.6, 1.6], ink, 0.35);
   pen.restore();
 }
 
-/** One bee about its own middle, head to the right. `flying` 1 beats its wings, 0 has them folded. */
-function beeOne(pen: Pen, flying: number, phase: number, look: Look): void {
-  const { ink, cut, paper } = look.tones;
-  const band = look.thread ? YELLOW : CREAM;
-  const beat = Math.sin(look.time * 38 + phase) * flying;
-  pen.save();
-  pen.translate(1.5, -3.4);
-  wing(pen, mix(Math.PI - 0.02, -2.05 + beat * 0.34, flying), 11, look);
-  pen.restore();
+function legsOf(pen: Pen, flying: number, look: Look): void {
+  const { ink } = look.tones;
   // Six legs: hanging in the air, braced when it sits.
   const settled = 1 - flying;
   const legs: readonly (readonly Spot[])[] = [
@@ -68,6 +54,11 @@ function beeOne(pen: Pen, flying: number, phase: number, look: Look): void {
     ],
   ];
   for (const spots of legs) line(pen, spots, ink, 0.9);
+}
+
+function stripedTail(pen: Pen, look: Look): void {
+  const { ink } = look.tones;
+  const band = look.thread ? YELLOW : CREAM;
   // The striped tail, with its sting.
   blob(
     pen,
@@ -96,25 +87,19 @@ function beeOne(pen: Pen, flying: number, phase: number, look: Look): void {
       band,
     );
   }
-  line(
-    pen,
-    [
-      [-12.8, 1.8],
-      [-14.8, 2.8],
-    ],
-    ink,
-    0.8,
-  );
+  segment(pen, [-12.8, 1.8], [-14.8, 2.8], ink, 0.8);
+}
+
+function headAndThorax(pen: Pen, look: Look): void {
+  const { ink, cut, paper } = look.tones;
   // The furry middle and the head with its great eye.
   dot(pen, 1, 0, 3.8, ink);
   for (let hair = 0; hair < 12; hair += 1) {
     const angle = -2.9 + hair * 0.3;
-    line(
+    segment(
       pen,
-      [
-        [1 + Math.cos(angle) * 3.4, Math.sin(angle) * 3.4],
-        [1 + Math.cos(angle) * 5, Math.sin(angle) * 5],
-      ],
+      [1 + Math.cos(angle) * 3.4, Math.sin(angle) * 3.4],
+      [1 + Math.cos(angle) * 5, Math.sin(angle) * 5],
       ink,
       0.5,
     );
@@ -143,6 +128,18 @@ function beeOne(pen: Pen, flying: number, phase: number, look: Look): void {
     ink,
     0.7,
   );
+}
+
+/** One bee about its own middle, head to the right. `flying` 1 beats its wings, 0 has them folded. */
+function beeOne(pen: Pen, flying: number, phase: number, look: Look): void {
+  const beat = Math.sin(look.time * 38 + phase) * flying;
+  pen.save();
+  pen.translate(1.5, -3.4);
+  wing(pen, mix(Math.PI - 0.02, -2.05 + beat * 0.34, flying), 11, look);
+  pen.restore();
+  legsOf(pen, flying, look);
+  stripedTail(pen, look);
+  headAndThorax(pen, look);
   pen.save();
   pen.translate(0.4, -3);
   wing(pen, mix(Math.PI + 0.08, -2.3 + beat * 0.45, flying), 12.6, look);

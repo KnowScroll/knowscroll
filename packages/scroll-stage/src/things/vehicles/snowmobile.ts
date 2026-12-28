@@ -3,6 +3,7 @@ import { chance, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, EMBER_RGB, PAPER, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** The broad rubber track under the back, its lugs running round it. */
 function track(pen: Pen, run: number, look: Look): void {
@@ -23,15 +24,7 @@ function track(pen: Pen, run: number, look: Look): void {
   // Lugs that bite the snow.
   for (let lug = 0; lug < 7; lug += 1) {
     const x = -40 + ((((lug * 6.4 - run) % 44.8) + 44.8) % 44.8);
-    line(
-      pen,
-      [
-        [x, -1.4],
-        [x - 1, 0.2],
-      ],
-      ink,
-      2.6,
-    );
+    segment(pen, [x, -1.4], [x - 1, 0.2], ink, 2.6);
   }
   for (const [x, y, radius] of [
     [-36, -9, 6],
@@ -40,48 +33,16 @@ function track(pen: Pen, run: number, look: Look): void {
   ] as const) {
     ring(pen, x, y, radius, 1.8, ink);
     dot(pen, x, y, 1.6, ink);
-    line(
-      pen,
-      [
-        [x, y],
-        [x + Math.cos(run / radius) * radius, y + Math.sin(run / radius) * radius],
-      ],
-      ink,
-      0.9,
-    );
+    segment(pen, [x, y], [x + Math.cos(run / radius) * radius, y + Math.sin(run / radius) * radius], ink, 0.9);
   }
-  line(
-    pen,
-    [
-      [-36, -9],
-      [-2, -10],
-    ],
-    ink,
-    1.4,
-  );
+  segment(pen, [-36, -9], [-2, -10], ink, 1.4);
 }
 
 /** The ski it steers by, turned up at the point, on its strut. */
 function ski(pen: Pen, { tones }: Look): void {
   const { ink, cut } = tones;
-  line(
-    pen,
-    [
-      [24, -20],
-      [30, -4],
-    ],
-    ink,
-    3.6,
-  );
-  line(
-    pen,
-    [
-      [18, -16],
-      [28, -9],
-    ],
-    ink,
-    1.8,
-  );
+  segment(pen, [24, -20], [30, -4], ink, 3.6);
+  segment(pen, [18, -16], [28, -9], ink, 1.8);
   curve(
     pen,
     [
@@ -157,12 +118,9 @@ function rider(pen: Pen, { tones }: Look): void {
   ]);
 }
 
-/** A snow scooter: a track behind, a ski before, a sloping cowl and a screen. */
-export const snowmobile: DrawThing = (pen, look) => {
-  const { ink, cut, paper } = look.tones;
+function snowSpray(pen: Pen, look: Look): void {
+  const { ink } = look.tones;
   const going = look.is('driving');
-  const run = look.moving > 0 ? look.travelled : look.time * 34 * going;
-  pen.save();
   // Snow thrown up behind.
   if (going > 0.02) {
     pen.save();
@@ -177,10 +135,10 @@ export const snowmobile: DrawThing = (pen, look) => {
     pen.restore();
     pen.glow(36, -26, 20, look.thread ? YELLOW_RGB : EMBER_RGB, 0.65 * going);
   }
-  pen.translate(0, Math.sin(look.time * 14) * 0.5 * going);
-  track(pen, run, look);
-  ski(pen, look);
-  if (going > 0.5) rider(pen, look);
+}
+
+function cowl(pen: Pen, look: Look): void {
+  const { ink, cut } = look.tones;
   // Seat, running board and the long sloping cowl.
   blob(
     pen,
@@ -194,15 +152,7 @@ export const snowmobile: DrawThing = (pen, look) => {
     ],
     ink,
   );
-  line(
-    pen,
-    [
-      [-37, -26.4],
-      [-14, -24.6],
-    ],
-    cut,
-    1.1,
-  );
+  segment(pen, [-37, -26.4], [-14, -24.6], cut, 1.1);
   blob(
     pen,
     [
@@ -224,6 +174,10 @@ export const snowmobile: DrawThing = (pen, look) => {
   pen.beginPath();
   pen.arc(10, -20, 3.4, 0, TAU);
   pen.stroke(cut, 0.8);
+}
+
+function screenAndLamp(pen: Pen, look: Look): void {
+  const { ink, paper } = look.tones;
   shape(
     pen,
     [
@@ -257,5 +211,19 @@ export const snowmobile: DrawThing = (pen, look) => {
     2.2,
   );
   dot(pen, 33, -25.6, 2.6, look.thread ? YELLOW : CREAM);
+}
+
+/** A snow scooter: a track behind, a ski before, a sloping cowl and a screen. */
+export const snowmobile: DrawThing = (pen, look) => {
+  const going = look.is('driving');
+  const run = look.moving > 0 ? look.travelled : look.time * 34 * going;
+  pen.save();
+  snowSpray(pen, look);
+  pen.translate(0, Math.sin(look.time * 14) * 0.5 * going);
+  track(pen, run, look);
+  ski(pen, look);
+  if (going > 0.5) rider(pen, look);
+  cowl(pen, look);
+  screenAndLamp(pen, look);
   pen.restore();
 };

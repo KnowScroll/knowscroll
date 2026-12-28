@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { YELLOW } from '../../pen/tones.js';
 import type { Look } from '../look.js';
 import { spoked } from './tyre.js';
+import { segment } from '../segment.js';
 
 const BODY: readonly Spot[] = [
   [-64, -34],
@@ -34,25 +35,8 @@ function wing(pen: Pen, x: number, y: number, { tones, thread }: Look): void {
   );
   pen.stroke(tones.ink, 1.8);
   for (let rib = 0; rib < 6; rib += 1)
-    line(
-      pen,
-      [
-        [x - 20 + rib * 8.6, y - 3],
-        [x - 22 + rib * 8.6, y + 2.6],
-      ],
-      tones.ink,
-      0.6,
-    );
-  if (thread)
-    line(
-      pen,
-      [
-        [x - 24, y],
-        [x + 24, y - 1.4],
-      ],
-      YELLOW,
-      2,
-    );
+    segment(pen, [x - 20 + rib * 8.6, y - 3], [x - 22 + rib * 8.6, y + 2.6], tones.ink, 0.6);
+  if (thread) segment(pen, [x - 24, y], [x + 24, y - 1.4], YELLOW, 2);
 }
 
 /** The airscrew: two blades when still, a shimmering disc when it turns. */
@@ -121,43 +105,10 @@ export function biplane(pen: Pen, flying: number, look: Look): void {
   pen.translate(0, -2 * flying);
   pen.rotate(-0.075 * (1 - flying));
   wing(pen, 14, -55, look);
-  for (const x of [0, 28])
-    line(
-      pen,
-      [
-        [x, -53],
-        [x - 4, -23],
-      ],
-      ink,
-      2,
-    );
-  line(
-    pen,
-    [
-      [0, -53],
-      [24, -23],
-    ],
-    ink,
-    0.6,
-  );
-  line(
-    pen,
-    [
-      [28, -53],
-      [-4, -23],
-    ],
-    ink,
-    0.6,
-  );
-  line(
-    pen,
-    [
-      [8, -53],
-      [12, -40],
-    ],
-    ink,
-    1.6,
-  );
+  for (const x of [0, 28]) segment(pen, [x, -53], [x - 4, -23], ink, 2);
+  segment(pen, [0, -53], [24, -23], ink, 0.6);
+  segment(pen, [28, -53], [-4, -23], ink, 0.6);
+  segment(pen, [8, -53], [12, -40], ink, 1.6);
   shape(
     pen,
     [
@@ -177,15 +128,7 @@ export function biplane(pen: Pen, flying: number, look: Look): void {
     [20, -37, 16, 0.7, 0.02],
   ]);
   ring(pen, -36, -32, 4.4, 1.4, cut);
-  line(
-    pen,
-    [
-      [36, -39],
-      [36, -24],
-    ],
-    cut,
-    0.8,
-  );
+  segment(pen, [36, -39], [36, -24], cut, 0.8);
   shape(
     pen,
     [
@@ -211,14 +154,6 @@ export function biplane(pen: Pen, flying: number, look: Look): void {
     2,
   );
   spoked(pen, { x: 22, y: -8, radius: 8, turn: 0.3 }, 8, look.tones);
-  line(
-    pen,
-    [
-      [-60, -30],
-      [-66, -18],
-    ],
-    ink,
-    2,
-  );
+  segment(pen, [-60, -30], [-66, -18], ink, 2);
   pen.restore();
 }

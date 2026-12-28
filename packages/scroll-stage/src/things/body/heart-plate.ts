@@ -2,6 +2,7 @@ import { curve, cuts, line, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import { FLESH, RUST, WARM, WATER, YELLOW } from '../../pen/tones.js';
 import type { Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** The two ventricles: the apex points down to the viewer's right, as in a plate of anatomy. */
 const MUSCLE: readonly Spot[] = [
@@ -172,15 +173,7 @@ export function heartOf(pen: Pen, look: Look, still: number): void {
     [-24, -69],
     [27, -66],
   ] as const) {
-    line(
-      pen,
-      [
-        [x, y],
-        [x + 8, y - 4],
-      ],
-      paper,
-      0.6,
-    );
+    segment(pen, [x, y], [x + 8, y - 4], paper, 0.6);
   }
   const blood = look.thread ? YELLOW : deep;
   artery(

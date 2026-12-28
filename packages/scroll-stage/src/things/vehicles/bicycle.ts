@@ -3,6 +3,7 @@ import { TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
 import { drawLeg, FAR } from '../animals/rig.js';
+import { segment } from '../segment.js';
 
 const CRANK: Spot = [-3, -17];
 
@@ -12,15 +13,7 @@ function wheel(pen: Pen, x: number, turn: number, { tones }: Look): void {
   ring(pen, x, -17, 13, 0.9, tones.cut);
   for (let spoke = 0; spoke < 12; spoke += 1) {
     const angle = turn + (spoke / 12) * TAU;
-    line(
-      pen,
-      [
-        [x, -17],
-        [x + Math.cos(angle) * 13, -17 + Math.sin(angle) * 13],
-      ],
-      tones.ink,
-      0.6,
-    );
+    segment(pen, [x, -17], [x + Math.cos(angle) * 13, -17 + Math.sin(angle) * 13], tones.ink, 0.6);
   }
   dot(pen, x, -17, 2, tones.ink);
 }
@@ -41,15 +34,7 @@ function frame(pen: Pen, turn: number, { tones }: Look): void {
   for (const tube of tubes) line(pen, tube, ink, 2.6);
   // A thread of light on each tube, or the frame is lost against the night.
   for (const tube of tubes) line(pen, tube, cut, 0.6);
-  line(
-    pen,
-    [
-      [-9, -34],
-      [-10, -39],
-    ],
-    ink,
-    2,
-  );
+  segment(pen, [-9, -34], [-10, -39], ink, 2);
   blob(
     pen,
     [
@@ -73,36 +58,12 @@ function frame(pen: Pen, turn: number, { tones }: Look): void {
     2.2,
   );
   ring(pen, CRANK[0], CRANK[1], 4.6, 1.4, ink);
-  line(
-    pen,
-    [
-      [CRANK[0], CRANK[1] - 4.6],
-      [-23, -19],
-    ],
-    ink,
-    0.8,
-  );
-  line(
-    pen,
-    [
-      [CRANK[0], CRANK[1] + 4.6],
-      [-23, -15],
-    ],
-    ink,
-    0.8,
-  );
+  segment(pen, [CRANK[0], CRANK[1] - 4.6], [-23, -19], ink, 0.8);
+  segment(pen, [CRANK[0], CRANK[1] + 4.6], [-23, -15], ink, 0.8);
   dot(pen, CRANK[0], CRANK[1], 1.2, cut);
   const [x, y] = pedalAt(turn);
-  line(pen, [CRANK, [x, y]], ink, 1.8);
-  line(
-    pen,
-    [
-      [x - 2.6, y],
-      [x + 2.6, y],
-    ],
-    ink,
-    1.8,
-  );
+  segment(pen, CRANK, [x, y], ink, 1.8);
+  segment(pen, [x - 2.6, y], [x + 2.6, y], ink, 1.8);
 }
 
 function riderLeg(pen: Pen, angle: number, colour: string): void {
@@ -155,15 +116,7 @@ function rider(pen: Pen, look: Look): void {
     ],
     ink,
   );
-  line(
-    pen,
-    [
-      [-7, -45],
-      [4, -49],
-    ],
-    cut,
-    0.7,
-  );
+  segment(pen, [-7, -45], [4, -49], cut, 0.7);
 }
 
 /** A bicycle, leaning on its stand or ridden along. */
@@ -180,7 +133,7 @@ export const bicycle: DrawThing = (pen, look) => {
   if (going < 0.98) {
     pen.save();
     pen.fade(1 - going);
-    line(pen, [CRANK, [-11, 0]], look.tones.ink, 2.2);
+    segment(pen, CRANK, [-11, 0], look.tones.ink, 2.2);
     pen.restore();
   }
   frame(pen, pedal, look);

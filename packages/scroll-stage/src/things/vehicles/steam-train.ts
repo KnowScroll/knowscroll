@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { CREAM, WARM, YELLOW } from '../../pen/tones.js';
 import type { Look } from '../look.js';
 import { spoked } from './tyre.js';
+import { segment } from '../segment.js';
 
 /** A coach behind: a curved roof and a row of windows with heads in some of them. */
 function carriage(pen: Pen, turn: number, look: Look): void {
@@ -38,24 +39,8 @@ function carriage(pen: Pen, turn: number, look: Look): void {
       );
     }
   }
-  line(
-    pen,
-    [
-      [-120, -24],
-      [-12, -24],
-    ],
-    cut,
-    1.2,
-  );
-  line(
-    pen,
-    [
-      [-120, -20.4],
-      [-12, -20.4],
-    ],
-    cut,
-    0.5,
-  );
+  segment(pen, [-120, -24], [-12, -24], cut, 1.2);
+  segment(pen, [-120, -20.4], [-12, -20.4], cut, 0.5);
   for (const x of [-108, -92, -40, -24]) spoked(pen, { x, y: -7.6, radius: 7.6, turn }, 6, look.tones);
 }
 
@@ -80,15 +65,7 @@ function tender(pen: Pen, turn: number, { tones }: Look): void {
     [20, -43, 5, 0.8, -0.3],
   ]);
   box(pen, -3, -41, 32, 25, ink);
-  line(
-    pen,
-    [
-      [-1, -38],
-      [27, -38],
-    ],
-    cut,
-    0.9,
-  );
+  segment(pen, [-1, -38], [27, -38], cut, 0.9);
   line(
     pen,
     [
@@ -101,25 +78,27 @@ function tender(pen: Pen, turn: number, { tones }: Look): void {
     cut,
     0.5,
   );
-  line(
-    pen,
-    [
-      [-10, -20],
-      [-3, -20],
-    ],
-    ink,
-    3,
-  );
-  line(
-    pen,
-    [
-      [29, -20],
-      [36, -20],
-    ],
-    ink,
-    3,
-  );
+  segment(pen, [-10, -20], [-3, -20], ink, 3);
+  segment(pen, [29, -20], [36, -20], ink, 3);
   for (const x of [5, 21]) spoked(pen, { x, y: -7.6, radius: 7.6, turn }, 6, tones);
+}
+
+function pilot(pen: Pen, look: Look): void {
+  const { ink, cut } = look.tones;
+  shape(
+    pen,
+    [
+      [112, -19],
+      [125, -1],
+      [106, -1],
+      [106, -19],
+    ],
+    ink,
+    0.2,
+  );
+  for (const x of [110, 114.6, 119]) segment(pen, [x - 2.6, -17], [x + 1.6, -3], cut, 0.7);
+  box(pen, 112, -55, 7, 8, ink);
+  dot(pen, 118.6, -51, 2.6, look.thread ? YELLOW : CREAM);
 }
 
 /** Cab, boiler, domes and chimney, the cowcatcher and the lamp. */
@@ -158,15 +137,7 @@ function boiler(pen: Pen, look: Look): void {
     ink,
     0.3,
   );
-  line(
-    pen,
-    [
-      [96.6, -68.6],
-      [111.4, -68.6],
-    ],
-    cut,
-    1,
-  );
+  segment(pen, [96.6, -68.6], [111.4, -68.6], cut, 1);
   for (const [x, size] of [
     [68, 7],
     [85, 5],
@@ -176,48 +147,9 @@ function boiler(pen: Pen, look: Look): void {
     pen.fill(ink);
     cuts(pen, cut, [[x - size * 0.7, -52, size * 0.9, 0.6, -0.7]]);
   }
-  for (const x of [62, 76, 92])
-    line(
-      pen,
-      [
-        [x, -49],
-        [x, -25],
-      ],
-      cut,
-      0.8,
-    );
-  line(
-    pen,
-    [
-      [57, -45.6],
-      [99, -45.6],
-    ],
-    paper,
-    1.1,
-  );
-  shape(
-    pen,
-    [
-      [112, -19],
-      [125, -1],
-      [106, -1],
-      [106, -19],
-    ],
-    ink,
-    0.2,
-  );
-  for (const x of [110, 114.6, 119])
-    line(
-      pen,
-      [
-        [x - 2.6, -17],
-        [x + 1.6, -3],
-      ],
-      cut,
-      0.7,
-    );
-  box(pen, 112, -55, 7, 8, ink);
-  dot(pen, 118.6, -51, 2.6, look.thread ? YELLOW : CREAM);
+  for (const x of [62, 76, 92]) segment(pen, [x, -49], [x, -25], cut, 0.8);
+  segment(pen, [57, -45.6], [99, -45.6], paper, 1.1);
+  pilot(pen, look);
 }
 
 /** The great driving wheels and the rod that joins them. */

@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { FLESH, PAPER, RUST, WARM } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
 import { taper } from '../animals/tail.js';
+import { segment } from '../segment.js';
 
 /** The lung on the viewer's left, which has three lobes. */
 const RIGHT: readonly Spot[] = [
@@ -58,14 +59,9 @@ function bronchus(
   bronchus(pen, to, angle + 0.55 + chance(seed + 3) * 0.3, long * 0.76, width * 0.62, seed * 2 + 5, colour);
 }
 
-function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, { tones }: Look): void {
-  const { ink, paper } = tones;
-  curve(pen, outline);
-  pen.stroke(ink, 2.8);
-  pen.fill(still > 0.5 ? WARM[1] : FLESH);
-  pen.save();
-  curve(pen, outline);
-  pen.clip();
+function airways(pen: Pen, side: -1 | 1, still: number, look: Look): void {
+  const { tones } = look;
+  const { ink } = tones;
   // The clefts between the lobes.
   const clefts: readonly (readonly Spot[])[] =
     side < 0
@@ -110,6 +106,11 @@ function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, {
     side < 0 ? 13 : 21,
     still > 0.5 ? WARM[3] : RUST,
   );
+}
+
+function shading(pen: Pen, side: -1 | 1, look: Look): void {
+  const { tones } = look;
+  const { ink, paper } = tones;
   // Shading round the outer edge.
   for (let row = 0; row < 11; row += 1) {
     const y = -92 + row * 7.6;
@@ -128,6 +129,19 @@ function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, {
     false,
   );
   pen.stroke(paper, 1.4);
+}
+
+function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, look: Look): void {
+  const { tones } = look;
+  const { ink } = tones;
+  curve(pen, outline);
+  pen.stroke(ink, 2.8);
+  pen.fill(still > 0.5 ? WARM[1] : FLESH);
+  pen.save();
+  curve(pen, outline);
+  pen.clip();
+  airways(pen, side, still, look);
+  shading(pen, side, look);
   pen.restore();
 }
 
@@ -135,53 +149,13 @@ function lobe(pen: Pen, outline: readonly Spot[], side: -1 | 1, still: number, {
 function windpipe(pen: Pen, { tones }: Look): void {
   const { ink, paper } = tones;
   for (const side of [-1, 1]) {
-    line(
-      pen,
-      [
-        [0, -86],
-        [side * 11, -73],
-      ],
-      ink,
-      8.4,
-    );
-    line(
-      pen,
-      [
-        [0, -86],
-        [side * 11, -73],
-      ],
-      paper,
-      5.4,
-    );
+    segment(pen, [0, -86], [side * 11, -73], ink, 8.4);
+    segment(pen, [0, -86], [side * 11, -73], paper, 5.4);
   }
-  line(
-    pen,
-    [
-      [0, -124],
-      [0, -86],
-    ],
-    ink,
-    11.4,
-  );
-  line(
-    pen,
-    [
-      [0, -124],
-      [0, -86],
-    ],
-    paper,
-    8.4,
-  );
+  segment(pen, [0, -124], [0, -86], ink, 11.4);
+  segment(pen, [0, -124], [0, -86], paper, 8.4);
   for (let ringAt = 0; ringAt < 8; ringAt += 1)
-    line(
-      pen,
-      [
-        [-4.4, -121 + ringAt * 4.6],
-        [4.4, -121 + ringAt * 4.6],
-      ],
-      ink,
-      1.6,
-    );
+    segment(pen, [-4.4, -121 + ringAt * 4.6], [4.4, -121 + ringAt * 4.6], ink, 1.6);
 }
 
 /** The air going in and out above, as long as they breathe. */

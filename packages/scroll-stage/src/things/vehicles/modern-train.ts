@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import { CREAM, WARM, YELLOW } from '../../pen/tones.js';
 import type { Look } from '../look.js';
 import { tyre } from './tyre.js';
+import { segment } from '../segment.js';
 
 const NOSE: readonly Spot[] = [
   [3, -54],
@@ -43,24 +44,8 @@ function bogie(pen: Pen, x: number, turn: number, { tones }: Look): void {
 function sides(pen: Pen, [left, right]: readonly [number, number], { tones, thread }: Look): void {
   pen.fill(tones.paper);
   pen.stroke(tones.ink, 1.8);
-  line(
-    pen,
-    [
-      [left, -21],
-      [right, -21],
-    ],
-    thread ? YELLOW : tones.ink,
-    4,
-  );
-  line(
-    pen,
-    [
-      [left, -16],
-      [right - 6, -16],
-    ],
-    tones.mid,
-    1,
-  );
+  segment(pen, [left, -21], [right, -21], thread ? YELLOW : tones.ink, 4);
+  segment(pen, [left, -16], [right - 6, -16], tones.mid, 1);
 }
 
 function windows(pen: Pen, from: number, count: number, { tones, thread }: Look): void {
@@ -78,17 +63,30 @@ function windows(pen: Pen, from: number, count: number, { tones, thread }: Look)
       ],
       tones.ink,
     );
-    line(
-      pen,
-      [
-        [x + 1.6, -42],
-        [x + 5, -43],
-      ],
-      tones.paper,
-      0.9,
-    );
+    segment(pen, [x + 1.6, -42], [x + 5, -43], tones.paper, 0.9);
     // Someone sits at one window here and there.
     if (chance(x + 7) > 0.55) dot(pen, x + 5.4, -36.6, 2, thread ? YELLOW : tones.mid);
+  }
+}
+
+function airStreaks(pen: Pen, going: number, look: Look): void {
+  const { ink } = look.tones;
+  // Streaks of air left behind.
+  if (going > 0.02) {
+    pen.save();
+    pen.fade(going);
+    for (let streak = 0; streak < 6; streak += 1) {
+      const age = (((look.time * 1.6 + chance(streak)) % 1) + 1) % 1;
+      const x = 110 - age * 220;
+      segment(
+        pen,
+        [x, -58 - chance(streak + 2) * 14],
+        [x - 18 - chance(streak) * 14, -58 - chance(streak + 2) * 14],
+        ink,
+        0.9,
+      );
+    }
+    pen.restore();
   }
 }
 
@@ -108,15 +106,7 @@ export function modernTrain(pen: Pen, turn: number, going: number, look: Look): 
     ink,
     1.4,
   );
-  line(
-    pen,
-    [
-      [-58, -72],
-      [-34, -72],
-    ],
-    ink,
-    1.8,
-  );
+  segment(pen, [-58, -72], [-34, -72], ink, 1.8);
   outline(pen, COACH, 0);
   sides(pen, [-122, -3], look);
   curve(pen, NOSE);
@@ -149,35 +139,8 @@ export function modernTrain(pen: Pen, turn: number, going: number, look: Look): 
     WARM[2],
     2,
   );
-  for (const x of [72, 98])
-    line(
-      pen,
-      [
-        [x - 8, -11],
-        [x + 8, -11],
-      ],
-      ink,
-      1.4,
-    );
+  for (const x of [72, 98]) segment(pen, [x - 8, -11], [x + 8, -11], ink, 1.4);
   pen.restore();
   for (const x of [-102, -22, 24, 90]) bogie(pen, x, turn, look);
-  // Streaks of air left behind.
-  if (going > 0.02) {
-    pen.save();
-    pen.fade(going);
-    for (let streak = 0; streak < 6; streak += 1) {
-      const age = (((look.time * 1.6 + chance(streak)) % 1) + 1) % 1;
-      const x = 110 - age * 220;
-      line(
-        pen,
-        [
-          [x, -58 - chance(streak + 2) * 14],
-          [x - 18 - chance(streak) * 14, -58 - chance(streak + 2) * 14],
-        ],
-        ink,
-        0.9,
-      );
-    }
-    pen.restore();
-  }
+  airStreaks(pen, going, look);
 }

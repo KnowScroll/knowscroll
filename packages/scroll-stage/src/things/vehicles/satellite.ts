@@ -2,75 +2,25 @@ import { blob, box, curve, dot, line, ring, shape } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, EMBER_RGB, WARM, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** A wing of solar cells on its arm. */
 function panel(pen: Pen, side: -1 | 1, { tones }: Look): void {
   const { ink, cut } = tones;
-  line(
-    pen,
-    [
-      [side * 12, -30],
-      [side * 22, -30],
-    ],
-    ink,
-    2.6,
-  );
+  segment(pen, [side * 12, -30], [side * 22, -30], ink, 2.6);
   const left = side > 0 ? 21 : -64;
   box(pen, left, -42, 43, 24, ink);
   for (let column = 1; column < 6; column += 1)
-    line(
-      pen,
-      [
-        [left + column * 7.2, -41],
-        [left + column * 7.2, -19],
-      ],
-      cut,
-      0.7,
-    );
-  for (let row = 1; row < 3; row += 1)
-    line(
-      pen,
-      [
-        [left + 1, -42 + row * 8],
-        [left + 42, -42 + row * 8],
-      ],
-      cut,
-      0.7,
-    );
+    segment(pen, [left + column * 7.2, -41], [left + column * 7.2, -19], cut, 0.7);
+  for (let row = 1; row < 3; row += 1) segment(pen, [left + 1, -42 + row * 8], [left + 42, -42 + row * 8], cut, 0.7);
   // The sun catches one corner of the cells.
-  line(
-    pen,
-    [
-      [left + 3, -36],
-      [left + 10, -41],
-    ],
-    CREAM,
-    1.6,
-  );
+  segment(pen, [left + 3, -36], [left + 10, -41], CREAM, 1.6);
 }
 
-/** The body wrapped in crumpled foil, its dish turned to the ground and whips above. */
-function body(pen: Pen, look: Look): void {
+function foil(pen: Pen, look: Look): void {
   const { ink, paper, cut } = look.tones;
-  const blink = Math.sin(look.time * 4 + look.seed) > 0.4;
-  line(
-    pen,
-    [
-      [-6, -44],
-      [-13, -57],
-    ],
-    ink,
-    1.2,
-  );
-  line(
-    pen,
-    [
-      [6, -44],
-      [10, -59],
-    ],
-    ink,
-    1.2,
-  );
+  segment(pen, [-6, -44], [-13, -57], ink, 1.2);
+  segment(pen, [6, -44], [10, -59], ink, 1.2);
   dot(pen, -13, -57, 1.6, ink);
   shape(
     pen,
@@ -119,16 +69,13 @@ function body(pen: Pen, look: Look): void {
   }
   box(pen, -6, -36, 10, 9, ink);
   ring(pen, -1, -31.5, 2.6, 0.9, cut);
+}
+
+function dishAndLamp(pen: Pen, look: Look): void {
+  const { ink } = look.tones;
+  const blink = Math.sin(look.time * 4 + look.seed) > 0.4;
   // The dish on its stalk.
-  line(
-    pen,
-    [
-      [0, -17],
-      [2, -11],
-    ],
-    ink,
-    2,
-  );
+  segment(pen, [0, -17], [2, -11], ink, 2);
   blob(
     pen,
     [
@@ -152,20 +99,18 @@ function body(pen: Pen, look: Look): void {
     false,
   );
   pen.stroke(ink, 0.8);
-  line(
-    pen,
-    [
-      [2, -7],
-      [2, 0],
-    ],
-    ink,
-    1,
-  );
+  segment(pen, [2, -7], [2, 0], ink, 1);
   dot(pen, 2, 0, 1.6, ink);
   if (blink) {
     pen.glow(10, -59, 7, look.thread ? YELLOW_RGB : EMBER_RGB, 1);
     dot(pen, 10, -59, 1.8, CREAM);
   } else dot(pen, 10, -59, 1.6, ink);
+}
+
+/** The body wrapped in crumpled foil, its dish turned to the ground and whips above. */
+function body(pen: Pen, look: Look): void {
+  foil(pen, look);
+  dishAndLamp(pen, look);
 }
 
 /** A satellite, turning very slowly as it goes over. */

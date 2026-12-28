@@ -1,13 +1,14 @@
-import { blob, curve, dot, line, type Spot } from '../../pen/marks.js';
+import { blob, curve, dot, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** A long bone: a shaft that swells into a knob at each end. */
 function bone(pen: Pen, from: Spot, to: Spot, width: number, { tones }: Look): void {
   const knob = width * 0.78;
-  line(pen, [from, to], tones.ink, width + 1.3);
+  segment(pen, from, to, tones.ink, width + 1.3);
   for (const [x, y] of [from, to]) dot(pen, x, y, knob + 0.6, tones.ink);
-  line(pen, [from, to], tones.paper, width * 0.8);
+  segment(pen, from, to, tones.paper, width * 0.8);
   for (const [x, y] of [from, to]) dot(pen, x, y, knob, tones.paper);
 }
 
@@ -54,25 +55,8 @@ function skull(pen: Pen, { tones }: Look): void {
     ],
     ink,
   );
-  line(
-    pen,
-    [
-      [-3.4, -85.4],
-      [3.4, -85.4],
-    ],
-    ink,
-    0.6,
-  );
-  for (let tooth = -2; tooth <= 2; tooth += 1)
-    line(
-      pen,
-      [
-        [tooth * 1.3, -86.8],
-        [tooth * 1.3, -84],
-      ],
-      ink,
-      0.5,
-    );
+  segment(pen, [-3.4, -85.4], [3.4, -85.4], ink, 0.6);
+  for (let tooth = -2; tooth <= 2; tooth += 1) segment(pen, [tooth * 1.3, -86.8], [tooth * 1.3, -84], ink, 0.5);
 }
 
 /** Ribs sweeping round from the spine to the breastbone. */
@@ -95,24 +79,8 @@ function cage(pen: Pen, { tones }: Look): void {
     }
   }
   // The breastbone down the middle.
-  line(
-    pen,
-    [
-      [0, -77],
-      [0, -62],
-    ],
-    ink,
-    3.3,
-  );
-  line(
-    pen,
-    [
-      [0, -77],
-      [0, -62],
-    ],
-    paper,
-    1.8,
-  );
+  segment(pen, [0, -77], [0, -62], ink, 3.3);
+  segment(pen, [0, -77], [0, -62], paper, 1.8);
 }
 
 /** The column of the back, bone on bone. */
@@ -175,8 +143,8 @@ function arm(pen: Pen, side: -1 | 1, look: Look): void {
   bone(pen, [side * 16, -58], [side * 17.6, -44.6], 1.3, look);
   for (let finger = 0; finger < 4; finger += 1) {
     const tip: Spot = [wrist[0] + side * (finger - 1) * 1.7, wrist[1] + 8 - Math.abs(finger - 1.5)];
-    line(pen, [wrist, tip], look.tones.ink, 2);
-    line(pen, [wrist, tip], look.tones.paper, 0.8);
+    segment(pen, wrist, tip, look.tones.ink, 2);
+    segment(pen, wrist, tip, look.tones.paper, 0.8);
   }
 }
 

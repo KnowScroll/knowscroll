@@ -5,6 +5,7 @@ import { CREAM, EMBER_RGB, WARM, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import { drawFlames } from '../flame.js';
 import type { DrawThing, Look } from '../look.js';
 import { between } from '../animals/rig.js';
+import { segment } from '../segment.js';
 
 /** The outline of the bag, from its mouth round over the crown: full, and then torn and collapsing. */
 const FULL: readonly Spot[] = [
@@ -47,19 +48,8 @@ function bagPath(pen: Pen, spots: readonly Spot[]): void {
   pen.closePath();
 }
 
-/** The bag in gores of two colours, with a band round its middle. */
-function bag(pen: Pen, falling: number, look: Look): void {
-  const { ink, paper, cut } = look.tones;
-  const flutter = Math.sin(look.time * 11) * 2.4 * falling;
-  const spots = between(FULL, LIMP, falling).map(([x, y], index): Spot => [
-    x + (index % 2 === 0 ? flutter : -flutter),
-    y,
-  ]);
-  bagPath(pen, spots);
-  pen.fill(look.thread ? YELLOW : paper);
-  pen.save();
-  bagPath(pen, spots);
-  pen.clip();
+function gores(pen: Pen, look: Look): void {
+  const { ink, cut } = look.tones;
   // Every other gore dark, each a slice of the round.
   const bulge = [-58, -40, -13, 13, 40, 58];
   for (let gore = 0; gore < bulge.length - 1; gore += 2) {
@@ -91,6 +81,22 @@ function bag(pen: Pen, falling: number, look: Look): void {
     ink,
     1,
   );
+}
+
+/** The bag in gores of two colours, with a band round its middle. */
+function bag(pen: Pen, falling: number, look: Look): void {
+  const { ink, paper, cut } = look.tones;
+  const flutter = Math.sin(look.time * 11) * 2.4 * falling;
+  const spots = between(FULL, LIMP, falling).map(([x, y], index): Spot => [
+    x + (index % 2 === 0 ? flutter : -flutter),
+    y,
+  ]);
+  bagPath(pen, spots);
+  pen.fill(look.thread ? YELLOW : paper);
+  pen.save();
+  bagPath(pen, spots);
+  pen.clip();
+  gores(pen, look);
   pen.restore();
   bagPath(pen, spots);
   pen.stroke(ink, 2);
@@ -139,18 +145,10 @@ function basket(pen: Pen, { tones }: Look): void {
     );
 }
 
-/** A hot-air balloon: sailing with its burner lit, or coming down with the bag torn and empty. */
-export const balloon: DrawThing = (pen, look) => {
+function ropesAndBurner(pen: Pen, look: Look): void {
   const { ink } = look.tones;
   const falling = look.is('falling');
-  const sway = Math.sin(look.time * 0.9 + look.seed) * 0.03;
-  pen.save();
-  pen.translate(0, -70);
-  pen.rotate(sway + falling * (0.22 + Math.sin(look.time * 3) * 0.05));
-  pen.translate(0, 70);
   const glow = look.thread ? YELLOW_RGB : EMBER_RGB;
-  if (look.thread) pen.glow(0, -95, 72, glow, 0.6);
-  bag(pen, falling, look);
   for (const [top, foot] of [
     [-9, -13],
     [-3, -5],
@@ -177,7 +175,11 @@ export const balloon: DrawThing = (pen, look) => {
   }
   box(pen, -7, -30, 14, 3, ink);
   basket(pen, look);
-  pen.restore();
+}
+
+function rushingAir(pen: Pen, look: Look): void {
+  const { ink } = look.tones;
+  const falling = look.is('falling');
   // The air rushing past as it drops.
   if (falling > 0.02) {
     pen.save();
@@ -186,15 +188,7 @@ export const balloon: DrawThing = (pen, look) => {
       const age = (((look.time * 1.5 + chance(streak)) % 1) + 1) % 1;
       const x = (streak < 3 ? -44 : 30) + (streak % 3) * 7;
       const y = -18 - age * 100;
-      line(
-        pen,
-        [
-          [x, y],
-          [x, y - 16],
-        ],
-        ink,
-        1,
-      );
+      segment(pen, [x, y], [x, y - 16], ink, 1);
     }
     // Pieces of the torn cloth.
     for (let rag = 0; rag < 3; rag += 1) {
@@ -214,4 +208,20 @@ export const balloon: DrawThing = (pen, look) => {
     }
     pen.restore();
   }
+}
+
+/** A hot-air balloon: sailing with its burner lit, or coming down with the bag torn and empty. */
+export const balloon: DrawThing = (pen, look) => {
+  const falling = look.is('falling');
+  const sway = Math.sin(look.time * 0.9 + look.seed) * 0.03;
+  pen.save();
+  pen.translate(0, -70);
+  pen.rotate(sway + falling * (0.22 + Math.sin(look.time * 3) * 0.05));
+  pen.translate(0, 70);
+  const glow = look.thread ? YELLOW_RGB : EMBER_RGB;
+  if (look.thread) pen.glow(0, -95, 72, glow, 0.6);
+  bag(pen, falling, look);
+  ropesAndBurner(pen, look);
+  pen.restore();
+  rushingAir(pen, look);
 };

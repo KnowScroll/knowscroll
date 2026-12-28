@@ -4,6 +4,7 @@ import type { Pen } from '../../pen/pen.js';
 import type { Look } from '../look.js';
 import { paintName } from './name.js';
 import { flagstaff, pennant, type Ship, type Voyage } from './ship.js';
+import { segment } from '../segment.js';
 
 /** One square sail: where its yard hangs, how deep the cloth is and half its width. */
 type Sail = readonly [top: number, foot: number, half: number];
@@ -98,42 +99,18 @@ function squareSail(pen: Pen, x: number, [top, foot, half]: Sail, { look, wreck 
     pen.quadraticCurveTo(x + half * share + 4, top + deep * 0.5, x + half * share + 1, foot - 4 - wreck * deep * 0.4);
     pen.stroke(mid, 0.6);
   }
-  line(
-    pen,
-    [
-      [x - half - 2.4, top],
-      [x + half + 2.4, top],
-    ],
-    ink,
-    2,
-  );
+  segment(pen, [x - half - 2.4, top], [x + half + 2.4, top], ink, 2);
 }
 
 function mast(pen: Pen, { x, deck, head, fall, sails }: Mast, voyage: Voyage): void {
   const { ink } = voyage.look.tones;
   const snap = mix(deck, head, 0.2);
-  line(
-    pen,
-    [
-      [x, deck + 4],
-      [x, snap],
-    ],
-    ink,
-    3.4,
-  );
+  segment(pen, [x, deck + 4], [x, snap], ink, 3.4);
   pen.save();
   pen.translate(x, snap);
   pen.rotate(voyage.wreck * fall);
   pen.translate(-x, -snap);
-  line(
-    pen,
-    [
-      [x, snap],
-      [x, head],
-    ],
-    ink,
-    2.4,
-  );
+  segment(pen, [x, snap], [x, head], ink, 2.4);
   for (const sail of sails) squareSail(pen, x, sail, voyage);
   // The fighting top above the lowest sail.
   const [lowest] = sails;
@@ -144,15 +121,7 @@ function mast(pen: Pen, { x, deck, head, fall, sails }: Mast, voyage: Voyage): v
 /** Stays fore and aft, the bowsprit and the jib set on it. */
 function rigging(pen: Pen, { look, wreck }: Voyage): void {
   const { ink, paper } = look.tones;
-  line(
-    pen,
-    [
-      [48, -28],
-      [70, -43],
-    ],
-    ink,
-    2.4,
-  );
+  segment(pen, [48, -28], [70, -43], ink, 2.4);
   if (wreck > 0.5) return;
   pen.beginPath();
   pen.moveTo(31, -77);
@@ -195,15 +164,7 @@ function ports(pen: Pen, from: number, to: number, y: number, { tones }: Look): 
     box(pen, x - 2, y - 1.8, 4, 3.6, ink, 0);
     dot(pen, x + 1, y + 0.2, 1.7, ink);
     dot(pen, x + 1, y + 0.2, 0.6, paper);
-    line(
-      pen,
-      [
-        [x - 3, y - 3.4],
-        [x + 3.4, y - 4.6],
-      ],
-      paper,
-      0.7,
-    );
+    segment(pen, [x - 3, y - 3.4], [x + 3.4, y - 4.6], paper, 0.7);
   }
 }
 
@@ -211,33 +172,9 @@ function ports(pen: Pen, from: number, to: number, y: number, { tones }: Look): 
 function stern(pen: Pen, { tones }: Look): void {
   const { ink, paper, cut } = tones;
   for (let pane = 0; pane < 3; pane += 1) box(pen, -59 + pane * 6, -35 + pane * 0.5, 4.2, 6, paper, 0);
-  line(
-    pen,
-    [
-      [-61.4, -37.4],
-      [-41, -34.6],
-    ],
-    cut,
-    1,
-  );
-  line(
-    pen,
-    [
-      [-61, -27],
-      [-40, -25],
-    ],
-    cut,
-    1,
-  );
-  line(
-    pen,
-    [
-      [-63, -42],
-      [-63, -47],
-    ],
-    ink,
-    1.6,
-  );
+  segment(pen, [-61.4, -37.4], [-41, -34.6], cut, 1);
+  segment(pen, [-61, -27], [-40, -25], cut, 1);
+  segment(pen, [-63, -42], [-63, -47], ink, 1.6);
   dot(pen, -63, -48.6, 2.4, ink);
   dot(pen, -63, -48.6, 1, paper);
 }
@@ -271,15 +208,7 @@ function hull(pen: Pen, { look }: Voyage): void {
       [59, -20],
     ]);
     sheet.fill(ink);
-    line(
-      sheet,
-      [
-        [53, -21],
-        [62, -26],
-      ],
-      paper,
-      0.8,
-    );
+    segment(sheet, [53, -21], [62, -26], paper, 0.8);
   });
 }
 

@@ -1,52 +1,19 @@
-import { blob, box, dot, line, ring, shape, smoke } from '../../pen/marks.js';
+import { blob, box, dot, ring, shape, smoke } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, EMBER_RGB, PAPER, WARM, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** The frame it waits in, with its arms reaching to the hull. */
 function gantry(pen: Pen, { tones }: Look): void {
   const { ink } = tones;
-  for (const x of [-29, -20])
-    line(
-      pen,
-      [
-        [x, 0],
-        [x, -144],
-      ],
-      ink,
-      1.8,
-    );
+  for (const x of [-29, -20]) segment(pen, [x, 0], [x, -144], ink, 1.8);
   for (let level = 0; level < 9; level += 1) {
     const y = -level * 16;
-    line(
-      pen,
-      [
-        [-29, y],
-        [-20, y - 16],
-      ],
-      ink,
-      0.9,
-    );
-    line(
-      pen,
-      [
-        [-29, y - 16],
-        [-20, y - 16],
-      ],
-      ink,
-      1.1,
-    );
+    segment(pen, [-29, y], [-20, y - 16], ink, 0.9);
+    segment(pen, [-29, y - 16], [-20, y - 16], ink, 1.1);
   }
-  for (const y of [-112, -56])
-    line(
-      pen,
-      [
-        [-20, y],
-        [-12, y],
-      ],
-      ink,
-      2,
-    );
+  for (const y of [-112, -56]) segment(pen, [-20, y], [-12, y], ink, 2);
   box(pen, -30, -4, 60, 4, ink);
 }
 
@@ -79,9 +46,9 @@ function exhaust(pen: Pen, amount: number, { time, thread, tones }: Look): void 
   pen.restore();
 }
 
-/** The hull: nose, two stages banded apart, portholes and swept fins. */
-function hull(pen: Pen, { tones, thread }: Look): void {
-  const { ink, paper, mid, cut } = tones;
+function finsAndShell(pen: Pen, look: Look): void {
+  const { tones } = look;
+  const { ink, paper } = tones;
   for (const side of [-1, 1]) {
     shape(
       pen,
@@ -125,6 +92,11 @@ function hull(pen: Pen, { tones, thread }: Look): void {
     paper,
   );
   pen.stroke(ink, 2);
+}
+
+function livery(pen: Pen, look: Look): void {
+  const { tones, thread } = look;
+  const { ink, paper, mid, cut } = tones;
   blob(
     pen,
     [
@@ -155,15 +127,7 @@ function hull(pen: Pen, { tones, thread }: Look): void {
   ] as const) {
     box(pen, -12, y, 24, deep, ink);
   }
-  line(
-    pen,
-    [
-      [-9, -124],
-      [-9, -76],
-    ],
-    cut,
-    0.7,
-  );
+  segment(pen, [-9, -124], [-9, -76], cut, 0.7);
   for (const y of [-112, -96]) {
     dot(pen, -1, y, 4.4, ink);
     ring(pen, -1, y, 4.4, 1.2, cut);
@@ -180,6 +144,12 @@ function hull(pen: Pen, { tones, thread }: Look): void {
     ink,
     0,
   );
+}
+
+/** The hull: nose, two stages banded apart, portholes and swept fins. */
+function hull(pen: Pen, look: Look): void {
+  finsAndShell(pen, look);
+  livery(pen, look);
 }
 
 /** A rocket: waiting in its gantry, or climbing on its own fire. */

@@ -3,6 +3,7 @@ import { chance, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { PAPER, WATER } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
+import { segment } from '../segment.js';
 
 /** The blunt great head to the right, the long back falling away to a narrow tail. */
 const BODY: readonly Spot[] = [
@@ -70,11 +71,8 @@ function spout(pen: Pen, { time, tones, seed }: Look): void {
   }
 }
 
-function swimming(pen: Pen, look: Look): void {
-  const { ink, cut, mid, paper } = look.tones;
-  const beat = Math.sin(look.time * 1.9 + look.travelled * 0.05 + look.seed);
-  tail(pen, beat, look);
-  blob(pen, BODY, ink);
+function throatAndEye(pen: Pen, look: Look): void {
+  const { ink, cut, paper } = look.tones;
   // The pale throat, pleated in long grooves.
   blob(
     pen,
@@ -118,6 +116,11 @@ function swimming(pen: Pen, look: Look): void {
   pen.beginPath();
   pen.arc(56, -25, 4.8, 3.6, 5.6);
   pen.stroke(cut, 0.9);
+}
+
+function flipper(pen: Pen, look: Look): void {
+  const { cut, mid } = look.tones;
+  const beat = Math.sin(look.time * 1.9 + look.travelled * 0.05 + look.seed);
   // The long flipper.
   pen.save();
   pen.translate(38, -18);
@@ -136,6 +139,10 @@ function swimming(pen: Pen, look: Look): void {
   );
   pen.stroke(cut, 0.8);
   pen.restore();
+}
+
+function hide(pen: Pen, look: Look): void {
+  const { cut } = look.tones;
   cuts(pen, cut, [
     [30, -47, 40, 1.3, 0.06],
     [-28, -34, 44, 1.2, -0.29],
@@ -146,6 +153,16 @@ function swimming(pen: Pen, look: Look): void {
   ]);
   for (let knob = 0; knob < 6; knob += 1)
     dot(pen, 70 + chance(knob) * 18, -42 + knob * 2.6 + chance(knob + 9) * 3, 0.9, cut);
+}
+
+function swimming(pen: Pen, look: Look): void {
+  const { ink } = look.tones;
+  const beat = Math.sin(look.time * 1.9 + look.travelled * 0.05 + look.seed);
+  tail(pen, beat, look);
+  blob(pen, BODY, ink);
+  throatAndEye(pen, look);
+  flipper(pen, look);
+  hide(pen, look);
   spout(pen, look);
 }
 
@@ -160,15 +177,7 @@ function foam(pen: Pen, wide: number, time: number, { tones }: Look): void {
     pen.fill(PAPER);
     pen.stroke(tones.ink, 0.9);
   }
-  line(
-    pen,
-    [
-      [-wide * 0.66, 1],
-      [wide * 0.66, 1],
-    ],
-    WATER,
-    2.4,
-  );
+  segment(pen, [-wide * 0.66, 1], [wide * 0.66, 1], WATER, 2.4);
 }
 
 /** Going down: the great flukes stand up out of the sea, streaming water. */
