@@ -446,6 +446,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     publish({ phase: 'active', outcome: undefined, covers: undefined });
     return true;
   }
+  /** The cover after the one this Scroll was opened from, while its hand can still open: it can be shown without asking the server. */
+  function coverAfter(entry: EncounterEntry): CoveredOffer | undefined {
+    const hand = hands.last();
+    return handOpen(hand) && entry.fromCover?.handId === hand.id ? hand.offers[entry.fromCover.index + 1] : undefined;
+  }
   /** Back from an essay opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
   function backToCover(index: number) {
     const hand = hands.last();
@@ -820,6 +825,14 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     previousCover() {
       const shown = state.covers;
       return shown !== undefined && shown === hands.last() && showCover(shown.index - 1);
+    },
+    coverAfter,
+    /** From the end of a Scroll to that cover. Back goes where it would have gone from the cover before. */
+    goToCoverAfter(entry: EncounterEntry): boolean {
+      const { fromCover } = entry;
+      if (!valid() || !fromCover || history.current() !== entry || state.phase !== 'active' || work || busy)
+        return false;
+      return coverAfter(entry) !== undefined && backToCover(fromCover.index + 1);
     },
     /** Another hand after the last cover, the cover on screen passed by asking. */
     moreCovers: () => moreCovers('more_covers'),

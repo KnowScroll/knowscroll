@@ -17,6 +17,7 @@ const act = {
 const everything: MoreRowInput = {
   ask: jest.fn(),
   canChallenge: true,
+  hasPlainerWords: true,
   hasSmallPrint: true,
   view,
   act,
@@ -35,6 +36,10 @@ describe('the rows of the ••• sheet (D-429)', () => {
       ['Report', 'R'],
     ]);
     for (const row of rows) expect(row.detail).not.toBe('');
+  });
+
+  it('have no Simpler for a Scroll that has no plainer words at all', () => {
+    expect(idsOf({ ...everything, hasPlainerWords: false })).not.toContain('simpler');
   });
 
   it("have no Save and no Share a moment: Like, Share and Save are the dock's", () => {

@@ -87,13 +87,10 @@ export async function loadEntry(
       degradedEssential: loaded.degradedEssential,
       ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
       ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
+      ...(loaded.earlierParts === undefined ? {} : { earlierParts: loaded.earlierParts }),
     };
     const scroll: AnyOpenedScroll =
-      parsed.schema === 'v2'
-        ? { ...lineage, document: parsed.document }
-        : parsed.schema === 'v3'
-          ? { ...lineage, document: parsed.document }
-          : { ...lineage, document: parsed.document };
+      parsed.schema === 'v1' ? { ...lineage, document: parsed.document } : { ...lineage, document: parsed.document };
     return {
       ...common,
       kind: 'scroll',

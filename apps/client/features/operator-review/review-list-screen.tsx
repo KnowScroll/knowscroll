@@ -30,7 +30,9 @@ function ReviewRow({ item, onOpen }: { readonly item: ReviewListItem; readonly o
     >
       <View style={styles.row}>
         <Text variant="monoXs" color={content.ink2}>
-          {[item.kicker, item.documentVersion === 'scroll-document.v3' ? 'document v3' : 'document v2'].join(' · ')}
+          {[item.kicker, item.documentVersion.replace('scroll-document.', 'document ')]
+            .filter((word) => word !== null)
+            .join(' · ')}
         </Text>
         <Text variant="title">{item.title}</Text>
         <View style={styles.chips}>

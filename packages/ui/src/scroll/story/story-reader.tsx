@@ -41,6 +41,8 @@ export interface StoryReaderProps {
   readonly paused: boolean;
   /** The paragraph to open at: a kept place, a shared moment. An id this Scroll does not have opens it at its cover. */
   readonly initialStopId?: string | undefined;
+  /** Opened from its cover in the feed: it starts as that cover, and goes on to the first paragraph by itself. */
+  readonly fromCover?: boolean | undefined;
   readonly handleRef?: Ref<ReaderHandle> | undefined;
   /** The paragraph being read has changed; `undefined` on the cover. */
   readonly onStopChange?: ((stopId: string | undefined) => void) | undefined;
@@ -77,7 +79,7 @@ export function StoryReader(props: StoryReaderProps) {
   const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek });
   const [start] = useState(() => scroll.paragraphs.findIndex(({ id }) => id === props.initialStopId) + 1);
   const pageScroll = usePageScroll(motion, laid, { still, start });
-  const { scroller, paragraph, shown, setShown } = pageScroll;
+  const { scroller, paragraph, shown, setShown, goTo } = pageScroll;
   useClock(motion, scroller, !paused && !still);
 
   const last = scroll.paragraphs.length;
@@ -93,9 +95,14 @@ export function StoryReader(props: StoryReaderProps) {
     onControls?.(there);
   }, [onControls, there]);
 
+  const goOn = props.fromCover === true && start === 0;
+  useEffect(() => {
+    if (goOn) goTo(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens: `goTo` is another function after the page is laid again
+  }, []);
+
   const [textVersion, setTextVersion] = useState(false);
   const toggleTextVersion = useCallback(() => setTextVersion((now) => !now), []);
-  const { goTo } = pageScroll;
   useImperativeHandle(
     props.handleRef,
     () => ({

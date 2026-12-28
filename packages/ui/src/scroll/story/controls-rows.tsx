@@ -11,6 +11,15 @@ import { sizeAt } from './type-size';
 
 const { controls, colour } = story;
 
+/** A control that lies over the picture. */
+export const solidControl = {
+  height: controls.height,
+  borderRadius: controls.radius,
+  borderWidth: 1,
+  borderColor: colour.controlEdge,
+  backgroundColor: colour.control,
+} as const;
+
 /** The one row at the top: back, what is being read, and the way to its Reel. */
 export function StoryTopRow({
   title,
@@ -31,11 +40,11 @@ export function StoryTopRow({
         role="button"
         accessibilityLabel={back.label}
         onPress={back.onPress}
-        style={[styles.solid, styles.back, focus.style]}
+        style={[solidControl, styles.back, focus.style]}
       >
         <Icon name="back" size={20} color={colour.strong} />
       </Pressable>
-      <View style={[styles.solid, styles.title]}>
+      <View style={[solidControl, styles.title]}>
         <Text
           numberOfLines={1}
           allowFontScaling={false}
@@ -95,7 +104,7 @@ function ActionButton({ action, words }: { readonly action: StoryAction; readonl
 export function StoryActions({ actions }: { readonly actions: readonly StoryAction[] }) {
   const { textScale } = useDisplay();
   return (
-    <View role="group" aria-label="This Scroll" style={[styles.solid, styles.actions]}>
+    <View role="group" aria-label="This Scroll" style={[solidControl, styles.actions]}>
       {actions.map((action) => (
         <ActionButton key={action.label} action={action} words={textScale <= WORDS_UP_TO} />
       ))}
@@ -105,13 +114,6 @@ export function StoryActions({ actions }: { readonly actions: readonly StoryActi
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: controls.gap, height: controls.height },
-  solid: {
-    height: controls.height,
-    borderRadius: controls.radius,
-    borderWidth: 1,
-    borderColor: colour.controlEdge,
-    backgroundColor: colour.control,
-  },
   back: { width: controls.height, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 13 },
   actions: { flexDirection: 'row', width: '100%', maxWidth: controls.actionsWidth, alignSelf: 'center' },

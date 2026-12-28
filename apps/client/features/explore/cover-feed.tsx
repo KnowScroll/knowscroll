@@ -1,12 +1,19 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
-import { EssayCover, Skeleton, Text, useDisplay } from '@knowscroll/ui';
+import { EssayCover, StoryCover, Text, useDisplay } from '@knowscroll/ui';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import { readResume } from '../encounter/encounter-history';
 import type { CoverHand, EncounterSession, EncounterState } from '../encounter/encounter-session';
-import { coverFigureOf } from './cover-figure';
+import { storyFoot } from '../scroll/story-foot';
+import { coverFigureOf, isEssayOffer } from './cover-figure';
 import { useCoverPaging } from './cover-paging';
+import { OpeningLine } from './opening-line';
+
+/** What stands over the title of the next cover. A story has no such word. */
+const kickerOf = (offer: CoverHand['offers'][number]): string =>
+  'kicker' in offer.cover ? offer.cover.kicker : 'Next';
 
 /**
  * Explore's hand of covers (#745): one Scroll at a time, opened only when the person taps it. Turning to the next
@@ -28,6 +35,7 @@ export function CoverFeed({
 }) {
   const { reducedMotion } = useDisplay();
   const metrics = useEncounterMetrics();
+  const insets = useSafeAreaInsets();
   const root = useRef<ComponentRef<typeof View>>(null);
   const [height, setHeight] = useState(0);
   const offer = hand.offers[hand.index]!;
@@ -52,31 +60,51 @@ export function CoverFeed({
     >
       {/* The cover's content ends where the floating tab bar begins, so its strip and Read button are never under it. */}
       {height > metrics.bottom ? (
-        <EssayCover
-          kicker={offer.cover.kicker}
-          title={offer.metadata.title}
-          dek={offer.metadata.summary}
-          minutes={offer.cover.readingMinutes}
-          figure={coverFigureOf(offer)}
-          pictureStyle={offer.cover.pictureStyle}
-          way={continues ? 'continue' : 'read'}
-          position={position}
-          next={following ? { kicker: following.cover.kicker, title: following.metadata.title } : 'more'}
-          onOpen={() => session.openCover()}
-          onNext={() => session.nextCover()}
-          {...(hand.index > 0 ? { onPrevious: () => session.previousCover() } : {})}
-          reducedMotion={reducedMotion}
-          height={height}
-          bottomInset={metrics.bottom}
-        />
+        isEssayOffer(offer) ? (
+          <EssayCover
+            kicker={offer.cover.kicker}
+            title={offer.metadata.title}
+            dek={offer.metadata.summary}
+            minutes={offer.cover.readingMinutes}
+            figure={coverFigureOf(offer)}
+            pictureStyle={offer.cover.pictureStyle}
+            way={continues ? 'continue' : 'read'}
+            position={position}
+            next={following ? { kicker: kickerOf(following), title: following.metadata.title } : 'more'}
+            onOpen={() => session.openCover()}
+            onNext={() => session.nextCover()}
+            {...(hand.index > 0 ? { onPrevious: () => session.previousCover() } : {})}
+            reducedMotion={reducedMotion}
+            height={height}
+            bottomInset={metrics.bottom}
+          />
+        ) : 'picture' in offer.cover ? (
+          <StoryCover
+            key={offer.offerId}
+            title={offer.metadata.title}
+            dek={offer.metadata.summary}
+            foot={storyFoot(offer.cover.readingMinutes)}
+            picture={offer.cover.picture}
+            paused={!foreground}
+            safeTop={insets.top}
+            open={{
+              word: continues ? 'Continue' : 'Read',
+              label: `${continues ? 'Continue' : 'Read'}: ${offer.metadata.title}`,
+              onPress: () => session.openCover(),
+            }}
+            next={{
+              label: following ? `Next cover: ${following.metadata.title}` : 'More covers',
+              onPress: () => session.nextCover(),
+            }}
+            previous={hand.index > 0 ? { label: 'Previous cover', onPress: () => session.previousCover() } : undefined}
+          />
+        ) : null
       ) : null}
       <View style={styles.announcer} accessibilityLiveRegion="polite">
         <Text variant="uiS">{`Cover ${String(position.index)} of ${String(position.count)}: ${offer.metadata.title}`}</Text>
       </View>
       {waiting ? (
-        <View style={styles.waiting} pointerEvents="none">
-          <Skeleton rows={1} label={state.phase === 'activating' ? 'Opening the Scroll' : 'Finding more covers'} />
-        </View>
+        <OpeningLine label={state.phase === 'activating' ? 'Opening the Scroll' : 'Finding more covers'} />
       ) : null}
     </View>
   );
@@ -84,7 +112,6 @@ export function CoverFeed({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
-  waiting: { position: 'absolute', top: '45%', left: 24, right: 24 },
   // Heard by a screen reader as the cover changes, never seen: the cover itself shows the same words.
   announcer: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });
