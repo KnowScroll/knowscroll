@@ -2,7 +2,7 @@ import { blob, box, cuts, dot, line, shape } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { drawHat, type Wardrobe } from '../person/index.js';
-import { sweeps } from './carve.js';
+import { sweeps } from '../carve.js';
 
 /** A legion's helmet: a bowl with a neck guard and a cheek piece, and a crest of horsehair over it. */
 function helmet(pen: Pen, { ink, cut, paper }: Tones): void {

@@ -2,7 +2,7 @@ import { blob, line } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import type { Wardrobe } from '../person/index.js';
-import { sweeps } from './carve.js';
+import { sweeps } from '../carve.js';
 import { linen, SHOULDERS, SLIGHT, type DrawCollar } from './cloth.js';
 import { FINE_COLLARS } from './coats-fine.js';
 import { PLAIN_COLLARS } from './coats-plain.js';

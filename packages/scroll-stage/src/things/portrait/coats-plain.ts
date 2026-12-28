@@ -1,5 +1,5 @@
 import { blob, box, dot, line } from '../../pen/marks.js';
-import { sweeps } from './carve.js';
+import { sweeps } from '../carve.js';
 import { linen, SHOULDERS, type DrawCollar } from './cloth.js';
 
 const lapels: DrawCollar = (pen, { cut }) =>

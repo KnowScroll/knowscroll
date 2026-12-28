@@ -2,7 +2,7 @@ import { blob, cuts, dot, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import type { Wardrobe } from '../person/index.js';
-import { sweeps, type Sweep } from './carve.js';
+import { sweeps, type Sweep } from '../carve.js';
 import { jawed } from './profile.js';
 
 /** The hair that falls behind the head and neck. */

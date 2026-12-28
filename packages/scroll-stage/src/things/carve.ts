@@ -1,7 +1,7 @@
-import type { Spot } from '../../pen/marks.js';
-import type { Pen } from '../../pen/pen.js';
+import type { Spot } from '../pen/marks.js';
+import type { Pen } from '../pen/pen.js';
 
-/** A curved gouge that is widest in its middle: what a portrait is modelled with. */
+/** A curved gouge that is widest in its middle: what a face, a hand or a fold of cloth is modelled with. */
 export function sweep(pen: Pen, from: Spot, through: Spot, to: Spot, width: number, colour: string): void {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];

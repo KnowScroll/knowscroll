@@ -2,7 +2,7 @@ import { blob, cuts, dot, line, ring, shape, type Spot } from '../../pen/marks.j
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { segment } from '../person/limbs.js';
-import { sweeps } from '../portrait/carve.js';
+import { sweeps } from '../carve.js';
 import type { Digit, HandPose } from './poses.js';
 
 /** Bone lengths and the widths at each joint. */

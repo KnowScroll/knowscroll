@@ -1,5 +1,5 @@
 import { blob, dot } from '../../pen/marks.js';
-import { sweeps } from './carve.js';
+import { sweeps } from '../carve.js';
 import { linen, type DrawCollar } from './cloth.js';
 
 /** Collars of dresses, habits and robes. */

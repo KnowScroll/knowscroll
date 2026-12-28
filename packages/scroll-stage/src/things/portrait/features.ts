@@ -2,7 +2,7 @@ import { dot, ring, type Spot } from '../../pen/marks.js';
 import { mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
-import { sweep, sweeps } from './carve.js';
+import { sweep, sweeps } from '../carve.js';
 import { jawed, type Age, type Features } from './profile.js';
 
 export interface Mood {
