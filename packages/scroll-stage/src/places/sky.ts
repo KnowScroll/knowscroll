@@ -1,14 +1,33 @@
 import { STAGE_WIDTH } from '@knowscroll/scroll-model/stage';
-import { dot, gouge } from '../pen/marks.js';
+import { cuts, dot, gouge } from '../pen/marks.js';
 import { seedOf, series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
-import type { Bands } from './palette.js';
+import type { Bands, Palette } from './palette.js';
 
 /** The tallest sky a cover needs. The whole sky is one sprite, so a frame copies it and paints nothing. */
 const TOP = 700;
 
+const DISC = '#F7EBCB';
+
+/** Low on the right, where few things stand and no label does. */
+function drawSun(pen: Pen): void {
+  dot(pen, 292, -96, 31, DISC);
+  cuts(pen, '#EBD8AC', [
+    [268, -84, 26, 1],
+    [276, -76, 34, 1.2],
+    [272, -92, 14, 0.7],
+  ]);
+}
+/** A crescent, open to the left: the edge of one circle and, back again, of another. */
+function drawMoon(pen: Pen): void {
+  pen.beginPath();
+  pen.arc(352, -262, 17, -2, 2);
+  pen.arc(341, -262, 16, 1.324, -1.324, true);
+  pen.fill(DISC);
+}
+
 /** Bands of wash carved into each other: each has cuts above its edge, and cuts of the band before it below. */
-export function drawSky(pen: Pen, name: string, bands: Bands, stars = false): void {
+export function drawSky(pen: Pen, name: string, bands: Bands, disc: Palette['disc'] = null): void {
   pen.sprite(`sky ${name}`, { left: 0, top: -TOP, width: STAGE_WIDTH, height: TOP + 2 }, 1, (sheet) => {
     const next = series(seedOf(name));
     bands.forEach(([from, colour], index) => {
@@ -42,9 +61,11 @@ export function drawSky(pen: Pen, name: string, bands: Bands, stars = false): vo
       }
       sheet.fill(bands[index - 1]?.[1] ?? colour);
     });
-    if (!stars) return;
+    if (disc === 'sun') drawSun(sheet);
+    if (disc !== 'moon') return;
     for (let star = 0; star < 64; star += 1) {
       dot(sheet, next() * STAGE_WIDTH, -130 - next() * (TOP - 150), 0.5 + next() * next() * 1.1, '#CBD3D6');
     }
+    drawMoon(sheet);
   });
 }

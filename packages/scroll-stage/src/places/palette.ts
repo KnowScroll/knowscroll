@@ -7,7 +7,8 @@ export type Bands = readonly (readonly [from: number, colour: string])[];
 /** The colours of a place in one light. Far things are nearer to the sky, near things nearer to the ink. */
 export interface Palette {
   readonly sky: Bands;
-  readonly stars: boolean;
+  /** What hangs in it: a low sun, or a moon among stars. */
+  readonly disc: 'sun' | 'moon' | null;
   /** Hills, roofs and shelves: far, middle and near, each with the colour of its cuts. */
   readonly far: string;
   readonly farCut: string;
@@ -35,7 +36,7 @@ export const PALETTES: Readonly<Record<Light, Palette>> = {
       [130, '#E6D3A6'],
       [66, '#F6E9C6'],
     ],
-    stars: false,
+    disc: 'sun',
     far: '#A5A28C',
     farCut: '#C9C2A4',
     middle: '#77766A',
@@ -57,7 +58,7 @@ export const PALETTES: Readonly<Record<Light, Palette>> = {
       [170, '#F0E5CB'],
       [90, '#F7EEDA'],
     ],
-    stars: false,
+    disc: null,
     far: WARM[0],
     farCut: PAPER,
     middle: WARM[1],
@@ -81,7 +82,7 @@ export const PALETTES: Readonly<Record<Light, Palette>> = {
       [104, '#BCB08F'],
       [62, '#EBD8AC'],
     ],
-    stars: false,
+    disc: 'sun',
     far: '#7E8579',
     farCut: '#A3A48F',
     middle: '#494B45',
@@ -103,7 +104,7 @@ export const PALETTES: Readonly<Record<Light, Palette>> = {
       [160, '#212D3B'],
       [80, '#304050'],
     ],
-    stars: true,
+    disc: 'moon',
     far: '#1A2430',
     farCut: '#2B3947',
     middle: '#111922',

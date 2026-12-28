@@ -30,6 +30,10 @@ export function checkScroll(input: unknown): ScrollOutcome {
   const ids = scroll.paragraphs.map((paragraph) => paragraph.id);
   const twice = ids.find((id, index) => ids.indexOf(id) !== index);
   if (twice !== undefined) return invalid('paragraphs', `two paragraphs have the id ${twice}`);
+  const astray = scroll.paragraphs.findIndex(
+    (paragraph) => paragraph.kind === 'told' && paragraph.strong.some((words) => !paragraph.text.includes(words)),
+  );
+  if (astray >= 0) return invalid(`paragraphs.${String(astray)}.strong`, 'these words are not in the text');
   const staged = checkStaging(scroll.staging, scroll.title, stagedParagraphs(scroll.paragraphs));
   if (!staged.ok)
     return { kind: 'invalid', faults: staged.faults.map((fault) => ({ ...fault, at: `staging.${fault.at}` })) };

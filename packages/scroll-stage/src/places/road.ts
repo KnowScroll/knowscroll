@@ -47,7 +47,7 @@ export function birds(pen: Pen, { time, pan }: PlaceView): void {
 
 /** An open road between hills, with an old fence. */
 export const road: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.stars),
+  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
   scenery: (pen, view) => {
     const { palette, pan, light } = view;
     drawHills(pen, { height: 60, swing: 26, colour: palette.far, cut: palette.farCut, seed: 1.3 }, pan * 0.1);
