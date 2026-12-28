@@ -25,10 +25,11 @@ export const OBJECTS = {
   clock: {
     size: [70, 70],
     rest: 'table',
-    looks: ['round', 'tall', 'pocket'],
+    looks: ['alarm-clock', 'grandfather-clock', 'pocket-watch'],
     states: ['running', 'stopped', 'broken'],
     canBeThread: true,
-    words: 'a clock',
+    words: 'a clock or a watch',
+    note: "pocket-watch is also any small timekeeper that travels, such as a ship's chronometer; an alarm-clock is of after 1870",
   },
   lamp: {
     size: [40, 78],
