@@ -1,9 +1,10 @@
-import { curve, cuts, dot, type Spot } from '../../pen/marks.js';
+import { curve, dot, type Spot } from '../../pen/marks.js';
 import { chance, clamp, mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { FLESH, INK, PAPER, WARM, YELLOW } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
 import { body, inked } from '../nature/edge.js';
+import { membrane, mitochondrion } from './wall.js';
 
 /** The wall of a reaching cell, as parts of its half box: from the left end over the top, round both arms and back. */
 const REACHING: readonly Spot[] = [
@@ -43,13 +44,6 @@ function wall({ width, height, time, seed, is }: PieceLook): Spot[] {
   });
 }
 
-/** The wall itself: two black lines with the pale stuff between them. */
-function membrane(pen: Pen, thread: boolean): void {
-  inked(pen, 6.4);
-  pen.stroke(thread ? YELLOW : PAPER, 2.8);
-  pen.stroke(INK, 0.9, [1.2, 5]);
-}
-
 /** The kernel at the left, with its knots of thread and its small dark bead. */
 function kernel(pen: Pen, x: number, y: number, radius: number, { thread, seed }: PieceLook): void {
   const spots = Array.from({ length: 10 }, (_, index): Spot => {
@@ -82,19 +76,7 @@ function workings(pen: Pen, { width, height, time }: PieceLook): void {
     [-0.36, -0.2, 1.4],
   ] as const) {
     const drift = Math.sin(time * 0.6 + x * 20) * 1.2;
-    pen.save();
-    pen.translate(x * width + drift, y * height);
-    pen.rotate(turn);
-    pen.beginPath();
-    pen.ellipse(0, 0, 7, 3.6, 0, 0, TAU);
-    inked(pen, 1.4);
-    pen.fill(FLESH);
-    cuts(pen, INK, [
-      [-4.4, -0.6, 3.4, 0.6, 1.2],
-      [-1, -1.2, 3.6, 0.6, 1.2],
-      [2.4, -0.6, 3.2, 0.6, 1.2],
-    ]);
-    pen.restore();
+    mitochondrion(pen, x * width + drift, y * height, turn);
   }
 }
 
