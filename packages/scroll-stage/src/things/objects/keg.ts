@@ -133,6 +133,20 @@ function body(pen: Pen, stuff: Stuff, sign: string): void {
   lettered(pen, sign, { x: 0, y: -31.4, width: 30, most: 10 }, INK);
 }
 
+/** The end of the keg that faces us when it lies: its rim, the dished head and the valve in the middle. */
+function head(pen: Pen, stuff: Stuff): void {
+  for (const [wide, deep, colour] of [
+    [25, 10, stuff.thread ? stuff.body : PAPER],
+    [19, 7, stuff.thread ? stuff.mid : WARM[1]],
+    [6, 2.6, INK],
+  ] as const) {
+    pen.beginPath();
+    pen.ellipse(0, -66, wide, deep, 0, 0, Math.PI * 2);
+    pen.fill(colour);
+    pen.stroke(INK, 1.4);
+  }
+}
+
 /** Full, it stands with froth at the tap; empty, it has been tipped on its side and the last drop has run out. */
 export const keg: DrawThing = (pen, look) => {
   const stuff = stuffOf(look);
@@ -143,6 +157,7 @@ export const keg: DrawThing = (pen, look) => {
   turned(pen, -empty * 2, -empty * 24, empty * 1.5 + rock, () => {
     pen.translate(0, empty * 36);
     body(pen, stuff, look.sign);
+    faded(pen, ramp(0.6, 1, empty), () => head(pen, stuff));
   });
   // The tap and what comes of it.
   faded(pen, 1 - empty, () => {
