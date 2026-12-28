@@ -329,11 +329,13 @@ describe('slips that can only mean one thing', () => {
       ],
     });
   });
-  it('makes no big number out of a third of a second', () => {
-    const text = { whole: '', paragraphs: new Map([['p1', 'Accurate to one third of a second a day.']]) };
-    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number: '1' }] };
-    expect(tidyStage(stage, text)).toMatchObject({ beats: [{ p: 'p1', shot: 'hold' }] });
-    expect(tidyStage(stage, text)).not.toMatchObject({ beats: [{ number: '1' }] });
+  it.each([
+    ['1', 'Accurate to one third of a second a day.'],
+    ['23', 'On March 23, 1857, the first one was put in.'],
+  ])('makes no big %s out of: %s', (number, words) => {
+    const stage = { things: {}, beats: [{ p: 'p1', shot: 'hold', number }] };
+    const text = { whole: '', paragraphs: new Map([['p1', words]]) };
+    expect(tidyStage(stage, text)).not.toMatchObject({ beats: [{ number }] });
   });
   it('writes a number as its paragraph writes it', () => {
     const paragraphs = new Map([['p1', 'A prize of £20,000 waited.']]);

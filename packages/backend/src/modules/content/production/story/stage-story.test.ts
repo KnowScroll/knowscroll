@@ -129,8 +129,30 @@ describe('staging a story', () => {
       'pictures-seen-1': worse,
       'right-1': bad,
       'pictures-seen-2': '{}',
+      'pictures-seen-3': '{}',
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ staging: { stages: [{ light: 'night' }] } });
+  });
+
+  it('takes each stage from the try whose pictures were better', async () => {
+    const stage = (p: string, shot: string, state: string) => ({
+      kind: 'scene',
+      place: 'study',
+      light: 'night',
+      things: { lamp: { is: 'lamp', state } },
+      beats: [{ p, shot, main: 'lamp' }],
+    });
+    const { ask, eyes, asked } = scripted({
+      pictures: JSON.stringify({ thread: 'lamp', stages: [stage('p1', 'alone', 'lit'), stage('p2', 'alone', 'lit')] }),
+      'right-0': FALSE,
+      'pictures-seen-1': JSON.stringify({ stages: [stage('p1', 'in-hand', 'dark'), stage('p2', 'close', 'dark')] }),
+      'right-1': '{"p1":{"verdict":"false","why":"","do":""},"p2":{"verdict":"good"}}',
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({
+      staging: { stages: [{ beats: [{ shot: 'alone' }] }, { beats: [{ shot: 'close' }] }] },
+      verdicts: { p1: { verdict: 'good' }, p2: { verdict: 'good' } },
+    });
+    expect(asked.at(-1)).toBe('right-1');
   });
 
   it('looks at a thing it had to draw before the thing goes into a picture', async () => {

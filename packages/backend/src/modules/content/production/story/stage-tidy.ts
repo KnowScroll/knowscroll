@@ -117,9 +117,14 @@ function asWritten(number: string, paragraph: string): string {
   return whole.length <= STAGE_LIMITS.numberLetters ? whole : (whole.match(FIGURE)?.[0] ?? whole);
 }
 
-/** "One third of a second" is no reason to write a big 1: a single digit counts only with its unit, or as a figure of the paragraph. */
-const isBareDigit = (number: string, paragraph: string): boolean =>
-  /^\d$/u.test(number.trim()) && !(paragraph.match(FIGURE) ?? []).includes(number.trim());
+const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
+/** "One third of a second" is no reason to write a big 1, and "March 23" none for a big 23. */
+function isNoFigure(number: string, paragraph: string): boolean {
+  const bare = number.trim();
+  if (!/^\d{1,2}$/u.test(bare)) return false;
+  if (new RegExp(`${MONTH} ${bare}\\b|\\b${bare} ${MONTH}`, 'u').test(paragraph)) return true;
+  return bare.length === 1 && paragraph.match(FIGURE)?.some((figure) => figure === bare) !== true;
+}
 
 function tidyWords(told: Json, text: TextOfStory): Json {
   if (!isFields(told)) return told;
@@ -132,7 +137,7 @@ function tidyWords(told: Json, text: TextOfStory): Json {
       typeof number === 'string' &&
       saysNumber(paragraph, number) &&
       saysWords(paragraph, number) &&
-      !isBareDigit(number, paragraph)
+      !isNoFigure(number, paragraph)
     );
   const strangeLabel = isFields(label) && typeof label.text === 'string' && !saysWords(text.whole, label.text);
   return without(beat, ...(strangeNumber ? ['number'] : []), ...(strangeLabel ? ['label'] : []));

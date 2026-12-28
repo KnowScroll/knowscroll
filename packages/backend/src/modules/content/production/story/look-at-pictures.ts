@@ -65,3 +65,17 @@ export async function lookAt(
   if (!result.ok) throw new Error('the model that compares pictures with the text gave no verdict');
   return { stills, seen: { ...before?.seen, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
 }
+
+/** What is known about a staging that is put together from two: of the `taken` paragraphs the later look, of the others the earlier. */
+export function lookedAtBoth(earlier: Looked, later: Looked, taken: ReadonlySet<string>): Looked {
+  const mixed = <Value>(one: Readonly<Record<string, Value>>, other: Readonly<Record<string, Value>>) =>
+    Object.fromEntries([
+      ...Object.entries(one).filter(([id]) => !taken.has(id)),
+      ...Object.entries(other).filter(([id]) => taken.has(id)),
+    ]);
+  return {
+    stills: new Map(Object.entries(mixed(Object.fromEntries(earlier.stills), Object.fromEntries(later.stills)))),
+    seen: mixed(earlier.seen, later.seen),
+    verdicts: mixed(earlier.verdicts, later.verdicts),
+  };
+}
