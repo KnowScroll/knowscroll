@@ -275,6 +275,7 @@
   "dependencies": {
     "@knowscroll/contracts": "workspace:*",
     "@knowscroll/scroll-model": "workspace:*",
+    "@knowscroll/scroll-stage": "workspace:*",
     "kysely": "catalog:",
     "pg": "catalog:",
     "pg-boss": "catalog:",
