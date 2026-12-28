@@ -2,8 +2,10 @@ import { bear } from './animals/bear.js';
 import { cat } from './animals/cat.js';
 import { cow } from './animals/cow.js';
 import { dog } from './animals/dog.js';
+import { frog } from './animals/frog.js';
 import { rat } from './animals/rat.js';
 import { sheep } from './animals/sheep.js';
+import { snake } from './animals/snake.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
 import { boat } from './boat/index.js';
@@ -59,6 +61,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   fire,
   flag,
   flower,
+  frog,
   hand,
   horse,
   house,
@@ -77,6 +80,7 @@ export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
   rock,
   sheaves,
   sheep,
+  snake,
   star,
   strongbox,
   sun,
