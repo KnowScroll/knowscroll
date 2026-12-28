@@ -4,7 +4,7 @@ import { seedOf, series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import type { Bands, Palette } from './palette.js';
 
-/** The tallest sky a cover needs. The whole sky is one sprite, so a frame copies it and paints nothing. */
+/** The part of the sky with anything in it. It is one sprite, so a frame copies it; on a taller screen its own colour goes on above. */
 const TOP = 700;
 
 const DISC = '#F7EBCB';
@@ -28,6 +28,12 @@ function drawMoon(pen: Pen): void {
 
 /** Bands of wash carved into each other: each has cuts above its edge, and cuts of the band before it below. */
 export function drawSky(pen: Pen, name: string, bands: Bands, disc: Palette['disc'] = null): void {
+  const [highest] = bands;
+  if (highest !== undefined) {
+    pen.beginPath();
+    pen.rect(0, -2 * TOP, STAGE_WIDTH, TOP + 1);
+    pen.fill(highest[1]);
+  }
   pen.sprite(`sky ${name}`, { left: 0, top: -TOP, width: STAGE_WIDTH, height: TOP + 2 }, 1, (sheet) => {
     const next = series(seedOf(name));
     bands.forEach(([from, colour], index) => {
