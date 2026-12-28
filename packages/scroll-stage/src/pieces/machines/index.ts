@@ -3,12 +3,16 @@ import { drawCloth } from './cloth.js';
 import { drawCog } from './cog.js';
 import { drawCoil } from './coil.js';
 import { drawHook } from './hook.js';
+import { drawKey } from './key.js';
+import { drawLever, drawStand } from './lever.js';
 import { drawNeedle } from './needle.js';
 import { drawPiston } from './piston.js';
 import { drawRod } from './rod.js';
+import { drawScrew } from './screw.js';
 import { drawBlock, drawPlate } from './slab.js';
 import { drawTube } from './tube.js';
 import { drawValve } from './valve.js';
+import { drawWeight } from './weight.js';
 import { drawPulley, drawWheel } from './wheel.js';
 
 /** The pieces of machines and who draws them. */
@@ -27,4 +31,9 @@ export const MACHINE_PIECE_ART = {
   cog: drawCog,
   wheel: drawWheel,
   pulley: drawPulley,
+  lever: drawLever,
+  stand: drawStand,
+  screw: drawScrew,
+  weight: drawWeight,
+  key: drawKey,
 };
