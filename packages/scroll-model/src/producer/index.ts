@@ -6,7 +6,7 @@
  * `clients-never-import-scroll-internals`).
  */
 export { type AuthoringEvidence } from './authoring-evidence.js';
-export { copiedRuns, copiedWordMask, copyMaterial, copyWords } from '../text.js';
+export { copiedRuns, copiedWordMask, copyMaterial, copyWords, countWords } from '../text.js';
 export { DocumentTitle } from '../document.js';
 export {
   COPY_RUN_WORDS,

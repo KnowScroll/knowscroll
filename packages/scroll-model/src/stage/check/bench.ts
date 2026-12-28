@@ -41,7 +41,12 @@ function checkMove(stage: BenchStage, move: Move, faults: Faults): void {
       bounds.right + move.right < 100 + OVER_THE_EDGE &&
       bounds.top + move.down > -OVER_THE_EDGE &&
       bounds.bottom + move.down < 100 + OVER_THE_EDGE;
-    faults.need(inside, `"${move.part}" slides off the sheet: right and down are counted from where it was drawn`);
+    // A key waits beside the lock before it goes in: whole outside is a place too, but half cut off by the edge is a fault.
+    const waits = bounds.left + move.right >= 100 || bounds.right + move.right <= 0 || bounds.bottom + move.down <= 0;
+    faults.need(
+      inside || waits,
+      `"${move.part}" is cut off by the edge of the sheet: right and down are counted from where it was drawn`,
+    );
   }
   if (move.do === 'bend') {
     const lines = part.strokes.filter((stroke) => stroke.draw === 'line');

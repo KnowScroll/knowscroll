@@ -1,0 +1,101 @@
+import {
+  DIRECTIONS,
+  LANDS,
+  LIGHTS,
+  MAP_LOOKS,
+  MAP_STATES,
+  PLACES,
+  SHEETS,
+  STAGE_LIMITS,
+  THINGS,
+  TONES,
+  TRAVELLERS,
+  WEATHERS,
+  type PlaceEntry,
+  type ThingEntry,
+} from '@knowscroll/scroll-model/stage';
+
+/** The stage language as text for a model. The lists come from the language itself, so the guide cannot promise what the checker refuses. */
+
+const either = (choices: readonly string[]): string => choices.join(' | ');
+
+function thingLine(name: string, entry: ThingEntry): string {
+  const told = [
+    `state: ${either(entry.states)}`,
+    ...(entry.looks === undefined ? [] : [`look: ${either(entry.looks)}`]),
+    ...(entry.count === undefined ? [] : [`count: ${entry.count.join(' to ')}`]),
+    ...(entry.lettering === undefined ? [] : [`sign: up to ${String(entry.lettering)} letters`]),
+    ...(entry.parts === undefined ? [] : [`parts: ${Object.keys(entry.parts).join(', ')}`]),
+    ...(entry.canBeThread === true ? ['can be the thread'] : []),
+    ...(entry.outside === true ? ['only outdoors'] : []),
+  ];
+  const words = entry.note === undefined ? entry.words : `${entry.words} (${entry.note})`;
+  return `- ${name}: ${words}. ${told.join('; ')}`;
+}
+
+const thingsWhere = (wanted: (entry: ThingEntry) => boolean): string =>
+  Object.entries(THINGS)
+    .filter(([, entry]) => wanted(entry))
+    .map(([name, entry]) => thingLine(name, entry))
+    .join('\n');
+
+const placeLines = (): string =>
+  Object.entries(PLACES)
+    .map(([name, entry]: readonly [string, PlaceEntry]) => `${name} (${entry.setting})`)
+    .join(', ');
+
+const L = STAGE_LIMITS;
+
+const SCENES = `SCENES: people and things in a place.
+{"kind": "scene", "place": "road", "light": "dusk", "weather": "clear", "things": {"money": {"is": "coach", "state": "loaded"}, "riders": {"is": "rider", "look": "robber"}}, "beats": [...]}
+- "things" names everything the stage uses, once, with the state it starts in. The key is your own short word for it. At most ${String(L.thingsPerStage)}.
+- Each beat: {"p": "p2", "shot": "approach", "main": "money", "from": "riders", "now": {"riders": "running"}}
+- The shot decides where things stand. You never give a position or a size.
+  alone (main): one thing, large.
+  meet (left, right): two things face each other.
+  approach (main, from): "from" comes up behind "main": it follows, chases, arrives.
+  beside (main, small): someone or something small beside something huge.
+  wide (things: 2 to 5): the place with all of them in it, at their true sizes.
+  line-up (things: 2 to 6): a row, read from left to right.
+  many (main): a great number of one thing. Give the number in "now". Only for things with a count.
+  close (main, part): a detail. The picture moves close to one part.
+  in-hand (main): a small thing in an open hand.
+  share (part, when, then): some of a hundred people inside the light: {"shot": "share", "part": 17, "when": "1801", "then": {"part": 54, "when": "1891"}}. Only for a percentage in the text. "inside": "town" puts them inside a town wall.
+  quote: only for a paragraph that is a quotation. The words fill the screen and the place goes dark behind them.
+  hold: the picture stays as it is. At most ${String(L.holdsInARow)} in a row, and best never.
+- "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
+- "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
+- Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.`;
+
+const MAPS = `MAPS: places seen from above, for journeys and for things that spread. Use one when where it happened matters.
+{"kind": "map", "land": "inland", "light": "night", "places": {"home": {"name": "Manchester", "where": "middle", "as": "mills"}, "bury": {"name": "Bury", "where": "north", "as": "town"}}, "beats": [...]}
+- "land": ${either(LANDS)}. "where": ${either(DIRECTIONS)}, with "far": true for further out. "as": ${either(MAP_LOOKS)}. Places can be ${either(MAP_STATES)}.
+- Each beat: {"p": "p7", "show": ["home", "bury"], "now": {"bury": "smoking"}}, and one of these when the text says so: "travel": {"by": "ship", "from": "home", "to": "bury"} (${either(TRAVELLERS)}); "joins": [["bury", "home"]]; "ring": {"around": "home", "text": "12 miles"}; "villages": 280.
+- At most ${String(L.mapPlaces)} places. Directions must be true.`;
+
+const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a machine, a body or a piece of nature does one thing. Use it for the two to six paragraphs that tell what happens inside, never for a whole story.
+{"kind": "bench", "sheet": "paper", "words": "a lock, cut open, with a key", "parts": [{"id": "plug", "strokes": [...]}, ...], "beats": [...]}
+- "sheet": ${either(SHEETS)} is what lies behind it.
+- You draw the parts on a square sheet, 0 to 100 from left to right and 0 to 100 from top to bottom. Fill the sheet: the object should reach from about 8 to about 92. The first part lies at the back, the last in front. 2 to ${String(L.benchParts)} parts, each with 1 to 12 strokes.
+- Strokes: {"draw": "shape", "points": [[x,y],...], "tone": "ink"} straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "line", "points": [...], "width": 2} bends; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black.
+- Tones: ${either(TONES)}. "thread" is the yellow and only for the part that is the thread of the story. Put pale and mid parts on ink ones and ink parts on pale ones, so that every part can be told from what lies behind it.
+- A part that moves must have room to move, and must not pass through another part that is solid. A part may wait outside the sheet and slide in.
+- Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "key", "right": 0, "down": 0}]}. Moves: slide (right, down: how far from where you drew it), turn (degrees from how you drew it, about its own middle), bend (points: a new course for a part that is one line), show, hide. A move says where the part ends up, so going back to where you drew it is slide 0, 0. A part with "hidden": true waits for a show.
+- "close": "pins" brings the picture nearer to one part.
+- Draw only what the text says about how it works. A bench that shows it wrong is worse than none.`;
+
+const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
+- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing. At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.
+- "number": "108" is a big number in the picture, only when this paragraph says it, and at most three times in a story.
+- "sign" letters a building, a ship or a page, with a word from the text.`;
+
+/** Everything a model must know to write a staging. */
+export const stageGuide = (): string =>
+  [
+    SCENES,
+    `THE THINGS a scene can show\n${thingsWhere((entry) => entry.ofBody !== true)}`,
+    `Only in the place "body":\n${thingsWhere((entry) => entry.ofBody === true)}`,
+    MAPS,
+    BENCHES,
+    WORDS_IN_PICTURES,
+  ].join('\n\n');

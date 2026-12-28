@@ -6,8 +6,10 @@ import { Faults, type Fault, type StagedParagraph } from './fault.js';
 import { checkMap } from './map.js';
 import { saysNumber, saysWords } from './said.js';
 import { checkScene, THREAD_THINGS, visibleIn } from './scene.js';
+import { shapeFaults } from './shape.js';
 
 export type { Fault, StagedParagraph } from './fault.js';
+export { shapeFaults } from './shape.js';
 
 export type Checked =
   { readonly ok: true; readonly staging: Staging } | { readonly ok: false; readonly faults: readonly Fault[] };
@@ -15,12 +17,7 @@ export type Checked =
 /** Checks everything code can know about a staging: its shape, its names, and that no word or number in it is missing from the text. */
 export function checkStaging(input: unknown, title: string, paragraphs: readonly StagedParagraph[]): Checked {
   const parsed = Staging.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      faults: parsed.error.issues.map((issue) => ({ at: issue.path.join('.'), problem: issue.message })),
-    };
-  }
+  if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
   const staging = parsed.data;
   const faults = new Faults();
   const byId = new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph]));

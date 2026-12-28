@@ -1,0 +1,175 @@
+import { checkStaging, STAGE_LANGUAGE_VERSION, type StagedParagraph } from '@knowscroll/scroll-model/stage';
+import { describe, expect, it } from 'vitest';
+import type { EvidencePassage } from '../evidence.js';
+import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { readStory } from './story-plan.js';
+import { readWords, type StoryWriterInput } from './story-writer.js';
+
+const passage = (handle: string, text: string): EvidencePassage => ({
+  handle,
+  text,
+  claimId: `claim-${handle}`,
+  pageId: 'page-1',
+});
+const passages = [
+  passage('e1', 'The lamp of the lighthouse was reported dark on 15 December 1900 by a passing steamer.'),
+  passage('e2', 'The relief keeper said: "The clock was stopped, the beds were empty and the gate was shut."'),
+];
+const problems = (result: {
+  readonly ok: boolean;
+  readonly faults?: readonly { readonly problem: string }[];
+}): string => (result.faults ?? []).map((fault) => fault.problem).join(' | ');
+
+describe('the examples the model is shown', () => {
+  const paragraphs: readonly StagedParagraph[] = EXAMPLE_TEXT.split('\n').map((line) => {
+    const [, id = '', quote, text = ''] = /^(p\d+)( \(quotation\))?: (.*)$/u.exec(line) ?? [];
+    return { id, text, quote: quote !== undefined };
+  });
+
+  it('pass the check that the model has to pass', () => {
+    const checked = checkStaging(
+      { language: STAGE_LANGUAGE_VERSION, drawings: [], ...EXAMPLE_STAGING },
+      'The money left by coach',
+      paragraphs,
+    );
+    expect(checked.ok ? [] : checked.faults).toEqual([]);
+  });
+
+  it('hold a bench that passes it too', () => {
+    const story = [
+      { id: 'p4', text: 'She put the key in the lock.', quote: false },
+      { id: 'p5', text: 'Its teeth lifted four pins.', quote: false },
+    ];
+    const checked = checkStaging(
+      { language: STAGE_LANGUAGE_VERSION, thread: 'key', drawings: [], stages: [EXAMPLE_BENCH] },
+      'The key',
+      story,
+    );
+    expect(checked.ok ? [] : checked.faults).toEqual([]);
+  });
+});
+
+describe('the story step', () => {
+  const input = { brief: 'Three keepers', passages };
+  it('says so when the research holds no story', () => {
+    expect(readStory('{"noStory": "Nobody is named."}', input)).toEqual({
+      ok: true,
+      value: { kind: 'none', why: 'Nobody is named.' },
+    });
+  });
+  it('refuses a passage that does not exist', () => {
+    const cited = { text: 'The lamp went dark', cites: ['e9'] };
+    const plan = {
+      follow: 'the keepers',
+      stake: 'three lives',
+      opening: cited,
+      turn: cited,
+      vivid: [cited, cited, cited, cited],
+      thread: { object: 'the lamp', opens: 'dark', closes: 'lit' },
+      lastLine: 'The lamp was lit again.',
+    };
+    expect(problems(readStory(JSON.stringify(plan), input))).toContain('no passage e9');
+  });
+});
+
+describe('the words step', () => {
+  const input: StoryWriterInput = {
+    brief: 'Three keepers',
+    passages,
+    pages: [{ url: 'https://en.wikipedia.org/wiki/Flannan_Isles_Lighthouse' }],
+    plan: {} as StoryWriterInput['plan'],
+  };
+  const filler = 'The men on the boat looked up at the rock and saw no flag and no light and nobody on the steps';
+  const story = (first: object) => ({
+    title: 'The dark lamp',
+    dek: 'Three men kept a light on a rock.',
+    paragraphs: [first, ...Array.from({ length: 16 }, () => ({ text: filler, cites: [] }))],
+  });
+  const read = (first: object, over: object = {}) => readWords(JSON.stringify({ ...story(first), ...over }), input);
+  const good = {
+    text: 'On 15 December 1900 a steamer passed the rock, and the lamp was dark. It was the first sign.',
+    cites: ['e1'],
+  };
+
+  it('lets a right text through', () => {
+    expect(read(good)).toMatchObject({ ok: true });
+  });
+  it.each([
+    [
+      'a figure no cited passage holds',
+      { text: 'On 16 December the lamp was dark.', cites: ['e1'] },
+      'do not write these figures',
+    ],
+    [
+      'a copy',
+      { text: 'The lamp of the lighthouse was reported dark on 15 December 1900 by a passing steamer.', cites: ['e1'] },
+      'copied from a passage',
+    ],
+    [
+      'a quotation that was never said',
+      { quote: 'The clock was broken', by: 'the relief keeper', cites: ['e2'] },
+      'not word for word',
+    ],
+    ['the voice of school', { text: 'This shows how dangerous the work was.', cites: ['e1'] }, 'sounds like school'],
+    ['a question to the reader', { text: 'Where did the three men go?', cites: ['e1'] }, 'no questions'],
+  ])('refuses %s', (_, paragraph, problem) => {
+    expect(problems(read(paragraph))).toContain(problem);
+  });
+  it('lets a real quotation through', () => {
+    expect(
+      read({ quote: 'The clock was stopped, the beds were empty', by: 'the relief keeper', cites: ['e2'] }),
+    ).toMatchObject({ ok: true });
+  });
+  it('refuses a title that asks', () => {
+    expect(problems(read(good, { title: 'Why the lamp went dark' }))).toContain('a title is a thing');
+  });
+});
+
+describe('the pictures step', () => {
+  const input: StageWriterInput = {
+    title: 'The dark lamp',
+    paragraphs: [
+      { id: 'p1', text: 'The lamp stood on a rock.', quote: false },
+      { id: 'p2', text: 'One night it went dark.', quote: false },
+    ],
+    thread: { object: 'the lamp', opens: 'It burns.', closes: 'It is dark.' },
+  };
+  const scene = {
+    kind: 'scene',
+    place: 'sea',
+    light: 'night',
+    things: { lamp: { is: 'lighthouse', state: 'lit' } },
+    beats: [
+      { p: 'p1', shot: 'alone', main: 'lamp' },
+      { p: 'p2', shot: 'alone', main: 'lamp', now: { lamp: 'dark' } },
+    ],
+  };
+  const reply = (stage: object, more: object = {}) => JSON.stringify({ thread: 'lamp', stages: [stage], ...more });
+
+  it('reads an answer that a model wrapped in words', () => {
+    expect(readPictures(`Here it is:\n\`\`\`json\n${reply(scene)}\n\`\`\``, input)).toMatchObject({ ok: true });
+  });
+  it('mends one stage and leaves the rest', () => {
+    const wrong = reply({ ...scene, things: { lamp: { is: 'lighthouse', state: 'burning' } } });
+    expect(problems(readPictures(wrong, input))).toContain('no state "burning"');
+    expect(readMendedPictures(wrong, JSON.stringify({ stages: { 0: scene } }), input)).toMatchObject({ ok: true });
+  });
+  it('says plainly that a thing is not in the library', () => {
+    const wrong = reply({ ...scene, things: { lamp: { is: 'torch' } } });
+    expect(problems(readPictures(wrong, input))).toBe('this name is not in the list you were given');
+  });
+  it('takes a thing that still has to be drawn', () => {
+    const beats = [scene.beats[0], { p: 'p2', shot: 'close', main: 'lamp' }];
+    const stage = { ...scene, things: { lamp: { drawn: 'oil-lamp' } }, beats };
+    const make = { 'oil-lamp': { words: 'an oil lamp with a glass', height: 14, rest: 'table' } };
+    const read = readPictures(reply(stage, { make }), input);
+    expect(read).toMatchObject({ ok: true, value: { wanted: make } });
+  });
+  it('is told every thing, every place and both examples', () => {
+    const { system } = askForPictures(input);
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'pin-three'])
+      expect(system).toContain(word);
+    expect(system.length).toBeLessThan(40_000);
+  });
+});
