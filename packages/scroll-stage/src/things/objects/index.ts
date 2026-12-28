@@ -7,6 +7,9 @@ import { bell } from './bell.js';
 import { book } from './book.js';
 import { bottle } from './bottle.js';
 import { candle } from './candle.js';
+import { stove } from './stove.js';
+import { keg } from './keg.js';
+import { generator } from './generator.js';
 import { slot } from './slot.js';
 import { cards } from './cards.js';
 import { servers } from './servers.js';
@@ -53,6 +56,9 @@ export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
   book,
   bottle,
   candle,
+  stove,
+  keg,
+  generator,
   slot,
   cards,
   servers,
