@@ -1,0 +1,264 @@
+import { blob, box, cuts, dot, line, shape } from '../../pen/marks.js';
+import type { Pen } from '../../pen/pen.js';
+import type { Tones } from '../../pen/tones.js';
+import { drawHat, type Wardrobe } from '../person/index.js';
+import { sweeps } from '../carve.js';
+
+/** A legion's helmet: a bowl with a neck guard and a cheek piece, and a crest of horsehair over it. */
+function helmet(pen: Pen, { ink, cut, paper }: Tones): void {
+  blob(
+    pen,
+    [
+      [-31, -83],
+      [-24, -98],
+      [-8, -104],
+      [10, -100],
+      [22, -88],
+      [16, -83],
+      [-4, -86],
+      [-22, -80],
+    ],
+    ink,
+  );
+  cuts(
+    pen,
+    cut,
+    Array.from({ length: 13 }, (_, index) => {
+      const angle = -2.75 + index * 0.185;
+      return [-4 + Math.cos(angle) * 19, -81 + Math.sin(angle) * 14, 8.5, 0.6, angle] as const;
+    }),
+  );
+  blob(
+    pen,
+    [
+      [-24, -48],
+      [-23, -70],
+      [-14, -84],
+      [3, -87],
+      [17, -79],
+      [20, -70],
+      [8, -71],
+      [-7, -70],
+      [-12, -58],
+      [-15, -50],
+      [-30, -43],
+    ],
+    ink,
+  );
+  // The cheek piece hangs before the ear.
+  blob(
+    pen,
+    [
+      [-1, -70],
+      [8, -69],
+      [6, -56],
+      [9, -44],
+      [3, -39],
+      [-2, -52],
+    ],
+    ink,
+  );
+  sweeps(pen, cut, [
+    [[-19, -73], [2, -79], [19.4, -71], 1.5],
+    [[1.6, -66], [1, -54], [5.6, -43], 0.9],
+    [[-20, -66], [-19, -56], [-26, -46], 1],
+    [[-12, -81], [-2, -84], [8, -81], 0.8],
+  ]);
+  dot(pen, 3, -68.6, 1.5, paper);
+}
+
+/** The cook's tall pleated hat. */
+function toque(pen: Pen, { ink, paper, mid }: Tones): void {
+  blob(
+    pen,
+    [
+      [-17, -80],
+      [-28, -92],
+      [-20, -102],
+      [-9, -100],
+      [-2, -108],
+      [9, -101],
+      [20, -103],
+      [24, -92],
+      [15, -79],
+    ],
+    paper,
+  );
+  pen.stroke(ink, 1.3);
+  shape(
+    pen,
+    [
+      [-19, -71],
+      [-18, -83],
+      [15, -84],
+      [17, -73],
+    ],
+    paper,
+    0.2,
+  );
+  pen.stroke(ink, 1.3);
+  sweeps(
+    pen,
+    mid,
+    [-13, -6, 1, 8].map((x) => [[x, -73], [x - 0.6, -83], [x - 2, -93], 0.9] as const),
+  );
+}
+
+/** A broad brim seen a little from below, with a crown on it. */
+function broadHat(pen: Pen, tones: Tones, straw: boolean): void {
+  const { ink, cut } = tones;
+  blob(
+    pen,
+    [
+      [-21, -72],
+      [-18, -93],
+      [-3, -96],
+      [12, -91],
+      [16, -74],
+    ],
+    ink,
+  );
+  blob(
+    pen,
+    [
+      [-40, -63],
+      [-27, -74],
+      [-2, -79],
+      [22, -78],
+      [41, -71],
+      [22, -71],
+      [-4, -71],
+      [-24, -66],
+    ],
+    ink,
+  );
+  sweeps(pen, cut, [
+    [[-34, -66], [-4, -75.4], [34, -72.4], 1],
+    [[-20, -79], [-3, -82], [14.6, -79], straw ? 1.8 : 2.4],
+  ]);
+  if (straw)
+    cuts(
+      pen,
+      cut,
+      [-17, -12, -7, -2, 3, 8].flatMap((x) => [
+        [x, -86, 6, 0.55, -1.05] as const,
+        [x + 1, -92, 5.5, 0.5, 1.1] as const,
+      ]),
+    );
+  else
+    sweeps(pen, cut, [
+      [[-15, -87], [-8, -93], [2, -93], 0.9],
+      [[-14, -84], [-3, -87], [9, -85], 0.6],
+    ]);
+}
+
+/** A kerchief over the head, knotted under the chin, with a sprig pattern. */
+function kerchief(pen: Pen, { ink, cut }: Tones): void {
+  blob(
+    pen,
+    [
+      [-28, -44],
+      [-27, -68],
+      [-18, -83],
+      [-2, -89],
+      [14, -83],
+      [20, -73],
+      [8, -75],
+      [-4, -68],
+      [-6, -52],
+      [6, -36],
+      [9, -30],
+      [-4, -28],
+      [-18, -38],
+    ],
+    ink,
+  );
+  // The knot and its two short ends.
+  dot(pen, 8, -29, 3.6, ink);
+  blob(
+    pen,
+    [
+      [6, -30],
+      [13, -22],
+      [8, -21],
+      [7, -16],
+      [3, -27],
+    ],
+    ink,
+  );
+  sweeps(pen, cut, [[[5.6, -30.6], [8.4, -29], [10.6, -31], 0.6]]);
+  sweeps(pen, cut, [
+    [[14, -80], [-10, -84], [-23, -64], 1],
+    [[-8, -66], [-13, -50], [3, -34], 1],
+    [[-21, -62], [-23, -52], [-19, -42], 0.8],
+  ]);
+  for (const [x, y] of [
+    [-2, -81],
+    [-13, -74],
+    [-19, -66],
+    [-12, -62],
+    [-20, -52],
+    [-13, -46],
+    [7, -80],
+  ] as const)
+    dot(pen, x, y, 1, cut);
+}
+
+const CUT_FOR_PORTRAIT: Partial<Record<Wardrobe['hat'], (pen: Pen, tones: Tones) => void>> = {
+  crest: helmet,
+  chef: toque,
+  wide: (pen, tones) => broadHat(pen, tones, false),
+  straw: (pen, tones) => broadHat(pen, tones, true),
+  scarf: kerchief,
+};
+
+/** How far the small figure's hat is grown: across and up. The tall ones are pressed down to stay near the frame. */
+const SCALES: Partial<Record<Wardrobe['hat'], readonly [number, number]>> = {
+  top: [6, 3.3],
+  shako: [6, 2.9],
+  plumed: [5, 3.4],
+};
+const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set([
+  'felt',
+  'cap',
+  'tricorn',
+  'bicorne',
+  'souwester',
+  'top',
+  'sailor',
+]);
+
+export function drawBigHat(pen: Pen, { hat }: Wardrobe, tones: Tones): void {
+  if (hat === 'none') return;
+  const carved = CUT_FOR_PORTRAIT[hat];
+  if (carved !== undefined) {
+    carved(pen, tones);
+    return;
+  }
+  const [across, high] = SCALES[hat] ?? [6, 4.3];
+  pen.save();
+  pen.translate(-2.4, hat in SCALES ? -65 : -62);
+  pen.scale(across, high);
+  drawHat(pen, hat, tones);
+  pen.restore();
+  // Fine cuts that only a large head has room for.
+  if (HATCHED.has(hat))
+    sweeps(pen, tones.cut, [
+      [[-17, -79], [-12, -84], [-4, -86], 0.55],
+      [[-13, -77], [-8, -81], [-1, -82.6], 0.45],
+      [[4, -85], [10, -83], [13, -78], 0.5],
+      [[-19, -74], [-16, -78], [-11, -80], 0.4],
+    ]);
+  if (hat === 'shako') {
+    line(
+      pen,
+      [
+        [-17, -73],
+        [14, -74],
+      ],
+      tones.paper,
+      1.2,
+    );
+    box(pen, -2, -97, 2, 4, tones.paper, 0);
+  }
+}

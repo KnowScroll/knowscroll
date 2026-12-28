@@ -5,7 +5,7 @@ import type { DrawThing, Look } from '../look.js';
 import { blaze } from './flames.js';
 import { CROWNS, type TreeKind, TREES } from './kinds.js';
 
-const AREA = { left: -66, top: -142, width: 132, height: 148 };
+const AREA = { left: -66, top: -142, width: 132, height: 156 };
 
 interface Spot {
   readonly x: number;

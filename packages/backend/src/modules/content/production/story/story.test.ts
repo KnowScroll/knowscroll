@@ -1,9 +1,11 @@
-import { checkStaging, STAGE_LANGUAGE_VERSION, type StagedParagraph } from '@knowscroll/scroll-model/stage';
+import { checkStaging, type StagedParagraph } from '@knowscroll/scroll-model/admission';
+import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutUnproven } from './fact-check.js';
 import { EXAMPLE_BENCH, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, readMendedPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { tidyStage } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
 import { readMendedWords, readWords, type StoryWriterInput } from './story-writer.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
@@ -68,7 +70,7 @@ describe('the story step', () => {
       stake: 'three lives',
       beats: [{ ...beat, link: 'open' }, beat, beat, beat, beat],
       inside: null,
-      thread: { object: 'the lamp', opens: 'dark', closes: 'lit' },
+      thread: { object: 'the lamp', opens: 'dark', closes: 'lit', cites: ['e1'] },
       lastLine: 'The lamp was lit again.',
     };
     expect(problems(readStory(JSON.stringify(plan), input))).toContain('no passage e9');
@@ -91,6 +93,7 @@ describe('the words step', () => {
   const story = (first: object) => ({
     title: 'The dark lamp',
     dek: 'Three men kept a light on a rock.',
+    questions: ['Who came to the rock first?'],
     paragraphs: [first, ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), cites: [] }))],
   });
   const read = (first: object, over: object = {}) => readWords(JSON.stringify({ ...story(first), ...over }), input);
@@ -153,6 +156,10 @@ describe('the words step', () => {
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
+  it('refuses more numbers than anybody remembers', () => {
+    const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, cites: ['e1'] };
+    expect(problems(read(listed))).toContain('18 numbers and dates');
+  });
   it('refuses a title that asks', () => {
     expect(problems(read(good, { title: 'Why the lamp went dark' }))).toContain('a title is a thing');
   });
@@ -210,6 +217,7 @@ describe('the fact check', () => {
   const story = {
     title: 'The dark lamp',
     dek: 'A steamer passed a rock.',
+    questions: ['Who came to the rock first?'],
     paragraphs: [
       { text: 'The lamp was dark. The keepers were afraid.', cites: ['e1'] },
       { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'] },
@@ -236,9 +244,9 @@ describe('the fact check', () => {
     expect(factFaults(result.value)[0]).toMatchObject({ at: 'paragraphs.0' });
     expect(withoutUnproven(story, result.value)?.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
   });
-  it('does not take a proof that stands in no cited passage', () => {
-    const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'the beds were empty')), input);
-    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3, 4]);
+  it('takes a proof in pieces, and none that stands in no passage', () => {
+    const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3]);
   });
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
@@ -252,5 +260,43 @@ describe('the fact check', () => {
   });
   it('asks again when a sentence got no verdict', () => {
     expect(problems(readFacts('{"sentences": []}', input))).toContain('no verdict for 1, 2');
+  });
+});
+
+describe('slips that can only mean one thing', () => {
+  it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
+    const stage = {
+      kind: 'bench',
+      parts: [{ id: 'cell', strokes: [{ draw: 'line', points: [[0, 0]], tone: 'ink', hidden: true }] }],
+      beats: [
+        {
+          p: 'p1',
+          moves: [
+            { do: 'slide', part: 'cell', left: 22 },
+            { do: 'turn', part: 'cell', right: 0, degrees: 9 },
+          ],
+        },
+      ],
+    };
+    expect(tidyStage(stage)).toMatchObject({
+      parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
+      beats: [
+        {
+          moves: [
+            { do: 'slide', part: 'cell', right: -22, down: 0 },
+            { do: 'turn', part: 'cell', degrees: 9 },
+          ],
+        },
+      ],
+    });
+  });
+  it('fills a wide view with what the stage holds, and leaves one that holds too much to the checker', () => {
+    const scene = (count: number) => ({
+      kind: 'scene',
+      things: Object.fromEntries(Array.from({ length: count }, (_, index) => [`thing-${String(index)}`, {}])),
+      beats: [{ p: 'p1', shot: 'wide' }],
+    });
+    expect(tidyStage(scene(3))).toMatchObject({ beats: [{ things: ['thing-0', 'thing-1', 'thing-2'] }] });
+    expect(tidyStage(scene(6))).toEqual(scene(6));
   });
 });

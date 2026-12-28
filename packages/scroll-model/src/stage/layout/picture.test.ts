@@ -150,7 +150,8 @@ describe('the reading position', () => {
       const { under } = pictureAt(staging, 20, slide);
       return under.kind === 'scene' ? under.share?.part : null;
     };
-    expect([at(0), at(1)]).toEqual([17, 54]);
+    expect(at(0)).toEqual({ from: 17, to: 54, share: 0 });
+    expect(at(1)).toEqual({ from: 17, to: 54, share: 1 });
   });
 });
 

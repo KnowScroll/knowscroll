@@ -18,7 +18,11 @@ function bare(pen: Pen, tones: Tones, variant: number): void {
       branch(...end, angle + spread, length * (0.66 + next() * 0.14), width * 0.62, depth - 1);
     }
   };
+  pen.save();
+  // Each variant forks its own way; the wider ones are drawn in, so that all keep to the width of a tree.
+  pen.scale([0.86, 0.76, 0.8][variant] ?? 0.8, 1);
   branch(0, 3, -Math.PI / 2 + (variant - 1) * 0.07, 40, 11, 5);
+  pen.restore();
   cuts(pen, tones.mid, [
     [-1.6, -6, 24, 0.6, -Math.PI / 2 + 0.05],
     [2, -12, 22, 0.5, -Math.PI / 2 - 0.02],

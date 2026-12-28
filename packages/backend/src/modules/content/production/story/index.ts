@@ -43,3 +43,4 @@ export {
   type StorySentence,
   type Unproven,
 } from './fact-check.js';
+export { askForEdit, STORY_EDITOR_VERSION, type StoryEditorInput } from './story-editor.js';

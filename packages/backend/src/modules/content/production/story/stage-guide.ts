@@ -77,11 +77,11 @@ const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a mach
 {"kind": "bench", "sheet": "paper", "words": "a lock, cut open, with a key", "parts": [{"id": "plug", "strokes": [...]}, ...], "beats": [...]}
 - "sheet": ${either(SHEETS)} is what lies behind it.
 - You draw the parts on a square sheet, 0 to 100 from left to right and 0 to 100 from top to bottom. Fill the sheet: the object should reach from about 8 to about 92. The first part lies at the back, the last in front. 2 to ${String(L.benchParts)} parts, each with 1 to 12 strokes.
-- Strokes: {"draw": "shape", "points": [[x,y],...], "tone": "ink"} straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "line", "points": [...], "width": 2} bends; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black.
+- Strokes: {"draw": "shape", "points": [[x,y],...], "tone": "ink"} straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "line", "points": [...], "width": 2} is a line that can bend later, and always with the same number of points; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black.
 - Tones: ${either(TONES)}. "thread" is the yellow and only for the part that is the thread of the story. Put pale and mid parts on ink ones and ink parts on pale ones, so that every part can be told from what lies behind it.
 - A part that moves must have room to move, and must not pass through another part that is solid. A part may wait outside the sheet and slide in.
 - Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "key", "right": 0, "down": 0}]}. Moves: slide (right, down: how far from where you drew it), turn (degrees from how you drew it, about its own middle), bend (points: a new course for a part that is one line), show, hide. A move says where the part ends up, so going back to where you drew it is slide 0, 0. A part with "hidden": true waits for a show.
-- "close": "pins" brings the picture nearer to one part.
+- "close": "plug" in a beat brings the picture nearer to one part. Name a part of this bench.
 - Draw only what the text says about how it works. A bench that shows it wrong is worse than none.`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.

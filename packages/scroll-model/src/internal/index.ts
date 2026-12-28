@@ -22,3 +22,4 @@ export {
   ScrollProvenanceV3,
   TAKEAWAY_PART_ID,
 } from './provenance-v3.js';
+export { SCROLL_EVIDENCE_SCHEMA, ScrollEvidence } from './evidence-of-scroll.js';

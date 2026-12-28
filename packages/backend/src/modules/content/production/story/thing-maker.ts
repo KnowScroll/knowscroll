@@ -1,4 +1,5 @@
-import { boundsOf, Drawing, shapeFaults, TONES, type Fault, type Stroke } from '@knowscroll/scroll-model/stage';
+import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
+import { boundsOf, Drawing, TONES, type Stroke } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 import type { WantedThing } from './stage-writer.js';
