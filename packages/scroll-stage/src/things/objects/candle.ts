@@ -4,7 +4,7 @@ import { INK, PAPER, WARM } from '../../pen/tones.js';
 import { sweeps } from '../carve.js';
 import { cord, faded, round, stuffOf } from '../kit.js';
 import type { DrawThing } from '../look.js';
-import { flame, lightOf } from './lamp.js';
+import { flame, lightOf } from './light.js';
 
 /** A candle in a chamber stick: a saucer with a finger ring, the socket, the pale wax with its drips, and the flame. */
 export const candle: DrawThing = (pen: Pen, look) => {

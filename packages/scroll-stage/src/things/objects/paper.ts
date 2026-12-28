@@ -3,7 +3,8 @@ import { ramp } from '../../pen/numbers.js';
 import { INK } from '../../pen/tones.js';
 import { stuffOf, threadGlow } from '../kit.js';
 import type { DrawThing } from '../look.js';
-import { PAPERS, sheetOf } from './paper-looks.js';
+import { PAPERS } from './paper-looks.js';
+import { sheetOf } from './paper-sheet.js';
 
 /** The jagged way down the sheet along which it is torn: across, and how far up as a share of its height. */
 const TEAR: readonly Spot[] = [
