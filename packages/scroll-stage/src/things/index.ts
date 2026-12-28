@@ -79,7 +79,7 @@ import { wave } from './wave.js';
 import { windmill } from './windmill.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 
-export const THING_ART: Partial<Record<ThingName, DrawThing>> = {
+export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   ...MACHINE_ART,
   ...OBJECT_ART,
   balloon,

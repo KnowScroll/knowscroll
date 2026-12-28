@@ -55,7 +55,7 @@ import { sword } from './sword.js';
 import { table } from './table.js';
 
 /** Things people use, hold and open. */
-export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
+export const OBJECT_ART = {
   anchor,
   barrel,
   bed,
@@ -109,4 +109,4 @@ export const OBJECT_ART: Partial<Record<ThingName, DrawThing>> = {
   scales,
   sword,
   table,
-};
+} satisfies Partial<Record<ThingName, DrawThing>>;

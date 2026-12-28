@@ -34,7 +34,7 @@ export function drawThing(pen: Pen, thing: PlacedThing, view: FrameView): void {
   pen.translate(thing.x, thing.y);
   pen.scale(thing.flipped ? -thing.scale : thing.scale, thing.scale);
   if (thing.draw.kind === 'library') {
-    THING_ART[thing.draw.name]?.(pen, lookOf(thing, view));
+    THING_ART[thing.draw.name](pen, lookOf(thing, view));
   } else {
     const { drawing } = thing.draw;
     if (thing.thread) pen.glow(0, -drawing.height / 2, drawing.height * 0.9, YELLOW_RGB, 0.32);

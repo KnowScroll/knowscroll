@@ -51,7 +51,7 @@ function drawRoofs(pen: Pen, { rx, ry, grown }: Town): void {
     pen.save();
     pen.translate(x, y + 3);
     pen.scale(size);
-    THING_ART[house.art]?.(pen, still(house.look));
+    THING_ART[house.art](pen, still(house.look));
     pen.restore();
   }
 }
