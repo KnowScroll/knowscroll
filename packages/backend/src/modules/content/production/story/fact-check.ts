@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v3';
+export const FACT_CHECK_VERSION = 'story-fact-check.v4';
 
 export interface StorySentence {
   readonly number: number;
@@ -28,7 +28,7 @@ export function sentencesOf(story: WrittenStory): readonly StorySentence[] {
     { at: 'dek', text: story.dek, cites: all },
     ...story.paragraphs.flatMap((paragraph, at) =>
       'quote' in paragraph
-        ? [{ at, text: `${paragraph.by} said or wrote: ${paragraph.quote}`, cites: paragraph.cites }]
+        ? [{ at, text: `${paragraph.by}: “${paragraph.quote}”`, cites: paragraph.cites }]
         : splitSentences(wordsOfParagraph(paragraph)).map((text) => ({ at, text, cites: paragraph.cites })),
     ),
   ];
@@ -53,6 +53,7 @@ How strict to be:
 - Flag a stronger or wider claim than the passage makes: "refused" for "hesitated", "everyone" for "many", "proved" for "suggested".
 - Flag two true facts joined by a cause that no passage gives.
 - Flag a thing that happens to the wrong person, object, date or place.
+- A line of the form Name: “words” is a quotation, and its words are checked already. Ask only whether they are that person's.
 - Judge by all the passages, also those that the sentence does not cite, and never by what you know. A name that any passage or page title gives is said.
 
 Answer with one JSON object and nothing else:
@@ -108,13 +109,29 @@ export interface Unproven {
 const mayCarry = (text: string): boolean =>
   text.split(/\s+/u).length <= 14 && !statesFigure(text.replace(/\bone\b/giu, ''));
 
+const wordsIn = (text: string): readonly string[] =>
+  text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,]*[\p{L}\p{N}]|\p{N}/gu) ?? [];
+
+/**
+ * Whether a passage holds these words, or nearly: a model that copies a line often puts "Harrison" for "he". Every figure and four of
+ * five words have to be there; a proof that was made up does not come near that.
+ */
+function standsIn(piece: string, text: string): boolean {
+  if (quoteIsIn(piece, text)) return true;
+  const there = new Set(wordsIn(text));
+  const words = wordsIn(piece);
+  const found = words.filter((word) => there.has(word));
+  const figures = words.filter((word) => /\d/u.test(word));
+  return words.length >= 5 && found.length >= words.length * 0.8 && figures.every((figure) => there.has(figure));
+}
+
 /** Every piece of a proof stands in a passage. Left-out words cut it into pieces, whoever wrote it so. */
 function isProof(proof: string | readonly string[], texts: readonly string[]): boolean {
   const pieces = [proof]
     .flat()
     .flatMap((piece) => piece.split(/\s*(?:…|\.{3})\s*/u))
     .filter((piece) => piece !== '');
-  return pieces.length > 0 && pieces.every((piece) => texts.some((text) => quoteIsIn(piece, text)));
+  return pieces.length > 0 && pieces.every((piece) => texts.some((text) => standsIn(piece, text)));
 }
 
 /** The sentences without proof. Words given as proof that stand in no passage are no proof. */

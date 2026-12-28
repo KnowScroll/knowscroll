@@ -1,13 +1,13 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { evidenceText } from '../evidence.js';
 import { faultLines, type StepRequest } from './step.js';
-import { ANSWER_RULES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInput } from './story-writer.js';
+import { ANSWER_RULES, EXAMPLES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInput } from './story-writer.js';
 
 /**
  * Reads the draft as a bored stranger would and writes it again. A model that writes from research keeps too much of it, whatever it is
  * told; the same model sees that at once when the draft is somebody else's.
  */
-export const STORY_EDITOR_VERSION = 'story-editor.v3';
+export const STORY_EDITOR_VERSION = 'story-editor.v4';
 
 const RULES = `You are the last editor of a page that people open instead of a feed. You get the draft of a short true story, its plan, and the research behind it. The draft has the facts. You make it a story that nobody puts down, and you send back the whole text.
 
@@ -25,7 +25,9 @@ First read the draft as somebody standing in a queue with a phone. Then:
 - The title is a thing or a moment, not a question. The line under it makes you want the first paragraph and gives nothing away.
 - ${STORY_LIMITS.words.asked.join(' to ')} words, ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} paragraphs, most of 10 to 35 words, none over ${String(STORY_LIMITS.paragraphWords)}.
 
-AN EXAMPLE of what you do
+${EXAMPLES}
+
+WHAT YOU DO to a draft
 Draft: "On October 6, Tew reported 65,000 unique visitors. Eleven days later, the number had reached 100,000, and the pixel counter kept climbing. By October 26, more than 500,900 pixels had gone to 1,400 customers."
 You: "Then strangers began to buy. By the end of October half the page was gone."
 Draft: "Tew ignored two extortion threats and paid no ransom. Extra traffic and emails flooded the website until its pages crashed."

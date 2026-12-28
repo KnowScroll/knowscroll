@@ -2,12 +2,12 @@ import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
-import { STORY_EXAMPLE } from './story-example.js';
+import { STORY_EXAMPLE, STORY_EXAMPLE_INSIDE } from './story-example.js';
 import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v6';
+export const STORY_WRITER_VERSION = 'story-writer.v7';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -49,6 +49,14 @@ export const strongIn = (text: string, strong: readonly string[]): string[] =>
     .filter((words) => words !== '' && words.length <= 60 && words.length * 2 <= text.length && text.includes(words))
     .slice(0, 2);
 
+/** Shown to both, because a model learns the sound of a story from a story and from no rule. */
+export const EXAMPLES = `TWO STORIES AS WE WANT THEM, on other subjects. Take their sound, their lengths and their nerve, nothing else.
+---
+${STORY_EXAMPLE}
+---
+${STORY_EXAMPLE_INSIDE}
+---`;
+
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
 {"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"]}, {"quote": "...", "by": "...", "cites": ["e9"]}], "questions": ["..."]}
@@ -69,7 +77,7 @@ const RULES = `You tell one short true story on a phone. It is read one small pa
 
 THE RULE. Something happens to someone, somewhere, and you want to know how it ends.
 
-You get a plan with the beats of the story, and the research it comes from. The plan is the story. Take from the research only what makes a beat clearer or more alive. Most of the research stays out, and that is right.
+You get a plan with the beats of the story, and the passages it rests on. The plan is the story. Take from the passages only what makes a beat clearer or more alive. Much of them stays out, and that is right.
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
@@ -95,10 +103,7 @@ NEVER
 
 ${TRUTH_RULES}
 
-A STORY AS WE WANT IT, on another subject. Take its sound, its lengths and its nerve, nothing else.
----
-${STORY_EXAMPLE}
----
+${EXAMPLES}
 
 Before you answer, read yours as somebody standing in a queue with a phone. Where would they stop reading? Cut that, or make something happen there.
 

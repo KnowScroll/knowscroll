@@ -273,6 +273,12 @@ describe('the fact check', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);
     expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([3]);
   });
+  it('takes a proof that was copied with one word changed, and none with another number', () => {
+    const near = said(3, 'The lamp of this lighthouse was reported dark on 15 December 1900');
+    const other = said(4, 'The lamp of the lighthouse was reported dark on 16 December 1900');
+    const result = readFacts(reply(near, other), input);
+    expect(result.ok && result.value.map(({ sentence }) => sentence.number)).toEqual([4]);
+  });
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
       const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
