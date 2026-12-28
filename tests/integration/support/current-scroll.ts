@@ -6,15 +6,9 @@
 import type { Kysely } from 'kysely';
 import type { SnippetAnchor } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import {
-  beatsOfV3,
-  computeIntegrityV3,
-  momentAnchorOf,
-  momentOfBeat,
-  validateDocumentV3,
-  type ScrollDocumentV3,
-} from '@knowscroll/scroll-model';
-import { seedDocumentV3 } from './scroll-v3.js';
+import { momentAnchorOf } from '@knowscroll/scroll-model';
+import { storyEvidence } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
+import { storeStory, type StoredStory } from './story.js';
 
 export interface CurrentScroll {
   readonly assetId: string;
@@ -34,59 +28,41 @@ export interface CurrentScroll {
 }
 
 export async function storeCurrentScroll(db: Kysely<Database>): Promise<CurrentScroll> {
-  const stored = await seedDocumentV3(db, 'seasons-v3-ci');
-  const { assetId, revision, document } = stored;
-  const unit = `ci-v3-${assetId.slice(0, 8)}`;
+  const stored = await storeStory(db);
+  const { assetId, revision, unit, document } = stored;
+  const paragraphOf = (id: string) => {
+    const paragraph = document.paragraphs.find((candidate) => candidate.id === id);
+    if (paragraph === undefined) throw new Error(`CI Scroll has no paragraph ${id}`);
+    return paragraph;
+  };
   return {
     assetId,
     revision,
     unit,
     title: document.title,
     standfirst: document.dek,
-    paragraphs: beatsOfV3(document).map((beat) => ({ id: beat.id, text: beat.text })),
-    anchorOf: (paragraphId) => {
-      const moment = momentOfBeat(document, paragraphId);
-      if (moment === undefined) throw new Error(`CI Scroll has no paragraph ${paragraphId}`);
-      return momentAnchorOf(moment);
-    },
-    rewrite: (paragraphId) => storeRewrite(db, document, unit, paragraphId),
+    paragraphs: document.paragraphs.map(({ id, text }) => ({ id, text })),
+    anchorOf: (paragraphId) => momentAnchorOf({ stopId: paragraphId, quote: paragraphOf(paragraphId).text }),
+    rewrite: (paragraphId) => storeRewrite(db, stored, paragraphOf(paragraphId).id),
   };
 }
 
-async function storeRewrite(
-  db: Kysely<Database>,
-  from: ScrollDocumentV3,
-  unit: string,
-  paragraphId: string,
-): Promise<number> {
-  const document = structuredClone(from);
-  const beat = beatsOfV3(document).find((candidate) => candidate.id === paragraphId);
-  if (beat === undefined) throw new Error(`CI Scroll has no paragraph ${paragraphId}`);
-  // The same words backwards: the document's measured length and limits stay as they were.
-  Object.assign(beat, { text: beat.text.split(' ').reverse().join(' '), links: [] });
-  Object.assign(document, { revision: from.revision + 1 });
-  document.integrity.sha256 = computeIntegrityV3(document);
-  const checked = validateDocumentV3(document);
-  if (checked.kind !== 'valid') throw new Error('The rewritten CI Scroll is no longer a valid document');
-  await db
-    .insertInto('content.asset_revisions')
-    .values({
-      asset_id: document.assetId,
-      revision: document.revision,
-      provenance_kind: 'authored_editorial',
-      document_version: document.schemaVersion,
-      document: JSON.stringify(document),
-      document_sha256: document.integrity.sha256,
-      explanation_unit_id: unit,
-      language: 'en',
-      title: document.title,
-      reading_facts: '{}',
-    })
-    .execute();
-  await db
-    .updateTable('content.assets')
-    .set({ revision: document.revision })
-    .where('id', '=', document.assetId)
-    .execute();
-  return document.revision;
+/** One paragraph tells something else, from another passage; the others stay as they are. */
+async function storeRewrite(db: Kysely<Database>, from: StoredStory, paragraphId: string): Promise<number> {
+  const paragraphs = from.document.paragraphs.map((paragraph) =>
+    paragraph.id === paragraphId
+      ? {
+          kind: 'told' as const,
+          id: paragraph.id,
+          text: 'Nobody remembers why the old bridge was painted green.',
+          strong: [],
+        }
+      : paragraph,
+  );
+  const { revision } = await storeStory(db, {
+    replaces: from,
+    parts: { paragraphs },
+    evidence: storyEvidence(paragraphs),
+  });
+  return revision;
 }

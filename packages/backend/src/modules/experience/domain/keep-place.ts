@@ -24,9 +24,13 @@ export function positionForTarget(position: PlacePosition, target: PositionTarge
       ? { kind: 'reel', positionMs: Math.min(position.positionMs, target.durationMs) }
       : undefined;
   if (target.kind !== 'scroll') return undefined;
-  if (target.topLevelBlockIds.includes(position.blockId))
-    return { kind: 'scroll', blockId: position.blockId, offsetWithinBlock: position.offsetWithinBlock };
-  const start = target.topLevelBlockIds[0];
-  if (target.earlierPlaces === undefined || start === undefined) return undefined;
-  return { kind: 'scroll', blockId: target.earlierPlaces[position.blockId] ?? start, offsetWithinBlock: 0 };
+  const { topLevelBlockIds: places, earlierPlaces } = target;
+  // The map is asked first: two revisions may use one id for two different things.
+  const place = earlierPlaces === undefined ? position.blockId : (earlierPlaces[position.blockId] ?? places[0]);
+  if (place === undefined || !places.includes(place)) return undefined;
+  return {
+    kind: 'scroll',
+    blockId: place,
+    offsetWithinBlock: place === position.blockId ? position.offsetWithinBlock : 0,
+  };
 }

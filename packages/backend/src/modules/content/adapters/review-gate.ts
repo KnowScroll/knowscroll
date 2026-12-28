@@ -35,7 +35,7 @@ import {
 } from '../domain/review.js';
 import type { AutoReleaseRefusal } from '../domain/release-policy.js';
 import { readCitedProvenance } from './cited-provenance.js';
-import { finishRelease } from './finish-release.js';
+import { coverForRelease, linkForRelease } from './finish-release.js';
 import { listingFactsOfScroll, reviewTextOfScroll } from './review-scroll.js';
 import { reviewTextOf, reviewTextV3, type ReviewEvidence } from './review-text.js';
 import { readStoredScroll, type StoredScroll } from './stored-scroll.js';
@@ -447,9 +447,8 @@ async function coveredIfItMust(
 
 /**
  * Publishes exactly this revision: it becomes the asset's current revision (and a held asset becomes
- * admitted), so discovery, navigation, series reads and the Universe see it from now on, with its coverage and
- * what comes before and after it (`finishRelease`). Repeating it
- * changes nothing. A `guard` (the release policy's) may refuse a release that would otherwise go ahead; it never
+ * admitted), so discovery, navigation, series reads and the Universe see it from now on, with its
+ * coverage and what comes before and after it (`finish-release.ts`). Repeating it changes nothing. A `guard` (the release policy's) may refuse a release that would otherwise go ahead; it never
  * refuses a repeat.
  */
 function releaseRevision(
@@ -478,6 +477,7 @@ function releaseRevision(
       assetStatus: asset.status === 'admitted' || asset.status === 'held' ? asset.status : 'withdrawn',
     });
     if (refusal !== undefined) return { kind: 'refused', reason: refusal };
+    await coverForRelease(trx, common);
     if (!(await coveredIfItMust(trx, common))) return { kind: 'refused', reason: 'coverage_missing' };
     await trx
       .updateTable('content.assets')
@@ -490,7 +490,7 @@ function releaseRevision(
       .where('asset_id', '=', request.assetId)
       .where('revision', '=', request.revision)
       .execute();
-    await finishRelease(trx, common);
+    await linkForRelease(trx, request.assetId);
     return { kind: 'released', ...common, replacedRevision: asset.status === 'admitted' ? asset.revision : null };
   });
 }

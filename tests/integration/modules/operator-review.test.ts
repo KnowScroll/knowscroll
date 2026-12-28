@@ -212,9 +212,9 @@ describe('the operator review of held Scrolls (real PostgreSQL, hand-written fix
         .where('revision', '=', 1)
         .executeTakeFirstOrThrow();
       expect(parsed.document).toEqual(stored.document);
-      expect(parsed.cover?.version).toBe('offer-cover.v2');
+      expect(parsed.cover).toMatchObject({ version: 'offer-cover.v2' });
       // A document v3's figure is a picture in a state, drawn by the general renderer.
-      expect(parsed.cover?.figure !== undefined && 'picture' in parsed.cover.figure).toBe(true);
+      expect(parsed.cover).toHaveProperty('figure.picture');
       expect(parsed.coverage).toBe('unmapped');
       // Every part that cites a passage names the quote and the title of its page, and carries no address.
       const first = beatsOfV3(held.compiled.document as Parameters<typeof beatsOfV3>[0])[0];

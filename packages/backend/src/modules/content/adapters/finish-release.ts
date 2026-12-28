@@ -28,19 +28,22 @@ async function recipeOfAsset(trx: Transaction<Database>, assetId: string): Promi
 }
 
 /**
- * What a revision needs once it is the one people are served, in the transaction that made it so (D-528): its coverage by the plan as it is
- * now, and the Next, Previous and Related that lead to and from it. Until this it took two operator commands, and a released Scroll led nowhere
- * in between; both commands stay, for a plan that changes later. A Scroll no recipe names keeps the coverage it was admitted with. A failure
- * here undoes the release.
+ * What a revision needs to be served whole, in the transaction that releases it (D-528). Both took an operator command until this, and a released
+ * Scroll led nowhere in between; the commands stay, for a plan that changes later. A failure in either undoes the release.
+ *
+ * Its coverage, by the plan as it is now, before the gate asks for it. A Scroll no recipe names keeps the coverage it was admitted with.
  */
-export async function finishRelease(
+export async function coverForRelease(
   trx: Transaction<Database>,
   released: { readonly assetId: string; readonly revision: number },
 ): Promise<void> {
   const recipe = await recipeOfAsset(trx, released.assetId);
+  if (recipe === undefined) return;
   const ref = { assetId: released.assetId, assetRevision: released.revision };
-  await inAdmissionTransaction(trx, async (tx) => {
-    if (recipe !== undefined) await admitRecipeCoverage(coverageHeadPorts, tx, recipe, ref);
-    await continueLibraryScroll(tx, released.assetId);
-  });
+  await inAdmissionTransaction(trx, (tx) => admitRecipeCoverage(coverageHeadPorts, tx, recipe, ref));
+}
+
+/** The Next, Previous and Related that lead to and from the revision just made the served one. */
+export async function linkForRelease(trx: Transaction<Database>, assetId: string): Promise<void> {
+  await inAdmissionTransaction(trx, (tx) => continueLibraryScroll(tx, assetId));
 }

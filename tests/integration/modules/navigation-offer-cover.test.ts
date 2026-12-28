@@ -189,7 +189,9 @@ describe('offer covers on Scroll offers (real PostgreSQL CI fixtures)', () => {
       .where('universe_id', '=', person.universeId)
       .where('id', '=', outcome.offer.offerId)
       .executeTakeFirstOrThrow();
-    expect(JSON.stringify(row)).toContain(outcome.offer.cover?.kicker);
+    const { cover } = outcome.offer;
+    if (cover?.version === 'offer-cover.v3') throw new Error('CI expected a cover of an older Scroll');
+    expect(JSON.stringify(row)).toContain(cover?.kicker);
   });
 
   it('never writes a cover into the Composer decision it was offered from', async () => {

@@ -6,6 +6,7 @@ import { EncounterOfferSchema } from '@knowscroll/contracts';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { EncounterAttribution } from '../../content/public.js';
+import { countsAsMet } from './counts-as-met.js';
 import type { ComposerSession, StoredOffer, NavigationPorts } from '../application/navigation-ports.js';
 import { OfferRegionConstraintSchema } from '../application/navigation-ports.js';
 import { consumeRegionActivationPermit } from '../application/navigation.js';
@@ -300,6 +301,7 @@ export const readRoutingHistory: ReadRoutingHistory = async (scope, query) => {
     explanation_unit_id as "explanationUnitId",facets,null::jsonb as "topicIds",0 as generation
     from experience.encounter_lineage where universe_id=${u}::uuid and privacy_epoch=${e}
     and activated_at<=${q.evaluatedAt}::timestamptz and activated_at>=${q.evaluatedAt}::timestamptz-interval '24 hours'
+    and ${countsAsMet('encounter_lineage.asset_id', 'encounter_lineage.asset_revision')}
     order by activated_at desc,exposure_id limit 20`.execute(db);
   const recording =
     await sql<RecentRoutingRow>`select exposure_id as "exposureId",first_eligible_activation_at as "activatedAt",
@@ -310,6 +312,7 @@ export const readRoutingHistory: ReadRoutingHistory = async (scope, query) => {
     from experience.recording_segments where universe_id=${u}::uuid and privacy_epoch=${e}
     and first_eligible_activation_at is not null and first_eligible_activation_at<=${q.evaluatedAt}::timestamptz
     and first_eligible_activation_at>=${q.evaluatedAt}::timestamptz-interval '24 hours'
+    and ${countsAsMet('recording_segments.asset_id', 'recording_segments.asset_revision')}
     order by first_eligible_activation_at desc,exposure_id,recording_generation limit 20`.execute(db);
   // The legacy lineage keeps no topics. An exposure that also has a recording segment takes its topics from it.
   const topicsOf = new Map(
@@ -349,8 +352,8 @@ export const readRoutingHistory: ReadRoutingHistory = async (scope, query) => {
       or exists(select 1 from experience.recording_segments s where s.universe_id=${u}::uuid and s.privacy_epoch=${e} and s.first_eligible_activation_at is not null and s.first_eligible_activation_at<=${q.evaluatedAt}::timestamptz and (s.attribution_payload->'facets')@>jsonb_build_array(f.value))) order by f.value) from jsonb_array_elements_text(c.facets) f),'[]') as facets
     from jsonb_to_recordset(${JSON.stringify(q.candidates)}::jsonb) c("explanationUnitId" text,facets jsonb)
     cross join lateral (select greatest(
-      (select max(l.activated_at) from experience.encounter_lineage l where l.universe_id=${u}::uuid and l.privacy_epoch=${e} and l.explanation_unit_id=c."explanationUnitId" and l.activated_at<=${q.evaluatedAt}::timestamptz),
-      (select max(s.first_eligible_activation_at) from experience.recording_segments s where s.universe_id=${u}::uuid and s.privacy_epoch=${e} and s.explanation_unit_id=c."explanationUnitId" and s.first_eligible_activation_at is not null and s.first_eligible_activation_at<=${q.evaluatedAt}::timestamptz)) as last_at) m`.execute(
+      (select max(l.activated_at) from experience.encounter_lineage l where l.universe_id=${u}::uuid and l.privacy_epoch=${e} and l.explanation_unit_id=c."explanationUnitId" and l.activated_at<=${q.evaluatedAt}::timestamptz and ${countsAsMet('l.asset_id', 'l.asset_revision')}),
+      (select max(s.first_eligible_activation_at) from experience.recording_segments s where s.universe_id=${u}::uuid and s.privacy_epoch=${e} and s.explanation_unit_id=c."explanationUnitId" and s.first_eligible_activation_at is not null and s.first_eligible_activation_at<=${q.evaluatedAt}::timestamptz and ${countsAsMet('s.asset_id', 's.asset_revision')})) as last_at) m`.execute(
     db,
   );
   return {
