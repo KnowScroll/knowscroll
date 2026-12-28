@@ -15,6 +15,27 @@ export function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones
       [[-27.6, -60], [-24, -61.6], [-20, -58], 0.7],
     ]);
   }
+  if (hair === 'ponytail') {
+    // Tied high at the back, and swinging out clear of the neck.
+    blob(
+      pen,
+      [
+        [-14, -80],
+        [-28, -79],
+        [-37, -68],
+        [-36, -50],
+        [-40, -34],
+        [-29, -44],
+        [-25, -60],
+        [-20, -68],
+      ],
+      ink,
+    );
+    sweeps(pen, cut, [
+      [[-24, -77], [-34, -66], [-33, -46], 1],
+      [[-24, -70], [-29, -60], [-30, -50], 0.8],
+    ]);
+  }
   if (hair === 'long') {
     blob(
       pen,
@@ -144,8 +165,42 @@ export function drawHairOver(pen: Pen, { hair, hat }: Wardrobe, tones: Tones): v
   if (hair === 'plaits') drawBraid(pen, tones);
 }
 
+/** A king's: broad and square, down over the chest. */
+function drawFullBeard(pen: Pen, drop: number, { ink, cut }: Tones): void {
+  blob(
+    pen,
+    [
+      [-9, -54],
+      [0, -45],
+      [13, -46],
+      [25, -43.4],
+      [19, -41],
+      jawed([15, -40], drop),
+      jawed([27, -34], drop),
+      jawed([28, -18], drop),
+      jawed([19, -5], drop),
+      jawed([6, -7], drop),
+      jawed([-4, -22], drop),
+      [-9, -40],
+    ],
+    ink,
+  );
+  sweeps(pen, cut, [
+    [[-6, -46], [-2, -28], jawed([8, -13], drop), 1],
+    [[1, -43], [6, -28], jawed([15, -11], drop), 1],
+    [jawed([12, -38], drop), jawed([20, -28], drop), jawed([21, -13], drop), 0.9],
+    [jawed([20, -35], drop), jawed([26, -28], drop), jawed([24, -18], drop), 0.7],
+    [[9, -44], [16, -46.4], [23, -43.6], 0.9],
+  ]);
+}
+
 /** A beard from the ear round the jaw; it goes down with the jaw in a shout. */
-export function drawBeard(pen: Pen, beard: 'dark' | 'white', shout: number, { ink, cut, paper }: Tones): void {
+export function drawBeard(pen: Pen, beard: Exclude<Wardrobe['beard'], 'none'>, shout: number, tones: Tones): void {
+  if (beard === 'full') {
+    drawFullBeard(pen, shout * 0.4, tones);
+    return;
+  }
+  const { ink, cut, paper } = tones;
   const drop = shout * 0.4;
   const spots: readonly Spot[] = [
     [-7, -52],

@@ -7,7 +7,7 @@ import { linen, SHOULDERS, SLIGHT, type DrawCollar } from './cloth.js';
 import { FINE_COLLARS } from './coats-fine.js';
 import { PLAIN_COLLARS } from './coats-plain.js';
 
-const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'bustle', 'gown']);
+const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
 
 const COLLARS: Readonly<Record<Wardrobe['coat'], DrawCollar>> = { ...PLAIN_COLLARS, ...FINE_COLLARS };
 

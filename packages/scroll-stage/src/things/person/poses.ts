@@ -106,7 +106,7 @@ export const POSES: Readonly<Record<string, (clock: Clock) => Pose>> = {
       farLeg: [96, 52],
       shift: 1,
     }),
-  working: (clock) => {
+  hammering: (clock) => {
     // Lifted slowly, brought down fast.
     const swing = Math.max(0, wave(clock, 3.4)) ** 0.6;
     return pose({

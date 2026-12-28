@@ -173,6 +173,57 @@ export const PLAIN_COLLARS = {
       [[11, -18], [11, -10], [8, -3], 1.3],
     ]);
   },
+  sweater: (pen, tones) => {
+    // The points of a shirt collar stand out of a ribbed neck.
+    linen(
+      pen,
+      [
+        [-9, -23],
+        [2, -18],
+        [10, -21],
+        [9, -13],
+        [3, -15.6],
+        [-3, -13],
+      ],
+      tones,
+    );
+    line(
+      pen,
+      [
+        [-13, -21],
+        [-3, -11],
+        [6, -9.6],
+        [15, -16],
+      ],
+      tones.cut,
+      3,
+      [1, 1.4],
+    );
+    sweeps(pen, tones.cut, [
+      [[-24, -18], [-19, -8], [-20, 3], 1.1],
+      [[20, -13], [21, -5], [20, 3], 0.9],
+    ]);
+  },
+  jumper: (pen, tones) => {
+    // A round neck in ribs, low enough to leave the throat.
+    line(
+      pen,
+      [
+        [-12, -21.4],
+        [-4, -12.6],
+        [5, -11.6],
+        [12, -15.8],
+      ],
+      tones.cut,
+      3.2,
+      [1, 1.4],
+    );
+    sweeps(pen, tones.paper, [[[-12, -22.6], [0, -9], [12.6, -17], 0.9]]);
+    sweeps(pen, tones.cut, [
+      [[-20, -14], [-16, -6], [-17, 3], 1],
+      [[17, -10], [18, -4], [17, 3], 0.8],
+    ]);
+  },
   hoodie: (pen, tones) => {
     blob(
       pen,

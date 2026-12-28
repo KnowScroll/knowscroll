@@ -74,6 +74,19 @@ export const FINE_COLLARS = {
       [[-30, -9], [-28, -3], [-29, 3], 0.8],
     ]);
   },
+  robe: (pen, tones) => {
+    // A cloth thrown over the far shoulder and across the chest, held by a round clasp.
+    sweeps(pen, tones.paper, [
+      [[-12, -22], [-1, -12], [10, -17], 1.3],
+      [[14, -18], [2, -4], [-20, 3], 2.6],
+    ]);
+    sweeps(pen, tones.cut, [
+      [[20, -13], [9, -2], [-6, 3], 1.1],
+      [[-25, -15], [-22, -6], [-25, 3], 1],
+    ]);
+    dot(pen, 14.6, -16, 2.6, tones.paper);
+    dot(pen, 14.6, -16, 1, tones.ink);
+  },
   royal: (pen, tones) => {
     blob(
       pen,

@@ -98,6 +98,57 @@ export const PLAIN_COATS = {
     );
     cuts(pen, cut, [[-3, -0.4, 6, 0.4]]);
   },
+  sweater: (pen, { cut, paper }) => {
+    // A shirt collar in the open neck, and the ribs of the welt at the hips.
+    shape(
+      pen,
+      [
+        [-0.6, -12.8],
+        [3, -11.4],
+        [2.2, -8.6],
+      ],
+      paper,
+      0,
+    );
+    for (const x of [-2.4, -0.8, 0.8, 2.4])
+      line(
+        pen,
+        [
+          [x, -0.4],
+          [x, 0.8],
+        ],
+        cut,
+        0.3,
+      );
+    cuts(pen, cut, [
+      [-3, -1.6, 6.2, 0.3],
+      [-2.6, -10, 5.4, 0.35, 1.3],
+    ]);
+  },
+  jumper: (pen, { cut }) => {
+    // A round neck, and the ribs of the welt at the waist.
+    line(
+      pen,
+      [
+        [-1.4, -12.6],
+        [0.8, -10.8],
+        [2.6, -11.6],
+      ],
+      cut,
+      0.6,
+    );
+    for (const x of [-1.6, -0.2, 1.2])
+      line(
+        pen,
+        [
+          [x, -0.6],
+          [x, 0.4],
+        ],
+        cut,
+        0.3,
+      );
+    cuts(pen, cut, [[-1.8, -1.7, 4.2, 0.3]]);
+  },
   hoodie: (pen, { ink, cut, paper }) => {
     blob(
       pen,

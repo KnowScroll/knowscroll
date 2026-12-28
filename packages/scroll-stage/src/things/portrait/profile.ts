@@ -5,7 +5,7 @@ import type { Wardrobe } from '../person/index.js';
 /** The four kinds of profile. They differ in the nose, the lips and the chin, never in a likeness. */
 export type Age = 'man' | 'woman' | 'child' | 'old';
 
-const WOMEN: ReadonlySet<string> = new Set(['dress', 'bustle', 'gown']);
+const WOMEN: ReadonlySet<string> = new Set(['dress', 'bustle', 'gown', 'jumper']);
 
 export function ageOf({ height, stoop, coat }: Wardrobe): Age {
   if (height < 0.8) return 'child';

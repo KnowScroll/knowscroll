@@ -29,11 +29,24 @@ const WOMAN: readonly Spot[] = [
   [2.1, -4],
   [2.6, 0.6],
 ];
-const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown']);
+/** Broad across the shoulders, so that a king is not taken for a queen. */
+const KING: readonly Spot[] = [
+  [-4, 1.2],
+  [-4.8, -4],
+  [-6.4, -9],
+  [-5.6, -12.4],
+  [-2, -13.8],
+  [2.6, -13.4],
+  [5.8, -11],
+  [6, -7.4],
+  [4.2, -2.6],
+  [4, 1.2],
+];
+const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
 
 /** The trunk and everything that is on it. The pen is already at the hip and turned as the spine is. */
 export function drawTrunk(pen: Pen, wardrobe: Wardrobe, tones: Tones): void {
-  const body = WOMEN.has(wardrobe.coat) ? WOMAN : MAN;
+  const body = wardrobe.coat === 'royal' ? KING : WOMEN.has(wardrobe.coat) ? WOMAN : MAN;
   blob(pen, body, wardrobe.coat === 'labcoat' ? tones.paper : tones.ink);
   if (wardrobe.coat === 'labcoat') pen.stroke(tones.ink, 0.9);
   COAT_DETAILS[wardrobe.coat](pen, tones);
