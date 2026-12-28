@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
-import { wordsOfParagraph, type WrittenStory } from './story-writer.js';
+import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
 import { paragraphOfFault } from './word-faults.js';
 
 /**
@@ -173,7 +173,8 @@ export function withoutWrong(
     if (wrong.size === 0) return [paragraph];
     if ('quote' in paragraph) return [];
     const kept = splitSentences(paragraph.text).filter((text) => !wrong.has(text));
-    return kept.length === 0 ? [] : [{ ...paragraph, text: kept.join(' ') }];
+    const text = kept.join(' ');
+    return text === '' ? [] : [{ ...paragraph, text, strong: strongIn(text, paragraph.strong) }];
   });
   return { ...story, paragraphs };
 }

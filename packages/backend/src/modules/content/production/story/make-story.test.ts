@@ -17,7 +17,7 @@ const research = {
   passages: [passage('e1', 'The lamp of the lighthouse was dark on 15 December 1900, a passing steamer reported.')],
   pages: [{ url: 'https://en.wikipedia.org/wiki/Flannan_Isles_Lighthouse' }],
 };
-const beat = { link: 'but' as const, what: 'The lamp went dark', see: 'a dark lamp', cites: ['e1'] };
+const beat = { link: 'but' as const, what: 'The lamp went dark', see: 'a dark lamp', strong: [], cites: ['e1'] };
 const plan: StoryPlan = {
   follow: 'the keepers',
   wants: 'to keep the light',
@@ -36,8 +36,8 @@ const told = (first: string): WrittenStory => ({
   dek: 'A steamer passed a rock.',
   questions: ['Who came to the rock first?'],
   paragraphs: [
-    { text: first, cites: ['e1'] },
-    ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), cites: [] })),
+    { text: first, strong: [], cites: ['e1'] },
+    ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), strong: [], cites: [] })),
   ],
 });
 const RIGHT = 'The lamp was dark.';

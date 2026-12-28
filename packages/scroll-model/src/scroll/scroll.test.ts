@@ -30,6 +30,13 @@ describe('a Scroll', () => {
     });
   });
 
+  it('refuses bold words that are not in the text', () => {
+    const paragraphs = MANCHESTER_PARTS.paragraphs.map((paragraph) =>
+      paragraph.kind === 'told' ? { ...paragraph, strong: ['the moon'] } : paragraph,
+    );
+    expect(faults({ ...MANCHESTER_PARTS, paragraphs })).toContain('paragraphs.0.strong');
+  });
+
   it('refuses what is no document at all', () => {
     for (const input of [undefined, null, 'text', [], { schemaVersion: 'scroll-document.v3' }, () => 0])
       expect(checkScroll(input).kind).toBe('invalid');

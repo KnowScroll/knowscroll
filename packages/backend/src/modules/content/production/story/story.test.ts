@@ -95,7 +95,7 @@ describe('the words step', () => {
     title: 'The dark lamp',
     dek: 'Three men kept a light on a rock.',
     questions: ['Who came to the rock first?'],
-    paragraphs: [first, ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), cites: [] }))],
+    paragraphs: [first, ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), strong: [], cites: [] }))],
   });
   /** Everything code finds in one answer: its shape first, then its words. */
   const read = (first: object, over: object = {}) => {
@@ -106,6 +106,7 @@ describe('the words step', () => {
   };
   const good = {
     text: 'On 15 December 1900 a steamer passed the rock, and the lamp was dark. It was the first sign.',
+    strong: [],
     cites: ['e1'],
   };
 
@@ -147,6 +148,10 @@ describe('the words step', () => {
     const said = { text: '“The clock was stopped, the beds were empty”', by: 'the relief keeper', cites: ['e2'] };
     expect(problems(read(said))).toBe('');
   });
+  it('keeps bold words only when they stand in the text', () => {
+    const words = readWords(JSON.stringify(story({ ...good, strong: ['a steamer passed', 'the moon', good.text] })));
+    expect(words).toMatchObject({ ok: true, value: { paragraphs: { 0: { strong: ['a steamer passed'] } } } });
+  });
   it('mends one paragraph and leaves the rest', () => {
     const before = JSON.stringify(story({ text: 'On 16 December the lamp was dark.', cites: ['e1'] }));
     const mended = readMendedWords(before, JSON.stringify({ paragraphs: { 0: good } }));
@@ -168,12 +173,16 @@ describe('the words step', () => {
     ).toHaveLength(1);
   });
   it('refuses a paragraph that says again what another said', () => {
-    const twin = { text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.', cites: ['e1'] };
+    const twin = {
+      text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.',
+      strong: [],
+      cites: ['e1'],
+    };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
   it('refuses more numbers than anybody remembers', () => {
-    const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, cites: ['e1'] };
+    const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
     expect(problems(read(listed))).toContain('18 numbers and dates');
   });
   it('refuses a title that asks', () => {
@@ -235,7 +244,7 @@ describe('the fact check', () => {
     dek: 'A steamer passed a rock.',
     questions: ['Who came to the rock first?'],
     paragraphs: [
-      { text: 'The lamp was dark. The keepers were afraid.', cites: ['e1'] },
+      { text: 'The lamp was dark. The keepers were afraid.', strong: [], cites: ['e1'] },
       { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'] },
     ],
   };
@@ -267,7 +276,7 @@ describe('the fact check', () => {
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
       const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
-      const told = { ...story, paragraphs: [{ text, cites: ['e1'] }] };
+      const told = { ...story, paragraphs: [{ text, strong: [], cites: ['e1'] }] };
       const result = readFacts(JSON.stringify({ sentences }), { story: told, passages });
       return result.ok && result.value.length;
     };
