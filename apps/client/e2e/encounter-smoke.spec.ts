@@ -100,7 +100,8 @@ test('the full Reel stage commits vertical and related swipes; dragging an actio
   if (!first) throw new Error('Actual Reel video stage is visible');
   await page.mouse.move(first.x + first.width / 2, first.y + first.height * 0.75);
   await page.mouse.down();
-  await page.mouse.move(first.x + first.width / 2, first.y + first.height * 0.75 - 100, { steps: 8 });
+  // More than a fifth of the screen (D-531): on a slow machine a short drag is not a flick, and rightly goes back.
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height * 0.45, { steps: 8 });
   await page.mouse.up();
   await expect.poll(() => commands.filter((call) => call.path.endsWith('/navigate')).length).toBe(1);
   expect(commands.filter((call) => call.path.endsWith('/navigate'))[0]?.body.intent).toEqual({

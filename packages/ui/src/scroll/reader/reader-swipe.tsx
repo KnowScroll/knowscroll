@@ -1,28 +1,10 @@
 import type { ReactNode, Ref } from 'react';
 import { SwipeFrame } from '../../swipe/swipe-frame';
-import type { DrawnNeighbour, SwipeHandle } from '../../swipe/swipe-frame.types';
+import type { SwipeHandle } from '../../swipe/swipe-frame.types';
 import { waysOf, type Move, type Way } from '../../swipe/ways';
 import type { ComingPanelProps } from '../story/coming-panel';
 import { neighboursOf } from './reader-neighbours';
-
-/** A way on by name: "Part 2". */
-export interface NamedWay {
-  readonly label: string;
-  readonly title?: string | undefined;
-  readonly onPress: () => void;
-  /** So much of it is on the page already. */
-  readonly peek?: number | undefined;
-  /** What the screen itself draws for it, beside the page. Without it there is a panel with its name. */
-  readonly beside?: DrawnNeighbour | undefined;
-}
-
-export interface ReaderWays {
-  /** What the end of the Scroll names as next. */
-  readonly onwards: NamedWay | undefined;
-  readonly nextPart: NamedWay | undefined;
-  readonly previousPart: NamedWay | undefined;
-  readonly back: (() => void) | undefined;
-}
+import type { ReaderWays } from './reader-ways';
 
 /**
  * The page of a Scroll that a finger moves. Up and down it scrolls by itself, and only a pull past its very end or its very top is a

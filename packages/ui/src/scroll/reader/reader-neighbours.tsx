@@ -1,6 +1,6 @@
 import type { DrawnNeighbour, DrawnNeighbours } from '../../swipe/swipe-frame.types';
 import { ComingPanel, type ComingPanelProps } from '../story/coming-panel';
-import type { NamedWay, ReaderWays } from './reader-swipe';
+import type { NamedWay, ReaderWays } from './reader-ways';
 
 /** What comes in beside the page of a Scroll: what the screen can draw whole, and otherwise the name of it. Back has only its word. */
 export function neighboursOf(
