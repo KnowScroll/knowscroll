@@ -334,11 +334,14 @@ export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './reci
 /** The job one `content.produce-scroll` delivery runs, and the operator's enqueue and status reads. */
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
+export { makeResendOpenTakes } from './resend-open-takes.js';
 export { readLibraryStatus } from './production-state.js';
 /** The stored recipes `content regenerate --only all-published` names. */
 export { readProducedStoredRecipeKeys } from './produced-recipes.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
+/** Takes any released Scroll down (#1130): `content withdraw`. */
+export { withdrawScroll } from './withdraw-scroll.js';
 /** The review gate on the app's operator screen (#780): the API composition root binds it with its operator check. */
 export { deciderOfAccount, makeOperatorReview } from './operator-review.js';
 /** The operator's list of cutroom-v2 Reel orders (#913): the API composition root binds it with its operator check. */

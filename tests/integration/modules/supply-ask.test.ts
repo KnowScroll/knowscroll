@@ -63,7 +63,7 @@ describe('A question asked from a Scroll (real PostgreSQL)', () => {
       [CATALOGUE, catalogueOf(database.db)],
       [tokens.withPersonalScope, withScope()],
       [tokens.enqueueJob, makeEnqueueJob(content.boss)],
-      [tokens.config, { supplyCreateDailyCap: 10, supplyPlannerCreateDailyCap: 10 }],
+      [tokens.config, { makesStories: true, supplyCreateDailyCap: 10, supplyPlannerCreateDailyCap: 10 }],
       [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
       [READ_EXPLORATION_SNAPSHOT, content.readExploration],
       ...recordingEntries(database.db, model, tokens.recordingHarness),

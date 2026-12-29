@@ -198,6 +198,9 @@ export const diagnosticCatalogue = {
     module: 'content',
     fields: ['context', 'outcome', 'reasonCode', 'revision'],
   },
+  // An operator took a released Scroll down, or was refused (#1130): what happened (`outcome`), the revision and a refusal's code. Never the Scroll.
+  // Who and when are in `content.release_withdrawals`.
+  'content.scroll_withdrawn': { severity: 'by-call', module: 'content', fields: ['outcome', 'reasonCode', 'revision'] },
   // One delivery of the production job of a library recipe: the recipe key (`context`), the final
   // outcome and its first code, and how many paid attempts the job holds. Never a draft or research.
   'content.scroll_production_finished': {
@@ -219,6 +222,8 @@ export const diagnosticCatalogue = {
     module: 'content',
     fields: ['outcome', 'count', 'reasonCode'],
   },
+  // Stories that had stopped on their way and were sent again (D-526), and how many. Logged only when there was one.
+  'content.open_takes_resent': { severity: 'info', module: 'content', fields: ['count'] },
   // An operator's change to the release policy (#674, D-418): the topic (`context`, none for a withdrawal of a Scroll with no topic) and what happened
   // (`outcome`: approved, already_approved, revoked, already_revoked, withdrawn, already_withdrawn or refused with its code). Never the Scroll.
   'content.release_policy_changed': {

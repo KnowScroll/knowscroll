@@ -102,6 +102,11 @@ export interface ApiConfig extends ReleaseIdentity {
    * screen (`KS_OPERATOR_ACCOUNTS`, D-044). Empty means nobody can.
    */
   readonly operatorAccounts: readonly string[];
+  /**
+   * Whether this world makes stories: the production grant, a budget for stories and the fonts of their pictures are all set. Where it is off no
+   * Scroll is ordered for anyone, because nobody would make it (D-526).
+   */
+  readonly makesStories: boolean;
   /** Shared Scroll productions that people's requests may start per UTC day; 0 turns Create off. */
   readonly supplyCreateDailyCap: number;
   /** Productions the Planner's demand may start per UTC day; never above `supplyCreateDailyCap`. */
@@ -213,6 +218,11 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly jevEnabled: boolean;
   /** `KS_COMPOSER_POLICY`: the policy the buffer job ranks new decisions under (D-190); default `v0`. */
   readonly composerPolicy: 'v0' | 'v1' | 'v2' | 'v3';
+  /**
+   * Whether this world makes stories: the production grant, a budget for stories and the fonts of their pictures are all set. Where it is off no
+   * Scroll is ordered for anyone, because nobody would make it (D-526).
+   */
+  readonly makesStories: boolean;
   /** Shared Scroll productions that people's requests may start per UTC day; 0 turns Create off. */
   readonly supplyCreateDailyCap: number;
   /** Productions the Planner's demand may start per UTC day; never above `supplyCreateDailyCap`. */
@@ -595,6 +605,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
       KS_AUTH_ADAPTER: z.enum(['session', 'test-bearer']).default('session'),
       KS_SOCKET_AUTH_CACHE_MS: z.coerce.number().int().min(0).max(30_000).default(30_000),
+      ...storyMakingVariables,
       KS_SUPPLY_CREATE_DAILY_CAP: supplyCreateCapVariable,
       KS_SUPPLY_PLANNER_CREATE_DAILY_CAP: supplyPlannerCapVariable,
       KS_SUPPLY_GROWTH_DAILY_CAP: supplyGrowthCapVariable,
@@ -625,6 +636,7 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SCOPE_LOCK_TIMEOUT_MS',
       'KS_AUTH_ADAPTER',
       'KS_SOCKET_AUTH_CACHE_MS',
+      ...Object.keys(storyMakingVariables),
       'KS_SUPPLY_CREATE_DAILY_CAP',
       'KS_SUPPLY_PLANNER_CREATE_DAILY_CAP',
       'KS_SUPPLY_GROWTH_DAILY_CAP',
@@ -676,6 +688,7 @@ export function readApiConfig(env: Environment): ApiConfig {
     socketAuthorisationCacheMs: parsed.KS_SOCKET_AUTH_CACHE_MS,
     identity,
     operatorAccounts,
+    makesStories: makesStories(parsed, storyStillsOf(env)),
     supplyCreateDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_CREATE_DAILY_CAP, release.world),
     supplyPlannerCreateDailyCap: parsed.KS_SUPPLY_PLANNER_CREATE_DAILY_CAP,
     supplyGrowthDailyCap: parsed.KS_SUPPLY_GROWTH_DAILY_CAP,
@@ -890,8 +903,24 @@ export function readOperatorConfig(env: Environment): OperatorConfig {
  * chains requests must outlast this many of them, so its queue derives its claim time from it.
  */
 export const MINIMAX_REQUEST_TIMEOUT_MAX_MS = 300_000;
-const reasoningVariables = z.object({
+/** What says that a world makes stories. The API reads it too: it orders them, and the worker makes them. */
+const storyMakingVariables = {
   KS_REASONING_PRODUCTION_ENABLED: z.enum(['0', '1']).default('0'),
+  // What the steps of a story may spend a day has no default: a world with no cap makes none. Both or neither.
+  KS_REASONING_STORY_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  KS_REASONING_STORY_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
+};
+type StoryMaking = z.infer<z.ZodObject<typeof storyMakingVariables>>;
+
+/** Off unless everything is there: an order that nobody makes keeps a person waiting for half an hour. */
+const makesStories = (parsed: StoryMaking, stills: StoryStillSettings | undefined): boolean =>
+  parsed.KS_REASONING_PRODUCTION_ENABLED === '1' &&
+  parsed.KS_REASONING_STORY_REQUESTS_PER_DAY !== undefined &&
+  parsed.KS_REASONING_STORY_TOKENS_PER_DAY !== undefined &&
+  stills !== undefined;
+
+const reasoningVariables = z.object({
+  ...storyMakingVariables,
   KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
   KS_REASONING_ROOM_GENERATION: positiveInteger(1, 2_147_483_647),
   KS_ROOMS_FEED_ENABLED: z.enum(['0', '1']).default('0'),
@@ -903,9 +932,6 @@ const reasoningVariables = z.object({
   KS_MINIMAX_REQUEST_TIMEOUT_MS: positiveInteger(240_000, MINIMAX_REQUEST_TIMEOUT_MAX_MS),
   // At least 1: a floor of 0 would switch the quota check off.
   KS_MINIMAX_QUOTA_FLOOR_PERCENT: z.coerce.number().int().min(1).max(100).default(25),
-  // What the steps of a story may spend a day has no default: a world with no cap makes none. Both or neither.
-  KS_REASONING_STORY_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
-  KS_REASONING_STORY_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
   KS_REASONING_GLOBAL_REQUESTS_PER_DAY: positiveInteger(300, 1_000_000),
   KS_REASONING_GLOBAL_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_SCOPE_REQUESTS_PER_DAY: positiveInteger(60, 1_000_000),
@@ -1069,7 +1095,7 @@ export function readContentOperatorConfig(env: Environment): ContentOperatorConf
 }
 
 /**
- * Worker process configuration. Variables: `DATABASE_URL`, `KS_DB_POOL_MAX` (default 5),
+ * Worker process configuration. Variables: `DATABASE_URL`, `KS_DB_POOL_MAX` (default 8),
  * `KS_DB_STATEMENT_TIMEOUT_MS`, `KS_SHUTDOWN_GRACE_SECONDS` (default 20),
  * `KS_SCOPE_LOCK_TIMEOUT_MS` (default 5000, below the statement timeout), the reasoning variables
  * of `reasoningVariables` (`KS_REASONING_PROVIDER` default `none`; `MINIMAX_API_KEY` only with
@@ -1116,7 +1142,8 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_CUTROOM_V2_TOKEN: cutroomV2TokenVariable.optional(),
         KS_MEDIA_ROOT: z.string().regex(/^\//).optional(),
         KS_FFPROBE_PATH: z.string().regex(/^\//).default('/usr/bin/ffprobe'),
-        KS_DB_POOL_MAX: positiveInteger(5, 100),
+        // Two stories, the gap loop and topic growth each hold a connection for as long as they work: four are left for everything else.
+        KS_DB_POOL_MAX: positiveInteger(8, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
       }),
@@ -1214,6 +1241,7 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     plannerEnabled: (parsed.KS_PLANNER_ENABLED ?? (release.world === 'local' ? '1' : '0')) === '1',
     cartographerEnabled: parsed.KS_CARTOGRAPHER_ENABLED === '1',
     jevEnabled: parsed.KS_JEV_ENABLED === '1',
+    makesStories: reasoning.KS_REASONING_PROVIDER === 'minimax' && makesStories(reasoning, storyStills),
     composerPolicy: parsed.KS_COMPOSER_POLICY,
     supplyCreateDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_CREATE_DAILY_CAP, release.world),
     supplyPlannerCreateDailyCap: parsed.KS_SUPPLY_PLANNER_CREATE_DAILY_CAP,

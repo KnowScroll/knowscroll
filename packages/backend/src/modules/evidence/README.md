@@ -166,10 +166,12 @@ the estimate from the document's code-set measures (`content`'s reading facts).
 All parameters live in the versioned policy record `scroll-qualification.shared.v1` (`domain/policy.ts`:
 **bench values for testing, not empirical claims**); a recorded session writes the same rule under
 `scroll-qualification.shared.recording.v1`, so a stored label says which clock domain wrote the row. The revision stores the policy version, and a new
-version is a new revision over the same input. `observedBindings` accepts only rows of these two.
+version is a new revision over the same input.
 
 What was read in a Scroll in a format of the past was judged by the same rule on its own parts, and it still counts: its reading facts and its
-mapping stay stored beside the revision, and `observedBindings` compares ids and hashes, not formats (D-536).
+mapping stay stored beside the revision, and `observedBindings` compares ids and hashes, not formats (D-536). The documents v1 and v2 were judged
+as `scroll-qualification.v0` and `scroll-qualification.recording.v1`. `READABLE_POLICY_NAMES` (`domain/coverage.ts`) lists them beside the names
+of today: they are read, never written, count only for reading facts of version 2 and 3, and the same observations are not judged again.
 
 ## Tables, jobs, lock order, erasure
 

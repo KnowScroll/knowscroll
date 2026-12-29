@@ -213,4 +213,8 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0158_picture_checks', sha256: '20fc62cc4091ad76fa3d99c6fa872d4fde79bf489713d50c13402a78740fcb3c' },
   { name: '0159_recipe_without_plan', sha256: '1e4e83e75906f7ac9c4534089d498616c07147d12b1835aec35092fe6a223385' },
   { name: '0160_share_pictures', sha256: '0979717703354549997f65b7c436c512c1bc6929e0e7e2c4c106a1c415dd063b' },
+  {
+    name: '0161_withdrawal_by_operator',
+    sha256: 'c9725de64530d4853def5a1818e93dd5e2b53f19b4e4002d7c843bd1b4fd0435',
+  },
 ];

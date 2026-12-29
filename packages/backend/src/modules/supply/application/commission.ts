@@ -93,6 +93,8 @@ export async function commissionSupply(
   // off for it, so it neither starts nor joins a shared group, and returning here also keeps it from writing a gap signal.
   // Reuse of admitted content is unaffected, and the person's own demand is recorded as it is whenever Create is off.
   if (await p.accountDisposable(scope)) return refused('create_off');
+  // Nobody makes a Scroll here, not one that is under way either: say so now, and do not let the person wait for it.
+  if (!p.makesStories) return refused('create_off');
   await p.store.lockCommissioning(scope);
   const running = await p.store.findActiveWork(scope, brief);
   if (running) {

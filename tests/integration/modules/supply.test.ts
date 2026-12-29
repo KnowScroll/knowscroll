@@ -24,7 +24,7 @@ import {
   checkRequestSource,
 } from '@knowscroll/backend/modules/experience/nest-providers';
 import { produceScrollQueue } from '@knowscroll/backend/modules/content';
-import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { READ_EXPLORATION_SNAPSHOT } from '@knowscroll/backend/modules/personal-context';
 import {
   CREATE_CONTENT_REQUEST,
@@ -74,6 +74,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       [
         CONFIG,
         {
+          makesStories: true,
           supplyCreateDailyCap: 50,
           supplyPlannerCreateDailyCap: 5,
         },
@@ -232,7 +233,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       .values({
         id: randomUUID(),
         topic: 'tides',
-        policy_version: SCROLL_PRODUCTION_V4_VERSION,
+        policy_version: STORY_PRODUCTION_VERSION,
         target_revision: 1,
         scope_generation: 1,
         state: 'rejected',

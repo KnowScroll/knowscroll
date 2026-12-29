@@ -73,13 +73,21 @@ describe('observed static coverage, labelled source fixtures', () => {
     expect(observedBindings(evidence(['one', 'one', 'two']), facts, head, () => hash)).toBeUndefined();
   });
 
-  it.each(['scroll-qualification.recording.v1', 'scroll-qualification.v0', 'scroll-qualification.shared.v2'])(
-    'binds nothing with a row of another policy (%s)',
+  it.each(['scroll-qualification.v0', 'scroll-qualification.recording.v1'])(
+    'still counts a reading of a document v1 or v2 judged as %s, and only of those (D-536)',
     (policyVersion) => {
       const row = { ...evidence(['one', 'two']), policyVersion };
-      expect(observedBindings(row, facts, head, () => hash)).toBeUndefined();
+      for (const v of [2, 3] as const)
+        expect(observedBindings(row, { ...facts, v }, head, () => hash)).toEqual([binding]);
+      for (const v of [4, 5] as const) expect(observedBindings(row, { ...facts, v }, head, () => hash)).toBeUndefined();
+      expect(observedBindings({ ...row, q: 0.59 }, { ...facts, v: 2 }, head, () => hash)).toBeUndefined();
     },
   );
+
+  it('binds nothing with a row of a policy nobody knows', () => {
+    const row = { ...evidence(['one', 'two']), policyVersion: 'scroll-qualification.shared.v2' };
+    expect(observedBindings(row, facts, head, () => hash)).toBeUndefined();
+  });
 
   it('still counts what was read in a Scroll in a format of the past, by the facts stored with it (D-536)', () => {
     const beats: ReadingFacts = { ...facts, v: 4, blocks: facts.blocks.map((block) => ({ ...block, type: 'beat' })) };

@@ -66,6 +66,7 @@ export async function supplyWorld(purpose: string) {
     [
       CONFIG,
       {
+        makesStories: true,
         supplyCreateDailyCap: 10,
         supplyPlannerCreateDailyCap: 10,
       },

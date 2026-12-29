@@ -5,7 +5,7 @@ import { isGeneratedRecipeKey, type GeneratedRecipeKey } from '../domain/library
  * The version of the jobs that make a Scroll: a story, told and staged in steps (D-526). A recipe has one job per version and take, so a new
  * version gives every recipe fresh takes: it must change when a step's version does in a way that is worth them.
  */
-export const SCROLL_PRODUCTION_V4_VERSION = 'scroll-production-v4.v1';
+export const STORY_PRODUCTION_VERSION = 'scroll-production-v4.v1';
 /** The most questions one story may ask. A good one asks about 30, one with many repairs and drawings of its own about 80. */
 export const STORY_REQUEST_BOUND = 120;
 export { MAX_TAKES_PER_RECIPE, MAX_TAKE_NUMBER } from '../domain/library/serving.js';

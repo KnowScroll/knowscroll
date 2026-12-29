@@ -1,4 +1,4 @@
-import { parseProductionRecipe, SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { parseProductionRecipe, STORY_PRODUCTION_VERSION } from './topics.js';
 import type { ProductionRecipeKey } from '../domain/library/serving.js';
 import type { ProduceScrollJob } from './events.js';
 import type { ProduceScrollResult } from './types.js';
@@ -12,20 +12,14 @@ export type ProduceScroll = (
   take?: number,
 ) => Promise<ProduceScrollResult>;
 
-/** What the production job reads from the process's configuration. */
-export interface ScrollProductionSettings {
-  /** Whether this process can make a story: its world gives stories a budget. Where it cannot, a job is skipped before anything is read or run. */
-  readonly makesStories: boolean;
-}
-
 export type ScrollProductionJobOutcome =
   /**
-   * The job is not for this build: another production version, or a recipe this code does not hold; or this process makes no stories. A skipped
+   * The job is not for this build: another production version, or a recipe this code does not hold. A skipped
    * job is complete: it is never retried, and no run, attempt or paid request is made for it.
    */
   | {
       readonly kind: 'skipped';
-      readonly reason: 'policy_version' | 'unknown_recipe' | 'writer_unavailable';
+      readonly reason: 'policy_version' | 'unknown_recipe';
     }
   /**
    * The delivery is done: the business run is terminal (published, rejected or unknown), or it paused
@@ -49,13 +43,12 @@ export type ScrollProductionJobOutcome =
  * research failure (the network, a host that is slow or erroring) also fails the delivery, so the queue
  * tries it again with backoff; the job stays at its research stage and no take is spent.
  */
-export function makeRunScrollProduction(produce: ProduceScroll, settings: ScrollProductionSettings) {
+export function makeRunScrollProduction(produce: ProduceScroll) {
   return async function runScrollProduction(
     job: ProduceScrollJob,
     delivery: { readonly signal: AbortSignal },
   ): Promise<ScrollProductionJobOutcome> {
-    if (job.policyVersion !== SCROLL_PRODUCTION_V4_VERSION) return { kind: 'skipped', reason: 'policy_version' };
-    if (!settings.makesStories) return { kind: 'skipped', reason: 'writer_unavailable' };
+    if (job.policyVersion !== STORY_PRODUCTION_VERSION) return { kind: 'skipped', reason: 'policy_version' };
     const recipe = parseProductionRecipe(job.recipe);
     if (recipe === undefined) return { kind: 'skipped', reason: 'unknown_recipe' };
     const result = await produce(recipe, false, delivery.signal, true, job.take);

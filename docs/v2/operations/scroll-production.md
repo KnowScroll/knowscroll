@@ -20,8 +20,8 @@ KS_MINIMAX_REQUEST_TIMEOUT_MS=300000         # the largest accepted; a writer re
 KS_SCROLL_PRODUCTION_GENERATION=1            # must match the database root
 KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults; dev sets 400 and 6000000, D-453)
 KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
-KS_REASONING_STORY_REQUESTS_PER_DAY=… KS_REASONING_STORY_TOKENS_PER_DAY=…   # the budget of stories (D-526); without it every job ends as `writer_unavailable`
-KS_LIVE_PICTURE_CHROME_PATH=… KS_LIVE_PICTURE_FONT_DIR=…   # the Chrome and the two fonts that draw a story's pictures for the check
+KS_REASONING_STORY_REQUESTS_PER_DAY=… KS_REASONING_STORY_TOKENS_PER_DAY=…   # API and worker: the budget of stories (D-526); without it nothing is ordered and queued jobs wait
+KS_LIVE_PICTURE_CHROME_PATH=… KS_LIVE_PICTURE_FONT_DIR=…   # API (the font folder) and worker: the Chrome and the two fonts that draw a story's pictures for the check
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
 KS_SUPPLY_GROWTH_DAILY_CAP=10                # API and worker: new Scrolls from stored recipes per day, held for a read (default 10; D-412)
@@ -105,14 +105,19 @@ until it is released or rejected.
 The production scope has its own daily caps (`KS_REASONING_PRODUCTION_*`, above), larger than the
 per-person ones, because seeding the library takes about 70 writer requests and 1.4M tokens. The global
 and role caps still apply. When a cap or the provider's quota (`KS_MINIMAX_QUOTA_FLOOR_PERCENT`, default
-25) is used up, a run **pauses** (`outcome: paused`): nothing is sent and the job stays open. Run
-`produce-library` again after the window or the UTC day resets.
+25) is used up, a run **pauses** (`outcome: paused`): nothing is sent and the job stays open, and the worker
+goes on with it after the window or the UTC day resets.
 
-A paused job is not lost, and nobody has to wait for the next `produce-library`: a person who asks for the
+A run also pauses when the provider is away: a question that fails is asked again after 20 seconds and after two minutes, and when the third try
+fails too the job waits with every answer it has (the code is the provider's, `HTTP_503` or `NOT_CONNECTED_...`). A refusal of the question itself
+(`HTTP_400`, `HTTP_413`, `HTTP_422`) ends the take, and a second lost answer to one question stops the recipe as `unknown`.
+
+A paused job is not lost, and neither is one whose worker died. The ten-minute pass `content.sweep-release-policy` sends up to ten open
+stories again, oldest first, as long as the day has room for a question (`content.open_takes_resent`). One that is still open after a week is
+left for you: look at its code, then `content produce-scroll --topic <key> --resume`. A person who asks for the
 same Scroll joins the group, and a join sends the group's job again (same identity, so a queued job is
-never doubled). That also revives a job the queue dead-lettered. A run that pauses again and again uses up
-the step's attempt slots (four unsent attempts per step, `attempts_exhausted`) and the take ends as
-`rejected`; the next take starts fresh.
+never doubled). That also revives a job the queue dead-lettered. A question that could not be sent four times
+goes on under a run of its own, so a story that pauses again and again is not refused for it.
 
 ### Research that is down
 
@@ -209,7 +214,7 @@ node scripts/check-library-sources.mjs [--only seasons,tides]
 A refusal ends the take; a spent budget or quota pauses it; an unknown outcome halts the recipe.
 Output is one JSON line with IDs, outcome codes, attempt states and token counts; never prompts,
 drafts or page text. A rerun of a finished take reports its stored outcome. A new recipe version
-(`SCROLL_PRODUCTION_V4_VERSION`) is a new job; an old terminal job is never edited or resumed. No
+(`STORY_PRODUCTION_VERSION`) is a new job; an old terminal job is never edited or resumed. No
 provider call runs from CI. Never place keys on a command line, in logs, reports or artifacts.
 
 `--resume` continues an unfinished job with its frozen research and the same writer run. It never
@@ -245,7 +250,7 @@ Usual findings and what they mean:
 Every recipe is made as a story (`scroll-document.v4`), whoever orders it: the operator, Create, the gap loop or the daily growth. A recipe says what the Scroll is
 about and nothing of its form. One whose Scroll is still in an older form keeps serving it and shows as `not_started` until a person releases the story.
 
-The world needs a story budget and the fonts of the drawings (`runtime-configuration.md`). Without them a job is skipped with `writer_unavailable`.
+The world needs a story budget and the fonts of the drawings (`runtime-configuration.md`). Without them nothing is ordered, and a job that was already queued waits in the queue until they are set.
 
 ```sh
 node dist/operator.js content produce-library --dry-run --only <recipe key,…>   # wouldQueue, and what is skipped with its reason
@@ -539,6 +544,15 @@ node dist/operator.js content readmit-coverage
 ```
 
 A rejected take frees the next one: run step 2 again for the same recipes (it queues the next take of each `retryable` recipe). A recipe has three takes to a production version.
+
+**Taking a released Scroll down.** `content withdraw` takes down any released Scroll, of any format, whoever released it. Without `--apply` it only says what it would do:
+
+```sh
+node dist/operator.js content withdraw --asset <asset id> --revision <n>           # would_withdraw, with its title and format
+node dist/operator.js content withdraw --asset <asset id> --revision <n> --apply   # withdrawn; who and when go to content.release_withdrawals
+```
+
+What people read, kept and wrote about it stays, and so does the approval of its topic. A withdrawn asset takes no later revision: to put a new Scroll in the place of an old one, `regenerate` it and release the new one, and do not withdraw.
 
 **Making a served Scroll again.** To replace a Scroll that is already served (a wrong answer found after release, a better writer), use `regenerate`. It sends the next take of a recipe whose Scroll is served, stores it held as the next revision, and leaves the served one serving until you release the new one:
 

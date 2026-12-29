@@ -22,11 +22,13 @@ function world(
     running?: { recipe: string; state: 'not_started' | 'running' | 'stopped' };
     /** The account is a disposable test account (D-413). */
     disposable?: boolean;
+    makesStories?: boolean;
   } = {},
 ) {
   const events: string[] = [];
   const ports = {
     accountDisposable: () => Promise.resolve(options.disposable === true),
+    makesStories: options.makesStories ?? true,
     createDailyCaps: { person: options.cap ?? 5, planner: options.cap ?? 5 },
     now: () => new Date('2026-11-11T10:00:00Z'),
     store: {
@@ -157,6 +159,17 @@ describe('a disposable test account feeds no shared supply (D-413, D-414)', () =
     expect(recorded).toEqual([]);
   });
 
+  it('refuses in a world that makes no stories, even an order it could join (D-526)', async () => {
+    const w = world({ recipe: 'tides', makesStories: false, running: { recipe: 'tides', state: 'running' } });
+    for (const origin of ['person', 'planner'] as const)
+      expect(await commissionSupply(w.ports, scope, brief(), origin)).toEqual({
+        kind: 'unavailable',
+        reason: 'budget_unavailable',
+        cause: 'create_off',
+      });
+    expect(w.events).toEqual([]);
+  });
+
   it('still joins and creates for a real account, so the check is what stops the test account', async () => {
     const created = world({ recipe: 'tides' });
     expect(await commissionSupply(created.ports, scope, brief(), 'planner')).toMatchObject({
@@ -203,6 +216,7 @@ describe('Create and the growth cap', () => {
     const counted: string[] = [];
     const ports = {
       accountDisposable: () => Promise.resolve(false),
+      makesStories: true,
       createDailyCaps: { person: options.cap ?? 5, planner: options.cap ?? 5 },
       growthDailyCap: options.growthCap ?? 10,
       now: () => new Date('2026-11-11T10:00:00Z'),

@@ -71,6 +71,8 @@ const compositionRoots = [
   // The release policy's sweep and the operator's policy commands compose the shared-content release policy over the review gate (#674, D-418).
   '^apps/worker/src/release-policy-jobs\\.ts$',
   '^apps/worker/src/policy-operator\\.ts$',
+  // The withdraw command composes the withdrawal of a released Scroll (#1130).
+  '^apps/worker/src/withdraw-operator\\.ts$',
   // The composer operator replays stored decisions through the composer's provider, read-only (S-5, D-190).
   '^apps/worker/src/composer-operator\\.ts$',
   // The evidence operator rebuilds a person's interest roll-ups through the module's provider, derived rows only (#674, D-420).

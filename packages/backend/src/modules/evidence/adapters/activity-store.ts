@@ -7,6 +7,7 @@ import type { ActivityChannels } from '../domain/activity.js';
 import { activity, decay, replaceContribution } from '../domain/activity.js';
 import { moveCellCounts, readCells } from './cell-store.js';
 import { applyInterestRollups, type TopicCountedChange } from './interest-store.js';
+import { READABLE_POLICY_NAMES } from '../domain/coverage.js';
 import { parseCounted, type CountedState } from '../domain/interest-rollup.js';
 import type { Catalogue, PlayLevel } from '../../content/public.js';
 export const readQualification: ActivityPorts['readQualification'] = async (cap, id, domain, initializedAt) => {
@@ -22,7 +23,7 @@ export const readQualification: ActivityPorts['readQualification'] = async (cap,
     asset_revision: number;
   }>`select id,recording_generation,revision,qualification,q,coverage,asset_id,asset_revision from evidence.encounter_evidence
     where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and exposure_id=${id}::uuid and recording_generation=${cap.generation} and created_at>=${initializedAt}::timestamptz
-    and (${domain === 'legacy'} and policy_version in('scroll-qualification.shared.v1','reel-qualification.v0') and id=(select nullif(source_vector->>'legacyQualificationId','')::uuid from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and exposure_id=${id}::uuid and recording_generation=${cap.generation}) or ${domain === 'session'} and policy_version in('scroll-qualification.shared.recording.v1','reel-qualification.recording.v1') and id=(select qualification_id from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and exposure_id=${id}::uuid and recording_generation=${cap.generation})) order by revision desc limit 1`.execute(
+    and (${domain === 'legacy'} and policy_version = any(${[...READABLE_POLICY_NAMES.legacy]}::text[]) and id=(select nullif(source_vector->>'legacyQualificationId','')::uuid from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and privacy_epoch=${scope.authority.privacyEpoch} and exposure_id=${id}::uuid and recording_generation=${cap.generation}) or ${domain === 'session'} and policy_version = any(${[...READABLE_POLICY_NAMES.session]}::text[]) and id=(select qualification_id from evidence.recording_segment_heads where universe_id=${scope.authority.universeId}::uuid and exposure_id=${id}::uuid and recording_generation=${cap.generation})) order by revision desc limit 1`.execute(
     recordingTransactionOf(cap),
   );
   const r = rows.rows[0];

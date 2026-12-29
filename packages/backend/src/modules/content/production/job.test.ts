@@ -11,21 +11,13 @@ const neverProduces = () => vi.fn<ProduceScroll>(() => Promise.reject(new Error(
 describe('the production job of a recipe', () => {
   it('makes a story of it, and goes on with the take the job names', async () => {
     const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
-    const run = makeRunScrollProduction(produce, { makesStories: true });
+    const run = makeRunScrollProduction(produce);
     expect(await run(produceScrollJob('exoplanet-kinds', 2), delivery)).toMatchObject({ kind: 'finished' });
     expect(produce).toHaveBeenCalledExactlyOnceWith('exoplanet-kinds', false, delivery.signal, true, 2);
   });
 
-  it('is skipped where the process holds nothing that makes a story (D-526)', async () => {
-    const run = makeRunScrollProduction(neverProduces(), { makesStories: false });
-    expect(await run(produceScrollJob('exoplanet-kinds'), delivery)).toEqual({
-      kind: 'skipped',
-      reason: 'writer_unavailable',
-    });
-  });
-
   it('is skipped when it was sent under another production version, or names no recipe', async () => {
-    const run = makeRunScrollProduction(neverProduces(), { makesStories: true });
+    const run = makeRunScrollProduction(neverProduces());
     const older = { ...produceScrollJob('exoplanet-kinds'), policyVersion: 'scroll-production-v3.v9' };
     expect(await run(older, delivery)).toEqual({ kind: 'skipped', reason: 'policy_version' });
     const order = produceScrollJob(`order-${'a'.repeat(32)}`);

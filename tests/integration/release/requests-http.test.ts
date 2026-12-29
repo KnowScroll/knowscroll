@@ -98,8 +98,12 @@ describe('private Supply HTTP boundary in the installed release', () => {
       AGENTMAIL_INBOX_ID: 'fixture@agentmail.invalid',
       KS_BODY_LIMIT_BYTES: '4096',
       KS_SHUTDOWN_GRACE_SECONDS: '10',
-      // Create may start production for a request that no admitted content serves (D-037).
+      // Create may start production for a request that no admitted content serves (D-037), in a world that makes stories (D-526).
       KS_SUPPLY_CREATE_DAILY_CAP: '20',
+      KS_REASONING_PRODUCTION_ENABLED: '1',
+      KS_REASONING_STORY_REQUESTS_PER_DAY: '300',
+      KS_REASONING_STORY_TOKENS_PER_DAY: '6000000',
+      KS_LIVE_PICTURE_FONT_DIR: '/nowhere',
     });
     await api.waitForEvent('process.started');
     await waitForHttp(`${origin}/health`);

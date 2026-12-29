@@ -15,20 +15,18 @@ import type { ProductionReasoningHarness, WithProductionScope } from '@knowscrol
 
 /**
  * Whether topic growth runs: the gap loop's switch (`KS_SUPPLY_GROWTH_ENABLED`) and its own (`KS_TOPIC_GROWTH_ENABLED`) are both on, and the
- * production grant is held (the proposal role is a production role). Any one off and a delivery does nothing: it reads no page, asks no
+ * world makes stories (a topic without Scrolls helps nobody). Any one off and a delivery does nothing: it reads no page, asks no
  * model and writes no row.
  */
 export const topicGrowthRuns = (
-  config: Pick<WorkerConfig, 'supplyGrowthEnabled' | 'topicGrowthEnabled'> & {
-    readonly reasoning: Pick<WorkerConfig['reasoning'], 'productionEnabled'>;
-  },
-): boolean => config.supplyGrowthEnabled && config.topicGrowthEnabled && config.reasoning.productionEnabled;
+  config: Pick<WorkerConfig, 'supplyGrowthEnabled' | 'topicGrowthEnabled' | 'makesStories'>,
+): boolean => config.supplyGrowthEnabled && config.topicGrowthEnabled && config.makesStories;
 
 /**
  * The topic growth consumer (#674, D-422, `content.grow-topics`, background class): twice an hour it looks for candidate pages by following
  * the links of research pages already accepted for recipes, and proposes a place for at most one candidate through the production harness;
  * code admits it as a topic that is not servable until the library has released supply for it. It is registered on every worker and does
- * nothing unless both `KS_SUPPLY_GROWTH_ENABLED` and `KS_TOPIC_GROWTH_ENABLED` are on and the production grant is held, so a world that
+ * nothing unless both `KS_SUPPLY_GROWTH_ENABLED` and `KS_TOPIC_GROWTH_ENABLED` are on and the world makes stories, so a world that
  * leaves them off keeps its cron job short and harmless. It logs counts and codes only.
  */
 export function topicGrowthConsumers(deps: {

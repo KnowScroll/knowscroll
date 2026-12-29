@@ -23,7 +23,8 @@ export interface StoryToHold {
   readonly receipts: readonly RoleReceipt[];
   readonly authored: unknown;
   readonly compiled: Extract<CompileOutcome, { kind: 'compiled' }>;
-  readonly pictures?: StoryPictures | undefined;
+  /** What was seen in its pictures: the review and the release policy read it, so no story is stored without it. */
+  readonly pictures: StoryPictures;
 }
 
 /**
@@ -44,7 +45,7 @@ export async function storeHeld(
     createsAsset,
     held: true,
   });
-  if (pictures !== undefined) await saveStoryPictures(tx, scroll, pictures);
+  await saveStoryPictures(tx, scroll, pictures);
   await stores.jobs.finish(
     tx,
     job.id,

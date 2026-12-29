@@ -67,8 +67,29 @@ export const SCROLL_RECORDING_QUALIFICATION_POLICY: ScrollQualificationPolicy = 
   version: 'scroll-qualification.shared.recording.v1',
 });
 
-/** Every Scroll qualification policy, so a stored label can be read back to its record. */
-export const SCROLL_QUALIFICATION_POLICIES: readonly ScrollQualificationPolicy[] = [
-  SCROLL_QUALIFICATION_POLICY,
-  SCROLL_RECORDING_QUALIFICATION_POLICY,
-];
+/** The newest reading facts a retired policy judged: those of the document v1 and v2. */
+const NEWEST_FACTS_OF_RETIRED = 3;
+
+/**
+ * The names of the policies that judged the document v1 and v2, one for each clock domain. Nothing is written under them any more. They had the
+ * numbers of today and another clock, so a row that says "qualified" goes on counting (D-536).
+ */
+const RETIRED_SCROLL_POLICIES = {
+  legacy: 'scroll-qualification.v0',
+  session: 'scroll-qualification.recording.v1',
+} as const;
+
+/** The names a stored Scroll reading may carry, in each clock domain. */
+export const SCROLL_POLICY_NAMES = {
+  legacy: [SCROLL_QUALIFICATION_POLICY.version, RETIRED_SCROLL_POLICIES.legacy],
+  session: [SCROLL_RECORDING_QUALIFICATION_POLICY.version, RETIRED_SCROLL_POLICIES.session],
+} as const;
+
+/** Whether a reading judged under this name counts for a Scroll with reading facts of this version. */
+export function countsScrollReading(policyName: string, factsVersion: number): boolean {
+  if (policyName === RETIRED_SCROLL_POLICIES.legacy || policyName === RETIRED_SCROLL_POLICIES.session)
+    return factsVersion <= NEWEST_FACTS_OF_RETIRED;
+  return (
+    policyName === SCROLL_QUALIFICATION_POLICY.version || policyName === SCROLL_RECORDING_QUALIFICATION_POLICY.version
+  );
+}

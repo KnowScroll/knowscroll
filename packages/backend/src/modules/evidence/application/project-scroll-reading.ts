@@ -3,7 +3,11 @@ import {
   REEL_QUALIFICATION_POLICY_V0,
   REEL_RECORDING_QUALIFICATION_POLICY,
 } from '../domain/reel-summary.js';
-import { SCROLL_QUALIFICATION_POLICY, SCROLL_RECORDING_QUALIFICATION_POLICY } from '../domain/policy.js';
+import {
+  countsScrollReading,
+  SCROLL_QUALIFICATION_POLICY,
+  SCROLL_RECORDING_QUALIFICATION_POLICY,
+} from '../domain/policy.js';
 import { qualifyScrollReading } from '../domain/qualification.js';
 import { summariseReading, summariseRecordingReading, type ObservationRecord } from '../domain/reading-summary.js';
 import { ProjectScrollReadingPayloadSchema, type ProjectScrollReadingPayload } from '../events.js';
@@ -146,7 +150,8 @@ export function makeProjectScrollReading(ports: ProjectScrollReadingPorts) {
       if (
         latest !== undefined &&
         latest.inputWatermark === summary.inputWatermark &&
-        latest.policyVersion === policy.version
+        // What an earlier policy judged stands: the same observations are not judged a second time by another clock.
+        countsScrollReading(latest.policyVersion, facts.v)
       )
         return { kind: 'skipped', reason: 'already_applied' };
 

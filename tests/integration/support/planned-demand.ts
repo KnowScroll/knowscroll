@@ -61,6 +61,7 @@ export function realSupply(
     [
       CONFIG,
       {
+        makesStories: true,
         supplyCreateDailyCap: options.createDailyCap ?? 0,
         supplyPlannerCreateDailyCap: options.plannerCreateDailyCap ?? options.createDailyCap ?? 0,
         ...(options.growthDailyCap === undefined ? {} : { supplyGrowthDailyCap: options.growthDailyCap }),

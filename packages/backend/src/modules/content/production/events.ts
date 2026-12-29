@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineQueue } from '../../../infrastructure/jobs/queues.js';
-import { MAX_TAKE_NUMBER, SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { MAX_TAKE_NUMBER, STORY_PRODUCTION_VERSION } from './topics.js';
 
 /**
  * One request to produce the Scroll of a library recipe.
@@ -57,7 +57,7 @@ export const produceScrollQueue = defineQueue({
 
 /** The job a sender enqueues for `take` of `recipe` under the current production version. */
 export function produceScrollJob(recipe: string, take = 1): ProduceScrollJob {
-  return { v: 1, recipe, policyVersion: SCROLL_PRODUCTION_V4_VERSION, take };
+  return { v: 1, recipe, policyVersion: STORY_PRODUCTION_VERSION, take };
 }
 
 /**

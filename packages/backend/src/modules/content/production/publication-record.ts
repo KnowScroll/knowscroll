@@ -9,7 +9,7 @@ import { attributePrimaryTopic } from '../adapters/topic-attribution.js';
 import { admitRecipeCoverage } from '../application/admit-recipe-coverage.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import type { BookRecipe } from '../domain/library/generated.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { STORY_PRODUCTION_VERSION } from './topics.js';
 
 /** The job that stored a story, as it names itself. */
 export interface StoringJob {
@@ -69,7 +69,7 @@ async function readPublishedRevision(tx: Transaction<Database>, { id, writerRunI
     ])
     .where('job.id', '=', id)
     .where('job.state', '=', 'published')
-    .where('job.policy_version', '=', SCROLL_PRODUCTION_V4_VERSION)
+    .where('job.policy_version', '=', STORY_PRODUCTION_VERSION)
     .where('job.writer_run_id', '=', writerRunId)
     .where('job.scope_generation', '=', generation)
     .where('revision.provenance_kind', '=', 'generated')

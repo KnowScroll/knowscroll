@@ -204,6 +204,24 @@ describe('reasoning recovery, charging and run rules (real database, fixture mod
       expect(await runStates(person)).toEqual([{ state: 'admitted', fence: 1 }]);
     });
 
+    it('closes a run of an owner that is gone from the code: What if, open when the worker was deployed (#1130)', async () => {
+      const person = await seedPerson(db());
+      const { accountId } = await sql<{ accountId: string }>`
+        select account_id as "accountId" from identity.universes where id = ${person.universeId}`
+        .execute(db())
+        .then((found) => found.rows[0]!);
+      const digest = 'a'.repeat(64);
+      await sql`insert into reasoning.business_runs
+        (universe_id, id, owner_module, purpose, privacy_epoch, role_id, role_version, policy_version, provider, model,
+         context_bundle_ref, context_refs, state, fence, updated_at,
+         recording_account_id, recording_generation, recording_context_sha256, recording_model_context_sha256)
+        values (${person.universeId}, ${randomUUID()}, 'scenarios', 'suggest', 1, 'scenarios.suggest', 'v1', 'v1', 'minimax',
+          'fixture-model', 'fixture', '[]'::jsonb, 'admitted', 1, now() - interval '7 hours',
+          ${accountId}, 1, ${digest}, ${digest})`.execute(db());
+      expect(await operator().closeIdleRuns(6 * 3_600)).toBe(1);
+      expect(await runStates(person)).toEqual([{ state: 'cancelled', fence: 2 }]);
+    });
+
     it('refuses to reserve an attempt under a run that was closed after it was admitted', async () => {
       const person = await seedPerson(db());
       const ledger = makeAttemptLedger(db());

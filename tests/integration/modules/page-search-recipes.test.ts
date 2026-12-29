@@ -12,7 +12,7 @@ import { makeProposeRecipes, previewRecipeProposal } from '@knowscroll/backend/m
 import { extractResearch } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
 import { recordFoundPage } from '../../../packages/backend/src/modules/content/adapters/research-pages.js';
 import { PAGE_SEARCH_POLICY } from '../../../packages/backend/src/modules/content/domain/library/page-search.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -118,7 +118,7 @@ describe('Recipe proposals and pages found by search (labelled CI fixtures, real
     );
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_V4_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${STORY_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([page])}::jsonb, now())`.execute(database.db);
   });
   afterAll(async () => {

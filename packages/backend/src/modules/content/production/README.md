@@ -67,7 +67,7 @@ The job names the run of the plan that was followed. The evidence names the last
 
 `content regenerate --only <keys>` sends the next take of a recipe whose Scroll is served. `store.create` lets a take follow one that was rejected
 or whose Scroll was released, never one still held or of unknown outcome. A recipe has three takes to a **production version**, which is the budget:
-`SCROLL_PRODUCTION_V4_VERSION` changes when the job's steps change, and the jobs of older versions do not count. `regenerationStanding` and
+`STORY_PRODUCTION_VERSION` changes when the job's steps change, and the jobs of older versions do not count. `regenerationStanding` and
 `planRegeneration` (`domain/library/serving.ts`) are the pure rules.
 
 ## The support checker of an answer (S-7b to S-7g, D-250 to D-316)
@@ -170,7 +170,7 @@ write require their expected stage under the root and job lock, so a delayed del
 advanced job instead of acting on it. `--resume` continues the same frozen research and the same
 writer run through the ledger after a crash. An unknown attempt stays unknown and is never resent.
 A rerun reports the existing state; a terminal rejection stays rejected for its take. A changed recipe is
-a new `SCROLL_PRODUCTION_V4_VERSION`, never an edit of an old job.
+a new `STORY_PRODUCTION_VERSION`, never an edit of an old job.
 
 When a Scroll fails, `reasoning rejected` lists the refused answers with the validator's findings
 (`packages/backend/src/reasoning/README.md`); that is where to look first.

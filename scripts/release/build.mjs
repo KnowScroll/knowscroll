@@ -12,7 +12,8 @@
 //   files.sha256   one line per entry except itself: "<sha256>  <path>", where a regular file's hash is
 //                  of its content and a symbolic link's is sha256("symlink:" + its target)
 //   api/, worker/  `pnpm --config.inject-workspace-packages=true --filter <package> deploy --prod`
-//                  output (package.json, dist/, node_modules/, the deployed pnpm-lock.yaml)
+//                  output (package.json, dist/, node_modules/, the deployed pnpm-lock.yaml); worker/fonts/ holds the
+//                  two fonts of a story's pictures
 //   web/           the Expo web export
 //
 // Nothing in it names a world: the same bytes go to dev and then to stage (the server keeps the
@@ -23,8 +24,8 @@
 // deploy writes is not guaranteed byte-stable between runs, so two builds of one commit can differ:
 // never rely on rebuilding to get the same artifact.
 //
-// The layout comes from DEFAULTS below; a JSON --config may replace `programs`, `migrate`, `web`
-// and `migrations`. A program may name `from` (a folder already prepared) instead of `package`.
+// The layout comes from DEFAULTS below; a JSON --config may replace `programs`, `migrate`, `web`,
+// `files` and `migrations`. A program may name `from` (a folder already prepared) instead of `package`.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -37,7 +38,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   checkFileList,
@@ -69,6 +70,11 @@ const DEFAULTS = {
   migrate: { program: 'api', exec: ['node', 'dist/migrate.js'] },
   // The Expo web export (relative to the workspace root).
   web: 'apps/client/dist',
+  // Files of the workspace that a program reads and no package brings along: where each comes from, and its place in the release. The worker
+  // draws a story's pictures in these two fonts (KS_LIVE_PICTURE_FONT_DIR), and a licence travels with its font.
+  files: ['BricolageGrotesque.woff2', 'BricolageGrotesque-OFL.txt', 'InstrumentSans.woff2', 'InstrumentSans-OFL.txt'].map(
+    (name) => ({ from: `packages/design-tokens/fonts/${name}`, to: `worker/fonts/${name}` }),
+  ),
   // The folder of reviewed `NNNN_name.sql` migrations (the @knowscroll/migrations package); their
   // names, sorted and without `.sql`, are release.json's `migrations` (informational: the smoke
   // test expects /health to report the last one). null leaves the list empty.
@@ -182,6 +188,12 @@ for (const name of V2_PROGRAMS) {
     `build ${program.package ?? name} first (e.g. nest build) and make sure its package.json "files" includes ${script.split('/')[0]}/`,
   );
   programs[name] = { cwd: name, exec: program.exec };
+}
+
+for (const { from, to } of config.files) {
+  requireFile(resolve(workspace, from), 'the release cannot leave it out');
+  mkdirSync(dirname(join(staging, to)), { recursive: true });
+  cpSync(resolve(workspace, from), join(staging, to));
 }
 
 const migrateProgram = config.migrate.program;

@@ -1,19 +1,14 @@
-import {
-  ConfigurationError,
-  readContentAutoReleaseSettings,
-  readContentOperatorConfig,
-} from '@knowscroll/backend/infrastructure/config';
+import { readContentAutoReleaseSettings } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
-import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   makeCatalogue,
   makeReleasePolicy,
   type ReleasePolicy,
 } from '@knowscroll/backend/modules/content/nest-providers';
+import { parseAssetId, parseRevision, withContentDatabase } from './content-operator.js';
 
 type Print = (result: Record<string, unknown>) => void;
 
-const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOPIC_ID = /^[a-z0-9][a-z0-9._-]{0,159}$/;
 
 const USAGE = {
@@ -23,34 +18,12 @@ const USAGE = {
   status: 'content policy status',
 } as const;
 
-/** A positive revision number from the command line, or `undefined` when it is anything else. */
-function parseRevision(raw: string | undefined): number | undefined {
-  const revision = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isInteger(revision) && revision >= 1 && revision <= 1_000_000 ? revision : undefined;
-}
-
-/** Runs one policy command over its own database handle. Shared content only: no provider, no personal root. */
-async function withReleasePolicy(
+/** Runs one policy command. */
+const withReleasePolicy = (
   reasonCode: string,
   logEvent: LogEvent,
   work: (policy: ReleasePolicy) => Promise<number>,
-): Promise<number> {
-  try {
-    const config = readContentOperatorConfig(process.env);
-    const database = createDatabase<Database>(config.database, {
-      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
-    });
-    try {
-      return await work(makeReleasePolicy(database.db, makeCatalogue(database.db)));
-    } finally {
-      await database.close();
-    }
-  } catch (error) {
-    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
-    else logEvent('process.crashed', { reasonCode, error });
-    return 1;
-  }
-}
+): Promise<number> => withContentDatabase(reasonCode, logEvent, (db) => work(makeReleasePolicy(db, makeCatalogue(db))));
 
 /**
  * The diagnostic record of a change to the policy, next to the rows that hold who and when (`content.release_topic_approvals`,
@@ -137,11 +110,11 @@ export function withdrawCommand(
   logEvent: LogEvent,
 ) {
   const revision = parseRevision(options.revision);
-  if (options.asset === undefined || !ASSET_ID.test(options.asset) || revision === undefined) {
+  const assetId = parseAssetId(options.asset);
+  if (assetId === undefined || revision === undefined) {
     print({ result: 'usage', usage: USAGE.withdraw });
     return Promise.resolve(2);
   }
-  const assetId = options.asset.toLowerCase();
   return withReleasePolicy('policy_withdraw_failed', logEvent, async (policy) => {
     const result = await policy.withdraw({ assetId, revision, withdrawnBy: options.decidedBy });
     const { kind, ...rest } = result;

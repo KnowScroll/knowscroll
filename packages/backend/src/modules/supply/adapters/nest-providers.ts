@@ -98,6 +98,8 @@ const guardedGapSignals =
   };
 /** What Supply reads from a process's configuration (the API's and the worker's both carry it). */
 export interface SupplySettings {
+  /** Whether this world makes stories. Where it does not, no Scroll is ordered. */
+  readonly makesStories: boolean;
   /** Productions people's own asks may start per UTC day; 0 turns Create off. */
   readonly supplyCreateDailyCap: number;
   /** Productions the Planner's demand may start per UTC day; never above the cap for people. */
@@ -182,6 +184,7 @@ export function supplyProviders(t: {
         withScope,
         ownerActive,
         accountDisposable,
+        makesStories: settings.makesStories,
         store: supplyStore,
         chooseRecipe,
         readProduction,

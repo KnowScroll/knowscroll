@@ -11,6 +11,7 @@ import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { enableProductionScope } from '../support/generated-scroll.js';
+import { storeOldRow } from '../support/stored-old-row.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 
 const person = 'cli:ci-reviewer';
@@ -468,6 +469,14 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
   });
 
   describe('the status', () => {
+    it('counts the held Scrolls of today apart from those that waited when their format went out of use', async () => {
+      const before = (await policy().status(on)).counts;
+      await storeOldRow(database.db, { held: true });
+      const { counts, held } = await policy().status(on);
+      expect(counts).toMatchObject({ held: before.held, heldInOlderFormat: before.heldInOlderFormat + 1 });
+      expect(held.evaluated).toBe(counts.held);
+    });
+
     it('is counts only: no asset, no topic and no text', async () => {
       const status = await policy().status({ enabled: false, dailyCap: 5 });
       expect(status).toMatchObject({

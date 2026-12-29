@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readJourneyFor } from '@knowscroll/backend/modules/operator/nest-providers';
 import type { Journey } from '@knowscroll/backend/modules/operator';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { supplyWorld, type SupplyWorld } from '../support/supply-world.js';
 import { lendRecipesToCreate } from '../support/commissioned-story.js';
@@ -40,7 +40,7 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
         .selectFrom('ops.production_runs')
         .select('production_run_id')
         .where('recipe_key', '=', recipe)
-        .where('policy_version', '=', SCROLL_PRODUCTION_V4_VERSION)
+        .where('policy_version', '=', STORY_PRODUCTION_VERSION)
         .executeTakeFirstOrThrow()
     ).production_run_id ?? '';
 

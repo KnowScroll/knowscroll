@@ -29,11 +29,11 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
   });
 
   function maker(answer?: StoryAnswer, budget = plenty) {
-    const { asked, planned, produce, run } = fixtureStoryWorker(database, {
+    const { asked, planned, waited, produce, run } = fixtureStoryWorker(database, {
       ...(answer === undefined ? {} : { answer }),
       budget,
     });
-    return { asked, planned, run, make: (resume = false) => produce(TOPIC, false, signal(), resume) };
+    return { asked, planned, waited, run, make: (resume = false) => produce(TOPIC, false, signal(), resume) };
   }
   const openRuns = async () =>
     (
@@ -114,6 +114,34 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     });
     expect(await once.make()).toMatchObject({ outcome: 'published' });
     expect(once.asked.filter((step) => step === 'draft')).toHaveLength(2);
+    expect(once.waited).toEqual([20_000]);
+  });
+
+  it('pauses while the provider is away, and goes on with every answer it has when it is back', async () => {
+    const away = maker((user) =>
+      stepOf(user) === 'edit' ? { kind: 'server_error', status: 503 } : answerOfStory(user),
+    );
+    expect(await away.make()).toMatchObject({ outcome: 'paused', codes: ['HTTP_503'] });
+    expect(away.asked).toEqual(['plan', 'draft', 'edit', 'edit', 'edit']);
+    expect(away.waited).toEqual([20_000, 120_000]);
+    // The next day: a role may fail five times a day, and the questions of a story that are under way count, too.
+    await sql`update reasoning.usage_receipts set budget_window = budget_window - 1`.execute(database.db);
+    const back = maker();
+    expect(await back.make(true)).toMatchObject({ outcome: 'published' });
+    expect(back.asked[0]).toBe('edit');
+    expect(back.waited).toEqual([]);
+    expect(await openRuns()).toBe(0);
+  });
+
+  it('pauses, and does not refuse the story, when the worker is told to stop between two tries', async () => {
+    const stop = new AbortController();
+    const stopping = maker((user) => {
+      if (stepOf(user) !== 'draft') return answerOfStory(user);
+      stop.abort(new Error('CI: the worker stops'));
+      return { kind: 'not_connected' };
+    });
+    await expect(stopping.run(produceScrollJob(TOPIC), { signal: stop.signal })).rejects.toThrow('the worker stops');
+    expect(await maker().make(true)).toMatchObject({ outcome: 'published' });
   });
 
   it('draws a machine from a program, which is an answer that is no JSON', async () => {
