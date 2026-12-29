@@ -16,10 +16,19 @@ const without = (fields: Fields, ...keys: readonly string[]): Fields =>
 /** How thick a stroke is when nothing is said, on the sheet of 100. */
 const USUAL_WIDTH: Readonly<Record<string, number>> = { line: 2, ring: 3, bar: 4 };
 
+/** The kind of a stroke that does not name it: its fields belong to one kind only. */
+function kindOfStroke({ draw, points, from, r, width }: Fields): Json {
+  if (draw !== undefined) return draw;
+  if (points !== undefined) return width === undefined ? 'shape' : 'line';
+  if (from !== undefined) return 'bar';
+  return r === undefined || width === undefined ? 'circle' : 'ring';
+}
+
 function tidyStroke(stroke: Json): Json {
   if (!isFields(stroke)) return stroke;
-  const width = USUAL_WIDTH[String(stroke.draw)];
-  const known = without(stroke, 'hidden');
+  const draw = kindOfStroke(stroke);
+  const width = USUAL_WIDTH[String(draw)];
+  const known = { ...without(stroke, 'hidden'), draw };
   return width === undefined || known.width !== undefined ? known : { ...known, width };
 }
 
