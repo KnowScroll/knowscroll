@@ -26,7 +26,7 @@ export function sentencesOf(story: WrittenStory): readonly StorySentence[] {
   const all = [...new Set(story.paragraphs.flatMap((paragraph) => paragraph.cites))];
   const parts: Omit<StorySentence, 'number'>[] = [
     { at: 'title', text: story.title, cites: all },
-    { at: 'dek', text: story.dek, cites: all },
+    ...splitSentences(story.dek).map((text) => ({ at: 'dek' as const, text, cites: all })),
     ...story.paragraphs.flatMap((paragraph, at) =>
       'quote' in paragraph
         ? [{ at, text: `${paragraph.by}: “${paragraph.quote}”`, cites: paragraph.cites }]
@@ -197,8 +197,8 @@ function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
 }
 
 /**
- * The last resort: takes out the unproven sentences and the paragraphs that code found wrong. Null when the title or the line under it
- * is wrong, because a story cannot do without them. A picture that loses its paragraph goes on with the next one that stood under it.
+ * The last resort: takes out the unproven sentences and the paragraphs that code found wrong. Null when the title is wrong, or all of the
+ * line under it, because a story cannot do without them. A picture that loses its paragraph goes on with the next one that stood under it.
  */
 export function withoutWrong(
   story: WrittenStory,
@@ -206,14 +206,17 @@ export function withoutWrong(
   faults: readonly Fault[],
 ): { readonly story: WrittenStory; readonly kept: readonly number[] } | null {
   const places = faults.map(paragraphOfFault);
-  if (places.includes(null) || unproven.some(({ sentence }) => typeof sentence.at !== 'number')) return null;
+  const wrongAt = (at: number | 'title' | 'dek'): ReadonlySet<string> =>
+    new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
+  const dek = withoutSentences(story.dek, wrongAt('dek'));
+  if (places.includes(null) || wrongAt('title').size > 0 || dek === '') return null;
   const left = story.paragraphs.map((paragraph, at) => {
     if (places.includes(at)) return null;
-    const wrong = new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
+    const wrong = wrongAt(at);
     if (wrong.size === 0) return paragraph;
     if ('quote' in paragraph) return null;
     const text = withoutSentences(paragraph.text, wrong);
     return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
   });
-  return onlyParagraphs(story, left);
+  return onlyParagraphs({ ...story, dek }, left);
 }

@@ -2,7 +2,7 @@ import { checkStaging } from '@knowscroll/scroll-model/admission';
 import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
-import { factFaults, readFacts, withoutWrong } from './fact-check.js';
+import { factFaults, readFacts, sentencesOf, withoutWrong } from './fact-check.js';
 import type { Page } from './pages.js';
 import { EXAMPLE_PAGES, EXAMPLE_SKETCHES, EXAMPLE_STAGING } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
@@ -85,6 +85,16 @@ describe('the story step', () => {
     // Wrapped in a list, or as the bare steps: it is the same answer.
     for (const inside of [{ beat: 2, steps: [step, step] }, [{ beat: 2, steps: [step, step] }], [step, step]])
       expect(problems(readStory(planned('e1', inside), asked))).toBe('');
+  });
+  it('finds the end of a plan in `inside`, where a model forgot to close that part', () => {
+    const { thread, lastLine, ...rest } = JSON.parse(planned('e1')) as Record<string, unknown>;
+    const step = { text: 'the lamp turns', cites: ['e1'] };
+    const inside = { beat: 2, steps: [step, step], thread, lastLine, quote: null };
+    for (const swallowing of [inside, [inside]])
+      expect(readStory(JSON.stringify({ ...rest, inside: swallowing }), input)).toMatchObject({
+        ok: true,
+        value: { plan: { thread: { object: 'the lamp' }, lastLine: 'The lamp was lit again.', inside: { beat: 2 } } },
+      });
   });
 });
 
@@ -408,6 +418,16 @@ describe('the fact check', () => {
     if (!result.ok) return;
     expect(factFaults(result.value)[0]).toMatchObject({ at: 'paragraphs.0' });
     expect(withoutWrong(story, result.value, [])?.story.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
+  });
+  it('takes an unproven sentence out of the line under the title, and gives up when nothing is left of it', () => {
+    const { questions, paragraphs, title } = story;
+    const two = { title, questions, paragraphs, dek: 'A steamer passed a rock. Its crew was afraid.' };
+    const unproven = (text: string) => [
+      { sentence: { number: 3, at: 'dek' as const, text, cites: [] }, words: '', problem: '' },
+    ];
+    expect(sentencesOf(two).filter(({ at }) => at === 'dek')).toHaveLength(2);
+    expect(withoutWrong(two, unproven('Its crew was afraid.'), [])?.story.dek).toBe('A steamer passed a rock.');
+    expect(withoutWrong(story, unproven('A steamer passed a rock.'), [])).toBeNull();
   });
   it('takes a proof in pieces, and none that stands in no passage', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);

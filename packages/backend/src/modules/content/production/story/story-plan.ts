@@ -133,12 +133,27 @@ function spokenIn({ quote }: StoryPlan, passages: readonly EvidencePassage[]): S
   return quotationFault({ quote: quote.words, by: quote.by }, cited) === null ? quote : null;
 }
 
+const Swallowed = z.looseObject({ thread: z.looseObject({}), lastLine: z.string() });
+/**
+ * A model forgets to close `inside` before it goes on, and then the parts that follow lie in it. Told that they are missing, it sends the
+ * same answer again, because it sees them there. So they are taken out here.
+ */
+function withInsideClosed(answer: unknown): unknown {
+  const open = z.looseObject({ thread: z.undefined().optional(), inside: z.unknown() }).safeParse(answer);
+  if (!open.success) return answer;
+  const { inside } = open.data;
+  const swallowed = Swallowed.safeParse(Array.isArray(inside) ? inside.at(-1) : inside);
+  if (!swallowed.success) return answer;
+  const { thread, lastLine, quote, ...own } = swallowed.data;
+  return { ...open.data, inside: own, thread, lastLine, quote };
+}
+
 export function readStory(reply: string, input: StoryPlanInput): StepResult<StoryFound> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
   const none = NoStory.safeParse(json.value);
   if (none.success) return { ok: true, value: { kind: 'none', why: none.data.noStory } };
-  const parsed = StoryPlan.safeParse(json.value);
+  const parsed = StoryPlan.safeParse(withInsideClosed(json.value));
   if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
   const plan = parsed.data;
   const known = new Set(input.passages.map((passage) => passage.handle));
