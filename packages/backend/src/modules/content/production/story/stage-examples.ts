@@ -1,12 +1,6 @@
 import type { Page } from './pages.js';
 
-const page = (id: string, see: string, text: string, ...more: readonly string[]): Page => ({
-  id,
-  text,
-  see,
-  more: more.map((each, index) => ({ id: `${id}${String.fromCharCode(98 + index)}`, text: each })),
-  quote: false,
-});
+const page = (id: string, see: string, text: string): Page => ({ id, text, see, quote: false });
 /** A story with people, a town and a map, shortened. Its subject is never one of the library's test stories. */
 export const EXAMPLE_PAGES: readonly Page[] = [
   page(
@@ -18,29 +12,27 @@ export const EXAMPLE_PAGES: readonly Page[] = [
   page(
     'p3',
     'A man stands small before a great bank with its vault open.',
-    'It was called Arthur Heywood’s Bank.',
-    'No bank in the town held its own reserve of notes and coins until 1829.',
+    'It was called Arthur Heywood’s Bank. No bank in the town held its own reserve of notes and coins until 1829.',
   ),
   page(
-    'p5',
+    'p4',
     'A brick mill with a smoking chimney.',
     'In 1781 Richard Arkwright opened a mill on Miller Street and ran it on steam.',
   ),
-  page('p6', 'A whole skyline of smoking chimneys.', 'By 1853 the city had 108 cotton mills.'),
+  page('p5', 'A whole skyline of smoking chimneys.', 'By 1853 the city had 108 cotton mills.'),
   {
-    ...page('p7', '', 'Dark and smoky from the coal vapours, it resembles a huge forge or workshop.'),
+    ...page('p6', '', 'Dark and smoky from the coal vapours, it resembles a huge forge or workshop.'),
     quote: true,
   },
   page(
-    'p8',
+    'p7',
     'A map: Manchester in the middle, and around it Bury, Oldham and Bolton begin to smoke.',
     'After 1853 the number fell, and new mills opened in the towns around it: Bury, Oldham, Bolton.',
   ),
   page(
-    'p9',
+    'p8',
     'One window of a dark house in the town is lit.',
-    'A century later it was the spinning that had moved out.',
-    'The money stayed in.',
+    'A century later it was the spinning that had moved out. The money stayed in.',
   ),
 ];
 
@@ -76,9 +68,9 @@ export const EXAMPLE_STAGING = {
         stacks: { is: 'chimneys', state: 'smoking', count: 1 },
       },
       beats: [
-        { p: 'p5', shot: 'alone', main: 'mill' },
-        { p: 'p6', shot: 'many', main: 'stacks', now: { stacks: 108 }, number: '108', weather: 'smoke' },
-        { p: 'p7', shot: 'quote' },
+        { p: 'p4', shot: 'alone', main: 'mill' },
+        { p: 'p5', shot: 'many', main: 'stacks', now: { stacks: 108 }, number: '108', weather: 'smoke' },
+        { p: 'p6', shot: 'quote' },
       ],
     },
     {
@@ -93,7 +85,7 @@ export const EXAMPLE_STAGING = {
       },
       beats: [
         {
-          p: 'p8',
+          p: 'p7',
           show: ['city', 'bury', 'oldham', 'bolton'],
           now: { city: 'quiet', bury: 'smoking', oldham: 'smoking', bolton: 'smoking' },
         },
@@ -105,7 +97,7 @@ export const EXAMPLE_STAGING = {
       year: 1880,
       light: 'night',
       things: { money: { is: 'house', state: 'dark' } },
-      beats: [{ p: 'p9', shot: 'close', main: 'money', part: 'window', now: { money: 'lit' } }],
+      beats: [{ p: 'p8', shot: 'close', main: 'money', part: 'window', now: { money: 'lit' } }],
     },
   ],
 } as const;

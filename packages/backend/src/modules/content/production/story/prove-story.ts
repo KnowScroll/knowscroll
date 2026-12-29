@@ -2,8 +2,15 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { EvidencePassage } from '../evidence.js';
 import { askOnce, type Answered, type Ask } from './ask.js';
 import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
-import { askForFacts, askToMendFacts, factFaults, readFacts, withoutWrong, type Unproven } from './fact-check.js';
-import type { Shorter } from './pages.js';
+import {
+  askForFacts,
+  askToMendFacts,
+  factFaults,
+  readFacts,
+  withoutWrong,
+  type Shorter,
+  type Unproven,
+} from './fact-check.js';
 import type { StepResult } from './step.js';
 import { askToMendWords, layWords, readWords, type StoryWriterInput, type WrittenStory } from './story-writer.js';
 import { isWhole, paragraphOfFault, wordFaults } from './word-faults.js';
@@ -78,6 +85,8 @@ const ROUNDS = {
     repairs: [
       { mend: 'mended', check: 'facts-again' },
       { mend: 'mended-again', check: 'facts-last' },
+      // A story that still has a wrong title or an empty line under it is lost whole, and that costs more than one repair more.
+      { mend: 'mended-last', check: 'facts-end' },
     ],
     // A weak sentence is worth one repair, and no second one.
     styleToo: 'mended',

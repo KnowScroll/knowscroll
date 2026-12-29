@@ -49,7 +49,7 @@ async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake)
   const { words } = asked.thing;
   const what: StageWriterInput = {
     title: 'One thing',
-    pages: [{ id: 'p1', text: `This is ${words}.`, more: [], see: words, quote: false }],
+    pages: [{ id: 'p1', text: `This is ${words}.`, see: words, quote: false }],
     thread: { object: '', opens: '', closes: '' },
   };
   const make = (step: string, request = askForThing(asked)) =>

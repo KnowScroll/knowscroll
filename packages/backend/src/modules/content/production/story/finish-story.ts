@@ -1,16 +1,16 @@
-import { describeStaging, STAGE_LIMITS, type Staging } from '@knowscroll/scroll-model/stage';
+import { describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, type Ask } from './ask.js';
 import { comparePictures } from './compare-pictures.js';
 import { followWords } from './follow-words.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
-import { pagesLeft, pagesOf, paragraphIds, paragraphsOf, underEveryParagraph, type Page } from './pages.js';
+import { pagesOf, paragraphIds, type Page } from './pages.js';
 import { arePublishable, badness, withRepeats, type Seen, type Verdict, type Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
 import { cutToProven, mendUntilProven, type Proven } from './prove-story.js';
 import { checkSketches, type SketchedPages } from './sketch/sketch-check.js';
 import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
-import type { WrittenStory } from './story-writer.js';
+import { joined, STORY_LIMITS, type WrittenStory } from './story-writer.js';
 import { paragraphOfFault, wordFaults } from './word-faults.js';
 import { askForFit, askToMendFit, readFit, type DrawnPage, type FitRound } from './words-to-pictures.js';
 
@@ -27,7 +27,7 @@ export interface FinishedStory {
   readonly told: ToldStory;
   /** A picture for every paragraph. */
   readonly staging: Staging;
-  /** What the eye made of each picture, under the first paragraph it belongs to: it goes with the Scroll to whoever reviews it. */
+  /** What the eye made of each picture: it goes with the Scroll to whoever reviews it. */
   readonly verdicts: Verdicts;
 }
 
@@ -55,18 +55,13 @@ function retold(book: Book, story: WrittenStory, left: readonly string[]): Book 
 
 /** Where a new sentence could not be proven, or code found something wrong, the page gets back the words it had: they were proven before. */
 function withOldWords(old: WrittenStory, left: readonly string[], { story, unproven, truth }: Proven): WrittenStory {
-  const oldPages = new Map(pagesOf(old).map((page) => [page.id, page]));
+  const before = new Map(paragraphIds(old).map((id, at) => [id, old.paragraphs[at]]));
   const wrong = new Set([...unproven.map(({ sentence }) => sentence.at), ...truth.map(paragraphOfFault)]);
   const inFrame = (part: 'title' | 'dek'): string =>
     wrong.has(part) || truth.some(({ at }) => at === part) ? old[part] : story[part];
-  const ids = paragraphIds(story);
-  const paragraphs = pagesOf(story).flatMap((page, index) => {
-    const before = oldPages.get(left[index] ?? '');
-    const places = [page.id, ...page.more.map(({ id }) => id)].map((id) => ids.indexOf(id));
-    return before !== undefined && places.some((place) => wrong.has(place))
-      ? paragraphsOf(old, before)
-      : paragraphsOf(story, page);
-  });
+  const paragraphs = story.paragraphs.map((paragraph, at) =>
+    wrong.has(at) ? (before.get(left[at] ?? '') ?? paragraph) : paragraph,
+  );
   return { ...story, title: inFrame('title'), dek: inFrame('dek'), paragraphs };
 }
 
@@ -100,7 +95,14 @@ async function fitted(ask: Ask, research: StoryResearch, plan: StoryPlan, book: 
   const cut = cutToProven({ story: safe, unproven: [], truth });
   const now = retold(book, safe, fit.value.left);
   if (!cut.ok || now === null) return book;
-  return retold(now, cut.value.story, pagesLeft(safe, cut.value.kept)) ?? book;
+  const ids = paragraphIds(safe);
+  return (
+    retold(
+      now,
+      cut.value.story,
+      cut.value.kept.map((at) => ids[at] ?? ''),
+    ) ?? book
+  );
 }
 
 /** The words are new, so every picture is compared with them again: what a program drew by its program, everything else by what stands in it. */
@@ -126,32 +128,28 @@ async function fittedAndCompared(ask: Ask, research: StoryResearch, plan: StoryP
   return badness(twice.verdicts) <= badness(once.verdicts) ? twice : once;
 }
 
-/** The page goes on under the picture before it. Null when there is none, or when that one stays too long already. */
-function underThePictureBefore(book: Book, id: string): Book | null {
-  const at = book.pages.findIndex((page) => page.id === id);
-  const [before, page] = [book.pages[at - 1], book.pages[at]];
-  if (before === undefined || page === undefined || before.quote) return null;
-  if (before.more.length + 1 + page.more.length > STAGE_LIMITS.holdsInARow) return null;
-  const place = Number(id.slice(1)) - 1;
-  const paragraphs = book.story.paragraphs.map((each, index) =>
-    index === place ? { ...each, see: 'the same' } : each,
-  );
-  return retold(
-    book,
-    { ...book.story, paragraphs },
-    book.pages.filter((each) => each !== page).map((each) => each.id),
-  );
-}
+const isWrong = ({ verdict }: Verdict): boolean => verdict === 'false' || verdict === 'unreadable';
+/** What may stand under one picture when the other one was wrong. It is long for a page, and better than something false. */
+const MOST_WORDS_OF_TWO = 70;
 
-const isWrong = (verdict: Verdict | undefined): boolean =>
-  verdict?.verdict === 'false' || verdict?.verdict === 'unreadable';
-
-/** A picture that is still wrong after everything is not shown. The one before it stays, which says less and nothing false. */
-function withoutWrongPictures(book: Book): Book {
+/**
+ * A picture that is still wrong after everything is not shown, and one that shows nothing new is not worth a page: its words stand with the
+ * ones before them, under a picture that is right. Where there is no room for them it stays, and the Scroll waits for a person.
+ */
+function withoutBadPictures(book: Book): Book {
   // From the end, so that the ids of the pages before stay as they are.
   return book.pages.toReversed().reduce<Book>((left, { id }) => {
-    if (!isWrong(left.verdicts[id])) return left;
-    return underThePictureBefore(left, id) ?? left;
+    const verdict = left.verdicts[id];
+    if (verdict === undefined || verdict.verdict === 'good') return left;
+    if (left.pages.length <= STORY_LIMITS.paragraphs.least) return left;
+    const at = left.pages.findIndex((page) => page.id === id);
+    const [before, own] = [left.story.paragraphs[at - 1], left.story.paragraphs[at]];
+    if (before === undefined || own === undefined) return left;
+    const both = joined(before, own, isWrong(verdict) ? MOST_WORDS_OF_TWO : STORY_LIMITS.paragraphWords);
+    if (both === null) return left;
+    const paragraphs = [...left.story.paragraphs.slice(0, at - 1), both, ...left.story.paragraphs.slice(at + 1)];
+    const others = left.pages.filter((page) => page.id !== id).map((page) => page.id);
+    return retold(left, { ...left.story, paragraphs }, others) ?? left;
   }, book);
 }
 
@@ -163,10 +161,10 @@ export async function finishStory(
   staged: StagedPages,
 ): Promise<FinishedStory> {
   const drawn: Book = { story: told.story, pages: pagesOf(told.story), ...staged };
-  const book = withoutWrongPictures(await fittedAndCompared(ask, research, told.plan, drawn));
+  const book = withoutBadPictures(await fittedAndCompared(ask, research, told.plan, drawn));
   return {
     told: { plan: told.plan, story: book.story },
-    staging: underEveryParagraph(book.staging, book.pages),
+    staging: book.staging,
     verdicts: book.verdicts,
   };
 }

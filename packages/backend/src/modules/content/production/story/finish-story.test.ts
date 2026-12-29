@@ -17,13 +17,12 @@ const LETTERS = 'bdfgklmnprst';
 /** Thirty words that no other paragraph has. */
 const filler = (index: number): string =>
   `${Array.from({ length: 30 }, (_, at) => `${LETTERS[index] ?? ''}a${LETTERS[at % 12] ?? ''}o`).join(' ')}.`;
-const told = (index: number, see = `Room ${String(index)}.`) => ({ text: filler(index), strong: [], cites: [], see });
-/** Nine pages; under the second stand two paragraphs. */
+const told = (index: number, text = filler(index)) => ({ text, strong: [], cites: [], see: `Room ${String(index)}.` });
 const STORY: WrittenStory = {
   title: 'The dark lamp',
   dek: 'A steamer passed a rock.',
   questions: ['Who came first?'],
-  paragraphs: [told(0), told(1), told(2, 'the same'), ...[3, 4, 5, 6, 7, 8, 9].map((index) => told(index))],
+  paragraphs: Array.from({ length: 9 }, (_, index) => told(index)),
 };
 const TOLD: ToldStory = {
   plan: {
@@ -98,7 +97,7 @@ const allGood = (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [
 
 describe('the last hand on a story', () => {
   it('tells each page as the moment its picture shows, proves it again, and gives every paragraph its picture', async () => {
-    const fit = { pages: { p5: null, p6: [{ text: 'The lamp was dark.', cites: ['e1'] }] } };
+    const fit = { pages: { p5: null, p6: { text: 'The lamp was dark.', cites: ['e1'] } } };
     const { ask, asked, requests } = scripted(fit, allGood);
     const { told: now, staging, verdicts } = await finishStory(ask, research, TOLD, STAGED);
     expect(requests.get('fit')).toContain('Somebody who does not know the story sees: a lamp');
@@ -106,18 +105,16 @@ describe('the last hand on a story', () => {
     expect(now.story.paragraphs.map(({ see }) => see)).toEqual([
       'Room 0.',
       'Room 1.',
-      'the same',
+      'Room 2.',
       'Room 3.',
       'Room 5.',
       'Room 6.',
       'Room 7.',
       'Room 8.',
-      'Room 9.',
     ]);
-    const beats = beatsIn(staging);
-    expect(beats.map(({ p }) => p)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']);
-    expect(beats[2]).toEqual({ p: 'p3', shot: 'hold' });
-    expect(Object.keys(verdicts)).toEqual(['p1', 'p2', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']);
+    const now8 = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+    expect(beatsIn(staging).map(({ p }) => p)).toEqual(now8);
+    expect(Object.keys(verdicts)).toEqual(now8);
     expect(asked).toEqual([
       'fit',
       'facts-fitted',
@@ -130,21 +127,21 @@ describe('the last hand on a story', () => {
   it('gives a page its old words back when the new ones cannot be proven, and leaves the others new', async () => {
     const fit = {
       pages: {
-        p6: [{ text: 'They were afraid.', cites: ['e1'] }],
-        p10: [{ text: 'The lamp was dark.', cites: ['e1'] }],
+        p6: { text: 'They were afraid.', cites: ['e1'] },
+        p9: { text: 'The lamp was dark.', cites: ['e1'] },
       },
     };
     const { ask, asked } = scripted(fit, allGood);
     const { told: now, staging } = await finishStory(ask, research, TOLD, STAGED);
     expect(asked).toContain('mended-fitted');
     expect(now.story.paragraphs[5]).toEqual(STORY.paragraphs[5]);
-    expect(now.story.paragraphs[9]).toMatchObject({ text: 'The lamp was dark.' });
-    expect(beatsIn(staging)).toHaveLength(10);
+    expect(now.story.paragraphs[8]).toMatchObject({ text: 'The lamp was dark.' });
+    expect(beatsIn(staging)).toHaveLength(9);
   });
 
   it('asks once more about the pages that still do not fit, and only about these', async () => {
     const wrong = { p4: { verdict: 'false', why: 'It burns.' } };
-    const refit = { pages: { p4: null, p6: [{ text: 'Never told.', cites: [] }] } };
+    const refit = { pages: { p4: null, p6: { text: 'Never told.', cites: [] } } };
     const { ask, asked, requests } = scripted(
       { pages: {} },
       (ids, step) => ({ ...allGood(ids), ...(step === 'right-fitted' ? wrong : {}) }),
@@ -166,20 +163,36 @@ describe('the last hand on a story', () => {
     const sketched = { p7: { program: 'function draw() {}', picture: 1 } };
     const { told: now, verdicts } = await finishStory(ask, research, TOLD, { ...STAGED, sketched });
     expect(requests.get('right-sketch-fitted')).toContain('THE PROGRAM\nfunction draw() {}');
-    expect(requests.get('right-fitted')).toContain('One verdict for each of: p1, p2, p4, p5, p7, p8, p9.');
+    expect(requests.get('right-fitted')).toContain('One verdict for each of: p1, p2, p3, p4, p5, p7, p8.');
     // It was the seventh paragraph, and is the sixth since one page went. What stands before it stays in its place.
     expect(asked).toContain('refit');
-    expect(verdicts).not.toHaveProperty('p6');
-    expect(now.story.paragraphs[5]?.see).toBe('the same');
+    expect(now.story.paragraphs.map(({ see }) => see)).not.toContain('Room 6.');
+    expect(verdicts['p6']).toEqual(GOOD());
   });
 
-  it('shows no picture that is wrong to the end: the one before it stays', async () => {
+  it('shows no picture that is wrong to the end: its words stand under the one before', async () => {
     const wrong = { p7: { verdict: 'unreadable', why: 'A dark shape.' } };
     const { ask } = scripted({ pages: {} }, (ids) => ({ ...allGood(ids), ...wrong }));
     const { told: now, staging, verdicts } = await finishStory(ask, research, TOLD, STAGED);
-    expect(now.story.paragraphs).toHaveLength(10);
-    expect(now.story.paragraphs[6]?.see).toBe('the same');
-    expect(beatsIn(staging)[6]).toEqual({ p: 'p7', shot: 'hold' });
-    expect(verdicts).not.toHaveProperty('p7');
+    expect(now.story.paragraphs).toHaveLength(8);
+    expect(now.story.paragraphs[5]).toMatchObject({ text: `${filler(5)} ${filler(6)}`, see: 'Room 5.' });
+    expect(beatsIn(staging).map(({ p }) => p)).toEqual(Object.keys(verdicts));
+    expect(Object.values(verdicts)).toEqual(Array.from({ length: 8 }, GOOD));
+  });
+
+  it('keeps no page for a picture that shows nothing new, when its few words have room before it', async () => {
+    const paragraphs = STORY.paragraphs.map((each, index) => (index === 3 ? told(3, 'Nobody came.') : each));
+    const weak = { verdict: 'weak', why: 'It is the picture before.' };
+    const { ask } = scripted({ pages: {} }, (ids) => ({ ...allGood(ids), p4: weak, p8: weak }));
+    const { told: now, verdicts } = await finishStory(
+      ask,
+      research,
+      { ...TOLD, story: { ...STORY, paragraphs } },
+      STAGED,
+    );
+    expect(now.story.paragraphs).toHaveLength(8);
+    expect(now.story.paragraphs[2]).toMatchObject({ text: `${filler(2)} Nobody came.` });
+    // The other one has too many words of its own, so its picture stays, and so does what is said about it.
+    expect(Object.entries(verdicts).flatMap(([id, { verdict }]) => (verdict === 'weak' ? [id] : []))).toEqual(['p7']);
   });
 });

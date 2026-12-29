@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { followWords } from './follow-words.js';
 import type { Page } from './pages.js';
 
-const page = (id: string, text: string): Page => ({ id, text, more: [], see: text, quote: false });
+const page = (id: string, text: string): Page => ({ id, text, see: text, quote: false });
 const lamp = { is: 'lamp', state: 'lit' } as const;
 const scene = (...beats: object[]): Staging =>
   ({

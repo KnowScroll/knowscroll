@@ -30,12 +30,12 @@ const wanted = (thread = false): SketchToDraw => ({
   story: {
     title: 'The pump',
     pages: [
-      { id: 'p1', text: 'A man had a pump.', more: [], see: 'A man had a pump.', quote: false },
-      { id: 'p2', text: 'The plate stands high.', more: [], see: 'The plate stands high.', quote: false },
+      { id: 'p1', text: 'A man had a pump.', see: 'A man had a pump.', quote: false },
+      { id: 'p2', text: 'The plate stands high.', see: 'The plate stands high.', quote: false },
       {
         id: 'p3',
         text: 'It goes down, and Air has nowhere to go.',
-        more: [],
+
         see: 'It goes down, and Air has nowhere to go.',
         quote: false,
       },

@@ -46,7 +46,7 @@ const citesOf = (index: number): string[] => {
     .slice(0, 6);
 };
 
-/** Told in the older way, with a picture for every paragraph: one repair asks for fewer, gets none, and the story stays as it is. */
+/** The approved story has more paragraphs than are asked for now: one repair asks for fewer, gets none, and the story stays as it is. */
 const story = {
   title,
   dek,
@@ -80,13 +80,13 @@ const facts = {
   ),
 };
 const pictures = { thread: staging.thread, stages: staging.stages };
-/** One picture stays weak: that is for the reviewer to know, and holds nothing back. */
+/**
+ * One picture stays weak: that is for the reviewer to know, and holds nothing back. It comes after the quotation, so its words have no
+ * paragraph before them that they could join.
+ */
 const verdicts = Object.fromEntries(
   staging.stages.flatMap((stage) =>
-    stage.beats.map(({ p }) => [
-      p,
-      p === 'p2' ? { verdict: 'weak', why: 'The riders are small.' } : { verdict: 'good' },
-    ]),
+    stage.beats.map(({ p }) => [p, p === 'p12' ? { verdict: 'weak', why: 'Nobody is writing.' } : { verdict: 'good' }]),
   ),
 );
 

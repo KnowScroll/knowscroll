@@ -1,6 +1,6 @@
 import { checkStaging, saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
 import type { Course, SceneBeat, Staging } from '@knowscroll/scroll-model/stage';
-import { wordsOfPage, type Page } from './pages.js';
+import type { Page } from './pages.js';
 
 /** The pictures of a story whose words have changed since: pages went, ids moved up, a number is not said any more. */
 type Stage = Staging['stages'][number];
@@ -137,7 +137,7 @@ export function followWords(
   const { title, pages } = now;
   const ids = new Map(left.map((id, index) => [id, pages[index]?.id ?? id]));
   const gone = new Set(staging.stages.flatMap(({ beats }) => beats.map(({ p }) => p)).filter((p) => !ids.has(p)));
-  const whole = [title, ...pages.map(wordsOfPage)].join('\n');
+  const whole = [title, ...pages.map(({ text }) => text)].join('\n');
   const byId = new Map(pages.map((page) => [page.id, page]));
   const stages = staging.stages
     .map((stage) => stageWithout(stage, gone))

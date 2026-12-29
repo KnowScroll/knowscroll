@@ -1,5 +1,6 @@
 import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
+import { countWords } from '@knowscroll/scroll-model/producer';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { STORY_EXAMPLE, STORY_EXAMPLE_INSIDE } from './story-example.js';
@@ -11,10 +12,9 @@ export const STORY_WRITER_VERSION = 'story-writer.v11';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
-  words: { asked: [260, 360], allowed: [220, 390], least: 170 },
-  paragraphs: { min: 9, max: 14, least: 7 },
-  /** Each picture is one more that can be wrong, and one more for the reader to take in. */
-  pictures: { most: 12, paragraphsUnderOne: 2 },
+  words: { asked: [250, 340], allowed: [210, 380], least: 170 },
+  /** Each paragraph has a picture of its own, and each picture is one more that can be wrong. */
+  paragraphs: { min: 9, max: 12, least: 7 },
   paragraphWords: 45,
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
@@ -25,7 +25,8 @@ export const STORY_LIMITS = {
   copyRun: 12,
 } as const;
 
-const cites = z.array(z.string().regex(/^e\d{1,3}$/u)).max(6);
+const MOST_CITES = 6;
+const cites = z.array(z.string().regex(/^e\d{1,3}$/u)).max(MOST_CITES);
 /** What somebody standing there has before their eyes: whoever draws the paragraph works from it, and no reader gets it. */
 const see = z.string().min(4).max(240);
 const WrittenParagraph = z.union([
@@ -47,10 +48,12 @@ export const WrittenStory = z.strictObject({
 });
 export type WrittenStory = z.infer<typeof WrittenStory>;
 
-/** A paragraph that is read while the picture before it stays. */
-export const staysWithPicture = ({ see }: WrittenStory['paragraphs'][number]): boolean => /^the same\b/iu.test(see);
+type Paragraph = WrittenStory['paragraphs'][number];
 
-export const wordsOfParagraph = (paragraph: WrittenStory['paragraphs'][number]): string =>
+/** Models like to say that a paragraph lets us see "the same" as the one before. */
+export const showsNothing = ({ see }: Paragraph): boolean => /^the same\b/iu.test(see);
+
+export const wordsOfParagraph = (paragraph: Paragraph): string =>
   'quote' in paragraph ? paragraph.quote : paragraph.text;
 
 /** Bold words that are not in the text, or that are most of it, are left out. A few letters of bold are no reason for a repair. */
@@ -70,7 +73,7 @@ ${STORY_EXAMPLE_INSIDE}
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
 {"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"], "see": "..."}, {"quote": "...", "by": "...", "cites": ["e9"], "see": "..."}], "questions": ["..."]}
-"see" is for the one who draws, and no reader gets it: what somebody standing there has before their eyes at that moment, in one plain sentence. Who, doing what, with what, where: "Marshall tips his head back and empties the cup, in the laboratory." Only people, things and places; never a thought, a reason, a number, a comparison or words on a page. It says no more than the paragraph and the passages do. A paragraph that stays with the picture before it has "see": "the same", in these words.
+"see" is for the one who draws, and no reader gets it: what somebody standing there has before their eyes at that moment, in one plain sentence. Who, doing what, with what, where: "Marshall tips his head back and empties the cup, in the laboratory." Only people, things and places; never a thought, a reason, a number, a comparison or words on a page. It says no more than the paragraph and the passages do, and never the same as another one.
 "strong" are the one to four words of a paragraph that an eye that only skims should catch, copied from its text: what happens, not a name or a date by itself. In "Every day its money left for London, by coach and horses." it is "left for London". Most paragraphs have one, none more than two, a one-line paragraph often none.
 "questions" are the two or three questions that a reader is most likely to ask afterwards, short, each one that the research can answer.`;
 
@@ -94,10 +97,10 @@ THE RULE. Something happens to someone, somewhere, and you want to know how it e
 You get a plan with the beats of the story, and the passages it rests on. The plan is the story. Take from the passages only what makes a beat clearer or more alive. Much of them stays out, and that is right.
 
 THE SHAPE
-- ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
-- It is a picture book. Each beat of the plan is a page with one picture, and each step of "inside" is one too. Most pictures have one paragraph under them, some have ${String(STORY_LIMITS.pictures.paragraphsUnderOne)}. At most ${String(STORY_LIMITS.pictures.most)} pictures.
-- The first paragraph of a page tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that. A second paragraph on the same page has "see": "the same". It may tell what somebody thought, wanted or was told at that very moment, or what it would cost them. When it tells anything that a reader would like to see, it is the next page, with a picture of its own.
-- What people thought, decided, doubted, or were called never has a page of its own.
+- ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 15 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. One or two are a single short line, and they stand where it matters.
+- It is a picture book. Each paragraph is a page with a picture of its own: each beat of the plan is one, and each step of "inside" is one too. No picture stands over two paragraphs, and none comes twice.
+- A paragraph tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that.
+- What somebody thought, wanted, doubted, was told or was called never has a page of its own, and neither has what it would cost them. It is a sentence in the paragraph of the moment that can be seen: "He had written to two hundred doctors. Nobody had answered."
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
 - Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again.
 - What the person wants, and what they lose if it fails, is clear by the fourth paragraph.
@@ -179,7 +182,30 @@ function shaped(story: unknown): StepResult<WrittenStory> {
   const paragraphs = parsed.data.paragraphs.map((paragraph) =>
     'quote' in paragraph ? paragraph : { ...paragraph, strong: strongIn(paragraph.text, paragraph.strong) },
   );
-  return { ok: true, value: { ...parsed.data, paragraphs } };
+  return { ok: true, value: { ...parsed.data, paragraphs: withoutHeld(paragraphs) } };
+}
+
+/** Both as one paragraph under the picture of the first. Null for a quotation, which stands alone, and when it gets longer than `most` words. */
+export function joined(one: Paragraph, other: Paragraph, most: number): Paragraph | null {
+  if ('quote' in one || 'quote' in other) return null;
+  const text = `${one.text} ${other.text}`;
+  if (countWords(text) > most || text.length > SCROLL_SIZE.paragraphLetters) return null;
+  return {
+    text,
+    strong: strongIn(text, [...one.strong, ...other.strong]),
+    cites: [...new Set([...one.cites, ...other.cites])].slice(0, MOST_CITES),
+    see: one.see,
+  };
+}
+
+/** A line of which a model says that we see the same as before belongs to the paragraph before it, when there is room. */
+function withoutHeld(paragraphs: readonly Paragraph[]): Paragraph[] {
+  return paragraphs.reduce<Paragraph[]>((all, paragraph) => {
+    const before = all.at(-1);
+    const both =
+      before !== undefined && showsNothing(paragraph) ? joined(before, paragraph, STORY_LIMITS.paragraphWords) : null;
+    return both === null ? [...all, paragraph] : [...all.slice(0, -1), both];
+  }, []);
 }
 
 /** The story in a reply. What it says is judged later, by `wordFaults` and by the fact check, and mended all at once. */

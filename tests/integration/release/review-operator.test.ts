@@ -172,7 +172,7 @@ describe('the review gate commands from the built release', () => {
 
   it('says in the text what a stranger could not make out in a picture', async () => {
     const shown = await operator(['review-show', '--asset', recipe.assetId, '--revision', '1']);
-    expect(shown.stdout).toContain('PICTURE CHECK: weak. The riders are small.');
+    expect(shown.stdout).toContain('PICTURE CHECK: weak. Nobody is writing.');
   });
 
   it('shows the regeneration state of a served recipe in production-status', async () => {

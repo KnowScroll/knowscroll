@@ -23,7 +23,7 @@ const passages = [
   passage('e2', 'The relief keeper said: "The clock was stopped, the beds were empty and the gate was shut."'),
   passage('e3', 'That day, he said, was the longest of his life. He called and nobody came.'),
 ];
-const page = (id: string, text: string): Page => ({ id, text, more: [], see: text, quote: false });
+const page = (id: string, text: string): Page => ({ id, text, see: text, quote: false });
 const problems = (result: {
   readonly ok: boolean;
   readonly faults?: readonly { readonly problem: string }[];
@@ -121,7 +121,7 @@ describe('the words step', () => {
         text: filler(index),
         strong: [],
         cites: [],
-        see: index % 2 === 1 ? `Keeper ${LETTERS[index] ?? ''} on the stairs.` : 'the same',
+        see: `Keeper ${LETTERS[index] ?? ''} on the stairs.`,
       })),
     ],
   });
@@ -223,13 +223,13 @@ describe('the words step', () => {
       text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.',
       strong: [],
       cites: ['e1'],
-      see: 'the same',
+      see: 'A dark rock.',
     };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
   it('hears a repeat sooner when it stands beside what it repeats', () => {
-    const said = (text: string) => ({ text, strong: [], cites: [], see: 'the same' });
+    const said = (text: string, see = text) => ({ text, strong: [], cites: [], see });
     const patched = said(
       'So Caesar pulls back across the Channel. He takes only the ships that can be patched with wreckage from the others.',
     );
@@ -252,29 +252,33 @@ describe('the words step', () => {
     const end = { ...paragraphs[11], see: good.see };
     expect(problems(read(good, { paragraphs: [...paragraphs.slice(0, 11), end] }))).toBe('');
   });
-  it('wants few pictures, and none that lasts too long', () => {
-    const more = { text: filler(11), strong: [], cites: [], see: 'the same' };
-    const paragraphs = [...story(good).paragraphs, more];
-    const seeing = (see: (index: number) => string) => ({
-      paragraphs: paragraphs.map((each, index) => (index === 0 ? each : { ...each, see: see(index) })),
+  it('puts a line that lets us see nothing new into the paragraph before it, when there is room', () => {
+    const held = (text: string) => ({ text, strong: [], cites: ['e2'], see: 'The same.' });
+    const rest = story(good).paragraphs.slice(1, 11);
+    const words = readWords(JSON.stringify({ ...story(good), paragraphs: [good, held('Then nobody came.'), ...rest] }));
+    expect(words).toMatchObject({
+      ok: true,
+      value: {
+        paragraphs: {
+          0: { text: `${good.text} Then nobody came.`, strong: [], cites: ['e1', 'e2'], see: good.see },
+          1: { text: filler(0) },
+        },
+      },
     });
-    expect(
-      problems(
-        read(
-          good,
-          seeing((index) => `Picture ${String(index)}`),
-        ),
-      ),
-    ).toContain('13 different pictures');
-    expect(
-      problems(
-        read(
-          good,
-          seeing(() => 'the same'),
-        ),
-      ),
-    ).toContain('13 paragraphs under one picture');
-    expect(problems(read({ ...good, see: 'the same' }))).toContain('no picture before it');
+    const long = read(good, { paragraphs: [good, held(filler(11)), ...rest] });
+    expect(problems(long)).toBe(
+      'every paragraph has a picture of its own: tell something that we can see here and say it in "see", or put the one thing that counts into the paragraph before, and send all paragraphs again',
+    );
+    expect(problems(read({ ...good, see: 'the same' }))).toContain('a picture of its own');
+    const quote = {
+      quote: 'The clock was stopped, the beds were empty',
+      by: 'the relief keeper',
+      cites: ['e2'],
+      see: 'A clock.',
+    };
+    expect(problems(read(good, { paragraphs: [good, quote, held('Then nobody came.'), ...rest.slice(1)] }))).toContain(
+      'a picture of its own',
+    );
   });
   it('asks for what there is to see in every paragraph', () => {
     expect(problems(read({ ...good, see: undefined }))).not.toBe('');

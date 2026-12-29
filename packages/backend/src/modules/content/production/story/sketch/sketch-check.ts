@@ -1,6 +1,5 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
 import { askOnce, type Ask } from '../ask.js';
-import { wordsOfPage } from '../pages.js';
 import { readVerdicts, type Verdicts } from '../picture-check.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import type { StepRequest, StepResult } from '../step.js';
@@ -56,7 +55,7 @@ function askWhetherSketchIsRight(
   drawn: readonly (readonly [string, SketchedPage])[],
   program: string,
 ): StepRequest {
-  const text = new Map(pages.map((page) => [page.id, wordsOfPage(page)]));
+  const text = new Map(pages.map(({ id, text }) => [id, text]));
   const lines = drawn.map(([id, { picture }]) => `${counted(picture)} (u = ${String(picture)}): ${text.get(id) ?? ''}`);
   return { system: RULES, reply: 'json', user: `${title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
 }

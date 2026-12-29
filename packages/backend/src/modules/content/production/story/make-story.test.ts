@@ -38,11 +38,11 @@ const told = (first: string): WrittenStory => ({
   questions: ['Who came to the rock first?'],
   paragraphs: [
     { text: first, strong: [], cites: ['e1'], see: 'A lamp on a rock.' },
-    ...Array.from({ length: 12 }, (_, index) => ({
+    ...Array.from({ length: 11 }, (_, index) => ({
       text: filler(index),
       strong: [],
       cites: [],
-      see: index % 2 === 1 ? `Room ${String(index)}.` : 'the same',
+      see: `Room ${String(index)}.`,
     })),
   ],
 });
@@ -79,12 +79,14 @@ const scripted = (
     },
   };
 };
-/** Two repairs that change nothing. */
+/** Three repairs that change nothing. */
 const stubborn = (story: WrittenStory) => ({
   mended: '{"paragraphs": {}}',
   'facts-again': facts(story),
   'mended-again': '{"paragraphs": {}}',
   'facts-last': facts(story),
+  'mended-last': '{"paragraphs": {}}',
+  'facts-end': facts(story),
 });
 const start = { plan: JSON.stringify(plan), draft: JSON.stringify(told(WRONG)) };
 
@@ -132,7 +134,7 @@ describe('telling a story', () => {
     // The two findings without a proof, or about words that are not there, are not passed on.
     expect(requests.get('mended')?.match(/^- .*/gmu)).toEqual([expect.stringContaining('It was dark already.')]);
   });
-  it('cuts a sentence that stays unproven after two repairs', async () => {
+  it('cuts a sentence that stays unproven after three repairs', async () => {
     const { ask } = scripted({
       ...start,
       edit: JSON.stringify(told(WRONG)),

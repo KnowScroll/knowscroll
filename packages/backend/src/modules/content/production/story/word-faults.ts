@@ -2,13 +2,12 @@ import { countWords } from '@knowscroll/scroll-model/producer';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { bannedNames } from '../banned-names.js';
 import {
-  staysWithPicture,
+  showsNothing,
   STORY_LIMITS,
   wordsOfParagraph,
   type StoryWriterInput,
   type WrittenStory,
 } from './story-writer.js';
-import { pagesOf } from './pages.js';
 import { quotationFault } from './quotation.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
@@ -51,31 +50,19 @@ function seenBefore(paragraphs: WrittenStory['paragraphs'], index: number): numb
   });
 }
 
-/** Too many pictures, or one that has to last too long. */
-function pageFaults(story: WrittenStory): readonly Fault[] {
-  const { most, paragraphsUnderOne } = STORY_LIMITS.pictures;
-  const pages = pagesOf(story).filter(({ quote }) => !quote);
-  const [first] = story.paragraphs;
-  return [
-    ...(pages.length > most
+/** Paragraphs that say of themselves that there is nothing new to see, and are too long to stand under the picture before. The words of a quotation are its picture. */
+const heldFaults = (story: WrittenStory): readonly Fault[] =>
+  story.paragraphs.flatMap((paragraph, index) =>
+    !('quote' in paragraph) && showsNothing(paragraph)
       ? [
           {
-            at: 'paragraphs',
-            problem: `${String(pages.length)} different pictures; at most ${String(most)}. Put what belongs to one moment under one picture ("see": "the same"), leave the weakest moments out, and send all paragraphs again`,
+            at: `paragraphs.${String(index)}`,
+            problem:
+              'every paragraph has a picture of its own: tell something that we can see here and say it in "see", or put the one thing that counts into the paragraph before, and send all paragraphs again',
           },
         ]
-      : []),
-    ...(first !== undefined && staysWithPicture(first)
-      ? [{ at: 'paragraphs.0', problem: 'there is no picture before it that it could stay with: say what it shows' }]
-      : []),
-    ...pages
-      .filter(({ more }) => more.length >= paragraphsUnderOne)
-      .map(({ more }) => ({
-        at: `paragraphs.${String(Number(more.at(-1)?.id.slice(1)) - 1)}`,
-        problem: `there are ${String(more.length + 1)} paragraphs under one picture; at most ${String(paragraphsUnderOne)}. Let us see something new here`,
-      })),
-  ];
-}
+      : [],
+  );
 
 /** The words that make a paragraph heavy, longest first; none when it reads as people talk. Names cannot be said more simply. */
 export function heavyWords(text: string): readonly string[] {
@@ -133,7 +120,7 @@ function styleFaults(story: WrittenStory): Fault[] {
     const aside = ABOUT_ITSELF.exec(paragraph.text);
     if (aside !== null) faults.push({ at, problem: `"${aside[0]}" talks about the telling; just tell` });
   });
-  faults.push(...pageFaults(story));
+  faults.push(...heldFaults(story));
   const counted = story.paragraphs.length;
   if (counted < STORY_LIMITS.paragraphs.min || counted > STORY_LIMITS.paragraphs.max)
     faults.push({

@@ -1,7 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { castOfPictures, describeStaging, PLACES, type PlaceEntry, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
-import { wordsOfPage } from './pages.js';
 import { READER_RULES, type Reader } from './picture-readers.js';
 import type { StageWriterInput } from './stage-writer.js';
 import { readJsonReply, type StepRequest, type StepResult } from './step.js';
@@ -127,7 +126,7 @@ export function askWhetherRight(
     const { id } = page;
     if (!asked.includes(id)) return [];
     const saw = seen[id];
-    const wanted = `${id}\n  words: ${wordsOfPage(page)}${page.see === '' ? '' : `\n  asked: ${page.see}`}`;
+    const wanted = `${id}\n  words: ${page.text}${page.see === '' ? '' : `\n  asked: ${page.see}`}`;
     if (saw === undefined) return [`${wanted}\n  shown: ${told[id] ?? ''}${behind[id] ?? ''}`];
     const unclear = saw.unclear === '' ? '' : ` UNCLEAR: ${saw.unclear}`;
     return [`${wanted}\n  meant: ${told[id] ?? ''}\n  seen: ${saw.see}${unclear}`];

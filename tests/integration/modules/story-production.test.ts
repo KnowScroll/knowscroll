@@ -71,7 +71,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(topic_id).toBe(RECIPES[TOPIC].topicId);
     const review = await makeReviewGate(database.db).show({ assetId, withSources: true });
     expect(review.kind === 'shown' && review.text.match(/PICTURE CHECK.*/gu)).toEqual([
-      'PICTURE CHECK: weak. The riders are small.',
+      'PICTURE CHECK: weak. Nobody is writing.',
     ]);
     const picture = await makeSharePictures(database.db).read({ assetId, assetRevision: 1 });
     expect(picture?.length).toBeGreaterThan(0);

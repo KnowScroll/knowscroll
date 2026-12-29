@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
-import { onlyParagraphs } from './pages.js';
 import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
 import { paragraphOfFault } from './word-faults.js';
 
@@ -196,15 +195,21 @@ function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
   return kept.join(' ');
 }
 
+/** A story of which only some paragraphs are left, and the places these had before. */
+export interface Shorter {
+  readonly story: WrittenStory;
+  readonly kept: readonly number[];
+}
+
 /**
- * The last resort: takes out the unproven sentences and the paragraphs that code found wrong. Null when the title is wrong, or all of the
- * line under it, because a story cannot do without them. A picture that loses its paragraph goes on with the next one that stood under it.
+ * The last resort: takes out the unproven sentences and the paragraphs that code found wrong, with their pictures. Null when the title is
+ * wrong, or all of the line under it, because a story cannot do without them.
  */
 export function withoutWrong(
   story: WrittenStory,
   unproven: readonly Unproven[],
   faults: readonly Fault[],
-): { readonly story: WrittenStory; readonly kept: readonly number[] } | null {
+): Shorter | null {
   const places = faults.map(paragraphOfFault);
   const wrongAt = (at: number | 'title' | 'dek'): ReadonlySet<string> =>
     new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
@@ -218,5 +223,8 @@ export function withoutWrong(
     const text = withoutSentences(paragraph.text, wrong);
     return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
   });
-  return onlyParagraphs({ ...story, dek }, left);
+  return {
+    story: { ...story, dek, paragraphs: left.flatMap((paragraph) => paragraph ?? []) },
+    kept: left.flatMap((paragraph, at) => (paragraph === null ? [] : [at])),
+  };
 }
