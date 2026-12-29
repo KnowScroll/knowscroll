@@ -9,7 +9,12 @@ export const NATURE_PIECES = {
     words: 'water',
     note: 'fills its box up to a level; grow makes it rise or fall',
   },
-  steam: { states: ['rising', 'thin'], open: true, words: 'steam' },
+  steam: {
+    states: ['rising', 'thin'],
+    open: true,
+    words: 'steam',
+    note: 'a pale cloud that fills its box; make the box as large as the room it fills',
+  },
   flame: { ratio: 0.8, states: ['burning', 'out'], open: true, standing: true, words: 'a flame' },
   bits: {
     states: ['spread', 'crowded', 'ordered'],
@@ -22,6 +27,12 @@ export const NATURE_PIECES = {
     open: true,
     words: 'a stream',
     note: 'short strokes that run to the right through its box; turn it for another way; for air, heat, a current',
+  },
+  push: {
+    states: ['pressing'],
+    open: true,
+    words: 'a push',
+    note: 'a thick arrow that points down and presses, its tip where it presses: air on a piston, a weight, a hand; turn it for another way',
   },
   light: {
     states: ['shining', 'dark'],
@@ -39,6 +50,7 @@ export const NATURE_PIECES = {
   path: { states: ['whole'], open: true, words: 'a path', note: 'a thin dotted oval as large as its box: an orbit' },
   ground: {
     states: ['whole', 'split'],
+    strip: true,
     words: 'the ground, cut open',
     note: 'layers of earth and stone under a surface',
   },
@@ -62,6 +74,7 @@ export const NATURE_PIECES = {
   'red-cell': { ratio: 1.5, states: ['whole'], words: 'a red blood cell' },
   skin: {
     states: ['whole', 'broken'],
+    strip: true,
     words: 'a thin living wall',
     note: 'a membrane along the longer side of its box: the edge of a cell, seen very near',
   },
@@ -94,6 +107,7 @@ export const NATURE_PIECES = {
   },
   tunnel: {
     states: ['open', 'narrow', 'blocked'],
+    strip: true,
     open: true,
     words: 'a vessel, cut open',
     note: 'two soft walls along the longer side of its box',

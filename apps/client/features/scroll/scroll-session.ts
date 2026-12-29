@@ -7,14 +7,16 @@ import {
 } from '@knowscroll/client-core';
 import { DirectActivateExposureResponseSchema } from '@knowscroll/contracts';
 import { parseScrollDocument } from '@knowscroll/client-core';
-import type { ClientCapabilities } from '@knowscroll/contracts';
+import type { ClientCapabilities, ExposureDocumentResponse } from '@knowscroll/contracts';
 import {
   beatsOfV3,
   SCROLL_DOCUMENT_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
   SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SCHEMA,
   type LivePicture,
   type PictureStyleId,
+  type Scroll,
   type ScrollDocument,
   type ScrollDocumentV2,
   type ScrollDocumentV3,
@@ -38,6 +40,8 @@ export interface OpenedScroll {
    * world whose switch is on. A picture with one is drawn by it in a sandboxed frame, and as always if the frame cannot.
    */
   readonly livePictures?: readonly LivePicture[];
+  /** Where the parts of the revisions before this one went (D-523); only for a `scroll-document.v4`. */
+  readonly earlierParts?: ExposureDocumentResponse['earlierParts'];
 }
 
 /** A v2 Scroll, opened for Folio's essay: the same lineage, a stop-based document. */
@@ -46,12 +50,18 @@ export type OpenedScrollV2 = Omit<OpenedScroll, 'document'> & { readonly documen
 /** A v3 Scroll, opened for Folio's essay: the same lineage, a document of beats and pictures (#762). */
 export type OpenedScrollV3 = Omit<OpenedScroll, 'document'> & { readonly document: ScrollDocumentV3 };
 
+/** What Folio's essay draws: a v2 or a v3 Scroll. */
+export type OpenedEssay = Omit<OpenedScroll, 'document'> & { readonly document: ScrollDocumentV2 | ScrollDocumentV3 };
+
+/** A `scroll-document.v4`: paragraphs and the pictures above them. */
+export type OpenedStory = Omit<OpenedScroll, 'document'> & { readonly document: Scroll };
+
 /**
- * What Folio's essay draws: a v2 or a v3 Scroll. One object type with a union document (not a union of the two opened
- * kinds), so a Scroll that `readerFor` chose Folio for is assignable to it without being told which version it is.
+ * What `ScrollReaderSurface` draws: every Scroll but a v1 one. One object type with a union document (not a union of the opened
+ * kinds), so a Scroll that `readerFor` chose this reader for is assignable to it without being told which version it is.
  */
 export type OpenedScrollFolio = Omit<OpenedScroll, 'document'> & {
-  readonly document: ScrollDocumentV2 | ScrollDocumentV3;
+  readonly document: ScrollDocumentV2 | ScrollDocumentV3 | Scroll;
 };
 
 /** Any kind of opened Scroll, for the places that only need what all share (lineage, keep positions). */
@@ -67,12 +77,22 @@ export function isScrollV3(scroll: AnyOpenedScroll): scroll is OpenedScrollV3 {
   return scroll.document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION;
 }
 
-/** Whether Folio's essay draws an opened Scroll (v1 keeps the article). */
-export function isScrollFolio(scroll: AnyOpenedScroll): scroll is OpenedScrollFolio {
+/** Whether an opened Scroll is an essay: a v2 or a v3 document. */
+export function isEssay(scroll: AnyOpenedScroll): scroll is OpenedEssay {
   return isScrollV2(scroll) || isScrollV3(scroll);
 }
 
-/** The ids a position in this Scroll can name: block ids in v1, stop ids in v2, beat ids in v3. */
+/** Whether an opened Scroll is a `scroll-document.v4`. */
+export function isStory(scroll: AnyOpenedScroll): scroll is OpenedStory {
+  return scroll.document.schemaVersion === SCROLL_SCHEMA;
+}
+
+/** Whether `ScrollReaderSurface` draws an opened Scroll (v1 keeps the article). */
+export function isScrollFolio(scroll: AnyOpenedScroll): scroll is OpenedScrollFolio {
+  return isEssay(scroll) || isStory(scroll);
+}
+
+/** The ids a position in this Scroll can name: block ids in v1, stop ids in v2, beat ids in v3, paragraph ids in v4. */
 export function positionIds(scroll: AnyOpenedScroll): readonly string[] {
   const { document } = scroll;
   switch (document.schemaVersion) {
@@ -82,7 +102,18 @@ export function positionIds(scroll: AnyOpenedScroll): readonly string[] {
       return beatsOfV3(document).map((beat) => beat.id);
     case SCROLL_DOCUMENT_SCHEMA_VERSION:
       return document.sections.flatMap((section) => section.blocks.map((block) => block.id));
+    case SCROLL_SCHEMA:
+      return document.paragraphs.map((paragraph) => paragraph.id);
   }
+}
+
+/**
+ * The place in this Scroll that an id names: a kept place, a shared moment, an address with an anchor. An id of an earlier revision
+ * leads to the paragraph that tells the same thing now (D-523). `undefined` when the id is unknown or gone: the Scroll opens at its start.
+ */
+export function placeIn(scroll: AnyOpenedScroll, id: string | undefined): string | undefined {
+  if (id === undefined || positionIds(scroll).includes(id)) return id;
+  return scroll.earlierParts?.find(({ partId }) => partId === id)?.paragraphId ?? undefined;
 }
 
 /**
@@ -146,10 +177,11 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
   let opened: { exposureId: string; assetRevision: number } | undefined;
   let loaded:
     | {
-        document: ScrollDocument | ScrollDocumentV2 | ScrollDocumentV3;
+        document: AnyOpenedScroll['document'];
         degradedEssential: OpenedScroll['degradedEssential'];
         pictureStyle: OpenedScroll['pictureStyle'];
         livePictures: OpenedScroll['livePictures'];
+        earlierParts: OpenedScroll['earlierParts'];
       }
     | undefined;
   const readers = options.readers ?? ARTICLE_ONLY;
@@ -208,6 +240,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
           degradedEssential: response.degradedEssential,
           pictureStyle: response.pictureStyle,
           livePictures: response.livePictures,
+          earlierParts: response.earlierParts,
         };
       }
       set({ status: 'activating' });
@@ -233,6 +266,7 @@ export function createScrollSession(options: ScrollSessionOptions): ScrollSessio
         degradedEssential: loaded.degradedEssential,
         ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
         ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
+        ...(loaded.earlierParts === undefined ? {} : { earlierParts: loaded.earlierParts }),
       };
       const drawn = readerFor({ ...lineage, document: loaded.document }, readers);
       set(drawn === undefined ? { status: 'needs_update' } : { status: 'ready', ...drawn });

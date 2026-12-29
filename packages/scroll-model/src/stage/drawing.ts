@@ -91,3 +91,11 @@ export function boundsOf(strokes: readonly Stroke[]): Bounds {
   const down = points.map((point) => point[1]);
   return { left: Math.min(...across), top: Math.min(...down), right: Math.max(...across), bottom: Math.max(...down) };
 }
+
+/** The smallest room that holds all of these. */
+export const boundsAround = (all: readonly Bounds[]): Bounds => ({
+  left: Math.min(...all.map(({ left }) => left)),
+  right: Math.max(...all.map(({ right }) => right)),
+  top: Math.min(...all.map(({ top }) => top)),
+  bottom: Math.max(...all.map(({ bottom }) => bottom)),
+});

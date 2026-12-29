@@ -4,7 +4,8 @@ import stopsDocument from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.js
 import { DisplayProvider, Text } from '@knowscroll/ui';
 import { MadeToOrderContext, type MadeToOrderState } from '../../providers/made-to-order';
 import { useIsReading } from './reading-now';
-import { ScrollReaderSurface, type ReaderMoves } from './scroll-reader-surface';
+import type { ReaderMoves } from './reader-surface-props';
+import { ScrollReaderSurface } from './scroll-reader-surface';
 import type { OpenedScrollFolio } from './scroll-session';
 
 /**

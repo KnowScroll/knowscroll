@@ -59,6 +59,13 @@ export function AccessibilityScreen() {
         on={preferences.movingEmoji}
         onChange={(movingEmoji) => update({ movingEmoji })}
       />
+      <SettingsLabel>Controls</SettingsLabel>
+      <SwitchRow
+        label="Keep controls on the page"
+        description="Off: Back, Like, Save and the rest step back while you read a Scroll, and come when you tap or scroll back."
+        on={preferences.keepControls}
+        onChange={(keepControls) => update({ keepControls })}
+      />
       <SettingsLabel>Text size</SettingsLabel>
       <View role="radiogroup" aria-label="Text size" style={{ gap: spacing[2] }}>
         {TEXT_SIZE_CHOICES.map((choice) => (

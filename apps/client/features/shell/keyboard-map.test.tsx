@@ -24,7 +24,10 @@ describe('the keyboard map', () => {
 
   it('gives each key a spoken name that says what it does', async () => {
     await show();
-    expect(screen.getByLabelText('Up and down arrow: Previous and next subject')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Down arrow or J: The next subject')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Up arrow or K: The Reel before, or back')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Down arrow or J: The next cover')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Up arrow or K: The cover before')).toBeOnTheScreen();
     expect(screen.getByLabelText('Space: Play or pause')).toBeOnTheScreen();
     expect(screen.getByLabelText('Slash: Search places')).toBeOnTheScreen();
   });

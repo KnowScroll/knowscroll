@@ -43,7 +43,8 @@ export function SelectionMenu({
   onSimpler,
   onAsk,
 }: {
-  readonly onSimpler: (stopId: string) => void;
+  /** Absent where a paragraph has no plainer words. */
+  readonly onSimpler?: ((stopId: string) => void) | undefined;
   readonly onAsk?: ((stopId: string, selected: string) => void) | undefined;
 }) {
   const [selected, setSelected] = useState<Selected>();
@@ -52,14 +53,14 @@ export function SelectionMenu({
     document.addEventListener('selectionchange', read);
     return () => document.removeEventListener('selectionchange', read);
   }, []);
-  if (selected === undefined) return null;
+  if (selected === undefined || (onSimpler === undefined && onAsk === undefined)) return null;
   const done = (act: () => void) => {
     act();
     window.getSelection()?.removeAllRanges();
     setSelected(undefined);
   };
   const items: readonly (readonly [string, () => void])[] = [
-    ['Simpler', () => onSimpler(selected.stopId)],
+    ...(onSimpler === undefined ? [] : [['Simpler', () => onSimpler(selected.stopId)] as const]),
     ...(onAsk === undefined ? [] : [['Ask', () => onAsk(selected.stopId, selected.text)] as const]),
   ];
   const left = Math.min(Math.max(selected.x - MENU_WIDTH / 2, EDGE), window.innerWidth - MENU_WIDTH - EDGE);

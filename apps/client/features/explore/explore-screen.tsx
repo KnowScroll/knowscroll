@@ -5,11 +5,10 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
 import { content, layout } from '@knowscroll/design-tokens';
-import { Skeleton } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { useDocumentTitle } from '../../platform/document-title';
 import type { EncounterEntry } from '../encounter/encounter-history';
-import { isScrollFolio } from '../scroll/scroll-session';
+import { isScrollFolio, isStory } from '../scroll/scroll-session';
 import { DirectionPicker } from '../encounter/direction-picker';
 import { EncounterEnding } from '../encounter/encounter-ending';
 import { EncounterSheets } from '../encounter/encounter-sheets';
@@ -22,6 +21,7 @@ import { railWidth, usesRail } from '../shell/app-navigation';
 import { ReelPage } from '../reel/reel-page';
 import { useDisplay } from '@knowscroll/ui';
 import { CoverFeed } from './cover-feed';
+import { OpeningLine } from './opening-line';
 import { ReelFrame } from './reel-frame';
 import { FirstArrivalHint } from './first-arrival-hint';
 import { FirstArrivalScreen } from './first-arrival-screen';
@@ -157,11 +157,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
         framed={framed}
       />
     );
-  const openingNotice = opening ? (
-    <View style={styles.opening} pointerEvents="none">
-      <Skeleton rows={1} label="Opening your next encounter" />
-    </View>
-  ) : null;
+  const openingNotice = opening ? <OpeningLine label="Opening your next encounter" /> : null;
   return (
     <View
       style={[
@@ -195,7 +191,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
                   {openingNotice}
                 </ReelFrame>
               ) : (
-                <View style={styles.readingColumn}>
+                <View style={isStory(entry.scroll) ? styles.whole : styles.readingColumn}>
                   {encounterView(false)}
                   {openingNotice}
                 </View>
@@ -231,5 +227,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
   readingColumn: { flex: 1, minHeight: 0, width: '100%', maxWidth: layout.measureDesktop + 2 * layout.gutter },
-  opening: { position: 'absolute', top: '45%', left: 24, right: 24 },
+  // A story has its own room for words and pictures, up to the edges.
+  whole: { flex: 1, minHeight: 0, width: '100%' },
 });

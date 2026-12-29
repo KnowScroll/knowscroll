@@ -15,6 +15,7 @@ const gallery = Number(process.env.KS_E2E_GALLERY_PORT ?? 4311);
 // so a new spec runs without being named.
 const gallerySpecs = [
   'gallery-smoke.spec.ts',
+  'gallery-story-fit.spec.ts',
   'scroll-gallery.spec.ts',
   'scroll-blocks.spec.ts',
   'space-gallery.spec.ts',

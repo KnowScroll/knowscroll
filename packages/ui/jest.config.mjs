@@ -15,6 +15,8 @@ const shared = {
   resolver: '<rootDir>/jest.resolver.cjs',
   moduleNameMapper: {
     '^@knowscroll/scroll-model$': '<rootDir>/../scroll-model/src/index.ts',
+    '^@knowscroll/scroll-model/stage$': '<rootDir>/../scroll-model/src/stage/index.ts',
+    '^@knowscroll/scroll-stage$': '<rootDir>/../scroll-stage/src/index.ts',
     // The native gesture module does not exist in Jest; blocks are tested against a recording stand-in.
     '^react-native-gesture-handler$': '<rootDir>/src/test-support/gesture-handler.mock.tsx',
     '^(\\.{1,2}/.*)\\.js$': '$1',

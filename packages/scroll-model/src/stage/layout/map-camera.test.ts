@@ -1,0 +1,62 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import type { MapBeat, MapPlace, MapStage } from '../language.js';
+import { DIRECTIONS } from '../places.js';
+import { mapAt, prepareMap } from './map.js';
+import { LAND, MIDDLE_OF_MAP } from './map-camera.js';
+import { STAGE_WIDTH, wordWidth } from './measure.js';
+
+const mapOf = (places: Readonly<Record<string, MapPlace>>, beats: readonly MapBeat[]): MapStage => ({
+  kind: 'map',
+  land: 'open-sea',
+  light: 'day',
+  places: { ...places },
+  beats: [...beats],
+});
+const PORT: MapPlace = { name: 'Breasclete', where: 'middle', as: 'port' };
+const ISLES: MapPlace = { name: 'Flannan Isles', where: 'west', far: true, as: 'lighthouse' };
+
+describe('the camera of a map', () => {
+  it('comes near when only two places are to be seen, and shows the land whole for villages', () => {
+    const both = ['port', 'isles'];
+    const map = prepareMap(
+      mapOf({ port: PORT, isles: ISLES }, [
+        { p: 'p1', show: both },
+        { p: 'p2', show: both, villages: 40 },
+      ]),
+      'isles',
+    );
+    const near = mapAt(map, 0);
+    expect(near.camera.zoom).toBeGreaterThan(1.3);
+    const across = near.places.map((place) => STAGE_WIDTH / 2 + (place.x - near.camera.x) * near.camera.zoom);
+    expect(Math.max(...across) - Math.min(...across)).toBeGreaterThan(190);
+    expect(mapAt(map, 1).camera).toEqual({ ...MIDDLE_OF_MAP, zoom: 1 });
+  });
+
+  it('never cuts off a name, and never shows where the land ends', () => {
+    const place = fc.record({
+      name: fc.constantFrom('Rome', 'Philadelphia', 'Flannan Isles', 'Bor'),
+      where: fc.constantFrom(...DIRECTIONS),
+      far: fc.boolean(),
+      as: fc.constant('town' as const),
+    });
+    fc.assert(
+      fc.property(fc.array(place, { minLength: 1, maxLength: 5 }), fc.boolean(), (all, numbered) => {
+        const places = Object.fromEntries(all.map((each, index) => [`place-${String(index)}`, each]));
+        const beat = { p: 'p1', show: Object.keys(places), ...(numbered ? { number: '12' } : {}) };
+        const { camera, names } = mapAt(prepareMap(mapOf(places, [beat]), 'place-0'), 0);
+        for (const name of names) {
+          const middle = STAGE_WIDTH / 2 + (name.x - camera.x) * camera.zoom;
+          const half = (wordWidth(name.text) * name.size * camera.zoom) / 2;
+          expect(middle - half).toBeGreaterThanOrEqual(0);
+          expect(middle + half).toBeLessThanOrEqual(STAGE_WIDTH);
+          expect(MIDDLE_OF_MAP.y + (name.y - camera.y) * camera.zoom).toBeLessThanOrEqual(2);
+        }
+        expect(camera.x - STAGE_WIDTH / 2 / camera.zoom).toBeGreaterThanOrEqual(LAND.left - 0.01);
+        expect(camera.x + STAGE_WIDTH / 2 / camera.zoom).toBeLessThanOrEqual(LAND.right + 0.01);
+        expect(camera.y + 206 / camera.zoom).toBeLessThanOrEqual(LAND.bottom + 0.01);
+      }),
+      { numRuns: 400 },
+    );
+  });
+});

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
 import { fitStage } from './stage-fit.js';
+import { withThread } from './stage-thread.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
@@ -168,9 +169,12 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
     {
       language: STAGE_LANGUAGE_VERSION,
       thread: reply.thread,
-      stages: reply.stages
-        .map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)))
-        .map((stage) => fitStage(stage, reply.thread)),
+      stages: withThread(
+        reply.stages
+          .map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)))
+          .map((stage) => fitStage(stage, reply.thread)),
+        reply.thread,
+      ),
       drawings: Object.entries(wanted).map(([name, thing]) => blank(drawingId(name), thing)),
     },
     input.title,

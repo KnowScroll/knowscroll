@@ -41,13 +41,33 @@ function possible(part: BenchPart | undefined, move: Move): Move | null {
   return { ...move, points: measuredOut(move.points, only.points.length, only.draw !== 'line') };
 }
 
-/** A model draws the new course of a wire well and counts its points badly. */
+/**
+ * A paragraph has one picture: the last state of every part. What a writer lets come and go within one paragraph would never be seen, so
+ * it stays until the next one.
+ */
+function seenForAWhile(beats: readonly (readonly Move[])[]): Move[][] {
+  let late: Move[] = [];
+  return beats.map((moves) => {
+    const shownAt = (part: string): number => moves.findIndex((move) => move.do === 'show' && move.part === part);
+    const passing = moves.filter(
+      (move, index) => move.do === 'hide' && shownAt(move.part) !== -1 && shownAt(move.part) < index,
+    );
+    const from = late.filter(({ part }) => shownAt(part) === -1);
+    late = passing;
+    return [...from, ...moves.filter((move) => !passing.includes(move))];
+  });
+}
+
+/** Moves as they can be: a model draws the new course of a wire well and counts its points badly. */
 export function withPossibleMoves(stage: BenchStage): BenchStage {
   const parts = new Map(stage.parts.map((part) => [part.id, part]));
+  const moves = seenForAWhile(
+    stage.beats.map((beat) => (beat.moves ?? []).flatMap((move) => possible(parts.get(move.part), move) ?? [])),
+  );
   return {
     ...stage,
-    beats: stage.beats.map(({ moves, ...beat }) => {
-      const kept = (moves ?? []).flatMap((move) => possible(parts.get(move.part), move) ?? []);
+    beats: stage.beats.map(({ moves: _, ...beat }, index) => {
+      const kept = moves[index] ?? [];
       return kept.length === 0 ? beat : { ...beat, moves: kept };
     }),
   };

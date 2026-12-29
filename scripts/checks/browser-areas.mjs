@@ -47,6 +47,7 @@ export const AREAS = {
     'scroll-keep-',
     'scroll-motion-',
     'scroll-reader-',
+    'scroll-reading-',
     'share-',
     'simpler-',
     // These open Explore, a Scroll or a Reel on their way.

@@ -47,6 +47,8 @@ const shared = {
   moduleNameMapper: {
     '^@knowscroll/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
     '^@knowscroll/scroll-model$': '<rootDir>/../../packages/scroll-model/src/index.ts',
+    '^@knowscroll/scroll-model/stage$': '<rootDir>/../../packages/scroll-model/src/stage/index.ts',
+    '^@knowscroll/scroll-stage$': '<rootDir>/../../packages/scroll-stage/src/index.ts',
     '^@knowscroll/scene-core$': '<rootDir>/../../packages/scene-core/src/index.ts',
     // The native gesture module does not exist in Jest (the Scroll blocks import it): a stand-in.
     '^three$': threeModule,

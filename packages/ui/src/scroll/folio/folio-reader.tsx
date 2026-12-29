@@ -29,6 +29,9 @@ import { dataSet } from '../../display/data-set';
 import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
 import { scrollPageSurface } from '../../display/scroll-page-surface';
+import { swipePage } from '../../swipe/page-style';
+import type { SwipeHandle } from '../../swipe/swipe-frame.types';
+import type { Way } from '../../swipe/ways';
 import { Text } from '../../text/text';
 import { usePagePalette } from '../page/page-palette';
 import { LiveProgramsProvider, styledPlateOf, usePlatesVersion, type PictureStyleId } from '../picture';
@@ -37,7 +40,9 @@ import { useReadingViewport } from '../reading/reading-viewport';
 import type { ReadingViewport, UnitReadingObserver } from '../reading/types';
 import type { NextPartPeek, PartArrival, ReaderCommands, ReaderHandle } from '../reader/reader-commands';
 import { run } from '../reader/reader-commands';
+import { hasPulls } from '../reader/has-pulls';
 import { ReaderFocus } from '../reader/reader-focus';
+import { ReaderSwipe } from '../reader/reader-swipe';
 import { SelectionMenu } from '../reader/selection-menu';
 import { passageOf } from '../reader/passage';
 import { useBeatReading } from './beat-reading';
@@ -67,7 +72,6 @@ import {
 } from './reading-model';
 import { createKeptPlace } from './kept-place';
 import { stopScrolling, usePersonInput } from './person-input';
-import { useEndPull } from './use-end-pull';
 import { createPlaces, type Places } from './places';
 import { createScrollOffset, type ScrollOffset } from './scroll-offset';
 
@@ -89,6 +93,10 @@ export interface FolioReaderProps {
   /** Set when this Scroll was opened by a move to the next Part: says the place in the one left is kept. */
   readonly arrival?: PartArrival | undefined;
   readonly onDone?: (() => void) | undefined;
+  /** Where a pull down past the very top goes: the place this Scroll was opened from. */
+  readonly onBack?: (() => void) | undefined;
+  /** Leans to the next Part once, for a person who has not seen it, and then calls this. */
+  readonly onHint?: (() => void) | undefined;
   readonly endSlot?: ReactNode;
   /**
    * The picture style of this Scroll (every Scroll of a topic shares one). Given one that is ported, the figures are drawn
@@ -157,8 +165,8 @@ function usePulse() {
  * change them and a figure that holds while the beats about it pass. It draws a `ReadingModel`, whatever document made
  * it. It reports what is read by beat id through the article's measuring hooks, in a band of the viewport
  * (`readingBandOf`), and takes the same commands and handle as every reader, so the screens that host it wire nothing
- * new. Nothing scrolls sideways: Parts and the next idea are buttons and keys, and on a touch screen a pull up past the
- * end is the next idea too (`use-end-pull`).
+ * new. Nothing scrolls sideways: a swipe sideways goes to the Parts, and a pull past the end or the top goes on or back
+ * (`reader-swipe`). Each has its button and its key.
  */
 export function FolioReader(props: FolioReaderProps) {
   return (
@@ -181,8 +189,10 @@ function FolioEssay({
   commands,
   nextPart,
   previousPart,
+  onHint,
   arrival,
   onDone,
+  onBack,
   endSlot,
   stopFooter,
   pictureStyle,
@@ -383,10 +393,13 @@ function FolioEssay({
         scrolling.current = !reducedMotion;
         scroller.current?.scrollToEnd({ animated: !reducedMotion });
         return true;
+      // As a swipe does: a Part that is not there says so.
       case 'next-part':
-        return run(commands.wayOn);
+        swipe.current?.go('left');
+        return true;
       case 'previous-part':
-        return run(commands.previousPart);
+        swipe.current?.go('right');
+        return true;
       case 'next-topic':
         return run(commands.nextTopic);
       case 'universe':
@@ -443,7 +456,9 @@ function FolioEssay({
     stopScrolling(scroller);
   }, [releaseKept]);
   usePersonInput(scroller, onPersonInput);
-  const pull = useEndPull(scroller, commands.nextTopic);
+  const swipe = useRef<SwipeHandle>(null);
+  const [pull] = useState(() => (hasPulls() ? new Animated.Value(0) : undefined));
+  const onFollow = (way: Way | undefined, share: number) => pull?.setValue(way === 'up' ? share : 0);
   const onScrollBeginDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     releaseKept();
     viewport.scrollProps.onScrollBeginDrag?.(event);
@@ -547,92 +562,107 @@ function FolioEssay({
         testID="folio-page"
         {...scrollPageSurface()}
       >
-        <Animated.ScrollView
-          ref={scroller}
-          testID="folio-scroller"
-          style={styles.scroller}
-          contentContainerStyle={styles.content}
-          scrollEventThrottle={16}
-          onScroll={onScroll}
-          onLayout={onLayout}
-          onContentSizeChange={(width, height) => {
-            contentHeight.current = height;
-            restore();
-            viewport.scrollProps.onContentSizeChange?.(width, height);
+        <ReaderSwipe
+          itemKey="scroll"
+          handle={swipe}
+          paused={paused}
+          look="paper"
+          onHint={initialStopId === undefined ? onHint : undefined}
+          onFollow={onFollow}
+          ways={{
+            onwards: commands.nextTopic && { label: 'Next topic', onPress: commands.nextTopic },
+            nextPart,
+            previousPart,
+            back: onBack,
           }}
-          onScrollBeginDrag={onScrollBeginDrag}
         >
-          <EssayOpening
-            kicker={model.kicker}
-            title={model.title}
-            dek={model.dek}
-            before={previousPart === undefined ? null : <PreviousPartLink previous={previousPart} />}
-            style={column}
-          />
-          {model.sections.flatMap((section) => [
-            section.heading === undefined ? null : (
-              <View key={`heading-${section.id}`} style={column}>
-                <Text variant="heading" heading={2} color={page.ink}>
-                  {section.heading}
-                </Text>
-              </View>
-            ),
-            ...section.blocks.flatMap((block) => {
-              if (block.kind === 'beat') return [renderBeat(block.beat)];
-              if (block.kind === 'figure') {
-                return [renderFigure(block.id, block.figure, block.control)];
-              }
-              // Where a pinned figure would leave no room to read, or the pictures are words, a hold is drawn as beats each
-              // followed by its figure.
-              if (!pinHolds || !holdFits(block)) {
-                return block.beats.flatMap((held, index) =>
-                  held.figure.key === block.beats[index - 1]?.figure.key
-                    ? [renderBeat(held.beat)]
-                    : [renderBeat(held.beat), renderFigure(`${block.id}-${held.beat.id}`, held.figure)],
-                );
-              }
-              return [
-                <HoldView
-                  key={block.id}
-                  style={holdColumn}
-                  hold={block}
-                  offset={offset}
-                  beside={beside}
-                  figureHeight={figureHeight}
-                  viewportHeight={viewportHeight}
-                  reducedMotion={reducedMotion}
-                  textVersion={textVersion}
-                  onTextVersion={textVersionShown ? toggleTextVersion : undefined}
-                  renderBeat={renderBeat}
-                  places={places}
-                  pulsing={pulse?.part}
-                  pictureStyle={pictureStyle}
-                  styledMost={heldMost}
-                />,
-              ];
-            }),
-          ])}
-          <View
-            ref={(node) => places.attached(END, node)}
-            style={column}
-            onLayout={(event) => places.laidOut(END, event.nativeEvent.layout.y)}
-            {...dataSet({ ksStop: 'end', ksKind: 'end' })}
+          <Animated.ScrollView
+            ref={scroller}
+            testID="folio-scroller"
+            style={[styles.scroller, swipePage]}
+            contentContainerStyle={styles.content}
+            scrollEventThrottle={16}
+            onScroll={onScroll}
+            onLayout={onLayout}
+            onContentSizeChange={(width, height) => {
+              contentHeight.current = height;
+              restore();
+              viewport.scrollProps.onContentSizeChange?.(width, height);
+            }}
+            onScrollBeginDrag={onScrollBeginDrag}
           >
-            <EndPlateView
-              end={model.end}
-              figureHeight={figureHeight}
-              reducedMotion={reducedMotion}
-              textVersion={textVersion}
-              nextPart={nextPart}
-              onClose={onDone}
-              onNextIdea={commands.nextTopic}
-              pull={pull}
-              endSlot={endSlot}
-              pictureStyle={pictureStyle}
-              styledMost={inlineMost}
+            <EssayOpening
+              kicker={model.kicker}
+              title={model.title}
+              dek={model.dek}
+              before={previousPart === undefined ? null : <PreviousPartLink previous={previousPart} />}
+              style={column}
             />
-          </View>
-        </Animated.ScrollView>
+            {model.sections.flatMap((section) => [
+              section.heading === undefined ? null : (
+                <View key={`heading-${section.id}`} style={column}>
+                  <Text variant="heading" heading={2} color={page.ink}>
+                    {section.heading}
+                  </Text>
+                </View>
+              ),
+              ...section.blocks.flatMap((block) => {
+                if (block.kind === 'beat') return [renderBeat(block.beat)];
+                if (block.kind === 'figure') {
+                  return [renderFigure(block.id, block.figure, block.control)];
+                }
+                // Where a pinned figure would leave no room to read, or the pictures are words, a hold is drawn as beats each
+                // followed by its figure.
+                if (!pinHolds || !holdFits(block)) {
+                  return block.beats.flatMap((held, index) =>
+                    held.figure.key === block.beats[index - 1]?.figure.key
+                      ? [renderBeat(held.beat)]
+                      : [renderBeat(held.beat), renderFigure(`${block.id}-${held.beat.id}`, held.figure)],
+                  );
+                }
+                return [
+                  <HoldView
+                    key={block.id}
+                    style={holdColumn}
+                    hold={block}
+                    offset={offset}
+                    beside={beside}
+                    figureHeight={figureHeight}
+                    viewportHeight={viewportHeight}
+                    reducedMotion={reducedMotion}
+                    textVersion={textVersion}
+                    onTextVersion={textVersionShown ? toggleTextVersion : undefined}
+                    renderBeat={renderBeat}
+                    places={places}
+                    pulsing={pulse?.part}
+                    pictureStyle={pictureStyle}
+                    styledMost={heldMost}
+                  />,
+                ];
+              }),
+            ])}
+            <View
+              ref={(node) => places.attached(END, node)}
+              style={column}
+              onLayout={(event) => places.laidOut(END, event.nativeEvent.layout.y)}
+              {...dataSet({ ksStop: 'end', ksKind: 'end' })}
+            >
+              <EndPlateView
+                end={model.end}
+                figureHeight={figureHeight}
+                reducedMotion={reducedMotion}
+                textVersion={textVersion}
+                nextPart={nextPart}
+                onClose={onDone}
+                onNextIdea={commands.nextTopic}
+                pull={pull}
+                endSlot={endSlot}
+                pictureStyle={pictureStyle}
+                styledMost={inlineMost}
+              />
+            </View>
+          </Animated.ScrollView>
+        </ReaderSwipe>
         {arrival === undefined ? null : <ArrivalNote arrival={arrival} />}
       </View>
       <SelectionMenu onSimpler={toggleSimpler} onAsk={commands.askAbout === undefined ? undefined : askAbout} />

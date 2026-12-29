@@ -22,6 +22,7 @@ export { type ScrollMediaRenderer, type ScrollMediaRequest } from './media';
 export * from './reader';
 export * from './calls';
 export * from './folio';
+export * from './story';
 export {
   LIVE_PICTURES,
   PICTURE_STYLE_IDS,

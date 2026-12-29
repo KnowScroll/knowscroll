@@ -65,7 +65,7 @@ export const MACHINE_PIECES = {
     words: 'a bobbin with thread',
     note: 'a small spool, seen from its end',
   },
-  cloth: { states: ['whole', 'torn'], words: 'a piece of cloth', note: 'a long flat band, cut through' },
+  cloth: { states: ['whole', 'torn'], strip: true, words: 'a piece of cloth', note: 'a long flat band, cut through' },
   weight: { ratio: 0.8, states: ['whole'], words: 'a weight', note: 'with a ring at the top' },
   key: { ratio: 2.4, states: ['whole'], words: 'a key', note: 'lying, its teeth to the left and down' },
   magnet: { ratio: 1, states: ['off', 'on'], words: 'a magnet', note: 'a horseshoe, its ends down; on shows its pull' },

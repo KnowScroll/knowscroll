@@ -178,6 +178,14 @@ What Folio (below) draws a v2 Scroll with. The Stage + Spine reader that first d
 
 Status: **implemented**, the reader for every `scroll-document.v2` (D-425), unit-tested and smoke-tested on the web; a hold is checked on the Android emulator. A Scroll as an essay: `readingModelOfV2` turns a `scroll-document.v2` into a reading model, and `FolioReader` draws it with the commands, handle, header and dock of `reader/`. Figures are a document v3's pictures, drawn by `picture/` (a v2 Scroll has none, #835). The folder's own README says how a document becomes a screen, where a new document version plugs in and how reading is measured.
 
+## Reader of a drawn story (`src/scroll/story`, D-530)
+
+Status: **implemented**, the reader for every `scroll-document.v4`; unit-tested, and browser-tested over fixtures. `StoryReader` draws one picture that stays while the words go by under it, and `StoryCover` draws the top of the same page for the feed. The folder's own README says how a story becomes a page and which rule names the paragraph being read.
+
+## Swipes (`src/swipe`, D-531)
+
+Status: **implemented** for covers, Scrolls and Reels; unit-tested, and browser-tested with real touches over fixtures. On Android it is checked by unit tests only, and a page there has no pull past its end. `SwipeFrame` goes around what moves, and `waysOf` says where each direction leads. The folder's own README says how to use it and what breaks easily.
+
 ## Platform files
 
 Only where behaviour differs (blueprint §18):

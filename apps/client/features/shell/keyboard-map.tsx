@@ -37,10 +37,21 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Explore',
+    title: 'Covers',
+    where: 'While a cover is on the screen and nothing else is focused',
+    shortcuts: [
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'The next cover' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'The cover before' },
+      { keys: ['Enter'], spoken: 'Enter', action: 'Open the cover' },
+      { keys: ['Esc'], spoken: 'Escape', action: 'Back' },
+    ],
+  },
+  {
+    title: 'Reel',
     where: 'While the video is focused (Tab to it, or click it)',
     shortcuts: [
-      { keys: ['↑', '↓'], spoken: 'Up and down arrow', action: 'Previous and next subject' },
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'The next subject' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'The Reel before, or back' },
       {
         keys: ['←', '→'],
         spoken: 'Left and right arrow',
@@ -53,7 +64,8 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
     title: 'Scroll reader',
     where: 'While the Scroll is focused (Tab to it, or click it)',
     shortcuts: [
-      { keys: ['↓', '↑'], spoken: 'Down and up arrow', action: 'Read on, or back, a few lines' },
+      { keys: ['↓', 'J'], spoken: 'Down arrow or J', action: 'Read on' },
+      { keys: ['↑', 'K'], spoken: 'Up arrow or K', action: 'Read back' },
       { keys: ['Space', 'PgDn'], spoken: 'Space or Page Down', action: 'Down a screen; Shift+Space goes up one' },
       { keys: ['PgUp'], spoken: 'Page Up', action: 'Up a screen' },
       { keys: ['Home', 'End'], spoken: 'Home or End', action: 'The start of the Scroll, or its end' },

@@ -28,7 +28,12 @@ import {
   Text,
   useDisplay,
 } from '@knowscroll/ui';
-import { pictureStyleOfTopic, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
+import {
+  pictureStyleOfTopic,
+  type Scroll,
+  type ScrollDocumentV2,
+  type ScrollDocumentV3,
+} from '@knowscroll/scroll-model';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
 import { figureOfCover } from '../explore/cover-figure';
@@ -37,6 +42,7 @@ import { heldSince, refusalWords } from './review-copy';
 import { reviewHref } from './review-list-screen';
 import { DecisionPanel, FindingsPanel, SourcesAtEnd, SourcesUnder, type DecisionState } from './review-parts';
 import { sourcesIndexOf } from './review-sources';
+import { ReviewStory } from './review-story';
 
 const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_HREF = '/operator/review';
@@ -114,7 +120,7 @@ function ReviewBody({
   useDocumentTitle(review.document.title);
 
   const parsed = useMemo(() => parseScrollDocument(review.document), [review.document]);
-  const document: ScrollDocumentV2 | ScrollDocumentV3 | undefined =
+  const document: ScrollDocumentV2 | ScrollDocumentV3 | Scroll | undefined =
     parsed.kind === 'valid' && parsed.schema !== 'v1' ? parsed.document : undefined;
   const model = useMemo(() => {
     if (parsed.kind !== 'valid') return undefined;
@@ -142,7 +148,8 @@ function ReviewBody({
     onError: (error) => setDecision(isReviewNotFound(error) ? { step: 'gone' } : { step: 'failed' }),
   });
 
-  if (document === undefined || model === undefined || sources === undefined)
+  const story = document !== undefined && 'paragraphs' in document ? document : undefined;
+  if (document === undefined || sources === undefined || (model === undefined && story === undefined))
     return (
       <Frame>
         <ErrorState
@@ -156,9 +163,27 @@ function ReviewBody({
   const at = revisions.findIndex((item) => item.assetId === target.assetId && item.revision === target.revision);
   const previous = at > 0 ? revisions[at - 1] : undefined;
   const following = at >= 0 ? revisions[at + 1] : undefined;
-  const cover = review.cover;
+  const cover = review.cover !== null && 'kicker' in review.cover ? review.cover : null;
   const figure = cover === null ? undefined : figureOfCover(cover, `review-${target.assetId}`);
   const sourcesLabel = showSources ? 'Hide sources' : 'Show sources';
+
+  const under = showSources ? (unitId: string) => <SourcesUnder parts={sources.under(unitId)} /> : undefined;
+  const end = (
+    <View>
+      {showSources ? <SourcesAtEnd sources={sources} /> : null}
+      <DecisionPanel
+        title={document.title}
+        revision={target.revision}
+        coverage={review.coverage}
+        documentVersion={story ? 'v4' : 'sections' in document ? 'v3' : 'v2'}
+        state={decision}
+        onState={setDecision}
+        onRelease={() => decided.mutate({ kind: 'release' })}
+        onReject={(reason) => decided.mutate({ kind: 'reject', reason })}
+        onBackToList={backToList}
+      />
+    </View>
+  );
 
   return (
     <View role="main" style={[styles.ground, { paddingTop: insets.top + spacing[2] }]} testID="review-page">
@@ -190,29 +215,17 @@ function ReviewBody({
             testID="review-stage"
             onLayout={(event: LayoutChangeEvent) => setStageHeight(Math.round(event.nativeEvent.layout.height))}
           >
-            {stageHeight === 0 ? null : opened ? (
+            {stageHeight === 0 ? null : story ? (
+              // The cover of a story is the top of the story, so there is nothing to open.
+              <ReviewStory document={story} stopFooter={under} end={end} />
+            ) : model === undefined || 'paragraphs' in document ? null : opened ? (
               <FolioReader
                 key={`${target.assetId}:${String(target.revision)}`}
                 model={model}
                 pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
                 commands={{}}
-                stopFooter={showSources ? (unitId) => <SourcesUnder parts={sources.under(unitId)} /> : undefined}
-                endSlot={
-                  <View>
-                    {showSources ? <SourcesAtEnd sources={sources} /> : null}
-                    <DecisionPanel
-                      title={document.title}
-                      revision={target.revision}
-                      coverage={review.coverage}
-                      documentVersion={'sections' in document ? 'v3' : 'v2'}
-                      state={decision}
-                      onState={setDecision}
-                      onRelease={() => decided.mutate({ kind: 'release' })}
-                      onReject={(reason) => decided.mutate({ kind: 'reject', reason })}
-                      onBackToList={backToList}
-                    />
-                  </View>
-                }
+                stopFooter={under}
+                endSlot={end}
               />
             ) : (
               <EssayCover
@@ -224,7 +237,7 @@ function ReviewBody({
                 pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
                 way="read"
                 position={{ index: at >= 0 ? at + 1 : 1, count: Math.max(revisions.length, 1) }}
-                next={following === undefined ? 'more' : { kicker: following.kicker, title: following.title }}
+                next={following === undefined ? 'more' : { kicker: following.kicker ?? 'Next', title: following.title }}
                 onOpen={() => {
                   setOpened(true);
                   setFindingsOpen(false);

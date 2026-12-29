@@ -1,0 +1,44 @@
+# The reader of a drawn story over a labelled test story, on the device (#1125). What a browser cannot prove: on Android the picture is
+# SVG, and the thread that scrolls holds it at the top while the words go by under it. It must stay there, change with the paragraphs,
+# and let the words slide under its edge. The screenshots are read by a person; the assertions here only prove that the cover, the
+# paragraphs and the end were drawn. No session and no server.
+appId: com.knowscroll.client
+name: A drawn story keeps its picture while the words go by
+tags:
+  - gallery
+  - story
+---
+- runFlow: start-app.yaml
+- openLink: knowscroll://gallery-story?story=manchester
+- extendedWaitUntil:
+    visible:
+      id: story-title
+    timeout: 60000
+- takeScreenshot: story-01-cover
+- swipe:
+    start: 50%, 78%
+    end: 50%, 30%
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: story-paragraph-p1
+    timeout: 10000
+- takeScreenshot: story-02-first
+- swipe:
+    start: 50%, 78%
+    end: 50%, 38%
+    duration: 700
+- takeScreenshot: story-03-second
+- swipe:
+    start: 50%, 78%
+    end: 50%, 38%
+    duration: 700
+- takeScreenshot: story-04-third
+- scrollUntilVisible:
+    element:
+      id: story-next
+    direction: DOWN
+    timeout: 90000
+- assertVisible:
+    id: story-actions
+- takeScreenshot: story-05-end

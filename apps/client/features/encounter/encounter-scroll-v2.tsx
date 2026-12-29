@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import type { AccountScope } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Button, useDisplay, type ReaderHandle } from '@knowscroll/ui';
+import { coverBeside } from '../explore/offer-cover';
 import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
-import { positionIds, type OpenedScrollFolio } from '../scroll/scroll-session';
+import { isStory, positionIds, type OpenedScrollFolio } from '../scroll/scroll-session';
 import { EVERY_READER, readerFor } from '../scroll/scroll-readers';
+import { useTabBarAway } from '../shell/tab-bar-away';
 import { continuationIntent } from './continuation-intent';
 import { readerContinuations } from './continuation-moves';
 import type { EncounterEntry } from './encounter-history';
@@ -26,12 +29,13 @@ export function isScrollV2Entry(entry: Extract<EncounterEntry, { kind: 'scroll' 
 }
 
 /**
- * A v2 Scroll in the Explore encounter (V3 A1, G1 to G3): Folio's essay in place of the article
+ * A v2 to v4 Scroll in the Explore encounter (V3 A1, G1 to G3): Folio's essay in place of the article
  * (D-425). Vertical reading never navigates; the Part moves and Next are the same navigation the
  * Reel's edge tabs and the end card of a v1 Scroll make, through the same session, so a continuation
  * is only ever one the server admitted (the displayed link travels with the move).
  */
 export function ScrollV2Encounter({
+  scope,
   entry,
   state,
   session,
@@ -39,6 +43,7 @@ export function ScrollV2Encounter({
   back,
   hint,
 }: {
+  readonly scope: AccountScope;
   readonly entry: ScrollV2Entry;
   readonly state: EncounterState;
   readonly session: EncounterSession;
@@ -50,6 +55,8 @@ export function ScrollV2Encounter({
   const { breakpoint } = useDisplay();
   const narrow = breakpoint === 'compact' || breakpoint === 'phone';
   const metrics = useEncounterMetrics();
+  // A story is read on the whole phone. Back is on its own row.
+  useTabBarAway(foreground && isStory(entry.scroll));
   const reader = useRef<ReaderHandle>(null);
   const playable = foreground && !state.overlay && state.phase === 'active';
   const origin = encounterOrigin(state.trail, entry, session.regionOriginOf(entry));
@@ -57,6 +64,8 @@ export function ScrollV2Encounter({
     session.navigate(continuationIntent(state, direction)),
   );
   const series = entry.context.series;
+  const after = isStory(entry.scroll) ? session.coverAfter(entry) : undefined;
+  const offerAfter = after?.hand.offers[after.index];
   const reel = entry.context.variants.find((variant) => variant.kind === 'reel');
   const switchToReel = () =>
     reel?.status === 'ready' ? session.navigate({ mode: 'variant', to: 'reel' }) : session.openRequest('reel');
@@ -90,6 +99,7 @@ export function ScrollV2Encounter({
         scroll={entry.scroll}
         observer={entry.recorder.observer}
         paused={!playable}
+        fromCover={entry.fromCover !== undefined && !entry.restored && !entry.started}
         initialStopId={entry.position?.kind === 'scroll' ? entry.position.value.blockId : undefined}
         handleRef={reader}
         arrival={arrival}
@@ -116,6 +126,13 @@ export function ScrollV2Encounter({
           // The whole Scroll: the dock's Share where the stop on screen cannot be a moment, and the ••• sheet's button.
           shareScroll: () => session.openShare(),
           nextTopic: () => session.navigate({ mode: 'vertical', direction: 'next' }),
+          nextCover: after &&
+            offerAfter && {
+              title: offerAfter.metadata.title,
+              picture: 'picture' in offerAfter.cover ? offerAfter.cover.picture : undefined,
+              beside: coverBeside({ ...after, scope, session, height: metrics.window.height }),
+              onPress: () => session.goToCoverAfter(entry),
+            },
           ...moves,
           // The question is anchored to the stop (the beat, for a v3 Scroll) on screen, or the last one at the end of the Scroll.
           ask: () => {
@@ -135,6 +152,7 @@ export function ScrollV2Encounter({
           formatSwitch: <EncounterFormatSwitch entry={entry} session={session} showIcons={!narrow} terse={narrow} />,
           format: switchToReel,
           done: back,
+          backLabel: origin && `${origin.from}. ${origin.backLabel}`,
         }}
         moreBody={(close) => (
           <View style={styles.more}>
@@ -165,10 +183,20 @@ export function ScrollV2Encounter({
         topInset={metrics.top}
         bottomInset={metrics.bottom}
       />
-      <View style={[styles.notices, { left: metrics.side, right: metrics.side }]} pointerEvents="box-none">
+      <View
+        style={[
+          styles.notices,
+          isStory(entry.scroll) ? { top: metrics.top + spacing[12] } : null,
+          { left: metrics.side, right: metrics.side },
+        ]}
+        pointerEvents="box-none"
+      >
         <EncounterNotices entry={entry} state={state} session={session} />
       </View>
-      {hint === null ? null : <View style={[styles.hint, { bottom: metrics.bottom + 72 }]}>{hint}</View>}
+      {/* A story says by itself that the page goes on, so no note is laid over it. */}
+      {hint === null || isStory(entry.scroll) ? null : (
+        <View style={[styles.hint, { bottom: metrics.bottom + 72 }]}>{hint}</View>
+      )}
     </View>
   );
 }
