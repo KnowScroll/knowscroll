@@ -234,6 +234,10 @@ export function StoryReader(props: StoryReaderProps) {
               {next === undefined && something ? (
                 <View
                   onLayout={({ nativeEvent }) => setSlot(Math.ceil(nativeEvent.layout.height))}
+                  onStartShouldSetResponderCapture={() => {
+                    pageScroll.touchCard();
+                    return false;
+                  }}
                   style={[styles.end, { minHeight: story.next.peek + insets.bottom, paddingBottom: insets.bottom }]}
                 >
                   {endSlot}

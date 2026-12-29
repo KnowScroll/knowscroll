@@ -46,7 +46,10 @@ const key = (page: Page, name: string) => page.getByTestId('scroll-reader').last
 async function readTo(page: Page, paragraphId: string) {
   await page.mouse.move(180, 400);
   await expect(async () => {
+    const before = await topOf(page);
     await page.mouse.wheel(0, 300);
+    // Only once the page has moved is it known whether another turn is needed: one too many goes past the paragraph.
+    await expect.poll(() => topOf(page), { timeout: 1000 }).toBeGreaterThan(before);
     await expect(paragraph(page, paragraphId)).toBeInViewport({ ratio: 1, timeout: 150 });
   }).toPass();
 }

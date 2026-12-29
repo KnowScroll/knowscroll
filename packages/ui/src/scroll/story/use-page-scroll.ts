@@ -41,6 +41,8 @@ export interface PageScroll {
   /** To the end of the last words, which is further than where they begin when they are tall. */
   readonly goToEnd: () => void;
   readonly step: (way: 1 | -1) => void;
+  /** A finger or a mouse is on the card at the end. */
+  readonly touchCard: () => void;
 }
 
 export interface PageScrollOptions {
@@ -68,6 +70,7 @@ export function usePageScroll(
   const [shown, setShown] = useState(controlsAtStart.shown);
   const { height, below } = endCard;
   const seenCard = useRef(0);
+  const touchedCard = useRef(false);
 
   const putAt = useCallback(
     (target: number) => {
@@ -93,7 +96,9 @@ export function usePageScroll(
     // The reader pressed something in the card at the end: what it says now is brought to them, down to its last button.
     // When it got shorter the browser has moved the page up already, so they are at the end of the page as it was, or as it is now.
     const atEnd = motion.ended() || isAtEnd(page, here.top());
-    const answered = seenCard.current > 0 && height !== seenCard.current && atEnd;
+    // A thumb rarely stops at the very end: a card they have touched is theirs as soon as some of it is on the screen.
+    const inCard = touchedCard.current && here.top() + shape.height > page.end;
+    const answered = seenCard.current > 0 && height !== seenCard.current && (atEnd || inCard);
     seenCard.current = height;
     motion.lay(page, shape, new Set(shares.keys()));
     if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
@@ -157,6 +162,9 @@ export function usePageScroll(
     ),
     goTo: useCallback((position: number) => go(scrolledAt(page, position)), [page, go]),
     goToEnd: useCallback(() => go(page.rows.at(-1)?.leave ?? 0), [page, go]),
+    touchCard: useCallback(() => {
+      touchedCard.current = true;
+    }, []),
     step: useCallback((way: 1 | -1) => go(stepFrom(page, here.top(), way)), [page, here, go]),
   };
 }
