@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { lookInYear } from './kin.js';
+
+describe('a look in its year', () => {
+  it('dresses a person for the time the stage plays in', () => {
+    expect(lookInYear('person', 'man', 1776)).toBe('man-1700s');
+    expect(lookInYear('person', undefined, 1776)).toBe('man-1700s');
+    expect(lookInYear('person', 'lady', 2005)).toBe('modern-woman');
+    expect(lookInYear('crowd', 'people', 1066)).toBe('villagers');
+    expect(lookInYear('lamp', 'electric', 1850)).toBe('oil');
+  });
+  it('leaves alone what fits, what is of no time, and what has no counterpart', () => {
+    expect(lookInYear('person', 'gentleman', 1850)).toBe('gentleman');
+    expect(lookInYear('person', undefined, 1900)).toBeUndefined();
+    expect(lookInYear('person', 'king', 1990)).toBe('king');
+    expect(lookInYear('horse', undefined, 1200)).toBeUndefined();
+  });
+});

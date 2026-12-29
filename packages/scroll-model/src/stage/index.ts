@@ -4,6 +4,7 @@
  */
 export {
   isThingName,
+  lookInYear,
   PERSON_LOOKS,
   THING_NAMES,
   THINGS,

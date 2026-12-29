@@ -15,4 +15,6 @@ export { tellStory, type ToldStory } from './make-story.js';
 export { pagesOf, paragraphIds } from './pages.js';
 export { PICTURE_CHECK_VERSION, type LookRequest, type Still } from './picture-check.js';
 export type { Eyes } from './look-at-pictures.js';
-export { stageStory, type StagedStory } from './stage-story.js';
+export { stageStory } from './stage-story.js';
+export { finishStory, type FinishedStory } from './finish-story.js';
+export { WORDS_TO_PICTURES_VERSION } from './words-to-pictures.js';

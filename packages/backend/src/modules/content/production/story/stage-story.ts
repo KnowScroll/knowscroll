@@ -4,8 +4,8 @@ import { drawMissing, isWholeDrawn, madeInBoth, NOTHING_MADE, notUsable, type Ma
 import { betterOfTwo, type Try } from './better-of-two.js';
 import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
 import type { ToldStory } from './make-story.js';
-import { pagesOf, underEveryParagraph } from './pages.js';
-import { arePublishable, badness, pictureFaults, type Verdicts } from './picture-check.js';
+import { pagesOf } from './pages.js';
+import { arePublishable, badness, pictureFaults, type Seen, type Verdicts } from './picture-check.js';
 import {
   askForPictures,
   askToMendPictures,
@@ -17,9 +17,10 @@ import {
 } from './stage-writer.js';
 import type { StepRequest } from './step.js';
 
-export interface StagedStory {
+/** One picture for each page, named by the first paragraph of the page, and what the eye made of it. */
+export interface StagedPages {
   readonly staging: Staging;
-  /** What the eye made of each picture, under the first paragraph it belongs to: it goes with the Scroll to whoever reviews it. */
+  readonly seen: Seen;
   readonly verdicts: Verdicts;
 }
 
@@ -28,15 +29,14 @@ export async function stageStory(
   ask: Ask,
   eyes: Eyes,
   { plan, story }: ToldStory,
-): Promise<({ readonly kind: 'staged' } & StagedStory) | Unfinished> {
+): Promise<({ readonly kind: 'staged' } & StagedPages) | Unfinished> {
   const input: StageWriterInput = { title: story.title, pages: pagesOf(story), thread: plan.thread };
   const written = await writePictures(ask, input, 'pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
   const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
   const first = await withoutUseless(ask, eyes, input, { answer: written.answer, ...drawn });
   if (!isWholeDrawn(first.made)) return failed('drawings', notUsable(first.made));
-  const { staging, verdicts } = await lookAndMend(ask, eyes, input, first);
-  return { kind: 'staged', staging: underEveryParagraph(staging, input.pages), verdicts };
+  return { kind: 'staged', ...(await lookAndMend(ask, eyes, input, first)) };
 }
 
 const writePictures = (
@@ -93,9 +93,9 @@ async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: See
 const seenAlready = (made: Made): readonly Looked[] =>
   made.sketches.flatMap(({ drawn }) => (drawn === null ? [] : [drawn.looked]));
 
-const ROUNDS = ['1', '2', '3'] as const;
-/** At most three more tries at the pictures that somebody saw wrong. A picture that was right is never lost to a repair. */
-async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedStory> {
+const ROUNDS = ['1', '2'] as const;
+/** At most two more tries at the pictures that somebody saw wrong. A picture that was right is never lost to a repair. */
+async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedPages> {
   const looked = await lookAt(ask, eyes, input, first.staging, '0', lookedAtAll(seenAlready(first.made)));
   let best: SeenPictures = { ...first, looked };
   for (const round of ROUNDS) {
@@ -111,5 +111,5 @@ async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first:
     const again = await lookAt(ask, eyes, input, drawn.staging, round, known);
     best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });
   }
-  return { staging: best.staging, verdicts: best.looked.verdicts };
+  return { staging: best.staging, seen: best.looked.seen, verdicts: best.looked.verdicts };
 }

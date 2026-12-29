@@ -117,6 +117,22 @@ function withThreadIn(stage: SceneStage, at: number, thread: string, thing: Thin
 }
 
 /**
+ * The thing that is yellow. When the writer names one that has nothing yellow on it wherever it stands, such as a cloth, the story still
+ * needs one: then it is the thing that can be yellow and stands on the most stages.
+ */
+export function threadThatCanBe(stages: readonly unknown[], thread: string): string {
+  const things = stages.flatMap((stage) => {
+    const scene = SceneStage.safeParse(stage);
+    return scene.success ? Object.entries(scene.data.things) : [];
+  });
+  const named = things.filter(([id]) => id === thread);
+  if (named.length === 0 || named.some(([, thing]) => canBeYellow(thing))) return thread;
+  const others = things.filter(([, thing]) => canBeYellow(thing)).map(([id]) => id);
+  const often = (id: string): number => others.filter((other) => other === id).length;
+  return others.toSorted((one, other) => often(other) - often(one))[0] ?? thread;
+}
+
+/**
  * The yellow thing opens the story and closes it. A writer who changes the thread in a repair forgets to show it there; when it is a thing of
  * this story that the picture has room for, it is put in, and nobody has to be asked.
  */

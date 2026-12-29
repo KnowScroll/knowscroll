@@ -31,7 +31,7 @@ const plan: StoryPlan = {
 const LETTERS = 'bdfgklmnprst';
 /** Thirty words that no other paragraph has. */
 const filler = (index: number): string =>
-  `${Array.from({ length: 30 }, (_, at) => `${LETTERS[index % 12] ?? ''}a${LETTERS[at % 12] ?? ''}o${LETTERS[(index + at) % 12] ?? ''}`).join(' ')}.`;
+  `${Array.from({ length: 30 }, (_, at) => `${LETTERS[index % 12] ?? ''}a${LETTERS[at % 12] ?? ''}o`).join(' ')}.`;
 const told = (first: string): WrittenStory => ({
   title: 'The dark lamp',
   dek: 'A steamer passed a rock.',
@@ -42,7 +42,7 @@ const told = (first: string): WrittenStory => ({
       text: filler(index),
       strong: [],
       cites: [],
-      see: index % 3 === 2 ? `Room ${String(index)}.` : 'the same',
+      see: index % 2 === 1 ? `Room ${String(index)}.` : 'the same',
     })),
   ],
 });

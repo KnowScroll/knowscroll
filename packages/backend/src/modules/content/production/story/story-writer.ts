@@ -11,16 +11,16 @@ export const STORY_WRITER_VERSION = 'story-writer.v11';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
-  words: { asked: [280, 380], allowed: [240, 410], least: 190 },
-  paragraphs: { min: 9, max: 15, least: 7 },
+  words: { asked: [260, 360], allowed: [220, 390], least: 170 },
+  paragraphs: { min: 9, max: 14, least: 7 },
   /** Each picture is one more that can be wrong, and one more for the reader to take in. */
-  pictures: { most: 10, paragraphsUnderOne: 3 },
+  pictures: { most: 12, paragraphsUnderOne: 2 },
   paragraphWords: 45,
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
   figures: 16,
-  /** Letters in a word, on average, names left out. Stories told well have about four; a paragraph over this reads like an encyclopedia. */
-  letters: 5.1,
+  /** Letters in a word, on average, names left out. Stories told well have about four, and one paragraph in ten has more than this. */
+  letters: 4.7,
   /** A run of this many words that also stands in a source is a copy, outside a quotation. */
   copyRun: 12,
 } as const;
@@ -95,8 +95,8 @@ You get a plan with the beats of the story, and the passages it rests on. The pl
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
-- It is a picture book. Each beat of the plan is a page with one picture, and each step of "inside" is one too. Under a picture stand one to ${String(STORY_LIMITS.pictures.paragraphsUnderOne)} paragraphs about that very moment, and together they are read in ten seconds. At most ${String(STORY_LIMITS.pictures.most)} pictures.
-- The first paragraph of a page tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that. The paragraphs after it on the same page have "see": "the same". They may tell what somebody thought, wanted or was told at that moment, or what it would cost them; nothing else happens in them. When something else happens, it is the next page.
+- It is a picture book. Each beat of the plan is a page with one picture, and each step of "inside" is one too. Most pictures have one paragraph under them, some have ${String(STORY_LIMITS.pictures.paragraphsUnderOne)}. At most ${String(STORY_LIMITS.pictures.most)} pictures.
+- The first paragraph of a page tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that. A second paragraph on the same page has "see": "the same". It may tell what somebody thought, wanted or was told at that very moment, or what it would cost them. When it tells anything that a reader would like to see, it is the next page, with a picture of its own.
 - What people thought, decided, doubted, or were called never has a page of its own.
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
 - Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again.

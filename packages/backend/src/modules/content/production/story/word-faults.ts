@@ -72,7 +72,7 @@ function pageFaults(story: WrittenStory): readonly Fault[] {
       .filter(({ more }) => more.length >= paragraphsUnderOne)
       .map(({ more }) => ({
         at: `paragraphs.${String(Number(more.at(-1)?.id.slice(1)) - 1)}`,
-        problem: `it is the ${String(more.length + 1)}th paragraph under one picture; at most ${String(paragraphsUnderOne)}. Let us see something new here`,
+        problem: `there are ${String(more.length + 1)} paragraphs under one picture; at most ${String(paragraphsUnderOne)}. Let us see something new here`,
       })),
   ];
 }

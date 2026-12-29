@@ -2,7 +2,7 @@ import type { Staging } from '@knowscroll/scroll-model/stage';
 import { staysWithPicture, wordsOfParagraph, type WrittenStory } from './story-writer.js';
 
 /**
- * A story is a picture book. Under one picture stand the paragraph that tells what it shows, and at most two more that stay with it.
+ * A story is a picture book. Under one picture stand the paragraph that tells what it shows, and sometimes a second one that stays with it.
  * Whoever makes the pictures works on pages; at the end `underEveryParagraph` gives each paragraph its picture.
  */
 export interface Page {
@@ -33,6 +33,51 @@ export function pagesOf(story: WrittenStory): readonly Page[] {
       ? [...pages.slice(0, -1), { ...page, more: [...page.more, { id, text }] }]
       : [...pages, { id, text, more: [], see: paragraph.see, quote }];
   }, []);
+}
+
+type Paragraph = WrittenStory['paragraphs'][number];
+const isQuote = (paragraph: Paragraph | undefined): boolean => paragraph !== undefined && 'quote' in paragraph;
+
+/** For each paragraph the place of the one that opens its page. */
+const openersOf = ({ paragraphs }: WrittenStory): readonly number[] => {
+  let opener = 0;
+  return paragraphs.map((paragraph, index) => {
+    if (isQuote(paragraph) || !staysWithPicture(paragraph)) opener = index;
+    return opener;
+  });
+};
+
+/** A story of which only some paragraphs are left, and the places these had before. */
+export interface Shorter {
+  readonly story: WrittenStory;
+  readonly kept: readonly number[];
+}
+
+/**
+ * The story with these paragraphs in the place of its own; null is one that goes. A page that loses its first paragraph keeps its picture
+ * for the next one. What stood behind a quotation goes with it.
+ */
+export function onlyParagraphs(story: WrittenStory, paragraphs: readonly (Paragraph | null)[]): Shorter {
+  const openers = openersOf(story);
+  const opened = new Set<number>();
+  const kept: number[] = [];
+  const left = paragraphs.flatMap((paragraph, at): Paragraph[] => {
+    const opener = openers[at] ?? at;
+    const page = story.paragraphs[opener];
+    if (paragraph === null || page === undefined) return [];
+    if (isQuote(page) && opener !== at && !opened.has(opener)) return [];
+    const first = !opened.has(opener);
+    opened.add(opener);
+    kept.push(at);
+    return [first ? { ...paragraph, see: page.see } : paragraph];
+  });
+  return { story: { ...story, paragraphs: left }, kept };
+}
+
+/** The pages of which something is left when only these paragraphs are, in order, by the ids they had. */
+export function pagesLeft(story: WrittenStory, kept: readonly number[]): readonly string[] {
+  const openers = openersOf(story);
+  return [...new Set(kept.map((at) => openers[at] ?? at))].map((opener) => `p${String(opener + 1)}`);
 }
 
 /** All the words that are read under one picture. */

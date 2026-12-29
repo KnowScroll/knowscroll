@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
+import { onlyParagraphs } from './pages.js';
 import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
 import { paragraphOfFault } from './word-faults.js';
 
@@ -181,25 +182,38 @@ export const factFaults = (unproven: readonly Unproven[]): readonly Fault[] =>
     problem: `the passages do not say "${words}": ${problem}. Say only what they say, cite the passage that says it, or leave it out`,
   }));
 
+/** It points at somebody or something that was named before: when that is cut, it points at the wrong one. */
+const POINTS_BACK = /\b(?:he|she|they|it|him|her|them|his|its|their|this|that|these|those|there|so)\b/iu;
+
+/** What is left of a paragraph: also without the sentences that lean on one that is gone. */
+function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
+  let cut = false;
+  const kept = splitSentences(text).filter((sentence) => {
+    const goes = wrong.has(sentence) || (cut && POINTS_BACK.test(sentence));
+    cut ||= goes;
+    return !goes;
+  });
+  return kept.join(' ');
+}
+
 /**
  * The last resort: takes out the unproven sentences and the paragraphs that code found wrong. Null when the title or the line under it
- * is wrong, because a story cannot do without them.
+ * is wrong, because a story cannot do without them. A picture that loses its paragraph goes on with the next one that stood under it.
  */
 export function withoutWrong(
   story: WrittenStory,
   unproven: readonly Unproven[],
   faults: readonly Fault[],
-): WrittenStory | null {
+): { readonly story: WrittenStory; readonly kept: readonly number[] } | null {
   const places = faults.map(paragraphOfFault);
   if (places.includes(null) || unproven.some(({ sentence }) => typeof sentence.at !== 'number')) return null;
-  const paragraphs = story.paragraphs.flatMap((paragraph, at) => {
-    if (places.includes(at)) return [];
+  const left = story.paragraphs.map((paragraph, at) => {
+    if (places.includes(at)) return null;
     const wrong = new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
-    if (wrong.size === 0) return [paragraph];
-    if ('quote' in paragraph) return [];
-    const kept = splitSentences(paragraph.text).filter((text) => !wrong.has(text));
-    const text = kept.join(' ');
-    return text === '' ? [] : [{ ...paragraph, text, strong: strongIn(text, paragraph.strong) }];
+    if (wrong.size === 0) return paragraph;
+    if ('quote' in paragraph) return null;
+    const text = withoutSentences(paragraph.text, wrong);
+    return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
   });
-  return { ...story, paragraphs };
+  return onlyParagraphs(story, left);
 }

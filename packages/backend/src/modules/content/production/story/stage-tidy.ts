@@ -1,9 +1,10 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import { isThingName, STAGE_LIMITS, THINGS, type ThingEntry } from '@knowscroll/scroll-model/stage';
+import { isThingName, lookInYear, STAGE_LIMITS, THINGS, type ThingEntry } from '@knowscroll/scroll-model/stage';
+import { tidyShot } from './stage-shot.js';
 
 /**
- * Reads a slip that can only mean one thing as that thing: two that meet without a left and a right, a wide view that does not list what the
- * stage holds. What only decorates (a number or a label the text does not say, a state a thing does not have) is left out. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
+ * Reads a slip that can only mean one thing as that thing: a man of 1776 in the clothes of 1900, a meeting without a left and a right. What
+ * only decorates (a number or a label the text does not say, a state a thing does not have) is left out. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
  */
 type Json = unknown;
 type Fields = Readonly<Record<string, Json>>;
@@ -13,26 +14,6 @@ const listOf = (value: Json): readonly Json[] => (Array.isArray(value) ? value :
 const without = (fields: Fields, ...keys: readonly string[]): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([key]) => !keys.includes(key)));
 
-const MOST_IN_VIEW = { wide: 5, 'line-up': 6 } as const;
-
-/** Two that meet stand left and right. Whoever names one of them "main" means the side that is still free. */
-function tidyMeeting(beat: Fields): Json {
-  const others = [beat.main, beat.from, beat.small].filter((each) => typeof each === 'string');
-  const left = beat.left ?? others.shift();
-  const right = beat.right ?? others.shift();
-  return left === undefined || right === undefined ? beat : { ...without(beat, 'main', 'from', 'small'), left, right };
-}
-
-function tidySceneBeat(beat: Json, things: readonly string[]): Json {
-  if (isFields(beat) && beat.shot === 'meet') return tidyMeeting(beat);
-  if (!isFields(beat) || (beat.shot !== 'wide' && beat.shot !== 'line-up') || beat.things !== undefined) return beat;
-  const named = [beat.main, beat.small, beat.left, beat.right, beat.from].filter((each) => typeof each === 'string');
-  const inView = named.length >= 2 ? named : things;
-  return inView.length <= MOST_IN_VIEW[beat.shot]
-    ? { ...without(beat, 'main', 'small', 'left', 'right', 'from'), things: inView }
-    : beat;
-}
-
 /** A state that a thing does not have says nothing, so the thing stays as it was. */
 const hasState = (thing: Json, state: Json): boolean =>
   !isFields(thing) ||
@@ -41,17 +22,20 @@ const hasState = (thing: Json, state: Json): boolean =>
   typeof state !== 'string' ||
   THINGS[thing.is].states.includes(state);
 
-/** A crowd of "scientists" looks like a "scientist". Any other look that a thing does not have is for the writer to choose again. */
-function lookOf({ is, look }: Fields): Json {
-  if (typeof is !== 'string' || !isThingName(is) || typeof look !== 'string') return look;
+/**
+ * A crowd of "scientists" looks like a "scientist", and a man looks like a man of the year the stage plays in. Any other look that a thing
+ * does not have is for the writer to choose again.
+ */
+function lookOf({ is, look }: Fields, year: Json): Json {
+  if (typeof is !== 'string' || !isThingName(is) || (look !== undefined && typeof look !== 'string')) return look;
   const entry: ThingEntry = THINGS[is];
-  const looks = entry.looks ?? [];
-  return looks.find((each) => `${each}s` === look || each === `${look}s`) ?? look;
+  const known = entry.looks?.find((each) => `${each}s` === look || each === `${String(look)}s`) ?? look;
+  return typeof year === 'number' ? lookInYear(is, known, year) : known;
 }
 
-function tidyThing(thing: Json): Json {
+function tidyThing(thing: Json, year: Json): Json {
   if (!isFields(thing)) return thing;
-  const look = lookOf(thing);
+  const look = lookOf(thing, year);
   const known = look === undefined ? thing : { ...thing, look };
   return hasState(thing, thing.state) ? known : without(known, 'state');
 }
@@ -137,13 +121,15 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
   const beats = listOf(stage.beats).map((beat) => tidyWords(beat, text));
   if (kind === 'scene') {
     const given = isFields(stage.things) ? stage.things : {};
-    const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing)]));
+    const year = yearOf(stage.year);
+    const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing, year)]));
+    const inPlace = (beat: Json): Json => (isFields(beat) ? tidyShot(beat, Object.keys(things)) : beat);
     return {
       ...stage,
-      ...(stage.year === undefined ? {} : { year: yearOf(stage.year) }),
+      ...(year === undefined ? {} : { year }),
       kind,
       things,
-      beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),
+      beats: beats.map((beat) => tidyNow(inPlace(beat), given)),
     };
   }
   return kind === 'sketch' ? tidySketch(stage, beats) : { ...stage, kind, beats };

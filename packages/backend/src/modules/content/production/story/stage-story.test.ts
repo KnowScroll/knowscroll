@@ -114,25 +114,15 @@ describe('the approved story', () => {
 });
 
 describe('staging a story', () => {
-  it('asks for one picture for a page, and gives it to every paragraph of the page', async () => {
+  it('asks for one picture for a page', async () => {
     const { story, plan } = TOLD;
     const stays = { text: 'It has burned all night.', strong: [], cites: [], see: 'the same' };
-    const told = { plan, story: { ...story, paragraphs: [...story.paragraphs.slice(0, 1), stays, stays] } };
+    const told = { plan, story: { ...story, paragraphs: [...story.paragraphs.slice(0, 1), stays] } };
     const one = JSON.parse(staging('lamp', 'dark')) as { stages: { beats: object[] }[] };
     one.stages[0]?.beats.splice(1);
     const { ask, eyes, requests } = scripted({ pictures: JSON.stringify(one), 'right-0': '{"p1":{"verdict":"good"}}' });
     expect(await stageStory(ask, eyes, told)).toMatchObject({
-      staging: {
-        stages: [
-          {
-            beats: [
-              { p: 'p1', shot: 'alone' },
-              { p: 'p2', shot: 'hold' },
-              { p: 'p3', shot: 'hold' },
-            ],
-          },
-        ],
-      },
+      staging: { stages: [{ beats: [{ p: 'p1', shot: 'alone' }] }] },
     });
     expect(requests.get('pictures')).toContain('under the same picture: It has burned all night.');
   });

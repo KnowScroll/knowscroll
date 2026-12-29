@@ -12,21 +12,29 @@ import { pageLines, wordsOfPage, type Page } from './pages.js';
 import { EXAMPLE_PAGES, EXAMPLE_SKETCHES, EXAMPLE_STAGING } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
 import { fitStage } from './stage-fit.js';
-import { withThread } from './stage-thread.js';
+import { threadThatCanBe, withThread } from './stage-thread.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each page is read. The words are finished and do not change any more. */
 export const STAGE_WRITER_VERSION = 'stage-writer.v9';
 
+/** How high the knee of a grown-up is, who is 46 high. */
+const KNEE = 14;
+
 /** A thing the library lacks, asked for by name. Another step draws it. */
-const WantedThing = z.strictObject({
-  /** What it looked like, in one line: "a small wooden harp with seven strings". */
-  words: z.string().min(3).max(200),
-  /** A thorn is smaller than anything that can be drawn on a stage, so it is drawn as small as things get. */
-  height: z.number().transform((height) => Math.min(300, Math.max(6, height))),
-  rest: z.enum(['ground', 'water', 'table', 'air']),
-});
+const WantedThing = z
+  .strictObject({
+    /** What it looked like, in one line: "a small wooden harp with seven strings". */
+    words: z.string().min(3).max(200),
+    /** A thorn is smaller than anything that can be drawn on a stage, so it is drawn as small as things get. */
+    height: z.number().transform((height) => Math.min(300, Math.max(6, height))),
+    rest: z.enum(['ground', 'water', 'table', 'air']),
+  })
+  // What is no higher than a knee would be lost on the floor.
+  .transform((thing) =>
+    thing.rest === 'ground' && thing.height < KNEE ? { ...thing, rest: 'table' as const } : thing,
+  );
 export type WantedThing = z.infer<typeof WantedThing>;
 export const MOST_WANTED = 3;
 
@@ -194,16 +202,16 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
     whole: [input.title, ...input.pages.map(wordsOfPage)].join('\n'),
     paragraphs: new Map(input.pages.map((page) => [page.id, page.text])),
   };
+  const tidy = reply.stages.map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)));
+  const thread = threadThatCanBe(tidy, reply.thread);
   const checked = checkStaging(
     {
       language: STAGE_LANGUAGE_VERSION,
-      thread: reply.thread,
+      thread,
       colour: reply.colour,
       stages: withThread(
-        reply.stages
-          .map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)))
-          .map((stage) => fitStage(withBlankSketch(stage), reply.thread)),
-        reply.thread,
+        tidy.map((stage) => fitStage(withBlankSketch(stage), thread)),
+        thread,
       ),
       drawings: Object.entries(wanted).map(([name, thing]) => blank(drawingId(name), thing)),
     },

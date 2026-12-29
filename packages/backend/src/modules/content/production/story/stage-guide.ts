@@ -83,8 +83,8 @@ const SCENES = `SCENES: people and things in a place.
   alone (main): one thing, large.
   meet (left, right): two things face each other.
   approach (main, from): "from" comes up behind "main": it follows, chases, arrives.
-  beside (main, small): someone or something small beside something huge.
-  wide (things: 2 to 5): the place with all of them in it, at their true sizes. Everything in it is small, so it is for arriving somewhere, not for showing what happens: at most one page in four, and best with two or three things.
+  beside (main, small): someone small beside something huge.
+  wide (things: 2 to 5): the place with all of them in it, all small: for arriving somewhere, not for what happens. At most one page in four.
   line-up (things: 2 to 6): a row, read from left to right.
   many (main): a great number of one thing. Give the number in "now". Only for things with a count.
   close (main, part): a detail. The picture moves close to one part.

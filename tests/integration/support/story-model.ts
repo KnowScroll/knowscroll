@@ -115,6 +115,8 @@ const REPLIES: readonly (readonly [begins: string, reply: unknown])[] = [
   ['expert-', { times: [], who: [], claims: [], wrong: [] }],
   ['pictures', pictures],
   ['right-', verdicts],
+  // Every page fits its picture already.
+  ['fit', { pages: {} }],
 ];
 
 /** The step a request of the harness is for. */

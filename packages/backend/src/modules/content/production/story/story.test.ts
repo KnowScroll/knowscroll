@@ -111,7 +111,7 @@ describe('the words step', () => {
         text: filler(index),
         strong: [],
         cites: [],
-        see: index % 3 === 2 ? `Keeper ${LETTERS[index] ?? ''} on the stairs.` : 'the same',
+        see: index % 2 === 1 ? `Keeper ${LETTERS[index] ?? ''} on the stairs.` : 'the same',
       })),
     ],
   });
@@ -243,7 +243,8 @@ describe('the words step', () => {
     expect(problems(read(good, { paragraphs: [...paragraphs.slice(0, 11), end] }))).toBe('');
   });
   it('wants few pictures, and none that lasts too long', () => {
-    const { paragraphs } = story(good);
+    const more = { text: filler(11), strong: [], cites: [], see: 'the same' };
+    const paragraphs = [...story(good).paragraphs, more];
     const seeing = (see: (index: number) => string) => ({
       paragraphs: paragraphs.map((each, index) => (index === 0 ? each : { ...each, see: see(index) })),
     });
@@ -254,7 +255,7 @@ describe('the words step', () => {
           seeing((index) => `Picture ${String(index)}`),
         ),
       ),
-    ).toContain('12 different pictures');
+    ).toContain('13 different pictures');
     expect(
       problems(
         read(
@@ -262,7 +263,7 @@ describe('the words step', () => {
           seeing(() => 'the same'),
         ),
       ),
-    ).toContain('12th paragraph under one picture');
+    ).toContain('13 paragraphs under one picture');
     expect(problems(read({ ...good, see: 'the same' }))).toContain('no picture before it');
   });
   it('asks for what there is to see in every paragraph', () => {
@@ -406,7 +407,7 @@ describe('the fact check', () => {
     expect(result).toMatchObject({ ok: true, value: [{ words: 'were afraid', sentence: { at: 0 } }] });
     if (!result.ok) return;
     expect(factFaults(result.value)[0]).toMatchObject({ at: 'paragraphs.0' });
-    expect(withoutWrong(story, result.value, [])?.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
+    expect(withoutWrong(story, result.value, [])?.story.paragraphs[0]).toMatchObject({ text: 'The lamp was dark.' });
   });
   it('takes a proof in pieces, and none that stands in no passage', () => {
     const result = readFacts(reply(said(3, 'the lamp had gone out'), said(4, 'The lamp … was reported dark')), input);

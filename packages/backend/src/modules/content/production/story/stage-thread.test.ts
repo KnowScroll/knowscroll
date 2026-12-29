@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withThread } from './stage-thread.js';
+import { threadThatCanBe, withThread } from './stage-thread.js';
 
 const ROOM = { kind: 'scene', place: 'cliff', light: 'day', weather: 'clear' };
 const CLIP = { is: 'paperclip', state: 'whole' };
@@ -37,6 +37,16 @@ describe('the thread of a story', () => {
       things: { 'clip-here': TRUCK },
       beats: [{ main: 'clip-here', now: { 'clip-here': 'driving' }, label: { on: 'clip-here' } }],
     });
+  });
+
+  it('is another thing when the one that was named can never be yellow', () => {
+    const cloth = { ...ROOM, things: { clip: TRUCK, lamp: CLIP }, beats: [{ p: 'p1', shot: 'alone', main: 'clip' }] };
+    const other = { ...ROOM, things: { pin: CLIP }, beats: [{ p: 'p2', shot: 'alone', main: 'pin' }] };
+    expect(threadThatCanBe([other, cloth, cloth], 'clip')).toBe('lamp');
+    const own = { ...ROOM, things: { clip: CLIP }, beats: [{ p: 'p1', shot: 'alone', main: 'clip' }] };
+    expect(threadThatCanBe([cloth, own], 'clip')).toBe('clip');
+    // One that is named and stands nowhere is a fault that the writer hears of.
+    expect(threadThatCanBe([cloth], 'moon')).toBe('moon');
   });
 
   it('leaves alone what it cannot read, and a picture that is somebody\u2019s words', () => {

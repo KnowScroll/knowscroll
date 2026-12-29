@@ -8,12 +8,12 @@ import { withAccounting } from '../receipts.js';
 import {
   PICTURE_CHECK_VERSION,
   STORY_PLAN_VERSION,
+  finishStory,
   stageStory,
   tellStory,
   type Ask,
   type Eyes,
-  type StagedStory,
-  type ToldStory,
+  type FinishedStory,
 } from '../story/index.js';
 import type { ProductionRow } from '../store.js';
 import type { ProductionSubject } from '../subject.js';
@@ -52,8 +52,7 @@ export interface StoryStageOperations {
 }
 
 type Made =
-  | { readonly kind: 'made'; readonly told: ToldStory; readonly staged: StagedStory }
-  | { readonly kind: 'refused'; readonly code: string };
+  { readonly kind: 'made'; readonly finished: FinishedStory } | { readonly kind: 'refused'; readonly code: string };
 
 async function makeStory(ask: Ask, eyes: Eyes, research: Parameters<typeof tellStory>[1]): Promise<Made> {
   const told = await tellStory(ask, research);
@@ -61,7 +60,7 @@ async function makeStory(ask: Ask, eyes: Eyes, research: Parameters<typeof tellS
   if (told.kind === 'failed') return { kind: 'refused', code: `story_${told.step}` };
   const staged = await stageStory(ask, eyes, told);
   if (staged.kind === 'failed') return { kind: 'refused', code: `story_${staged.step}` };
-  return { kind: 'made', told, staged };
+  return { kind: 'made', finished: await finishStory(ask, research, told, staged) };
 }
 
 /**
@@ -124,7 +123,7 @@ export function makeStoryStage(
       return ops.end(row, 'rejected', ['story_check_unreadable'], [], steps.opened());
     }
     if (made.kind === 'refused') return ops.end(row, 'rejected', [made.code], [], steps.opened());
-    const { told, staged } = made;
+    const { told, staging, verdicts } = made.finished;
     // The run whose plan was followed stands for the job: a plan that had to be mended is a later run than the first.
     const plan = steps.answered().findLast(({ version }) => version === STORY_PLAN_VERSION);
     if (plan === undefined) throw new Error('STORY_WITHOUT_PLAN');
@@ -134,8 +133,7 @@ export function makeStoryStage(
         revision: row.target_revision,
         explanationUnitId: subject.identity.explanationUnitId,
       },
-      told,
-      staged,
+      made.finished,
       { passages, pages },
       { kind: 'model', runId: plan.runId, steps: stepsOfRecord(plan, steps.answered(), arm) },
     );
@@ -153,8 +151,8 @@ export function makeStoryStage(
       plan.runId,
       steps.opened().filter(({ runId }) => runId !== plan.runId),
       {
-        check: { checker: PICTURE_CHECK_VERSION, verdicts: staged.verdicts },
-        share: await arm.photographForLinks({ title: told.story.title, staging: staged.staging }),
+        check: { checker: PICTURE_CHECK_VERSION, verdicts },
+        share: await arm.photographForLinks({ title: told.story.title, staging }),
       },
     );
   };

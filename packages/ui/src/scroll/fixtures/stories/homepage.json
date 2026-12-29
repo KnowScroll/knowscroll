@@ -128,7 +128,7 @@
         "things": {
           "grid": {
             "is": "screen",
-            "state": "filling"
+            "state": "empty"
           },
           "counter": {
             "is": "paper",
@@ -219,7 +219,7 @@
             "p": "p5",
             "now": {
               "first": "written",
-              "grid": "filling"
+              "grid": "few"
             }
           },
           {
@@ -256,7 +256,7 @@
             "p": "p7",
             "number": "999,000",
             "now": {
-              "grid": "filling"
+              "grid": "full"
             }
           },
           {

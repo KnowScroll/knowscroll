@@ -65,7 +65,7 @@ const Verdict = z.object({ verdict: z.enum(VERDICTS), why: z.string().default(''
 export type Verdict = z.infer<typeof Verdict>;
 export type Verdicts = Readonly<Record<string, Verdict>>;
 
-const COMPARE = `You check the pictures of a short true story on a phone, a picture book with one picture for each page. For each page you get its "words", what was "asked" of its picture, and what the picture shows.
+const COMPARE = `You check the pictures of a short true story on a phone, a picture book with one picture for each page. For each page you get its "words", what was "asked" of its picture when that is known, and what the picture shows.
 - "shown" comes from a library of good drawings: it is exactly that, and nobody mistakes it. Ask only whether it is the right thing to show here.
 - "meant" and "seen" stand together when the picture was built for this story. "meant" is what it should be. "seen" is what a stranger made of it who does not know the story. They often have the wrong name for a thing, so go by the form they describe. "A box that hangs from a wheel in a tall frame" has the form of a lift: good. "A board with a block, a coil and two bars" has the form of nothing: unreadable, however well it was meant.
 Give each picture one verdict:
@@ -94,7 +94,7 @@ export function askWhetherRight(
     const { id } = page;
     if (!asked.includes(id)) return [];
     const saw = seen[id];
-    const wanted = `${id}\n  words: ${wordsOfPage(page)}\n  asked: ${page.see}`;
+    const wanted = `${id}\n  words: ${wordsOfPage(page)}${page.see === '' ? '' : `\n  asked: ${page.see}`}`;
     if (saw === undefined) return [`${wanted}\n  shown: ${told[id] ?? ''}`];
     const unclear = saw.unclear === '' ? '' : ` UNCLEAR: ${saw.unclear}`;
     return [`${wanted}\n  meant: ${told[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
