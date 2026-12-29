@@ -8,6 +8,7 @@ import type {
   ProposeOutcome,
 } from '../../../../reasoning/public.js';
 import {
+  EXPERT_READ_VERSION,
   FACT_CHECK_VERSION,
   PICTURE_CHECK_VERSION,
   STAGE_WRITER_VERSION,
@@ -83,6 +84,7 @@ export function versionOfStep(step: string): string {
   if (step === 'edit') return STORY_EDITOR_VERSION;
   if (step === 'draft' || step.startsWith('edit-') || step.startsWith('mended')) return STORY_WRITER_VERSION;
   if (step.startsWith('facts')) return FACT_CHECK_VERSION;
+  if (step.startsWith('expert-')) return EXPERT_READ_VERSION;
   if (step.startsWith('pictures')) return STAGE_WRITER_VERSION;
   if (step.startsWith('thing-')) return THING_MAKER_VERSION;
   if (step.startsWith('sketch-')) return SKETCH_WRITER_VERSION;

@@ -111,6 +111,7 @@ const REPLIES: readonly (readonly [begins: string, reply: unknown])[] = [
   ['edit', story],
   ['mended', { paragraphs: {} }],
   ['facts', facts],
+  ['expert-', { times: [], who: [], claims: [], wrong: [] }],
   ['pictures', pictures],
   ['right-', verdicts],
 ];

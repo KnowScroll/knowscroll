@@ -131,7 +131,7 @@ function standsIn(piece: string, text: string): boolean {
 }
 
 /** Every piece of a proof stands in a passage. Left-out words cut it into pieces, whoever wrote it so. */
-function isProof(proof: string | readonly string[], texts: readonly string[]): boolean {
+export function isProof(proof: string | readonly string[], texts: readonly string[]): boolean {
   const pieces = [proof]
     .flat()
     .flatMap((piece) => piece.split(/\s*(?:…|\.{3})\s*/u))
