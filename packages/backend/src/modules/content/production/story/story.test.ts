@@ -291,6 +291,17 @@ describe('the pictures step', () => {
     const read = readPictures(reply(stage, { make }), input);
     expect(read).toMatchObject({ ok: true, value: { wanted: make } });
   });
+  it('puts a mended stage where its paragraphs are, whatever number it was sent under', () => {
+    const stage = (light: string, ...ps: string[]) => ({ kind: 'scene', light, beats: ps.map((p) => ({ p })) });
+    const before = JSON.stringify({ stages: [stage('day', 'p1'), stage('day', 'p2', 'p3'), stage('day', 'p4')] });
+    const lay = (stages: object) =>
+      (JSON.parse(layPictures(before, JSON.stringify({ stages }))) as { stages: { light: string }[] }).stages.map(
+        ({ light }) => light,
+      );
+    expect(lay({ 1: stage('night', 'p4') })).toEqual(['day', 'day', 'night']);
+    expect(lay({ 1: stage('night', 'p2') })).toEqual(['day', 'night', 'day']);
+    expect(lay({ 0: { light: 'dusk' } })).toEqual(['dusk', 'day', 'day']);
+  });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
     for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'bicycle pump', 'SKETCHES:'])

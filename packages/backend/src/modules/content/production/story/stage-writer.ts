@@ -209,6 +209,24 @@ function laidOver(old: unknown, mend: unknown): unknown {
   return before.success && after.success && after.data.kind === undefined ? { ...before.data, ...after.data } : mend;
 }
 
+const Named = z.looseObject({ beats: z.array(z.looseObject({ p: z.string() })) });
+const paragraphsIn = (stage: unknown): string => (Named.safeParse(stage).data?.beats ?? []).map(({ p }) => p).join();
+
+/**
+ * The mended stages by the place of the stage each one mends. A model miscounts its stages, but not its paragraphs: a stage that has all the
+ * paragraphs of another one is meant for that one.
+ */
+function byPlace(old: readonly unknown[], mended: Readonly<Record<string, unknown>>): ReadonlyMap<number, unknown> {
+  const places = old.map(paragraphsIn);
+  return new Map(
+    Object.entries(mended).map(([index, stage]) => {
+      const told = paragraphsIn(stage);
+      const meant = told === '' ? -1 : places.indexOf(told);
+      return [meant < 0 ? Number(index) : meant, stage] as const;
+    }),
+  );
+}
+
 /** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
 export function layPictures(before: string, reply: string): string {
   const [old, json] = [readJsonReply(before), readJsonReply(reply)];
@@ -217,10 +235,11 @@ export function layPictures(before: string, reply: string): string {
   const { stages, make, ...rest } = mend.data;
   const oldStages = Array.isArray(base.data.stages) ? base.data.stages : [];
   const things = Object.keys({ ...base.data.make, ...make });
+  const mended = byPlace(oldStages, Array.isArray(stages) || stages === undefined ? {} : stages);
   return JSON.stringify({
     ...base.data,
     ...rest,
-    stages: Array.isArray(stages) ? stages : oldStages.map((stage, index) => laidOver(stage, stages?.[String(index)])),
+    stages: Array.isArray(stages) ? stages : oldStages.map((stage, index) => laidOver(stage, mended.get(index))),
     make: Object.fromEntries(things.map((name) => [name, laidOver(base.data.make?.[name], make?.[name])])),
   });
 }
