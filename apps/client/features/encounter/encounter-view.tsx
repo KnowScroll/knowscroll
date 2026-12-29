@@ -22,6 +22,7 @@ export function EncounterView({
   readonly session: EncounterSession;
   readonly foreground: boolean;
   readonly back: () => void;
+  /** How to move around a Reel, for a person's first one. */
   readonly hint: ReactNode;
   /** A Reel on a desktop is drawn as a card with its controls around it (D01). */
   readonly framed?: boolean;
@@ -38,14 +39,6 @@ export function EncounterView({
       framed={framed}
     />
   ) : (
-    <ScrollEncounter
-      scope={scope}
-      entry={entry}
-      state={state}
-      session={session}
-      foreground={foreground}
-      back={back}
-      hint={hint}
-    />
+    <ScrollEncounter scope={scope} entry={entry} state={state} session={session} foreground={foreground} back={back} />
   );
 }

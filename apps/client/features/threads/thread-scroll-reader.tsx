@@ -1,22 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import {
-  createScopedBlockStateStore,
-  createThreadPlaces,
-  type AccountScope,
-  type ThreadPlacesController,
-} from '@knowscroll/client-core';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createThreadPlaces, type AccountScope, type ThreadPlacesController } from '@knowscroll/client-core';
 import type { ContentThreadRef, ThreadEpisode } from '@knowscroll/contracts';
-import { Banner, Button, StateBlock } from '@knowscroll/ui';
+import { StateBlock } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
 import { PartEnd } from './part-end';
-import { ShareFromScrollSheet } from './share-from-scroll-sheet';
-import { OpenScroll, ThreadScrollArticle, ThreadScrollV2 } from './scroll-open';
+import { OpenScroll, ThreadScroll } from './scroll-open';
 import { partFromParam, readInThreadHref, threadHref, threadRefFromParams } from './thread-links';
-import { useSnippetSend } from './use-snippet-send';
 import { askToWatch } from './watch-next';
 
 const VERSION = 'content-thread.v1' as const;
@@ -103,9 +95,6 @@ function ReaderBody({
   useEffect(() => {
     if (part !== undefined) void places.load();
   }, [part, places]);
-  const [sharing, setSharing] = useState(false);
-  const send = useSnippetSend(scope, thread);
-  const store = useMemo(() => createScopedBlockStateStore(scope.storage), [scope]);
   const backToThread = () => router.replace(threadHref(thread));
   // The thread is usually the screen before this one; on a reloaded address there is nothing before it.
   const leave = () => (router.canGoBack() ? router.back() : backToThread());
@@ -115,68 +104,16 @@ function ReaderBody({
     );
   const started = part === undefined ? null : <StartedPart places={places} part={part} />;
   return (
-    <OpenScroll
-      scope={scope}
-      assetId={assetId}
-      onBack={leave}
-      v2={(scroll) => (
+    <OpenScroll scope={scope} assetId={assetId} onBack={leave}>
+      {(scroll) => (
         <>
           {started}
-          <ThreadScrollV2
+          <ThreadScroll
             scope={scope}
             scroll={scroll}
             onBack={leave}
             endSlot={finish}
             thread={{ ref: thread, name: 'this thread' }}
-          />
-        </>
-      )}
-    >
-      {(scroll) => (
-        <>
-          {started}
-          <ThreadScrollArticle
-            scope={scope}
-            scroll={scroll}
-            store={store}
-            endSlot={finish}
-            floating={
-              send.status === 'sent' ? undefined : (
-                <Button
-                  label="Share from this Scroll"
-                  icon="share"
-                  size="sm"
-                  onPress={() => setSharing(true)}
-                  testID="share-from-scroll"
-                />
-              )
-            }
-            afterHeader={
-              send.status === 'sent' ? (
-                <View accessibilityLiveRegion="polite">
-                  <Banner kind="info" lead="Shared to the thread." message="Your friends can open it from there." />
-                  <Button label="Back to the thread" variant="primary" onPress={backToThread} />
-                </View>
-              ) : undefined
-            }
-          />
-          <ShareFromScrollSheet
-            visible={sharing && send.status !== 'sent'}
-            document={scroll.document}
-            store={store}
-            threadName="this thread"
-            status={send.status}
-            onClose={() => setSharing(false)}
-            onShare={(anchor, note) =>
-              void send
-                .send({
-                  kind: 'snippet',
-                  target: { assetId: scroll.assetId, assetRevision: scroll.assetRevision },
-                  anchor,
-                  ...(note === '' ? {} : { note }),
-                })
-                .then(() => setSharing(false))
-            }
           />
         </>
       )}
@@ -186,7 +123,7 @@ function ReaderBody({
 
 /**
  * `/threads/<id>/read/<assetId>`: a Scroll of the thread, read in full, with a way to share a
- * passage or a block back into the thread. Reading here is an ordinary encounter of the original
+ * moment of it back into the thread. Reading here is an ordinary encounter of the original
  * Scroll; the share control only writes a message into the thread.
  */
 export function ThreadScrollReaderScreen(params: {

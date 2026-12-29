@@ -191,14 +191,14 @@ describe('Keep place HTTP in installed release (actual adapters, no network prov
   });
   it('preserves Scroll top-level anchor and fractional logical offset, refuses disclosure/nonexistent anchors without effects', async () => {
     const f = await fixture('ordinary'),
-      c = command(f, 0, { kind: 'scroll', blockId: 'violet-eye', offsetWithinBlock: 19.875 });
+      c = command(f, 0, { kind: 'scroll', blockId: 'p4', offsetWithinBlock: 19.875 });
     expect(await set(f, c)).toMatchObject({ acceptedPlaceRevision: 1 });
     expect(await read(f, 'web')).toMatchObject({ place: { position: c.position } });
     const before = await snapshot(f);
     await problem(
       await post(
         setPath,
-        command(f, 1, { kind: 'scroll', blockId: 'violet-eye-cones', offsetWithinBlock: 1.25 }),
+        command(f, 1, { kind: 'scroll', blockId: 'no-such-paragraph', offsetWithinBlock: 1.25 }),
         headers(f),
       ),
       'UNPROCESSABLE_REQUEST',
@@ -409,11 +409,7 @@ describe('Keep place HTTP in installed release (actual adapters, no network prov
       });
       await entered.promise;
       const start = performance.now(),
-        pending = post(
-          setPath,
-          command(f, 0, { kind: 'scroll', blockId: 'sim-a', offsetWithinBlock: 10.25 }),
-          headers(f),
-        );
+        pending = post(setPath, command(f, 0, { kind: 'scroll', blockId: 'p4', offsetWithinBlock: 10.25 }), headers(f));
       await waitBlocked(pid);
       release.open();
       await held;
@@ -474,7 +470,7 @@ describe('Keep place HTTP in installed release (actual adapters, no network prov
       const position =
         variant === 'reel'
           ? { kind: 'reel', positionMs: 1823.125 }
-          : { kind: 'scroll', blockId: variant === 'maximal' ? 'sim-a' : 'violet-eye', offsetWithinBlock: 33.875 };
+          : { kind: 'scroll', blockId: 'p4', offsetWithinBlock: 33.875 };
       const write = async () => {
         const r = await set(f, command(f, revision, position));
         expect(r.acceptedPlaceRevision).toBe(++revision);

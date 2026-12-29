@@ -1,99 +1,16 @@
 import { createHash } from 'node:crypto';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, canonicalSha256, sha256Hex, utf8ByteLength } from './index.js';
-import { codeText, mentionsWebAddress, plainText, spanText } from './primitives.js';
+import { canonicalJson, canonicalSha256, utf8ByteLength } from './index.js';
+import { sha256Hex } from './sha256.js';
+import { mentionsWebAddress, plainText } from './primitives.js';
 import { fastestMs } from './test-support/timing.js';
-import { FIELD_LIMITS } from './limits.js';
-import { z } from './zod.js';
-import {
-  Span,
-  richText,
-  copiedRuns,
-  copiedWordMask,
-  copyMaterial,
-  copyWords,
-  countWords,
-  isGraphemeBoundary,
-  isUnitExponent,
-  numericTokens,
-  sentenceRanges,
-  splitsSurrogatePair,
-  truncateText,
-} from './text.js';
+import { countWords } from './text.js';
 
 /** Strings over any UTF-16 code unit, lone surrogates included. */
 const anyUnits = fc.string({
   unit: fc.integer({ min: 0, max: 0xffff }).map((unit) => String.fromCharCode(unit)),
   maxLength: 300,
-});
-
-describe('RichText fixed refinement metadata', () => {
-  it('identifies combined-length overflow without changing the limit or original issue message', () => {
-    const schema = richText(10);
-    const exact = [{ text: 'abcde' }, { text: 'fghij' }];
-    expect(schema.parse(exact)).toEqual(exact);
-    const result = schema.safeParse([{ text: 'abcde' }, { text: 'fghijk' }]);
-    expect(result.success).toBe(false);
-    if (result.success) throw new Error('Expected authored over-limit fixture to be refused');
-    expect(result.error.issues).toEqual([
-      { code: 'custom', path: [], message: 'text_too_long', params: { safeCode: 'rich_text_too_long' } },
-    ]);
-  });
-
-  it.each([' leading', 'trailing ', ' '])('identifies whole-text trimming for %j without normalizing it', (text) => {
-    const result = richText(20).safeParse([{ text }]);
-    expect(result.success).toBe(false);
-    if (result.success) throw new Error('Expected authored untrimmed fixture to be refused');
-    expect(result.error.issues).toEqual([
-      { code: 'custom', path: [], message: 'text_not_plain', params: { safeCode: 'rich_text_not_trimmed' } },
-    ]);
-  });
-
-  it('preserves golden accepted values, including meaningful spaces between differently marked spans', () => {
-    for (const spans of [
-      [{ text: 'Exact text.' }],
-      [{ text: 'A ' }, { text: 'marked', marks: ['strong'] }, { text: ' phrase.' }],
-      [{ text: 'Café 🌍' }],
-    ])
-      expect(richText(40).parse(spans)).toEqual(spans);
-  });
-
-  it('keeps malformed shapes and existing span-level refusals outside the new aggregate codes', () => {
-    for (const value of [
-      null,
-      'text',
-      { text: 'text' },
-      [{ text: 'two\nlines' }],
-      [{ text: 'Cafe\u0301' }],
-      [{ text: 'https://fixture.invalid' }],
-    ]) {
-      const result = richText(100).safeParse(value);
-      expect(result.success).toBe(false);
-      if (result.success) throw new Error('Expected authored invalid fixture to be refused');
-      expect(result.error.issues).not.toEqual([]);
-      for (const issue of result.error.issues) expect(issue).not.toHaveProperty('params.safeCode');
-    }
-  });
-
-  it('leaves the advisory input schema identical to the existing structural array shape', () => {
-    // Native schema conversion omits semantic refinements; fixed diagnostic params add no wire vocabulary.
-    const options = {
-      target: 'draft-07' as const,
-      io: 'input' as const,
-      unrepresentable: 'throw' as const,
-      cycles: 'throw' as const,
-      reused: 'ref' as const,
-    };
-    const current = z.toJSONSchema(z.strictObject({ spans: richText(10) }), options);
-    const structural = z.toJSONSchema(
-      z.strictObject({ spans: z.array(Span).min(1).max(FIELD_LIMITS.spansPerText) }),
-      options,
-    );
-    expect(current).toEqual(structural);
-    expect(JSON.stringify(current)).not.toContain('safeCode');
-    expect(JSON.stringify(current)).not.toContain('rich_text_');
-  });
 });
 
 describe('sha256Hex', () => {
@@ -241,11 +158,7 @@ describe('web address detection is linear (re-review of #254, MA-1)', () => {
   it('runs no scan on text over its length cap: the cap is the only refusal', () => {
     // Text that would also fail every other check: a web address, a control character, not NFC.
     const hostile = `${'a.com\u0007 Cafe\u0301 '.repeat(100)}end`;
-    for (const [schema, name] of [
-      [plainText(1, 50), 'plainText'],
-      [spanText(50), 'spanText'],
-      [codeText(50), 'codeText'],
-    ] as const) {
+    for (const [schema, name] of [[plainText(1, 50), 'plainText']] as const) {
       const result = schema.safeParse(hostile);
       expect(result.success, name).toBe(false);
       expect(
@@ -261,11 +174,7 @@ describe('web address detection is linear (re-review of #254, MA-1)', () => {
 
   it('costs milliseconds on a long over-limit field of every text kind', () => {
     const long = 'a.'.repeat(60_000);
-    for (const [schema, name] of [
-      [plainText(1, 90), 'plainText'],
-      [spanText(1_200), 'spanText'],
-      [codeText(4_000), 'codeText'],
-    ] as const) {
+    for (const [schema, name] of [[plainText(1, 90), 'plainText']] as const) {
       expect(
         fastestMs(() => schema.safeParse(long), 3),
         name,
@@ -274,228 +183,9 @@ describe('web address detection is linear (re-review of #254, MA-1)', () => {
   });
 });
 
-describe('sentence breaks (re-review of #254, MA-2)', () => {
-  const sentences = (text: string) => sentenceRanges(text).map(([start, end]) => text.slice(start, end));
-
-  it('ends a sentence at a terminator followed by closing quotes and brackets', () => {
-    expect(sentences('Venus spins once in 243 days (a very slow turn.) Mercury needs 59 days.')).toEqual([
-      'Venus spins once in 243 days (a very slow turn.)',
-      'Mercury needs 59 days.',
-    ]);
-    expect(sentences('He said "it is slow." Mercury needs 59 days.')).toEqual([
-      'He said "it is slow."',
-      'Mercury needs 59 days.',
-    ]);
-    expect(sentences('She said “it is slow.” Mercury needs 59 days.')).toEqual([
-      'She said “it is slow.”',
-      'Mercury needs 59 days.',
-    ]);
-    expect(sentences('Really?! Yes. [See below.] «Done.» Next')).toEqual([
-      'Really?!',
-      'Yes.',
-      '[See below.]',
-      '«Done.»',
-      'Next',
-    ]);
-  });
-
-  it('ends a sentence at an ellipsis and at full-width and CJK terminators', () => {
-    expect(sentences('Venus spins once in 243 days… Mercury needs 59 days.')).toEqual([
-      'Venus spins once in 243 days…',
-      'Mercury needs 59 days.',
-    ]);
-    expect(sentences('金星は243日で自転する。水星は59日です。')).toEqual([
-      '金星は243日で自転する。',
-      '水星は59日です。',
-    ]);
-    expect(sentences('本当ですか？はい！次です')).toEqual(['本当ですか？', 'はい！', '次です']);
-  });
-
-  it('ends a sentence at a period directly followed by a capital letter or a digit', () => {
-    expect(sentences('Venus spins once in 243 days.Mercury needs 59 days.')).toEqual([
-      'Venus spins once in 243 days.',
-      'Mercury needs 59 days.',
-    ]);
-    expect(sentences('Venus spins once in 243 days.59 more follow.')).toEqual([
-      'Venus spins once in 243 days.',
-      '59 more follow.',
-    ]);
-    expect(sentences('It ended."Then it began.')).toEqual(['It ended."', 'Then it began.']);
-  });
-
-  it('keeps decimals, versions, names and abbreviations inside a sentence', () => {
-    for (const text of [
-      'About 1.46 times as heavy',
-      'Version 2.0.1 shipped',
-      'It computes np.exp of the score',
-      'Use Node.js for this',
-      'Pi is 3.14159 or so... and then more',
-    ]) {
-      const parts = sentences(text);
-      // Only the ellipsis "... and" (a space after it) may split.
-      expect(parts.join(' ').replace(/\s+/gu, ' ')).toBe(text);
-      if (!text.includes('...')) expect(parts, text).toEqual([text]);
-    }
-  });
-
-  it('splits an abbreviation written with capitals, which only ever asks for another anchor', () => {
-    expect(sentences('Ask at the U.S. embassy')).toEqual(['Ask at the U.', 'S.', 'embassy']);
-  });
-
-  it('finds the same ranges however the text is chunked: ranges are ordered, disjoint and inside the text', () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 120 }), (text) => {
-        let previousEnd = 0;
-        for (const [start, end] of sentenceRanges(text)) {
-          expect(start).toBeGreaterThanOrEqual(previousEnd);
-          expect(end).toBeGreaterThan(start);
-          expect(end).toBeLessThanOrEqual(text.length);
-          previousEnd = end;
-        }
-      }),
-    );
-  });
-});
-
-describe('a unit exponent is notation (re-review of #254, minor 7)', () => {
-  it('is a superscript attached to the symbol before it, and nothing else', () => {
-    const exponent = (text: string) => numericTokens(text).map((token) => isUnitExponent(text, token));
-    expect(exponent('m/s²')).toEqual([true]);
-    expect(exponent('km²')).toEqual([true]);
-    expect(exponent('kg/m³')).toEqual([true]);
-    expect(exponent('s⁻¹')).toEqual([true]);
-    expect(exponent('10²')).toEqual([false]);
-    expect(exponent('m 3')).toEqual([false]);
-    expect(exponent('² alone')).toEqual([false]);
-    expect(exponent('m ²')).toEqual([false]);
-    expect(exponent('⅜ of m²')).toEqual([false, true]);
-  });
-});
-
 describe('text helpers', () => {
-  it('splits sentences at terminal punctuation followed by space, keeping decimals inside', () => {
-    const text = 'About 1.46 times. Twice as big! Why?\nNext line';
-    expect(sentenceRanges(text).map(([start, end]) => text.slice(start, end))).toEqual([
-      'About 1.46 times.',
-      'Twice as big!',
-      'Why?',
-      'Next line',
-    ]);
-  });
-
-  it('covers every non-space character of a text with its sentence ranges', () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 200 }), (text) => {
-        const covered = new Set<number>();
-        for (const [start, end] of sentenceRanges(text))
-          for (let index = start; index < end; index += 1) covered.add(index);
-        for (let index = 0; index < text.length; index += 1) {
-          if (!/\s/u.test(text.charAt(index))) expect(covered.has(index)).toBe(true);
-        }
-      }),
-    );
-  });
-
-  it('truncates at a word boundary without splitting a surrogate pair', () => {
-    fc.assert(
-      fc.property(fc.string({ unit: 'grapheme', maxLength: 300 }), fc.integer({ min: 2, max: 200 }), (text, max) => {
-        const out = truncateText(text, max);
-        if (text.length <= max) expect(out).toBe(text);
-        else {
-          expect(out.length).toBeLessThanOrEqual(max);
-          expect(out.endsWith('…')).toBe(true);
-          const kept = out.slice(0, -1);
-          expect(text.startsWith(kept)).toBe(true);
-          expect(splitsSurrogatePair(text, kept.length)).toBe(false);
-        }
-      }),
-    );
-  });
-
   it('counts whitespace-separated words', () => {
     expect(countWords('')).toBe(0);
     expect(countWords('  one two\nthree  ')).toBe(3);
-  });
-});
-
-describe('copied runs', () => {
-  const source = 'Each lunar month contains two sets of spring tides and two sets of neap tides, as the Moon circles.';
-
-  it('returns the whole stretch that the copy check refuses, in the sources’ own lower-case words', () => {
-    const text = 'Notice that each month has Two sets of spring tides, and two sets of neap tides! Then it ends.';
-    expect(copiedRuns(text, [source], 9)).toEqual(['two sets of spring tides and two sets of neap tides']);
-  });
-
-  it('returns nothing for a run shorter than the limit, and each distinct run once', () => {
-    expect(copiedRuns('Two sets of spring tides and two sets', [source], 9)).toEqual([]);
-    const twice = `${source} A different thought. ${source}`;
-    expect(copiedRuns(twice, [source], 9)).toEqual([source.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '')]);
-  });
-
-  it('finds runs from any source and separates runs that do not touch', () => {
-    const other = 'Sailors count the seconds between flashes to learn which lighthouse they are approaching.';
-    const text = `${other.slice(0, 60)} and then something new, then ${source.slice(0, 66)}.`;
-    expect(copiedRuns(text, [source, other], 9)).toHaveLength(2);
-  });
-});
-
-describe('copied words', () => {
-  const source = 'Each lunar month contains two sets of spring tides and two sets of neap tides, as the Moon circles.';
-
-  it('reads words the way the copy check does: lower case, letters and digits only', () => {
-    expect(copyWords('Notice: Two sets of spring-tides, 4,096 of them!')).toEqual([
-      'notice',
-      'two',
-      'sets',
-      'of',
-      'spring',
-      'tides',
-      '4',
-      '096',
-      'of',
-      'them',
-    ]);
-  });
-
-  it('marks each word that lies in a stretch of at least the size, even across a full stop', () => {
-    const material = copyMaterial([source], 9);
-    // The stretch starts in one sentence and ends in the next, so no sentence holds the nine words alone.
-    const words = copyWords(
-      'Other words first. Each lunar month contains two. Sets of spring tides and two sets. Then more.',
-    );
-    const mask = copiedWordMask(words, material, 9);
-    expect(words.filter((_word, index) => mask[index])).toEqual(
-      copyWords('Each lunar month contains two. Sets of spring tides and two sets.'),
-    );
-    expect(mask.filter(Boolean)).toHaveLength(12);
-    // Eight words in a row are not a stretch.
-    expect(copiedWordMask(copyWords('Each lunar month contains two sets of spring'), material, 9).some(Boolean)).toBe(
-      false,
-    );
-  });
-});
-
-describe('numeric tokens', () => {
-  it('finds digits, decimals, grouped numbers and other Unicode number forms', () => {
-    const text = 'About 4,096 words, 1.46 times, ⅜ as hard, distance², year MMXX and Ⅻ.';
-    expect(numericTokens(text).map(([start, end]) => text.slice(start, end))).toEqual(['4,096', '1.46', '⅜', '²', 'Ⅻ']);
-    expect(numericTokens('No numbers here.')).toEqual([]);
-  });
-});
-
-describe('grapheme boundaries', () => {
-  it('never split a base letter from its combining mark, an emoji sequence or a flag', () => {
-    const cases: Array<[string, number]> = [
-      ['q\u0307x', 1],
-      ['\u{1F469}\u200d\u{1F4BB}', 2],
-      ['\u{1F469}\u200d\u{1F4BB}', 3],
-      ['\u{1F1EC}\u{1F1E7}', 2],
-      ['a\u{1F30D}b', 2],
-    ];
-    for (const [text, offset] of cases) expect(isGraphemeBoundary(text, offset), `${text}@${offset}`).toBe(false);
-    expect(isGraphemeBoundary('q\u0307x', 2)).toBe(true);
-    expect(isGraphemeBoundary('abc', 0)).toBe(true);
-    expect(isGraphemeBoundary('abc', 3)).toBe(true);
-    expect(isGraphemeBoundary('abc', 4)).toBe(false);
   });
 });

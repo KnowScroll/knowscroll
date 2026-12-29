@@ -80,12 +80,7 @@ export function makeAnswerQuickAnswer(
     if (facts === undefined) return { kind: 'unavailable' };
     const accountId = await accountOf(recording.fenceOwn, scope);
     if (accountId === undefined) return { kind: 'skip' };
-    // The plainer words of the reader's own stop are the Scroll's too (D-085): the reader may have selected inside them.
-    const offered = [
-      ...facts.passages,
-      ...(facts.anchorSimple === undefined ? [] : [{ stopId: row.stopId, text: facts.anchorSimple }]),
-    ];
-    const passages = offered.map((passage, index): CitablePassage => ({ handle: handleOf(index), ...passage }));
+    const passages = facts.passages.map((passage, index): CitablePassage => ({ handle: handleOf(index), ...passage }));
     const owner: RunOwner = {
       accountId,
       universeId: scope.authority.universeId,

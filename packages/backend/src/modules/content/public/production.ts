@@ -17,7 +17,6 @@ export { FIND_PAGES_WORST_SECONDS } from '../domain/library/page-search.js';
  */
 export {
   produceScrollQueue,
-  produceAnswerQueue,
   produceScrollJob,
   produceScrollSingletonKey,
   ProduceScrollJobSchema,
@@ -35,23 +34,11 @@ export type {
   ProduceScroll,
 } from '../production/job.js';
 /**
- * The support check of a library Scroll (D-415): one check job for a held revision, and the sweep that hands over every held revision
- * that has no result. IDs only; the worker consumes both and sends the check after the delivery that held a revision.
- */
-export {
-  checkLibrarySupportQueue,
-  checkLibrarySupportJob,
-  sweepLibrarySupportQueue,
-  type CheckLibrarySupportJob,
-} from '../production/library-support-events.js';
-/**
  * The release step of the release policy (#674, D-418): a sweep every ten minutes that releases a held library Scroll the policy allows. IDs
  * only; the worker consumes it, and it is off until the owner switches the policy on.
  */
 export { sweepReleasePolicyQueue } from '../production/release-policy-events.js';
 export { libraryRecipes, planLibraryProduction, planRegeneration } from '../domain/library/serving.js';
-/** What the picture judge costs, for the operator's output (#895). */
-export { SONNET_PRICES } from '../domain/sonnet-prices.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -75,6 +62,16 @@ export type ChooseScrollRecipe = (
   options?: ChooseRecipeOptions,
 ) => Promise<ScrollRecipeChoice>;
 export const CHOOSE_SCROLL_RECIPE = Symbol('content.chooseScrollRecipe');
+/**
+ * Sends the production job of one take of a recipe outside any transaction. The queue keeps one job per recipe, version and take
+ * while one is queued or running, so asking twice reaches one job (`already_queued`); once it finished or failed, asking again
+ * resumes the same business run.
+ */
+export type EnqueueScrollProduction = (
+  recipe: string,
+  take: number,
+  priority?: number,
+) => Promise<'queued' | 'already_queued'>;
 /**
  * Where one recipe's production stands (`stopped` for a key the plan does not hold) and the take a
  * send for it should name.
@@ -106,15 +103,10 @@ export {
   parseProductionRecipe,
   parseScrollTopic,
   MAX_TAKE_NUMBER,
-  REQUEST_BOUND_PER_TOPIC,
-  REQUEST_BOUND_V2_PER_TOPIC,
-  REQUEST_BOUND_V3_PER_TOPIC,
-  requestBoundOf,
-  SCROLL_PRODUCTION_VERSION,
+  SCROLL_PRODUCTION_V4_VERSION,
   STORY_REQUEST_BOUND,
-  WRITER_ROLE_IDS,
 } from '../production/topics.js';
-export type { ScrollTopic, WriterArm } from '../production/topics.js';
+export type { ScrollTopic } from '../production/topics.js';
 /** Every recipe production can run: a code recipe or a stored one (`gen-…`, D-412). */
 export type { ProductionRecipeKey } from '../domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */

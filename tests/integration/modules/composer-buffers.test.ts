@@ -43,7 +43,9 @@ import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
@@ -79,13 +81,8 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
 
   /** Admits one Scroll as its own explanation unit. */
   async function admit(title: string) {
-    const source = starterSource() as { assetId: string; title?: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `fixture-buffer-${randomUUID()}`;
-    if (source.title !== undefined) source.title = title;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
-    return { assetId: imported.assetId, assetRevision: imported.revision, unit: source.publication.explanationUnitId };
+    const imported = await storeStory(database.db, { unit: `fixture-buffer-${randomUUID()}`, parts: { title } });
+    return { assetId: imported.assetId, assetRevision: imported.revision, unit: imported.unit };
   }
 
   /**
@@ -151,7 +148,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
       await using.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     );
     return { open, ...(await activate(person, open, using, recordingGeneration)) };
@@ -257,7 +254,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
         await failing.navigate(person.authority, {
           commandId: randomUUID(),
           target: { kind: 'discover' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         }),
       );
       await expect(

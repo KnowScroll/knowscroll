@@ -11,13 +11,13 @@ import {
   StoryTopRow,
   type ReaderHandle,
   type StoryAction,
-  type UnitReadingObserver,
+  type ScrollReadingObserver,
 } from '@knowscroll/ui';
-import homepage from '@knowscroll/ui/stories/homepage.json';
-import longest from '@knowscroll/ui/stories/longest.json';
-import manchester from '@knowscroll/ui/stories/manchester.json';
-import shortest from '@knowscroll/ui/stories/shortest.json';
-import watch from '@knowscroll/ui/stories/watch.json';
+import homepage from '@knowscroll/scroll-model/fixtures/homepage.json';
+import longest from '@knowscroll/scroll-model/fixtures/longest.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
+import shortest from '@knowscroll/scroll-model/fixtures/shortest.json';
+import watch from '@knowscroll/scroll-model/fixtures/watch.json';
 import { useDocumentTitle } from '../../platform/document-title';
 import { first, type Raw } from './gallery-params';
 
@@ -60,7 +60,7 @@ export function StoryGalleryScreen() {
   useEffect(() => {
     (globalThis as { __ksStory?: StoryGalleryRecord }).__ksStory = record;
   }, [record]);
-  const observer = useMemo<UnitReadingObserver>(
+  const observer = useMemo<ScrollReadingObserver>(
     () => ({
       onBlockVisibility: ({ blockId, visibleFraction, at }) =>
         record.reading.push({ id: blockId, on: visibleFraction === 1, at }),

@@ -29,7 +29,9 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { bothFormats } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * Next is a new topic in the same format (v3 S-1d, D-131, D-132). Labelled CI fixtures on real
@@ -41,7 +43,6 @@ type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
 type Format = 'reel' | 'scroll';
 
-const bothFormats = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
 const WITH_SCOPE = Symbol('test.withPersonalScope');
 const WORKER_CONFIG = Symbol('test.workerConfig');
 const SEASONS_TOPIC = 'earth.seasons';
@@ -75,21 +76,13 @@ describe('a vertical move is a new topic in the same format (real PostgreSQL, la
 
   /** The Scroll the generator would publish for this recipe, on the Seasons topic. */
   async function publishRecipe(key: RecipeKey) {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = RECIPES[key].assetId;
-    source.publication.explanationUnitId = `ci-vertical-${key}`;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error(`fixture admission refused for ${key}`);
+    const imported = await storeStory(database.db, { assetId: RECIPES[key].assetId, unit: `ci-vertical-${key}` });
     await attribute(imported.assetId, SEASONS_TOPIC);
     return { assetId: imported.assetId, assetRevision: imported.revision };
   }
 
   async function admitScroll(topicId: string) {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-vertical-scroll-${randomUUID()}`;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
+    const imported = await storeStory(database.db, { unit: `ci-vertical-scroll-${randomUUID()}` });
     await attribute(imported.assetId, topicId);
     return { assetId: imported.assetId, assetRevision: imported.revision };
   }

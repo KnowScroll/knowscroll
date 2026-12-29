@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { encounterFixture, readCover } from './encounter-fixture';
 import { livePair } from './live-fixture';
 import { openTalkList, serveTalkList } from './talk-list-fixture';
@@ -127,12 +126,11 @@ test('over a Scroll that is being read, several chats are one banner, and it ope
   await encounterFixture(page, 'scroll', {
     series: true,
     viewport: phone,
-    scrollDocument: seasons as unknown as Record<string, unknown>,
   });
   const talk = await serveTalkList(page);
   await page.goto('/explore');
   await readCover(page);
-  await expect(page.getByTestId('folio-scroller')).toBeVisible();
+  await expect(page.getByTestId('story-reader')).toBeVisible();
   await expect.poll(() => live.connected('asha')).toBe(true);
   await page.waitForTimeout(500);
   talk.says('meera', 'Just finished Part 2.');

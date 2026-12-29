@@ -1,10 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { openPartWords, partAbout, partLine, type ThreadStanding } from '@knowscroll/client-core';
-import type { PublicPersonRef, ThreadCall, ThreadEpisode, ThreadPlace } from '@knowscroll/contracts';
+import type { PublicPersonRef, ThreadEpisode, ThreadPlace } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { Banner, CardButton, CardSheet, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
-import { CallChip } from './call-chip';
 import { World } from './world';
 
 const WORLD = 116;
@@ -26,14 +25,11 @@ export interface PartSheetProps {
   readonly others: readonly PublicPersonRef[];
   /** It is the Reel in the thread's player. */
   readonly playing?: boolean;
-  /** The call before this part, when it has one. */
-  readonly call: ThreadCall | undefined;
   /** Where a part is read. Nothing for a Reel, which plays in the thread. */
   readonly hrefOf: (episode: ThreadEpisode) => string | undefined;
   readonly onClose: () => void;
   readonly onOpen: (episode: ThreadEpisode) => void;
   readonly onMoment: (episode: ThreadEpisode) => void;
-  readonly onCall: (part: number) => void;
 }
 
 /** One part of a thread (D-509): its world, what it is, who is on it, and what can be done with it. */
@@ -45,12 +41,10 @@ export function PartSheet({
   places,
   others,
   playing = false,
-  call,
   hrefOf,
   onClose,
   onOpen,
   onMoment,
-  onCall,
 }: PartSheetProps) {
   const { part, kind, title } = episode;
   const there = places.filter((place) => place.part === part);
@@ -82,7 +76,6 @@ export function PartSheet({
               {partLine(episode, { ...standing, next: undefined }, places)}
             </Text>
           )}
-          {call === undefined ? null : <CallChip call={call} onOpen={() => leaving(() => onCall(call.part))} />}
         </View>
       }
     >

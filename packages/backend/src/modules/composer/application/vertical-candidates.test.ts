@@ -249,12 +249,11 @@ describe('lane-reading retrieval (policy v3, D-420)', () => {
 });
 
 describe('the formats a client declares it can render', () => {
-  it('offers Scrolls to a client that declares any Scroll schema, and Reels to one that declares the Reel player', () => {
-    expect(renderableFormats(['scroll-document.v1'])).toEqual(['scroll']);
-    expect(renderableFormats(['scroll-document.v2'])).toEqual(['scroll']);
-    expect(renderableFormats(['scroll-document.v3'])).toEqual(['scroll']);
+  it('offers Scrolls to a client that declares scroll-document.v4, and Reels to one that declares the Reel player', () => {
+    expect(renderableFormats(['scroll-document.v4'])).toEqual(['scroll']);
+    expect(renderableFormats(['scroll-document.v1', 'scroll-document.v3'])).toEqual([]);
     expect(renderableFormats(['reel-document.v1'])).toEqual(['reel']);
-    expect(renderableFormats(['reel-document.v1', 'scroll-document.v3'])).toEqual(['reel', 'scroll']);
+    expect(renderableFormats(['reel-document.v1', 'scroll-document.v4'])).toEqual(['reel', 'scroll']);
   });
 
   it('offers nothing to a client that declares no document schema it knows, a cover alone included', () => {

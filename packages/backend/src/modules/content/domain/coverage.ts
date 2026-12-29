@@ -8,23 +8,17 @@ export const COVERAGE_POLICY = 'scroll-static-coverage.v1' as const;
  * reaches a region only as the twin of a Scroll (D-404).
  */
 export const REEL_COVERAGE_POLICY = 'reel-static-coverage.v1' as const;
-/** Top-level reading prose is the only block kind a coverage locator of a v1 document may name. */
-export const COVERAGE_LOCATOR_TYPES: readonly string[] = ['paragraph', 'quote', 'callout'];
-/** The only unit a coverage locator of a v2 document may name: a read stop. A call is play, not explanation (D-127). */
-export const COVERAGE_LOCATOR_TYPES_V2: readonly string[] = ['stop'];
-/** The only unit a coverage locator of a document v3 may name: a beat (#761). A section is a heading, not a unit. */
-export const COVERAGE_LOCATOR_TYPES_V3: readonly string[] = ['beat'];
-/** The only unit a coverage locator of a `scroll-document.v4` may name: a paragraph, a quotation included. */
-export const COVERAGE_LOCATOR_TYPES_PARAGRAPHS: readonly string[] = ['story-paragraph'];
+/** The only unit a coverage locator of a Scroll may name: a paragraph, a quotation included. */
+const COVERAGE_LOCATOR_TYPE = 'story-paragraph';
 /** The only unit a coverage locator of a Reel may name: a segment, one narration sentence (one shot) of its script. */
-export const COVERAGE_LOCATOR_TYPES_REEL: readonly string[] = ['segment'];
+const COVERAGE_LOCATOR_TYPE_REEL = 'segment';
 
-/** The unit kinds a coverage locator may name, by the version of the reading facts the document has. */
-export function coverageLocatorTypes(readingFactsVersion: number): readonly string[] {
-  if (readingFactsVersion === 5) return COVERAGE_LOCATOR_TYPES_PARAGRAPHS;
-  if (readingFactsVersion === 4) return COVERAGE_LOCATOR_TYPES_V3;
-  return readingFactsVersion === 3 ? COVERAGE_LOCATOR_TYPES_V2 : COVERAGE_LOCATOR_TYPES;
-}
+/** Whether a coverage locator may name this unit of a target: it is read, it stands by itself and what it says is documented. */
+export const mayBeLocated = (block: CoverageTarget['blocks'][number], format?: CoverageTarget['format']): boolean =>
+  !block.nested &&
+  block.truthSupported &&
+  block.type === (format === 'reel' ? COVERAGE_LOCATOR_TYPE_REEL : COVERAGE_LOCATOR_TYPE);
+
 const Hash = z.string().regex(/^[0-9a-f]{64}$/u);
 const Ref = z.string().min(1).max(160);
 const Id = z.uuid().transform((value) => value.toLowerCase());
@@ -44,6 +38,7 @@ export const CoverageMappingSchema = z
     explanationUnitId: Ref,
     framing: z.literal('factual'),
     framingSha256: Hash,
+    /** 2 is a Reel's and 5 a Scroll's. A Scroll in a format of the past had 2, 3 or 4, and what people read in it stays theirs (D-536). */
     readingFactsVersion: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     readingFactsSha256: Hash,
     catalogueVersion: z.literal(CONCEPT_CATALOGUE_VERSION),
@@ -139,12 +134,9 @@ function assertTargetIdentity(map: CoverageMapping, target: CoverageTarget): voi
 function assertLocators(binding: CoverageMapping['bindings'][number], target: CoverageTarget): void {
   if (new Set(binding.requiredBlockIds).size !== binding.requiredBlockIds.length)
     throw new Error('CONTENT_COVERAGE_BINDING_INVALID');
-  const types =
-    target.format === 'reel' ? COVERAGE_LOCATOR_TYPES_REEL : coverageLocatorTypes(target.readingFactsVersion);
   binding.requiredBlockIds.forEach((id, index) => {
     const block = target.blocks.find((entry) => entry.id === id);
-    if (!block || block.nested || !block.truthSupported || !types.includes(block.type))
-      throw new Error('CONTENT_COVERAGE_LOCATOR_INVALID');
+    if (!block || !mayBeLocated(block, target.format)) throw new Error('CONTENT_COVERAGE_LOCATOR_INVALID');
     // A Reel's binding carries the window of each segment, and it must be the window the stored Reel gives it.
     if (target.format === 'reel') {
       const span = binding.requiredSpans?.[index];
@@ -191,12 +183,27 @@ export function currentCoverageMapping(
 ): CoverageMapping {
   assertTargetIdentity(map, target);
   const seen = new Set<string>();
-  const bindings = map.bindings.filter((binding) => {
+  for (const binding of map.bindings) {
     const key = JSON.stringify([binding.topicId, binding.facetId]);
     if (seen.has(key)) throw new Error('CONTENT_COVERAGE_BINDING_INVALID');
     seen.add(key);
     assertLocators(binding, target);
-    return catalogue.acceptsMeaning(binding.topicId, binding.facetId, binding.meaningSha256);
-  });
-  return { ...map, bindings };
+  }
+  return pastCoverageMapping(map, catalogue);
+}
+
+/**
+ * The same view of the mapping of a Scroll in a format of the past (D-536). Its document is not read any more, so the mapping stands as it was
+ * admitted against it: what people read in it keeps counting for their planets.
+ */
+export function pastCoverageMapping(
+  map: CoverageMapping,
+  catalogue: Pick<CoverageCatalogue, 'acceptsMeaning'>,
+): CoverageMapping {
+  return {
+    ...map,
+    bindings: map.bindings.filter((binding) =>
+      catalogue.acceptsMeaning(binding.topicId, binding.facetId, binding.meaningSha256),
+    ),
+  };
 }

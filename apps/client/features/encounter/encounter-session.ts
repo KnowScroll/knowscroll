@@ -459,11 +459,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     const index = entry.fromCover.index + 1;
     return index < hand.offers.length ? { hand, index } : undefined;
   }
-  /** Back from an essay opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
+  /** Back from a Scroll opened from a cover: to that cover, with the rest of its hand, while the hand can still open. */
   function backToCover(index: number) {
     const hand = hands.last();
     if (!hand) return false;
-    // Step back over the essay to the entry the hand was dealt over, so leaving the covers later lands there.
+    // Step back over the Scroll to the entry the hand was dealt over, so leaving the covers later lands there.
     if (hand.origin !== undefined && history.list().at(-2)?.exposureId === hand.origin) history.back();
     else history.park();
     checkpoint.release();

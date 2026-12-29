@@ -180,7 +180,7 @@ interface PersonalRecordingProof {
  * The modules that name their own steps. This engine does not name them: it only checks a purpose is a lowercase code, and the
  * schema (`reasoning_personal_recording_proof_shape`, migrations 0096 and 0097) and the module's owner check hold the list.
  */
-export type StepOwnerModule = 'supply' | 'scenarios' | 'rooms' | 'composer';
+export type StepOwnerModule = 'supply' | 'rooms' | 'composer';
 
 /**
  * Immutable private proof; claim is checked by the owner, never stored as run identity. The owner decides the purpose: the

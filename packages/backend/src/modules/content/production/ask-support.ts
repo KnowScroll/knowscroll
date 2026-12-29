@@ -12,8 +12,7 @@ import {
 /**
  * The support checker (D-250, D-263, D-265 to D-267, D-281, D-305 to D-307, D-313, D-316): a model role that reads each sentence of an
  * answer against the passages the answer cites and says which sentences those passages do not support. It is shared: a Quick answer and
- * a resident's answer in a room are checked with it (`askSupportRole`, strict rules), and the library's support check builds on its
- * instructions and its reply schema (D-415). The checker only proposes. Code validates the shape of its reply and judges each
+ * a resident's answer in a room are checked with it (`askSupportRole`, strict rules). The checker only proposes. Code validates the shape of its reply and judges each
  * verdict on its own sentence. The answer to a person's question, which it was first written for, is no longer written (#818, D-443).
  */
 export const ASK_SUPPORT_CHECK_VERSION = 'ask-support-check.v5';
@@ -92,29 +91,19 @@ const ASK_SUPPORT_INTRO =
  *
  * The text tells the checker only the rules code applies for these `rules` (D-306, D-307, D-316): a Quick answer and a resident's answer
  * are not told that a short sentence may be "no fact" or that one key word is enough, because code would set the sentence aside.
- * `intro` says what the checker reads; the library's check (D-415) gives its own and shares every rule after it.
  */
-export function askSupportInstructions(rules: CheckerRules, intro: string = ASK_SUPPORT_INTRO): string {
+export function askSupportInstructions(rules: CheckerRules): string {
   const quoteKeyWords = rules.oneKeyWordAbout
     ? 'Code needs the quote to carry at least two key words of its own, and at least one of the sentence’s own key words when the sentence has eight or fewer key words, and at least two when it has more, so choose the stretch that uses the sentence’s words or their near forms.'
     : 'Code needs the quote to carry at least two of the sentence’s own key words (one, if the sentence has only one), so choose the stretch that uses the sentence’s words or their near forms.';
   const noClaimGrounds = rules.shortNoClaim
     ? 'for a sentence of eight words or fewer with no number; and for any other sentence with no number that shares no key word with the passages it cites. Use "no_claim" only for a sentence that adds no fact, even where code would accept it for a short one. A sentence that has a number, or that names what the passages talk about and says something of it ("Fog hides the beam."), is a statement:'
-    : rules.noClaimUnshared === false
-      ? 'and for nothing else. A sentence that has a number, that names what the passages talk about and says something of it, or that is a transition or a signpost with no key word in common with the passages it cites, is a statement (a transition that no passage can be quoted for is "unsupported", "not_stated"):'
-      : 'and for any other sentence with no number that shares no key word with the passages it cites. A sentence that has a number, or that names what the passages talk about and says something of it, is a statement:';
-  const own = rules.ownPassagesOnly === true;
-  const quoteSource = own
-    ? 'a passage the sentence cites (one of the handles in its "cites"; a passage it does not cite does not count, even when it is listed)'
-    : 'a cited passage (any passage listed, not only those the sentence cites)';
-  const judgedAgainst = own ? 'the passages the sentence cites' : 'the passages listed';
+    : 'and for any other sentence with no number that shares no key word with the passages it cites. A sentence that has a number, or that names what the passages talk about and says something of it, is a statement:';
   return [
-    intro,
+    ASK_SUPPORT_INTRO,
     '',
     'Give one verdict for every sentence listed, in the order given, each with its own number "n":',
-    '- "supported": the cited passages state the sentence, say it in other words, or directly imply it. Putting together two statements the passages make counts, when the sentence says no more than the two mean together. Give "quote": three to twenty-five words copied exactly from ' +
-      quoteSource +
-      ', the stretch that comes closest to the sentence. Copy them word for word; if you leave words out of the middle, mark the gap with "…", keep at least two words on each side of it, keep all of it inside one sentence of the passage, and never leave out a "not", "never", "no" or "without". Never join words of two passages and never change a word. ' +
+    '- "supported": the cited passages state the sentence, say it in other words, or directly imply it. Putting together two statements the passages make counts, when the sentence says no more than the two mean together. Give "quote": three to twenty-five words copied exactly from a cited passage (any passage listed, not only those the sentence cites), the stretch that comes closest to the sentence. Copy them word for word; if you leave words out of the middle, mark the gap with "…", keep at least two words on each side of it, keep all of it inside one sentence of the passage, and never leave out a "not", "never", "no" or "without". Never join words of two passages and never change a word. ' +
       quoteKeyWords +
       ' When the sentence joins two statements, every part of the join must be stated. If one passage states both, quote words that cover both parts. If two passages state them, a quote cannot join two passages: quote the part that shares the most of the sentence’s words and check that a cited passage states the other part too.',
     '- "unsupported": the sentence gives a fact, a figure, a cause, a comparison or an example that the cited passages neither state nor imply; or says it with a wider scope or a stronger word than they do; or says it differently in a way that changes the meaning; or a cited passage contradicts it. Give "kind" and "problem". "problem" is one or two plain sentences: the few words of the sentence that are not supported, and what the passages say instead. Never refer to a sentence by its number.',
@@ -125,9 +114,7 @@ export function askSupportInstructions(rules: CheckerRules, intro: string = ASK_
     'The kinds of "unsupported": "not_stated" (the sentence gives a fact, cause, comparison or example that no cited passage states or implies), "contradicted" (a cited passage says otherwise), "goes_beyond" (a cited passage speaks of the same thing but says less or something narrower, so the sentence claims more: a stronger word, a wider scope or an added detail).',
     '',
     'Rules:',
-    '- Judge against the cited passages alone, which are ' +
-      judgedAgainst +
-      '. Do not fill a gap with what you know, and do not accept a sentence because it is true in general: it is supported only if a cited passage states it or directly implies it.',
+    '- Judge against the cited passages alone, which are the passages listed. Do not fill a gap with what you know, and do not accept a sentence because it is true in general: it is supported only if a cited passage states it or directly implies it.',
     '- Wording is not a fact. A sentence that says what a passage says in other words, with a more general or a more specific name for the same thing, in a shorter form or in a different order is supported. Do not flag wording, style or length, and do not flag a sentence only because it is simple or uses a word the passages do not.',
     '- "Directly implies" means one plain step: the sentence is what the passage’s statement means, or follows from it with nothing added. A new cause, mechanism, figure, comparison, example, direction or condition is not an implication, even when it is true and likely: it is a new fact.',
     '- Two statements the passages make apart may be put together when the sentence says no more than the two mean together. It is unsupported when one part of the join is not stated, or when the sentence draws a cause or a conclusion that neither statement gives: each part being true alone does not make the join stated.',
@@ -224,34 +211,7 @@ export function askSupportSchema(
   }));
 }
 
-/**
- * The library check's reply (D-415): the same shape and the same judgement of each verdict, and the quote the checker gave for every
- * sentence it called supported, kept even when code set the verdict aside, so that a stricter rule can be applied to what was said later without
- * asking again. `quotes` holds `[sentence number, quote]`.
- */
-export function librarySupportSchema(
-  sentences: readonly SentenceUnderCheck[],
-  passages: readonly SupportPassage[],
-  rules: CheckerRules,
-) {
-  const textOf = new Map(passages.map((passage) => [passage.handle, passage.text]));
-  return askSupportReplyShape(sentences).transform((reply) => ({
-    sentences: judgeVerdicts(verdictsOfReply(reply), sentences, textOf, sentences, rules),
-    quotes: reply.sentences.flatMap((verdict): [number, string][] =>
-      verdict.verdict === 'supported' ? [[verdict.n, verdict.quote]] : [],
-    ),
-  }));
-}
-export type LibrarySupportAnswer = z.infer<ReturnType<typeof librarySupportSchema>>;
 export type AskSupportAnswer = z.infer<ReturnType<typeof askSupportSchema>>;
-
-/** What every support checker role shares besides its identity, instructions and schema: the one fixed repair hint, the output ceiling, the effort and the two context items. */
-export const SUPPORT_ROLE_SHAPE = {
-  safeCustomIssues: SAFE_HINTS,
-  maxOutputTokens: CHECK_MAX_OUTPUT_TOKENS,
-  effort: 'medium',
-  minContextItems: 2,
-} as const;
 
 /**
  * The checker role for these sentences (one batch of an answer). Interactive budget class: a production job waits on it. The

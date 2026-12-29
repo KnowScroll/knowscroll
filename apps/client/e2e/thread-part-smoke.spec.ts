@@ -54,7 +54,8 @@ async function seriousViolations(page: Page) {
 /** The thread reads again, as it does when the page comes back into view. */
 const readsAgain = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
-const plus = (page: Page) => page.getByRole('button', { name: 'Call it or share a moment' });
+/** The + of the composer; an open player has a Share a moment of its own. */
+const plus = (page: Page) => page.getByTestId('composer-plus');
 const opensOf = (world: PartyWorld) => world.calls.filter(({ path }) => path === '/v1/experience/open').length;
 
 /** Asha finished Part 1 and Ravi is on Part 2. */
@@ -67,7 +68,7 @@ function started(options: Parameters<typeof partyWorld>[0] = {}) {
 
 for (const look of ['dark', 'light'] as const)
   test(`a part’s row opens its sheet, which says who is there and reads it (${look})`, async ({ page }) => {
-    const world = started({ scrolls: true, call: true });
+    const world = started({ scrolls: true });
     await open(page, world, phone, look);
     const card = await openThreadCard(page);
     await partOpener(card, 2).click();
@@ -88,7 +89,7 @@ for (const look of ['dark', 'light'] as const)
 
     await partOpener(await openThreadCard(page), 2).click();
     await sheet.getByRole('link', { name: 'Read Part 2' }).click();
-    await expect(page.getByTestId('folio-scroller')).toBeVisible();
+    await expect(page.getByTestId('story-reader')).toBeVisible();
     expect(opensOf(world)).toBe(1);
   });
 
@@ -107,25 +108,15 @@ test('beside the thread on a desktop a part opens the same sheet', async ({ page
 });
 
 for (const look of ['dark', 'light'] as const)
-  test(`the + calls it before a part while that can be done, and shares a moment (${look})`, async ({ page }) => {
-    const world = started({ call: true });
+  test(`the + shares a moment of the part that is open, and gives the playing back (${look})`, async ({ page }) => {
+    const world = started();
     await open(page, world, phone, look);
     await plus(page).click();
-    const menu = page.getByRole('menu', { name: 'Call it or share a moment' });
-    await expect(menu.getByRole('menuitem')).toHaveCount(2);
+    const menu = page.getByRole('menu', { name: 'Share a moment' });
+    await expect(menu.getByRole('menuitem')).toHaveCount(1);
     await expect(menu.getByText('Open Part 2 and pick a bit to post')).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
     await shot(page, `plus-390-${look}`);
-    await menu.getByRole('menuitem', { name: 'Call it before Part 2' }).click();
-    await expect(page.getByTestId('call-card')).toBeVisible();
-    await page.getByTestId('call-option-0').click();
-    await page.getByTestId('call-lock').click();
-    await expect.poll(() => world.lockOf('asha')).toBe(0);
-    await page.getByTestId('call-away').click();
-
-    // Called: there is nothing left to call, and the moment is of the part that is open.
-    await plus(page).click();
-    await expect(menu.getByRole('menuitem')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await nextPart(page).click();
     await playing(page);
@@ -279,7 +270,7 @@ for (const look of ['dark', 'light'] as const)
     const world = started({ scrolls: true, reels: [3] });
     await open(page, world, phone, look);
     await nextPart(page).click();
-    await expect(page.getByTestId('folio-scroller')).toBeVisible();
+    await expect(page.getByTestId('story-reader')).toBeVisible();
     await page.getByRole('group', { name: 'Scroll reader' }).focus();
     await page.keyboard.press('End');
     const end = page.getByTestId('part-end');
@@ -303,7 +294,7 @@ test('the end of a part says when the thread could not be told, and tells it on 
   const world = started({ scrolls: true });
   await open(page, world);
   await nextPart(page).click();
-  await expect(page.getByTestId('folio-scroller')).toBeVisible();
+  await expect(page.getByTestId('story-reader')).toBeVisible();
   await page.getByRole('group', { name: 'Scroll reader' }).focus();
   await page.keyboard.press('End');
   const end = page.getByTestId('part-end');
@@ -324,7 +315,7 @@ test('the next Scroll takes the place of this one, so Back goes to the thread', 
   const world = started({ scrolls: true });
   await open(page, world);
   await nextPart(page).click();
-  await expect(page.getByTestId('folio-scroller')).toBeVisible();
+  await expect(page.getByTestId('story-reader')).toBeVisible();
   await page.getByRole('group', { name: 'Scroll reader' }).focus();
   await page.keyboard.press('End');
   await page.getByRole('button', { name: 'I’ve finished this part' }).click();

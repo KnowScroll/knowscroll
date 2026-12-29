@@ -9,7 +9,8 @@ import { makeCutroomReelImporter, makeMediaAccess } from '@knowscroll/backend/mo
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { cutroomFixture, fixtureRunId } from '../support/cutroom-fixture.js';
 import { seedPerson } from '../support/fixtures.js';
-import { scrollUseCases, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 
 describe('read-only Cutroom reuse (real database + generated fixture MP4)', () => {
   let database: TestDatabase<Database>;
@@ -119,7 +120,7 @@ describe('read-only Cutroom reuse (real database + generated fixture MP4)', () =
         commandId: randomUUID(),
         target: { kind: 'reel', assetId: '2074e431-76a4-45be-b78f-3d65914277ff' },
         origin: { kind: 'direct' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       });
       expect(opened.kind).toBe('opened');
       if (opened.kind !== 'opened') return;

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInAccount } from './account-fixture';
 import { encounterFixture, readCover } from './encounter-fixture';
+import { atRest, press, sample, title, topOf } from './story-page';
 
 /**
  * Reflow and text size on the production export (WCAG 1.4.4, 1.4.10, V01): at the narrowest phone,
@@ -54,13 +55,15 @@ async function overflow(page: Page) {
  * The browser's text size at 200 %: the root font size doubles, and the app (which reads it as its
  * system text size, `useDisplay().textScale`) resizes its own text by the 200 % rules of the type scale.
  */
-async function doubleText(page: Page) {
+async function doubleText(page: Page, texts = 'main [dir="auto"]') {
   const sizes = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('main [dir="auto"]')].reduce(
-        (sum, node) => sum + Number.parseFloat(getComputedStyle(node).fontSize),
-        0,
-      ),
+    page.evaluate(
+      (selector) =>
+        [...document.querySelectorAll<HTMLElement>(selector)].reduce(
+          (sum, node) => sum + Number.parseFloat(getComputedStyle(node).fontSize),
+          0,
+        ),
+      texts,
     );
   const before = await sizes();
   await page.evaluate(() => {
@@ -98,17 +101,24 @@ test('signed-in routes keep their text inside the window with every text doubled
   }
 });
 
+/** Read glides to the first paragraph, and the title goes under the picture. At the top every text is in the open. */
+async function toTheTop(page: Page) {
+  await atRest(page);
+  await press(page, 'Home');
+  await expect.poll(() => topOf(page)).toBe(0);
+  await expect(title(page)).toHaveText('CI encounter fixture 1');
+}
+
 test('an encounter reflows on a landscape phone and with doubled text', async ({ page }) => {
   await encounterFixture(page, 'scroll', { viewport: { width: 844, height: 390 } });
   await page.goto('/explore');
   await readCover(page);
-  await expect(page.getByTestId('encounter-page')).toContainText('CI encounter fixture 1');
-  // The first-arrival hint floats over the article by design: put it away first.
-  await page.getByRole('button', { name: 'Got it' }).click();
+  await toTheTop(page);
   expect(await overflow(page)).toEqual({ sideways: 0, clipped: [], overlapping: [] });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByTestId('encounter-page')).toContainText('CI encounter fixture 1');
-  await doubleText(page);
+  // The row of actions leaves its words out for large text, so it is a paragraph that says how much the text grew.
+  await doubleText(page, `[data-testid="story-paragraph-${sample.paragraphs[0]!.id}"] [dir="auto"]`);
+  await toTheTop(page);
   expect(await overflow(page)).toEqual({ sideways: 0, clipped: [], overlapping: [] });
 });
 

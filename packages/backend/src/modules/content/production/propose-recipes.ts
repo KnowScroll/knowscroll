@@ -32,7 +32,7 @@ import {
   type DraftRefusal,
   type RecipeBriefOutput,
 } from '../domain/library/recipe-draft.js';
-import { pauseCode, uncheckedCode } from './answer-check-step.js';
+import { pauseCode, uncheckedCode } from './proposal-codes.js';
 import {
   MAX_PROPOSAL_RETRY,
   RECIPE_BRIEF_REQUEST_BOUND,

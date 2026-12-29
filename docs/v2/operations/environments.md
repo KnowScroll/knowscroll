@@ -83,7 +83,6 @@ What the v2 programs need at runtime, and where each comes from on the server (c
 | `KS_MAIL_SENDER=agentmail`, `KS_ALLOW_OPERATOR_SIGN_IN=1`, `KS_OPERATOR_SIGN_IN_PATTERN=*@test.knowscroll.space` | api and the operator command (S1.3: production refuses to start without AgentMail; operator links on dev/stage only, only for the pattern's addresses) | `<world>.v2.env` (`ks_v2_operator_sign_in_pattern` in `group_vars/all.yml`) |
 | `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX_ID` | api only (never the worker) | `/etc/knowscroll/secrets/shared/agentmail.env` (root only; copied once from the owner's Mac, CF-40; dev and stage share the inbox), an extra `EnvironmentFile=` of `ks2-api@` |
 | `MINIMAX_API_KEY` | worker only (never the API; S2.2, D-021) | `/etc/knowscroll/secrets/shared/minimax.env` (root only; the token-plan `sk-cp-…` key, the file v1 reads too), an extra `EnvironmentFile=` of `ks2-worker@` |
-| `ANTHROPIC_API_KEY`, `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` | worker only (never the API), and the switch only in the worlds named in `ks_v2_scroll_writer_anthropic_worlds` (dev; stage and live stay off; #895, D-477) | the Console key in `/etc/knowscroll/secrets/shared/anthropic.env` (root only, 0600; copied once from the owner's Mac, never printed), an optional `EnvironmentFile=-` of `ks2-worker@`. **Copy it before the playbook runs**: with a world listed the role refuses to run without the file or with a key that is not `sk-ant-…` (an admin key is refused too); with no world listed it checks nothing. Every world's worker reads the file when it exists, and ignores the key while its switch is off |
 | `SERPER_API_KEY`, `KS_RESEARCH_SEARCH_ENABLED=1`, `KS_RESEARCH_SEARCH_DAILY_CAP` | worker only, and only in the worlds named in `ks_v2_research_search_worlds` (none today; #895) | the key in `/etc/knowscroll/secrets/shared/serper.env` (root only; copied once from the owner's Mac, never printed), read through a drop-in `ks2-worker@<world>.service.d/serper.conf` that the playbook writes only for a listed world and removes for the others; the two settings in `<world>.v2.env`. The role refuses to run for a listed world when the file is missing or the key is of a shape no key has (the check prints only ok or bad) |
 | `KS_REASONING_PROVIDER=minimax` | worker only | `Environment=` of `ks2-worker@` (a setting, not a secret). Unset means `none`: every model call is refused. Caps, model, timeouts and protected-request retention have defaults (`runtime-configuration.md`) |
 
@@ -135,10 +134,7 @@ still runs it, gets only `frame-ancestors 'none'` and `X-Frame-Options: DENY`. T
 Playwright smoke serves the export with the same file and fails on any policy violation. API
 answers carry their own headers (`default-src 'none'`, no framing, `no-referrer`).
 
-`frame-src` in that policy is `'none'` (the file's `{frame_src}`), except in a world listed in `ks_v2_live_pictures_worlds` (dev only,
-#895, D-480), where it names the one file `https://app.<world>…/live-frame.html`, and Caddy serves that file under the policy of
-`roles/caddy/files/live-frame-content-security-policy.txt` (scripts from itself only, no network, no frames, `sandbox allow-scripts`, framed by its own origin) without
-`X-Frame-Options`. With the list empty the rendered Caddyfile is byte for byte what it was.
+`frame-src` in that policy is `'none'` in every world.
 
 A file under `/assets/` or `/_expo/` is cached for a year (`immutable`). In a world listed in `ks_missing_asset_no_store_worlds`
 (dev only, #1069) a missing one still answers 404, with `Cache-Control: no-store`; elsewhere that 404 carries the one-year value too.
@@ -254,26 +250,6 @@ Composer policy v3 reads long-term interest roll-ups that migration 0121 creates
 
 After any rollback to a binary that does not write roll-ups, run step 2 again before v3 is read. Switching the setting back to `v2` strands nothing
 (a stored decision replays under its own label).
-
-### Admitting the starter Scroll on dev or stage (D-005)
-
-Related: #229.
-
-The thin journey needs one admitted Scroll. The authored starter ships in the release tree and is admitted
-by the same operator program (no sign-in settings are needed; it touches no person's data). As root, with
-the world's environment, as the world's v2 user:
-
-```sh
-sudo sh -c 'set -a; . /etc/knowscroll/dev.v2.env; . /etc/knowscroll/secrets/v2-dev/database.env; set +a;
-  cd /srv/knowscroll/dev/current/api && exec runuser -u ks2-dev -- /usr/bin/node dist/operator.js content import-editorial \
-    --file node_modules/@knowscroll/backend/dist/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json'
-```
-
-It prints one JSON line (`outcome`, `assetId`, `revision`, `documentSha256`, `path`): `created` the first
-time, `unchanged` when run again, `revised` when the shipped file changed, `facts_refreshed` when only its derived reading-facts view needed refreshing. The Scroll is then at
-`https://app.dev.knowscroll.space/scroll/<assetId>`. Refused outside dev, stage, ci and local.
-
-The starter is a `scroll-document.v1` Scroll, hand-written (`authored_editorial`), never model-written. It and the v1 editorial compile that admits it **stay** when the v1 Scroll writer is deleted (#818, D-443): they are the editorial path, and 45 integration files and the release tests use it as the world's Scroll, until those move to a v3 editorial fixture (the `content import-editorial` of a document v3 source, #759, is unchanged). This step is manual: no deploy and no start-up admits it. Do not run it on dev after the cleanup of the v1 and v2 Scrolls ([scroll-cleanup.md](scroll-cleanup.md)), which removes it with them.
 
 The v2 API must answer `GET /health` on `PORT` with
 `{"status", "world", "commit", "artifact", "migration"}`: `world` = `KS_WORLD`, `commit` =

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BlockStateSnapshot, BlockTypeName, BlockVersionNumber, LocalId, Sha256Hex } from '@knowscroll/scroll-model';
+import { LocalId, Sha256Hex } from '@knowscroll/scroll-model';
 import {
   ConversationChangesCursorSchema,
   ConversationContentProjectionSchema,
@@ -11,7 +11,6 @@ import {
 } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 import { DrawsEmojiReactions, MessageReactionKindSchema } from './message-reactions.js';
-import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { socialPost } from './social-problems.js';
 
@@ -20,8 +19,7 @@ import { socialPost } from './social-problems.js';
  * conversation about it, on one surface. The thread owns membership and messages. Each person's
  * playback position, current episode and seen markers are their own and never appear here. The one
  * thing a member may choose to tell the others is a coarse place: a part, `on` or `finished`, and a
- * day (D-065). It has its own read and commands, and no other answer carries it. The same goes for a call
- * ("Call it together", D-155): a pick on a part's authored question, hidden from the others until the reveal.
+ * day (D-065). It has its own read and commands, and no other answer carries it.
  */
 const Version = z.literal('content-thread.v1');
 const Revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -57,10 +55,8 @@ export type ContentThreadRef = z.infer<typeof ContentThreadRefSchema>;
 
 /**
  * Where in the original a snippet points. The exact asset revision comes with the command; nothing
- * here is media or code. A Reel range is a start and an end in milliseconds. A passage is a text
- * range of one block, with the hash of what the sender saw. A block names one block and, only when
- * the sender chose to include them, its settings; values the sender entered themselves travel
- * only with `confirmPersonal` (D-006 g).
+ * here is media or code. A Reel range is a start and an end in milliseconds. A passage is one
+ * whole paragraph, with the hash of what the sender saw.
  */
 export const SnippetAnchorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reel_range'), startMs: Millis, endMs: Millis }),
@@ -70,13 +66,6 @@ export const SnippetAnchorSchema = z.discriminatedUnion('kind', [
     start: z.number().int().min(0),
     end: z.number().int().min(1),
     quoteHash: Sha256Hex,
-  }),
-  z.strictObject({
-    kind: z.literal('scroll_block'),
-    blockId: LocalId,
-    blockType: BlockTypeName,
-    blockVersion: BlockVersionNumber,
-    settings: z.strictObject({ snapshot: BlockStateSnapshot, confirmPersonal: z.boolean().optional() }).optional(),
   }),
 ]);
 export type SnippetAnchor = z.infer<typeof SnippetAnchorSchema>;
@@ -111,10 +100,11 @@ export const SnippetCardSchema = z.discriminatedUnion('kind', [
     quote: z.string().min(1).max(600).optional(),
     content: ConversationContentProjectionSchema,
   }),
+  /** A block of a Scroll in a format of the past (D-536), shown with the words that were sent. No new one can be sent. */
   z.strictObject({
     kind: z.literal('scroll_block'),
     blockId: LocalId,
-    blockType: BlockTypeName,
+    blockType: z.string().min(1).max(40),
     /** The block's own accessible label, set by the document, never by the sender. */
     label: z.string().min(1).max(240).optional(),
     settings: z.discriminatedUnion('included', [
@@ -585,160 +575,10 @@ export const ThreadPlaceHiddenAcceptanceSchema = z.strictObject({
   changed: z.boolean(),
 });
 
-/** A call has two or three options (`scroll-limits.v2`); this is the zero-based index of one. */
-const CallOption = z.number().int().min(0).max(2);
-
-/** One member's pick, shown only after the reveal and only to a member who locked their own. */
-export const ThreadCallPickSchema = z.strictObject({
-  person: PublicPersonRefSchema,
-  you: z.boolean(),
-  option: CallOption,
-  right: z.boolean(),
-});
-export type ThreadCallPick = z.infer<typeof ThreadCallPickSchema>;
-
-/** What every stage shows: the question, which part it comes before, and how many of the thread have called. */
-const ThreadCallBase = {
-  part: PartNumber,
-  assetId: UuidSchema,
-  assetRevision: Revision,
-  prompt: z.string().min(1).max(200),
-  options: z.array(z.string().min(1).max(120)).min(2).max(3),
-  /** Members the caller may count (they take part, no block either way) who have locked. */
-  called: z
-    .number()
-    .int()
-    .min(0)
-    .max(MAX_THREAD_FRIENDS + 1),
-  /** Members the caller may count. */
-  of: z
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_THREAD_FRIENDS + 1),
-  /**
-   * Present when the part's Scroll has a newer revision than this question (D-233). `held`: the thread called on an earlier
-   * revision, so the card keeps that question and every pick stays with it. `restarted`: picks exist on an earlier revision
-   * that can no longer be read, so the card asks the current question afresh. Absent when the question is the Scroll's current
-   * one and nothing was locked on another revision.
-   */
-  updated: z.enum(['held', 'restarted']).optional(),
-};
-
-/**
- * The caller's view of one call (D-155). Where it is in its life decides what it carries, so a stage that must
- * not show a pick, the right answer or who called cannot carry one:
- * - `open`: the caller has not locked and may. The question, the options and counts.
- * - `locked`: they locked. Their own option, and counts. The others' picks and the right answer stay hidden.
- * - `revealed`: they locked and the party has finished the part (or two days passed since the first lock). The
- *   right answer, why, everyone's picks the caller may see, and the Scroll's reviewed common guess when the caller's own
- *   pick was it.
- * - `closed`: they never locked and now may not: they started the part, or it was revealed without them. Counts only.
- */
-export const ThreadCallSchema = z.discriminatedUnion('stage', [
-  z.strictObject({ ...ThreadCallBase, stage: z.literal('open') }),
-  z.strictObject({ ...ThreadCallBase, stage: z.literal('locked'), option: CallOption }),
-  z.strictObject({
-    ...ThreadCallBase,
-    stage: z.literal('revealed'),
-    /** The caller's own pick. */
-    option: CallOption,
-    /** The right option. */
-    answer: CallOption,
-    /** Why the answer is what it is, written with the Scroll. */
-    explain: z.string().min(1).max(600),
-    /** The warm second look; present only when the caller's own pick was not the right one. */
-    twist: z.string().min(1).max(600).optional(),
-    /** Whether the caller's own pick was right. A right call is one spark; a wrong one costs nothing. */
-    right: z.boolean(),
-    picks: z
-      .array(ThreadCallPickSchema)
-      .min(1)
-      .max(MAX_THREAD_FRIENDS + 1)
-      .refine((picks) => new Set(picks.map((pick) => pick.person.personId)).size === picks.length),
-    rightCount: z
-      .number()
-      .int()
-      .min(0)
-      .max(MAX_THREAD_FRIENDS + 1),
-    /**
-     * The reviewed source the Scroll names for its common wrong guess, present only when the caller's own pick was that
-     * guess: the same note the Scroll reader shows (D-157). It is authored with the Scroll, never counted from picks.
-     */
-    guessSource: z.string().min(3).max(120).optional(),
-  }),
-  z.strictObject({ ...ThreadCallBase, stage: z.literal('closed'), reason: z.enum(['started', 'revealed']) }),
-]);
-export type ThreadCall = z.infer<typeof ThreadCallSchema>;
-
-/**
- * The calls of a thread's series as the caller may see them: one for each part whose Scroll has an authored
- * Call it, in part order. A thread that is not a series has none, and neither does a part that is a Reel or a
- * Scroll without a call. A stranger gets `unavailable`.
- */
-export const ReadThreadCallsSchema = z.strictObject({ ...Read, thread: ContentThreadRefSchema });
-export const ThreadCallsSchema = z.discriminatedUnion('status', [
-  z.strictObject({ ...ScopedRead, status: z.literal('unavailable') }),
-  z.strictObject({
-    ...ScopedRead,
-    status: z.literal('ready'),
-    thread: ContentThreadRefSchema,
-    calls: z
-      .array(ThreadCallSchema)
-      .max(99)
-      .refine((calls) => new Set(calls.map((call) => call.part)).size === calls.length),
-  }),
-]);
-export type ThreadCalls = z.infer<typeof ThreadCallsSchema>;
-
-/**
- * Locks the caller's pick on the call of one part. The first lock stands: a repeat, or another pick, answers
- * `stands` and changes nothing, so there is no command ID and no receipt (D-156). `recordingGeneration` is the
- * generation of the person's recording policy the client last read: a pick is a play result, so while recording
- * is paused nothing is stored (D-083). The command carries no correctness and no stop: the server finds the call
- * in the thread's series and judges it from the immutable revision. `assetRevision` is the revision of the question the
- * person saw on the card: the option is an index into that question's options, so the server stores it only if that
- * is still the question the thread's call is about (D-233), and otherwise answers `changed` and stores nothing.
- */
-export const LockThreadCallSchema = z.strictObject({
-  version: Version,
-  thread: ContentThreadRefSchema,
-  part: PartNumber,
-  assetRevision: Revision,
-  option: CallOption,
-  recordingGeneration: RecordingGenerationSchema,
-});
-const CallLockAcceptance = {
-  version: Version,
-  scope: ConversationScopeSchema,
-  operation: z.literal('thread.call-lock'),
-};
-export const ThreadCallLockAcceptanceSchema = z.discriminatedUnion('recorded', [
-  z.strictObject({
-    ...CallLockAcceptance,
-    recorded: z.literal(true),
-    thread: ContentThreadRefSchema,
-    part: PartNumber,
-    /**
-     * `locked`: stored now. `stands`: the caller had already locked, and that pick stands. `closed`: the call
-     * is closed to them (they started the part, or it was revealed), and nothing was stored. `changed`: the call is
-     * no longer about the revision the caller saw (D-233), so nothing was stored and the card is read again.
-     */
-    result: z.enum(['locked', 'stands', 'closed', 'changed']),
-  }),
-  z.strictObject({
-    ...CallLockAcceptance,
-    recorded: z.literal(false),
-    reason: z.enum(['recording_paused', 'recording_generation_stale']),
-    currentGeneration: RecordingGenerationSchema,
-  }),
-]);
-export type ThreadCallLockAcceptance = z.infer<typeof ThreadCallLockAcceptanceSchema>;
-
 /**
  * Opens a snippet: where it points now. `ready` names the content to open and the anchor in it;
  * `mapped` is true when a correction moved the anchor through an explicit compatible mapping, and
- * `settingsReset` when shared settings no longer fit the block. `changed` means the moment is no
+ * `settingsReset` is always false (installed apps expect it; D-536). `changed` means the moment is no
  * longer there: the card offers the current content and never plays or shows the old range.
  * Opening a snippet is not an encounter and writes nothing; reading or playing it afterwards is
  * an ordinary encounter of the original content.
@@ -760,14 +600,6 @@ export const ResolvedSnippetAnchorSchema = z.discriminatedUnion('kind', [
      * the whole paragraph that tells the same thing now, and it may say it in other words.
      */
     quote: z.string().min(1).max(600),
-  }),
-  z.strictObject({
-    kind: z.literal('scroll_block'),
-    blockId: LocalId,
-    snapshot: BlockStateSnapshot.optional(),
-    /** The block's own label and the settings in words, for the banner above the opened block. */
-    label: z.string().min(1).max(240).optional(),
-    description: z.string().max(400).optional(),
   }),
 ]);
 const OpenedContent = z.strictObject({
@@ -816,6 +648,4 @@ export const threadsContract = {
     SetThreadPlaceHiddenSchema,
     ThreadPlaceHiddenAcceptanceSchema,
   ),
-  calls: socialPost('/v1/social/threads/calls/read', ReadThreadCallsSchema, ThreadCallsSchema),
-  lockCall: socialPost('/v1/social/threads/calls/lock', LockThreadCallSchema, ThreadCallLockAcceptanceSchema),
 };

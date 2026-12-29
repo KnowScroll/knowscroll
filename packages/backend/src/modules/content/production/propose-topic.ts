@@ -32,7 +32,7 @@ import {
   offeredSystems,
   type TopicProposalOutput,
 } from '../domain/catalogue/topic-growth.js';
-import { pauseCode, uncheckedCode } from './answer-check-step.js';
+import { pauseCode, uncheckedCode } from './proposal-codes.js';
 import { settlementOf } from './propose-recipes.js';
 import {
   TOPIC_PROPOSAL_REQUEST_BOUND,

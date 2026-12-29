@@ -24,10 +24,6 @@ export function partFromParam(value: string | undefined): number | undefined {
   return value !== undefined && Number.isInteger(part) && part >= 1 && part <= 99 ? part : undefined;
 }
 
-/** A branch of the thread (X03): its own items, with a way back to the original sequence. */
-export const branchHref = (ref: ContentThreadRef, nodeId: string): string =>
-  `/threads/${ref.threadId}/b/${nodeId}${carry(ref)}`;
-
 /** The reference a thread address carries, or undefined when it has none (a link without `m`). */
 export function threadRefFromParams(params: {
   readonly threadId: string;

@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { planLibraryProduction, planRegeneration } from '@knowscroll/backend/modules/content';
 import { makeReviewGate, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
-import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { chooseScrollRecipeIn } from '../../../packages/backend/src/modules/content/adapters/production-state.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { enableProductionScope } from '../support/generated-scroll.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
-import { storeV1 } from '../support/stored-v1.js';
+import { storeOldRow } from '../support/stored-old-row.js';
 
 /**
  * The tooling for the library waves (S-6a, D-197 to D-199): regenerating a Scroll that is already served. The stories are labelled CI fixtures,
@@ -27,14 +28,14 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
     await database.drop();
   });
 
-  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key]))[0]!;
-  const assetOf = (key: ScrollTopic) =>
+  const statusOf = async (key: RecipeKey) => (await readLibraryStatus(database.db, [key]))[0]!;
+  const assetOf = (key: RecipeKey) =>
     database.db
       .selectFrom('content.assets')
       .select(['status', 'revision'])
-      .where('id', '=', TOPICS[key].assetId)
+      .where('id', '=', RECIPES[key].assetId)
       .executeTakeFirst();
-  const jobsOf = (key: ScrollTopic) =>
+  const jobsOf = (key: RecipeKey) =>
     database.db
       .selectFrom('content.scroll_production_runs')
       .selectAll()
@@ -43,10 +44,10 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
       .execute();
 
   /** Produces the first take of a recipe and releases it, the way a wave does, and returns what was released. */
-  async function producedAndReleased(key: ScrollTopic) {
+  async function producedAndReleased(key: RecipeKey) {
     const run = fixtureStoryWorker(database);
     expect(await run.produce(key, false, signal())).toMatchObject({ outcome: 'published', held: true, revision: 1 });
-    expect(await gate().release({ assetId: TOPICS[key].assetId, revision: 1, decidedBy: operator })).toMatchObject({
+    expect(await gate().release({ assetId: RECIPES[key].assetId, revision: 1, decidedBy: operator })).toMatchObject({
       kind: 'released',
     });
     return run;
@@ -54,7 +55,7 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
 
   describe('regenerating a recipe whose Scroll is served (seasons-hemispheres)', () => {
     const key = 'seasons-hemispheres';
-    const assetId = TOPICS[key].assetId;
+    const assetId = RECIPES[key].assetId;
 
     it('is available once the Scroll is served, with two takes left; a recipe that serves no story is not', async () => {
       expect(await statusOf(key)).toMatchObject({ regeneration: 'not_published', takes: 0 });
@@ -175,11 +176,14 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
     });
 
     it('does not regenerate an older Scroll: its recipe reads as not started, and the library run makes its story', async () => {
-      expect(await storeV1(database.db, 'tides')).toMatchObject({ assetId: TOPICS.tides.assetId, revision: 1 });
+      await storeOldRow(database.db, { assetId: RECIPES.tides.assetId, unit: RECIPES.tides.explanationUnitId });
       const status = await statusOf('tides');
       expect(status).toMatchObject({ state: 'not_started', regeneration: 'not_published' });
       expect(planLibraryProduction([status]).queue).toEqual([{ recipe: 'tides', take: 1 }]);
-      // The old Scroll stays served until a person releases the story.
+      // An ask never commissions it: only an operator's run does.
+      const { topicId, facetId } = RECIPES.tides;
+      expect(await chooseScrollRecipeIn(database.db, { topicId, facetId })).toEqual({ kind: 'none' });
+      // The story waits for a person like any other, as the next revision of the same Scroll.
       expect(await fixtureStoryWorker(database).produce('tides', false, signal(), true, 1)).toMatchObject({
         outcome: 'published',
         held: true,

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
 
 /**
@@ -152,9 +152,6 @@ test('Like, Save, Share, Ask and More are on one row, and each does its work', a
   await row.getByRole('button', { name: 'More' }).click();
   const sheet = page.getByRole('dialog', { name: 'More' });
   await expect(sheet.getByText('Text version')).toBeVisible();
-  // A story has no plainer words and no calls.
-  await expect(sheet.getByText('Simpler (this screen)')).toHaveCount(0);
-  await expect(sheet.getByText('Challenge a friend')).toHaveCount(0);
   await sheet.getByText('Text version').click();
   await expect(page.getByTestId('story-picture-words').first()).toBeAttached();
   await controls(page).getByRole('button', { name: 'Ask about this' }).click();
@@ -218,7 +215,6 @@ test('Ask on selected words puts the answer under their paragraph and brings it 
   await readTo(page, third.id);
   await paragraph(page, third.id).evaluate((node) => getSelection()!.selectAllChildren(node));
   const menu = page.getByRole('toolbar', { name: 'Selected text' });
-  await expect(menu.getByRole('button', { name: 'Simpler' })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Ask' }).click();
   const card = page.getByTestId('quick-answer-card');
   await expect(card.getByTestId('quick-answer-answer')).toContainText('Nothing turns the axis');

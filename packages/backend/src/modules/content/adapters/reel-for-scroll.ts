@@ -19,7 +19,7 @@ async function recipeKeyOf(trx: ReturnType<typeof transactionOf>, assetId: strin
  * Whether a Reel can be made of a Scroll, and the Reel the library already holds of it (see `ReadReelForScroll`). A Scroll can be made into a
  * Reel only when it is a served library Scroll with a recipe and a twin cutroom-v2 can read: admitted, the revision named not held or rejected
  * at the review gate (as every read of an exact revision applies it; the twin's current revision is held to it too), a
- * factual document v3 with at least as many documented or synthesised claims as an order needs (D-464). The Reel the library already
+ * factual story with at least as many documented or synthesised claims as an order needs (D-464). The Reel the library already
  * holds is the admitted, served Reel of the same explanation unit that is not a test fixture and has a length, the rule the library's own
  * Reel read keeps. Reads shared, immutable content in the caller's transaction: no person, no evidence, nothing recorded.
  */

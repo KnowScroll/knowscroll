@@ -1,11 +1,4 @@
-import {
-  branchHref,
-  partFromParam,
-  readInThreadHref,
-  snippetHref,
-  threadHref,
-  threadRefFromParams,
-} from './thread-links';
+import { partFromParam, readInThreadHref, snippetHref, threadHref, threadRefFromParams } from './thread-links';
 
 const ref = {
   threadId: '0199a000-0000-7000-8000-000000000001',
@@ -19,7 +12,6 @@ describe('thread addresses', () => {
     expect(snippetHref(ref, 'abc')).toBe(`/threads/${ref.threadId}/snippet/abc?m=${ref.membershipId}&r=3`);
     expect(readInThreadHref(ref, 'asset')).toBe(`/threads/${ref.threadId}/read/asset?m=${ref.membershipId}&r=3`);
     expect(readInThreadHref(ref, 'asset', 2)).toBe(`/threads/${ref.threadId}/read/asset?m=${ref.membershipId}&r=3&p=2`);
-    expect(branchHref(ref, 'node')).toBe(`/threads/${ref.threadId}/b/node?m=${ref.membershipId}&r=3`);
     expect(threadRefFromParams({ threadId: ref.threadId, m: ref.membershipId, r: '3' })).toEqual(ref);
   });
   it('reads a part number back from a reader address, and nothing that is not a part', () => {

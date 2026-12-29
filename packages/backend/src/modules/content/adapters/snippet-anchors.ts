@@ -1,30 +1,16 @@
 import { ReelDocumentSchema, MIN_SNIPPET_RANGE_MS } from '@knowscroll/contracts';
-import {
-  anchorIsMoment,
-  deriveAnchorMap,
-  describeBlockState,
-  momentOf,
-  momentOfBeat,
-  repointLocator,
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  SCROLL_SCHEMA,
-  validateLocator,
-  type Moment,
-  type ScrollDocument,
-  type ScrollLocator,
-} from '@knowscroll/scroll-model';
+import { anchorIsMoment, type Moment, type Scroll } from '@knowscroll/scroll-model';
 import type { Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { reelRangeHolds } from '../domain/snippets.js';
 import { readParagraphMap } from './paragraph-map-store.js';
-import { readExactScroll, type StoredScroll } from './stored-scroll.js';
+import { readExactScroll } from './stored-scroll.js';
 import type {
   ContentLocation,
   ContentRef,
   ResolveSnippetAnchor,
+  SentSnippetAnchor,
   SnippetAnchorInput,
   SnippetResolution,
   StoredSnippetAnchor,
@@ -67,7 +53,7 @@ async function readReelDuration(trx: Transaction<Database>, ref: ContentRef): Pr
  * An exact Scroll revision, proved again from its stored bytes, so a snippet can never anchor into a document the platform would not
  * serve.
  */
-async function readScrollRevision(trx: Transaction<Database>, ref: ContentRef): Promise<StoredScroll | undefined> {
+async function readScrollRevision(trx: Transaction<Database>, ref: ContentRef): Promise<Scroll | undefined> {
   const row = await trx
     .selectFrom('content.asset_revisions')
     .select(['document', 'document_sha256'])
@@ -77,89 +63,20 @@ async function readScrollRevision(trx: Transaction<Database>, ref: ContentRef): 
   return row === undefined ? undefined : readExactScroll(row, ref);
 }
 
-/** The moment a part of a Scroll is: what a snippet of every format after the first quotes, whole (D-292). */
-function momentIn(scroll: Exclude<StoredScroll, ScrollDocument>, partId: string): Moment | undefined {
-  switch (scroll.schemaVersion) {
-    case SCROLL_SCHEMA: {
-      const paragraph = scroll.paragraphs.find((candidate) => candidate.id === partId);
-      return paragraph === undefined ? undefined : { stopId: paragraph.id, quote: paragraph.text };
-    }
-    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
-      return momentOfBeat(scroll, partId);
-    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
-      return momentOf(scroll, partId);
-  }
+/** The moment a paragraph is: what a snippet of a Scroll quotes, whole (D-292). */
+function momentIn(scroll: Scroll, partId: string): Moment | undefined {
+  const paragraph = scroll.paragraphs.find((candidate) => candidate.id === partId);
+  return paragraph && { stopId: paragraph.id, quote: paragraph.text };
 }
 
 /** Exactly one whole part of a Scroll, with the hash of the words the sender saw. */
 function validateMoment(
   moment: Moment | undefined,
   anchor: Exclude<SnippetAnchorInput, { kind: 'reel_range' }>,
-): StoredSnippetAnchor | undefined {
-  if (anchor.kind !== 'scroll_passage' || moment === undefined || !anchorIsMoment(moment, anchor)) return undefined;
+): SentSnippetAnchor | undefined {
+  if (moment === undefined || !anchorIsMoment(moment, anchor)) return undefined;
   return { ...anchor, quote: moment.quote };
 }
-
-/** The scroll-model locator of a stored Scroll anchor on an exact revision. */
-function locatorOf(target: ContentRef, anchor: Exclude<StoredSnippetAnchor, { kind: 'reel_range' }>): ScrollLocator {
-  const exact = { assetId: target.assetId, revision: target.assetRevision, blockId: anchor.blockId };
-  if (anchor.kind === 'scroll_passage')
-    return { kind: 'scroll_passage', ...exact, start: anchor.start, end: anchor.end, quoteHash: anchor.quoteHash };
-  return {
-    kind: 'scroll_block',
-    ...exact,
-    blockType: anchor.blockType,
-    blockVersion: anchor.blockVersion,
-    ...(anchor.settings === undefined ? {} : { state: anchor.settings.snapshot }),
-  };
-}
-
-function validateScrollAnchor(
-  document: ScrollDocument,
-  target: ContentRef,
-  anchor: Exclude<SnippetAnchorInput, { kind: 'reel_range' }>,
-): StoredSnippetAnchor | undefined {
-  const exact = { assetId: target.assetId, revision: target.assetRevision, blockId: anchor.blockId };
-  if (anchor.kind === 'scroll_passage') {
-    const outcome = validateLocator(document, { kind: 'scroll_passage', ...exact, ...pickRange(anchor) });
-    if (outcome.kind !== 'valid' || outcome.quote === null) return undefined;
-    return { ...anchor, quote: outcome.quote };
-  }
-  const settings = anchor.settings;
-  const outcome = validateLocator(
-    document,
-    {
-      kind: 'scroll_block',
-      ...exact,
-      blockType: anchor.blockType,
-      blockVersion: anchor.blockVersion,
-      ...(settings === undefined ? {} : { state: settings.snapshot }),
-    },
-    { personalConsent: settings?.confirmPersonal === true },
-  );
-  if (outcome.kind !== 'valid') return undefined;
-  return {
-    kind: 'scroll_block',
-    blockId: anchor.blockId,
-    blockType: anchor.blockType,
-    blockVersion: anchor.blockVersion,
-    label: outcome.block.a11y.label,
-    ...(settings === undefined
-      ? {}
-      : {
-          settings: {
-            snapshot: settings.snapshot,
-            description: describeBlockState(outcome.block, settings.snapshot.state),
-          },
-        }),
-  };
-}
-
-const pickRange = (anchor: { start: number; end: number; quoteHash: string }) => ({
-  start: anchor.start,
-  end: anchor.end,
-  quoteHash: anchor.quoteHash,
-});
 
 /** See `ValidateSnippetAnchor`. Reads shared content only, inside the caller's transaction. */
 export const validateSnippetAnchor: ValidateSnippetAnchor = async (scope, target, anchor) => {
@@ -178,22 +95,16 @@ export const validateSnippetAnchor: ValidateSnippetAnchor = async (scope, target
   if (head.kind !== 'scroll') return { status: 'invalid' };
   const scroll = await readScrollRevision(trx, ref);
   if (scroll === undefined) return { status: 'unavailable' };
-  if (scroll.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) {
-    const moment = validateMoment(momentIn(scroll, anchor.blockId), anchor);
-    return moment === undefined ? { status: 'invalid' } : { status: 'valid', anchor: moment };
-  }
-  const checked = validateScrollAnchor(scroll, ref, anchor);
-  return checked === undefined ? { status: 'invalid' } : { status: 'valid', anchor: checked };
+  const moment = validateMoment(momentIn(scroll, anchor.blockId), anchor);
+  return moment === undefined ? { status: 'invalid' } : { status: 'valid', anchor: moment };
 };
-
-const plain = { mapped: false, settingsReset: false } as const;
 
 function readyOn(
   content: ContentLocation,
   anchor: Extract<SnippetResolution, { status: 'ready' }>['anchor'],
-  how: { mapped: boolean; settingsReset: boolean },
+  mapped: boolean,
 ): SnippetResolution {
-  return { status: 'ready', content, anchor, ...how };
+  return { status: 'ready', content, anchor, mapped };
 }
 
 /**
@@ -205,46 +116,17 @@ async function followMoment(
   trx: Transaction<Database>,
   target: ContentRef,
   anchor: Exclude<StoredSnippetAnchor, { kind: 'reel_range' }>,
-  next: Exclude<StoredScroll, ScrollDocument>,
   current: ContentLocation,
 ): Promise<SnippetResolution> {
+  const next = await readScrollRevision(trx, { assetId: target.assetId, assetRevision: current.assetRevision });
   const map = await readParagraphMap(trx, target.assetId, { from: target.assetRevision, to: current.assetRevision });
   const now = map?.[anchor.blockId];
-  const moment = typeof now === 'string' ? momentIn(next, now) : undefined;
+  const moment = next !== undefined && typeof now === 'string' ? momentIn(next, now) : undefined;
   if (moment === undefined) return { status: 'changed', current };
   return readyOn(
     current,
     { kind: 'scroll_passage', blockId: moment.stopId, start: 0, end: moment.quote.length },
-    { mapped: anchor.kind !== 'scroll_passage' || !anchorIsMoment(moment, anchor), settingsReset: false },
-  );
-}
-
-/** A correction of a Scroll: the anchor follows the explicit map of the two revisions or is reported changed. */
-async function resolveCorrectedScroll(
-  trx: Transaction<Database>,
-  target: ContentRef,
-  anchor: Exclude<StoredSnippetAnchor, { kind: 'reel_range' }>,
-  current: ContentLocation,
-): Promise<SnippetResolution> {
-  const changed: SnippetResolution = { status: 'changed', current };
-  const locator = locatorOf(target, anchor);
-  const next = await readScrollRevision(trx, { assetId: target.assetId, assetRevision: current.assetRevision });
-  if (next === undefined) return changed;
-  if (next.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) return followMoment(trx, target, anchor, next, current);
-  const previous = await readScrollRevision(trx, target);
-  if (previous?.schemaVersion !== SCROLL_DOCUMENT_SCHEMA_VERSION) return changed;
-  const map = deriveAnchorMap(previous, next);
-  if (map.kind !== 'derived') return changed;
-  const outcome = repointLocator(locator, previous, next, map.map);
-  if (outcome.kind === 'unavailable' || outcome.kind === 'invalid') return changed;
-  const how = { mapped: outcome.kind !== 'same', settingsReset: outcome.kind === 'state-reset' };
-  const kept = outcome.locator;
-  if (kept.kind === 'scroll_passage')
-    return readyOn(current, { kind: 'scroll_passage', blockId: kept.blockId, start: kept.start, end: kept.end }, how);
-  return readyOn(
-    current,
-    { kind: 'scroll_block', blockId: kept.blockId, ...(kept.state === undefined ? {} : { snapshot: kept.state }) },
-    how,
+    anchor.kind !== 'scroll_passage' || !anchorIsMoment(moment, anchor),
   );
 }
 
@@ -255,26 +137,19 @@ export const resolveSnippetAnchor: ResolveSnippetAnchor = async (scope, target, 
   const head = await readHead(trx, ref.assetId);
   if (head?.status !== 'admitted') return { status: 'unavailable' };
   const current: ContentLocation = { kind: head.kind, assetId: ref.assetId, assetRevision: head.revision };
-  if (head.revision === ref.assetRevision) {
-    const content = current;
-    if (anchor.kind === 'reel_range')
-      return readyOn(content, { kind: 'reel_range', startMs: anchor.startMs, endMs: anchor.endMs }, plain);
-    if (anchor.kind === 'scroll_passage')
+  if (head.revision !== ref.assetRevision)
+    return anchor.kind === 'reel_range' ? { status: 'changed', current } : followMoment(trx, ref, anchor, current);
+  switch (anchor.kind) {
+    case 'reel_range':
+      return readyOn(current, { kind: 'reel_range', startMs: anchor.startMs, endMs: anchor.endMs }, false);
+    case 'scroll_passage':
       return readyOn(
-        content,
+        current,
         { kind: 'scroll_passage', blockId: anchor.blockId, start: anchor.start, end: anchor.end },
-        plain,
+        false,
       );
-    return readyOn(
-      content,
-      {
-        kind: 'scroll_block',
-        blockId: anchor.blockId,
-        ...(anchor.settings === undefined ? {} : { snapshot: anchor.settings.snapshot }),
-      },
-      plain,
-    );
+    case 'scroll_block':
+      // A block belongs to a format that is not read any more (D-536), and nothing of today tells it: the card keeps the words that were sent.
+      return { status: 'unavailable' };
   }
-  if (anchor.kind === 'reel_range') return { status: 'changed', current };
-  return resolveCorrectedScroll(trx, ref, anchor, current);
 };

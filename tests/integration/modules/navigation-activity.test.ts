@@ -14,7 +14,9 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { recordingPolicyFor } from '@knowscroll/backend/modules/identity/nest-providers';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 function ready(result: Awaited<ReturnType<Cases['navigate']>>): Extract<NavigationOutcome, { status: 'ready' }> {
@@ -22,18 +24,14 @@ function ready(result: Awaited<ReturnType<Cases['navigate']>>): Extract<Navigati
   if (result.kind !== 'accepted' || result.outcome.status !== 'ready') throw new Error('CI fixture expected ready');
   return result.outcome;
 }
-async function fixtureAsset(c: Cases, unit = `fixture-nav-${randomUUID()}`) {
-  const src = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-  src.assetId = randomUUID();
-  src.publication.explanationUnitId = unit;
-  const x = await c.importScroll(src);
-  if (x.kind !== 'imported') throw new Error('fixture admission refused');
+async function fixtureAsset(database: TestDatabase<Database>, unit = `fixture-nav-${randomUUID()}`) {
+  const x = await storeStory(database.db, { unit });
   return { assetId: x.assetId, assetRevision: x.revision, unit };
 }
 const discovery = () => ({
   commandId: randomUUID(),
   target: { kind: 'discover' as const },
-  capabilities: textCapabilities,
+  capabilities: scrollCapabilities,
 });
 const activation = (o: Extract<NavigationOutcome, { status: 'ready' }>, commandId = randomUUID()) => ({
   commandId,
@@ -60,8 +58,8 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   it('creates offers without encounters; concurrent same-key commands replay one committed decision and activation binds one exposure', async () => {
     const c = current;
     const p = await recordingPerson(database);
-    await fixtureAsset(c);
-    await fixtureAsset(c);
+    await fixtureAsset(database);
+    await fixtureAsset(database);
     const command = discovery();
     const pair = await Promise.all([c.navigate(p.authority, command), c.navigate(p.authority, command)]);
     const a = ready(pair[0]),
@@ -152,7 +150,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('accepts any activated parked same-session member at latest intent, rejects stale/cross-session lineage, and serializes simultaneous intents', async () => {
     const p = await seedPerson(database.db);
-    await fixtureAsset(c);
+    await fixtureAsset(database);
     const a = ready(await c.navigate(p.authority, discovery()));
     const active = await c.activateOffer(p.authority, activation(a));
     if (active.kind !== 'accepted') throw new Error('fixture activation');
@@ -180,7 +178,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   it('expired unactivated offers refuse; action correction follows original exposure; unknown measurement stays unknown; exact Saved survives correction and withdrawal for removal', async () => {
     const c = current;
     const p = await recordingPerson(database),
-      asset = await fixtureAsset(c);
+      asset = await fixtureAsset(database);
     const open = ready(
       await c.navigate(p.authority, {
         ...discovery(),
@@ -281,8 +279,8 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('credits deliberate activated continuation to its exact SOURCE once; historical return needs actual separated encounters', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c),
-      b = await fixtureAsset(c),
+      a = await fixtureAsset(database),
+      b = await fixtureAsset(database),
       linkId = randomUUID();
     await makeAdmissionStore(database.db).inAdmission((tx) =>
       admitContinuity(tx, {
@@ -375,8 +373,8 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   it('activity.v1: a deliberate continuation credits its source only when the source was read (D-191)', async () => {
     const c = current;
     const p = await recordingPerson(database),
-      source = await fixtureAsset(c),
-      target = await fixtureAsset(c),
+      source = await fixtureAsset(database),
+      target = await fixtureAsset(database),
       linkId = randomUUID(),
       topic = `ci.topic.${randomUUID()}`;
     await database.db
@@ -506,14 +504,14 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
         recent: expect.arrayContaining([
           expect.objectContaining({ explanationUnitId: source.unit, topicIds: [topic] }),
         ]) as unknown,
-        topics: [{ topicId: topic, cells: [{ kind: 'scroll', level: 'plain', measured: 1, qualified: 1 }] }],
+        topics: [{ topicId: topic, cells: [{ kind: 'scroll', level: 'stage', measured: 1, qualified: 1 }] }],
       },
     });
   });
   it('replaces late qualification/action/attribution deltas, excludes unknown Q/O, preserves topic weight bounds and scoped candidate Hide', async () => {
     const c = current;
     const p = await recordingPerson(database),
-      a = await fixtureAsset(c),
+      a = await fixtureAsset(database),
       topic = `ci.topic.${randomUUID()}`;
     // Explicit CI admitted-metadata fixture; production authority is tested by content's importer tests.
     await database.db
@@ -549,10 +547,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
     await c.ingestObservations(p.authority, {
       instrumentationVersion: 1,
       events: [
-        event(
-          { exposureId, assetId: a.assetId, assetRevision: 1 },
-          coverage(['intro-look-up', 'intro-short-version', 'sunlight-prism'], 3000),
-        ),
+        event({ exposureId, assetId: a.assetId, assetRevision: 1 }, coverage(['p1', 'p2', 'p4'], 3000)),
         event({ exposureId, assetId: a.assetId, assetRevision: 1 }, dwell([0, 9000])),
       ],
     });
@@ -640,7 +635,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('rolls receipt, exposure, binding and required job back together on enqueue failure', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c);
+      a = await fixtureAsset(database);
     const broken = await scrollUseCases(database, {
       wrapEnqueue: (enqueue) => async (scope, queue, payload) => {
         await enqueue(scope, queue, payload);
@@ -692,7 +687,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('rechecks selected current eligibility after snapshot and performs only one bounded rerank', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c);
+      a = await fixtureAsset(database);
     let transactions = 0,
       armed = true;
     const racing = await scrollUseCases(database, {
@@ -743,7 +738,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
 
   it('retains expired referenced decisions unreadable, prunes only expired unreferenced own decisions, then fully erases offers and decisions', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c),
+      a = await fixtureAsset(database),
       scope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 }),
       store = makeComposerStore({ isOperator: () => true });
     const o = ready(
@@ -784,7 +779,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('persists each new receipt operation with identical replay and reused-key refusal under unchanged receipt grammar', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c),
+      a = await fixtureAsset(database),
       cmd = { ...discovery(), target: { kind: 'return' as const, assetId: a.assetId, assetRevision: 1 } };
     const o = ready(await c.navigate(p.authority, cmd));
     expect(ready(await c.navigate(p.authority, cmd))).toMatchObject({ ...o, replayed: true });
@@ -859,7 +854,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
     // CI fixtures supply varied valid admitted metadata. Each chosen descriptor can exceed the
     // original arbitrary8KiB offer cap while the small private receipt retains all three IDs.
     for (let n = 0; n < 3; n++) {
-      const a = await fixtureAsset(c);
+      const a = await fixtureAsset(database);
       ids.push(a.assetId);
       const summary = Array.from({ length: 2000 }, (_, i) =>
         i % 2 === 0 ? String.fromCodePoint(0x4e00 + ((i + n * 97) % 20000)) : '\u0001',
@@ -938,7 +933,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('pins accepted encounter attribution through A->B->A, deduplicates units, and permits only a new B encounter to support B', async () => {
     const p = await recordingPerson(database),
-      asset = await fixtureAsset(current),
+      asset = await fixtureAsset(database),
       tA = `ci-a-${randomUUID()}`,
       tB = `ci-b-${randomUUID()}`,
       at = new Date(Date.now() + 86400000);
@@ -1097,7 +1092,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
 
   it('rolls the private receipt and every session/offer/decision effect back when completion fails', async () => {
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c),
+      a = await fixtureAsset(database),
       command = { ...discovery(), target: { kind: 'return' as const, assetId: a.assetId, assetRevision: 1 } };
     await sql`create function receipts.ci_fail_navigation_receipt() returns trigger language plpgsql as $$ begin raise exception 'CI_RECEIPT_WRITE_FAILURE'; end $$`.execute(
       database.db,
@@ -1131,7 +1126,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('keeps paused navigation/activation necessary, preserves original disposition through replay and does not revive H/R', async () => {
     const p = await seedPerson(database.db);
-    await fixtureAsset(c);
+    await fixtureAsset(database);
     await sql`update identity.universes set recording_on=false,recording_generation=2 where id=${p.universeId}::uuid`.execute(
       database.db,
     );
@@ -1200,7 +1195,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('reads actual recording encounters without qualification, preserves old generations while paused, and excludes correction-only descriptors', async () => {
     const p = await recordingPerson(database),
-      a = await fixtureAsset(current),
+      a = await fixtureAsset(database),
       facet = `ci.routing.${randomUUID()}`;
     // Authored Content metadata precedes actual encounter attribution; this is not evidence.
     await database.db
@@ -1288,7 +1283,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
       commandId: randomUUID(),
       target: { kind: 'scroll', assetId: a.assetId },
       origin: { kind: 'direct' },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     if (paused.kind !== 'opened') throw new Error('CI paused open refused');
     expect(
@@ -1360,7 +1355,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   });
   it('caps the raw recording lane before exposure deduplication without refilling older encounters', async () => {
     const p = await recordingPerson(database),
-      a = await fixtureAsset(current);
+      a = await fixtureAsset(database);
     const old = await openActive(current, p, { assetId: a.assetId, revision: a.assetRevision });
     const repeated = await openActive(current, p, { assetId: a.assetId, revision: a.assetRevision });
     const policy = recordingPolicyFor(database.db, { lockTimeoutMs: 5000 });
@@ -1423,7 +1418,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
   it('merges the two actual initial1 routing lanes, deduplicates a repeated exposure and returns at most20', async () => {
     // Explicit legacy compatibility account, not a fabricated fresh lifecycle witness.
     const p = await seedPerson(database.db),
-      a = await fixtureAsset(c),
+      a = await fixtureAsset(database),
       exposures: string[] = [];
     for (let n = 0; n < 21; n++)
       exposures.push((await openActive(c, p, { assetId: a.assetId, revision: a.assetRevision })).exposureId);

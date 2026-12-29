@@ -7,7 +7,6 @@ import {
   RESOLVE_CONTENT_REQUEST,
   RECORD_PLANNED_DEMAND,
   COUNT_PLANNED_DEMAND,
-  COMMISSION_SCENARIO_ORDER,
   RECORD_GAP_SIGNALS,
 } from '../public.js';
 import { CHECK_REQUEST_SOURCE, type CheckRequestSource } from '../../experience/public.js';
@@ -18,22 +17,11 @@ import {
   READ_REGION_ENCOUNTER_CANDIDATES,
   READ_SCROLL_PRODUCTION,
   READ_SCROLL_ASK_FACTS,
-  READ_SCROLL_SOURCE_PAGES,
-  READ_LIBRARY_PASSAGES,
-  READ_MADE_TO_ORDER_PRODUCTION_IN,
-  READ_ASK_ORDER_AUDIENCE,
   LOCK_CURRENT_ENCOUNTERS,
-  RECORD_MADE_TO_ORDER_SCROLL,
-  type RecordMadeToOrderScroll,
-  type ReadLibraryPassages,
   type ReadScrollAskFacts,
-  type ReadScrollSourcePages,
-  type ReadMadeToOrderProductionIn,
-  type ReadOrderAudience,
   produceScrollJob,
   produceScrollSingletonKey,
   produceScrollQueue,
-  produceAnswerQueue,
   CATALOGUE,
   type Catalogue,
   type ChooseScrollRecipe,
@@ -56,9 +44,7 @@ import {
 import {
   CHECK_PERSONAL_ACCOUNT_DISPOSABLE,
   CHECK_PERSONAL_OWNER_ACTIVE,
-  FENCE_OWN_ACCOUNT,
   FENCE_PERSONAL_RECORDING,
-  type FenceOwnAccount,
   type FencePersonalRecording,
   type CheckPersonalAccountDisposable,
   type CheckPersonalOwnerActive,
@@ -84,15 +70,12 @@ import {
   makeCountPlannedDemand,
 } from '../application/requests.js';
 import { makeListRequests } from '../application/list.js';
-import { makeCommissionScenarioOrder } from '../application/scenario-orders.js';
-import { scenarioOrderStore } from './postgres-scenario-orders.js';
 import { makeMatchRequest } from '../application/matching.js';
 import { makeResolveRequest } from '../application/resolve.js';
 import { resolveSupplyQueue } from '../events.js';
 import type { SupplyPorts } from '../application/ports.js';
 import type { RecordGapSignals } from '../application/gap-ports.js';
 import { supplyStore } from './postgres-store.js';
-import { askOrderLedger, makeReadAskOrderAudience } from './postgres-ask-orders.js';
 import { plannedDemandLedger } from './postgres-planned-demand-ledger.js';
 import { quickAnswerStore } from './postgres-quick-answers.js';
 import { makeCheckSupplyRecordingRun } from '../application/check-recording-run.js';
@@ -100,8 +83,6 @@ import { catalogueTopics, makeRecordGapSignals } from '../application/gap-signal
 import { gapMarkStore } from './postgres-gaps.js';
 import { bestEffort } from '../../../infrastructure/postgres/best-effort.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
-import type { Kysely } from 'kysely';
-import type { Database } from '../../../infrastructure/postgres/database.js';
 export const SUPPLY_PORTS = Symbol('supply.ports');
 
 /**
@@ -125,22 +106,6 @@ export interface SupplySettings {
   readonly supplyGrowthDailyCap?: number;
   /** `KS_SUPPLY_GROWTH_ENABLED`: the gap loop notices content running out and proposes recipes (D-414); absent is off. */
   readonly supplyGrowthEnabled?: boolean;
-  /** `KS_MADE_TO_ORDER_ENABLED` (D-436): required, so no composition can leave the switch to a default. */
-  readonly madeToOrderEnabled: boolean;
-  /** Ask orders (a short Scroll made for a person's question) Create may make per UTC day for the world; 0 turns them off. */
-  readonly supplyAskDailyCap: number;
-  /** Ask orders one person may have made per UTC day. */
-  readonly supplyAskPersonDailyCap: number;
-}
-
-/** What scenario Create reads from the API's configuration. */
-export interface ScenarioOrderSettings {
-  /** `KS_MADE_TO_ORDER_ENABLED` (D-436): off, no branch is ordered. */
-  readonly madeToOrderEnabled: boolean;
-  /** Branches Quartermaster may order per UTC day; 0 turns scenario Create off. */
-  readonly supplyScenarioDailyCap: number;
-  /** Branches one thread may have ordered per UTC day. */
-  readonly supplyScenarioThreadDailyCap: number;
 }
 
 /** Priority of a person's production job over operator seeding (priority 0). */
@@ -158,25 +123,11 @@ const sendProduction =
     });
   };
 
-/** Sends the production job of one take of an ask order's answer, on its own queue, with a person's priority. */
-const sendAnswerProduction =
-  (enqueue: EnqueueJob) =>
-  (scope: PersonalScopeTx, recipe: string, take: number): Promise<void> => {
-    const job = produceScrollJob(recipe, take);
-    return enqueue(scope, produceAnswerQueue, job, {
-      singletonKey: produceScrollSingletonKey(job),
-      duplicate: 'ignore',
-      priority: REQUEST_PRIORITY,
-    });
-  };
-
 /**
  * Supply's use cases for the API and the worker. `config` names the token of the process's
  * configuration (`SupplySettings`). The worker also passes `recordingHarness`, the recording-aware personal harness
- * (D-264, D-270), which lets its resolver match a free-text ask to the catalogue and place a question asked from a Scroll and
- * read it against the library Scrolls of its subject, each at the person's recording generation (it then needs content's
- * `READ_LIBRARY_PASSAGES`, the `FENCE_OWN_ACCOUNT` provider and `supplyRecordingOwnerProviders`); without them (the API,
- * tests) a waiting ask simply waits for a worker.
+ * (D-264, D-270), which lets its resolver match a free-text ask to the catalogue at the person's recording generation (it then
+ * needs `supplyRecordingOwnerProviders`); without it (the API, tests) a waiting ask simply waits for a worker.
  */
 export function supplyProviders(t: {
   readonly withPersonalScope: symbol;
@@ -203,9 +154,6 @@ export function supplyProviders(t: {
         CHECK_REQUEST_SOURCE,
         CHECK_PERSONAL_OWNER_ACTIVE,
         READ_SCROLL_ASK_FACTS,
-        READ_SCROLL_SOURCE_PAGES,
-        RECORD_MADE_TO_ORDER_SCROLL,
-        READ_MADE_TO_ORDER_PRODUCTION_IN,
         FENCE_PERSONAL_RECORDING,
         CHECK_PERSONAL_ACCOUNT_DISPOSABLE,
         CATALOGUE,
@@ -225,9 +173,6 @@ export function supplyProviders(t: {
         checkSource: CheckRequestSource,
         ownerActive: CheckPersonalOwnerActive,
         readAskFacts: ReadScrollAskFacts,
-        readSourcePages: ReadScrollSourcePages,
-        recordOrder: RecordMadeToOrderScroll,
-        readOrderProduction: ReadMadeToOrderProductionIn,
         fenceRecording: FencePersonalRecording,
         accountDisposable: CheckPersonalAccountDisposable,
         catalogue: Catalogue,
@@ -257,14 +202,8 @@ export function supplyProviders(t: {
           }),
           logEvent,
         ),
-        madeToOrderEnabled: settings.madeToOrderEnabled,
-        askCaps: { perDay: settings.supplyAskDailyCap, perPersonPerDay: settings.supplyAskPersonDailyCap },
-        askLedger: askOrderLedger,
         plannedLedger: plannedDemandLedger,
         readAskFacts,
-        readSourcePages,
-        recordOrder,
-        readOrderProduction,
         fenceRecording,
         readMetUnits: async (scope, query) => {
           const snapshot = await readExploration(scope, {
@@ -279,7 +218,6 @@ export function supplyProviders(t: {
             : new Set(query.units);
         },
         enqueueProduction: sendProduction(enqueue),
-        enqueueAnswerProduction: sendAnswerProduction(enqueue),
         readCandidates,
         readExact,
         lockCurrent,
@@ -340,22 +278,9 @@ export function supplyProviders(t: {
     { provide: RETRY_CONTENT_REQUEST, inject: [SUPPLY_PORTS], useFactory: (p: SupplyPorts) => makeRetryRequest(p) },
     {
       provide: RESOLVE_CONTENT_REQUEST,
-      inject: [
-        SUPPLY_PORTS,
-        ...(t.recordingHarness === undefined ? [] : [t.recordingHarness, FENCE_OWN_ACCOUNT, READ_LIBRARY_PASSAGES]),
-      ],
-      useFactory: (
-        p: SupplyPorts,
-        recordingHarness?: RecordingReasoningHarness,
-        fenceOwn?: FenceOwnAccount,
-        readLibrary?: ReadLibraryPassages,
-      ) =>
-        makeResolveRequest(
-          p,
-          recordingHarness === undefined || fenceOwn === undefined || readLibrary === undefined
-            ? undefined
-            : makeMatchRequest(p, { harness: recordingHarness, fenceOwn }, readLibrary),
-        ),
+      inject: [SUPPLY_PORTS, ...(t.recordingHarness === undefined ? [] : [t.recordingHarness])],
+      useFactory: (p: SupplyPorts, recordingHarness?: RecordingReasoningHarness) =>
+        makeResolveRequest(p, recordingHarness === undefined ? undefined : makeMatchRequest(p, recordingHarness)),
     },
     {
       provide: RECORD_PLANNED_DEMAND,
@@ -403,19 +328,6 @@ export function supplyRecordingOwnerProviders() {
   ];
 }
 
-/**
- * Who may open the Scroll of an ask order (`READ_ASK_ORDER_AUDIENCE`, which Content asks): the person who asked. Both
- * processes that serve a person's reads compose it, like the branch audience (`orderAudienceProviders` of scenarios).
- */
-export function askOrderAudienceProviders(tokens: { readonly database: symbol }) {
-  return [
-    {
-      provide: READ_ASK_ORDER_AUDIENCE,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>): ReadOrderAudience => makeReadAskOrderAudience(db),
-    },
-  ];
-}
 export {
   makeCreateRequest,
   makeReadRequest,
@@ -452,26 +364,3 @@ export {
 } from './postgres-gaps.js';
 export { growthStore } from './postgres-growth.js';
 export type { SupplyPorts } from '../application/ports.js';
-
-/**
- * Quartermaster's Create for a thread's chosen branch, for the API (a choice is an HTTP command).
- * `enqueueJob` and `config` name the tokens of the process's job port and configuration
- * (`ScenarioOrderSettings`). Needs content's `RECORD_MADE_TO_ORDER_SCROLL`.
- */
-export function scenarioOrderProviders(t: { readonly enqueueJob: symbol; readonly config: symbol }) {
-  return [
-    {
-      provide: COMMISSION_SCENARIO_ORDER,
-      inject: [t.enqueueJob, t.config, RECORD_MADE_TO_ORDER_SCROLL],
-      useFactory: (enqueue: EnqueueJob, settings: ScenarioOrderSettings, recordOrder: RecordMadeToOrderScroll) =>
-        makeCommissionScenarioOrder({
-          enabled: settings.madeToOrderEnabled,
-          store: scenarioOrderStore,
-          recordOrder,
-          enqueueProduction: sendProduction(enqueue),
-          caps: { perDay: settings.supplyScenarioDailyCap, perThreadPerDay: settings.supplyScenarioThreadDailyCap },
-          now: () => new Date(),
-        }),
-    },
-  ];
-}

@@ -1,29 +1,5 @@
-import {
-  OFFER_COVER_V3_SCHEMA,
-  type OfferCover,
-  type OfferCoverVersion,
-  type ScrollCover,
-} from '@knowscroll/contracts';
-import { coverOf, readingMinutesOf, readScroll, SCROLL_SCHEMA, type PictureStyleId } from '@knowscroll/scroll-model';
-import { coverOfOlder } from './older-scrolls/cover.js';
-
-/**
- * The cover of a stored Scroll for a session that declared these cover versions (`declaredCoverSchemas`), or `undefined`: then the client
- * opens the offer as one without a cover. A `scroll-document.v4` has its own cover and no other: the first picture, the reading minutes
- * and the number of paragraphs. The title and the line under it are already in the offer.
- */
-export function coverOfDocument(
-  document: unknown,
-  declared: readonly OfferCoverVersion[],
-  pictureStyle?: PictureStyleId,
-): OfferCover | undefined {
-  if (typeof document !== 'object' || document === null) return undefined;
-  const stored = document as Record<string, unknown>;
-  if (stored['schemaVersion'] !== SCROLL_SCHEMA) return coverOfOlder(stored, declared, pictureStyle);
-  if (!declared.includes(OFFER_COVER_V3_SCHEMA)) return undefined;
-  const front = frontOf(stored);
-  return front === undefined ? undefined : { version: OFFER_COVER_V3_SCHEMA, ...front };
-}
+import { OFFER_COVER_V3_SCHEMA, type OfferCover } from '@knowscroll/contracts';
+import { coverOf, readingMinutesOf, readScroll } from '@knowscroll/scroll-model';
 
 /**
  * The largest cover, in bytes of JSON. An offer is stored whole with everything it shows, in a row of at most 32 KiB, and a first stage with
@@ -31,8 +7,11 @@ export function coverOfDocument(
  */
 const LARGEST_COVER = 10_000;
 
-/** What the front of a `scroll-document.v4` shows beside its title and the line under it; `undefined` when there is none to give. */
-export function frontOf(document: unknown): Omit<ScrollCover, 'version' | 'parts'> | undefined {
+/**
+ * What the front of a stored Scroll shows beside its title and the line under it, which are already in the offer: the first picture, the
+ * reading minutes and the number of paragraphs. `undefined` when there is none to give; the client then opens the offer at once.
+ */
+export function frontOf(document: unknown): Omit<OfferCover, 'version' | 'parts'> | undefined {
   const read = readScroll(document);
   if (read.kind === 'invalid') return undefined;
   const front = {
@@ -41,4 +20,10 @@ export function frontOf(document: unknown): Omit<ScrollCover, 'version' | 'parts
     picture: coverOf(read.scroll),
   };
   return Buffer.byteLength(JSON.stringify(front)) <= LARGEST_COVER ? front : undefined;
+}
+
+/** The cover of a stored Scroll, for a session that declared `offer-cover.v3`. */
+export function coverOfDocument(document: unknown): OfferCover | undefined {
+  const front = frontOf(document);
+  return front === undefined ? undefined : { version: OFFER_COVER_V3_SCHEMA, ...front };
 }

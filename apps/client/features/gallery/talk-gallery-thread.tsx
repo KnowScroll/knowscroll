@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { aboutThread, peopleInThread, threadStanding } from '@knowscroll/client-core';
-import type { ThreadCall, ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
+import type { ThreadEpisode, ThreadParticipant, ThreadPlace } from '@knowscroll/contracts';
 import { radius, spacing, type TalkThemeName } from '@knowscroll/design-tokens';
 import { CardButton, TalkGround, TalkThemeProvider } from '@knowscroll/ui';
 import { CHAT_HEADER_ROOM, ChatHeader } from '../conversations/chat-header';
@@ -40,34 +40,17 @@ const at = (who: number, part: number, state: 'on' | 'finished'): ThreadPlace =>
   state,
   day: '2026-12-12',
 });
-const call = (part: number, stage: 'open' | 'locked' | 'revealed'): ThreadCall => {
-  const base = {
-    part,
-    assetId: id(0x300 + part - 1),
-    assetRevision: 1,
-    prompt: 'How many bulges does the sea have?',
-    options: ['One', 'Two'],
-    called: 1,
-    of: 3,
-  };
-  if (stage === 'open') return { ...base, stage };
-  if (stage === 'locked') return { ...base, stage, option: 1 };
-  return { ...base, stage, option: 1, answer: 1, explain: 'One on each side.', right: true, picks: [], rightCount: 1 };
-};
-
 const threads = {
   series: {
     title: 'Moon & tides',
     episodes: parts(3),
     places: [at(0, 1, 'finished'), at(1, 2, 'on'), at(2, 1, 'finished')],
-    calls: [call(1, 'revealed'), call(2, 'open'), call(3, 'locked')],
     members: 3,
   },
   long: {
     title: 'Everything the Moon does to the sea, the land and the length of our days',
     episodes: parts(12),
     places: [at(0, 3, 'finished'), at(1, 4, 'on'), at(2, 4, 'finished'), at(3, 4, 'on')],
-    calls: [],
     members: 5,
   },
 } as const;
@@ -82,7 +65,7 @@ const friends = {
 const forgets = { get: nothing, set: nothing, remove: nothing };
 
 function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonly ground: TalkThemeName }) {
-  const { title, episodes, calls, members } = threads[kind];
+  const { title, episodes, members } = threads[kind];
   const [places, setPlaces] = useState<readonly ThreadPlace[]>(threads[kind].places);
   const moved = useMovedOn(places, true);
   const [sheet, setSheet] = useState<{ readonly open: boolean; readonly episode: ThreadEpisode }>();
@@ -140,13 +123,10 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         participants={participants}
         invites={invites}
         places={places}
-        calls={calls}
         muted={muted}
         hiding={{ on: hidden, busy: false, onChange: setHidden }}
         onOpen={nothing}
         onPart={(episode) => setSheet({ open: true, episode })}
-        onCall={nothing}
-        onMap={undefined}
         onMute={setMuted}
         onSearch={nothing}
         onInvite={() => setInviting(true)}
@@ -174,12 +154,10 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
           standing={standing}
           places={places}
           others={others}
-          call={calls.find(({ part }) => part === sheet.episode.part)}
           hrefOf={nothing}
           onClose={() => setSheet({ ...sheet, open: false })}
           onOpen={nothing}
           onMoment={nothing}
-          onCall={nothing}
         />
       )}
       <LiveLine moved={moved} top={CHAT_HEADER_ROOM} />

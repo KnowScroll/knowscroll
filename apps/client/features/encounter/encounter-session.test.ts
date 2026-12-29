@@ -14,8 +14,7 @@ import type { OpenExposureRequest } from '@knowscroll/contracts';
 import { createEncounterSession, type EncounterSession } from './encounter-session';
 import type { AvailableKeep } from '../saved/keep-place-bridge';
 import type { SetKeepPlace } from '@knowscroll/contracts';
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import { parseDocument, computeIntegrity } from '@knowscroll/scroll-model';
+import { sampleCover, sampleScroll } from '../scroll/opened-scroll.fixture';
 import { retainReelMuted } from './encounter-history';
 import { harness, id, offer, type OfferSpec } from './encounter-session.fixture';
 
@@ -70,7 +69,7 @@ describe('actual encounter controller over CI transport fixtures', () => {
       expect(commands(h, '/open')).toHaveLength(2);
       // The backend uses this declaration for eligibility; a capable Reel player must advertise it.
       expect((commands(h, '/open')[0]!.body.capabilities as { documentSchemas: string[] }).documentSchemas).toEqual(
-        expect.arrayContaining(['scroll-document.v1', 'reel-document.v1']),
+        expect.arrayContaining(['scroll-document.v4', 'reel-document.v1']),
       );
     } finally {
       h.scope.end();
@@ -569,7 +568,7 @@ describe('actual encounter controller over CI transport fixtures', () => {
       const input = commands(h, '/open')[0]!.body as unknown as OpenExposureRequest;
       expect(input.target).toEqual({ kind: 'return', assetId: offer(0).assetId, assetRevision: 2 });
       expect(input.capabilities.documentSchemas).toEqual(
-        expect.arrayContaining(['scroll-document.v1', 'reel-document.v1']),
+        expect.arrayContaining(['scroll-document.v4', 'reel-document.v1']),
       );
       expect(JSON.stringify(input)).not.toMatch(/positionMs|blockId|offsetWithinBlock/);
     } finally {
@@ -745,11 +744,14 @@ jest.mock('../../platform/command-id', () => ({
 const jsonFixture = (v: unknown) =>
   new Response(JSON.stringify(v), { headers: { 'content-type': 'application/json' } });
 /** Authored HTTP fixture over real AccountScope, Keep session and encounter Work; no backend/media. */
-function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'chalk') {
+function keptFixture(
+  kind: 'reel' | 'scroll' = 'reel',
+  earlierParts?: readonly { partId: string; paragraphId: string | null }[],
+) {
   let next = 5000;
   let membership = id(900);
   let placeRevision = 1;
-  let block: string = scrollDocument.sections[0]!.blocks[0]!.id;
+  let block: string = sampleScroll.paragraphs[0]!.id;
   let position =
     kind === 'reel'
       ? { kind: 'reel' as const, positionMs: 12345.5 }
@@ -758,18 +760,11 @@ function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'c
   let unavailableSaved: { assetId: string; assetRevision: number } | undefined;
   let readGate: Promise<void> | undefined;
   const calls: { path: string; body: Record<string, unknown> }[] = [];
-  const parsed = parseDocument({ ...scrollDocument, assetId: offer(0).assetId });
-  if (parsed.kind !== 'valid') throw new Error('Canonical authored Scroll fixture');
-  const boundDocument = {
-    ...parsed.document,
-    integrity: { ...parsed.document.integrity, sha256: computeIntegrity(parsed.document) },
-  };
-  if (parseDocument(boundDocument, { verify: true }).kind !== 'valid')
-    throw new Error('Canonical UUID-bound fixture must verify');
+  const boundDocument = { ...sampleScroll, assetId: offer(0).assetId };
   const chosen = {
     ...offer(0),
     assetId: offer(0).assetId,
-    assetRevision: kind === 'scroll' ? scrollDocument.revision : 2,
+    assetRevision: kind === 'scroll' ? sampleScroll.revision : 2,
     metadata: { ...offer(0).metadata, kind },
     relation: { kind: 'return' as const },
   };
@@ -887,8 +882,7 @@ function keptFixture(kind: 'reel' | 'scroll' = 'reel', pictureStyle?: 'ink' | 'c
           assetId: chosen.assetId,
           assetRevision: chosen.assetRevision,
           document: boundDocument,
-          degradedEssential: [],
-          ...(pictureStyle === undefined ? {} : { pictureStyle }),
+          ...(earlierParts === undefined ? {} : { earlierParts }),
         });
       }
       if (path === '/v1/media/grants') {
@@ -963,7 +957,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
             value: {
               assetId: f.chosen.assetId,
               revision: f.chosen.assetRevision,
-              blockId: scrollDocument.sections[0]!.blocks[0]!.id,
+              blockId: sampleScroll.paragraphs[0]!.id,
               offsetWithinBlock: 37.5,
             },
           });
@@ -1124,7 +1118,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
                 value: {
                   assetId: entry.offer.assetId,
                   revision: entry.offer.assetRevision,
-                  blockId: scrollDocument.sections[0]!.blocks[0]!.id,
+                  blockId: sampleScroll.paragraphs[0]!.id,
                   offsetWithinBlock: 63.5,
                 },
               };
@@ -1138,7 +1132,7 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
         expect(sent.position).toEqual(
           kind === 'reel'
             ? { kind, positionMs: 321.25 }
-            : { kind, blockId: scrollDocument.sections[0]!.blocks[0]!.id, offsetWithinBlock: 63.5 },
+            : { kind, blockId: sampleScroll.paragraphs[0]!.id, offsetWithinBlock: 63.5 },
         );
         await waitFor(() => expect(f.calls.at(-1)?.path).toMatch(/keep\/read$/));
         expect(f.session.getState().keepPlace).toBeUndefined();
@@ -1452,7 +1446,7 @@ function regionEncounter(spec: OfferSpec = 'reel') {
           target: wrong === 'target' ? { ...input.target, regionId: id(999) } : input.target,
           expectedEncounter: input.expectedEncounter,
           capabilities:
-            wrong === 'capabilities' ? { documentSchemas: ['scroll-document.v1'], blocks: {} } : input.capabilities,
+            wrong === 'capabilities' ? { documentSchemas: ['reel-document.v1'], blocks: {} } : input.capabilities,
           universeId: wrong === 'scope' ? id(999) : h.scope.account.universeId,
           privacyEpoch: 1,
           outcome: {
@@ -1718,18 +1712,18 @@ describe('A move to a new subject names the format the person is in (D-132)', ()
   });
 });
 
-describe('The picture style of an Explore Scroll', () => {
-  it.each([['chalk' as const], [undefined]])(
-    'is carried from the served document to the opened Scroll (%s)',
-    async (style) => {
-      const f = keptFixture('scroll', style);
+describe('Where the parts of earlier revisions of an Explore Scroll went', () => {
+  it.each([[[{ partId: 'beat-7', paragraphId: 'p3' }]], [undefined]])(
+    'is carried from the served document to the opened Scroll (%j)',
+    async (parts) => {
+      const f = keptFixture('scroll', parts);
       try {
         f.session.setForeground(true);
         f.session.open({ kind: 'discover' });
         await waitFor(() => expect(f.session.getState().phase).toBe('active'));
         const entry = f.session.getState().entry!;
         if (entry.kind !== 'scroll') throw new Error('Scroll fixture expected');
-        expect(entry.scroll.pictureStyle).toBe(style);
+        expect(entry.scroll.earlierParts).toEqual(parts);
       } finally {
         f.scope.end();
       }
@@ -1785,7 +1779,7 @@ describe('covers in Explore (#747)', () => {
     ]);
     expect(hand.index).toBe(0);
     expect(hand.origin).toBeUndefined();
-    expect(hand.offers[0]!.cover).toEqual({ version: 'offer-cover.v1', kicker: 'Fixture kicker 0', readingMinutes: 4 });
+    expect(hand.offers[0]!.cover).toEqual(sampleCover);
     expect(h.session.getState().entry).toBeUndefined();
     expect(commands(h, '/open')).toHaveLength(1);
     expect(commands(h, '/activate')).toHaveLength(0);
@@ -1969,7 +1963,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().phase).toBe('covers');
   });
 
-  it('returns from an essay opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
+  it('returns from a Scroll opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -1977,8 +1971,8 @@ describe('covers in Explore (#747)', () => {
     h.session.nextCover();
     h.session.openCover();
     await waitForPhase(h.session, 'active');
-    const essay = h.session.getState().entry!;
-    expect(essay.fromCover).toEqual({ handId: hand.id, index: 1 });
+    const opened = h.session.getState().entry!;
+    expect(opened.fromCover).toEqual({ handId: hand.id, index: 1 });
     expect(h.session.canBack()).toBe(true);
     const before = h.calls.length;
     expect(h.session.back()).toBe(true);
@@ -1995,7 +1989,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.calls).toHaveLength(before);
   });
 
-  it('goes back from an essay to the entry before it, not to a spent hand', async () => {
+  it('goes back from a Scroll to the entry before it, not to a spent hand', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -2105,7 +2099,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().covers).toBeUndefined();
   });
 
-  it("Back is not Explore's on covers with nothing before them, even after an essay was opened from one of them", async () => {
+  it("Back is not Explore's on covers with nothing before them, even after a Scroll was opened from one of them", async () => {
     const h = coverHarness();
     await dealt(h);
     h.session.openCover();

@@ -9,7 +9,7 @@ import { Button, ErrorState, IconButton, RowLink, Skeleton, StateBlock, Text } f
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
 import { NotFoundScreen } from '../not-found/not-found-screen';
-import { answerChip, heldSince, supportChip } from './review-copy';
+import { coverageChip, heldSince } from './review-copy';
 import { ReviewChip } from './review-parts';
 
 /** The address of one held revision's page. */
@@ -18,30 +18,19 @@ export function reviewHref(item: Pick<ReviewListItem, 'assetId' | 'revision'>): 
 }
 
 function ReviewRow({ item, onOpen }: { readonly item: ReviewListItem; readonly onOpen: () => void }) {
-  const answers = answerChip(item.answerCheck);
-  const support = supportChip(item.supportCheck);
+  const coverage = coverageChip(item.coverage);
   const minutes = Math.max(1, Math.round(item.readingMinutes));
   return (
     <RowLink
-      label={`${item.title}, revision ${String(item.revision)}. ${answers.text}. ${support.text}. Open to read.`}
+      label={`${item.title}, revision ${String(item.revision)}. ${coverage.text}. Open to read.`}
       href={reviewHref(item)}
       onPress={onOpen}
       testID={`review-row-${item.assetId}`}
     >
       <View style={styles.row}>
-        <Text variant="monoXs" color={content.ink2}>
-          {[item.kicker, item.documentVersion.replace('scroll-document.', 'document ')]
-            .filter((word) => word !== null)
-            .join(' · ')}
-        </Text>
         <Text variant="title">{item.title}</Text>
         <View style={styles.chips}>
-          <ReviewChip text={support.text} tone={support.tone} />
-          <ReviewChip text={answers.text} tone={answers.tone} />
-          <ReviewChip
-            text={item.coverage === 'mapped' ? 'Coverage: mapped' : 'Coverage: not mapped'}
-            tone={item.coverage === 'mapped' ? 'ok' : 'attention'}
-          />
+          <ReviewChip text={coverage.text} tone={coverage.tone} />
         </View>
         <Text variant="meta" color={content.ink2}>
           {[

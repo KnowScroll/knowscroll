@@ -101,7 +101,7 @@ export async function seedTwinScroll(
   );
   await sql`insert into content.asset_revisions
       (asset_id, revision, provenance_kind, document_version, document, document_sha256, explanation_unit_id, language, title, reading_facts)
-    values (${twin.assetId}::uuid, 1, 'generated', 'scroll-document.v1', ${JSON.stringify({ title: '[Fixture] twin', dek: 'fixture' })}::jsonb,
+    values (${twin.assetId}::uuid, 1, 'generated', 'scroll-document.v4', ${JSON.stringify({ title: '[Fixture] twin', dek: 'fixture' })}::jsonb,
       ${'0'.repeat(64)}, ${twin.explanationUnitId}, 'en', '[Fixture] twin', '{}'::jsonb)`.execute(db);
 }
 

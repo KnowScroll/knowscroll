@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { readScroll } from '@knowscroll/scroll-model';
 import { Text } from 'react-native';
 import { DisplayProvider } from '../../display/display';
-import manchester from '../fixtures/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import type { createLate as createLateType } from './late';
 import { StoryCover } from './story-cover';
 import { StoryReader, type StoryReaderProps } from './story-reader';

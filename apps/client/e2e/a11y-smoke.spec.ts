@@ -125,7 +125,7 @@ test.describe('an encounter', () => {
           route.fulfill({ status: 404, body: 'CI gesture fixture only' }),
         );
         await page.goto('/explore');
-        // A Scroll is offered as a cover; the essay it opens is checked after it.
+        // A Scroll is offered as a cover; the Scroll it opens is checked after it.
         if (kind === 'scroll') await readCover(page);
         await expectAccessible(page, () =>
           expect(page.getByTestId(kind === 'reel' ? 'encounter-reel-caption' : 'encounter-page')).toContainText(

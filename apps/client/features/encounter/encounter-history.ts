@@ -1,7 +1,16 @@
 import type { AccountScope, ReelRecorder, ScrollRecorder } from '@knowscroll/client-core';
 import type { EncounterOffer, ExposureContextResponse, ReelDocument } from '@knowscroll/contracts';
-import type { ReelLocalPosition, ScrollLocalPosition } from '@knowscroll/ui';
-import type { AnyOpenedScroll } from '../scroll/scroll-session';
+import type { ReelLocalPosition } from '@knowscroll/ui';
+import type { OpenedScroll } from '../scroll/scroll-session';
+
+/** The paragraph a person was at, on this device only: never an observation or a URL field. */
+interface ScrollLocalPosition {
+  readonly assetId: string;
+  readonly revision: number;
+  readonly blockId: string;
+  /** Pixels below the top of the paragraph. */
+  readonly offsetWithinBlock: number;
+}
 
 export type PrivatePosition = { kind: 'scroll'; value: ScrollLocalPosition } | ({ kind: 'reel' } & ReelLocalPosition);
 export type EncounterEntry = {
@@ -26,7 +35,7 @@ export type EncounterEntry = {
   /** Bound only while the actual renderer is mounted. Capture happens before pause/unmount. */
   surface?: { capture(): PrivatePosition | undefined; pause(): void };
 } & (
-  | { kind: 'scroll'; scroll: AnyOpenedScroll; recorder: ScrollRecorder }
+  | { kind: 'scroll'; scroll: OpenedScroll; recorder: ScrollRecorder }
   | {
       kind: 'reel';
       document: ReelDocument;

@@ -4,7 +4,6 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeWithPersonalScope, withTransaction, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
-  importEditorialScrollUseCase,
   makeAdmissionStore,
   admitContinuity,
   readDiscoveryCandidates,
@@ -17,19 +16,8 @@ import {
 import { readNextLinks } from '../../../packages/backend/src/modules/content/adapters/continuity-sql.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
-import { starterSource, textCapabilities } from '../support/scroll.js';
-/** Authored CI fixtures deliberately unrelated to approved producer briefs. */
-function source(assetId: string, explanationUnitId: string, title = 'CI fixture sky explainer') {
-  const s = starterSource() as {
-    assetId: string;
-    publication: { explanationUnitId: string };
-    draft: { title: string; dek: string };
-  };
-  s.assetId = assetId;
-  s.publication.explanationUnitId = explanationUnitId;
-  s.draft.title = title;
-  return s;
-}
+import { storeStory } from '../support/story.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 describe('admitted discovery, exact revision and explicit continuity (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   beforeAll(async () => {
@@ -42,12 +30,13 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
     const person = await seedPerson(database.db);
     const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
     const id = randomUUID();
-    const admit = importEditorialScrollUseCase(database.db);
-    expect(await admit(source(id, 'legacy-cutroom-seasons-v5', 'CI fixture Part Two Seasons'))).toMatchObject({
-      kind: 'imported',
+    const first = await storeStory(database.db, {
+      assetId: id,
+      unit: 'legacy-cutroom-seasons-v5',
+      parts: { title: 'CI fixture Part Two Seasons' },
     });
     const result = await withScope(person.authority, async (s) => ({
-      candidate: await readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: textCapabilities }),
+      candidate: await readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: scrollCapabilities }),
       topics: await readEncounterTopics(s, { assetId: id, assetRevision: 1 }),
       links: await readContinuations(s, { assetId: id, assetRevision: 1 }),
     }));
@@ -56,7 +45,7 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
       value: { candidate: { assetId: id, topics: [], facets: [] }, topics: [], links: [] },
     });
     if (result.kind === 'entered') expect(result.value.candidate?.series).toBeUndefined();
-    const query = { languages: ['en'], formats: ['scroll'] as const, capabilities: textCapabilities, limit: 100 };
+    const query = { languages: ['en'], formats: ['scroll'] as const, capabilities: scrollCapabilities, limit: 100 };
     const discovery = await withScope(person.authority, (s) => readDiscoveryCandidates(s, query));
     expect(discovery.kind === 'entered' && discovery.value.some((c) => c.assetId === id)).toBe(true);
     expect(
@@ -70,10 +59,9 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
     await expect(
       withScope(person.authority, (s) => readDiscoveryCandidates(s, { ...query, limit: 101 })),
     ).rejects.toThrow('DISCOVERY_QUERY_INVALID');
-    const revised = source(id, 'legacy-cutroom-seasons-v5', 'CI fixture corrected wording');
-    expect(await admit(revised)).toMatchObject({ kind: 'imported', revision: 2 });
+    await storeStory(database.db, { replaces: first, parts: { title: 'CI fixture corrected wording' } });
     const saved = await withScope(person.authority, async (s) => ({
-      old: await readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: textCapabilities }),
+      old: await readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: scrollCapabilities }),
       metadata: await readSavedMetadata(s, [{ assetId: id, assetRevision: 1 }]),
     }));
     expect(saved).toMatchObject({
@@ -86,7 +74,7 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
     await database.db.updateTable('content.assets').set({ status: 'withdrawn' }).where('id', '=', id).execute();
     expect(
       await withScope(person.authority, (s) =>
-        readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: textCapabilities }),
+        readExactEncounter(s, { assetId: id, assetRevision: 1, capabilities: scrollCapabilities }),
       ),
     ).toMatchObject({ kind: 'entered', value: undefined });
     expect(
@@ -100,10 +88,9 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
   it('admits only declared adjacent series links; resolves exact immutable target and refuses stale/variant/foreign facts', async () => {
     const person = await seedPerson(database.db);
     const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
-    const admit = importEditorialScrollUseCase(database.db);
     const refs = Array.from({ length: 3 }, () => ({ assetId: randomUUID(), assetRevision: 1 }));
     for (const [i, r] of refs.entries())
-      expect(await admit(source(r.assetId, `ci-discovery-unit-${String(i)}`))).toMatchObject({ kind: 'imported' });
+      await storeStory(database.db, { assetId: r.assetId, unit: `ci-discovery-unit-${String(i)}` });
     const a = refs[0]!;
     const b = refs[1]!;
     const c = refs[2]!;
@@ -163,8 +150,9 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
     await store.inAdmission((tx) =>
       admitContinuity(tx, { ...input, series: [], links: [{ ...back, relation: { ...relation, part: 1 } }] }),
     );
-    expect(await admit(source(a.assetId, 'ci-discovery-unit-0', 'CI fixture corrected wording'))).toMatchObject({
-      revision: 2,
+    await storeStory(database.db, {
+      replaces: { assetId: a.assetId, revision: 1, unit: 'ci-discovery-unit-0' },
+      parts: { title: 'CI fixture corrected wording' },
     });
     const nextOf = (...sources: (typeof a)[]) => withScope(person.authority, (s) => readNextLinks(s, sources));
     expect(await nextOf(a, b, c)).toEqual({ kind: 'entered', value: [{ source: a, target: b }] });
@@ -182,9 +170,7 @@ describe('admitted discovery, exact revision and explicit continuity (real Postg
   });
   it('database rejects attribution that exceeds one and preserves immutable documents', async () => {
     const id = randomUUID();
-    expect(await importEditorialScrollUseCase(database.db)(source(id, 'ci-weight-unit'))).toMatchObject({
-      kind: 'imported',
-    });
+    await storeStory(database.db, { assetId: id, unit: 'ci-weight-unit' });
     const before = await database.db
       .selectFrom('content.asset_revisions')
       .select(['document', 'document_sha256'])

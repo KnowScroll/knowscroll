@@ -29,7 +29,7 @@ export function snippetAction(snippet: SnippetCardData): string {
   if (snippet.content.status === 'unavailable') return '';
   if (snippet.kind === 'reel_range') return 'Play';
   if (snippet.kind === 'scroll_passage') return 'Read in context';
-  return snippet.settings.included ? 'Open as set' : 'Open';
+  return 'Open';
 }
 
 /** The plain-words description a screen reader gets for the whole card. */

@@ -19,11 +19,13 @@ Database, fake-provider and installed-process checks are in the
 [integration suite](../../../../../tests/integration/README.md). Real provider calls require the
 [provider budget rules](../../../../../docs/v2/engineering/contributing.md#providers-and-money).
 
-## The formats of a Scroll (#1124, D-526, D-527, D-528)
+## The one format of a Scroll (D-526, D-527, D-528, D-536)
 
-A stored document is `scroll-document.v4` (paragraphs, one staging, questions) or one of the older v1, v2 and v3, which stay readable until
-they are deleted. `adapters/stored-scroll.ts` is the one place that knows them all. Every place that treats them differently
-switches on the format whole, so the compiler names a place that forgets one.
+A Scroll is a `scroll-document.v4`: paragraphs, one staging, questions. Three formats came before it. Their rows stay stored and are served to
+nobody: `adapters/readable-sql.ts` (`isReadable`) keeps them out of every read that offers, opens or counts Scrolls, and `stored-scroll.ts` parses a v4 and
+nothing else. What is still read of an old row is its title and dek (for history, Keep, Talk and links), the ids and words of its parts
+(`adapters/citing-parts.ts`, so that a kept place or a shared moment finds its paragraph in the v4 that replaced it), and its reading facts and coverage, so what
+somebody read in it still counts for their planets.
 
 - **Compile and store.** `adapters/compiled-scroll.ts` seals and checks a v4 with its evidence. Storing it also stores where the paragraphs of
   each earlier revision are told now (`domain/paragraph-map.ts`, `content.paragraph_maps`), or that they are told nowhere.
@@ -134,46 +136,27 @@ No migration seeds or backfills coverage.
 **Generated Scrolls: code decides coverage (D-033).** The private production hook
 (`completeWriterPublication`) publishes the revision, attributes its planet and then calls
 `admitRecipeCoverage`, all in the one production transaction. No person or model approves the
-mapping, and no model call or network wait is involved. The rule `scroll-recipe-coverage.v1` binds
-the recipe's declared facets to blocks of the stored document:
+mapping, and no model call or network wait is involved. The rule `scroll-recipe-coverage.paragraphs.v1` binds
+the recipe's declared facets to paragraphs of the stored document:
 
-- Eligible blocks are top-level paragraphs, quotes and callouts whose claims are documented.
-- The primary facet needs the first, middle and last eligible block, so skimming the opening never
+- Eligible are the paragraphs, quotations included, that cite a documented claim. One that only carries the reader on binds nothing.
+- The primary facet needs the first, middle and last eligible paragraph, so skimming the opening never
   counts.
-- A supporting facet, when the recipe declares one, needs the last two eligible blocks.
-- Fewer than three eligible blocks, or a revision that is not an admissible factual Scroll, binds
-  nothing. The Scroll still publishes and keeps its planet, stays unmapped, and the job's outcomes
-  record `coverage_too_few_body_blocks` or `coverage_target_unavailable`.
+- A supporting facet, when the recipe declares one, needs the last two eligible paragraphs.
+- Fewer than three eligible paragraphs, or a revision that is not an admissible factual Scroll, binds
+  nothing. The Scroll is still stored and keeps its planet, stays unmapped, and the job's outcomes
+  record `coverage_too_few_body_blocks` or `coverage_target_unavailable`. It cannot be released without its coverage (`coverage_missing`).
 
-**Coverage v2 (D-127), implemented, runtime-verified on real PostgreSQL with a labelled fixture.** A
-`scroll-document.v2` has no paragraphs, so its rule is `scroll-recipe-coverage.v2` over its units
-(reading facts v3, D-128): the eligible units are the **read stops** that cite at least one documented
-claim, with the same first-middle-last and last-two shape and the same bar of three. **Calls bind
-nothing** (play does not form places, D-063), and admission refuses a mapping that names one. The stored
-mapping keeps the policy `scroll-static-coverage.v1` so region bindings still read it; its
-`readingFactsVersion` is 3 and its review reference says `scroll-recipe-coverage.v2:<unit>`. The rule is
-chosen by the revision's facts version, so v1 revisions are decided exactly as before, including by
-`content readmit-coverage`.
-
-**Coverage v3 (#761, D-431), implemented, runtime-verified on real PostgreSQL with the labelled fixtures.** A
-`scroll-document.v3` is read by the beat (reading facts v4), so its rule is `scroll-recipe-coverage.v3`: the eligible
-units are the **beats** that cite at least one documented or synthesis claim (quote beats included), first-middle-last for
-the main facet, the last two for a supporting one, at least three. Sections are not units, so one essay still covers its
-main facet and at most one supporting facet. The target (`adapters/coverage-target-v3.ts`) admits an authored editorial
-Scroll as well as a model's. **No document v3 is served without its coverage** (decision G1): the editorial import stores
-the revision, attributes its recipe's planet as its topic (`adapters/topic-attribution.ts`, shared with publication) and
-admits its coverage in one transaction, or rolls back and refuses `coverage_missing`; the release command refuses a
-document v3 revision that has no active head (`coverage_missing`). The writer exists (#783), so the policy release reads a model-written
-document v3: it releases one when the v3 support check passes and it replaces no served v3 (`production/README.md`, "Producing a document v3 Scroll").
+The mapping keeps the policy `scroll-static-coverage.v1`, so region bindings read it, and its `readingFactsVersion` is 5.
 
 `lockCurrentCoverageAuthorities` is the recheck every apply path makes: each named authority must still be the current mapping
 head, held under a `SHARE` lock until the transaction ends. `readCurrentCoverageAuthorities` (D-411) is the same recheck without
 the locks, for the read-only dry runs: PostgreSQL refuses a row lock in a READ ONLY transaction, and a dry run applies nothing
 they would protect. It must never run before a write.
 
-The rule is structural, not semantic. It says which blocks a reader must have seen for a facet to
+The rule is structural, not semantic. It says which paragraphs a reader must have seen for a facet to
 count, and cannot judge whether the prose teaches the facet. The recipe brief and the writer checks
-govern that. The mapping's basis is stored as `scroll-recipe-coverage.v1:<explanation unit>`.
+govern that. The mapping's basis is stored as `scroll-recipe-coverage.paragraphs.v1:<explanation unit>`.
 A failed coverage write rolls back the publication, the closure and the topic together, and the same
 paid writer answer resumes without a resend. Correction appends a new head (A to B to A uses new
 revisions); retraction appends a retained head. _Implemented; real-PostgreSQL CI fixture tests
@@ -185,9 +168,8 @@ it. Never supply its approval callback from a request, environment or model outp
 HTTP, admin or operator command for either path.
 
 A command binds exact asset/revision, document/provenance SHA, explanation unit, factual framing
-digest, derived reading-facts v2 digest, catalogue and meaning digests. It can map <=16 topic/facet
-bindings, each an ALL-OF set of 1-8 existing top-level paragraph/quote/callout IDs. Nested children,
-disclosure parents, headings, interactive states, Reel, hypothetical/perspective framing and fixture
+digest, reading-facts digest, catalogue and meaning digests. It can map <=16 topic/facet
+bindings, each an ALL-OF set of 1-8 existing paragraph IDs. A Reel and fixture
 production provenance are refused. Admitted immutable Scroll/document/provenance identities are
 rechecked from storage; reading facts are derived through the existing Content compiler.
 Mapped claim bindings must have documented/synthesis truth states; interpretation, disputed,
@@ -198,8 +180,7 @@ Admission takes the per-asset/revision advisory lock, then the asset SHARE lock,
 UPDATE lock. The standalone path opens its own short Content transaction. The generated path joins
 the production transaction after the revision is stored. Expected head revision fences concurrent
 corrections, and an identical decision replays without appending. Database triggers reject revision
-update/delete and nonmonotonic/removed heads, with one exemption for the cleanup of the retired
-document formats ("Removing the Scrolls of the retired formats", below). Failure rolls the whole transaction back. Admission
+update/delete and nonmonotonic/removed heads, with one exemption (migration 0138) for a cleanup that no longer exists. Failure rolls the whole transaction back. Admission
 never takes a personal root or performs network/model waits.
 
 `READ_ADMITTED_COVERAGE_MAPPING` reads one exact revision in an existing personal transaction and
@@ -307,8 +288,8 @@ leaves it), and nothing here records who read what.
 | `content.research_searches` | `0129_research_search` | The ledger of web searches (#895): one row for each query sent to the search provider, with its UTC day, who asked (`gap_loop` or `operator`), the planet, facet and host, the hash of the query (never its text), the state (`reserved`, `ok`, `failed`, `unknown`, `written_off`), the outcome code, the HTTP status, the number of results and, for a write-off, who and why. One query is sent at most once a UTC day (a unique index); every row counts against the day's cap. No snippet and no result text. Shared, nonpersonal; rows are kept 90 days | None: shared content |
 | `content.research_page_candidates` | `0129_research_search` | The pages web search found for a planet and what code made of each (#895): keyed by planet and address, `eligible` (read, an article, giving the writer at least the topic-growth minimum of evidence passages) or `refused` (the code), with the title, passage count and opening of an eligible one. No page text. Shared, nonpersonal | None: shared content |
 | `pgboss/content.grow-topics` | Queue declaration, no table | Cron at :24 and :54 (D-422): payload a version only, naming no person, page or candidate. Seeds candidates and proposes a place for at most one; it returns at once unless `KS_SUPPLY_GROWTH_ENABLED` and `KS_TOPIC_GROWTH_ENABLED` are both on | Nothing personal |
-| `content.revision_reviews`                              | `0072_content_review_gate`                       | The review gate (D-138): one row for each v2 library revision that was stored held, its state `held` / `released` / `rejected`, and for a decision who (`cli:<operator>`), when and (rejection) why                                                                            | None: shared content       |
-| `content.library_support_checks`                        | `0113_library_support_checks`                    | What a version of the library support check (D-415) said about a stored library revision: the state, the verdict code decided from the sentences, the counts and every sentence's outcome. Informs the operator at the review gate and is the measure of the check; releases and rejects nothing | None: shared content       |
+| `content.revision_reviews`                              | `0072_content_review_gate`                       | The review gate (D-138): one row for each library revision that was stored held, its state `held` / `released` / `rejected`, and for a decision who (`cli:<operator>`), when and (rejection) why                                                                            | None: shared content       |
+| `content.library_support_checks` | `0113_library_support_checks` | What a second support check said of old library Scrolls (D-415). Nothing writes or reads it any more (D-536); the rows stay | None: shared content |
 | `content.release_topic_approvals`                       | `0115_content_release_policy`                    | The topics a person approved for the release policy (D-418): one row for each approval, who and when, and when, by whom and why it was revoked (`operator` or `withdrawal`). One live row for a topic at most. Approving changes nothing by itself: the policy is off until the owner switches it on | None: shared content       |
 | `content.release_withdrawals`                           | `0115_content_release_policy`                    | Who withdrew a Scroll the release policy released, when, and what became of its topic's approval (D-418); the first withdrawal of a revision is kept | None: shared content       |
 | `content.release_policy_looks`                          | `0115_content_release_policy`                    | The last look of the release policy's sweep at each held library revision: the hold code and the rules version, so the sweep pages past revisions that stay held (D-418). A hint: deleting one only makes the sweep look again | None: shared content       |
@@ -321,27 +302,19 @@ leaves it), and nothing here records who read what.
 A revision’s document, provenance and identity are never updated; a content change is a new revision, and anything that rests on one (an exposure,
 a saved item) keeps pointing at exactly the bytes it presented.
 
-The storage adapter validates derived reading facts against the canonical Scroll block registry. Domain facts stay plain data; evidence checks declared interactions through content’s framework-free public predicate, without importing renderer schemas into domain/application code.
-
 ## Use cases and ports
 
 | Operation                                                    | Caller                                                                     | Authority, effects, failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `importEditorialScroll(source)`                              | Operator command `dist/operator.js content import-editorial --file <path>` | Allow-listed worlds only (`dev`, `stage`, `ci`, `local`; the command refuses elsewhere before touching the database). One transaction serialised per asset (advisory lock): compile the source at the current revision and compare the integrity hash (equal → refresh derived reading facts if needed (`facts_refreshed`), otherwise `unchanged`); otherwise compile at the next revision number and store the revision, its provenance and the asset's new current revision together (`created` / `revised`). Compilation is scroll-model's **admission** path (staged draft checks, honesty rules, copy check, code-set measures, integrity hash) followed by `admitDocument` on exactly the stored bytes. Refusals (`source_invalid`, `compile_refused` with `stage` and issue codes and paths, `asset_is_not_a_scroll`, `asset_withdrawn`) write nothing and never echo source text. |
 | `FindOpenableAsset` (token `FIND_OPENABLE_ASSET`)            | experience                                                                 | The asset's kind, current revision, status and the document hash, inside the caller's personal transaction, no lock                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `ReadScrollPlayFacts` (token `READ_SCROLL_PLAY_FACTS`) | play | The calls of one stored `scroll-document.v2` revision (stop id, kind, number of options, the right option) and the landmark its Final call awards (key and name, or none), read from the immutable document (not cached; a person locks at most four calls a Scroll). `undefined` for a revision that does not exist, is not v2, that the review gate holds or rejected (D-138), or whose asset is withdrawn (D-418). Play uses it, to judge a locked pick on the server (D-181) and to award the landmark (D-188), and social, before it lets a new question be put |
-| The same type (token `READ_SENT_SCROLL_PLAY_FACTS`) | social | The same facts for a question that people have already put to each other: also from a revision that a newer format retired (D-535) |
 | `OperatorReview` (token `OPERATOR_REVIEW`) | API operator routes (`operator.reviewList`, `reviewShow`, `reviewRelease`, `reviewReject`) | For the signed-in account: `not_found` unless the world is an operator world (`OPERATOR_WORLDS`: dev, stage, ci, local) and the account is an operator (`IsOperatorAccount`, D-044) and, for one revision, unless it is held. `list` and `show` read shared content (the stored document, its cover, the passages each part cites with their page titles, the checks' findings); `release` and `reject` are the review gate's own transactions with `decided_by` = `app:<fingerprint of the account id>`. No provider, no personal root (#780, "The review gate") |
-| `ReadScrollReadingFacts` (token `READ_SCROLL_READING_FACTS`) | experience, evidence                                                       | The block weights and types, the owner of each nested block and the reading estimate of one stored Scroll revision (facts v2 for a v1 Scroll or a Reel, v3 for a v2 Scroll, v4 for a document v3 Scroll, whose units are beats), derived at admission from the document's code-set measures and validated on read. Old facts versions are derived from the immutable admitted document on read until re-import persists the current view; unsupported stored documents raise `READING_FACTS_REQUIRES_REFRESH` rather than masquerading as a lineage mismatch                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `ReadRevisionTopics` (token `READ_REVISION_TOPICS`; `makeReadRevisionTopics(db)`) | experience | The topics of one admitted Scroll revision (the rows of `ReadEncounterTopics`), read on the pool for a lock-free read that holds no personal transaction. Public catalogue data. `primaryTopicOf(topics)` (public export) is the one rule for a Scroll's topic: its primary topic, else the heaviest (ties by id); play's landmarks use it, and `pictureStyleOfTopics(topics)` (also public) maps it to scroll-model's picture style for experience, whose application code may not import scroll-model |
-| `ReadLivePictures` (token `READ_LIVE_PICTURES`; `makeReadLivePictures(db)`) | experience (the API's composition root binds it only when `KS_LIVE_PICTURES_ENABLED=1`) | The `ready` live code programs of one revision (`content.live_pictures`, migration 0132, #895, D-480), read on the pool: `[{ pictureId, program, kitVersion, title?, controls? }]`. Shared content, nonpersonal. The store (`adapters/live-picture-store.ts`: `putLivePicture`, `retireLivePicture`, `listLivePictures`) is written by the operator command `content live-picture` only: `checkLiveProgram` (`domain/live-picture/program-check.ts`, public) refuses a program over 16 000 characters or using one of sixteen words (defence in depth: the browser's sandbox is the boundary), and the revision must be a stored document v3 with a picture of that id. A picture has one ready program (a partial unique index); a new one retires the old in the same transaction. No model call. |
-| `makeLivePicture(deps)(sample, options, signal)` (`production/live-picture/make.ts`) | Operator commands `content live-picture candidates` and `content live-picture make` (D-483) | The live code generator: best of three attempts at a program for one picture of a served mechanism Scroll, each written by MiniMax (`makeHarnessWriter`, role `content.live-picture-writer`, its own cap `KS_REASONING_LIVE_PICTURE_WRITER_*`, off unless set, 32,000 output tokens, no harness repair, its answers streamed so one over 300 s survives, D-485) and repaired up to twice from the checker's exact fault lines, run in a network-blocked Chrome inside the web's own frame (`adapters/live-picture-checker.ts`, `LiveProgramChecker`, 2 s to build and 250 ms a state, then the browser is closed), and scored by the strict Sonnet judge (`makeHarnessJudge` over `judgePictures`) from screenshots; when the best total is under the gate and the verdict names fixes, **one** judge-fix request (same role and harness, `judgeFix` on the `WriteRequest`: the judged program, its scores and its fixes; the checker's repairs still apply, bounded by `rounds`) asks for the whole program back with those fixes, the checker and judge see it, and the higher total wins, a tie keeping the earlier program, an unclean or unjudgeable new program leaving the earlier (`MakeOptions.judgeFix`, `JudgeFixReport`, `--judge-fix 0|1`; at most `best x (1 + rounds) + (1 + rounds)` writer and `best + 1` judge requests, `requestBounds`); the best total at or above `LIVE_PICTURE_GATE` (6 of 10) is stored with `putLivePicture`, else nothing and the fixed picture stays. The loop is pure over three ports; the example library is `fixtures/live-picture-library/programs.json`. Reads only: `listLivePictureCandidates`, `readLivePictureSource` (the revision must be the one the asset serves). |
-| `RenderScroll` (token `RENDER_SCROLL`)                       | experience                                                                 | Reads the stored consumer document (never provenance), parses it on the client path, and **negotiates** it for the capabilities the client declared (D-012): unsupported blocks become readable fallbacks, essential ones are reported. A revision retired by a later document v3 is `not_found` (D-435). Parsed documents are cached (immutable, 32 entries), and the retirement check comes before the cache                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `ReadScrollReadingFacts` (token `READ_SCROLL_READING_FACTS`) | experience, evidence                                                       | The weight of each paragraph and the reading estimate of one stored Scroll revision (or a Reel's length), stored at admission and validated on read |
+| `RenderScroll` (token `RENDER_SCROLL`)                       | experience                                                                 | Reads the stored document (never its evidence) and serves it whole to a client that declared `scroll-document.v4`, with where the parts of earlier revisions are told now. Anything else is `cannot_render` or `not_found`. Parsed documents are cached (immutable, 32 entries) |
 | `ReadReleasedFacetScrolls` (token `READ_RELEASED_FACET_SCROLLS`; `readReleasedFacetScrolls`) | geography (the facet Scrolls read, #977, D-491) | The released Scrolls mapped to one facet of a topic, split by the explanation units the caller says a person read: the Scrolls of those units (asset id and title, in the order of `readUnits`) and `hasUnread`, whether another released Scroll of the facet exists. Released means the asset is `admitted` and its current revision has active coverage binding the facet (as `readReleasedCoverage` judges it), so a held or withdrawn Scroll is never named and never makes `hasUnread`; a binding counts only while the given catalogue snapshot accepts the meaning it pinned; one unit is one explanation however many Scrolls carry it. It never names or counts an unread Scroll (D-078, D-491). Shared tables in the caller's transaction, no lock, no write. The rule is `domain/library/facet-scrolls.ts`. |
 | `FindAssetForAction` (token `FIND_ASSET_FOR_ACTION`)         | experience actions                                                         | Does the asset exist, is it admitted, at which revision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `admitRecipeCoverage(ports, tx, recipe, ref)`                | The production publication hook only                                       | Inside the production transaction: lock the revision's coverage, read the stored document and provenance, derive the bindings from the recipe (`scroll-recipe-coverage.v1`) and append the next head, or return `not_admitted` with a code. Idempotent for an identical decision. No model call, no network, no personal root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `admitRecipeCoverage(ports, tx, recipe, ref)`                | The production publication hook only                                       | Inside the production transaction: lock the revision's coverage, read the stored document and provenance, derive the bindings from the recipe (`scroll-recipe-coverage.paragraphs.v1`) and append the next head, or return `not_admitted` with a code. Idempotent for an identical decision. No model call, no network, no personal root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `Catalogue` (token `CATALOGUE`; `makeCatalogue(db)`) | geography, scenes, supply, rooms, composer, experience | `current()` and `release(n)`: one `CatalogueSnapshot` (the topic catalogue, D-419). Reads shared tables on the pool; never blocks on a refresh |
-| `RecipeBook` (`recipeBookOf(db)`)                            | production, supply's chooser, the review gate, `readmit-coverage`, the support-check replay (recipe family per asset) | `get(key)`, `servingBrief(brief)` and `all()` over the library plan and `content.recipes` (D-412). Read-only on the shared table; takes a database handle or the caller's transaction; no lock |
+| `RecipeBook` (`recipeBookOf(db)`)                            | production, supply's chooser, the review gate, `readmit-coverage` | `get(key)`, `servingBrief(brief)` and `all()` over the library plan and `content.recipes` (D-412). Read-only on the shared table; takes a database handle or the caller's transaction; no lock |
 | `makeProposeRecipes(deps)(request, signal)`                  | Operator command `content propose-recipes --topic <planet> [--facet <facet>] [--dry-run]` | One `content.recipe-brief` request and at most one repair on the production harness; code checks every draft and stores the accepted ones as `checked` recipes with the run closed, in one production transaction. Run id from planet, facet, UTC day and role version: a redelivery pays nothing. Refuses unknown planets and facets and planets with no page held before any request |
 | `makeProposeTopic(deps)(request, signal)` | Operator command `content propose-topic --page <url> [--dry-run]`; the scheduled `content.grow-topics` | One `content.topic-proposal` request and at most one repair on the production harness for a candidate page code found; code checks the answer and, in one production transaction under the catalogue's release lock, makes the release that admits the topic (not servable), settles the candidate and the run and closes the harness run. Run id from candidate page, the UTC day the attempt began on and which attempt it is: a redelivery pays nothing, an attempt of unknown outcome blocks the candidate and is never resent. Refuses a page that is no candidate or not open, and a catalogue with no room, before any request (D-422) |
 | `makeSeedTopicCandidates(deps)(signal)` and `makeGrowTopics(ports)(signal)` | The scheduled `content.grow-topics` job | Seeding reads the links of research pages already accepted for recipes (a network wait, outside any transaction) and the candidate pages, and stores each with a verdict. The pass runs only while `KS_SUPPLY_GROWTH_ENABLED` and `KS_TOPIC_GROWTH_ENABLED` are on, within the growth cap, one at a time (D-422) |
@@ -351,112 +324,6 @@ The storage adapter validates derived reading facts against the canonical Scroll
 
 `adapters/cutroom/wire-v1/` is the byte-for-byte vendored Cutroom wire schema (CF-61): not built,
 linted or formatted; verified by the `integrity` CI job.
-
-## The starter Scroll (D-005)
-
-`starter/why-the-sky-is-blue.editorial-scroll.json` is one original, authored explainer in
-`scroll-document.v1` producer form (an `editorial-scroll.v1` source: publication facts, the authored
-`scroll-draft.v1`, no claims because it states no digits). It is labelled `authored_editorial` (the
-production record is set by code from the file's `reference`, so an authored piece can never claim to
-be model-written) and is never presented as generated. Seven sections, text-family blocks only
-(subheading, paragraph, list, quote, callout, disclosure), about four minutes. The build emits the JSON
-next to the compiled code: in a release tree it is at
-`node_modules/@knowscroll/backend/dist/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json`.
-`content/` at the repository root is frozen v1 data and is never read.
-
-The v1 editorial compile (`compileEditorialSource`, `editorial-scroll.v1`) and this starter are the hand-authored editorial path, **not** the model writer, and they stay when the v1 writer is deleted (#818, D-443): 45 integration files, the release tests and the Maestro fixture world use the starter as the world's Scroll. Moving them to a v3 editorial fixture is a separate change (follow-up: "the v1 editorial compile and starter stay until the tests move to a v3 editorial fixture").
-
-Jobs: none. Lock order: an advisory lock on the asset ID, then the asset row; admission holds no personal
-root and never takes one. Erasure: none (shared content; stated above).
-
-`reading_facts` (v2, v3 or v4, by the document's schema) is a refreshable derived view, separate from immutable document/provenance bytes. Re-importing an unchanged source repairs it under the asset admission lock without creating a revision.
-
-## Removing the Scrolls of the retired formats (#791, D-437)
-
-`content cleanup-old-scrolls (--dry-run | --run)` (worker operator, `apps/worker/src/old-scroll-cleanup*.ts`) removes every
-`scroll-document.v1` and `scroll-document.v2` Scroll from the database it runs on, and everything that points at them, in the
-worlds `local`, `ci` and `dev` only. The steps, the order and how to run it on dev are in
-[the runbook](../../../../../docs/v2/operations/scroll-cleanup.md). Status: implemented, and runtime-verified on real PostgreSQL by
-`tests/integration/modules/old-scroll-cleanup.test.ts`; not run on a deployed database.
-
-Content decides what is old and removes what is its own; every other module removes or closes what points at an old revision through
-its own `adapters/old-scroll-removal.ts` (`OldScrollRemoval`, `infrastructure/erasure/old-scrolls.ts`), and the worker composes them.
-
-- **Old.** A revision of a Scroll asset (`content.assets.kind = 'scroll'`) whose `document_version` is `scroll-document.v1` or
-  `scroll-document.v2`. `prepareOldScrolls` writes them to a temporary table, `old_scroll_revisions`, that ends with the transaction,
-  with `whole_asset` true when every revision of the asset is old. Reels and document v3 are never old.
-- **Whole assets** go with their revisions, provenance, reviews, support checks, release-policy rows, discovery chain, coverage, region
-  bindings, series units and continuity links (either end old), then the asset. **A mixed asset** (a v3 revision beside old ones)
-  keeps its v3 revisions and loses the old ones; when its current revision was old, `content.assets.revision` moves to its newest
-  revision that is not held or rejected by the review gate. When none is left the asset is **held** (an asset already withdrawn stays
-  withdrawn), whether the newest kept revision still waits for a decision or was rejected: that is where the review gate itself leaves an
-  asset that was never released, nothing unreleased is served (the readers serve only `admitted`), and the recipe's next take still
-  publishes the next revision. It is never withdrawn by the move: `publish` refuses every take of a withdrawn asset as `asset_conflict`
-  (#800, D-439).
-- **The repair of what the first cleanup withdrew (#800, D-439).** `findWronglyWithdrawnAssets` and `repairWronglyWithdrawnAssets`
-  (`adapters/old-scroll-removal.ts`) find and fix a Scroll asset that is `withdrawn`, every revision of which is a kept revision the review
-  gate rejected, and which has no row in `content.release_withdrawals`. The release policy's withdrawal is the only other code that
-  withdraws an asset: it needs a `released` review and records the withdrawal, so it never matches. The command lists the assets in the
-  dry run and the run (`wronglyWithdrawnAssets`: `count` and `assetIds`) and the run puts them back to `held`, in its own short transaction
-  before anything else; when no old revision is left it does only that and clears nobody. Idempotent.
-- **Rows with no foreign key** of a removed asset: its `content.made_to_order_scrolls` row; the `content.scroll_production_runs` that
-  published an old revision or belong to a removed order; `content.recipes` whose asset went go back from `queued` or `produced`
-  to `checked`; queued `content.check-library-support` jobs that name an old revision and queued produce jobs for a removed order
-  (pg-boss `job` rows, also dead-lettered). Deleting a production run frees the take it spent along with the Scroll that take made.
-  Every other run of the recipe (rejected, unknown, in progress) stays and still counts, and the reasoning ledger's runs and
-  attempts (`writer_run_id`) stay, so no paid attempt is lost or sent again.
-- **The guard exemption (0125).** The triggers on `content.coverage_revisions`, `content.coverage_heads` and
-  `content.release_risk_raises` refuse every update and delete. Their function bodies now let a **delete** through only when the
-  transaction set `knowscroll.old_scroll_cleanup` to `v1` (`set_config(..., true)`, local to the transaction) **and** the row's revision
-  is a v1 or v2 revision in `content.asset_revisions` (`content.old_scroll_cleanup_allows`). The cleanup sets it around those three
-  tables' deletes only. A delete with no setting, the coverage of a document v3 revision or a Reel, and every update are refused
-  as before. The triggers themselves are unchanged.
-- **Lock order and rollout.** One session advisory lock keeps two cleanups apart. The assets that go whole are withdrawn first in a
-  short transaction; then every account is cleared; then one transaction removes everything else and takes row locks as it deletes.
-  It does not stop the worker: a job that writes a reading of a removed Scroll between the Clear and the removal makes the removal fail
-  and roll back (nothing changes), so stop the worker first, as the runbook says. It changes no table or index.
-- **The authored starter Scroll** (`starter/why-the-sky-is-blue.editorial-scroll.json`, v1) is removed with the rest. Nothing imports
-  it at start-up or on deploy: it is admitted only by the manual `content import-editorial` step, by the Maestro fixture world and by
-  tests, all of which use their own databases except the manual step, which is not to be run on dev again.
-
-## Document v3 editorial import and reading facts v4 (#759)
-
-Status: **implemented**, CI-tested (`adapters/scroll-compiler-v3.test.ts`; the integration test
-`tests/integration/modules/content-admission.test.ts` for the refusal below); not runtime-verified, because no
-document v3 is admitted yet. **Planned**: beat coverage and the admission it allows (#761).
-
-- **The source (`editorial-scroll-v3.v1`, `adapters/scroll-compiler-v3.ts`).** A hand-written `scroll-document.v3` as a
-  file, apart from `editorial-scroll.v1`, which carries a v1 draft. `parseEditorialSourceFile` and
-  `compileEditorialSourceFile` (`adapters/editorial-sources.ts`) choose the parser by the file's `schemaVersion`, so the
-  same operator command, `content import-editorial --file <path>`, takes either. A v3 source carries:
-  - `assetId` (a UUID, the asset's identity) and `reference` (a stable name, kept in the production record: code sets
-    `authored-editorial` from it, so an authored Scroll can never claim to be model-written);
-  - `recipe`, the library recipe whose topic and facets the Scroll covers;
-  - `explanationUnitId` and `language`;
-  - `claims` and `sources`, the passages the Scroll cites, as in `editorial-scroll.v1`;
-  - `scroll`, the authored Scroll (`scroll-authoring.v3`), which scroll-model's `compileEditorialV3` checks in stages
-    (shape, evidence, the stored document) and turns into the document and its `scroll-provenance.v3`.
-  The revision number is not in the file: admission assigns it. The compile is pure, so the same source and revision give
-  byte-identical output.
-- **Admitted with its coverage, or not at all.** A document v3 Scroll would form nothing in the Universe without the
-  coverage of its beats, so none is admitted without it (decision G1). `importEditorialScroll` stores the revision,
-  attributes the planet of the recipe the source names as its topic, and admits its beat coverage in one transaction
-  (see Coverage v3); if any of the three cannot be done it rolls back and refuses `coverage_missing` with the reason's
-  code, writing nothing. A v3 source that does not compile is refused as `compile_refused`, with the stage and the codes.
-- **Fixtures (`fixtures/document-v3/`).** Three sources, one for each topic of the design's `CONTENT.md`: the seasons
-  (`seasons`: a cycle, a grid and a chart), the pump on Broad Street (`broad-street`: a plan, a chart and a flow) and
-  Chesterton's fence (`fence`: a flow, a grid and a flow). Their kicker is "Fixture" and their reference is
-  `fixture-v3-<name>`: they are for dev and CI only, never product content. The test compiles each, validates it on the
-  client path with the checks on, and derives its facts.
-- **Reading facts v4 (`adapters/reading-facts-v3.ts`, stored as `reading_facts` with `v: 4`).** `readingFactsOfV3` gives
-  one unit per beat, in reading order, with unit type `beat`. Its weight is the one the document's own measures give the
-  beat (its words and the asides beside it). A beat counts as read after 40 % of the time its words take at 230 words a
-  minute, and never under half a second (`minVisibleMsOfBeat`, the bar of a v2 read stop). The reading estimate is the
-  measures' reading time, so the seconds for figures and controls are in it. Sections and the takeaway are not units.
-  `readingFactsOfV2` is unchanged, because a coverage head pins the hash of the facts it was decided for.
-  `ReadingFactsSchema` validates v2, v3 and v4 on read.
-  The evidence module does not accept facts v4 yet; it learns the beat unit with the shared clock and beat coverage
-  (#761).
 
 ## Approved Cutroom reuse and Reel media
 
@@ -495,19 +362,13 @@ separate ephemeral access credentials, never content provenance or consumption e
 
 ## Generated Scroll production
 
-Production runs as `content.produce-scroll` worker jobs (`content.produce-answer`, D-267, was the answer to a person's question: it has no writer any more, #818, D-443), sent by Quartermaster and by the operator's
-`content produce-library`. The operator's `content produce-scroll --topic <recipe key> [--take n] [--dry-run] [--resume]` runs one recipe
-of the library plan (the keys are the record keys in `domain/library/`; an unknown key is refused
-before any database or provider work). It runs one content-owned writer call through the explicit
-nonpersonal harness (0013), never a personal universe: research and evidence passages by code, one
-writer call that cites them, deterministic compilation, and at most two repairs (the second only for copies, D-445), so **three model
-requests per recipe at most** (the document v3 writer is the only writer: the v1 and v2 writers are deleted, #815, #818); uncertain attempts are never resent. Publication closes the writer run and
-stores the immutable admitted revision in the same production-root transaction. Research and model
-waits happen outside it. The same version reruns idempotently; explicit resume continues the frozen
-job after a crash. The operator's `content writer-spike-v3` runs the document v3 writer in two arms on library recipes and reports; it admits and publishes nothing (#771; "Writer v3 and the v3 spike" in the production README). A recipe the plan marks `scrollV3` is produced by the same job with its own production version (`scroll-production-v3.v7` since D-452 and `.v6` since D-450: plans changed with the writer kept; `.v5` since D-445: a second repair when the first repair's findings are all copies, and a repair changes only the parts its notes name; `.v4` since D-444: a figure finding says in the repair notes where the figure is, a copy note lists up to four runs and a picture's words are the writer's own; `.v3` since D-441 named the part and the words of a copy and told a chart it has its marks; `.v2` since D-438 left out a link the compile cannot place; the `.v1` to `.v6` revisions keep their lineage) and the v3 writer (one reply, arm (a), #783), and is held for review; its publication verifies the lineage of a document v3 and writes its topic attribution and coverage (#772, #783, **implemented**; no recipe is marked yet, see [production/README.md](production/README.md)). A recipe the plan marks `scrollV2` is produced by the same job as a v2 Scroll
-(D-129, implemented). The plan marks the four Seasons recipes (D-137), the thirty-five recipes of four systems (D-199) and the fifteen kit recipes of Earth & sky and Space (D-217), and a v2 library Scroll is stored **held** until an operator releases it (D-138, "The review gate" below). `content regenerate --only <keys>` makes another take of one whose Scroll is served (D-197), three takes to a production version. See [production/README.md](production/README.md) and the
-[operator runbook](../../../../../docs/v2/operations/scroll-production.md). Fixture CI and real
-provider/browser evidence are separate requirements; no authored starter is labelled generated.
+Production runs as `content.produce-scroll` worker jobs, sent by Quartermaster and by the operator's `content produce-library`. The
+operator's `content produce-scroll --topic <recipe key> [--take n] [--dry-run] [--resume]` runs one recipe of the library plan or of
+`content.recipes`; an unknown key is refused before any database or provider work. It uses the nonpersonal harness (0013), never a personal
+universe. Every library Scroll is stored **held** until it is released ("The review gate" below), and `content regenerate --only <keys>` makes another
+take of one whose Scroll is served (D-197). Research and model waits happen outside transactions, and an attempt of unknown outcome is never
+resent. How a Scroll is made, step by step, is in [production/README.md](production/README.md); the commands are in the
+[operator runbook](../../../../../docs/v2/operations/scroll-production.md).
 
 ## Recipes in Postgres and proposing new ones (#674, D-412)
 
@@ -517,7 +378,7 @@ live in `content.recipes`, and the system can propose new ones for planets and f
 - **`RecipeBook`** (`application/recipe-book.ts`, adapter `adapters/stored-recipes.ts`): `get(key)`, `servingBrief({topicId, facetId})` and
   `all()`. Code recipes first in plan order, then stored ones; `servingBrief` never returns a retired recipe, `get` does (its Scroll still
   belongs to its planet). Production's subject, publication attribution and coverage, the recipes' standing, the chooser, the review gate's recipe
-  name, `readmit-coverage` and the what-if page fallback ask the book. A code recipe behaves exactly as before.
+  name, `readmit-coverage` ask the book. A code recipe behaves exactly as before.
 - **A stored recipe's key** starts with `gen-`, a slug of the title and eight hash characters; its asset id is `stableUuid` of the key and its
   explanation unit is `<key>-v1` (`domain/library/generated.ts`). The prefix is how code that holds only a key (a job payload, a run row, the
   request bound) knows it is a stored recipe: `productionVersionOf` and `requestBoundOf` need no lookup, and `parseProductionRecipe` accepts the
@@ -540,10 +401,10 @@ live in `content.recipes`, and the system can propose new ones for planets and f
   `content recipes [--status]` lists the stored recipes without any body text, with `stoppedBy` (`recipe_retired` or `topic_retired`) and, for a recipe retired by
   hand, its reason. `content recipe retire --key <key> --reason "<why>"` retires one stored recipe (`retireStoredRecipe`, `adapters/recipe-proposals.ts`, D-482).
 - **Choosing**: `chooseScrollRecipe` may choose a stored recipe (any non-retired one whose standing is open) for Create and for the Planner's demand,
-  after the plan's own recipes. A code recipe the plan marks v2 or document v3 is still skipped (D-138). `ChooseRecipeOptions.allow` carries what each cap leaves
+  after the plan's own recipes. `ChooseRecipeOptions.allow` carries what each cap leaves
   open, and `plannedUnit` the explanation unit a Planner opportunity aimed at: it only puts that recipe's facet first, and is kept nowhere. Supply
   counts growth (`KS_SUPPLY_GROWTH_DAILY_CAP`, default 10) apart from a person's and the Planner's Create caps.
-- **Held**: a stored recipe's Scroll goes through the review gate below like any document v3 library Scroll, so nobody is served it before `content release`.
+- **Held**: a stored recipe's Scroll goes through the review gate below like any library Scroll, so nobody is served it before `content release`.
   The recipe's status moves with its job: `checked` to `queued` when the first job row is created, `queued` to `produced` in the transaction that stores
   the Scroll (`production/store.ts`). A recipe whose three counted takes were rejected is `stopped` and never chosen again, and so is a recipe of a topic that was turned down (retired in the catalogue, or rejected by the owner as a grown topic: `readRetiredTopics`) unless its Scroll is served, held or being written; a queued job for one ends at its research stage as `rejected` with the code `topic_retired`, before any research or model request (`production/produce.ts`, D-482). Every reader of a standing (Create, the gap loop, a person's ask) goes through `readLibraryStatus`, which names the cause in `stoppedBy`. A take that ended `asset_conflict` on an asset that is not withdrawn does not count (D-439).
 - **Flow**: `content propose-recipes`, then `content produce-library --only <key>`, then `content review-list` and `review-show`, then `content release`.
@@ -639,7 +500,7 @@ the owner's runbook is in [`docs/v2/operations/scroll-production.md`](../../../.
 Status: implemented, with unit tests (the adapter on a fake transport, the query builder, host filtering, the candidate choice) and integration tests on real PostgreSQL with a labelled fixture
 provider and fixture pages (`tests/integration/modules/page-search.test.ts`, `page-search-recipes.test.ts`). **Not runtime-verified on a world**: the adapter has made no real call itself. The provider's endpoint, header, body and answer shape were confirmed by one real call the coordinator made on 9 Dec 2026 (see `infrastructure/research/README.md`); the first search on a world is the first run of this code.
 
-## The review gate for library v2 Scrolls (D-138)
+## The review gate for library Scrolls (D-138)
 
 Status: **implemented**, runtime-verified on real PostgreSQL with labelled fixtures, not yet on dev.
 
@@ -650,23 +511,16 @@ machinery.
 - **Hold.** Production of a recipe, however the job was sent, stores the
   revision, its provenance, its topic and its coverage as usual, but does not advance the current revision. A new
   asset is created with status `held`. A `content.revision_reviews` row says `held`. The production job is
-  `published` and records the code `held_for_review`. (A v1 recipe and a made-to-order Scroll once published straight away; nothing writes either now, #818.)
+  `published` and records the code `held_for_review`.
 - **Invisible.** Pointer reads (discovery, navigation, series and related moves, region candidates, the
   Universe, opening a Scroll, `production-status`) never see a revision newer than the pointer or an asset that
   is `held`. Reads that take an exact asset and revision from their caller (exact encounters, the stored
-  document for rendering, shareable and saved metadata, topics and attribution, the source pages a what-if may
-  draw on, the check that a report names a revision a person could have met, and the coverage mapping that
+  document for rendering, shareable and saved metadata, topics and attribution, the check that a report names a revision a person could have met, and the coverage mapping that
   formation reads) also refuse a revision whose review state is not `released` (`adapters/review-gate-sql.ts`).
   The coverage write path (publication and `readmit-coverage`) still reaches held revisions.
-- **Document v3 (#772, #783; implemented).** The gate reads a held `scroll-document.v3` too. `review-list` carries its title, reading time, coverage and, as `v3`, its beats, its pictures by kind and its controls (`stops` is the beats and `calls` is 0). `review-show` prints it with `reviewTextV3`: kicker, title, dek, every section and beat with the picture it shows in words, its linked phrases, its control and the words of each state it reaches, quotations with who said them, asides, "To sum up" and the ask suggestions. With `--sources` the passages each part cites follow it; the parts of a v3 are its beat, aside and picture ids and `takeaway` (`ScrollProvenanceV3`). The listing and the text of a v1 or v2 Scroll are unchanged. Release needs an active coverage head, as before (`coverage_missing`).
-- **Answer check (D-198).** `review-list` and `review-show` carry what the answer check said about the calls (`passed`, `repaired`, `unchecked`, or `not run` for a revision made before it); `reviewTextOf` prints it under the header.
-- **Support check (D-415).** The library support check's verdict is **hidden by default**: `review-list --show-check` carries `supportCheck` (the verdict by the policy in force, the state and the counts, `null` while it has not run; no sentence) and `review-show --show-check` prints its verdict, the sentences that passed as stating no fact, the sentences to read first and a "Not covered:" line, so the decisions it is measured against stay the operator's own. The check, its queue, its sweep and the replay that measures it against these decisions are in the [production README](production/README.md); it releases nothing and only a revision with a row here can be checked.
-- **Standing.** `readLibraryStatus` reports `held` (with `heldRevision`), not `published`, and for a v2 recipe (or a recipe planned as document v3, which counts as published only while its current revision is a v3) its `regeneration` state, `takesLeft` and `check`. `produce-library`
-  skips it, a second take is refused while the first is held, and Quartermaster's `chooseScrollRecipe` never
-  picks a v2 recipe, because no person's ask could be answered by a Scroll that waits for a read. A group that
-  named a recipe before the plan made it v2 reads as stopped (`readScrollProduction`), so a join never sends its
-  job again. Once every recipe is v2, Create commissions nothing; S-6 (waves) and S-7 (ask orders) own what fills
-  the library and answers a question (D-138).
+- **What an operator reads.** `review-list` carries title, reading time and coverage; `review-show` prints the Scroll as plain text (`adapters/review-text.ts`): title, dek, every paragraph with what its picture shows in words, the questions, and under it what the making said about its own pictures. With `--sources` the passages each paragraph cites follow. Release needs an active coverage head (`coverage_missing`).
+- **Standing.** `readLibraryStatus` reports `held` (with `heldRevision`), not `published`, with the recipe's `regeneration` state and `takesLeft`.
+  `produce-library` skips it, and a second take is refused while the first is held.
 - **Decide.** `adapters/review-gate.ts` (`makeReviewGate`): `list`, `show` (the Scroll as plain text, with
   the cited passages on request), `release` (the revision becomes the asset's current revision and a `held`
   asset becomes `admitted`; never backwards; idempotent) and `reject` (final; the take is spent and the next
@@ -674,7 +528,7 @@ machinery.
   transaction under the asset's admission lock. Operator commands: `content review-list`, `review-show`,
   `release`, `reject` (`apps/worker/src/review-operator.ts`, the runbook). Each decision also writes one
   `content.review_decided` event-log line (recipe key, outcome, revision, a refusal's code; no text).
-- **On the app's screen (#780; implemented, unit and integration tested, not yet runtime-verified on dev).** An operator can read a held revision in the app as a reader sees it and decide it there (owner decision 7 on #771). `adapters/operator-review.ts` (`makeOperatorReview`, token `OPERATOR_REVIEW`, the `OperatorReview` port in `application/operator-review.ts`) has four calls, all for the signed-in account: `list` (the held revisions: title, kicker, document version, held since, recipe, primary topic, coverage, reading minutes, the answer check's one word and the support check's verdict), `show` (the stored document as stored, the `offer-cover.v2` cover Explore would be sent, the passages each part cites with the title of their page and never an address, the answer check's flags and the support check's verdict, counts and the sentences to read first), `release` and `reject` (the review gate's own functions, so the same rules, lock and idempotence as the CLI). **Authority:** every call first checks the world (only `OPERATOR_WORLDS`, as the CLI's commands: in `live` every call is `not_found`) and asks the `IsOperatorAccount` port the API binds to `KS_OPERATOR_ACCOUNTS` (D-044), and answers `not_found` to anyone else, and, for one revision, to a revision that is not `held` (decided, rejected, unknown asset or revision); the API answers all of them with the same 404. **Who decided:** `decided_by` is `app:` and a 16-character fingerprint of the account id (`deciderOfAccount`), never an address or the account id, so shared content stays free of personal data. It never starts with `cli:`, so the support check's replay (D-415) does not count a screen decision as the operator's blind answer: the screen shows the verdict. A release the gate refuses (`coverage_missing`, `not_newer_than_served`, `asset_withdrawn`, `revision_rejected`) is an answer, not an error. The routes are `operator.reviewList`, `reviewShow`, `reviewRelease` and `reviewReject` (`packages/contracts/src/operator-review.ts`, `apps/api/src/http/operator.controller.ts`); the controller logs `content.review_decided` like the CLI. Tested in `tests/integration/modules/operator-review.test.ts`.
+- **On the app's screen (#780; implemented, unit and integration tested, not yet runtime-verified on dev).** An operator can read a held revision in the app as a reader sees it and decide it there (owner decision 7 on #771). `adapters/operator-review.ts` (`makeOperatorReview`, token `OPERATOR_REVIEW`, the `OperatorReview` port in `application/operator-review.ts`) has four calls, all for the signed-in account: `list` (the held revisions: title, held since, recipe, primary topic, coverage and reading minutes), `show` (the stored document as stored, the cover Explore would be sent, the passages each paragraph cites with the title of their page and never an address, and what the making said about its pictures), `release` and `reject` (the review gate's own functions, so the same rules, lock and idempotence as the CLI). **Authority:** every call first checks the world (only `OPERATOR_WORLDS`, as the CLI's commands: in `live` every call is `not_found`) and asks the `IsOperatorAccount` port the API binds to `KS_OPERATOR_ACCOUNTS` (D-044), and answers `not_found` to anyone else, and, for one revision, to a revision that is not `held` (decided, rejected, unknown asset or revision); the API answers all of them with the same 404. **Who decided:** `decided_by` is `app:` and a 16-character fingerprint of the account id (`deciderOfAccount`), never an address or the account id, so shared content stays free of personal data. It never starts with `cli:`, so the support check's replay (D-415) does not count a screen decision as the operator's blind answer: the screen shows the verdict. A release the gate refuses (`coverage_missing`, `not_newer_than_served`, `asset_withdrawn`, `revision_rejected`) is an answer, not an error. The routes are `operator.reviewList`, `reviewShow`, `reviewRelease` and `reviewReject` (`packages/contracts/src/operator-review.ts`, `apps/api/src/http/operator.controller.ts`); the controller logs `content.review_decided` like the CLI. Tested in `tests/integration/modules/operator-review.test.ts`.
 - **Lock order.** Production root, job row, asset advisory lock, asset row, review row. Release and reject take
   the asset lock, then the asset row, then the review row, and no personal root.
 - **Erasure.** None: shared content. `decided_by` is the operator's shell user (`cli:<name>`) or, for a decision on the app's screen, `app:` and a fingerprint of the account id; never an address and never a person of the product's own data.
@@ -686,38 +540,25 @@ machinery.
 
 Status: **implemented and off** in every world, runtime-verified on real PostgreSQL with labelled fixtures, not on dev.
 
-While the library support check is measured against the operator's own decisions (D-415), a person reads every generated Scroll. This is the
+A person reads every generated Scroll. This is the
 mechanism that, once the owner turns it on, lets a worker release a later Scroll of a topic a person approved, and no other. It adds nothing to
 the gate's states: a policy release is the gate's own `release`, with `decided_by = policy:<name>`.
 
 - **Rules** (`domain/release-policy.ts`, pure). `decideAutoRelease` returns a release or the first failing rule as a code: a replacement of a
-  served Scroll, unless it is a document v3 over a served v1 or v2 (`replaces_served`), no single primary topic, a sensitive Scroll, a topic nobody approved, an unreadable document, no active
-  coverage mapping, an answer check that did not pass, and a missing (`no_support_check`), stale-version (`stale_support_check`), unchecked or flagged
-  support check. `assessRisk` makes the class: the catalogue's systems, the words and every recorded raise each propose a class and the highest wins
-  (`raiseRisk`), so nothing lowers it. `domain/release-sensitive-data.ts` is the one data file of the owner's sensitive categories (systems, whole-word
-  keywords, recent years, and the keys of a document that are not its words), versioned as `release-sensitivity.v2`. The words are `proseOf(document)`: every
-  string of the document's own fields except identity, versions, measures and the integrity hash, so no text is dropped by how it begins. A document v3 is
-  read with `NON_PROSE_KEYS_V3`, which adds the ids its parts give one another; those are a list of their own because a v1 document has keys of the same names
-  that hold words.
-- **Document v3 (D-435).** The policy judges a model's document v3 as it judges a v2, and by the same rules: `adapters/release-policy-document.ts`
-  parses a stored document as a v2 or a v3 (`policyDocumentOf`: readable or not, and its words) and the facts of each revision are read for **its own**
-  checker version: a v2 by the v2 check, a v3 by the v3 check (`production/library-support-kinds.ts`, `heldSummaries` picks the version by the revision's
-  `document_version`). A support result of the other version reads as `stale_support_check`, so a v2 result never stands for a v3. A v3 has no calls, so its
-  answer check is the empty one and is recorded `passed` with no request; coverage is the active head (the gate also refuses a v3 without one). The rules
-  version a hold is judged under includes both checker versions. A v3 that would replace a served v1 or v2 is released by the policy when every check passes (decisions 6 and 9 on #771;
-  `mayReplaceServed`, from the served revision's document version, `servedDocumentVersion`), and its release retires what it replaced. A v2 that would replace a served Scroll, and a v3
-  that would replace a served v3, stay for a person (`replaces_served`): no decision covers releasing a served v3 again without one. The policy is named `approved-topic-supported.v2`, so
-  the rules version a hold is judged under moved and the next sweep reads again every revision it held under v1. The review listing and text of a v3 for an operator are not built yet.
+  served Scroll (`replaces_served`), no single primary topic, a sensitive Scroll, a topic nobody approved, an unreadable document, no active
+  coverage mapping, and a fact check of the story that is missing, of another version or not passed. `assessRisk` makes the class: the catalogue's systems, the
+  words and every recorded raise each propose a class and the highest wins (`raiseRisk`), so nothing lowers it. `domain/release-sensitive-data.ts` is the one
+  data file of the owner's sensitive categories, versioned. The words are every word a reader would read, what the pictures show in words included
+  (`adapters/release-policy-document.ts`). The policy is named `approved-topic-facts-checked.v1`; a change of what it requires is a new name.
 - **The decision is made in the release transaction.** `adapters/release-policy.ts` (`makeReleasePolicy`: `sweep`, `releaseOne`, `approveTopic`, `revokeTopic`,
   `withdraw`, `proposeRaise`, `status`) passes the review gate a `ReleaseGuard`. Under the asset's lock the guard takes the policy lock, locks the
-  topic's approval `for share`, reads the revision's facts again (asset status, topic and approval, coverage head, the support check of this checker version,
-  answer check, document, raises) and runs `decideAutoRelease` on them, then counts the day's releases against the cap. The sweep's own read only finds
+  topic's approval `for share`, reads the revision's facts again (asset status, topic and approval, coverage head, the story's fact check, document, raises) and runs `decideAutoRelease` on them, then counts the day's releases against the cap. The sweep's own read only finds
   candidates; nothing it read is passed on, so a topic revoked, a coverage retracted, a check replaced or a raise recorded after it looked still refuses the release.
   `adapters/release-policy-store.ts` is the SQL.
 - **The sweep pages.** It reads the held revisions that pass the checks that need no body (a new asset, an approved topic, a mapping, a stored passed verdict of
   this checker version), least recently looked at first (never looked at before any), 100 to a page and at most ten pages a pass, and records what each
   stayed held for in `content.release_policy_looks`. A revision looked at in this pass is not returned again, and one whose hold is permanent under the rules in force
-  (sensitive, unreadable, no answer check that passed, no single topic, a flagged verdict) is skipped, so a crowd of revisions that stay held never stands in front of a new
+  (sensitive, unreadable, no single topic, a fact check that did not pass) is skipped, so a crowd of revisions that stay held never stands in front of a new
   one and is not read again until the rules change. The cap is counted from `content.revision_reviews` under the advisory lock `content.release-policy`.
 - **Job.** `content.sweep-release-policy` (`production/release-policy-events.ts`), every ten minutes, no model and no network. The worker's
   `release-policy-jobs.ts` consumes it on every worker; with `KS_CONTENT_AUTO_RELEASE_ENABLED` off (the default everywhere) it finishes having read nothing.
@@ -725,67 +566,26 @@ the gate's states: a policy release is the gate's own `release`, with `decided_b
 - **Commands.** `content policy approve-topic | revoke-topic | withdraw | status` (`apps/worker/src/policy-operator.ts`, the runbook). Each change writes
   one `content.release_policy_changed` line; each release one `content.release_policy_released` line (topic and revision); a pass one
   `content.release_policy_swept` line. Counts and codes only.
-- **Withdrawal** is the existing one (`content.assets.status = 'withdrawn'`) with the topic's approval revoked and who, when and what became of the approval recorded (`content.release_withdrawals`) in the same transaction. A withdrawn asset is not admitted, so every exact read that names a revision (an exact encounter, the stored document, the play facts that judge a locked call, the Ask and Quick answer facts, the source pages of a what-if) refuses it.
-- **Measurement.** The support-check replay counts `cli:` decisions only; a `policy:` decision is never an answer key (`libraryCheckStore.decided`).
+- **Withdrawal** is the existing one (`content.assets.status = 'withdrawn'`) with the topic's approval revoked and who, when and what became of the approval recorded (`content.release_withdrawals`) in the same transaction. A withdrawn asset is not admitted, so every exact read that names a revision (an exact encounter, the stored document, the Ask and Quick answer facts) refuses it.
 - **Lock order.** Asset advisory lock, asset row, review row, then `content.release-policy`; the approval row is locked `for share` in the release
   transaction, so a revocation waits for it. No personal root.
 - **Erasure.** None: shared content. `approved_by`, `revoked_by` and `proposed_by` are an operator's shell user or a model's role, never a person of the product.
 - **Not built:** a producer of raises (nothing writes `content.release_risk_raises` yet; `proposeRaise` is its port), and any switch-on: that is the owner's decision.
 
-## Reading facts v3 and v2 delivery (D-128, D-129, D-130)
+## Reading facts and delivery (D-128, D-526)
 
-Status: **implemented**; runtime-verified on real PostgreSQL with labelled fixtures, not yet on dev.
-
-- **Reading facts v3** (`adapters/reading-facts-v2.ts`, stored as `reading_facts` with `v: 3`): one unit
-  per stop and call, each with a rule for when it counts. Only read stops weigh (the weight the
-  document's own measures give them); a call weighs 0, so playing never stands in for reading and not
-  playing never blocks it. A read stop counts after 40 % of the time its words take at 230 words a minute
-  (never under the policy's half second). A call is seen when reported `locked` or `revealed`, never by
-  being on screen and never by the option picked, and is stored as engagement only; its ten seconds stay
-  in the reading estimate. The recap is not a unit. v1 facts (`v: 2`) and Reels are unchanged;
-  `ReadingFactsSchema` validates either on read. A document v3 Scroll has its own facts, version 4 (units are beats; see
-  *Document v3 editorial import and reading facts v4*).
-- **Provenance** (`scroll-provenance.v2`, `asset_provenance`): the claims a Scroll cites, their sources,
-  the production record and, for every stop, aside and the recap, the claims it cites. No new table.
-- **Delivery.** `renderScroll` parses a stored revision on the client path by its schema and serves a
-  v2 document whole to a client that declares `scroll-document.v2`, and a document v3 whole to a client that
-  declares `scroll-document.v3` (`negotiateV3`); any other client gets `cannot_render`.
-  Discovery (`readDiscoveryCandidates`) offers a client that cannot render the current revision the
-  **latest earlier revision whose schema it declares** (`olderRows`) only where that current revision is a v2: a v1
-  stands in for a client that has not learned v2 (D-129), until the v1 path goes. Where the current revision is a
-  document v3 there is no fallback at all: its earlier revisions are retired (below, D-435), so an app that has not
-  learned v3 is offered nothing for that Scroll. The substitute is read from the same query shape as every
-  candidate, so the review gate still hides a held revision. Exact reads, offers and links are never swapped:
-  a pinned document v3 revision is `cannot_render` and not read for a client that did not declare it.
-  Direct open of a v3 asset by an old client ends in the document read's `cannot_render`.
-- **Retirement (D-435).** A revision of an asset whose current revision is a `scroll-document.v3`, and which is earlier
-  than it, is **retired: served to no one**. `adapters/retirement-sql.ts` holds the rule once (`notRetired`, and
-  `isRetiredRevision` for a read with no query of its own); it is read from the asset's current-revision pointer and that
-  revision's schema, so there is no table and no migration. A held revision is never the current one, so a held v3
-  retires nothing, and a release retires the earlier revisions in the statement that moves the pointer. It is applied
-  where a revision's content is opened by name: the encounter rows discovery reads (`rows`, so `readExactEncounter` and
-  `readOfferEncounter`, and the fallback's own query), `renderScroll` (answers `not_found`, as any unreadable revision does,
-  and asks before its cache, because retirement is the one fact about a stored revision that changes; the exposure document
-  read goes through it, so an exposure opened earlier ends in `exposure_not_found`), and the stored-document reads of Ask,
-  Quick answer (`readStoredEssay`) and call facts. It is not applied where only metadata or the person's own record is read
-  (a saved or shared card says `corrected` and names the current revision, reports, export, erasure, attribution, coverage of
-  past readings), nor where the current revision alone is read (the kept place, a shared moment). Deleting the v2 code and
-  the v2 rows is a later step.
-  `renderableFormats`, region candidates, the Planner's capabilities and the canary accept every Scroll schema.
-  Keep position targets use a v2 Scroll's stop ids and a document v3's beat ids.
-- **Beats as places (document v3, #763).** A beat id is accepted wherever a stop id is: the kept place, Ask
-  (`scroll-ask-facts.ts` gives the beat's text and the Scroll's suggestions), Quick answer (the beats up to and
-  including the reader's, and that beat's `simple`), Share a moment and Report. A beat's text is its passage for
-  a room's residents (`proseBlocksOf`). A document v3 has **no calls** (decision I1): `ReadScrollPlayFacts`
-  is `undefined` for it, so a lock and a Talk challenge find nothing and never fail. Traits (`traitsOfDocument`) read it as a
-  `stage` Scroll with its misconception claim; no ranking constant changes.
-- **Series total** (`readSeriesTotal`): the exposure context's `series.total` is the count of
-  `series_units` of the series revision (D-130).
-- **Snippet anchors for document v3 (#763).** A beat is a moment the same way (`momentOfBeat` in scroll-model, with
-  the same `momentAnchorOf` and `anchorIsMoment`): the beat's id is the block, its whole text the range. A beat of
-  a document v3 is never refused for being a call, because it has none. After a correction the anchor is `changed`,
-  as for v2.
-- **Snippet anchors for v2 (D-292).** A v2 Scroll has stops, not blocks. `snippet-anchors.ts` validates a snippet of one as a *moment*: exactly one whole read stop (`momentOf`, `anchorIsMoment` in scroll-model), in the v1 `scroll_passage` shape with the stop's id as the block, the whole text as the range and the hash of the words. A call stop, part of a stop, a changed hash and a block anchor are `invalid`. The quote is read from the exact revision and stored with the message. After a correction a moment is `changed` (no anchor map for stops). *Implemented; runtime-verified locally on real PostgreSQL, not yet on dev.*
+- **Reading facts** (`adapters/paragraph-facts.ts`, stored as `reading_facts` with `v: 5`): one unit per paragraph, weighed by its words. A
+  paragraph counts as read after 40 % of the time its words take at 230 words a minute, never under the policy's half second. A Reel's are
+  `v: 2`. `ReadingFactsSchema` also accepts the versions of the past formats, because what people read in those still counts.
+- **Evidence** (`scroll-provenance.v4`, `asset_provenance`): the claims a Scroll cites, their sources, which paragraph cites which claim, the
+  checks and the production record.
+- **Delivery.** `renderScroll` serves a stored Scroll whole to a client that declares `scroll-document.v4`; any other client gets
+  `cannot_render`, and discovery offers it none. A revision in a format of the past is `not_found`, as any unreadable one is.
+- **What became of an earlier revision's parts** goes with the document (`earlierParts`, from `content.paragraph_maps`), so a link or a kept place that
+  names an old part opens at the paragraph that tells it now, or at the start.
+- **Moments (D-292).** A shared moment is exactly one whole paragraph (`momentAnchorOf`, `anchorIsMoment` in scroll-model): its id, its whole text as the
+  range and the hash of the words. The quote is read from the exact revision and stored with the message.
+- **Series total** (`readSeriesTotal`): the exposure context's `series.total` is the count of `series_units` of the series revision (D-130).
 
 ## Discovery candidates and continuity
 
@@ -798,15 +598,9 @@ shared admission only; they create no personal activity. Existing Scroll/media p
 The present access model is shared admitted assets; no private-content access policy is invented.
 
 `ReadOfferEncounter` (`readOfferEncounter` in `adapters/discovery-store.ts`) is `ReadExactEncounter` plus the
-offer's cover, taken from the document of the row it already read (no second query), with the Scroll's picture style
-(`pictureStyleOfTopics` of the topics the row also holds) beside a picture frame, so the cover draws its picture as the
-opened Scroll does (#895). `coverOfDocument`
-(`adapters/offer-cover.ts`) reads the kicker and reading minutes from a Scroll document of any version and,
-for a v2 Scroll, the number of read stops and no figure (its stored stage names a kit that no code draws any more, #835); for a document v3 the number
-of beats and, under `offer-cover.v2` only, its first picture drawn whole, every item reached and nothing lit (`coverFrameOfV3`, a `PictureFrame`, D-482). The cover version is the newest the session declared (`declaredCoverSchema`): a session that
-declared only `offer-cover.v1` gets a v3's count and no figure (a picture frame is not a stage frame), and one that
-declared neither gets no cover. It checks the result against `OfferCoverSchema`; a Reel, an unexpected stored shape
-or an over-long kicker gives no cover, never an error. Implemented, CI-tested; not runtime-verified.
+offer's cover, taken from the document of the row it already read, for a session that declared `offer-cover.v3`.
+`coverOfDocument` (`adapters/offer-cover.ts`) gives its first picture, the reading minutes and the number of paragraphs. A Reel, an
+unexpected stored shape or a first picture too large for an offer's row gives no cover, never an error.
 
 | Table (`0016`)                | Purpose, query, indexes                                                                                                                                                                                                            | Growth, retention, erasure                                                                                                                                                           |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -845,15 +639,14 @@ derives them once and remembers them for the life of the process, so a later rea
 
 | Remembered | Kept | Used by |
 | --- | --- | --- |
-| Which clients can be given the document (its schema and picture kinds, or that it does not parse) and its traits | 2,000 revisions, 1 to 3 KiB each | `readDiscoveryCandidates`, the exact reads |
+| Whether the document parses, and its traits | 2,000 revisions | `readDiscoveryCandidates`, the exact reads |
 | The Scroll's coverage target (hashes and reading units, from the document and its provenance) | 1,000 revisions, about 3 KiB each | `readRegionEncounterCandidates` |
 
 - **What makes an entry invalid: nothing.** It holds only what follows from the stored document and provenance of one revision, which
   every writer inserts once and none updates. Its name is the asset, the revision, the document hash and the moment of admission; past the
   limit the oldest entry goes, and a deploy starts empty. So never update a stored `document` or `provenance` by hand: write a new
   revision. No database rule refuses such an update, and a running process would not notice it.
-- **`reading_facts` is not a source.** An import refreshes that column in place (`refreshReadingFacts`), so derive from the document.
-- **What is never remembered:** whether a revision may be read (withdrawn, held, retired, current), its topics, siblings, series and
+- **What is never remembered:** whether a revision may be read (withdrawn, held, current), its topics, siblings, series and
   coverage head, a client's capabilities, and anything about a person. Every read asks the database for these.
 - **Statements.** Both reads send a fixed number of statements, however many Scrolls they look at (`content-read-cost.test.ts`). The
   locks that a selection takes (`lockRegionEncounterCandidates`, `lockCurrentEncounters`) still read each chosen revision under its lock.
@@ -977,15 +770,12 @@ Status: implemented, unit-tested; read on real PostgreSQL by the play-wall integ
 Every candidate that discovery reads carries `traits`, derived from the stored document of its revision on read
 (`domain/traits.ts`) and remembered per revision (see *Facts remembered of stored documents*). A revision is immutable, so nothing is stored and nothing can drift:
 
-- `playLevel`: `plain` (every v1 Scroll, every Reel, and a v2 Scroll with no stage and no call), `stage` (a stage, or a
-  single call) or `game` (at least two calls, one of them the Final call). It is a fact of the document and the same
-  for every reader.
-- `readingMinutes`: counted from the words of a `scroll-document.v4`, and from the document's own measures for the older formats.
+- `playLevel`: `plain` for a Reel, `stage` for a Scroll. `game` was a Scroll with questions; none is left, and the word stays because readings are counted under it.
+- `readingMinutes`: counted from the words.
 - `seriesTotal`: the parts of the Scroll's series, counted from `content.series_units` and never declared (D-059).
 
 Composer ranks by `playLevel` (Format per play level, exploration per play level) and describes the rest to Jev
-(`jev.3`). None of it says what any reader did: which option anyone picked, whether it was right, sparks and tiers are
-play results and stay in `play` (D-063).
+(`jev.3`). None of it says what any reader did.
 
 `ReadPlayLevel` (token `READ_PLAY_LEVEL`) gives Evidence the level of one exact revision when it counts a reading:
 `plain` for a Reel, for a revision that does not exist and for one the review gate holds. Shared content only; no lock.
@@ -1027,10 +817,9 @@ After validating the existing strict `KeepAssetRefSchema`, Content takes SHARE
 on the one asset and separately re-reads current head/status after any wait.
 The lock remains held until transaction end. Missing, withdrawn, corrected,
 missing revision, unsupported or malformed documents all return `undefined`.
-The exact stored Scroll is parsed by canonical stored admission validation,
-including integrity/measures/bounds; its asset/revision and stored digest must
-match. Only canonical **top-level** block IDs leave the adapter; disclosure
-children never become parent anchors. Canonical document limits bound the list.
+The exact stored Scroll must parse, its asset, revision and digest must match the
+row, and its bytes must still hash to that digest. Only its paragraph IDs leave the
+adapter, in the field `topLevelBlockIds`; the document's limits bound the list.
 Reel uses the same exact immutable document/media-key binding as the existing
 media-access port and canonical `ReelDocumentSchema`; only that document's actual
 validated `durationMs` leaves, never derived reading estimates. Existing codec
@@ -1164,7 +953,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 - **A unit has one Reel** (D-470). The first approved cut is revision 1 of a new asset in the twin's explanation unit and planet; a later
   approved job for the unit is revision n+1 of the same asset (`assets.revision` moves). The Reel and its twin Scroll are then the
   switch Explore offers. The publish transaction holds the advisory locks of the unit and of the Reel, rechecks that the twin is still
-  the Scroll's current, released, factual document v3 (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
+  the Scroll's current, released, factual story (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
   publishes the same attempt once (`reel_imports.run_id` is the attempt's id). The media is installed first; no file, network or probe
   work is inside a transaction.
 - **A research Reel** gets a unit of its own, `cutroom-v2-research-<order id>` (the ledger names it and a table check enforces it), in the twin's planet, no region and no coverage
@@ -1226,8 +1015,8 @@ Rooms reads the library's own words for its residents' finds and answers. It rea
 | --- | --- |
 | `READ_LIBRARY_PASSAGES` (`makeReadLibraryPassages(db)(topic, limit, only?)`) | The current revision of each admitted library Scroll whose **primary** encounter topic falls under a room's topic (a system covers every planet of it), with its title, summary and prose blocks. At most 100, by asset ID. With `only` (an exact asset and revision) it answers for that one Scroll alone, however many others the topic has |
 
-A block is a paragraph of a v1 document, or one stop's paragraph and line blocks joined by a space for a v2 document (its `blockId`
-is the stop's ID). A Scroll held or rejected by the review gate, withdrawn, or made for a thread (D-049) is never returned. Reads
+A block is a paragraph, quotations included. A Scroll held or rejected by the review gate, withdrawn, made for a thread (D-049) or in a format of
+the past is never returned. Reads
 only; no evidence, no personal state. *Implemented.*
 
 A room's Watch together (v3 R-10, D-256) reads the library **Reels** under a topic through its own port, `READ_LIBRARY_REELS` (`readLibraryReels(scope, topic, limit, only?)`, in `contentProviders`, inside the caller's transaction): the current revision of each admitted `reel-document.v1` whose primary encounter topic is the topic (the same rule that places a Scroll under one: a system covers its planets), not a fixture, not under review and with a stored length, by title, at most 50. With `only` it checks one Reel. It gives the Reel, its title and its length and nothing else; a Reel is opened only by a person's own device, through the ordinary exposure. Reads only. *Implemented.*
@@ -1239,41 +1028,22 @@ Social threads read three things from Content through `public.ts`, never through
 | Port | Where it runs | Used for |
 | --- | --- | --- |
 | `READ_CONTENT_SEQUENCE` (`readContentSequence(scope, root)`), `READ_CONTENT_SEQUENCES` (`readContentSequences(scope, roots)`, each root's answer in the order asked) | inside the caller's shared transaction | the episodes of a thread: the declared series (`series_units`, latest series revision) that contains the root revision, by part, else the root alone; each unit says `ready`, `corrected` or `unavailable` |
-| `VALIDATE_SNIPPET_ANCHOR` (`validateSnippetAnchor(scope, target, anchor)`) | inside the caller's shared transaction | send: the target is the current admitted revision; a Reel range is at least a second and inside the duration; a passage has a stable block, a valid text range and the quote hash; a block has its id, type and version and a settings snapshot that scroll-model accepts, with personal values only if confirmed |
-| `RESOLVE_SNIPPET_ANCHOR` (`resolveSnippetAnchor(scope, stored)`) | inside the caller's shared transaction | open: the same anchor while the revision is current; a Scroll anchor re-pointed through `deriveAnchorMap` and `repointLocator` (`mapped`, with settings reset when the block changed); `changed` for a corrected Reel or a passage that is gone; `unavailable` when withdrawn |
+| `VALIDATE_SNIPPET_ANCHOR` (`validateSnippetAnchor(scope, target, anchor)`) | inside the caller's shared transaction | send: the target is the current admitted revision; a Reel range is at least a second and inside the duration; a passage is exactly one whole paragraph with the hash of its words |
+| `RESOLVE_SNIPPET_ANCHOR` (`resolveSnippetAnchor(scope, stored)`) | inside the caller's shared transaction | open: the same anchor while the revision is current; a Scroll anchor re-pointed through the stored paragraph map (`mapped`); `changed` for a corrected Reel or a passage that is told nowhere any more; `unavailable` when withdrawn |
 
-Validation returns the quote, the block label and the settings in words, which Social stores with the message. Resolution
-reads the document only to find the block; it returns the quote, label and description for the revision it points at.
+Validation returns the quote, which Social stores with the message. A block of an old Scroll that was sent before keeps the words
+stored with it, and opens to `changed`.
 Reel ranges have no time mapping between revisions, so a corrected Reel is never played from an old range.
 The pure rules (`domain/snippets.ts`) are `reelRangeHolds` and the snippet grammar. *Implemented; runtime-verified locally
 with a real Reel and two Scrolls, not on dev.*
 
-## Made-to-order Scrolls for a thread's branches (#244, D-049)
-
-A What if or Another perspective in a thread was produced as a Scroll that belongs to that thread and to no one's map, and "You asked" (a `question` order) made one for a single person.
-Content owns the order, the access rule and what is stored; the `scenarios` module decides the branch and Supply the cap. **Nothing writes these Scrolls any more** (#818, D-443): they
-are switched off in every world (D-436) and their writer, the v1 one, is deleted. An `order-…` job that reaches production ends as `rejected` with `made_to_order_unavailable`, before any research or request. Orders
-and Scrolls already made stay stored, readable and served as before (stage and main still hold some). Made to order must be rebuilt on the document v3 writer before it returns; the product rules of the three modes
-are kept in D-443 for that.
-
-| Store | Role |
-| --- | --- |
-| `content.made_to_order_scrolls` | One row per order: recipe `order-<32 hex of the branch id>`, the asset it will become, mode (`what_if`, `perspective` or `question`), the code-built brief, one to three research pages, the kicker and the framing (the Hypothetical label with its premises, the lens, or factual for an answer). A branch's order holds no person and no words of a member; a `question` order (S-7, D-218) holds the person's own question in its brief until supply's erasure sets it empty. |
+## Reads for a question, and Scrolls once made to order
 
 | Port (`public.ts`) | Where it runs | Used for |
 | --- | --- | --- |
-| `RECORD_MADE_TO_ORDER_SCROLL` | inside the caller's personal transaction | record an order (idempotent per order ID); returns its recipe and asset |
-| `READ_MADE_TO_ORDER_PRODUCTION` | on the pool | the standing of one order: not started, running, published (asset revision and title), retryable (next take) or stopped |
-| `READ_MADE_TO_ORDER_PRODUCTION_IN` | inside the caller's personal transaction | the same standing, for a use case that already holds a transaction (a person's ask waiting on its order): no second connection |
-| `READ_SCROLL_QUICK_ANSWER_FACTS` | inside the caller's transaction | for a Quick answer (D-253): the title and the words of the read stops (a document v3's beats) from the start of the exact v2 or v3 revision up to and including the stop the words were selected in, plus that stop's plainer words; never a later stop and never a call; absent for an anchor that is not a read stop or beat, a held or rejected revision, a revision of a withdrawn asset (D-418), or a v1 document |
-| `READ_SCROLL_ASK_FACTS` | inside the caller's transaction | for "Ask from here": the title, the words of one stop (or beat) and the questions the Scroll suggests, from the exact immutable v2 or v3 revision; absent for a stop or beat that is not there, a held or rejected revision, a revision of a withdrawn asset (D-418), or a v1 document |
-| `READ_SCROLL_SOURCE_PAGES` | inside the caller's transaction | up to three research pages chosen by code for a branch: the provenance sources of the root Scroll, else the same explanation's other Scroll, else the library recipe's pages |
-| `READ_SCROLL_EVIDENCE` | inside the caller's transaction | up to 24 claims (passages of public sources) that the root Scroll's provenance records, else the same explanation's other Scroll's: what a what-if's short answer may cite (D-212). Stored text only, under the same review gate as the source pages; nothing is fetched |
-| `CHECK_ASSET_AUDIENCE` | Experience and Social, wherever an ID reaches or quotes a Scroll: open, document read, save, like, hide, navigation, the saved list and page, snippets, the data export | given `ReadOn` (the caller's open transaction, or the pool for the lock-free document read) and the IDs, answers the subset the caller may reach; an ordered Scroll is in it only if an ordering module's audience says so: `READ_ORDER_AUDIENCE` (the scenarios module: members of the branch's thread, now) or `READ_ASK_ORDER_AUDIENCE` (the supply module: the person whose own, not cancelled, request made it). Each answers only for the orders it made, and the answers are joined. Any other asset always is |
+| `READ_SCROLL_QUICK_ANSWER_FACTS` | inside the caller's transaction | for a Quick answer (D-253): the title and the paragraphs from the start of the exact revision up to and including the one the words were selected in; never a later one; absent for an anchor that is not a paragraph, a held or rejected revision, a revision of a withdrawn asset (D-418), or a format of the past |
+| `READ_SCROLL_ASK_FACTS` | inside the caller's transaction | for "Ask from here": the title, the words of one paragraph and the questions the Scroll suggests, from the exact immutable revision; absent for a paragraph that is not there, a held or rejected revision, a revision of a withdrawn asset (D-418), or a format of the past |
+| `CHECK_ASSET_AUDIENCE` | Experience, Social, Rooms, Feedback and the data export, wherever an ID reaches or quotes a Scroll | which of these assets a caller may open: every one, except a Scroll once made for one person or one thread |
 
-An ordered Scroll is published with **no topic attribution and no coverage**: it adds no planet, region or lane, is
-left out of every discovery candidate read and out of the shareable card read (it reads as unavailable there).
-`Open` and `Read document` refuse it (`asset_not_found`, `exposure_not_found`) for anyone outside its thread.
-The job, takes and stop rules are a library recipe's, but an order ends at the start of the job; see
-`production/README.md` ("Made-to-order Scrolls"). *The reading side is implemented; the writing side is deleted.*
-
+A Scroll made to order ("You asked", What if, Another perspective) was private to who asked for it. Nothing makes one any more (D-536). The rows of
+`content.made_to_order_scrolls` stay stored; their Scrolls open to nobody and are left out of every candidate read.

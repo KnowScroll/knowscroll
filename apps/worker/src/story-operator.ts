@@ -38,7 +38,6 @@ export async function produceStoryCommand(
       authority: { scopeId: 'scroll-supply', generation: config.productionGeneration },
       withScope,
       harness: story.harness,
-      model: story.model,
       story,
     });
     const command = { command: 'content produce-scroll' };

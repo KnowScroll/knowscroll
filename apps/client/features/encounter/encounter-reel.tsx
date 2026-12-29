@@ -71,7 +71,7 @@ function ReelChrome({
         style={[styles.top, { top: metrics.top, left: metrics.side, right: metrics.side }]}
         pointerEvents="box-none"
       >
-        {framed ? null : <EncounterTopBar entry={entry} session={session} surface="media" back={back} />}
+        {framed ? null : <EncounterTopBar entry={entry} session={session} />}
         {framed || origin === undefined ? null : <EncounterOriginChip origin={origin} onBack={back} />}
         <View style={styles.notices} pointerEvents="box-none">
           <EncounterNotices entry={entry} state={state} session={session} />

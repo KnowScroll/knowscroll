@@ -9,4 +9,3 @@ export { Travel, type Spot, type TravelProps } from './travel';
 export { useTalkMotion, type TalkMotion } from './use-talk-motion';
 export { Unfold, type UnfoldProps } from './unfold';
 export { useHeight, type HeightProps } from './use-height';
-export { Wipe } from './wipe';

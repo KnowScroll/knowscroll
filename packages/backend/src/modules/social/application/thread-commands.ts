@@ -17,10 +17,9 @@ import {
   ThreadReactionAcceptanceSchema,
   ThreadReadAcceptanceSchema,
   type SendThreadBody,
-  type SnippetAnchor,
 } from '@knowscroll/contracts';
 import type { z } from 'zod';
-import type { SnippetAnchorInput, StoredSnippetAnchor } from '../../content/public.js';
+import type { SentSnippetAnchor } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { acceptedReadThrough } from '../domain/conversations.js';
 import { canTakePart, hasSeatFor, invitable } from '../domain/threads.js';
@@ -29,22 +28,6 @@ import { planReaction, resolveReplyTarget } from './reactions.js';
 import { inboxOf, makeThreadCommandFrame, ok, participants, takingPart } from './thread-command-frame.js';
 import { threadRefOf } from './thread-gate.js';
 import type { ThreadPorts, ThreadRow } from './thread-ports.js';
-
-/** The content port's anchor input from the wire anchor: personal values travel only when the sender confirmed them. */
-function anchorInput(anchor: SnippetAnchor): SnippetAnchorInput {
-  if (anchor.kind !== 'scroll_block' || anchor.settings === undefined) {
-    return anchor.kind === 'scroll_block'
-      ? { kind: anchor.kind, blockId: anchor.blockId, blockType: anchor.blockType, blockVersion: anchor.blockVersion }
-      : anchor;
-  }
-  return {
-    kind: 'scroll_block',
-    blockId: anchor.blockId,
-    blockType: anchor.blockType,
-    blockVersion: anchor.blockVersion,
-    settings: { snapshot: anchor.settings.snapshot, confirmPersonal: anchor.settings.confirmPersonal === true },
-  };
-}
 
 /**
  * The commands of content threads: create, send, answer an invitation, mark read and leave. Each
@@ -84,11 +67,11 @@ export function makeThreadCommands(p: ThreadPorts) {
     scope: PersonalScopeTx,
     thread: ThreadRow,
     body: Extract<SendThreadBody, { kind: 'snippet' }>,
-  ): Promise<Result<StoredSnippetAnchor>> {
+  ): Promise<Result<SentSnippetAnchor>> {
     const sequence = await p.readSequence(scope, thread.root);
     const episodes = sequence === undefined ? [] : sequence.kind === 'single' ? [sequence.unit] : sequence.units;
     if (!episodes.some((unit) => unit.assetId === body.target.assetId.toLowerCase())) return refuse('invalid_input');
-    const checked = await p.validateSnippet(scope, body.target, anchorInput(body.anchor));
+    const checked = await p.validateSnippet(scope, body.target, body.anchor);
     if (checked.status === 'invalid') return refuse('invalid_input');
     if (checked.status === 'unavailable') return refuse('unavailable');
     return ok(checked.anchor);
@@ -303,7 +286,7 @@ export function makeThreadCommands(p: ThreadPorts) {
             write: async () => {
               // Whoever lost a place without leaving may still have these from then.
               await p.places.remove(entered.lock, friend.accountId);
-              await p.calls.removeOf(entered.lock, friend.accountId);
+              await p.picks.removeOf(entered.lock, friend.accountId);
               await p.threads.invite(entered.lock, {
                 accountId: friend.accountId,
                 membershipId: p.newId(),
@@ -467,7 +450,7 @@ export function makeThreadCommands(p: ThreadPorts) {
             ok({
               write: async () => {
                 await p.places.remove(entered.lock, entered.owner.accountId);
-                await p.calls.removeOf(entered.lock, entered.owner.accountId);
+                await p.picks.removeOf(entered.lock, entered.owner.accountId);
                 await p.threads.leave(entered.lock, entered.owner.accountId, now);
                 return ThreadLeaveAcceptanceSchema.parse({
                   ...receiptBase(scope, now, command.commandId),

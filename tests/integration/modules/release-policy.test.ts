@@ -1,143 +1,73 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  makeWithPersonalScope,
-  makeWithProductionScope,
-  type Database,
-} from '@knowscroll/backend/infrastructure/postgres';
-import type { ScrollDocumentV2 } from '@knowscroll/scroll-model';
+import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { produceScrollJob } from '@knowscroll/backend/modules/content';
 import { makeReleasePolicy, makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
-import { readScrollSourcePages } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
-import { extractResearch } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
-import { LIBRARY_CHECK_RULES } from '../../../packages/backend/src/modules/content/domain/library-support.js';
-import { RELEASE_POLICY } from '../../../packages/backend/src/modules/content/domain/release-policy.js';
-import { makeCheckLibrarySupport } from '../../../packages/backend/src/modules/content/production/library-support-check.js';
-import { makeLibrarySupportReplay } from '../../../packages/backend/src/modules/content/production/library-support-replay.js';
 import { releasePolicyStore } from '../../../packages/backend/src/modules/content/adapters/release-policy-store.js';
-import { libraryCheckStore } from '../../../packages/backend/src/modules/content/production/library-support-store.js';
-import { LIBRARY_SUPPORT_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support.js';
-import { LIBRARY_CHECKER_VERSIONS } from '../../../packages/backend/src/modules/content/production/library-support-kinds.js';
-import {
-  FIXTURE_SOURCE_V2,
-  fixtureResearchPageV2,
-} from '../../../packages/backend/src/modules/content/production/orrin.fixture.js';
-import { SPIKE_MODEL } from '../../../packages/backend/src/modules/content/production/spike-run.js';
-import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { RELEASE_POLICY } from '../../../packages/backend/src/modules/content/domain/release-policy.js';
+import { FACT_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/story/index.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
-import {
-  answerWith,
-  enableProductionScope,
-  librarySupportTarget,
-  supportReply,
-  supportRequestOf,
-} from '../support/generated-scroll.js';
-import { seedPerson } from '../support/fixtures.js';
-import { fixtureProductionWorker } from '../support/production-worker.js';
-import { storeV2 } from '../support/stored-v2.js';
+import { enableProductionScope } from '../support/generated-scroll.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 
-/**
- * The words of the stored labelled Orrin fixture (an invented planet) with the sentences reworded that the library check could never quote, as in
- * `library-support-check.test.ts`: the fixture Scroll is clean unless a test makes it otherwise.
- */
-const REWORDED: readonly (readonly [string, string])[] = [
-  [
-    'Keep your eye on the picture while you read, because it will change with every step.',
-    'Keep your eye on how Orrin leans while you read, because the picture will change with every step.',
-  ],
-  ['First, make a guess.', 'First, guess why the north warms.'],
-  ['Watch the picture as you read.', 'Watch the north of Orrin as you read.'],
-  [
-    'Most people pick the nearness answer at first, and it is easy to see why.',
-    'Most people pick the nearest star at first, and it is easy to see why.',
-  ],
-  [
-    'Many people expect a slanted beam to be a squeezed one, and the picture is easy to get backwards.',
-    'Many people expect a slanted beam to be a squeezed one, yet a beam that strikes low spreads across a wider patch.',
-  ],
-];
-
-/** Puts the reworded sentences into the stored document's text. */
-function reword(document: ScrollDocumentV2): void {
-  let json = JSON.stringify(document);
-  for (const [from, to] of REWORDED) {
-    if (!json.includes(from)) throw new Error(`CI fixture: the sentence to reword is not there: ${from}`);
-    json = json.replaceAll(from, to);
-  }
-  Object.assign(document, JSON.parse(json) as object);
-}
-
-const orrinPageFor = (url: string) =>
-  url === fixtureResearchPageV2.url
-    ? fixtureResearchPageV2
-    : extractResearch(
-        `<html><title>CI fixture</title><main>${[...FIXTURE_SOURCE_V2, `This invented fixture page for ${url} adds nothing further about Orrin.`].map((text) => `<p>${text}</p>`).join('')}</main></html>`,
-        url,
-        '2026-10-20T00:00:00.000Z',
-      );
-
-const authority = { scopeId: 'scroll-supply', generation: 1 } as const;
 const person = 'cli:ci-reviewer';
 const on = { enabled: true, dailyCap: 5 } as const;
 
 interface Held {
-  readonly key: ScrollTopic;
   readonly assetId: string;
   readonly revision: number;
 }
 
 /**
- * The release policy of held library Scrolls (#674, D-418) against a real PostgreSQL 16 database. The Scrolls are stored held, as the v2
- * production job stored them (`storeV2`, #815), and checked by the real support-check use case, with a labelled CI fixture in place of
- * the checker. This proves what the policy reads, releases, holds and refuses, never what a model says about a Scroll.
+ * The release policy of held library Scrolls (#674, D-418) against a real PostgreSQL 16 database. The Scrolls are made by the production job over
+ * a labelled CI fixture model, so the fact check the policy asks for is the one the making itself recorded. This proves what the policy reads,
+ * releases, holds and refuses, never what a model says about a Scroll.
  */
 
 describe('the release policy of held library Scrolls (labelled CI fixtures, real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
-  let worker: ReturnType<typeof fixtureProductionWorker>;
-  /** What the library checker does with the next request: pass every sentence, or find the first unsupported. */
-  let checker: 'passes' | 'flags' = 'passes';
+  let worker: ReturnType<typeof fixtureStoryWorker>;
   const gate = () => makeReviewGate(database.db);
   const policy = () => makeReleasePolicy(database.db, catalogueOf(database.db));
-  const withScope = () => makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5000 });
-  const check = () =>
-    makeCheckLibrarySupport({ db: database.db, authority, withScope: withScope(), harness: worker.harness });
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('release_policy');
     await enableProductionScope(database.db);
-    worker = fixtureProductionWorker(database, () => answerWith({}), {
-      research: (url) => Promise.resolve(orrinPageFor(url)),
-      librarySupport: (_n, call) => {
-        const [first] = supportRequestOf(call).sentences;
-        return checker === 'flags' && librarySupportTarget(call).batch === 0 && first !== undefined
-          ? supportReply(
-              call,
-              { unsupported: { [first.n]: { kind: 'goes_beyond', problem: 'A passage says something narrower.' } } },
-              LIBRARY_CHECK_RULES,
-            )
-          : supportReply(call, {}, LIBRARY_CHECK_RULES);
-      },
-    });
+    worker = fixtureStoryWorker(database);
   });
   afterAll(async () => {
     await database.drop();
   });
 
-  /** The recipe's next revision, stored held for review as the v2 production job stored it. */
-  async function hold(key: ScrollTopic): Promise<Held> {
-    const stored = await storeV2(database.db, key, { edit: reword });
-    return { key, assetId: stored.assetId, revision: stored.revision };
-  }
-
-  /** A held Scroll whose support check ran and passed. */
-  async function ready(key: ScrollTopic): Promise<Held> {
-    const held = await hold(key);
-    const result = await check()({ assetId: held.assetId, revision: held.revision, signal: signal() });
-    expect(result).toMatchObject({ kind: 'stored', check: { state: 'checked', verdict: 'passed' } });
+  /** The recipe's next take, made by the job and held for review, with its coverage and the check of its facts. */
+  async function ready(key: RecipeKey): Promise<Held> {
+    const { rows } = await sql<{ take: number }>`select coalesce(max(take), 0) + 1 as take
+      from content.scroll_production_runs where topic = ${key}`.execute(database.db);
+    const made = await worker.run(produceScrollJob(key, rows[0]!.take), { signal: signal() });
+    if (made.kind !== 'finished' || made.result.outcome !== 'published') throw new Error('CI expected a story');
+    const held = { assetId: RECIPES[key].assetId, revision: made.result.revision! };
+    await withoutBankAndWar(held);
     return held;
   }
+
+  /** The CI story is about a bank and names a war, which are words of a sensitive category. Here it says neither. */
+  const withoutBankAndWar = async ({ assetId, revision }: Held) => {
+    const { document } = await database.db
+      .selectFrom('content.asset_revisions')
+      .select('document')
+      .where('asset_id', '=', assetId)
+      .where('revision', '=', revision)
+      .executeTakeFirstOrThrow();
+    const plain = JSON.stringify(document)
+      .replaceAll('vault-open', 'working')
+      .replace(/\bbank\b/giu, (word) => (word === 'bank' ? 'mill' : 'Mill'))
+      .replaceAll('civil war', 'a blockade');
+    await sql`update content.asset_revisions set document = ${plain}::jsonb
+      where asset_id = ${assetId}::uuid and revision = ${revision}::integer`.execute(database.db);
+  };
 
   /** Keeps a Scroll out of every later count: the test is done with it. */
   const discard = async (held: Held) =>
@@ -187,15 +117,16 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       (await policy().approveTopic({ topicId, approvedBy: person })).kind,
     );
 
-  /** The pages a what-if of this revision may draw on: the revision's own recorded sources, so none for a Scroll nobody is served. */
-  const sourcePagesOf = async (held: Held) => {
-    const person = await seedPerson(database.db);
-    const entered = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 })(person.authority, (scope) =>
-      readScrollSourcePages(scope, { assetId: held.assetId, assetRevision: held.revision }),
-    );
-    if (entered.kind !== 'entered') throw new Error('CI scope refused');
-    return entered.value;
-  };
+  type Step = { readonly version: string };
+  /** The steps of its making, as the Scroll's evidence keeps them. */
+  const stepsOf = async (held: Held) =>
+    (
+      await sql<{ steps: Step[] }>`select provenance->'production'->'steps' as steps from content.asset_provenance
+        where asset_id = ${held.assetId}::uuid and revision = ${held.revision}::integer`.execute(database.db)
+    ).rows[0]!.steps;
+  const setSteps = (held: Held, steps: readonly Step[]) =>
+    sql`update content.asset_provenance set provenance = jsonb_set(provenance, '{production,steps}', ${JSON.stringify(steps)}::jsonb)
+      where asset_id = ${held.assetId}::uuid and revision = ${held.revision}::integer`.execute(database.db);
 
   /** A look is a hint the sweep leaves for itself; a test that changes a Scroll under it makes the sweep look again. */
   const forgetLooks = () => sql`delete from content.release_policy_looks`.execute(database.db);
@@ -291,9 +222,8 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         .where('asset_id', '=', seasons.assetId)
         .where('revision', '=', seasons.revision)
         .executeTakeFirstOrThrow();
-      // The Ask suggestions are the part of a Scroll the support check does not read, so the check still passes.
       await sql`update content.asset_revisions
-        set document = jsonb_set(document, '{askSuggestions,1}', '"Is it legal to sell a seasons forecast?"')
+        set document = jsonb_set(document, '{questions,0}', '"Is it legal to sell a seasons forecast?"')
         where asset_id = ${seasons.assetId}::uuid and revision = ${seasons.revision}::integer`.execute(database.db);
       expect(await policy().sweep(on)).toMatchObject({
         kind: 'swept',
@@ -308,83 +238,17 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       expect(await holds()).toMatchObject({ wouldRelease: 1 });
     });
 
-    it('holds it for a check that is missing, of another checker version, gave nothing, or flagged a sentence: only the current version’s passed verdict counts', async () => {
-      const original = await database.db
-        .selectFrom('content.library_support_checks')
-        .selectAll()
-        .where('asset_id', '=', seasons.assetId)
-        .where('revision', '=', seasons.revision)
-        .where('checker_version', '=', LIBRARY_SUPPORT_CHECK_VERSION)
-        .executeTakeFirstOrThrow();
-      const remove = () =>
-        sql`delete from content.library_support_checks where asset_id = ${seasons.assetId}::uuid and revision = ${seasons.revision}::integer`.execute(
-          database.db,
-        );
-      const put = (row: {
-        checker_version: string;
-        state: string;
-        code: string | null;
-        verdict: string;
-        sentences: unknown[];
-      }) =>
-        sql`insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, sentence_count, batches, requests, sentences)
-          values (${seasons.assetId}::uuid, ${seasons.revision}::integer, ${row.checker_version}, ${row.state}, ${row.code}, ${row.verdict},
-            ${original.policy_version}, 0, 0, 0, ${JSON.stringify(row.sentences)}::jsonb)`.execute(database.db);
-      const byReason = async () => (await holds()).byReason;
-
-      await remove();
-      expect(await byReason()).toEqual({ no_support_check: 1 });
-      // A result of another checker version says nothing about the sentences as they are checked now, however good it was.
-      await put({
-        checker_version: 'library-support-check.00000000',
-        state: 'checked',
-        code: null,
-        verdict: 'passed',
-        sentences: [],
-      });
-      expect(await byReason()).toEqual({ stale_support_check: 1 });
-      await put({
-        checker_version: LIBRARY_SUPPORT_CHECK_VERSION,
-        state: 'unchecked',
-        code: 'provider_failed_final',
-        verdict: 'unchecked',
-        sentences: [],
-      });
-      expect(await byReason()).toEqual({ support_unchecked: 1 });
-      expect(await policy().sweep(on)).toMatchObject({ kind: 'swept', considered: 0, released: [] });
-      await remove();
-
-      // The stored verdict is decided again from the sentences: a `passed` row whose sentences hold an unsupported one is flagged.
-      const sentences = original.sentences as { outcome: string }[];
-      const spoiled = sentences.map((sentence, index) =>
-        index === 0 ? { ...sentence, outcome: 'unsupported', kind: 'goes_beyond' } : sentence,
-      );
-      await sql`insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, sentence_count, batches, requests, sentences)
-        values (${seasons.assetId}::uuid, ${seasons.revision}::integer, ${LIBRARY_SUPPORT_CHECK_VERSION}, 'checked', null, 'passed', ${original.policy_version},
-          ${original.sentence_count}, ${original.batches}, ${original.requests}, ${JSON.stringify(spoiled)}::jsonb)`.execute(
-        database.db,
-      );
-      expect(await byReason()).toEqual({ support_flagged: 1 });
-      await remove();
-
-      await sql`insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, check_round, batch_failures, sentence_count, batches, requests, sentences, checked_at)
-        values (${original.asset_id}::uuid, ${original.revision}::integer, ${original.checker_version}, ${original.state}, ${original.code}, ${original.verdict},
-          ${original.policy_version}, ${original.check_round}::integer, ${JSON.stringify(original.batch_failures)}::jsonb, ${original.sentence_count}::integer,
-          ${original.batches}::integer, ${original.requests}::integer, ${JSON.stringify(original.sentences)}::jsonb, ${original.checked_at.toISOString()}::timestamptz)`.execute(
-        database.db,
-      );
+    it('holds it when its making did not check the facts, or checked them under another version of the check', async () => {
+      const recorded = await stepsOf(seasons);
+      const without = recorded.filter((step) => step.version !== FACT_CHECK_VERSION);
+      expect(without.length).toBeLessThan(recorded.length);
+      for (const steps of [without, [...without, { ...recorded[0]!, version: 'story-fact-check.v0' }]]) {
+        await setSteps(seasons, steps);
+        expect(await holds()).toEqual({ evaluated: 1, wouldRelease: 0, byReason: { facts_not_checked: 1 } });
+        expect(await policy().sweep(on)).toMatchObject({ kind: 'swept', considered: 0, released: [] });
+      }
+      await setSteps(seasons, recorded);
       expect(await holds()).toMatchObject({ wouldRelease: 1 });
-    });
-
-    it('holds a Scroll the check flagged, which it does not even look at', async () => {
-      const flagged = await hold('seasons-limits');
-      checker = 'flags';
-      const result = await check()({ assetId: flagged.assetId, revision: flagged.revision, signal: signal() });
-      checker = 'passes';
-      expect(result).toMatchObject({ kind: 'stored', check: { state: 'checked', verdict: 'flagged' } });
-      // Beside the passed one: the flagged one is the only hold.
-      expect(await holds()).toEqual({ evaluated: 2, wouldRelease: 1, byReason: { support_flagged: 1 } });
-      await discard(flagged);
     });
 
     it('releases an ordinary new Scroll of an approved topic whose check passed, through the review gate, as the policy', async () => {
@@ -424,7 +288,6 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
     });
 
     it('withdraws a Scroll it released and revokes its topic in one go, with the existing withdrawal', async () => {
-      expect((await sourcePagesOf(seasons)).length).toBeGreaterThan(0);
       expect(
         await policy().withdraw({ assetId: seasons.assetId, revision: seasons.revision, withdrawnBy: person }),
       ).toEqual({
@@ -435,7 +298,6 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         approval: 'revoked',
       });
       // The asset is withdrawn, so every read treats it as not served; the review row still says who released it.
-      expect(await sourcePagesOf(seasons)).toEqual([]);
       expect(await assetOf(seasons)).toMatchObject({ status: 'withdrawn' });
       expect(await reviewOf(seasons)).toMatchObject({ state: 'released', decided_by: RELEASE_POLICY.decidedBy });
       const listed = await gate().list({ all: true });
@@ -492,7 +354,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         kind: 'refused',
         reason: 'not_auto_released',
       });
-      const waiting = await hold('black-hole-horizon');
+      const waiting = await ready('black-hole-horizon');
       expect(await policy().withdraw({ ...waiting, withdrawnBy: person })).toEqual({
         kind: 'refused',
         reason: 'not_auto_released',
@@ -503,33 +365,11 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       expect(await assetOf(own)).toMatchObject({ status: 'admitted' });
       await discard(waiting);
     });
-
-    it('is not counted by the replay of the support check: it measures against a person’s decisions only', async () => {
-      // `seasons-hemispheres` was released by the policy and withdrawn above; `seasons-limits` by a person.
-      const decided = await libraryCheckStore.decided(database.db, { since: undefined, limit: 500 });
-      const released = decided.filter((entry) => entry.decision === 'released');
-      expect(released.map((entry) => entry.assetId)).toEqual([TOPICS['seasons-limits'].assetId]);
-      const byPolicy = await database.db
-        .selectFrom('content.revision_reviews')
-        .select(['asset_id', 'revision'])
-        .where('decided_by', 'like', 'policy:%')
-        .execute();
-      expect(byPolicy).toHaveLength(1);
-      // A person's decision on the same asset (the rejected second take) counts; the policy's release of the first does not.
-      expect(
-        decided.some((entry) => entry.assetId === byPolicy[0]!.asset_id && entry.revision === byPolicy[0]!.revision),
-      ).toBe(false);
-      // The replay itself reads what is stored (no request is allowed) and counts the same decisions.
-      const replay = makeLibrarySupportReplay({ db: database.db, check: check(), model: SPIKE_MODEL });
-      const summary = await replay({ since: undefined, limit: 500, maxRequests: 0 }, signal(), () => undefined);
-      expect(summary.revisions).toBe(decided.length);
-    });
   });
 
   describe('the daily cap', () => {
     it('holds under concurrent sweeps: two sweeps at a cap of one release one Scroll between them, and the next day releases the other', async () => {
       await startNewDay();
-      // The two Scrolls are of two topics: no ordinary topic has two kit recipes left that the other tests do not use.
       for (const topicId of ['space.stars', 'space.black-holes'])
         expect(await policy().approveTopic({ topicId, approvedBy: person })).toMatchObject({ kind: 'approved' });
       const first = await ready('stars-colour-brightness');
@@ -591,7 +431,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
     });
 
     it('releases nothing of a topic the catalogue calls sensitive, produced by the real job and approved by a row', async () => {
-      // `human-body` is sensitive through its system; every recipe of it that still has a former v2 plan is a plain Scroll.
+      // `human-body` is sensitive through its system.
       const body = await ready('immune-memory');
       await approveDirectly('human-body.immune-system');
       expect(await policy().sweep(on)).toMatchObject({
@@ -624,13 +464,6 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
   describe('the release decision is made inside the release transaction', () => {
     let target: Held;
     const attempt = () => policy().releaseOne(target, on);
-    const jobRow = () =>
-      database.db
-        .selectFrom('content.scroll_production_runs')
-        .select(['id', 'outcomes'])
-        .where('asset_id', '=', target.assetId)
-        .where('asset_revision', '=', target.revision)
-        .executeTakeFirstOrThrow();
 
     /** The coverage head of the revision gets a new revision: a retraction, or an admission again (the head only moves forward). */
     const moveCoverage = (status: 'retracted' | 'active') =>
@@ -644,55 +477,12 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         update content.coverage_heads set revision = (select revision from added)
         where asset_id = ${target.assetId}::uuid and asset_revision = ${target.revision}::integer`.execute(database.db);
 
-    const checkRows = () =>
-      sql<Record<string, unknown>>`select * from content.library_support_checks
-        where asset_id = ${target.assetId}::uuid and revision = ${target.revision}::integer`
-        .execute(database.db)
-        .then((result) => result.rows);
-    const putCheck = (row: {
-      readonly checker_version: string;
-      readonly state: string;
-      readonly code: string | null;
-      readonly verdict: string;
-      readonly policy_version: string;
-      readonly sentence_count: number;
-      readonly batches: number;
-      readonly requests: number;
-      readonly sentences: unknown;
-    }) =>
-      sql`insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, sentence_count, batches, requests, sentences)
-        values (${target.assetId}::uuid, ${target.revision}::integer, ${row.checker_version}, ${row.state}, ${row.code}, ${row.verdict}, ${row.policy_version},
-          ${row.sentence_count}::integer, ${row.batches}::integer, ${row.requests}::integer, ${JSON.stringify(row.sentences)}::jsonb)`.execute(
-        database.db,
-      );
-    const dropChecks = () =>
-      sql`delete from content.library_support_checks where asset_id = ${target.assetId}::uuid and revision = ${target.revision}::integer`.execute(
-        database.db,
-      );
-
     it('releases nothing a fact changed after it was read: each fact is read again inside the transaction, and the release is refused with its code', async () => {
       target = await ready('black-hole-formation');
       await approved('space.black-holes');
       // The sweep would find it ready, and the decision on its facts is a release.
       expect(await holds()).toEqual({ evaluated: 1, wouldRelease: 1, byReason: {} });
-      const originalCheck = (await checkRows()).find(
-        (row) => row['checker_version'] === LIBRARY_SUPPORT_CHECK_VERSION,
-      )!;
-      const spoiled = (originalCheck['sentences'] as { outcome: string }[]).map((sentence, index) =>
-        index === 0 ? { ...sentence, outcome: 'unsupported', kind: 'goes_beyond' } : sentence,
-      );
-      const original = {
-        checker_version: originalCheck['checker_version'] as string,
-        state: originalCheck['state'] as string,
-        code: originalCheck['code'] as string | null,
-        verdict: originalCheck['verdict'] as string,
-        policy_version: originalCheck['policy_version'] as string,
-        sentence_count: originalCheck['sentence_count'] as number,
-        batches: originalCheck['batches'] as number,
-        requests: originalCheck['requests'] as number,
-        sentences: originalCheck['sentences'],
-      };
-      const job = await jobRow();
+      const recorded = await stepsOf(target);
       const document = await database.db
         .selectFrom('content.asset_revisions')
         .select('document')
@@ -736,65 +526,13 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
             ),
         },
         {
-          reason: 'no_support_check',
-          tamper: dropChecks,
-          restore: async () => {
-            await dropChecks();
-            await putCheck(original);
-          },
-        },
-        {
-          reason: 'stale_support_check',
-          tamper: async () => {
-            await dropChecks();
-            await putCheck({ ...original, checker_version: 'library-support-check.00000000' });
-          },
-          restore: async () => {
-            await dropChecks();
-            await putCheck(original);
-          },
-        },
-        {
-          reason: 'support_unchecked',
-          tamper: async () => {
-            await dropChecks();
-            await putCheck({
-              ...original,
-              state: 'unchecked',
-              code: 'provider_failed_final',
-              verdict: 'unchecked',
-              sentence_count: 0,
-              batches: 0,
-              requests: 0,
-              sentences: [],
-            });
-          },
-          restore: async () => {
-            await dropChecks();
-            await putCheck(original);
-          },
-        },
-        {
-          reason: 'support_flagged',
-          tamper: async () => {
-            await dropChecks();
-            await putCheck({ ...original, sentences: spoiled });
-          },
-          restore: async () => {
-            await dropChecks();
-            await putCheck(original);
-          },
-        },
-        {
-          reason: 'answer_check_not_passed',
+          reason: 'facts_not_checked',
           tamper: () =>
-            sql`update content.scroll_production_runs set outcomes = '[]'::jsonb where id = ${job.id}`.execute(
-              database.db,
+            setSteps(
+              target,
+              recorded.filter((step) => step.version !== FACT_CHECK_VERSION),
             ),
-          restore: () =>
-            sql`update content.scroll_production_runs set outcomes = ${JSON.stringify(job.outcomes)}::jsonb where id = ${job.id}`.execute(
-              database.db,
-            ),
+          restore: () => setSteps(target, recorded),
         },
         {
           reason: 'unreadable',
@@ -809,7 +547,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         {
           reason: 'sensitive',
           tamper: () =>
-            sql`update content.asset_revisions set document = jsonb_set(document, '{askSuggestions,0}', '"Is it legal to feed one?"')
+            sql`update content.asset_revisions set document = jsonb_set(document, '{questions,0}', '"Is it legal to feed one?"')
               where asset_id = ${target.assetId}::uuid and revision = ${target.revision}::integer`.execute(database.db),
           restore: () =>
             sql`update content.asset_revisions set document = ${JSON.stringify(document.document)}::jsonb
@@ -925,13 +663,13 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       const newest = await ready('black-hole-evidence');
       const topic = 'space.black-holes';
       await approved(topic);
-      // A crowd of older held Scrolls in the same approved topic, each ready on every fact that needs no body, and each stuck on one that does: no answer check.
+      // A crowd of older held Scrolls in the same approved topic, each ready on every fact that needs no body, and each stuck on one that does: words of a sensitive category.
       const src = sql`src.asset_id = ${newest.assetId}::uuid and src.revision = ${newest.revision}::integer`;
       await sql`${clones} insert into content.assets (id, revision, kind, status) select id, 1, 'scroll', 'held' from clones`.execute(
         database.db,
       );
       await sql`${clones} insert into content.asset_revisions (asset_id, revision, provenance_kind, document_version, document, document_sha256, explanation_unit_id, language, title, reading_facts)
-        select clones.id, 1, src.provenance_kind, src.document_version, src.document, src.document_sha256, src.explanation_unit_id, src.language, src.title, src.reading_facts
+        select clones.id, 1, src.provenance_kind, src.document_version, jsonb_set(src.document, '{questions,0}', '"Is it legal to feed one?"'), src.document_sha256, src.explanation_unit_id, src.language, src.title, src.reading_facts
         from clones cross join content.asset_revisions src where ${src}`.execute(database.db);
       await sql`${clones} insert into content.revision_reviews (asset_id, revision, state, held_at)
         select id, 1, 'held', now() - interval '2 days' + n * interval '1 second' from clones`.execute(database.db);
@@ -946,9 +684,8 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       await sql`${clones} insert into content.coverage_heads (asset_id, asset_revision, revision) select id, 1, 1 from clones`.execute(
         database.db,
       );
-      await sql`${clones} insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, check_round, batch_failures, sentence_count, batches, requests, sentences)
-        select clones.id, 1, src.checker_version, src.state, src.code, src.verdict, src.policy_version, src.check_round, src.batch_failures, src.sentence_count, src.batches, src.requests, src.sentences
-        from clones cross join content.library_support_checks src where src.asset_id = ${newest.assetId}::uuid and src.revision = ${newest.revision}::integer`.execute(
+      await sql`${clones} insert into content.asset_provenance (asset_id, revision, provenance_version, provenance)
+        select clones.id, 1, src.provenance_version, src.provenance from clones cross join content.asset_provenance src where ${src}`.execute(
         database.db,
       );
 
@@ -957,7 +694,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         kind: 'swept',
         considered: crowd + 1,
         released: [{ assetId: newest.assetId, revision: newest.revision, topicId: topic }],
-        held: { answer_check_not_passed: crowd },
+        held: { sensitive: crowd },
         capReached: false,
       });
       expect(await reviewOf(newest)).toMatchObject({ state: 'released', decided_by: RELEASE_POLICY.decidedBy });
@@ -966,7 +703,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         n: number;
       }>`select hold_code, count(*)::integer as n from content.release_policy_looks
         where asset_id::text like '00000000-0000-4000-8000-%' group by hold_code`.execute(database.db);
-      expect(looks.rows).toEqual([{ hold_code: 'answer_check_not_passed', n: crowd }]);
+      expect(looks.rows).toEqual([{ hold_code: 'sensitive', n: crowd }]);
 
       // The next sweep goes past them: a hold that cannot change under the rules they were judged by is not read again.
       expect(await policy().sweep(on)).toEqual({
@@ -982,7 +719,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       const never = '00000000-0000-4000-8000-000000000050';
       await sql`delete from content.release_policy_looks where asset_id = ${never}::uuid`.execute(database.db);
       const page = await releasePolicyStore.heldSummaries(database.db, {
-        checkerVersions: LIBRARY_CHECKER_VERSIONS,
+        factCheckVersion: FACT_CHECK_VERSION,
         onlyReady: true,
         limit: 3,
         paging: { rulesVersion: 'no such rules', lookedBefore: '2100-01-01 00:00:00+00' },
@@ -995,7 +732,7 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
         kind: 'swept',
         considered: crowd,
         released: [],
-        held: { answer_check_not_passed: crowd },
+        held: { sensitive: crowd },
       });
     });
   });

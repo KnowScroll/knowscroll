@@ -77,13 +77,13 @@ describe('Own facet Scrolls (real PostgreSQL CI fixtures)', () => {
     expect(text).not.toContain(unread.unit);
 
     // Reading the first one again later never moves it: the order is the order of first reading.
-    await world.observe(person, reasons, [], 5);
+    await world.observe(person, reasons, [], 30);
     expect((await scrollsOf(person, region)) as { scrolls: unknown }).toMatchObject({
       scrolls: [{ assetId: reasons.assetId }, { assetId: tilt.assetId }],
     });
 
     // The last unread Scroll is read: three titles, and nothing more.
-    await world.observe(person, unread, [], 3);
+    await world.observe(person, unread, [], 20);
     const three = await scrollsOf(person, region);
     expect(three).toMatchObject({
       status: 'ready',

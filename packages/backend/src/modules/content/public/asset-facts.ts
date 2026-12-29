@@ -5,14 +5,7 @@ import type { ContentRef } from './content-ref.js';
 
 export { PROVENANCE_KINDS, type AssetKind, type ProvenanceKind } from '../domain/provenance.js';
 export { type ReadingFacts } from '../domain/reading-facts.js';
-export { PLAY_LEVELS, type EncounterTraits, type PlayLevel } from '../domain/traits.js';
-export {
-  makeImportEditorialScroll,
-  type ImportEditorialScroll,
-  type ImportEditorialScrollResult,
-  type ImportOutcome,
-  type ImportRefusal,
-} from '../application/import-editorial-scroll.js';
+export type { EncounterTraits, PlayLevel } from '../domain/traits.js';
 /** The facts an action command needs about its target asset. */
 export interface AssetForAction {
   readonly revision: number;
@@ -51,9 +44,8 @@ export interface OpenableAsset {
 export type FindOpenableAsset = (scope: PersonalScopeTx, assetId: string) => Promise<OpenableAsset | undefined>;
 export const FIND_OPENABLE_ASSET = Symbol('content.findOpenableAsset');
 /**
- * Port: the reading facts of one stored Scroll revision (block weights, owner of each nested block,
- * the reading estimate), read inside the caller's personal transaction. `undefined` when the
- * revision does not exist or is not a Scroll. Old derived versions are recovered from the immutable document; an unsupported stored document raises a typed operational failure.
+ * Port: the reading facts of one stored revision (the weight of each paragraph, the reading estimate), read inside the caller's personal transaction. `undefined` when the
+ * revision does not exist or its facts cannot be read.
  */
 export type ReadScrollReadingFacts = (
   scope: PersonalScopeTx,
@@ -61,58 +53,6 @@ export type ReadScrollReadingFacts = (
   revision: number,
 ) => Promise<ReadingFacts | undefined>;
 export const READ_SCROLL_READING_FACTS = Symbol('content.readScrollReadingFacts');
-/**
- * One call of a `scroll-document.v2`: the stop, what it asks and offers, which option is right and what the reveal
- * says. The server judges a locked pick from it, and a thread shows the question to everyone and the rest at the reveal.
- */
-export interface ScrollCallFacts {
-  readonly stopId: string;
-  readonly kind: 'call_it' | 'final_call';
-  readonly optionCount: number;
-  /** The question, as the reader sees it. */
-  readonly prompt: string;
-  /** The options, as the reader sees them, in order; `optionCount` of them. */
-  readonly options: readonly string[];
-  /** Zero-based index of the right option. Never sent to another module's ranking or planning (D-063). */
-  readonly answer: number;
-  /** Why the answer is what it is: shown after the lock, to everyone. */
-  readonly explain: string;
-  /** The warm second look shown after a wrong pick. */
-  readonly twist: string;
-  /**
-   * The option that is the common wrong guess and the label of the source that says so, only when the source was
-   * reviewed by a person: an unreviewed label is never given (admission requires it, so this is the same rule the
-   * reader applies). Authored with the recipe, never counted from what people picked (D-157).
-   */
-  readonly commonGuess: { readonly option: number; readonly source: string } | undefined;
-}
-/** What a Scroll revision awards when its Final call is locked: the stable key and the name the reader sees (D-188). */
-export interface ScrollLandmarkFacts {
-  readonly key: string;
-  readonly name: string;
-}
-/** What play needs of one Scroll revision: its calls, and the landmark its Final call awards (none for most). */
-export interface ScrollPlayFacts {
-  readonly calls: readonly ScrollCallFacts[];
-  readonly landmark: ScrollLandmarkFacts | undefined;
-}
-/**
- * Port: the calls and the landmark of one stored Scroll revision, read from its immutable document
- * inside the caller's personal transaction. `undefined` when the revision does not exist, is not a
- * `scroll-document.v2`, is held or rejected by the review gate (D-138), or belongs to an asset that is not admitted (withdrawn, D-418);
- * no calls when it has none.
- */
-export type ReadScrollPlayFacts = (
-  scope: PersonalScopeTx,
-  assetId: string,
-  revision: number,
-) => Promise<ScrollPlayFacts | undefined>;
-export const READ_SCROLL_PLAY_FACTS = Symbol('content.readScrollPlayFacts');
-/**
- * Port: the same facts for a question people have already put to each other. It also reads a revision that a newer format retired (D-435):
- * nobody is given that Scroll any more, but the question was sent, and stays readable where it was sent (D-535). Never for a new question.
- */
-export const READ_SENT_SCROLL_PLAY_FACTS = Symbol('content.readSentScrollPlayFacts');
 /** What "Ask from here" needs of one stop of a Scroll revision: where it is and what the Scroll itself suggests asking. */
 export interface ScrollAskFacts {
   /** The Scroll's own title: public, shown to the writer as the subject. */
@@ -124,7 +64,7 @@ export interface ScrollAskFacts {
 }
 /**
  * Port: the ask facts of one stop of an exact Scroll revision, read from its immutable document inside the caller's
- * personal transaction. `undefined` when the revision does not exist, is not a `scroll-document.v2`, is held or
+ * personal transaction. `undefined` when the revision does not exist, is held or
  * rejected by the review gate (D-138), belongs to an asset that is not admitted (withdrawn, D-418), or has no stop with that ID: an anchor that is not in the revision is no anchor.
  */
 export type ReadScrollAskFacts = (
@@ -143,16 +83,11 @@ export interface ScrollQuickAnswerFacts {
   readonly title: string;
   /** The words of the read stops up to and including the anchored one, in reading order; the last is the anchor. */
   readonly passages: readonly QuickAnswerPassage[];
-  /**
-   * The anchored stop's plainer words (D-085), where its format has them: a reader may select inside them, so they count as the stop's own.
-   */
-  readonly anchorSimple?: string;
 }
 /**
  * Port: the passages a Quick answer asked from one stop of an exact Scroll revision may rest on, read from its
- * immutable document inside the caller's personal transaction. Never a stop after the anchor and never a call, so the
- * answer cannot spoil what the person has not reached. `undefined` when the revision does not exist, is not a
- * `scroll-document.v2`, is held or rejected by the review gate (D-138), belongs to an asset that is not admitted (withdrawn, D-418), or the
+ * immutable document inside the caller's personal transaction. Never a stop after the anchor, so the
+ * answer cannot spoil what the person has not reached. `undefined` when the revision does not exist, is held or rejected by the review gate (D-138), belongs to an asset that is not admitted (withdrawn, D-418), or the
  * anchor is not a read stop of it.
  */
 export type ReadScrollQuickAnswerFacts = (

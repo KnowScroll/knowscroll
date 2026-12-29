@@ -6,6 +6,7 @@ import {
   planCoverageCatalogue,
   coverageHeadPorts,
   makeAdmissionStore,
+  makeReviewGate,
   makeReadAdmittedCoverageMapping,
   readAdmittedCoverageMapping,
   readRegionEncounterCandidates,
@@ -13,30 +14,21 @@ import {
   readmitRecipeCoverage,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { observedBindings } from '../../../packages/backend/src/modules/evidence/domain/coverage.js';
-import { SCROLL_QUALIFICATION_POLICY_V0 } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
-import { planOldScrolls } from '../support/old-writer.js';
+import { SCROLL_QUALIFICATION_POLICY } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { seedPerson } from '../support/fixtures.js';
-import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
-import { baselineCapabilities } from '../support/scroll.js';
-import { orrinResearchFor } from '../support/scroll-v2.js';
-import { orrinV3 } from '../support/scroll-v3.js';
-import { storeV1 } from '../support/stored-v1.js';
+import { storyClient } from '../support/capabilities.js';
+import { enableProductionScope } from '../support/generated-scroll.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 
 /**
- * Publishing a generated Scroll admits its topic and facet coverage in the same transaction, decided
- * by code from the recipe. The coverage of a stored v1 Scroll is tested on a revision stored as the v1 job stored it (`storeV1`, #818: nothing
- * writes a v1 Scroll any more); the publication transaction itself (rollback with the coverage write, the receipts when nothing can be
- * bound or the lineage cannot be verified) is tested on the document v3 production job, the only writer. The model is a labelled CI fixture;
- * nothing here is provider output.
+ * Publishing a generated Scroll admits its topic and facet coverage in the same transaction, decided by code from the recipe. The Scrolls are made
+ * by the real production job over a labelled CI fixture model; nothing here is provider output. That a failed coverage write takes the whole
+ * publication back is in `publication-authority.test.ts`.
  */
 describe('Generated Scroll coverage at publication (CI fixture transport, real PostgreSQL)', () => {
-  // The Orrin reply the CI fixture records is written for this plan (a statement and a grid, three sections), so the v3 production runs of this file
-  // use the `seasons` recipe with it, as `writer-v3-publication.test.ts` does.
-  planOldScrolls(['seasons']);
   let database: TestDatabase<Database>;
   beforeEach(async () => {
     database = await createTestDatabase<Database>('recipe_coverage');
@@ -46,11 +38,12 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
     await database.drop();
   });
 
-  /** The document v3 production job of a recipe over the Orrin fixture: the fixture serves each page a recipe names as a source of its own. */
-  function publishing(recipeKey: ScrollTopic) {
-    for (const url of TOPICS[recipeKey].pages) expect(orrinResearchFor(url).url).toBe(url);
-    const run = fixtureProduction(database.db, () => answerWith(orrinV3()), orrinResearchFor);
-    return { ...run, publish: (resume = false) => run.produce(recipeKey, false, signal(), resume) };
+  /** Makes a recipe's Scroll and serves it, so that its coverage can be read. */
+  async function publish(recipeKey: RecipeKey) {
+    const result = await fixtureStoryWorker(database).produce(recipeKey, false, signal());
+    expect(result).toMatchObject({ outcome: 'published', assetId: RECIPES[recipeKey].assetId, revision: 1 });
+    const served = { assetId: RECIPES[recipeKey].assetId, revision: 1, decidedBy: 'cli:ci-reviewer' };
+    expect(await makeReviewGate(database.db).release(served)).toMatchObject({ kind: 'released' });
   }
 
   async function storedRevision(assetId: string) {
@@ -60,10 +53,8 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
       .where('asset_id', '=', assetId)
       .where('revision', '=', 1)
       .executeTakeFirstOrThrow();
-    const topLevelIds = (row.document as { sections: { blocks: { id: string }[] }[] }).sections.flatMap((section) =>
-      section.blocks.map((block) => block.id),
-    );
-    return { facts: row.reading_facts as never, topLevelIds };
+    const paragraphIds = (row.document as { paragraphs: { id: string }[] }).paragraphs.map(({ id }) => id);
+    return { facts: row.reading_facts as never, paragraphIds };
   }
 
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 2000 });
@@ -71,8 +62,8 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
   it.each(['tides', 'tides-coasts', 'greenhouse'] as const)(
     'writes topic attribution and a facet mapping with the %s publication, and the consumers read them back',
     async (recipeKey) => {
-      const recipe = TOPICS[recipeKey];
-      expect(await storeV1(database.db, recipeKey)).toMatchObject({ assetId: recipe.assetId, revision: 1 });
+      const recipe = RECIPES[recipeKey];
+      await publish(recipeKey);
 
       // Topic attribution: one primary topic carrying the whole weight.
       expect(
@@ -93,7 +84,7 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
       expect(revisions[0]).toMatchObject({
         revision: 1,
         status: 'active',
-        semantic_review_reference: `scroll-recipe-coverage.v1:${recipe.explanationUnitId}`,
+        semantic_review_reference: `scroll-recipe-coverage.paragraphs.v1:${recipe.explanationUnitId}`,
       });
       const expectedFacets = [
         recipe.facetId,
@@ -114,17 +105,17 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
           .sort(),
       ).toEqual([...expectedFacets].sort());
 
-      // The consumer's port returns the mapping; every required block is a real top-level block.
+      // The consumer's port returns the mapping; every required block is a real paragraph.
       const person = await seedPerson(database.db);
       const read = await withScope()(person.authority, (scope) =>
         readAdmittedCoverageMapping(scope, { assetId: recipe.assetId, assetRevision: 1 }),
       );
       if (read.kind !== 'entered' || read.value.kind !== 'mapped') throw new Error('mapping not readable');
       const { head } = read.value;
-      const { facts, topLevelIds } = await storedRevision(recipe.assetId);
+      const { facts, paragraphIds } = await storedRevision(recipe.assetId);
       for (const binding of head.mapping.bindings) {
         expect(binding.requiredBlockIds.length).toBeGreaterThan(0);
-        for (const id of binding.requiredBlockIds) expect(topLevelIds).toContain(id);
+        for (const id of binding.requiredBlockIds) expect(paragraphIds).toContain(id);
       }
 
       // The region consumer finds the Scroll under each facet it was bound to.
@@ -134,7 +125,7 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
             topicId: recipe.topicId,
             facetId,
             truthStatus: 'factual',
-            capabilities: baselineCapabilities,
+            capabilities: storyClient,
           }),
         );
         expect(regions).toMatchObject({
@@ -149,7 +140,7 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
         id: '00000000-0000-4000-8000-000000000001',
         revision: 1,
         inputWatermark: 1,
-        policyVersion: SCROLL_QUALIFICATION_POLICY_V0.version,
+        policyVersion: SCROLL_QUALIFICATION_POLICY.version,
         assetId: recipe.assetId,
         assetRevision: 1,
         qualification: 'qualified',
@@ -179,8 +170,8 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
   );
 
   it('lets two recipes of one planet each add their own facets', async () => {
-    await storeV1(database.db, 'tides');
-    await storeV1(database.db, 'tides-coasts');
+    await publish('tides');
+    await publish('tides-coasts');
     const person = await seedPerson(database.db);
     const candidatesFor = async (facetId: string) => {
       const regions = await withScope()(person.authority, (scope) =>
@@ -188,40 +179,16 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
           topicId: 'earth.tides',
           facetId,
           truthStatus: 'factual',
-          capabilities: baselineCapabilities,
+          capabilities: storyClient,
         }),
       );
       if (regions.kind !== 'entered' || regions.value.kind !== 'read') throw new Error('regions not readable');
       return regions.value.candidates.map((candidate) => candidate.coverage.assetId).sort();
     };
-    expect(await candidatesFor('earth.tides.forcing')).toEqual([TOPICS.tides.assetId]);
+    expect(await candidatesFor('earth.tides.forcing')).toEqual([RECIPES.tides.assetId]);
     expect(await candidatesFor('earth.tides.coasts')).toEqual(
-      [TOPICS.tides.assetId, TOPICS['tides-coasts'].assetId].sort(),
+      [RECIPES.tides.assetId, RECIPES['tides-coasts'].assetId].sort(),
     );
-  });
-
-  it('rolls publication back with the coverage write, then resumes the same paid writer without a resend', async () => {
-    await sql`create function content.ci_fail_coverage() returns trigger language plpgsql as $$ begin raise exception 'CI_COVERAGE_FAILURE'; end $$`.execute(
-      database.db,
-    );
-    await sql`create trigger ci_fail_coverage before insert on content.coverage_revisions for each row execute function content.ci_fail_coverage()`.execute(
-      database.db,
-    );
-    const run = publishing('seasons');
-    await expect(run.publish()).rejects.toThrow('CI_COVERAGE_FAILURE');
-    expect(run.calls).toHaveLength(1);
-    expect(await database.db.selectFrom('content.asset_revisions').select('asset_id').execute()).toEqual([]);
-    expect(await database.db.selectFrom('content.encounter_topics').select('topic_id').execute()).toEqual([]);
-    expect(
-      await database.db.selectFrom('content.scroll_production_runs').select('state').executeTakeFirstOrThrow(),
-    ).toEqual({ state: 'writer' });
-
-    await sql`drop trigger ci_fail_coverage on content.coverage_revisions`.execute(database.db);
-    expect((await run.publish(true)).outcome).toBe('published');
-    expect(run.calls).toHaveLength(1);
-    expect(await database.db.selectFrom('content.coverage_heads').select('revision').execute()).toEqual([
-      { revision: 1 },
-    ]);
   });
 
   describe('after the plan changes', () => {
@@ -253,8 +220,8 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
       (await database.db.selectFrom('content.coverage_revisions').select('revision').execute()).length;
 
     it('keeps stored coverage readable, drops only the facet whose meaning changed, and re-admission appends', async () => {
-      const recipe = TOPICS.tides;
-      await storeV1(database.db, 'tides');
+      const recipe = RECIPES.tides;
+      await publish('tides');
       const person = await seedPerson(database.db);
       const readFacets = async (read: typeof readAdmittedCoverageMapping) => {
         const result = await withScope()(person.authority, (scope) =>
@@ -292,15 +259,15 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
     });
 
     it('reports what it would do in a dry run and writes nothing', async () => {
-      await storeV1(database.db, 'tides');
+      await publish('tides');
       const dry = await readmitRecipeCoverage(readmitPorts(editedCatalogue), recipes, { dryRun: true });
       expect(dry).toEqual({ dryRun: true, considered: 1, appended: 1, unchanged: 0, skipped: {}, changedUnits: [] });
       expect(await headCount()).toBe(1);
     });
 
     it('finds generated revisions itself and changes nothing when the plan is unchanged', async () => {
-      await storeV1(database.db, 'tides');
-      await storeV1(database.db, 'tides-coasts');
+      await publish('tides');
+      await publish('tides-coasts');
       const summary = await readmitCoverageUseCase(database.db)({ dryRun: false });
       expect(summary).toEqual({
         dryRun: false,
@@ -328,33 +295,13 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
     await sql`create trigger ci_unsupport_claims after insert on content.asset_provenance for each row execute function content.ci_unsupport_claims()`.execute(
       database.db,
     );
-    const result = await publishing('seasons').publish();
+    const result = await fixtureStoryWorker(database).produce('seasons', false, signal());
     expect(result.outcome).toBe('published');
     expect(await database.db.selectFrom('content.encounter_topics').select('topic_id').execute()).toEqual([
-      { topic_id: TOPICS.seasons.topicId },
+      { topic_id: RECIPES.seasons.topicId },
     ]);
     expect(await database.db.selectFrom('content.coverage_heads').select('revision').execute()).toEqual([]);
     expect(await database.db.selectFrom('content.region_bindings').select('facet_id').execute()).toEqual([]);
     expect(result.attempts).toContainEqual({ role: 'checks', kind: 'published', code: 'coverage_too_few_body_blocks' });
-  });
-
-  it('publishes without a planet or coverage when the lineage cannot be verified, and records why', async () => {
-    // Fault injection in the real publication transaction: the stored production record turns into
-    // a fixture record, which no attribution or coverage may rest on.
-    await sql`create function content.ci_fixture_production() returns trigger language plpgsql as $$
-      begin
-        update content.asset_provenance
-          set provenance=jsonb_set(provenance,'{production}','{"kind":"fixture","label":"CI fixture lineage"}')
-        where asset_id=new.asset_id and revision=new.revision;
-        return new;
-      end $$`.execute(database.db);
-    await sql`create trigger ci_fixture_production after insert on content.asset_provenance for each row execute function content.ci_fixture_production()`.execute(
-      database.db,
-    );
-    const result = await publishing('seasons').publish();
-    expect(result.outcome).toBe('published');
-    expect(await database.db.selectFrom('content.encounter_topics').select('topic_id').execute()).toEqual([]);
-    expect(await database.db.selectFrom('content.coverage_heads').select('revision').execute()).toEqual([]);
-    expect(result.attempts).toContainEqual({ role: 'checks', kind: 'published', code: 'attribution_unverified' });
   });
 });

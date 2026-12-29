@@ -46,10 +46,9 @@ It lives in `domain/` because the catalogue's import and its seed are pure funct
 ## What a recipe says
 
 A recipe names what a Scroll is about: who, what or where, the pages that tell it, and the facet it counts for. It says nothing of the form. The story's
-own steps decide its parts and its pictures (D-526). Until then a recipe also carried a plan of sections and pictures for the writers of the
-document v3; those writers get one from `production/old-plans.ts`, which only tests fill.
+own steps decide its parts and its pictures (D-526).
 
-A recipe whose Scroll is still in an older form keeps serving it. Its standing is `not_started`, so `produce-library` offers a story, and a person
+A recipe whose stored Scroll is in a format of the past serves nothing (D-536). Its standing is `not_started`, so `produce-library` offers a story, and a person
 releases it.
 
 ## The recipes added later

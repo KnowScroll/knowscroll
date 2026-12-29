@@ -187,8 +187,8 @@ Follow one run. Start at [run-canary.ts](application/canary/run-canary.ts).
    watches it. It uses only public routes, with the recording generation and scope claim a client sends. What those routes cause
    is what a reader causes: the worker projects evidence, and the Planner, Cartographer and Jev call models within the world's
    caps. A disposable account never starts or joins shared supply: Supply checks the account's disposable flag first (see below).
-3. Reading is reported in the recorder's wire shapes ([reading-plan.ts](domain/canary/reading-plan.ts)): per-stop visible intervals,
-   active dwell and value-free call interactions for a Scroll, one-second samples for a Reel, every 15 s. Times come from the
+3. Reading is reported in the recorder's wire shapes ([reading-plan.ts](domain/canary/reading-plan.ts)): per-paragraph visible intervals
+   and active dwell for a Scroll, one-second samples for a Reel, every 15 s. Times come from the
    Scroll's own document. The intake bounds every claim by the wall time since activation, so waits are real time; `--speed` makes a
    reader quicker down to a floor an honest reader still qualifies at.
 4. After the journeys the run waits, within `--wait`, for the places and Planner runs the reading entitles. It reads the places

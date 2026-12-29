@@ -28,20 +28,6 @@ const networkImportPaths = [
 );
 
 /**
- * Admission proves every simulation over its whole grid, which costs tens to hundreds of
- * milliseconds per Scroll on a device without a JIT (S2.1, #254, M1). A client parses with
- * `parseDocument` / `parseBlock`. The admission entry itself is refused by dependency-cruiser
- * (`clients-never-import-scroll-admission`); these names are also still exported from the public
- * entry for compatibility, so they are refused by name here.
- */
-const admissionImportPath = {
-  name: '@knowscroll/scroll-model',
-  importNames: ['admitDocument', 'admitBlock', 'validateDocument'],
-  message:
-    'Admission walks the whole grid of every simulation: not on a device. Parse with parseDocument or parseBlock.',
-};
-
-/**
  * One typed-lint engine for the whole workspace (blueprint §23): typescript-eslint with type
  * information from each package's tsconfig. Formatting rules are left to Prettier.
  */
@@ -54,9 +40,6 @@ export default defineConfig(
     'apps/client/playwright-report/**',
     '**/node_modules/**',
     '**/.expo/**',
-    // The live code frame (#895): the prototype's pen, byte for byte, and its runner, plain browser script. Held to one another by
-    // apps/client/platform/live-frame.test.ts, never linted or formatted.
-    'apps/client/public/live-frame.js',
     // Vendored byte-for-byte from Cutroom (CF-61); integrity is checked by the `integrity` job.
     'packages/backend/src/modules/content/adapters/cutroom/wire-v1/**',
     // Owned and checked elsewhere.
@@ -152,19 +135,6 @@ export default defineConfig(
         },
       ],
     },
-  },
-  {
-    // Admission functions are not for a device (see `admissionImportPath`).
-    files: ['apps/client/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}', 'packages/client-core/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { paths: [admissionImportPath] }] },
-  },
-  {
-    // The block above replaces (not merges) the rule's options for the client app's .ts files,
-    // which the network-client block also covers: they keep both lists.
-    files: ['apps/client/**/*.ts'],
-    ignores: ['**/*.test.ts'],
-    rules: { 'no-restricted-imports': ['error', { paths: [admissionImportPath, ...networkImportPaths] }] },
   },
   {
     // Command-line check scripts and the web smoke's static server report to the terminal.

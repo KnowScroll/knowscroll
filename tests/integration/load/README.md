@@ -44,8 +44,8 @@ in the table).
 
 ## What is synthetic (and what is not)
 
-- **The library** is bulk-inserted: ids are `md5`-derived, titles say `Load unit n`, every Scroll carries the real compiled starter Scroll's
-  document (read back from the database after the real import) and every Reel a valid Reel document with no media. Topics are
+- **The library** is bulk-inserted: ids are `md5`-derived, titles say `Load unit n`, every Scroll carries the document of one
+  labelled fixture story (read back from the database after it was stored) and every Reel a valid Reel document with no media. Topics are
   `load.sNNN.tNNNNN` strings over a hundred synthetic systems. Nothing was written by a model or a person.
 - **The topic catalogue in Postgres holds the 17 topics of release 1** (D-419). The library, retrieval, Evidence and Personal Context
   accept any topic id, so the 10,000 topics are real to them. Formation and the Universe read are tied to the seeded catalogue, so the

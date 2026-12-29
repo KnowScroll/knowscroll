@@ -11,9 +11,10 @@ import {
   type ReleaseProcess,
 } from './processes.js';
 import { createMigratedDatabase } from './release-database.js';
+import { storeStory } from './story.js';
 
 /**
- * The world one canary test file runs against: a migrated database with the authored starter Scroll, the installed API
+ * The world one canary test file runs against: a migrated database with one Scroll, the installed API
  * and worker, and the operator command of the release trees. Each file that calls `canaryWorld` owns its own.
  */
 const pattern = '*@test.knowscroll.space';
@@ -108,26 +109,7 @@ export function canaryWorld(purpose: string) {
       { onIdleClientError: () => undefined },
     );
     origin = `http://127.0.0.1:${await freePort()}`;
-    // The library of the fixture world: the authored starter Scroll the release tree carries.
-    const starter = join(
-      releaseDirectory(),
-      'api',
-      'node_modules',
-      '@knowscroll',
-      'backend',
-      'dist',
-      'modules',
-      'content',
-      'starter',
-      'why-the-sky-is-blue.editorial-scroll.json',
-    );
-    const imported = await operator('api', { KS_WORLD: 'ci', DATABASE_URL: database.url }, [
-      'content',
-      'import-editorial',
-      '--file',
-      starter,
-    ]);
-    expect(imported.code).toBe(0);
+    await storeStory(handle.db);
     const shared = {
       NODE_ENV: 'test',
       KS_WORLD: 'ci',

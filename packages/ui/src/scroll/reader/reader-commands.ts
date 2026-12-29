@@ -1,6 +1,5 @@
 /**
- * What a Scroll reader is handed by the screen it is on: the moves beyond reading, and the words for the
- * ways on. The same for every reader, so a screen wires its moves once whichever reader draws the Scroll.
+ * What the reader of a Scroll is handed by the screen it is on: the moves beyond reading, and the words for the ways on.
  */
 
 /** What the app can do for the reader beyond reading: each is also a button, so no key or gesture stands alone. */
@@ -12,16 +11,13 @@ export interface ReaderCommands {
   readonly wayOn?: () => void;
   readonly previousPart?: () => void;
   readonly nextTopic?: () => void;
-  /** Challenge a friend with one of this Scroll's calls (D-245); absent where it cannot be sent. */
-  readonly challenge?: (() => void) | undefined;
   /** The ••• sheet's other rows (V3 G5), each also a key; absent where the screen cannot do it (a thread's reader has no Save). */
   readonly save?: (() => void) | undefined;
-  /** Like this Scroll or take the like back, as the dock's ♡ does (D-429); absent where the screen has no Like (a thread's reader). */
+  /** Like this Scroll or take the like back, as the ♡ at the foot does (D-429); absent where the screen has no Like (a thread's reader). */
   readonly like?: (() => void) | undefined;
   readonly shareMoment?: (() => void) | undefined;
-  readonly smallPrint?: (() => void) | undefined;
   readonly report?: (() => void) | undefined;
-  /** Opens Ask from here anchored to a stop, with the passage the reader selected as the draft question (D-244). */
+  /** Opens Ask from here anchored to a paragraph, with the passage the reader selected as the draft question (D-244). */
   readonly askAbout?: ((stopId: string, passage: string) => void) | undefined;
 }
 
@@ -32,7 +28,7 @@ export function run(command: (() => void) | undefined): boolean {
   return true;
 }
 
-/** A Part as the end plate and the dock offer it: only an admitted continuation is ever shown. */
+/** A Part as the end of the Scroll offers it: only an admitted continuation is ever shown. */
 export interface NextPartPeek {
   /** "Part 2". */
   readonly label: string;
@@ -48,24 +44,19 @@ export interface PartArrival {
   readonly from: string;
 }
 
-/** What a screen can ask of the reader drawing its Scroll, whichever reader that is. */
+/** What a screen can ask of the reader drawing its Scroll. */
 export interface ReaderHandle {
-  /** The stop being read (the beat at the reading line, or the stop on screen), or `undefined` at the end. */
+  /** The paragraph being read; on the cover, the first one. */
   readonly capture: () => { readonly stopId: string } | undefined;
   readonly jumpToStop: (stopId: string) => void;
-  /** Switches the stop being read between its words and its plainer ones; false when it has none (a call, the end). */
-  readonly toggleSimpler: () => boolean;
   /** Shows or hides every picture's text version; false when the Scroll has nothing to show as words. */
   readonly toggleTextVersion: () => boolean;
-  /** What the ••• sheet needs to draw its rows for the stop being read now. */
+  /** What the ••• sheet needs to draw its rows now. */
   readonly view: () => ReaderView;
 }
 
 /** The reader's state as the ••• sheet draws it. */
 export interface ReaderView {
-  /** The stop being read when it has plainer words, otherwise `undefined`. */
-  readonly simplerStopId: string | undefined;
-  readonly simplerOn: boolean;
   readonly hasTextVersion: boolean;
   readonly textVersionOn: boolean;
 }

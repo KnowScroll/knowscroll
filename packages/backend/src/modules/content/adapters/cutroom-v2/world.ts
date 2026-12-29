@@ -1,10 +1,10 @@
+import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../../../infrastructure/postgres/database.js';
 import type { CutroomV2World } from '../../application/cutroom-v2/ports.js';
 import { TwinClaimsSchema } from '../../domain/cutroom-v2/twin.js';
 import { notUnderReview } from '../review-gate-sql.js';
 import { recipeBookOf } from '../stored-recipes.js';
-import { isTrueStory } from '../true-story-sql.js';
 
 /** What the connector reads of this world's shared content: the recipe, the twin Scroll as served now, and the database's name. */
 export function postgresCutroomV2World(db: Kysely<Database>): CutroomV2World {
@@ -34,7 +34,7 @@ export function postgresCutroomV2World(db: Kysely<Database>): CutroomV2World {
         join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
         join content.asset_provenance p on p.asset_id = r.asset_id and p.revision = r.revision
         where a.id = ${assetId}::uuid and a.kind = 'scroll' and a.status = 'admitted'
-          and ${isTrueStory()} and ${notUnderReview('r.asset_id', 'r.revision')}`.execute(db);
+          and r.document_version = ${SCROLL_SCHEMA} and ${notUnderReview('r.asset_id', 'r.revision')}`.execute(db);
       const row = rows[0];
       const claims = TwinClaimsSchema.safeParse(row?.provenance);
       if (row === undefined || !claims.success) return undefined;
@@ -65,7 +65,7 @@ export function postgresCutroomV2World(db: Kysely<Database>): CutroomV2World {
         join content.assets a on a.id = l.asset_id and a.kind = 'scroll' and a.status = 'admitted'
         join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
         join content.asset_provenance p on p.asset_id = r.asset_id and p.revision = r.revision
-        where ${isTrueStory()} and r.explanation_unit_id = l.unit
+        where r.document_version = ${SCROLL_SCHEMA} and r.explanation_unit_id = l.unit
           and ${notUnderReview('r.asset_id', 'r.revision')}
           and not exists (select 1 from content.assets reel
             join content.asset_revisions rr on rr.asset_id = reel.id and rr.revision = reel.revision

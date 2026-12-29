@@ -5,7 +5,6 @@ import { story } from '@knowscroll/design-tokens';
 import { ComingPanel, SwipeFrame, Text, waysOf, type SwipeHandle } from '@knowscroll/ui';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import type { CoverHand, EncounterSession, EncounterState } from '../encounter/encounter-session';
-import { isEssayOffer } from './cover-figure';
 import { useCoverKeys } from './cover-keys';
 import { coverBeside, OfferCover } from './offer-cover';
 import { OpeningLine } from './opening-line';
@@ -41,8 +40,7 @@ export function CoverFeed({
     onOpen: () => session.openCover(),
     onBack: () => session.back(),
   });
-  const drawn = { scope, session, hand, height };
-  const essay = isEssayOffer(offer);
+  const drawn = { scope, session, hand };
   return (
     <View
       ref={root}
@@ -61,14 +59,14 @@ export function CoverFeed({
           beside={{
             up: coverBeside({ ...drawn, index: hand.index + 1 }) ?? {
               key: 'more',
-              draw: () => <ComingPanel title="Something new" look={essay ? 'paper' : 'dark'} />,
+              draw: () => <ComingPanel title="Something new" />,
             },
             down: coverBeside({ ...drawn, index: hand.index - 1 }),
           }}
           swapsInPlace
           wheelTurns
           foot={metrics.bottom}
-          {...(essay ? {} : { ground: story.colour.ground })}
+          ground={story.colour.ground}
           testID="cover-swipe"
         >
           <OfferCover {...drawn} index={hand.index} paused={!foreground} />

@@ -14,14 +14,14 @@ import type { Scroll } from '@knowscroll/scroll-model';
 import { useDisplay } from '../../display/display';
 import { swipePage } from '../../swipe/page-style';
 import type { SwipeHandle } from '../../swipe/swipe-frame.types';
-import { folioKeyOf, type FolioKey } from '../folio/folio-keys';
-import type { UnitReadingObserver } from '../reading/types';
 import { passageOf } from '../reader/passage';
 import type { ReaderCommands, ReaderHandle } from '../reader/reader-commands';
 import { ReaderFocus } from '../reader/reader-focus';
+import { readerKeyOf, type ReaderKey } from '../reader/reader-keys';
 import { ReaderSwipe } from '../reader/reader-swipe';
 import type { NamedWay } from '../reader/reader-ways';
 import { SelectionMenu } from '../reader/selection-menu';
+import type { ScrollReadingObserver } from '../reading/observer';
 import { ControlsLayer } from './controls-layer';
 import { CoverWords } from './cover-words';
 import { frameOf } from './frame';
@@ -46,7 +46,7 @@ export interface StoryReaderProps {
   readonly scroll: Scroll;
   /** What the cover says under the picture: "3 min · Part 2 of 3". */
   readonly foot: string;
-  readonly observer?: UnitReadingObserver | undefined;
+  readonly observer?: ScrollReadingObserver | undefined;
   /** Something lies over the Scroll, or another screen: reading time stops and nothing moves. */
   readonly paused: boolean;
   /** The paragraph to open at: a kept place, a shared moment. An id this Scroll does not have opens it at its cover. */
@@ -135,18 +135,17 @@ export function StoryReader(props: StoryReaderProps) {
         const index = scroll.paragraphs.findIndex((each) => each.id === id);
         if (index >= 0) goTo(index + 1);
       },
-      toggleSimpler: () => false,
       toggleTextVersion: () => {
         toggleTextVersion();
         return true;
       },
-      view: () => ({ simplerStopId: undefined, simplerOn: false, hasTextVersion: true, textVersionOn: textVersion }),
+      view: () => ({ hasTextVersion: true, textVersionOn: textVersion }),
     }),
     [scroll, stopId, goTo, textVersion, toggleTextVersion],
   );
 
   const swipe = useRef<SwipeHandle>(null);
-  const onKey = (key: FolioKey) =>
+  const onKey = (key: ReaderKey) =>
     pressKey(key, commands, pageScroll, { toggleTextVersion, go: (way) => swipe.current?.go(way) });
   const askAbout = (id: string, selected: string) => {
     const passage = passageOf(selected);
@@ -180,7 +179,7 @@ export function StoryReader(props: StoryReaderProps) {
           testID="story-page"
           style={[styles.scroller, swipePage]}
         >
-          <ReaderFocus keyOf={folioKeyOf} onKey={onKey}>
+          <ReaderFocus keyOf={readerKeyOf} onKey={onKey}>
             <View {...tapProps(() => setShown(!there))}>
               <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.picture}>
                 <PictureLayer staging={scroll.staging} frame={frame} motion={motion} />

@@ -48,7 +48,6 @@ export * from './room-sky.js';
 export * from './rooms.js';
 export * from './notices.js';
 export * from './matchmaker.js';
-export * from './scenarios.js';
 export * from './content-shares.js';
 export * from './social-problems.js';
 

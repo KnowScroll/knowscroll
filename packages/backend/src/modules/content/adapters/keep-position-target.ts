@@ -1,30 +1,9 @@
 import { KeepAssetRefSchema, ReelDocumentSchema } from '@knowscroll/contracts';
-import {
-  beatsOfV3,
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-  SCROLL_SCHEMA,
-} from '@knowscroll/scroll-model';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { LockKeepPositionTarget } from '../public.js';
 import { readReelMediaBinding } from './media-access.js';
 import { readParagraphMap } from './paragraph-map-store.js';
-import { readExactScroll, type StoredScroll } from './stored-scroll.js';
-
-/** The places a reader can keep in a Scroll, in reading order: the units the recorder and the reader name. */
-function placesOf(scroll: StoredScroll): string[] {
-  switch (scroll.schemaVersion) {
-    case SCROLL_SCHEMA:
-      return scroll.paragraphs.map((paragraph) => paragraph.id);
-    case SCROLL_DOCUMENT_V3_SCHEMA_VERSION:
-      return beatsOfV3(scroll).map((beat) => beat.id);
-    case SCROLL_DOCUMENT_V2_SCHEMA_VERSION:
-      return scroll.stops.map((stop) => stop.id);
-    case SCROLL_DOCUMENT_SCHEMA_VERSION:
-      return scroll.sections.flatMap((section) => section.blocks.map((block) => block.id));
-  }
-}
+import { readExactScroll } from './stored-scroll.js';
 
 /** Caller already holds its own Identity account gate and has checked the Saved membership.
  * AccountAccess is plain context, not proof of that gate. Content owns only its SHARE lock,
@@ -74,7 +53,7 @@ export const lockKeepPositionTarget: LockKeepPositionTarget = async (scope, owne
     if (scroll === undefined) return undefined;
     return {
       kind: 'scroll',
-      topLevelBlockIds: placesOf(scroll),
+      topLevelBlockIds: scroll.paragraphs.map((paragraph) => paragraph.id),
       ...(earlierPlaces === undefined ? {} : { earlierPlaces }),
     };
   }

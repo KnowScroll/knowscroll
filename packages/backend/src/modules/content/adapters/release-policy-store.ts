@@ -1,9 +1,5 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import {
-  SCROLL_DOCUMENT_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
-  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
-} from '@knowscroll/scroll-model';
+import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { PERMANENT_HOLDS, POLICY_DECIDER_PREFIX } from '../domain/release-policy.js';
@@ -30,46 +26,30 @@ const startOfUtcDay = sql`(date_trunc('day', now() at time zone 'utc') at time z
 export interface HeldSummary {
   readonly assetId: string;
   readonly revision: number;
-  /** The schema of the revision's stored document (`scroll-document.v2` or `.v3`): it decides which checker version reads it (D-435). */
-  readonly documentVersion: string;
   /** `held` for a new asset (nothing served yet), `admitted` when the asset serves an earlier revision, `withdrawn`. */
   readonly assetStatus: 'held' | 'admitted' | 'withdrawn';
-  /** The schema of the revision the asset serves now (`scroll-document.v1`, `.v2` or `.v3`), or `null` when it serves none. */
-  readonly servedDocumentVersion: string | null;
   /** The revision's primary attributions. Exactly one is a topic; none or several are not. */
   readonly topicIds: readonly string[];
   /** A person approved the primary topic and has not revoked it. */
   readonly approved: boolean;
   /** An active coverage mapping is at the head for the revision. */
   readonly mapped: boolean;
-  /** The checker version that reads this revision's document has a stored result with this state and verdict, or `null` when it has none. */
-  readonly currentCheck: { readonly state: 'checked' | 'unchecked'; readonly verdict: string } | null;
-  /** Results exist for another checker version than the one that reads this revision's document. */
-  readonly otherVersionCheck: boolean;
+  /** Its making checked every sentence against its passages, under the version of the check that was asked about. */
+  readonly factsChecked: boolean;
 }
 
 interface HeldRow {
   asset_id: string;
   revision: number;
   asset_status: string;
-  document_version: string;
-  served_document_version: string | null;
   topic_ids: string[];
   approved: boolean;
   mapped: boolean;
-  current_state: 'checked' | 'unchecked' | null;
-  current_verdict: string | null;
-  other_version: boolean;
+  facts_checked: boolean;
 }
 
 const assetStatusOf = (status: string): HeldSummary['assetStatus'] =>
   status === 'held' || status === 'admitted' ? status : 'withdrawn';
-
-/** What the policy reads of a revision's body: the stored document and the receipts of the job that produced it. */
-export interface RevisionBody {
-  readonly document: unknown;
-  readonly outcomes: unknown;
-}
 
 const RaiseRows = z.array(z.object({ category: z.enum(SENSITIVE_CATEGORIES) }));
 
@@ -107,13 +87,9 @@ export const releasePolicyStore = {
   },
 
   /**
-   * The held revisions of Scrolls with the facts that need no body. `only` names one revision (the release transaction reads its own that way, under the asset's lock).
-   * Each revision is read under the checker version of its own document: `checkerVersions.v2` for a document v2 and `checkerVersions.v3` for a document v3 (D-435); a revision
-   * of another schema has none, so it has no current check and is never ready.
-   * With `onlyReady` it keeps only those the policy could release on these facts: a new asset (or a document v3 over a served document v1 or v2,
-   * `mayReplaceServed`), an approved topic, an active mapping and a stored `checked` result of that checker version with the verdict `passed`, so a revision that is
-   * held for a good reason does not make the body of every other one be read. The stored
-   * verdict is a filter only: the release transaction decides it again from the sentences.
+   * The held Scrolls with the facts that need no body; one of an older format waits for nobody. `only` names one revision (the release transaction
+   * reads its own that way, under the asset's lock). With `onlyReady` it keeps only those the policy could release on these facts, so a revision that
+   * is held for a good reason does not make the body of every other one be read.
    * With `paging` (the sweep) the order is the revision least recently looked at first, never looked at before any, oldest hold first among equals; a revision looked at
    * since `lookedBefore` is left out, so a sweep's pages end; and one whose recorded hold is permanent under `rulesVersion` is left out. Without it the order is the
    * oldest hold first.
@@ -121,7 +97,7 @@ export const releasePolicyStore = {
   async heldSummaries(
     db: Queryable,
     options: {
-      readonly checkerVersions: { readonly v2: string; readonly v3: string };
+      readonly factCheckVersion: string;
       readonly onlyReady: boolean;
       readonly limit: number;
       readonly only?: { readonly assetId: string; readonly revision: number };
@@ -129,9 +105,7 @@ export const releasePolicyStore = {
     },
   ): Promise<readonly HeldSummary[]> {
     const ready = options.onlyReady
-      ? sql`and (asset.status = 'held' or (asset.status = 'admitted' and revision.document_version = ${SCROLL_DOCUMENT_V3_SCHEMA_VERSION}::text
-          and served.document_version in (${SCROLL_DOCUMENT_SCHEMA_VERSION}::text, ${SCROLL_DOCUMENT_V2_SCHEMA_VERSION}::text)))
-        and approved.flag and mapped.flag and this_version.state = 'checked' and this_version.verdict = 'passed'`
+      ? sql`and asset.status = 'held' and approved.flag and mapped.flag and facts.flag`
       : sql``;
     const only =
       options.only === undefined
@@ -146,17 +120,11 @@ export const releasePolicyStore = {
       options.paging === undefined
         ? sql`review.held_at, review.asset_id, review.revision`
         : sql`look.looked_at nulls first, review.held_at, review.asset_id, review.revision`;
-    const { rows } =
-      await sql<HeldRow>`select review.asset_id, review.revision, asset.status as asset_status, revision.document_version, served.document_version as served_document_version,
-        topics.ids as topic_ids, approved.flag as approved, mapped.flag as mapped,
-        this_version.state as current_state, this_version.verdict as current_verdict, other.flag as other_version
+    const { rows } = await sql<HeldRow>`select review.asset_id, review.revision, asset.status as asset_status,
+        topics.ids as topic_ids, approved.flag as approved, mapped.flag as mapped, facts.flag as facts_checked
       from content.revision_reviews review
       join content.assets asset on asset.id = review.asset_id and asset.kind = 'scroll'
       join content.asset_revisions revision on revision.asset_id = review.asset_id and revision.revision = review.revision
-      left join content.asset_revisions served on served.asset_id = asset.id and served.revision = asset.revision and asset.status = 'admitted'
-      cross join lateral (select case revision.document_version
-          when ${SCROLL_DOCUMENT_V2_SCHEMA_VERSION}::text then ${options.checkerVersions.v2}::text
-          when ${SCROLL_DOCUMENT_V3_SCHEMA_VERSION}::text then ${options.checkerVersions.v3}::text end as version) checker
       left join content.release_policy_looks look on look.asset_id = review.asset_id and look.revision = review.revision
       cross join lateral (select coalesce(array_agg(topic.topic_id order by topic.topic_id), '{}'::text[]) as ids
         from content.encounter_topics topic
@@ -169,27 +137,20 @@ export const releasePolicyStore = {
             and mapping.asset_revision = head.asset_revision and mapping.revision = head.revision
           where head.asset_id = review.asset_id and head.asset_revision = review.revision
             and mapping.status = 'active') as flag) mapped
-      left join lateral (select check_row.state, check_row.verdict from content.library_support_checks check_row
-        where check_row.asset_id = review.asset_id and check_row.revision = review.revision
-          and check_row.checker_version = checker.version) this_version on true
-      cross join lateral (select exists (select 1 from content.library_support_checks check_row
-        where check_row.asset_id = review.asset_id and check_row.revision = review.revision
-          and check_row.checker_version <> checker.version) as flag) other
-      where review.state = 'held' ${only} ${ready} ${paging}
+      cross join lateral (select exists (select 1 from content.asset_provenance evidence
+        where evidence.asset_id = review.asset_id and evidence.revision = review.revision
+          and evidence.provenance->'production'->'steps' @> ${JSON.stringify([{ version: options.factCheckVersion }])}::jsonb) as flag) facts
+      where review.state = 'held' and revision.document_version = ${SCROLL_SCHEMA} ${only} ${ready} ${paging}
       order by ${order}
       limit ${options.limit}::integer`.execute(db);
     return rows.map((row) => ({
       assetId: row.asset_id,
       revision: row.revision,
-      documentVersion: row.document_version,
       assetStatus: assetStatusOf(row.asset_status),
-      servedDocumentVersion: row.served_document_version,
       topicIds: row.topic_ids,
       approved: row.approved,
       mapped: row.mapped,
-      currentCheck:
-        row.current_state === null ? null : { state: row.current_state, verdict: row.current_verdict ?? 'unchecked' },
-      otherVersionCheck: row.other_version,
+      factsChecked: row.facts_checked,
     }));
   },
 
@@ -244,16 +205,15 @@ export const releasePolicyStore = {
       on conflict (asset_id, revision) do nothing`.execute(trx);
   },
 
-  /** The document of a revision and the receipts of the job that produced it (the answer check is among them); `undefined` when there is no such revision. */
-  async readBody(db: Queryable, assetId: string, revision: number): Promise<RevisionBody | undefined> {
-    const { rows } = await sql<{ document: unknown; outcomes: unknown }>`select revision.document,
-        (select job.outcomes from content.scroll_production_runs job
-          where job.asset_id = revision.asset_id and job.asset_revision = revision.revision
-          order by job.created_at desc limit 1) as outcomes
-      from content.asset_revisions revision
-      where revision.asset_id = ${assetId}::uuid and revision.revision = ${revision}::integer`.execute(db);
-    const [row] = rows;
-    return row === undefined ? undefined : { document: row.document, outcomes: row.outcomes };
+  /** The stored document of a revision; `undefined` when there is no such revision. */
+  async readDocument(db: Queryable, assetId: string, revision: number): Promise<unknown> {
+    const row = await db
+      .selectFrom('content.asset_revisions')
+      .select('document')
+      .where('asset_id', '=', assetId)
+      .where('revision', '=', revision)
+      .executeTakeFirst();
+    return row?.document;
   },
 
   /** The categories recorded as raises against the revision, in the data file's order. */

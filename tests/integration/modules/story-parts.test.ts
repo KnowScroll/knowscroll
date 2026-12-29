@@ -7,15 +7,16 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { admitLibraryContinuityUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import type { EncounterOffer, NavigationOutcome, OpenPartRequest, ScrollCover } from '@knowscroll/contracts';
+import type { EncounterOffer, NavigationOutcome, OpenPartRequest, OfferCover } from '@knowscroll/contracts';
 import { coverOf, readingMinutesOf } from '@knowscroll/scroll-model';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { recordingPerson } from '../support/recording-person.js';
-import { capabilitiesOf } from '../support/scroll-v3.js';
+import { capabilitiesOf } from '../support/capabilities.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { storeStory, storyClient, type StoredStory } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
@@ -70,7 +71,7 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         capabilities: client,
       }),
     );
-  const coverOfOffer = (offer: EncounterOffer): ScrollCover => {
+  const coverOfOffer = (offer: EncounterOffer): OfferCover => {
     if (offer.cover?.version !== 'offer-cover.v3') throw new Error('CI expected the cover of a story');
     return offer.cover;
   };

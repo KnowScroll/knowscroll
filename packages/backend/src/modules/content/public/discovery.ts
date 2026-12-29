@@ -65,7 +65,7 @@ export type ReadExactEncounter = (
 ) => Promise<EncounterSnapshot | undefined>;
 /**
  * The exact read of an offer about to be made: the same single row as {@link ReadExactEncounter}, with the
- * cover a client draws before it opens a Scroll (`offer-cover.v1`). The cover is returned beside the snapshot
+ * cover a client draws before it opens a Scroll (`offer-cover.v3`). The cover is returned beside the snapshot
  * and never inside it, because snapshots are frozen into Composer decisions under a strict schema. A Reel, or
  * a Scroll whose stored document gives no valid cover, comes back with none.
  */
@@ -93,12 +93,6 @@ export type ResolveContinuityLink = (
   },
 ) => Promise<ContinuityLink | undefined>;
 export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
-/**
- * The topics of one admitted Scroll revision, read on the pool: the same rows as {@link ReadEncounterTopics} for a
- * lock-free read that holds no personal transaction (experience's `readExposureDocument`). Public catalogue data; an
- * empty list for a revision that is not admitted, under review or has none.
- */
-export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],
@@ -134,7 +128,6 @@ export type ReadSeriesTotal = (
 export const READ_SERIES_TOTAL = Symbol('content.readSeriesTotal');
 export const RESOLVE_CONTINUITY_LINK = Symbol('content.resolveContinuityLink');
 export const READ_ENCOUNTER_TOPICS = Symbol('content.readEncounterTopics');
-export const READ_REVISION_TOPICS = Symbol('content.readRevisionTopics');
 export const READ_SAVED_METADATA = Symbol('content.readSavedMetadata');
 /** Historical attribution only: no document/provenance or permission to open withdrawn content. */
 export type EncounterAttribution = Pick<

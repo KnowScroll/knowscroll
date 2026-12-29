@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
 import { call } from '@orpc/server';
 import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
@@ -90,63 +89,6 @@ describe('The resume read', () => {
   });
 });
 
-describe('The document read of an exposure', () => {
-  const document = JSON.parse(
-    readFileSync(
-      new URL('../../../../packages/scroll-model/fixtures/documents/seasons-v3-ci.json', import.meta.url),
-      'utf8',
-    ),
-  ) as never;
-  const served = {
-    kind: 'document' as const,
-    exposureId: id,
-    assetId: id,
-    assetRevision: 1,
-    document,
-    degradedEssential: [],
-  };
-
-  function controllerReading(read: () => Promise<unknown>) {
-    const effects = vi.fn(() => Promise.reject(new Error('Not for a read')));
-    return new ExperienceController(
-      effects,
-      effects,
-      effects,
-      effects,
-      effects,
-      read as never,
-      effects,
-      effects,
-      effects,
-      effects,
-      effects,
-    );
-  }
-
-  it('sends the picture style of the Scroll with its document, and none when the Scroll has none', async () => {
-    const request = await admittedRequest();
-    const styled = controllerReading(() => Promise.resolve({ ...served, pictureStyle: 'notebook' as const }));
-    expect(await call(styled.exposureDocumentRoute(request), { exposureId: id })).toMatchObject({
-      exposureId: id,
-      pictureStyle: 'notebook',
-    });
-    const plain = controllerReading(() => Promise.resolve(served));
-    const body = await call(plain.exposureDocumentRoute(request), { exposureId: id });
-    expect(body).not.toHaveProperty('pictureStyle');
-  });
-
-  it('sends the live code programs the use case found, and nothing when it found none (#895)', async () => {
-    const request = await admittedRequest();
-    const program = { pictureId: 'orbit', program: 'kit.finish(300);', kitVersion: 'ink-sketch-r6.1' };
-    const live = controllerReading(() => Promise.resolve({ ...served, livePictures: [program] }));
-    expect(await call(live.exposureDocumentRoute(request), { exposureId: id })).toMatchObject({
-      livePictures: [program],
-    });
-    const plain = controllerReading(() => Promise.resolve(served));
-    expect(await call(plain.exposureDocumentRoute(request), { exposureId: id })).not.toHaveProperty('livePictures');
-  });
-});
-
 describe('Explore wire dispatch and legacy compatibility', () => {
   it('routes discovery, exact return and navigation to the navigation consumer without legacy effects', async () => {
     const { controller, effects, navigation } = wiredController();
@@ -156,14 +98,14 @@ describe('Explore wire dispatch and legacy compatibility', () => {
       call(controller.openExposureRoute(request), {
         commandId: id,
         target: { kind: 'discover' },
-        capabilities: { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } },
+        capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
       }),
     ).rejects.toMatchObject(unavailable);
     await expect(
       call(controller.openExposureRoute(request), {
         commandId: id,
         target: { kind: 'return', assetId: id, assetRevision: 2 },
-        capabilities: { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } },
+        capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
       }),
     ).rejects.toMatchObject(unavailable);
     await expect(

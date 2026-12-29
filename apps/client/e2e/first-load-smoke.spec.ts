@@ -14,10 +14,15 @@ const elsewhere = {
   "a friend's Universe": 'visit-crossing-skip',
   rooms: 'room-welcome',
   'the chat composer': 'composer-plus',
-  'a thread’s branches': 'thread-map',
+  'a thread': 'thread-player',
   friends: '@their.handle',
   'account deletion': 'I understand this cannot be undone',
 } as const;
+/**
+ * What draws the picture of a Scroll (`packages/scroll-stage`), known in the same way: by the dark side of a red thread, a colour of
+ * `pen/tinted.ts` that nothing else has. It is large, and no other screen needs it.
+ */
+const DRAWINGS = '#8C2718';
 
 /** The scripts the page has asked for, as text; `names()` says which of the screens above they hold. */
 function downloads(page: Page) {
@@ -25,9 +30,11 @@ function downloads(page: Page) {
   page.on('response', (response) => {
     if (new URL(response.url()).pathname.startsWith('/_expo/')) scripts.push(response.text().catch(() => ''));
   });
+  const text = async () => (await Promise.all(scripts)).join('\n');
   return {
+    text,
     async names(): Promise<string[]> {
-      const code = (await Promise.all(scripts)).join('\n');
+      const code = await text();
       return Object.entries(elsewhere)
         .filter(([, mark]) => code.includes(mark))
         .map(([screen]) => screen);
@@ -49,7 +56,7 @@ const firstPages = [
   {
     path: '/explore',
     open: (page: Page) => encounterFixture(page, 'scroll'),
-    drawn: (page: Page) => page.getByTestId('essay-cover-read'),
+    drawn: (page: Page) => page.getByTestId('story-cover-read'),
   },
 ];
 
@@ -72,6 +79,22 @@ test('the other screens are fetched once the first one is drawn', async ({ page 
   await expect(page.getByText('Continue with email')).toBeVisible();
   // This is also the proof that every mark above is real: a mark that names nothing would pass the tests before it.
   await expect.poll(() => code.names(), { timeout: 30_000 }).toEqual(Object.keys(elsewhere));
+});
+
+test('a page without a Scroll never fetches what draws one, and a cover does', async ({ page }) => {
+  const code = downloads(page);
+  await encounterFixture(page, 'reel');
+  await page.goto('/explore');
+  await expect(page.getByTestId('encounter-explore')).toBeVisible();
+  // Every other screen has been fetched ahead, so what is absent now is absent because nothing asked for it.
+  await expect.poll(() => code.names(), { timeout: 30_000 }).toEqual(Object.keys(elsewhere));
+  expect(await code.text()).not.toContain(DRAWINGS);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await encounterFixture(page, 'scroll');
+  await page.goto('/explore');
+  await expect(page.getByTestId('story-cover-read')).toBeVisible();
+  await expect.poll(() => code.text()).toContain(DRAWINGS);
 });
 
 test('a screen whose code does not arrive says so, and opens when tried again', async ({ page, context }) => {

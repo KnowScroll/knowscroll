@@ -1,7 +1,6 @@
 import { oc } from '@orpc/contract';
-import { LIVE_PICTURES_MAX, LivePicture, PICTURE_STYLE_IDS } from '@knowscroll/scroll-model';
 import { z } from 'zod';
-import { ClientCapabilities, LocalId, Scroll, ScrollDocument, ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
+import { ClientCapabilities, LocalId, Scroll } from './content.js';
 import {
   LegacySavedItemSchema,
   SavedPageRequestSchema,
@@ -238,13 +237,10 @@ export const activateExposureContract = oc
 
 /**
  * `GET /v1/experience/exposures/{exposureId}/document`: the consumer document the exposure
- * presents, negotiated for the capabilities the client declared when it opened (D-012). Immutable
+ * presents, for a client that declared it can read a Scroll when it opened (D-012). Immutable
  * per revision. It never carries claims, sources, production records or any other internal
- * provenance. `degradedEssential` lists essential blocks the client will see only as fallback text,
- * so it can say "this part needs an app update". `NOT_FOUND` for an exposure that is not the
- * caller's. `pictureStyle` is the style the Scroll's pictures are drawn in, chosen by the Scroll's primary topic so every
- * Scroll of one topic looks alike; absent when the Scroll has no topic, and an older client ignores it. `livePictures` is
- * described on the schema below.
+ * provenance. `degradedEssential` is always empty: an installed app still expects it. `NOT_FOUND` for an exposure that is not the
+ * caller's.
  */
 export const ExposureDocumentRequestSchema = z.object({ exposureId: UuidSchema });
 
@@ -252,8 +248,7 @@ export const ExposureDocumentResponseSchema = z.object({
   exposureId: UuidSchema,
   assetId: AssetIdSchema,
   assetRevision: z.number().int().min(1),
-  /** A v1 document, or a newer one for a client that declared its schema (`schemaVersion` names which). */
-  document: z.union([ScrollDocument, ScrollDocumentV2, ScrollDocumentV3, Scroll]),
+  document: Scroll,
   /**
    * What became of the parts of the revisions this `scroll-document.v4` replaced, for a place or a link that names one of them (D-527).
    * `paragraphId` is the paragraph that tells the same thing now; `null` says it is gone, and the Scroll opens at its start. An id that
@@ -264,14 +259,6 @@ export const ExposureDocumentResponseSchema = z.object({
     .max(EARLIER_PARTS_MAX)
     .optional(),
   degradedEssential: z.array(z.object({ blockId: LocalId, originalType: z.string() })).max(80),
-  pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
-  /**
-   * Live code pictures (#895, D-480): model-written programs that replace the fixed drawing of some pictures of the
-   * document. Sent only to a client that declared `livePictures: 1` when it opened the exposure, only for the revision
-   * served, and only in a world whose switch is on (dev); absent otherwise, and an older client never sees it. Each one
-   * names a picture of the document; a client that cannot run it draws the picture as always.
-   */
-  livePictures: z.array(LivePicture).max(LIVE_PICTURES_MAX).optional(),
 });
 
 export type ExposureDocumentResponse = z.infer<typeof ExposureDocumentResponseSchema>;

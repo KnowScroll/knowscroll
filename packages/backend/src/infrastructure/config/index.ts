@@ -10,14 +10,11 @@ export {
 } from './release.js';
 export {
   AGENTMAIL_BASE_URL,
-  ANTHROPIC_MODELS,
-  ANTHROPIC_REQUEST_TIMEOUT_MAX_MS,
   MINIMAX_MODELS,
   MINIMAX_REQUEST_TIMEOUT_MAX_MS,
   readApiConfig,
   readContentAutoReleaseSettings,
   readContentOperatorConfig,
-  readLivePictureMakeConfig,
   readStoryMakeConfig,
   readScrollProductionOperatorConfig,
   readTopicGrowthOperatorConfig,
@@ -34,7 +31,6 @@ export {
   type ContentAutoReleaseSettings,
   type ContentOperatorConfig,
   type DryRunOperatorConfig,
-  type LivePictureMakeConfig,
   type RoomOperatorConfig,
   type ScrollProductionOperatorConfig,
   type TopicGrowthOperatorConfig,

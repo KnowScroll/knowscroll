@@ -368,7 +368,7 @@ now let a **delete** through only when the transaction set `knowscroll.old_scrol
 `knowscroll.region_activation_v1` in 0037) and the row's revision is a `scroll-document.v1` or `scroll-document.v2` revision in
 `content.asset_revisions`. Every other delete, and every update, is refused exactly as before. The triggers are not touched; no table,
 column or index changes. Additive for older processes: they never set the setting, so the guards refuse for them as before. Only
-`content cleanup-old-scrolls` in the worker release sets it (worlds `local`, `ci` and `dev`). Tests: `tests/integration/modules/old-scroll-cleanup.test.ts`.
+`content cleanup-old-scrolls` in the worker release set it (worlds `local`, `ci` and `dev`); that command is gone (D-536), so nothing does now.
 
 0126 widens `content.scroll_production_runs.scroll_production_runs_take_check` from `take between 1 and 3` to `take between 1 and 6` (#800, D-439).
 A take refused with `asset_conflict` on an asset that is not withdrawn no longer counts toward a recipe's three takes but keeps its number (the

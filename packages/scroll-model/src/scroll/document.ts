@@ -1,5 +1,4 @@
-import { Integrity, SeriesRef } from '../document.js';
-import { LanguageTag, LocalId, OpaqueId, plainText, Revision } from '../primitives.js';
+import { LanguageTag, LocalId, OpaqueId, plainText, Revision, Sha256Hex } from '../primitives.js';
 import { Staging } from '../stage/language.js';
 import { z } from '../zod.js';
 
@@ -9,6 +8,9 @@ import { z } from '../zod.js';
  * and never sent to a reader.
  */
 export const SCROLL_SCHEMA = 'scroll-document.v4';
+
+/** The hash is SHA-256 of the canonical JSON of the document without its `integrity`. */
+export const INTEGRITY_METHOD = 'canonical-json-sha256.v1';
 
 /** What still is a Scroll. How long one should be is the writer's business and asked of the writer. */
 export const SCROLL_SIZE = {
@@ -47,7 +49,7 @@ export const Scroll = z.strictObject({
   language: LanguageTag,
   explanationUnitId: OpaqueId,
   /** Its place in a series of Parts, when it is one. */
-  series: SeriesRef.optional(),
+  series: z.strictObject({ seriesId: OpaqueId, part: z.number().int().min(1).max(99) }).optional(),
   title: plainText(3, SCROLL_SIZE.titleLetters),
   /** One line under the title, on the cover, on cards and in search. */
   dek: plainText(10, SCROLL_SIZE.dekLetters),
@@ -55,7 +57,7 @@ export const Scroll = z.strictObject({
   staging: Staging,
   /** What a reader may want to ask, offered in the Ask sheet and nowhere in the story. */
   questions: z.array(plainText(8, 90)).min(SCROLL_SIZE.questions.min).max(SCROLL_SIZE.questions.max),
-  integrity: Integrity,
+  integrity: z.strictObject({ method: z.literal(INTEGRITY_METHOD), sha256: Sha256Hex }),
 });
 export type Scroll = z.infer<typeof Scroll>;
 

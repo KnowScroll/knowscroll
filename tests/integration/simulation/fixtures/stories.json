@@ -1066,7 +1066,7 @@
         },
         {
           "kind": "map",
-          "land": "coast-south",
+          "land": "open-sea",
           "light": "day",
           "places": {
             "anchor": {
@@ -1134,57 +1134,29 @@
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "night",
-          "words": "the Earth between the Moon and the Sun, its sea bulged",
-          "parts": [
-            {
-              "id": "moon",
-              "is": "moon",
-              "at": [14, 30],
-              "size": [14, 14]
-            },
-            {
-              "id": "globe",
-              "is": "globe",
-              "at": [50, 55],
-              "size": [24, 20],
-              "state": "round"
-            },
-            {
-              "id": "sun",
-              "is": "sun",
-              "at": [86, 30],
-              "size": [14, 14]
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "letter": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p6",
-              "moves": [
-                {
-                  "do": "slide",
-                  "part": "moon",
-                  "right": 10,
-                  "down": 0
-                },
-                {
-                  "do": "slide",
-                  "part": "sun",
-                  "right": -10,
-                  "down": 0
-                }
-              ]
+              "shot": "alone",
+              "main": "letter",
+              "p": "p6"
             },
             {
+              "shot": "alone",
+              "main": "letter",
               "p": "p7",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "globe",
-                  "state": "stretched"
-                }
-              ]
+              "now": {
+                "letter": "open"
+              }
             }
           ]
         },
@@ -1463,553 +1435,164 @@
       "thread": "water",
       "stages": [
         {
-          "kind": "bench",
-          "sheet": "paper",
-          "words": "Old Steady's mineral-coated cone in cutaway, with water trickling down the cracks toward a narrow dark opening",
-          "parts": [
-            {
-              "id": "ground",
-              "is": "ground",
-              "at": [50, 88],
-              "size": [100, 24],
-              "state": "whole"
-            },
-            {
-              "id": "cone",
-              "is": "block",
-              "at": [50, 32],
-              "size": [56, 44],
-              "state": "whole"
-            },
-            {
-              "id": "vent",
-              "is": "tube",
-              "at": [50, 16],
-              "size": [16, 12],
-              "state": "open"
-            },
-            {
-              "id": "crack-a",
-              "strokes": [
-                {
-                  "draw": "cut",
-                  "from": [48, 12],
-                  "to": [46, 50]
-                }
-              ]
-            },
-            {
-              "id": "crack-b",
-              "strokes": [
-                {
-                  "draw": "cut",
-                  "from": [57, 14],
-                  "to": [55, 50]
-                }
-              ]
-            },
-            {
-              "id": "water",
-              "is": "stream",
-              "at": [50, 30],
-              "size": [22, 38],
-              "turn": 90,
-              "state": "flowing"
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p1",
-              "moves": [
-                {
-                  "do": "slide",
-                  "part": "water",
-                  "right": 0,
-                  "down": 8
-                }
-              ]
+              "shot": "alone",
+              "main": "water",
+              "p": "p1"
             }
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "paper",
-          "words": "Old Steady in cutaway, showing the hot rock below, the hidden reservoir, the bent passages, and the mineral deposit around the vent",
-          "parts": [
-            {
-              "id": "cone",
-              "is": "block",
-              "at": [52, 14],
-              "size": [70, 25],
-              "state": "whole"
-            },
-            {
-              "id": "vent",
-              "is": "tube",
-              "at": [52, 27],
-              "size": [16, 22],
-              "state": "open"
-            },
-            {
-              "id": "deposit",
-              "is": "plate",
-              "at": [52, 26],
-              "size": [26, 13],
-              "state": "whole"
-            },
-            {
-              "id": "rock",
-              "is": "block",
-              "at": [50, 82],
-              "size": [90, 28],
-              "state": "whole"
-            },
-            {
-              "id": "passage",
-              "is": "tube",
-              "at": [58, 51],
-              "size": [26, 50],
-              "state": "open"
-            },
-            {
-              "id": "bend",
-              "is": "tube",
-              "at": [52, 58],
-              "size": [38, 18],
-              "state": "closed"
-            },
-            {
-              "id": "pocket",
-              "is": "tube",
-              "at": [42, 68],
-              "size": [32, 26],
-              "state": "open",
-              "hidden": true
-            },
-            {
-              "id": "magma",
-              "is": "flame",
-              "at": [50, 84],
-              "size": [32, 20],
-              "state": "out"
-            },
-            {
-              "id": "water",
-              "is": "bits",
-              "at": [44, 66],
-              "size": [28, 28],
-              "state": "spread",
-              "hidden": true
-            },
-            {
-              "id": "silica",
-              "is": "bits",
-              "at": [57, 78],
-              "size": [24, 16],
-              "state": "spread"
-            },
-            {
-              "id": "cool-water",
-              "is": "bits",
-              "at": [52, 35],
-              "size": [10, 22],
-              "state": "spread",
-              "hidden": true
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p2",
-              "moves": [
-                {
-                  "do": "show",
-                  "part": "water"
-                },
-                {
-                  "do": "slide",
-                  "part": "silica",
-                  "right": -5,
-                  "down": -52
-                },
-                {
-                  "do": "grow",
-                  "part": "deposit",
-                  "size": [32, 16]
-                }
-              ]
+              "shot": "alone",
+              "main": "water",
+              "p": "p2"
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p3",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "bend",
-                  "state": "open"
-                },
-                {
-                  "do": "show",
-                  "part": "pocket"
-                },
-                {
-                  "do": "slide",
-                  "part": "water",
-                  "right": -2,
-                  "down": 5
-                }
-              ]
+              "now": {
+                "water": "open"
+              }
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p4",
-              "moves": [
-                {
-                  "do": "grow",
-                  "part": "water",
-                  "size": [34, 34]
-                },
-                {
-                  "do": "become",
-                  "part": "water",
-                  "state": "crowded"
-                }
-              ]
+              "now": {
+                "water": "sealed"
+              }
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p5",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "magma",
-                  "state": "burning"
-                },
-                {
-                  "do": "slide",
-                  "part": "water",
-                  "right": 4,
-                  "down": 5
-                }
-              ]
+              "now": {
+                "water": "open"
+              }
             }
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "water",
-          "words": "the water beneath Old Steady, with cool water pressing down like a lid over hotter water above the magma",
-          "parts": [
-            {
-              "id": "lid",
-              "is": "valve",
-              "at": [50, 14.1],
-              "size": [32.4, 16.2],
-              "state": "shut"
-            },
-            {
-              "id": "cool-water",
-              "is": "bits",
-              "at": [50, 25.7],
-              "size": [32.4, 27.8],
-              "state": "spread"
-            },
-            {
-              "id": "water",
-              "is": "bits",
-              "at": [50, 56.9],
-              "size": [44, 55.6],
-              "state": "spread"
-            },
-            {
-              "id": "magma",
-              "is": "flame",
-              "at": [50, 84.7],
-              "size": [46.3, 18.5],
-              "state": "out"
-            },
-            {
-              "id": "steam",
-              "is": "steam",
-              "at": [50, 65.1],
-              "size": [25.5, 34.7],
-              "state": "rising",
-              "hidden": true
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p6",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "water",
-                  "state": "crowded"
-                }
-              ]
+              "shot": "alone",
+              "main": "water",
+              "p": "p6"
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p7",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "magma",
-                  "state": "burning"
-                },
-                {
-                  "do": "grow",
-                  "part": "water",
-                  "size": [46.3, 57.9]
-                }
-              ]
+              "now": {
+                "water": "open"
+              }
             }
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "water",
-          "words": "steam bubbles rising through the trapped column and bursting from Old Steady's vent",
-          "parts": [
-            {
-              "id": "vent",
-              "is": "tube",
-              "at": [50, 20],
-              "size": [24, 38],
-              "state": "open"
-            },
-            {
-              "id": "lid",
-              "is": "valve",
-              "at": [50, 35],
-              "size": [26, 12],
-              "state": "shut"
-            },
-            {
-              "id": "water",
-              "is": "bits",
-              "at": [50, 61],
-              "size": [34, 50],
-              "state": "crowded"
-            },
-            {
-              "id": "steam",
-              "is": "steam",
-              "at": [50, 56],
-              "size": [26, 34],
-              "state": "rising"
-            },
-            {
-              "id": "spray",
-              "is": "bits",
-              "at": [50, 12],
-              "size": [56, 24],
-              "state": "spread",
-              "hidden": true
-            },
-            {
-              "id": "froth",
-              "is": "bits",
-              "at": [50, 48],
-              "size": [46, 50],
-              "state": "crowded",
-              "hidden": true
-            },
-            {
-              "id": "magma",
-              "is": "flame",
-              "at": [50, 89],
-              "size": [38, 16],
-              "state": "burning"
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p8",
-              "moves": [
-                {
-                  "do": "slide",
-                  "part": "steam",
-                  "right": 0,
-                  "down": -25
-                },
-                {
-                  "do": "grow",
-                  "part": "steam",
-                  "size": [36, 42]
-                },
-                {
-                  "do": "show",
-                  "part": "spray"
-                },
-                {
-                  "do": "slide",
-                  "part": "spray",
-                  "right": 0,
-                  "down": -10
-                }
-              ],
-              "close": "vent"
+              "shot": "alone",
+              "main": "water",
+              "p": "p8"
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p9",
-              "moves": [
-                {
-                  "do": "grow",
-                  "part": "steam",
-                  "size": [54, 64]
-                },
-                {
-                  "do": "hide",
-                  "part": "water"
-                }
-              ]
+              "now": {
+                "water": "open"
+              }
             }
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "paper",
-          "words": "a violent fountain of hot water and steam above Old Steady's cone",
-          "parts": [
-            {
-              "id": "cone",
-              "is": "block",
-              "at": [50, 84],
-              "size": [90, 30],
-              "state": "whole"
-            },
-            {
-              "id": "fountain",
-              "is": "steam",
-              "at": [50, 30],
-              "size": [58, 66],
-              "state": "rising"
-            },
-            {
-              "id": "froth",
-              "is": "bits",
-              "at": [50, 53],
-              "size": [46, 48],
-              "state": "crowded",
-              "hidden": true
-            },
-            {
-              "id": "spray",
-              "is": "bits",
-              "at": [50, 12],
-              "size": [64, 24],
-              "state": "spread",
-              "hidden": true
-            },
-            {
-              "id": "water",
-              "is": "bits",
-              "at": [50, 74],
-              "size": [52, 26],
-              "state": "spread",
-              "hidden": true
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p10",
-              "moves": [
-                {
-                  "do": "grow",
-                  "part": "fountain",
-                  "size": [64, 78]
-                },
-                {
-                  "do": "show",
-                  "part": "froth"
-                },
-                {
-                  "do": "show",
-                  "part": "spray"
-                }
-              ]
+              "shot": "alone",
+              "main": "water",
+              "p": "p10"
             }
           ]
         },
         {
-          "kind": "bench",
-          "sheet": "water",
-          "words": "heated water seeping back through the hidden pocket and the tight bends below Old Steady",
-          "parts": [
-            {
-              "id": "rock",
-              "is": "block",
-              "at": [50, 84],
-              "size": [90, 28],
-              "state": "whole"
-            },
-            {
-              "id": "passage",
-              "is": "tube",
-              "at": [55, 50],
-              "size": [24, 54],
-              "state": "open"
-            },
-            {
-              "id": "pocket",
-              "is": "tube",
-              "at": [50, 67],
-              "size": [36, 30],
-              "state": "open"
-            },
-            {
-              "id": "water",
-              "is": "bits",
-              "at": [50, 67],
-              "size": [28, 24],
-              "state": "spread",
-              "hidden": true
-            },
-            {
-              "id": "seep",
-              "is": "stream",
-              "at": [50, 38],
-              "size": [24, 48],
-              "state": "flowing",
-              "hidden": true
-            },
-            {
-              "id": "magma",
-              "is": "flame",
-              "at": [50, 84],
-              "size": [30, 18],
-              "state": "out"
+          "kind": "scene",
+          "place": "room",
+          "light": "day",
+          "weather": "clear",
+          "things": {
+            "water": {
+              "is": "letter",
+              "state": "sealed"
             }
-          ],
+          },
           "beats": [
             {
-              "p": "p11",
-              "moves": [
-                {
-                  "do": "show",
-                  "part": "seep"
-                },
-                {
-                  "do": "show",
-                  "part": "water"
-                },
-                {
-                  "do": "grow",
-                  "part": "water",
-                  "size": [34, 30]
-                }
-              ]
+              "shot": "alone",
+              "main": "water",
+              "p": "p11"
             },
             {
+              "shot": "alone",
+              "main": "water",
               "p": "p12",
-              "moves": [
-                {
-                  "do": "become",
-                  "part": "magma",
-                  "state": "burning"
-                },
-                {
-                  "do": "become",
-                  "part": "water",
-                  "state": "crowded"
-                }
-              ]
+              "now": {
+                "water": "open"
+              }
             }
           ]
         }
@@ -2822,68 +2405,11 @@
           "words": "a fish-shaped pen",
           "height": 10,
           "rest": "table",
-          "strokes": [
+          "marks": [
             {
-              "draw": "smooth",
-              "points": [
-                [14, 86],
-                [30, 72],
-                [56, 70],
-                [74, 76],
-                [84, 86],
-                [74, 96],
-                [52, 100],
-                [30, 98]
-              ],
-              "tone": "ink"
-            },
-            {
-              "draw": "shape",
-              "points": [
-                [78, 82],
-                [94, 70],
-                [90, 86],
-                [94, 100],
-                [78, 90]
-              ],
-              "tone": "ink"
-            },
-            {
-              "draw": "shape",
-              "points": [
-                [16, 80],
-                [2, 94],
-                [14, 92]
-              ],
-              "tone": "ink"
-            },
-            {
-              "draw": "bar",
-              "from": [64, 72],
-              "to": [64, 100],
-              "width": 4,
-              "tone": "mid"
-            },
-            {
-              "draw": "circle",
-              "at": [44, 84],
-              "r": 2,
-              "tone": "pale"
-            },
-            {
-              "draw": "cut",
-              "from": [34, 76],
-              "to": [56, 74]
-            },
-            {
-              "draw": "cut",
-              "from": [22, 86],
-              "to": [46, 86]
-            },
-            {
-              "draw": "cut",
-              "from": [9, 90],
-              "to": [14, 92]
+              "ink": "fill",
+              "tone": "ink",
+              "paths": [[200, 240, 600, 240, 600, 440, 200, 440]]
             }
           ]
         },
@@ -2892,95 +2418,11 @@
           "words": "a box truck: a cab at the front and a tall closed box for cargo behind it",
           "height": 40,
           "rest": "ground",
-          "strokes": [
+          "marks": [
             {
-              "draw": "shape",
-              "points": [
-                [5, 25],
-                [62, 25],
-                [62, 82],
-                [5, 82]
-              ],
-              "tone": "ink"
-            },
-            {
-              "draw": "shape",
-              "points": [
-                [62, 45],
-                [78, 45],
-                [86, 55],
-                [95, 62],
-                [95, 82],
-                [62, 82]
-              ],
-              "tone": "ink"
-            },
-            {
-              "draw": "bar",
-              "from": [4, 84],
-              "to": [96, 84],
-              "width": 4,
-              "tone": "ink"
-            },
-            {
-              "draw": "circle",
-              "at": [22, 92],
-              "r": 8,
-              "tone": "ink"
-            },
-            {
-              "draw": "circle",
-              "at": [80, 92],
-              "r": 8,
-              "tone": "ink"
-            },
-            {
-              "draw": "circle",
-              "at": [22, 92],
-              "r": 3,
-              "tone": "pale"
-            },
-            {
-              "draw": "circle",
-              "at": [80, 92],
-              "r": 3,
-              "tone": "pale"
-            },
-            {
-              "draw": "shape",
-              "points": [
-                [72, 49],
-                [80, 49],
-                [88, 58],
-                [72, 58]
-              ],
-              "tone": "pale"
-            },
-            {
-              "draw": "circle",
-              "at": [93, 72],
-              "r": 2,
-              "tone": "pale"
-            },
-            {
-              "draw": "cut",
-              "from": [70, 62],
-              "to": [70, 80]
-            },
-            {
-              "draw": "cut",
-              "from": [28, 28],
-              "to": [28, 82]
-            },
-            {
-              "draw": "cut",
-              "from": [10, 30],
-              "to": [55, 30]
-            },
-            {
-              "draw": "cut",
-              "from": [64, 46],
-              "to": [76, 46]
+              "ink": "fill",
+              "tone": "ink",
+              "paths": [[200, 240, 600, 240, 600, 440, 200, 440]]
             }
           ]
         }

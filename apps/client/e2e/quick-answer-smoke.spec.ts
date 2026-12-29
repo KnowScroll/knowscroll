@@ -2,12 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import { encounterFixture, type EncounterFixtureOptions, readCover } from './encounter-fixture';
+import { type EncounterFixtureOptions } from './encounter-fixture';
+import { openFromExplore, paragraph, reader, sample } from './story-page';
 
 /**
- * Quick answer (V3 D2, D-086, D-253) in the production export over labelled HTTP fixtures: select words in a read stop and
- * choose Ask, and a card under the stop says "Quick answer · not a checked Scroll", answers once the worker has, offers
+ * Quick answer (V3 D2, D-086, D-253) in the production export over labelled HTTP fixtures: select words in a paragraph and
+ * choose Ask, and a card under it says "Quick answer · not a checked Scroll", answers once the worker has, offers
  * "Make it a full Scroll" (Ask from here), a follow-up, Report (the content-error form, carrying the answer's ID) and Close
  * (which erases its words). An honest "not available" when the day is used up, nothing sent while recording is paused. The
  * answers are authored here, so this proves what the screen sends and shows, not what a model says
@@ -16,7 +16,8 @@ import { encounterFixture, type EncounterFixtureOptions, readCover } from './enc
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
-const first = seasons.stops[0] as { id: string };
+const first = sample.paragraphs[0]!;
+const chosen = first.text.split(' ')[1]!;
 
 async function shot(page: Page, name: string) {
   const folder = process.env['KS_QUICK_SHOTS'];
@@ -38,53 +39,34 @@ async function audit(page: Page) {
 async function open(
   page: Page,
   viewport = phone,
-  options: Pick<EncounterFixtureOptions, 'quickAnswers' | 'play'> = {},
+  options: Pick<EncounterFixtureOptions, 'quickAnswers' | 'recordingPaused'> = {},
 ) {
-  const served = await encounterFixture(page, 'scroll', {
-    series: true,
-    viewport,
-    scrollDocument: seasons as unknown as Record<string, unknown>,
-    ...options,
-  });
-  await page.goto('/explore');
-  await readCover(page);
-  // The offer's own title heads the Scroll in the bar; the essay repeats it in its opening.
-  await expect(
-    page.getByTestId('reader-top-title').getByRole('heading', { level: 1, name: 'CI encounter fixture 1' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Got it' }).click();
-  return served;
+  return openFromExplore(page, { series: true, viewport, ...options });
 }
 
-/** Selects the words of one stop the way a drag across them does, and tells the page the selection changed. */
-async function select(page: Page, stopId: string, words: string) {
-  await page.evaluate(
-    ({ stop, wanted }) => {
-      const root = document.querySelector(`[data-ks-stop="${stop}"]`);
-      if (root === null) throw new Error(`no stop ${stop}`);
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-        const at = node.textContent?.indexOf(wanted) ?? -1;
-        if (at < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, at);
-        range.setEnd(node, at + wanted.length);
-        const selection = window.getSelection()!;
-        selection.removeAllRanges();
-        selection.addRange(range);
-        document.dispatchEvent(new Event('selectionchange'));
-        return;
-      }
-      throw new Error(`no words "${wanted}" in ${stop}`);
-    },
-    { stop: stopId, wanted: words },
-  );
+/** Selects words of one paragraph the way a drag across them does. */
+async function select(page: Page, id: string, words: string) {
+  await paragraph(page, id).evaluate((root, wanted) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    throw new Error(`no words "${wanted}"`);
+  }, words);
 }
 
-async function ask(page: Page, words = 'Earth') {
+async function ask(page: Page, words = chosen) {
   await select(page, first.id, words);
   await page.getByRole('toolbar', { name: 'Selected text' }).getByRole('button', { name: 'Ask' }).click();
-  return page.locator(`[data-ks-stop="${first.id}"]`).getByTestId('quick-answer-card');
+  return reader(page).getByTestId('quick-answer-card');
 }
 
 const quickCommands = (served: Awaited<ReturnType<typeof open>>, path = '/v1/quick-answers') =>
@@ -94,7 +76,7 @@ for (const viewport of [phone, desktop]) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
   const name = `${String(viewport.width)}x${String(viewport.height)}`;
 
-  test(`Ask on selected words shows a labelled Quick answer under the stop once it is answered, with the way to a full Scroll, at ${size}`, async ({
+  test(`Ask on selected words shows a labelled Quick answer under the paragraph once it is answered, with the way to a full Scroll, at ${size}`, async ({
     page,
   }) => {
     const served = await open(page, viewport);
@@ -102,12 +84,12 @@ for (const viewport of [phone, desktop]) {
     await expect(card.getByTestId('quick-answer-label')).toHaveText('QUICK ANSWER · NOT A CHECKED SCROLL');
     await expect(card.getByTestId('quick-answer-working')).toBeVisible();
     await shot(page, `quick-answer-working-${name}`);
-    // The words are sent for the stop they were selected in, at the revision on screen, and nothing else.
+    // The words are sent for the paragraph they were selected in, at the revision on screen, and nothing else.
     expect(quickCommands(served)).toHaveLength(1);
     expect(quickCommands(served)[0]!.body).toMatchObject({
       version: 'quick-answer-ask.v1',
       stopId: first.id,
-      passage: 'Earth',
+      passage: chosen,
       recordingGeneration: 1,
     });
     expect(quickCommands(served)[0]!.body).not.toHaveProperty('question');
@@ -117,7 +99,7 @@ for (const viewport of [phone, desktop]) {
     await expect(card.getByTestId('quick-answer-answer')).toContainText('Nothing turns the axis');
     await expect(card.getByRole('button', { name: 'Make it a full Scroll' })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Report' })).toBeVisible();
-    // The reader brings a card that appears or grows under a stop on screen: the person never has to look for it.
+    // The reader brings a card that appears or grows under a paragraph on screen: the person never has to look for it.
     await expect(card).toBeInViewport({ ratio: 1 });
     await shot(page, `quick-answer-${name}`);
     expect(await audit(page)).toEqual([]);
@@ -135,7 +117,7 @@ for (const viewport of [phone, desktop]) {
     await expect(page.getByRole('toolbar', { name: 'Selected text' })).toHaveCount(0);
   });
 
-  test(`"Make it a full Scroll" opens Ask from here at the stop with the answer's question as the draft, and sends nothing until Send, at ${size}`, async ({
+  test(`"Make it a full Scroll" opens Ask from here at the paragraph with the answer's question as the draft, and sends nothing until Send, at ${size}`, async ({
     page,
   }) => {
     const served = await open(page, viewport);
@@ -178,7 +160,7 @@ for (const viewport of [phone, desktop]) {
     await card.getByRole('textbox', { name: 'Your follow-up question' }).fill('And what does that change?');
     await card.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect.poll(() => quickCommands(served)).toHaveLength(2);
-    expect(quickCommands(served)[1]!.body).toMatchObject({ passage: 'Earth', question: 'And what does that change?' });
+    expect(quickCommands(served)[1]!.body).toMatchObject({ passage: chosen, question: 'And what does that change?' });
     await expect(card.getByTestId('quick-answer-question')).toHaveText('And what does that change?', {
       timeout: 15_000,
     });
@@ -228,7 +210,7 @@ for (const viewport of [phone, desktop]) {
   });
 
   test(`while recording is paused nothing is sent and the card says why, at ${size}`, async ({ page }) => {
-    const served = await open(page, viewport, { play: { recordingPaused: true } });
+    const served = await open(page, viewport, { recordingPaused: true });
     const card = await ask(page);
     await expect(card.getByTestId('quick-answer-unavailable')).toContainText('off while recording is paused');
     await expect(card.getByRole('button', { name: 'Make it a full Scroll' })).toHaveCount(0);

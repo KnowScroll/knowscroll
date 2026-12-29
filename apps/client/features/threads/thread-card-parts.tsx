@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { partLine, partTitle, placeDay, placeWords, waitingWords, type ThreadStanding } from '@knowscroll/client-core';
 import type {
   PublicPersonRef,
-  ThreadCall,
   ThreadEpisode,
   ThreadInvite,
   ThreadParticipant,
@@ -13,7 +12,6 @@ import { opacity, radius, spacing, universe, youColour } from '@knowscroll/desig
 import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
-import { CallChip } from './call-chip';
 import type { PlayingPart } from './next-part-button';
 import { World } from './world';
 
@@ -30,7 +28,6 @@ export interface ThreadActions {
   /** Friends who were invited after the thread began, and by whom (D-510). */
   readonly invites: readonly ThreadInvite[];
   readonly places: readonly ThreadPlace[];
-  readonly calls: readonly ThreadCall[];
   readonly muted: boolean;
   /** The person's own "Hide where I am", and whether it can be changed now. Absent where nobody has a place. */
   readonly hiding:
@@ -41,10 +38,6 @@ export interface ThreadActions {
   readonly onOpen: (episode: ThreadEpisode) => void;
   /** Opens the sheet of a part. */
   readonly onPart: (episode: ThreadEpisode) => void;
-  /** Opens the call before a part. */
-  readonly onCall: (part: number) => void;
-  /** Offered once the thread has several branches (X04). */
-  readonly onMap: (() => void) | undefined;
   readonly onMute: (muted: boolean) => void;
   /** Looks for words in this thread. */
   readonly onSearch: () => void;
@@ -54,9 +47,6 @@ export interface ThreadActions {
   readonly onReport: (person: PublicPersonRef) => void;
 }
 
-/** Does something that leaves the card; the card closes first. The panel stays, so there it is simply done. */
-export type Leaving = (then: () => void) => void;
-
 /** The others who are in a thread. Somebody who has not answered the invitation is only listed among the people. */
 export const othersIn = (participants: readonly ThreadParticipant[]): readonly PublicPersonRef[] =>
   participants.filter(({ you, joined }) => !you && joined).map(({ person }) => person);
@@ -65,16 +55,13 @@ function PartRow({
   episode,
   size,
   chat,
-  leaving,
 }: {
   readonly episode: ThreadEpisode;
   readonly size: number;
   readonly chat: ThreadActions;
-  readonly leaving: Leaving;
 }) {
-  const { standing, places, participants, calls, onPart, onCall } = chat;
+  const { standing, places, participants, onPart } = chat;
   const focus = useFocusRing('onLight');
-  const call = calls.find((entry) => entry.part === episode.part);
   const next = episode === standing.next;
   const line = partLine(episode, standing, places);
   const updated = episode.state === 'corrected';
@@ -126,31 +113,22 @@ function PartRow({
           </Pressable>
         )}
       </View>
-      {/* Beside the row and not in it: a press on the chip opens the call, not the part. */}
-      {call === undefined ? null : <CallChip call={call} onOpen={() => leaving(() => onCall(call.part))} />}
     </View>
   );
 }
 
-/** Every part with who is there and its call, then the person's own "Hide where I am". */
-export function PartList({
-  size,
-  leaving,
-  ...chat
-}: ThreadActions & { readonly size: number; readonly leaving: Leaving }) {
-  const { episodes, hiding, onMap } = chat;
+/** Every part with who is there, then the person's own "Hide where I am". */
+export function PartList({ size, ...chat }: ThreadActions & { readonly size: number }) {
+  const { episodes, hiding } = chat;
   const label = episodes.some(({ part }) => part !== undefined) ? 'Parts' : 'What it is about';
   return (
     <View>
       <CardLabel>{label}</CardLabel>
       <View role="list" accessibilityLabel={label}>
         {episodes.map((episode) => (
-          <PartRow key={episode.assetId} episode={episode} size={size} chat={chat} leaving={leaving} />
+          <PartRow key={episode.assetId} episode={episode} size={size} chat={chat} />
         ))}
       </View>
-      {onMap === undefined ? null : (
-        <CardButton kind="quiet" label="Map" onPress={() => leaving(onMap)} testID="thread-map-button" />
-      )}
       {hiding === undefined ? null : (
         <SwitchRow
           label="Hide where I am"

@@ -65,10 +65,7 @@ function fixture(options: Options = {}) {
     withScope,
     ownerActive: () => Promise.resolve(true),
     hasActivatedExposure: () => Promise.resolve(options.exposure ?? true),
-    readFacts: () =>
-      Promise.resolve(
-        options.facts === false ? undefined : { title: 'Seasons', passages: STOPS, anchorSimple: 'The plainer words.' },
-      ),
+    readFacts: () => Promise.resolve(options.facts === false ? undefined : { title: 'Seasons', passages: STOPS }),
     fenceRecording: () =>
       Promise.resolve(
         (options.gate ?? 'recording') === 'recording'
@@ -231,12 +228,6 @@ describe('asking for a Quick answer', () => {
     expect(rows.size).toBe(0);
   });
 
-  it('takes words selected in the plainer version of the stop', async () => {
-    const { ports } = fixture();
-    const result = await makeAskQuickAnswer(ports)(authority, { ...command, passage: 'The plainer words' });
-    expect(result).toMatchObject({ kind: 'ok', value: { outcome: 'accepted' } });
-  });
-
   it('says honestly it is not available, with no row and no receipt, when the day, the person or the queue is full', async () => {
     for (const [options, reason] of [
       [{ perDay: 0 }, 'not_available'],
@@ -391,9 +382,8 @@ describe('answering a Quick answer in the worker', () => {
       ]
     )[0];
     expect(input.run).toMatchObject({ id: id(50), purpose: 'quick-answer' });
-    // The two stops up to the reader's, then the plainer words of the reader's own stop; nothing after.
     expect(input.context.items.find((item) => item.kind === 'scroll_passages')?.text).toBe(
-      `[e1] ${STOPS[0]!.text}\n[e2] ${STOPS[1]!.text}\n[e3] The plainer words.`,
+      `[e1] ${STOPS[0]!.text}\n[e2] ${STOPS[1]!.text}`,
     );
     expect(check).toHaveBeenCalledTimes(1);
     expect(check.mock.calls[0]![0]).toMatchObject({

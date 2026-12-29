@@ -9,37 +9,17 @@ import {
   parseScrollDocument,
   rejectReview,
   releaseReview,
-  reviewListQueryOptions,
   reviewShowQueryOptions,
   type AccountScope,
   type ReviewTarget,
 } from '@knowscroll/client-core';
 import type { ReviewShow } from '@knowscroll/contracts';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
-import {
-  Button,
-  EssayCover,
-  ErrorState,
-  FolioReader,
-  IconButton,
-  readingModelOfV2,
-  readingModelOfV3,
-  Skeleton,
-  Text,
-  useDisplay,
-} from '@knowscroll/ui';
-import {
-  pictureStyleOfTopic,
-  type Scroll,
-  type ScrollDocumentV2,
-  type ScrollDocumentV3,
-} from '@knowscroll/scroll-model';
+import { Button, ErrorState, IconButton, Skeleton, Text, useDisplay } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
-import { figureOfCover } from '../explore/cover-figure';
 import { NotFoundScreen } from '../not-found/not-found-screen';
 import { heldSince, refusalWords } from './review-copy';
-import { reviewHref } from './review-list-screen';
 import { DecisionPanel, FindingsPanel, SourcesAtEnd, SourcesUnder, type DecisionState } from './review-parts';
 import { sourcesIndexOf } from './review-sources';
 import { ReviewStory } from './review-story';
@@ -88,9 +68,8 @@ function Frame({ children }: { readonly children: React.ReactNode }) {
 }
 
 /**
- * A held revision as a reader sees it (#780): its cover, then the essay in Folio with every picture drawn by the real renderer,
- * the sources each part cites on request, what the checks said at the top, and Release and Reject at the end. Nothing here is
- * recorded as reading: the reader has no observer.
+ * A held revision as a reader sees it (#780): the Scroll with its pictures, the sources each paragraph cites on request, what to know
+ * about it at the top, and Release and Reject at the end. Nothing here is recorded as reading: the reader has no observer.
  */
 function ReviewBody({
   scope,
@@ -101,32 +80,24 @@ function ReviewBody({
   readonly target: ReviewTarget;
   readonly review: ReviewShow;
 }) {
-  const router = useRouter();
   const backToList = useBackToList();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { reducedMotion, breakpoint } = useDisplay();
+  const { breakpoint } = useDisplay();
   const wide = breakpoint === 'tablet' || breakpoint === 'desktop';
-  // On a desktop the checks sit in a panel beside the essay, open all the time; elsewhere they are above it.
+  // On a desktop the facts sit in a panel beside the Scroll, open all the time; elsewhere they are above it.
   const sideBySide = breakpoint === 'desktop';
-  const [opened, setOpened] = useState(false);
   const [showSources, setShowSources] = useState(false);
-  // Above the essay the checks start as chips, so the cover keeps its picture; unfold them to read them in words.
+  // Above the Scroll the facts start as a chip, so its cover keeps its picture; unfold them to read them in words.
   const [findingsOpen, setFindingsOpen] = useState(false);
   const [decision, setDecision] = useState<DecisionState>({ step: 'choose' });
   const [stageHeight, setStageHeight] = useState(0);
-  // The held revisions, for the cover's place in the hand and the move to the next one. Not needed to read this one.
-  const list = useQuery({ ...reviewListQueryOptions(scope.api), staleTime: 30_000 });
   useDocumentTitle(review.document.title);
 
-  const parsed = useMemo(() => parseScrollDocument(review.document), [review.document]);
-  const document: ScrollDocumentV2 | ScrollDocumentV3 | Scroll | undefined =
-    parsed.kind === 'valid' && parsed.schema !== 'v1' ? parsed.document : undefined;
-  const model = useMemo(() => {
-    if (parsed.kind !== 'valid') return undefined;
-    if (parsed.schema === 'v3') return readingModelOfV3(parsed.document);
-    return parsed.schema === 'v2' ? readingModelOfV2(parsed.document) : undefined;
-  }, [parsed]);
+  const document = useMemo(() => {
+    const parsed = parseScrollDocument(review.document);
+    return parsed.kind === 'valid' ? parsed.document : undefined;
+  }, [review.document]);
   const sources = useMemo(
     () => (document === undefined ? undefined : sourcesIndexOf(document, review.parts)),
     [document, review.parts],
@@ -148,8 +119,7 @@ function ReviewBody({
     onError: (error) => setDecision(isReviewNotFound(error) ? { step: 'gone' } : { step: 'failed' }),
   });
 
-  const story = document !== undefined && 'paragraphs' in document ? document : undefined;
-  if (document === undefined || sources === undefined || (model === undefined && story === undefined))
+  if (document === undefined || sources === undefined)
     return (
       <Frame>
         <ErrorState
@@ -159,15 +129,9 @@ function ReviewBody({
       </Frame>
     );
 
-  const revisions = list.data?.revisions ?? [];
-  const at = revisions.findIndex((item) => item.assetId === target.assetId && item.revision === target.revision);
-  const previous = at > 0 ? revisions[at - 1] : undefined;
-  const following = at >= 0 ? revisions[at + 1] : undefined;
-  const cover = review.cover !== null && 'kicker' in review.cover ? review.cover : null;
-  const figure = cover === null ? undefined : figureOfCover(cover, `review-${target.assetId}`);
   const sourcesLabel = showSources ? 'Hide sources' : 'Show sources';
 
-  const under = showSources ? (unitId: string) => <SourcesUnder parts={sources.under(unitId)} /> : undefined;
+  const under = showSources ? (paragraphId: string) => <SourcesUnder parts={sources.under(paragraphId)} /> : undefined;
   const end = (
     <View>
       {showSources ? <SourcesAtEnd sources={sources} /> : null}
@@ -175,7 +139,6 @@ function ReviewBody({
         title={document.title}
         revision={target.revision}
         coverage={review.coverage}
-        documentVersion={story ? 'v4' : 'sections' in document ? 'v3' : 'v2'}
         state={decision}
         onState={setDecision}
         onRelease={() => decided.mutate({ kind: 'release' })}
@@ -215,40 +178,7 @@ function ReviewBody({
             testID="review-stage"
             onLayout={(event: LayoutChangeEvent) => setStageHeight(Math.round(event.nativeEvent.layout.height))}
           >
-            {stageHeight === 0 ? null : story ? (
-              // The cover of a story is the top of the story, so there is nothing to open.
-              <ReviewStory document={story} stopFooter={under} end={end} />
-            ) : model === undefined || 'paragraphs' in document ? null : opened ? (
-              <FolioReader
-                key={`${target.assetId}:${String(target.revision)}`}
-                model={model}
-                pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
-                commands={{}}
-                stopFooter={under}
-                endSlot={end}
-              />
-            ) : (
-              <EssayCover
-                kicker={cover?.kicker ?? document.kicker}
-                title={document.title}
-                dek={document.dek}
-                minutes={cover?.readingMinutes ?? document.measures.readingMinutes}
-                figure={figure}
-                pictureStyle={pictureStyleOfTopic(review.topic ?? undefined)}
-                way="read"
-                position={{ index: at >= 0 ? at + 1 : 1, count: Math.max(revisions.length, 1) }}
-                next={following === undefined ? 'more' : { kicker: following.kicker ?? 'Next', title: following.title }}
-                onOpen={() => {
-                  setOpened(true);
-                  setFindingsOpen(false);
-                }}
-                onNext={() => router.replace(following === undefined ? LIST_HREF : reviewHref(following))}
-                {...(previous === undefined ? {} : { onPrevious: () => router.replace(reviewHref(previous)) })}
-                reducedMotion={reducedMotion}
-                height={stageHeight}
-                testID="essay-cover"
-              />
-            )}
+            {stageHeight === 0 ? null : <ReviewStory document={document} stopFooter={under} end={end} />}
           </View>
           {sideBySide ? (
             <ScrollView style={styles.aside} contentContainerStyle={styles.asideContent} testID="review-aside">

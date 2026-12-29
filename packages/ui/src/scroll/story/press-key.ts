@@ -1,11 +1,11 @@
 import type { SwipeHandle } from '../../swipe/swipe-frame.types';
-import type { FolioKey } from '../folio/folio-keys';
 import { run, type ReaderCommands } from '../reader/reader-commands';
+import type { ReaderKey } from '../reader/reader-keys';
 import type { PageScroll } from './use-page-scroll';
 
 /** What a key does in a Scroll. Reading keys go from paragraph to paragraph; the others are the same as the buttons. */
 export function pressKey(
-  key: FolioKey,
+  key: ReaderKey,
   commands: ReaderCommands,
   scroll: Pick<PageScroll, 'step' | 'goTo' | 'goToEnd'>,
   { toggleTextVersion, go: swipe }: SwipeHandle & { readonly toggleTextVersion: () => void },
@@ -48,10 +48,5 @@ export function pressKey(
       return run(commands.shareMoment);
     case 'report':
       return run(commands.report);
-    // A Scroll has no calls, no plainer words and no small print. The older readers have, until they go.
-    case 'challenge':
-    case 'small-print':
-    case 'simpler':
-      return false;
   }
 }

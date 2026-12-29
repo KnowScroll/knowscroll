@@ -6,7 +6,7 @@ declare module '*.ttf' {
   export default asset;
 }
 
-/** The picture styles' fonts (`packages/design-tokens/fonts/`), the same way. */
+/** The fonts the web app downloads (`packages/design-tokens/fonts/`), the same way. */
 declare module '*.woff2' {
   const asset: number;
   export default asset;

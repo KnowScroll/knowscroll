@@ -1,97 +1,92 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { content, layout, spacing } from '@knowscroll/design-tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BottomSheet,
   QuickAnswerCard,
-  ReaderDock,
-  ReaderTopBar,
-  FolioReader,
-  readingModelOfV2,
-  readingModelOfV3,
-  Text,
-  useDisplay,
+  StoryActions,
+  StoryReader,
+  StoryTopRow,
+  type NextStory,
   type ReaderHandle,
   type ReaderView,
+  type StoryAction,
 } from '@knowscroll/ui';
 import { QUICK_ANSWER_LABEL, QUICK_ANSWER_QUESTION_MAX } from '@knowscroll/contracts';
 import type { FeedbackTarget } from '@knowscroll/client-core';
+import { readingMinutesOf } from '@knowscroll/scroll-model';
+import { useDevicePreferences } from '../../providers/device-preferences';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
-import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
-import { challengeCallOf } from '../sharing/challenge-call';
-import { ChallengeSheet } from '../sharing/challenge-sheet';
 import { ShareStopSheet } from '../threads/share-stop-sheet';
+import { assignRef } from './assign-ref';
 import { MoreSheetBody } from './more-sheet';
+import { quickAnswerViewOf } from './quick-answer-copy';
+import type { ReaderMoves, ScrollReaderSurfaceProps } from './reader-surface-props';
+import { useReadingNow } from './reading-now';
 import { reportTargetOf } from './report-target';
 import { whyNoMomentAt } from './scroll-moment';
-import { isEssay, isScrollV2, isStory, type OpenedEssay } from './scroll-session';
-import { StorySurface } from './story-surface';
-import type { ScrollReaderSurfaceProps } from './reader-surface-props';
-import { assignRef } from './assign-ref';
-import { quickAnswerViewOf } from './quick-answer-copy';
-import { useReadingNow } from './reading-now';
+import { arrivalFoot, PLACE_GONE, storyFoot } from './story-foot';
 import { useQuickAnswers } from './use-quick-answers';
 
-/**
- * Folio's reader for a v2 or v3 Scroll, wherever it is shown (the Explore encounter, the direct `/scroll/<id>` route and a
- * thread): its top bar, the essay, its dock (Like, Share, Save, •••, the next Part) and the ••• sheet, with the room a
- * screen keeps for the status bar and the tab bar. The screen supplies the moves (Like, Save, Ask), because those differ
- * by screen; Share is the reader's own: a moment, or the whole Scroll. On a
- * tablet or desktop the essay is a centred column wide enough to set a held figure beside the text (D-425).
- *
- * A v3 Scroll's beats are what a v2 Scroll's stops are to the moves that name a place: a Quick answer, Share a moment, Ask
- * and the anchor of a report all name the beat on screen. A call is a v2 field, and a v3 Scroll has none (decision I1), so Challenge is not offered for it, nor is the Ask puzzle, and no empty button stands where
- * they would be.
- */
-function EssaySurface({
-  scroll,
-  observer,
-  paused,
-  initialStopId,
-  handleRef,
-  onStopChange,
+type Sheet = 'more' | 'moment' | 'share';
+
+/** What comes after the last paragraph: the next Part, or whatever the screen has next. */
+function nextOf(moves: ReaderMoves): NextStory | undefined {
+  if (moves.nextPart !== undefined) return { ...moves.nextPart, label: `Next: ${moves.nextPart.label}` };
+  if (moves.nextCover !== undefined) return { ...moves.nextCover, label: 'Next' };
+  return moves.nextTopic === undefined
+    ? undefined
+    : { label: 'Next', title: 'Something new', onPress: moves.nextTopic };
+}
+
+/** The row at the foot, with what this screen offers. */
+function SurfaceActions({
   moves,
-  partLabel,
-  moreBody,
-  headerNote,
-  endSlot,
-  arrival,
-  momentThread,
-  topInset,
-  bottomInset,
-}: ScrollReaderSurfaceProps & { readonly scroll: OpenedEssay }) {
-  useReadingNow(paused !== true);
-  // Ask from here makes a Scroll for the person's question: a way in is drawn only while the API says that is on (D-436). The
-  // Ask row, the A and ? keys and "Make it a full Scroll" all go with it, and the ••• sheet closes up without a gap.
+  share,
+  ask,
+  more,
+}: {
+  readonly moves: ReaderMoves;
+  readonly share: () => void;
+  readonly ask: (() => void) | undefined;
+  readonly more: () => void;
+}) {
+  const { like, save } = moves;
+  const actions: (StoryAction | undefined)[] = [
+    like && { icon: 'like', label: 'Like', on: like.liked, busy: like.busy, onPress: like.onPress },
+    save && { icon: 'save', label: 'Save', on: save.saved, busy: save.busy, onPress: save.onPress },
+    { icon: 'share', label: 'Share', onPress: share },
+    ask && { icon: 'ask', label: 'Ask', spoken: 'Ask about this', onPress: ask },
+    { icon: 'more', label: 'More', onPress: more },
+  ];
+  return <StoryActions actions={actions.filter((action) => action !== undefined)} />;
+}
+
+/**
+ * The reader of a Scroll, wherever one is opened: Explore, its own address and a thread. It fills the screen and has the sheets of its
+ * own; the screen supplies the moves (Like, Save, Ask, where to go next), because those differ by screen.
+ */
+export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
+  const { scroll, moves, partLabel, arrival, handleRef, onStopChange } = props;
+  const { document } = scroll;
+  const insets = useSafeAreaInsets();
+  const { preferences } = useDevicePreferences();
+  useReadingNow(props.paused !== true);
+  const onHint = usePartsHint();
+  // A way into a Scroll made for one person is drawn only while the API says that those are made (D-436).
   const madeToOrder = useMadeToOrder();
-  const askMove = madeToOrder ? moves.ask : undefined;
-  const makeScrollMove = madeToOrder ? moves.makeScroll : undefined;
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [challenging, setChallenging] = useState(false);
-  // Share a moment (D-292): the stop on screen when the person opened More, shared as a snippet.
-  const [momentStop, setMomentStop] = useState<string | undefined>();
-  const [sharingMoment, setSharingMoment] = useState(false);
-  // The whole Scroll, when the screen has no share sheet of its own (a thread's reader).
-  const [sharingScroll, setSharingScroll] = useState(false);
+  const ask = madeToOrder ? moves.ask : undefined;
+  const makeScroll = madeToOrder ? moves.makeScroll : undefined;
+
+  const [sheet, setSheet] = useState<Sheet | undefined>();
+  const close = useCallback(() => setSheet(undefined), []);
+  const [momentAt, setMomentAt] = useState<string | undefined>();
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  const [smallPrintOpen, setSmallPrintOpen] = useState(false);
-  // What the reader showed when ••• opened, so the rows can say which words and pictures they would switch.
-  // The stop on screen now, so the dock's Share says at once whether it can share it (a call cannot be a moment).
-  const [stopNow, setStopNow] = useState<string | undefined>(initialStopId);
-  const stopChanged = useCallback(
-    (stopId: string | undefined) => {
-      setStopNow(stopId);
-      onStopChange?.(stopId);
-    },
-    [onStopChange],
-  );
-  const [readerView, setReaderView] = useState<ReaderView | undefined>();
-  // Quick answers on this Scroll: asked from the selection menu, drawn under the stop, never part of the Scroll (D-253).
+  const [view, setView] = useState<ReaderView | undefined>();
   const quick = useQuickAnswers(scroll);
-  // The reader's own handle is kept here too, because the ••• menu switches the stop on screen to its plainer words.
   const reader = useRef<ReaderHandle | null>(null);
   const readerRef = useCallback(
     (instance: ReaderHandle | null) => {
@@ -100,179 +95,119 @@ function EssaySurface({
     },
     [handleRef],
   );
-  const { breakpoint } = useDisplay();
-  const onHint = usePartsHint();
-  const { document } = scroll;
-  // The Scroll as a v2 one, where a move needs its calls; a v3 Scroll has none.
-  const withCalls = isScrollV2(scroll) ? scroll : undefined;
-  const canChallenge = withCalls !== undefined && challengeCallOf(withCalls.document) !== undefined;
-  const noMoment = whyNoMomentAt(scroll, stopNow);
-  const model = useMemo(
-    () =>
-      document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION
-        ? readingModelOfV3(document)
-        : readingModelOfV2(document),
-    [document],
+  const [paragraph, setParagraph] = useState<string | undefined>();
+  const paragraphChanged = useCallback(
+    (id: string | undefined) => {
+      setParagraph(id);
+      onStopChange?.(id);
+    },
+    [onStopChange],
   );
-  const limits = model.end.smallPrint;
-  const openMoment = () => {
-    setMomentStop(reader.current?.capture()?.stopId);
-    setSharingMoment(true);
+
+  const shareMoment = () => {
+    setMomentAt(paragraph);
+    setSheet('moment');
   };
-  const openReport = () => setReporting(reportTargetOf(scroll, reader.current?.capture()?.stopId));
-  // Share (D-429): the stop on screen as a moment where it can be one, otherwise the whole Scroll; never a dead button.
-  const shareWhole = moves.shareScroll ?? (() => setSharingScroll(true));
-  const openMore = () => {
-    setReaderView(reader.current?.view());
-    setMoreOpen(true);
+  const shareScroll = moves.shareScroll ?? (() => setSheet('share'));
+  // On the cover there is no paragraph to share, so Share means the whole Scroll there.
+  const share = whyNoMomentAt(scroll, paragraph) === undefined ? shareMoment : shareScroll;
+  const report = () => setReporting(reportTargetOf(scroll, paragraph));
+  const more = () => {
+    setView(reader.current?.view());
+    setSheet('more');
   };
-  return (
-    <View style={styles.page}>
-      <View style={[styles.column, breakpoint === 'compact' ? null : styles.wide]}>
-        <FolioReader
-          model={model}
-          pictureStyle={scroll.pictureStyle}
-          livePictures={scroll.livePictures}
-          observer={observer}
-          paused={
-            paused === true ||
-            moreOpen ||
-            challenging ||
-            sharingMoment ||
-            sharingScroll ||
-            smallPrintOpen ||
-            reporting !== undefined
-          }
-          initialStopId={initialStopId}
-          handleRef={readerRef}
-          onStopChange={stopChanged}
-          nextPart={moves.nextPart}
-          previousPart={moves.previous}
-          arrival={arrival}
-          onDone={moves.done}
-          onBack={moves.back ?? moves.done}
-          onHint={onHint}
-          endSlot={endSlot}
-          commands={{
-            universe: moves.universe,
-            ask: askMove,
-            format: moves.format,
-            wayOn: moves.nextPart?.onPress,
-            previousPart: moves.previousPart,
-            nextTopic: moves.nextTopic,
-            challenge: canChallenge ? () => setChallenging(true) : undefined,
-            like: moves.like?.onPress,
-            save: moves.save?.onPress,
-            shareMoment: openMoment,
-            smallPrint: limits === undefined ? undefined : () => setSmallPrintOpen(true),
-            report: openReport,
-            askAbout:
-              quick === undefined ? undefined : (stopId, passage) => void quick.session.ask({ stopId, passage }),
+  const minutes = useMemo(() => readingMinutesOf(document), [document]);
+  const back = moves.back ?? moves.done ?? moves.universe;
+
+  const answerUnder = (id: string) => {
+    const card = quick?.snapshot.cards[id];
+    if (quick === undefined || card === undefined) return null;
+    const answered = card.phase === 'answered' ? card : undefined;
+    return (
+      <View style={styles.answer}>
+        <QuickAnswerCard
+          view={quickAnswerViewOf(card, makeScroll !== undefined)}
+          label={answered?.label ?? QUICK_ANSWER_LABEL}
+          followUpMax={QUICK_ANSWER_QUESTION_MAX}
+          onMakeScroll={() => makeScroll?.(id, card.passage, answered?.question)}
+          onReport={() => {
+            if (answered !== undefined) setReporting(reportTargetOf(scroll, id, answered.id));
           }}
-          stopFooter={(stopId) => {
-            const card = quick?.snapshot.cards[stopId];
-            if (quick === undefined || card === undefined) return null;
-            return (
-              <QuickAnswerCard
-                view={quickAnswerViewOf(card, makeScrollMove !== undefined)}
-                label={card.phase === 'answered' ? card.label : QUICK_ANSWER_LABEL}
-                followUpMax={QUICK_ANSWER_QUESTION_MAX}
-                onMakeScroll={() =>
-                  makeScrollMove?.(stopId, card.passage, card.phase === 'answered' ? card.question : undefined)
-                }
-                onReport={() => {
-                  if (card.phase !== 'answered') return;
-                  setReporting(reportTargetOf(scroll, stopId, card.id));
-                }}
-                onFollowUp={(question) => void quick.session.ask({ stopId, passage: card.passage, question })}
-                onClose={() => quick.session.dismiss(stopId)}
-              />
-            );
-          }}
-          header={
-            <View style={{ paddingTop: topInset }}>
-              <ReaderTopBar
-                title={document.title}
-                kicker={document.kicker}
-                partLabel={partLabel}
-                formatSwitch={moves.formatSwitch}
-                onUniverse={moves.universe}
-                onBack={moves.back}
-                onNextTopic={moves.nextTopic}
-              />
-              {headerNote}
-            </View>
-          }
-          dock={
-            <View style={{ paddingBottom: bottomInset }}>
-              <ReaderDock
-                like={
-                  moves.like === undefined
-                    ? undefined
-                    : { on: moves.like.liked, busy: moves.like.busy, onPress: moves.like.onPress }
-                }
-                share={
-                  noMoment === undefined
-                    ? { onPress: openMoment, what: 'moment' }
-                    : { onPress: shareWhole, what: 'scroll' }
-                }
-                save={
-                  moves.save === undefined
-                    ? undefined
-                    : { on: moves.save.saved, busy: moves.save.busy, onPress: moves.save.onPress }
-                }
-                onMore={openMore}
-                nextPart={moves.nextPart}
-              />
-            </View>
-          }
+          onFollowUp={(question) => void quick.session.ask({ stopId: id, passage: card.passage, question })}
+          onClose={() => quick.session.dismiss(id)}
         />
       </View>
-      <BottomSheet visible={moreOpen} title="More" onClose={() => setMoreOpen(false)}>
+    );
+  };
+
+  return (
+    <View style={styles.page}>
+      <StoryReader
+        scroll={document}
+        foot={
+          arrival === undefined
+            ? storyFoot(minutes, props.placeGone === true ? PLACE_GONE : partLabel)
+            : arrivalFoot(arrival)
+        }
+        observer={props.observer}
+        paused={props.paused === true || sheet !== undefined || reporting !== undefined}
+        initialStopId={props.initialStopId}
+        fromCover={props.fromCover}
+        handleRef={readerRef}
+        onStopChange={paragraphChanged}
+        keepControls={preferences.keepControls}
+        commands={{
+          universe: moves.universe,
+          ask,
+          format: moves.format,
+          wayOn: moves.nextPart?.onPress,
+          previousPart: moves.previousPart,
+          nextTopic: moves.nextTopic,
+          like: moves.like?.onPress,
+          save: moves.save?.onPress,
+          shareMoment: share,
+          report,
+          askAbout: quick && ((stopId, passage) => void quick.session.ask({ stopId, passage })),
+        }}
+        top={
+          <StoryTopRow title={document.title} back={{ label: moves.backLabel ?? 'Back', onPress: back }}>
+            {moves.formatSwitch}
+          </StoryTopRow>
+        }
+        actions={<SurfaceActions moves={moves} share={share} ask={ask} more={more} />}
+        next={props.endSlot === undefined ? nextOf(moves) : undefined}
+        endSlot={props.endSlot}
+        nextPart={moves.nextPart}
+        previousPart={moves.previous}
+        onBack={back}
+        onHint={onHint}
+        stopFooter={answerUnder}
+        insets={insets}
+      />
+      <BottomSheet visible={sheet === 'more'} title="More" onClose={close}>
         <MoreSheetBody
-          onClose={() => setMoreOpen(false)}
+          onClose={close}
           input={{
-            ask: askMove,
-            canChallenge,
-            hasPlainerWords: true,
-            hasSmallPrint: limits !== undefined,
-            view: readerView,
+            ask,
+            view,
             act: {
-              challenge: () => setChallenging(true),
               toggleTextVersion: () => void reader.current?.toggleTextVersion(),
-              toggleSimpler: () => void reader.current?.toggleSimpler(),
-              smallPrint: () => setSmallPrintOpen(true),
-              report: openReport,
+              report,
             },
           }}
         >
-          {moreBody?.(() => setMoreOpen(false))}
+          {props.moreBody?.(close)}
         </MoreSheetBody>
       </BottomSheet>
-      <BottomSheet visible={smallPrintOpen} title="Small print" onClose={() => setSmallPrintOpen(false)}>
-        {limits === undefined ? null : (
-          <View style={styles.smallPrint} testID="more-small-print">
-            <Text variant="label" color={content.ink2} heading={3}>
-              {limits.title}
-            </Text>
-            <Text variant="bodyS">{limits.text}</Text>
-          </View>
-        )}
+      <BottomSheet visible={sheet === 'moment'} title="Share a moment" onClose={close}>
+        <ShareStopSheet scroll={scroll} stopId={momentAt} thread={props.momentThread} onClose={close} />
       </BottomSheet>
-      <BottomSheet visible={sharingMoment} title="Share a moment" onClose={() => setSharingMoment(false)}>
-        <ShareStopSheet
-          scroll={scroll}
-          stopId={momentStop}
-          thread={momentThread}
-          onClose={() => setSharingMoment(false)}
-        />
-      </BottomSheet>
-      <BottomSheet visible={sharingScroll} title="Share" onClose={() => setSharingScroll(false)}>
+      <BottomSheet visible={sheet === 'share'} title="Share" onClose={close}>
         <ShareSheetBody
           target={{ assetId: scroll.assetId, assetRevision: scroll.assetRevision }}
           title={document.title}
           kind="scroll"
-          onClose={() => setSharingScroll(false)}
+          onClose={close}
         />
       </BottomSheet>
       <BottomSheet visible={reporting !== undefined} title="Report" onClose={() => setReporting(undefined)}>
@@ -280,23 +215,11 @@ function EssaySurface({
           <FeedbackSheetBody target={reporting} start="content_error" onClose={() => setReporting(undefined)} />
         )}
       </BottomSheet>
-      <BottomSheet visible={challenging} title="Challenge a friend" onClose={() => setChallenging(false)}>
-        {withCalls === undefined ? null : <ChallengeSheet scroll={withCalls} onClose={() => setChallenging(false)} />}
-      </BottomSheet>
     </View>
   );
 }
 
-/** The reader for an opened Scroll: a story with its pictures, or the essay of a Scroll written before that. */
-export function ScrollReaderSurface({ scroll, ...rest }: ScrollReaderSurfaceProps) {
-  if (isStory(scroll)) return <StorySurface {...rest} scroll={scroll} />;
-  return isEssay(scroll) ? <EssaySurface {...rest} scroll={scroll} /> : null;
-}
-
 const styles = StyleSheet.create({
-  page: { flex: 1, minHeight: 0, backgroundColor: content.paper, alignItems: 'center' },
-  column: { flex: 1, minHeight: 0, width: '100%' },
-  // The text keeps the reading measure and a held figure sits beside it, so the column needs room for both.
-  wide: { maxWidth: Math.round(layout.measureDesktop * 1.7) + 2 * layout.gutter + spacing[8] },
-  smallPrint: { gap: spacing[2] },
+  page: { flex: 1, minHeight: 0, width: '100%' },
+  answer: { marginTop: 18 },
 });

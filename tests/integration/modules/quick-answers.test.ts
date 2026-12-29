@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { AskQuickAnswer } from '@knowscroll/contracts';
-import { parseDocumentV2, type ScrollDocumentV2 } from '@knowscroll/scroll-model';
 import { exportCurrentPerson, personalStores } from '@knowscroll/backend/erasure-registry';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
@@ -12,11 +11,7 @@ import {
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
 import { FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING } from '@knowscroll/backend/modules/identity';
-import {
-  contentProviders,
-  makeReviewGate,
-  readScrollQuickAnswerFacts,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { contentProviders, readScrollQuickAnswerFacts } from '@knowscroll/backend/modules/content/nest-providers';
 import { identityScopeOwnerProviders, recordingPolicyFor } from '@knowscroll/backend/modules/identity/nest-providers';
 import { experienceEvidenceReadProviders } from '@knowscroll/backend/modules/experience/nest-providers';
 import {
@@ -41,7 +36,6 @@ import {
   MAX_PAID_ATTEMPTS,
   NOT_COVERED_ANSWER,
 } from '../../../packages/backend/src/modules/supply/domain/quick-answer.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, signal } from '../support/fixture-model.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
@@ -53,11 +47,11 @@ import { buildFromProviders } from '../support/providers.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
 import type { FixturePerson } from '../support/fixtures.js';
-import { storeV2 } from '../support/stored-v2.js';
+import { serveRecipe, type StoredStory } from '../support/story.js';
 
 /**
  * Quick answer (D-086, D-253 to D-255) against a real PostgreSQL 16 database and pg-boss. The source Scroll is the
- * labelled Orrin fixture stored as the v2 `seasons` recipe (`storeV2`), and the answer writer is a labelled CI fixture model: this
+ * labelled CI story served as the `seasons` recipe (`serveRecipe`), and the answer writer is a labelled CI fixture model: this
  * proves what the code does with a model's answer (the stops it may see, the caps, the retention, the erasure), never what
  * a model says. No provider network.
  */
@@ -85,7 +79,7 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
   let script: (stage: Stage, n: number) => FixtureScenario | Promise<FixtureScenario>;
   const calledBefore: Record<Stage, number> = { write: 0, check: 0, rewrite: 0 };
   let scroll: { readonly assetId: string; readonly revision: number };
-  let document: ScrollDocumentV2;
+  let document: StoredStory['document'];
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
   /** Pauses or resumes recording through the real policy command, from the generation the person is at. */
   async function toggleRecording(person: FixturePerson, generation: number, on: boolean) {
@@ -174,20 +168,9 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
   beforeAll(async () => {
     database = await createTestDatabase<Database>('quick_answers');
     await enableProductionScope(database.db);
-    expect(await storeV2(database.db, 'seasons')).toMatchObject({ revision: 1 });
-    scroll = { assetId: TOPICS.seasons.assetId, revision: 1 };
-    expect(await makeReviewGate(database.db).release({ ...scroll, decidedBy: 'cli:ci-reviewer' })).toMatchObject({
-      kind: 'released',
-    });
-    const row = await database.db
-      .selectFrom('content.asset_revisions')
-      .select('document')
-      .where('asset_id', '=', scroll.assetId)
-      .where('revision', '=', 1)
-      .executeTakeFirstOrThrow();
-    const parsed = parseDocumentV2(row.document);
-    if (parsed.kind !== 'valid') throw new Error('the CI fixture must parse');
-    document = parsed.document;
+    const story = await serveRecipe(database.db, 'seasons');
+    scroll = { assetId: story.assetId, revision: story.revision };
+    document = story.document;
     content = await scrollUseCases(database, { recording: true });
   });
   afterAll(async () => {
@@ -198,11 +181,10 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
     script = standard;
   });
 
-  const readStops = () => document.stops.filter((stop) => stop.kind === 'read');
+  const readStops = () => document.paragraphs;
   /** The second read stop: the first is before it, and read stops come after it, so a leak of a later stop can be seen. */
   const anchor = () => readStops()[1]!;
-  const wordsOf = (stop: ScrollDocumentV2['stops'][number]) =>
-    stop.kind === 'read' ? stop.blocks.map((block) => block.text).join(' ') : stop.prompt;
+  const wordsOf = (part: StoredStory['document']['paragraphs'][number]) => part.text;
   /** The first run of words of the anchor stop with no digit: a quote that is really in the passage, to answer with and to check. */
   const tokensOf = (text: string): string[] =>
     text
@@ -373,18 +355,11 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
       expect(await queued()).toEqual([]);
     });
 
-    it('refuses a Scroll the person never opened, a call, a missing stop and words from another stop', async () => {
+    it('refuses a Scroll the person never opened, a missing stop and words from another stop', async () => {
       await setup();
       const person = await reader();
       const stranger = await recordingPerson(database);
       expect(await ask(stranger.authority, askCommand())).toEqual({ kind: 'refused', reason: 'source_unavailable' });
-      const call = document.stops.find((stop) => stop.kind !== 'read')!;
-      expect(await ask(person.authority, askCommand({ stopId: call.id, passage: wordsOf(call).slice(0, 20) }))).toEqual(
-        {
-          kind: 'refused',
-          reason: 'source_unavailable',
-        },
-      );
       expect(await ask(person.authority, askCommand({ stopId: 'no-such-stop' }))).toEqual({
         kind: 'refused',
         reason: 'source_unavailable',
@@ -465,8 +440,6 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
       expect(JSON.stringify(model.calls[0]!.request)).toContain(wordsOf(read[0]!).slice(0, 25));
       expect(JSON.stringify(model.calls[0]!.request)).toContain(wordsOf(read[1]!).slice(0, 25));
       for (const later of read.slice(2)) expect(seen).not.toContain(wordsOf(later).slice(0, 25));
-      for (const stop of document.stops.filter((candidate) => candidate.kind !== 'read'))
-        expect(seen).not.toContain(wordsOf(stop).slice(0, 25));
       // The checker is shown the passage the answer cites and its sentence, not the whole Scroll so far.
       expect(JSON.stringify(model.calls[1]!.request)).not.toContain(wordsOf(read[0]!).slice(0, 25));
 
@@ -607,7 +580,7 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
       expect(await factsOfAnchor()).toBeDefined();
     });
 
-    it('reads a stop for the model as the facts port says: never past the anchor, never a call, nothing for a call', async () => {
+    it('reads a stop for the model as the facts port says: never past the anchor', async () => {
       await setup();
       const person = await reader();
       const facts = async (stop: string) => {
@@ -619,7 +592,6 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
       const read = readStops();
       expect((await facts(read[0]!.id))?.passages.map((passage) => passage.stopId)).toEqual([read[0]!.id]);
       expect((await facts(read[1]!.id))?.passages.map((passage) => passage.stopId)).toEqual([read[0]!.id, read[1]!.id]);
-      expect(await facts(document.stops.find((stop) => stop.kind !== 'read')!.id)).toBeUndefined();
       expect(await facts('no-such-stop')).toBeUndefined();
     });
   });

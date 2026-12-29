@@ -244,8 +244,8 @@ selective Clear removes the evidence and so the cue. Map visits and suggestions 
 
 `ReadOwnPlaceConcepts` (`POST /v1/universe/places/concepts/read`, contract `universe-place-concepts.v1`) lists the
 catalogue topic of each established factual planet of the caller's universe, with the geography revisions it was read
-against. It exists so the Universe can set a landmark, which `play` keeps against a Scroll's topic, on that topic's
-planet (D-084, D-089). A topic is a public catalogue id, so the answer adds nothing personal beyond which planets exist,
+against. It exists so the Universe can set a landmark a person has, which `play` keeps against a topic, on that topic's
+planet (D-084, D-089); no new one is given (D-536). A topic is a public catalogue id, so the answer adds nothing personal beyond which planets exist,
 which the snapshot already says. It is a read of the same stored places, cut down to the fields it uses
 (`GeographyStore.outline`: no routes or aliases; no write, no cartography request, no model); it
 holds nothing from play and `play` never imports this module (D-180). _Implemented; runtime-verified on dev (2 Nov, fidelity-v3: the waiting landmark names its planet and stands on it once formed) and locally

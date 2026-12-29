@@ -1,7 +1,6 @@
 import { createAccountScope, createScrollRecorder, memoryStore, type ScrollRecorder } from '@knowscroll/client-core';
 import type { InteractionEvent } from '@knowscroll/contracts';
-import { parseDocument } from '@knowscroll/scroll-model';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import { sampleScroll } from '../scroll/opened-scroll.fixture';
 import { createEncounterHistory, readResume, type EncounterEntry } from './encounter-history';
 
 /** Labelled CI geometry/recorder fixtures, never product inventory. */
@@ -28,8 +27,6 @@ function fixture() {
       );
     },
   });
-  const parsed = parseDocument(document);
-  if (parsed.kind !== 'valid') throw new Error('CI document must parse');
   const entry = (index: number): EncounterEntry => ({
     kind: 'scroll',
     exposureId: id(index + 10),
@@ -41,7 +38,7 @@ function fixture() {
     offer: {
       offerId: id(index + 20),
       decisionId: id(4),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
       explanationUnitId: 'fixture',
       metadata: { kind: 'scroll', title: 'CI Scroll', summary: '', language: 'en' },
@@ -50,14 +47,13 @@ function fixture() {
     },
     scroll: {
       exposureId: id(index + 10),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
-      document: parsed.document,
-      degradedEssential: [],
+      document: sampleScroll,
     },
     context: {
       exposureId: id(index + 10),
-      assetId: parsed.document.assetId,
+      assetId: sampleScroll.assetId,
       assetRevision: 1,
       revision: 0,
       actions: { saved: false, liked: false, hidden: false },
@@ -69,7 +65,7 @@ function fixture() {
       },
     },
     recorder: createScrollRecorder({
-      exposure: { exposureId: id(index + 10), assetId: parsed.document.assetId, assetRevision: 1 },
+      exposure: { exposureId: id(index + 10), assetId: sampleScroll.assetId, assetRevision: 1 },
       scope,
       newId: () => id(++n),
       outbox: {
@@ -87,13 +83,13 @@ function fixture() {
   return { scope, store, entry, authorizeRecording };
 }
 describe('AccountScope retained encounter history', () => {
-  it('captures exact top-level block/offset synchronously before suspend and persists only the private position', () => {
+  it('captures exact paragraph/offset synchronously before suspend and persists only the private position', () => {
     const f = fixture();
     try {
       const history = createEncounterHistory(f.scope);
       const entry = f.entry(0);
       const order: string[] = [];
-      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'pulls-p1', offsetWithinBlock: 37.5 };
+      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'p1', offsetWithinBlock: 37.5 };
       entry.surface = {
         capture: () => {
           order.push('capture');
@@ -178,20 +174,20 @@ describe('AccountScope retained encounter history', () => {
       });
       actual.start();
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       now = 2000;
       actual.suspend();
       const count = outbox.mock.calls.length;
       now = 10000;
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       actual.flush();
       expect(outbox).toHaveBeenCalledTimes(count);
       actual.resume();
       actual.flush();
       expect(outbox).toHaveBeenCalledTimes(count);
       actual.observer.onActivity({ active: true, at: now });
-      actual.observer.onBlockVisibility({ blockId: 'pulls-p1', visibleFraction: 1, at: now });
+      actual.observer.onBlockVisibility({ blockId: 'p1', visibleFraction: 1, at: now });
       now = 11000;
       actual.flush();
       const events = outbox.mock.calls.flatMap((call) => call[0]);
@@ -219,7 +215,7 @@ describe('Keep-origin history stays in memory', () => {
       first.surface = {
         capture: () => ({
           kind: 'scroll',
-          value: { assetId: first.offer.assetId, revision: 1, blockId: 'pulls-p1', offsetWithinBlock: 12.5 },
+          value: { assetId: first.offer.assetId, revision: 1, blockId: 'p1', offsetWithinBlock: 12.5 },
         }),
         pause: jest.fn(),
       };

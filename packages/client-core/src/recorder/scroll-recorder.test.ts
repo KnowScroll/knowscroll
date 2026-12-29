@@ -98,24 +98,18 @@ function build(options: { active?: () => boolean; recording?: AccountScope['reco
 }
 
 describe('the scroll recorder', () => {
-  it("implements the renderer's three observer events and reports intervals, dwell and interactions as bounded events", () => {
+  it("implements the renderer's two observer events and reports intervals and dwell as bounded events", () => {
     const { recorder, clock, sink } = build();
     recorder.start();
     recorder.observer.onBlockVisibility({ blockId: 'intro', visibleFraction: 1, at: clock.now() + 1_000 });
-    recorder.observer.onBlockInteraction({ blockId: 'intro', kind: 'expanded', at: clock.now() + 2_000 });
     clock.advance(6_000);
     recorder.flush();
     const events = sink.events();
-    expect(events.map((event) => event.kind)).toEqual([
-      'scroll.block_coverage',
-      'scroll.active_dwell',
-      'scroll.block_interaction',
-    ]);
+    expect(events.map((event) => event.kind)).toEqual(['scroll.block_coverage', 'scroll.active_dwell']);
     expect(events[0]?.payload).toEqual({
       blocks: [{ blockId: 'intro', intervalsMs: [[1_000, 6_000]], peakFraction: 1 }],
     });
     expect(events[1]?.payload).toEqual({ activeIntervalsMs: [[1_000, 6_000]] });
-    expect(events[2]?.payload).toEqual({ blockId: 'intro', kind: 'expanded', atMs: 2_000 });
     expect(sink.batches[0]?.instrumentationVersion).toBe(RECORDER_INSTRUMENTATION_VERSION);
   });
 
@@ -223,7 +217,6 @@ describe('the scroll recorder', () => {
       clock.advance(1_000);
       recorder.observer.onActivity({ active: true, at: clock.now() });
       recorder.observer.onBlockVisibility({ blockId: 'parked', visibleFraction: 1, at: clock.now() });
-      recorder.observer.onBlockInteraction({ blockId: 'parked', kind: 'expanded', at: clock.now() });
       recorder.flush();
       recorder.start(); // A repeated effect cannot unpark the encounter.
     }
@@ -284,7 +277,6 @@ describe('the scroll recorder', () => {
     recorder.end(); // A renderer may report before the parent effect starts.
     expect(sink.events().at(-1)?.payload).toEqual({ activeIntervalsMs: [[0, 500]] });
     recorder.observer.onBlockVisibility({ blockId: 'late', visibleFraction: 1, at: clock.now() });
-    recorder.observer.onBlockInteraction({ blockId: 'late', kind: 'expanded', at: clock.now() });
     recorder.resume();
     clock.advance(2_000);
     recorder.flush();
@@ -325,7 +317,6 @@ describe('the scroll recorder', () => {
       recorder.start();
       recorder.resume();
       recorder.observer.onBlockVisibility({ blockId: 'late', visibleFraction: 1, at: clock.now() });
-      recorder.observer.onBlockInteraction({ blockId: 'late', kind: 'expanded', at: clock.now() });
       clock.advance(1_000);
       recorder.flush();
       recorder.end();
@@ -757,7 +748,6 @@ it('Scroll end while checking stops timers and fences late callbacks after the s
   f.recorder.flush();
   f.recorder.observer.onActivity({ active: true, at: f.clock.now() });
   f.recorder.observer.onBlockVisibility({ blockId: 'late', visibleFraction: 1, at: f.clock.now() });
-  f.recorder.observer.onBlockInteraction({ blockId: 'late', kind: 'expanded', at: f.clock.now() });
   f.clock.advance(1000);
   f.timers.tick();
   f.recorder.flush();
@@ -849,7 +839,6 @@ it.each(['resume', 'suspend'] as const)(
       f.recorder.resume();
       f.recorder.observer.onActivity({ active: true, at: f.clock.now() });
       f.recorder.observer.onBlockVisibility({ blockId: 'late', visibleFraction: 1, at: f.clock.now() });
-      f.recorder.observer.onBlockInteraction({ blockId: 'late', kind: 'expanded', at: f.clock.now() });
       f.clock.advance(1000);
       f.timers.tick();
       f.recorder.flush();

@@ -40,14 +40,13 @@ describe('what a move leaves out (D-055)', () => {
 describe('whether a session draws offers as covers', () => {
   const declaring = (...documentSchemas: string[]) => ({ documentSchemas, blocks: { fallback: [1] } });
 
-  it('does for a client that declares either cover version', () => {
-    expect(declaresCover(declaring('scroll-document.v1', 'offer-cover.v1'))).toBe(true);
-    expect(declaresCover(declaring('scroll-document.v3', 'offer-cover.v2'))).toBe(true);
+  it('does for a client that declares offer-cover.v3', () => {
+    expect(declaresCover(declaring('scroll-document.v4', 'offer-cover.v3'))).toBe(true);
   });
 
-  it('does not for a client that declares neither, or whose stored capabilities do not parse', () => {
-    expect(declaresCover(declaring('scroll-document.v1', 'scroll-document.v3'))).toBe(false);
-    expect(declaresCover({ documentSchemas: 'offer-cover.v2' })).toBe(false);
+  it('does not for a client that knows only covers of the past, or whose stored capabilities do not parse', () => {
+    expect(declaresCover(declaring('scroll-document.v3', 'offer-cover.v2'))).toBe(false);
+    expect(declaresCover({ documentSchemas: 'offer-cover.v3' })).toBe(false);
     expect(declaresCover(null)).toBe(false);
   });
 });

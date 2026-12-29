@@ -2,13 +2,12 @@ import type { useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
-import document from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { DisplayProvider } from '@knowscroll/ui';
+import { sampleScroll as document } from './opened-scroll.fixture';
 import { ScrollScreen } from './scroll-screen';
 
 // The real screen and the real read of the exposure context. Only opening the Scroll, the router and the server are
-// fixtures. The Scroll served is in the format the app writes today (`document` above): a new format changes that
-// import and `mockScroll`, and nothing that is asserted (#1130).
+// fixtures.
 
 const SCROLL = '0199a000-0000-7000-8000-0000000000a1';
 const REEL = '0199a000-0000-7000-8000-0000000000a2';
@@ -23,7 +22,7 @@ jest.mock('../../providers/account-scope', () => ({
   useAccountScopeIfPresent: () => ({ state: { status: 'signed_in', scope: mockScope } }),
 }));
 jest.mock('./use-scroll-session', () => ({
-  useScrollSession: () => ({ session: mockSession, state: { status: 'ready', reader: 'folio', scroll: mockScroll } }),
+  useScrollSession: () => ({ session: mockSession, state: { status: 'ready', scroll: mockScroll } }),
 }));
 jest.mock('../diagnostics/evidence-panel', () => ({ EvidencePanel: () => null }));
 jest.mock('../../platform/command-id', () => ({ newCommandId: () => '0199a000-0000-7000-8000-0000000000c1' }));

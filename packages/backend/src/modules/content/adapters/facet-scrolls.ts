@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { splitFacetScrolls, type ReleasedFacetScroll } from '../domain/library/facet-scrolls.js';
 import type { ReadReleasedFacetScrolls } from '../public.js';
+import { isReadable } from './readable-sql.js';
 
 /**
  * The released Scrolls mapped to one facet, split by what a reader read (see `ReadReleasedFacetScrolls`). A Scroll is released when
@@ -15,7 +16,7 @@ export const readReleasedFacetScrolls: ReadReleasedFacetScrolls = async (scope, 
     select b.asset_id, r.explanation_unit_id as unit, r.title, bind->>'meaningSha256' as meaning_sha256
     from content.region_bindings b
     join content.assets a on a.id = b.asset_id and a.revision = b.asset_revision and a.status = 'admitted' and a.kind = 'scroll'
-    join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
+    join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision and ${isReadable('r.document_version')}
     join content.coverage_revisions c on c.asset_id = b.asset_id and c.asset_revision = b.asset_revision and c.revision = b.head_revision
     cross join lateral jsonb_array_elements(c.mapping->'bindings') bind
     where b.topic_id = ${query.topicId} and b.facet_id = ${query.facetId}

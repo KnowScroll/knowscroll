@@ -7,7 +7,7 @@ import { storyFoot } from '../scroll/story-foot';
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-/** A held `scroll-document.v4` as a reader will see it, with the decision at its end. The page around it has the controls. */
+/** A held Scroll as a reader will see it, with the decision at its end. The page around it has the controls. */
 export function ReviewStory({
   document,
   stopFooter,

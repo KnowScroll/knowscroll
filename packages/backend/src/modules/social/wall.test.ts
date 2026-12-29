@@ -86,7 +86,7 @@ describe('who can read the picks on a thread’s calls', { timeout: 30_000 }, ()
   it('can fail: the scan finds the challenge column in Social itself and in a file that plants a query on it', () => {
     const everything = [...sourcesUnder('packages'), ...sourcesUnder('apps')];
     expect(mentioning(everything, read, CHALLENGE_COLUMN)).toContain(
-      'packages/backend/src/modules/social/adapters/postgres-conversations.ts',
+      'packages/backend/src/modules/social/adapters/erasure.ts',
     );
     expect(
       mentioning(['somewhere/else.ts'], () => 'select challenge_stop from social.messages', CHALLENGE_COLUMN),
@@ -97,7 +97,7 @@ describe('who can read the picks on a thread’s calls', { timeout: 30_000 }, ()
   it('can fail: the scan finds the queries of Social itself and any file that names the table', () => {
     const everything = [...sourcesUnder('packages'), ...sourcesUnder('apps')];
     const found = mentioning(everything, read);
-    expect(found).toContain('packages/backend/src/modules/social/adapters/postgres-thread-calls.ts');
+    expect(found).toContain('packages/backend/src/modules/social/adapters/postgres-thread-picks.ts');
     expect(found).toContain('packages/backend/src/modules/social/adapters/erasure.ts');
     expect(
       mentioning(['somewhere/else.ts'], () => 'select option from social.thread_calls where thread_id = $1'),

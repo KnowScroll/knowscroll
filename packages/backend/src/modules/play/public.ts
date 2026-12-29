@@ -1,27 +1,19 @@
 /**
- * Play's framework-free public surface (D-063, D-064, D-180, D-187, D-188): the calls a person locks on a
- * Scroll, the sparks and combo they earn, and the landmark a Final call awards.
+ * What a person earned when Scrolls still had questions (D-063, D-188): the landmarks in their Universe, and the week's Orbit. No Scroll has a
+ * question any more (D-536), so nothing is added; what was earned stays theirs to see, to export and to erase.
  *
- * Play is a wall, not a signal. Which option a person picked, whether it was right, sparks and
- * combo are shown back to the person and exported to them; they never reach ranking, planning,
- * evidence, formation or the Universe. Only the apps' composition roots, tests and the erasure
- * registry may import this module, and it imports only the public surfaces of `identity`, `content`
- * and `experience`: two allow-lists (`play-wall-*` in `.dependency-cruiser.cjs`), so a module the
- * lists never named, and a path through one, is walled too. `pnpm boundaries:probe` proves they fail.
+ * Play is a wall, not a signal: it is shown back to the person and never reaches ranking, planning, evidence, formation or the
+ * Universe's places. Only the apps' composition roots, tests and the erasure registry may import this module, and it imports only the
+ * public surfaces of `identity` and `content`: two allow-lists (`play-wall-*` in `.dependency-cruiser.cjs`), so a module the lists never
+ * named, and a path through one, is walled too. `pnpm boundaries:probe` proves they fail.
  */
-import type { LockCall } from './application/lock-call.js';
 import type { ReadLandmarks } from './application/read-landmarks.js';
 import type { ReadOrbit } from './application/read-orbit.js';
-import type { ReadResults } from './application/read-results.js';
 
-export type { CallLockRefusal, CallLockResult } from './application/lock-call.js';
 export type { ReadLandmarksResult } from './application/read-landmarks.js';
 export type { ReadOrbitResult } from './application/read-orbit.js';
-export type { ReadResultsResult } from './application/read-results.js';
 
 export interface PlayUseCases {
-  readonly lockCall: LockCall;
-  readonly readResults: ReadResults;
   readonly readLandmarks: ReadLandmarks;
   readonly readOrbit: ReadOrbit;
 }

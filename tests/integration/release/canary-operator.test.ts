@@ -8,7 +8,7 @@ import { canaryWorld } from '../support/canary-world.js';
  * project them, judges its invariants from public routes and read-only operator views, and deletes the accounts
  * through the real account deletion flow.
  *
- * Evidence label: CI fixture + real database. The library is the one authored starter Scroll; no provider is called
+ * Evidence label: CI fixture + real database. The library is one stored story; no provider is called
  * (`KS_REASONING_PROVIDER=none`), so formation and the Planner take their rules-only paths and the Planner stays
  * parked. Passing proves the canary runs end to end against the release, that a signal or a kill is followed by the
  * deletion of its accounts, and that it says plainly which invariants this fixture never exercised; it says nothing
@@ -138,12 +138,12 @@ describe('the canary operator command from the built release', () => {
       });
       expect(summary.personas.map((persona) => persona.persona)).toEqual(['cold-start', 'deep-reader']);
       for (const persona of summary.personas) {
-        // The starter Scroll was read for real, reported and qualified by the installed worker's projection.
+        // The story was read for real, reported and qualified by the installed worker's projection.
         expect(persona.qualified).toBeGreaterThanOrEqual(1);
         expect(persona.observations.accepted).toBeGreaterThan(0);
         expect(persona.observations.rejected).toBe(0);
       }
-      // What the fixture exercised, and what it did not: the starter Scroll has no series, no Reel and no Planner
+      // What the fixture exercised, and what it did not: the story has no series, no Reel and no Planner
       // that is switched on, so those say so instead of being called ok.
       const statuses = Object.fromEntries(summary.checks.map((check) => [check.code, check.status]));
       expect(statuses).toEqual({

@@ -2,13 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import { signedInAccount } from './account-fixture';
-import { encounterFixture, readCover } from './encounter-fixture';
 import { roomFixture } from './rooms-fixture';
+import { openFromExplore, paragraph, readOnTo, sample } from './story-page';
 import { openPair, pairWorld } from './talk-pair-fixture';
-import { openParty } from './thread-party-fixture';
-import { whatIfWorld } from './thread-whatif-fixture';
+import { openParty, partyWorld } from './thread-party-fixture';
 
 /**
  * Appearance (#666) in the production export over labelled HTTP fixtures (no backend): Light or Dark is found from
@@ -23,8 +21,6 @@ const SKY = 'rgb(2, 3, 8)';
 const PAPER = 'rgb(255, 251, 240)';
 /** The middle of the Daylight sky, flat behind the drawn one (D-503). */
 const DAYLIGHT = 'rgb(216, 229, 255)';
-/** Folio's page ground in each appearance (D-424). */
-const FOLIO_GROUND = { light: 'rgb(255, 251, 240)', dark: 'rgb(23, 21, 15)' } as const;
 
 async function shot(page: Page, name: string) {
   const folder = process.env['KS_APPEARANCE_SHOTS'];
@@ -232,7 +228,7 @@ for (const viewport of [phone, desktop])
 
     test(`a thread follows ${appearance} at ${size}`, async ({ page }) => {
       await kept(page, { appearance });
-      const world = whatIfWorld();
+      const world = partyWorld();
       await openParty(page, world, 'asha', viewport);
       await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
@@ -250,19 +246,9 @@ for (const viewport of [phone, desktop])
       await shot(page, `room-${size}-${appearance}`);
     });
 
-    test(`the Scroll reader follows ${appearance} at ${size}`, async ({ page }) => {
+    test(`the Scroll reader is readable in ${appearance} at ${size}`, async ({ page }) => {
       await kept(page, { appearance });
-      await encounterFixture(page, 'scroll', {
-        series: true,
-        viewport,
-        scrollDocument: seasons as unknown as Record<string, unknown>,
-      });
-      await page.goto('/explore');
-      await readCover(page);
-      await expect(
-        page.getByTestId('reader-top-title').getByRole('heading', { level: 1, name: 'CI encounter fixture 1' }),
-      ).toBeVisible();
-      await page.getByRole('button', { name: 'Got it' }).click();
+      await openFromExplore(page, { series: true, viewport });
       expect(await seriousViolations(page)).toEqual([]);
       expect(await printedFocusables(page)).toBe(0);
       await shot(page, `reader-${size}-${appearance}`);
@@ -306,45 +292,12 @@ for (const [appearance, ground] of [
     await expect(page.getByRole('textbox', { name: 'Message Ravi fixture' })).toBeVisible();
   });
 
-test('switching halfway through a Scroll repaints the reader and keeps its place', async ({ page }) => {
+test('switching the appearance halfway through a Scroll keeps its place and starts nothing again', async ({ page }) => {
   await kept(page, { appearance: 'dark' });
-  const served = await encounterFixture(page, 'scroll', {
-    series: true,
-    viewport: desktop,
-    scrollDocument: seasons as unknown as Record<string, unknown>,
-  });
-  await page.goto('/explore');
-  await readCover(page);
-  await expect(
-    page.getByTestId('reader-top-title').getByRole('heading', { level: 1, name: 'CI encounter fixture 1' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Got it' }).click();
-  const folio = page.getByTestId('folio-page');
-  const scroller = page.getByTestId('folio-scroller');
-  await expect(folio).toHaveCSS('background-color', FOLIO_GROUND.dark);
-  // Partway: a read stop well into the essay brought to the top of the reading band (42 % down the screen). Where a
-  // reader is is the stop being read, which Share a moment quotes. (Half the essay's height used to land on a read stop;
-  // with held beats spaced like the rest, #769, it lands on a call, which is never a moment.)
-  await scroller.evaluate((node) => {
-    const stop = node.querySelector('[data-ks-stop="steeper-light"]');
-    if (stop === null) throw new Error('no stop steeper-light');
-    const band = Math.round(node.clientHeight * 0.42);
-    node.scrollTop += stop.getBoundingClientRect().top - node.getBoundingClientRect().top - band + 1;
-  });
-  const stopBeingRead = async () => {
-    await page.getByRole('group', { name: 'Scroll reader' }).focus();
-    await page.keyboard.press('h');
-    const quote = await page.getByTestId('moment-quote').innerText();
-    // Its own Close: an Escape pressed before the sheet has taken focus goes to the reader instead.
-    const sheet = page.getByRole('dialog', { name: 'Share a moment' });
-    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(sheet).toHaveCount(0);
-    return quote;
-  };
-  // Past the opening stop, so keeping the place is more than opening at the start. The reader learns its place from
-  // the scroll a moment after it, so ask until it has (asking at once flaked on CI with the opening stop).
-  await expect.poll(stopBeingRead).not.toContain('It leans.');
-  const before = await stopBeingRead();
+  const served = await openFromExplore(page, { series: true, viewport: desktop });
+  // Partway, so keeping the place is more than opening at the start.
+  const here = sample.paragraphs[4]!.id;
+  await readOnTo(page, here);
   await shot(page, 'reader-switch-before-dark');
   const commandsBefore = served.commands.length;
 
@@ -357,10 +310,8 @@ test('switching halfway through a Scroll repaints the reader and keeps its place
   await page.goBack();
   await expect(page).toHaveURL(/\/explore$/);
 
-  // The same page, now in Light, where it was.
-  await expect(folio).toHaveCSS('background-color', FOLIO_GROUND.light);
-  expect(await scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-  await expect.poll(stopBeingRead).toBe(before);
+  // The same page, where it was.
+  await expect(paragraph(page, here)).toBeInViewport({ ratio: 1 });
   expect(await appearanceOf(page)).toBe('light');
   // Nothing about the encounter was done again: no new open, activation or navigation (a read may refresh).
   const after = served.commands.slice(commandsBefore).map((command) => command.path);

@@ -1,4 +1,4 @@
-import type { PartCover, ScrollCover } from '@knowscroll/contracts';
+import type { PartCover, OfferCover } from '@knowscroll/contracts';
 import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -36,7 +36,7 @@ export async function readPartCovers(
   db: Kysely<Database>,
   of: EncounterRef,
   series: { readonly seriesId: string; readonly seriesRevision: number; readonly part: number; readonly total: number },
-): Promise<ScrollCover['parts']> {
+): Promise<OfferCover['parts']> {
   const { rows } =
     await sql<PartRow>`select u.part, r.asset_id, r.revision as asset_revision, r.title, d.summary as dek, r.document
     from content.series_units u

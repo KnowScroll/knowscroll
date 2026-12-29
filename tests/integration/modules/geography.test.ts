@@ -77,7 +77,6 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
         checkPlanner: makeCheckPlannerRecordingRun({ store: plannerStore, now: base.now }),
         checkGeography: makeCheckGeographyRecordingRun({ store: geographyStore, now: base.now }),
         checkSupply: () => Promise.resolve('unavailable' as const),
-        checkScenarios: () => Promise.resolve('unavailable' as const),
         checkRooms: () => Promise.resolve('unavailable' as const),
         checkComposer: () => Promise.resolve('unavailable' as const),
       });
@@ -180,8 +179,7 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
   it('repeated actual variants remain one unit; ALL-OF missing leaves cannot supply a second facet', async () => {
     const p = await seedPerson(database.db),
       unit = `ci-one-unit-${randomUUID()}`;
-    for (let i = 0; i < 3; i++)
-      await observe(p, await fixture(unit, topic, [facet, otherFacet]), ['intro-short-version']);
+    for (let i = 0; i < 3; i++) await observe(p, await fixture(unit, topic, [facet, otherFacet]), ['p2']);
     const r = runner(p),
       s = await state(p);
     await r.run(await job(p, s.activeRunId!), signal());

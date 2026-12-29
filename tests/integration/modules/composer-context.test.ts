@@ -9,9 +9,11 @@ import { navigationProviders, NAVIGATION_PORTS } from '@knowscroll/backend/modul
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { recordingPerson, clearRecordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
 import { buildFromProviders } from '../support/providers.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixtures)', () => {
   let database: TestDatabase<Database>, c: Awaited<ReturnType<typeof scrollUseCases>>;
@@ -20,13 +22,8 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
     database = await createTestDatabase<Database>('composer_context');
     c = await scrollUseCases(database, { recording: true, composerPolicy: 'v1' });
     for (const name of ['positive', 'zero', 'missing']) {
-      const src = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      src.assetId = randomUUID();
-      src.publication.explanationUnitId = `ci-context-${name}-${randomUUID()}`;
-      const imported = await c.importScroll(src);
-      if (imported.kind !== 'imported') throw new Error(`CI authored fixture refused: ${imported.reason}`);
+      const imported = await storeStory(database.db, { unit: `ci-context-${name}-${randomUUID()}` });
       const topic = `ci.context.${name}.${randomUUID()}`;
-      await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', imported.assetId).execute();
       await database.db
         .insertInto('content.encounter_topics')
         .values({
@@ -40,7 +37,7 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
       fixtures.push({
         assetId: imported.assetId,
         revision: imported.revision,
-        unit: src.publication.explanationUnitId,
+        unit: imported.unit,
         topic,
       });
     }
@@ -58,7 +55,7 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
   const discovery = () => ({
     commandId: randomUUID(),
     target: { kind: 'discover' as const },
-    capabilities: textCapabilities,
+    capabilities: scrollCapabilities,
   });
   async function seedActualContext(p: FixturePerson) {
     const positive = fixtures[0]!,
@@ -139,10 +136,10 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
     const positive = input.topics.find((t) => t.topicId === fixtures[0]!.topic)!;
     expect(positive.activity).toBeGreaterThan(0);
     expect(positive.formats.find((f) => f.kind === 'scroll')).toEqual({ kind: 'scroll', measured: 1, qualified: 1 });
-    // The reading was of a plain Scroll, so it is one qualified encounter in the plain cell as well (D-192). Under policy v1
-    // the Format of a plain candidate is that cell shrunk toward the person's other levels, of which there are none
+    // The reading was of a Scroll with a stage, so it is one qualified encounter in that cell as well (D-192). Under policy v1
+    // the Format of such a candidate is that cell shrunk toward the person's other levels, of which there are none
     // (even odds): (1 + 4 * 1/2) / (1 + 4).
-    expect(positive.cells).toEqual([{ kind: 'scroll', level: 'plain', measured: 1, qualified: 1 }]);
+    expect(positive.cells).toEqual([{ kind: 'scroll', level: 'stage', measured: 1, qualified: 1 }]);
     expect(decision.policyVersion).toBe('composer-policy.v1');
     expect(decision.evaluations.find((e) => e.assetId === fixtures[0]!.assetId)?.features.format).toBeCloseTo(0.6, 12);
     expect(decision.evaluations.find((e) => e.assetId === fixtures[0]!.assetId)?.features.interest).toBeCloseTo(

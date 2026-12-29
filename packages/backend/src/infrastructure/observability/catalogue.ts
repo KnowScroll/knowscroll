@@ -190,12 +190,6 @@ export const diagnosticCatalogue = {
     module: 'reasoning',
     fields: ['attemptId', 'runId', 'provider', 'model', 'role', 'promptVersion'],
   },
-  // Content admission (the operator command): outcome and codes only, never the source's text.
-  'content.scroll_admitted': {
-    severity: 'by-call',
-    module: 'content',
-    fields: ['outcome', 'reasonCode', 'count', 'error'],
-  },
   // An operator's decision on a v2 library Scroll at the review gate (D-138): the recipe key (`context`), what
   // happened (`outcome`: released, already_released, rejected, already_rejected or refused), the revision and,
   // for a refusal, its code. Never text of the Scroll or the reason given. Who and when are in `content.revision_reviews`.
@@ -211,16 +205,6 @@ export const diagnosticCatalogue = {
     module: 'content',
     fields: ['context', 'outcome', 'reasonCode', 'count', 'durationMs'],
   },
-  // One delivery of the support check of a stored library Scroll revision (D-415): the library recipe key (`context`, `unknown_recipe` for
-  // an asset the plan does not name), what became of it (`outcome`: stored, reused, paused, not_found, skipped), the stored state's code and the
-  // revision. `count` is the paid requests it sent. Never a sentence, a passage or a note of the checker.
-  'content.library_support_checked': {
-    severity: 'info',
-    module: 'content',
-    fields: ['context', 'outcome', 'reasonCode', 'revision', 'count', 'durationMs'],
-  },
-  // The sweep that hands held library revisions with no support check to the check queue (D-415): how many it handed over. Counts only.
-  'content.library_support_swept': { severity: 'info', module: 'content', fields: ['count'] },
   // A Scroll the release policy released by itself (#674, D-418): the topic (`context`) and the revision. Never the Scroll. Who and when are in
   // `content.revision_reviews` (`decided_by` is `policy:<name>`).
   'content.release_policy_released': {
@@ -241,12 +225,6 @@ export const diagnosticCatalogue = {
     severity: 'by-call',
     module: 'content',
     fields: ['context', 'outcome', 'reasonCode', 'revision'],
-  },
-  // The send of a revision's check after the delivery that held it failed. The sweep sends it again; nothing is lost. Codes only.
-  'content.library_support_not_queued': {
-    severity: 'warn',
-    module: 'content',
-    fields: ['context', 'revision', 'error'],
   },
   // A topic catalogue release was made without a deploy (#674, D-419): the topics that became servable once the library had released
   // supply for them. A count and a code only: no topic, no label, no meaning.
@@ -285,7 +263,6 @@ export const diagnosticCatalogue = {
     fields: ['outcome', 'reasonCode', 'count', 'durationMs'],
   },
   // Branches of content threads settled by the sweep (D-049): a count only, never a thread or a person.
-  'scenarios.branches_resolved': { severity: 'info', module: 'scenarios', fields: ['count'] },
   // Places given their look by the operator's backfill (D-102): a count only.
   'scenes.looks_backfilled': { severity: 'info', module: 'scenes', fields: ['count'] },
   // A place left without a look, or a scene refused because the plan and its stored objects disagree (D-102): a code only.

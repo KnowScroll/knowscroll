@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sha256Hex } from './recording.js';
-import { MAX_PICTURE_REQUEST_BYTES, withPictures } from './anthropic/pictures.js';
+import { MAX_PICTURE_REQUEST_BYTES, withPictures } from './pictures.js';
 import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
 import { askingInPlainWords } from './plain-words.js';
 

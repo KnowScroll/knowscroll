@@ -1,11 +1,7 @@
-/** Labelled fixtures for content-thread tests: admitted Reels and Scrolls written straight to the content tables. */
+/** Labelled fixtures for content-thread tests: admitted Reels written straight to the content tables (a Scroll is `storeStory`). */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
-import type { ScrollDocument } from '@knowscroll/scroll-model';
-import { admitDocument } from '@knowscroll/scroll-model/admission';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { seal } from '../../../packages/scroll-model/src/test-support/arbitraries.js';
-import { fixture, type FixtureName } from '../../../packages/scroll-model/src/test-support/fixtures.js';
 import type { FixturePerson } from './fixtures.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -86,42 +82,6 @@ export async function addReelRevision(
     title,
     unit: `ci-reel-${assetId.slice(0, 8)}`,
   });
-}
-
-export interface SeededScroll extends SeededAsset {
-  readonly document: ScrollDocument;
-}
-
-/** One of scroll-model's labelled fixture documents, re-sealed under a fresh asset ID and admitted. */
-export async function seedScroll(db: Kysely<Database>, name: FixtureName): Promise<SeededScroll> {
-  const assetId = randomUUID();
-  await db
-    .insertInto('content.assets')
-    .values({ id: assetId, revision: 1, kind: 'scroll', status: 'admitted' })
-    .execute();
-  const document = await addScrollRevision(db, assetId, 1, fixture(name).document);
-  return { assetId, document };
-}
-
-/** Admits `source` as revision `revision` of an existing Scroll (a correction), sections as given. */
-export async function addScrollRevision(
-  db: Kysely<Database>,
-  assetId: string,
-  revision: number,
-  source: ScrollDocument,
-  sections: ScrollDocument['sections'] = source.sections,
-): Promise<ScrollDocument> {
-  const { sections: _sections, measures: _measures, integrity: _integrity, ...rest } = source;
-  const document = seal(sections, { ...rest, assetId, revision });
-  if (admitDocument(document).kind !== 'valid') throw new Error('CI scroll fixture is not admissible');
-  await insertRevision(db, assetId, revision, {
-    document,
-    documentVersion: 'scroll-document.v1',
-    documentSha256: document.integrity.sha256,
-    title: document.title,
-    unit: document.explanationUnitId,
-  });
-  return document;
 }
 
 /** Declares a series of exact first revisions: parts in the order given. */
