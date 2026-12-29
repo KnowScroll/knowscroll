@@ -65,14 +65,14 @@ describe('the story step', () => {
       value: { kind: 'none', why: 'Nobody is named.' },
     });
   });
-  const planned = (cite: string): string => {
+  const planned = (cite: string, inside: unknown = null): string => {
     const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: [cite] };
     return JSON.stringify({
       follow: 'the keepers',
       wants: 'to keep the light',
       stake: 'three lives',
       beats: [{ ...beat, link: 'open' }, beat, beat, beat, beat],
-      inside: null,
+      inside,
       thread: { object: 'the lamp', opens: 'dark', closes: 'lit', cites: ['e1'] },
       lastLine: 'The lamp was lit again.',
     });
@@ -84,6 +84,10 @@ describe('the story step', () => {
     expect(problems(readStory(planned('e1'), input))).toBe('');
     const asked = { ...input, brief: 'Three keepers. Show how the lamp turns.' };
     expect(problems(readStory(planned('e1'), asked))).toContain('the subject asks to show how it works');
+    const step = { text: 'the lamp turns', cites: ['e1'] };
+    // Wrapped in a list, or as the bare steps: it is the same answer.
+    for (const inside of [{ beat: 2, steps: [step, step] }, [{ beat: 2, steps: [step, step] }], [step, step]])
+      expect(problems(readStory(planned('e1', inside), asked))).toBe('');
   });
 });
 
