@@ -49,10 +49,6 @@ const compositionRoots = [
   '^apps/worker/src/topic-growth-jobs\\.ts$',
   // The page-finding commands compose the web search, the research fetch and the search ledger (#895).
   '^apps/worker/src/research-search-operator\\.ts$',
-  // The live code picture commands store, list and retire the programs of a revision's pictures (#895, D-480).
-  '^apps/worker/src/live-picture-operator\\.ts$',
-  // The live picture generator composes the production harness (the MiniMax writer, the Sonnet judge), Chrome and the store (#895, D-483).
-  '^apps/worker/src/live-picture-make-operator\\.ts$',
   // The story command composes the production harness (the writer and the model that sees), Chrome and the production use case (#1130, D-526).
   '^apps/worker/src/story-operator\\.ts$',
   '^apps/worker/src/story-arm\\.ts$',

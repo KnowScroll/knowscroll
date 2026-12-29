@@ -20,7 +20,6 @@ import {
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
   READ_ENCOUNTER_TOPICS,
-  READ_REVISION_TOPICS,
   READ_SAVED_METADATA,
   READ_SAVED_PAGE_METADATA,
   READ_PUBLIC_CONTENT,
@@ -63,7 +62,6 @@ import {
   type CheckAssetAudience,
   type ReelOrders,
   type RenderScroll,
-  type ReadRevisionTopics,
 } from '../public.js';
 import {
   readDiscoveryCandidates,
@@ -72,7 +70,6 @@ import {
   readContinuations,
   resolveContinuityLink,
   readEncounterTopics,
-  makeReadRevisionTopics,
   readSavedMetadata,
   readSavedPageMetadata,
   readEncounterAttribution,
@@ -257,11 +254,6 @@ export function contentRenderProviders(tokens: { readonly database: symbol }) {
       useFactory: (db: Kysely<Database>): RenderScroll => makeRenderScroll(db),
     },
     {
-      provide: READ_REVISION_TOPICS,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>): ReadRevisionTopics => makeReadRevisionTopics(db),
-    },
-    {
       provide: READ_PUBLIC_CONTENT,
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>) => makeReadPublicContent(db),
@@ -340,27 +332,7 @@ export { fetchResearchWithLinks } from '../../../infrastructure/research/public-
 export { makeFindPages, countFreshPages, type FindPages, type FindPagesResult } from '../production/find-pages.js';
 export { listSearches, writeOffSearch, SEARCH_STATES, type SearchState } from './research-searches.js';
 export { fetchResearchPage } from '../../../infrastructure/research/public-pages.js';
-export {
-  listLivePictures,
-  makeReadLivePictures,
-  putLivePicture,
-  retireLivePicture,
-  type LivePictureListing,
-  type PutLivePicture,
-  type PutLivePictureResult,
-} from './live-picture-store.js';
 export { serperSearch } from '../../../infrastructure/research/serper.js';
-/**
- * The live code generator's adapters (#895, D-480): the candidates and the stored document of one (reads only) and the checker, which drives the
- * installed Chrome. Playwright is loaded when the checker first runs, never at start-up.
- */
-export {
-  listLivePictureCandidates,
-  readLivePictureSource,
-  type LivePictureCandidate,
-  type LivePictureSource,
-} from './live-picture-candidates.js';
-export { LiveCheckerUnavailable, makeLiveProgramChecker, type LiveProgramChecker } from './live-picture-checker.js';
 /** The topic growth pass's session advisory lock: one pass at a time, on one dedicated connection, with no transaction across a model call. */
 export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),

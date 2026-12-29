@@ -8,7 +8,6 @@
  * an operator-owned admission capability and never record who consumed content.
  */
 export * from './public/production.js';
-export * from './public/live-pictures.js';
 export * from './public/asset-facts.js';
 export * from './public/catalogue.js';
 export * from './public/coverage.js';

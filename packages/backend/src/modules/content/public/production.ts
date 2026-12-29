@@ -39,8 +39,6 @@ export type {
  */
 export { sweepReleasePolicyQueue } from '../production/release-policy-events.js';
 export { libraryRecipes, planLibraryProduction, planRegeneration } from '../domain/library/serving.js';
-/** What the picture judge costs, for the operator's output (#895). */
-export { SONNET_PRICES } from '../domain/sonnet-prices.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,

@@ -4,11 +4,11 @@ import { parseMessagesReply, parseUsage, providerErrorCode } from './reply.js';
 import { interruptionCode, type StreamDeadline } from './transport.js';
 
 /**
- * A streamed Messages answer (D-485), read from the server-sent events that the Anthropic API and MiniMax's Anthropic-compatible route
- * both send for `"stream": true`. The events are assembled into the very body a non-streaming call returns, and that body goes through
+ * A streamed Messages answer (D-485), read from the server-sent events that MiniMax's Anthropic-compatible route
+ * sends for `"stream": true`. The events are assembled into the very body a non-streaming call returns, and that body goes through
  * `parseMessagesReply`: the model check (D-031), the thinking framing, the stop reason, the usage and the remote id are read in one place.
  *
- * Event shapes, from the Anthropic streaming reference (the `claude-api` skill's raw-HTTP streaming example and its latency probe):
+ * Event shapes, from the route's streaming reference:
  * `message_start` (`message`: id, model, usage), `content_block_start` (`index`, `content_block`), `content_block_delta` (`index`, `delta`:
  * `text_delta` with `text`, `thinking_delta` with `thinking`, `signature_delta`, `input_json_delta`), `content_block_stop`, `message_delta`
  * (`delta.stop_reason`, cumulative `usage`), `message_stop`, `ping` and `error` (`error.type`). A new event type is ignored. MiniMax's page

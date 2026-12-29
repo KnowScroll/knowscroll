@@ -1,11 +1,11 @@
-import { canonicalJson, type CanonicalJson } from '../../../infrastructure/receipts/canonical.js';
-import { ModelNotSentError, type ModelPort, type ModelReply } from '../../application/ports.js';
-import { sha256Hex } from '../recording.js';
+import { canonicalJson, type CanonicalJson } from '../../infrastructure/receipts/canonical.js';
+import { ModelNotSentError, type ModelPort, type ModelReply } from '../application/ports.js';
+import { sha256Hex } from './recording.js';
 
 /** The picture types a Messages image block accepts. */
 export type PictureMediaType = 'image/png' | 'image/jpeg' | 'image/webp';
 
-/** One picture the judge looks at: its type and its bytes (a screenshot). */
+/** One picture the model looks at: its type and its bytes (a screenshot). */
 export interface PictureAttachment {
   readonly mediaType: PictureMediaType;
   readonly bytes: Uint8Array;
@@ -15,9 +15,9 @@ export interface PictureAttachment {
 
 /** At most this many pictures in one request. */
 export const MAX_PICTURES = 8;
-/** The largest picture, in bytes (the API's own bound is 5 MB per image once encoded; this keeps the base64 form under it). */
+/** The largest picture, in bytes (the base64 form stays under 5 MB). */
 export const MAX_PICTURE_BYTES = 3_500_000;
-/** The largest wire body a picture request may be, with its pictures inline: the API accepts 32 MB, this is well inside it. */
+/** The largest wire body a picture request may be, with its pictures inline. */
 export const MAX_PICTURE_REQUEST_BYTES = 28 * 1024 * 1024;
 
 const decoder = new TextDecoder();
@@ -33,7 +33,7 @@ type StoredPicture = {
 type StoredLabel = { readonly type: 'text'; readonly text: string };
 
 /**
- * A `ModelPort` over `inner` that also shows the model pictures, for one request set (the picture judge, #895).
+ * A `ModelPort` over `inner` that also shows the model pictures, for one request set (the look at a story's pictures, D-525).
  *
  * The attempt ledger keeps the exact request bytes (at most 256 KiB, a database limit) and their hash, and a screenshot is larger than
  * that. So the request that is **stored and hashed** names each picture by its SHA-256, its type and its size

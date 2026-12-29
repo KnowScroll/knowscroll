@@ -93,12 +93,6 @@ export type ResolveContinuityLink = (
   },
 ) => Promise<ContinuityLink | undefined>;
 export type ReadEncounterTopics = (scope: PersonalScopeTx, ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
-/**
- * The topics of one admitted Scroll revision, read on the pool: the same rows as {@link ReadEncounterTopics} for a
- * lock-free read that holds no personal transaction (experience's `readExposureDocument`). Public catalogue data; an
- * empty list for a revision that is not admitted, under review or has none.
- */
-export type ReadRevisionTopics = (ref: EncounterRef) => Promise<readonly TopicAttribution[]>;
 export type ReadSavedMetadata = (
   scope: PersonalScopeTx,
   refs: readonly EncounterRef[],
@@ -134,7 +128,6 @@ export type ReadSeriesTotal = (
 export const READ_SERIES_TOTAL = Symbol('content.readSeriesTotal');
 export const RESOLVE_CONTINUITY_LINK = Symbol('content.resolveContinuityLink');
 export const READ_ENCOUNTER_TOPICS = Symbol('content.readEncounterTopics');
-export const READ_REVISION_TOPICS = Symbol('content.readRevisionTopics');
 export const READ_SAVED_METADATA = Symbol('content.readSavedMetadata');
 /** Historical attribution only: no document/provenance or permission to open withdrawn content. */
 export type EncounterAttribution = Pick<

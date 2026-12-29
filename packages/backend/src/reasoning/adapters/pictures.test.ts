@@ -1,26 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { ModelNotSentError } from '../../application/ports.js';
-import { sha256Hex } from '../recording.js';
-import { makeAnthropicModelPort, type AnthropicSettings } from './anthropic-model.js';
+import { ModelNotSentError } from '../application/ports.js';
+import { sha256Hex } from './recording.js';
+import { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-model.js';
 import { MAX_PICTURE_BYTES, MAX_PICTURES, withPictures, type PictureAttachment } from './pictures.js';
 
 /** CI fixtures: bytes that are not real images, a fake `fetch`, no network and no provider. */
-const settings: AnthropicSettings = {
-  apiKey: 'sk-ant-FIXTUREfixtureFIXTUREfixture0000',
-  model: 'claude-sonnet-5-5',
+const settings: MiniMaxSettings = {
+  apiKey: 'sk-cp-FIXTUREfixtureFIXTUREfixture0000',
+  model: 'MiniMax-M3',
   requestTimeoutMs: 1_000,
+  quotaTimeoutMs: 1_000,
+  quotaFloorPercent: 25,
   maxReplyBytes: 4_096,
   maxRequestBytes: 1_000_000,
 };
 const first: PictureAttachment = { mediaType: 'image/png', bytes: new Uint8Array([137, 80, 78, 71, 1, 2, 3]) };
 const second: PictureAttachment = { mediaType: 'image/jpeg', bytes: new Uint8Array([255, 216, 255, 9, 8, 7, 6]) };
-const request = { system: 'judge instructions', user: 'is it good?', maxOutputTokens: 512, effort: 'high' as const };
+const request = { system: 'look instructions', user: 'is it good?', maxOutputTokens: 512, effort: 'high' as const };
 const signal = () => new AbortController().signal;
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 const okBody = JSON.stringify({
-  id: 'msg_fixture_judge',
-  model: 'claude-sonnet-5-5',
+  id: 'msg_fixture_look',
+  model: 'MiniMax-M3',
   content: [{ type: 'text', text: '{"text": "fine"}' }],
   stop_reason: 'end_turn',
   usage: { input_tokens: 1_700, output_tokens: 40 },
@@ -32,7 +34,7 @@ function portOver(pictures: readonly PictureAttachment[]) {
     calls.push(init ?? {});
     return Promise.resolve(new Response(okBody));
   }) as unknown as typeof fetch;
-  return { port: withPictures(makeAnthropicModelPort(settings, impl), pictures), calls };
+  return { port: withPictures(makeMiniMaxModelPort(settings, impl), pictures), calls };
 }
 
 describe('showing the model pictures through the shared transport', () => {
@@ -40,7 +42,7 @@ describe('showing the model pictures through the shared transport', () => {
     const { port } = portOver([first, second]);
     const stored = decode(port.encode(request));
     const body = JSON.parse(stored) as { messages: { content: Record<string, unknown>[] }[]; model: string };
-    expect(body.model).toBe('claude-sonnet-5-5');
+    expect(body.model).toBe('MiniMax-M3');
     expect(body.messages[0]?.content).toEqual([
       { type: 'picture-ref', sha256: sha256Hex(first.bytes), media_type: 'image/png', bytes: 7 },
       { type: 'picture-ref', sha256: sha256Hex(second.bytes), media_type: 'image/jpeg', bytes: 7 },
@@ -60,7 +62,6 @@ describe('showing the model pictures through the shared transport', () => {
     const wire = JSON.parse(decode(calls[0]?.body as Uint8Array)) as {
       messages: { role: string; content: Record<string, unknown>[] }[];
       thinking: unknown;
-      output_config: unknown;
     };
     expect(wire.messages[0]?.content).toEqual([
       {
@@ -74,8 +75,7 @@ describe('showing the model pictures through the shared transport', () => {
       { type: 'text', text: 'is it good?' },
     ]);
     expect(decode(calls[0]?.body as Uint8Array)).not.toContain('picture-ref');
-    expect(wire.thinking).toEqual({ type: 'adaptive' });
-    expect(wire.output_config).toEqual({ effort: 'high' });
+    expect(wire.thinking).toEqual({ type: 'disabled' });
     expect(reply).toMatchObject({
       answer: { kind: 'text', text: '{"text": "fine"}', stop: 'end' },
       usage: { inputTokens: 1_700, outputTokens: 40 },
@@ -114,10 +114,9 @@ describe('showing the model pictures through the shared transport', () => {
     ).toThrow('unsupported picture type');
   });
 
-  it('keeps the provider, the model and the no-quota answer of the port it wraps', async () => {
+  it('keeps the provider and the model of the port it wraps', () => {
     const { port } = portOver([first]);
-    expect(port.provider).toBe('anthropic');
-    expect(port.model).toBe('claude-sonnet-5-5');
-    expect(await port.observeQuota(signal())).toMatchObject({ verdict: 'not_applicable' });
+    expect(port.provider).toBe('minimax');
+    expect(port.model).toBe('MiniMax-M3');
   });
 });

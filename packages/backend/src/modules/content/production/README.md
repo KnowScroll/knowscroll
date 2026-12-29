@@ -42,7 +42,7 @@ Every recipe is made this way, and there is no other writer (D-536).
 - `story-stage.ts` decides what a stop means: a spent budget leaves the job open, an answer that may still be on its way ends it as
   `unknown`, a story that cannot be put right rejects the take. A failure of Chrome or of the database ends nothing.
 - `story-scroll.ts` makes the document and its evidence. Only cited passages are kept.
-- The stills for the check come from `adapters/story-stills.ts`: the pen and the fonts of the app, photographed by the Chrome of the live pictures.
+- The stills for the check come from `adapters/story-stills.ts`: the pen and the fonts of the app, photographed by a headless Chrome.
 
 A story takes about an hour, so its queue is made for that: a claim holds six hours, and the worker renews it every minute. A worker that
 died is noticed after two, and the next delivery goes on. While one delivery works it holds a lock named by the recipe, so a second one, or a

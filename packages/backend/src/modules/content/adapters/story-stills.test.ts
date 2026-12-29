@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MANCHESTER } from '../../../../../scroll-model/src/scroll/test-support/manchester.js';
 import { drawingsOf, makeStoryStills } from './story-stills.js';
 
-// The browser of the live picture checker's test: without one, only the drawings are checked.
+// Without a browser, only the drawings are checked.
 const chromePath =
   process.env['KS_LIVE_PICTURE_CHROME_PATH'] ??
   (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : chromium.executablePath());

@@ -70,7 +70,6 @@
   "apps/client/features/universe/voyage/outer/use-outer-friends.test.tsx": 1,
   "apps/client/features/visit/visit-crossing-screen.test.tsx": 2,
   "apps/client/features/visit/visit-screen.test.tsx": 1,
-  "packages/backend/src/modules/content/production/live-picture/make.test.ts": 1,
   "packages/backend/src/modules/operator/application/read-panels.test.ts": 1,
   "packages/backend/src/reasoning/adapters/minimax/minimax-model.test.ts": 1,
   "packages/client-core/src/conversation-thread.test.ts": 1,

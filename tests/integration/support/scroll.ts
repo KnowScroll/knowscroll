@@ -29,7 +29,6 @@ import {
   CATALOGUE,
   CHECK_ASSET_AUDIENCE,
   RENDER_SCROLL,
-  READ_REVISION_TOPICS,
   type ImportEditorialScroll,
   type RenderScroll,
 } from '@knowscroll/backend/modules/content';
@@ -249,10 +248,6 @@ export async function scrollUseCases(
     ),
   ]);
   values.set(RENDER_SCROLL, buildFromProviders(contentRenderProviders({ database: DATABASE }), RENDER_SCROLL, values));
-  values.set(
-    READ_REVISION_TOPICS,
-    buildFromProviders(contentRenderProviders({ database: DATABASE }), READ_REVISION_TOPICS, values),
-  );
   values.set(
     CHECK_ASSET_AUDIENCE,
     buildFromProviders(assetAudienceProviders({ database: DATABASE }), CHECK_ASSET_AUDIENCE, values),

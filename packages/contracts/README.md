@@ -56,7 +56,7 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 | `src/router.ts` | `apiContract`: every HTTP route the API serves |
 | `src/content.ts` | Re-export of the canonical `ScrollDocument` (`scroll-document.v1`) and `ClientCapabilities` from `@knowscroll/scroll-model`; never copied, and never its internal provenance or producer entries |
 | `src/saved-page.ts` | Versioned live Saved keyset pages, exact membership/format/availability rows and closed private list problems |
-| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` (its response carries an optional `pictureStyle`, one of scroll-model's `PICTURE_STYLE_IDS`, chosen by the Scroll's primary topic; absent for a Scroll with no topic, ignored by an older client) |
+| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` |
 | `src/navigation.ts` | Composer session discovery, `POST /v1/experience/navigate`, semantic intents, prepared public offers, ready/pending/exhausted receipt outcomes and offer activation |
 | `src/region-encounter.ts` | U04 side-effect-free preview, exact displayed-target Open expectation, scoped Composer outcome and closed problems |
 | `src/formation-presentation.ts` | U05 read, cross-device claim/current eligibility and shown/skipped terminal acknowledgement |
@@ -104,9 +104,7 @@ minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats
 the first picture of a document v3, drawn whole: every item reached, nothing lit, D-482). With a picture frame, an optional `pictureStyle`
 is the Scroll's picture style (its primary topic's, D-455), so the cover draws its picture as the opened Scroll does; a
 cover with no picture frame never carries one (#895). The title and dek stay in `metadata`.
-`ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most
-16 000 characters): the live code programs of the served revision, sent only to a client that declared `livePictures: 1` in
-`ClientCapabilities` and only in a world with the switch on (#895, D-480); an older client ignores it. The
+The
 server sends the newest version the document can make of those a session declared in `capabilities.documentSchemas` (`declaredCoverSchemas`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
 key. An offer stored without a cover still parses. `ClientCapabilities` (scroll-model's, re-exported here) has an optional

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LIVE_PICTURE_KIT_VERSION, LIVE_PICTURES_MAX, LIVE_PROGRAM_MAX_CHARS } from '@knowscroll/scroll-model';
 import { ExposureDocumentResponseSchema } from './index.js';
 
 /** scroll-model's labelled CI fixtures: a Scroll v1, a v2 with a stage and a document v3. Not product content. */
@@ -26,48 +25,6 @@ describe('the served document of an exposure', () => {
     const document = fixture(file);
     const parsed = ExposureDocumentResponseSchema.parse(response(document));
     expect(parsed.document).toEqual(document);
-  });
-
-  it('carries live pictures when the server sent some, parses without them, and refuses a malformed one', () => {
-    const document = fixture('seasons-v3-ci');
-    const live = {
-      pictureId: 'p1',
-      program: 'kit.finish(300);',
-      kitVersion: LIVE_PICTURE_KIT_VERSION,
-      title: 'The tilt',
-      controls: 'Drag the globe.',
-    };
-    expect(ExposureDocumentResponseSchema.parse({ ...response(document), livePictures: [live] }).livePictures).toEqual([
-      live,
-    ]);
-    expect(ExposureDocumentResponseSchema.parse(response(document)).livePictures).toBeUndefined();
-    for (const bad of [
-      { ...live, program: '' },
-      { ...live, program: 'x'.repeat(LIVE_PROGRAM_MAX_CHARS + 1) },
-      { ...live, kitVersion: 'Round 6' },
-      { ...live, extra: 1 },
-      { pictureId: 'p1', kitVersion: 'ink' },
-    ])
-      expect(ExposureDocumentResponseSchema.safeParse({ ...response(document), livePictures: [bad] }).success).toBe(
-        false,
-      );
-    expect(
-      ExposureDocumentResponseSchema.safeParse({
-        ...response(document),
-        livePictures: Array.from({ length: LIVE_PICTURES_MAX + 1 }, () => live),
-      }).success,
-    ).toBe(false);
-  });
-
-  it('carries the picture style of the Scroll when it has one, and parses without it', () => {
-    const document = fixture('seasons-v3-ci');
-    expect(ExposureDocumentResponseSchema.parse({ ...response(document), pictureStyle: 'notebook' }).pictureStyle).toBe(
-      'notebook',
-    );
-    expect(ExposureDocumentResponseSchema.parse(response(document)).pictureStyle).toBeUndefined();
-    expect(ExposureDocumentResponseSchema.safeParse({ ...response(document), pictureStyle: 'oil' }).success).toBe(
-      false,
-    );
   });
 
   it('does not strip or admit anything of a document v3: an unknown field is refused, not dropped', () => {

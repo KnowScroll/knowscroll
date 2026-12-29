@@ -110,11 +110,6 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly supplyGrowthDailyCap: number;
   /** `KS_SUPPLY_GROWTH_ENABLED`: the gap loop notices content running out and proposes recipes for it (D-414). Off unless set. */
   readonly supplyGrowthEnabled: boolean;
-  /**
-   * `KS_LIVE_PICTURES_ENABLED`: the document request carries live code programs (model-written interactive pictures, #895, D-480) to a
-   * client that declared it can run them. Off unless set to `1`, and refused outside `dev`, `ci` and `local`: stage and live never serve one.
-   */
-  readonly livePicturesEnabled: boolean;
   /** Quick answers (a short unchecked answer about selected words, D-253) the world may have per UTC day; 0 turns them off. */
   readonly supplyQuickAnswerDailyCap: number;
   /** Quick answers one person may ask per UTC day. */
@@ -311,9 +306,6 @@ export interface ResearchSearchSettings {
 /** Text models the MiniMax token-plan key serves (`MiniMax-M3.1-Flash-Preview` is not one). */
 export const MINIMAX_MODELS = ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7', 'MiniMax-M2.7-highspeed'] as const;
 
-/** Text models the Anthropic key serves for the Scroll writer and the picture judge (a closed list, as for MiniMax). */
-export const ANTHROPIC_MODELS = ['claude-sonnet-5-5'] as const;
-
 /** Daily caps of one budget dimension. */
 export interface ReasoningCap {
   readonly requestsPerDay: number;
@@ -348,47 +340,8 @@ export interface ReasoningSettings {
     readonly quotaFloorPercent: number;
   };
   /**
-   * The Anthropic provider (Claude Sonnet, #895): the Scroll writer's second arm and the picture judge. Present only when
-   * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` (it is then an error to have no valid key); the MiniMax `provider` setting is not
-   * touched by it. `apiKey` is a credential: pass it only to the Anthropic adapter, never to a log. The two role caps are the
-   * writer arm's role (`content.scroll-writer.anthropic`) and the judge's (`content.picture-judge`): each has its own, so
-   * neither shares the MiniMax writer's budget (D-197 amended).
-   */
-  readonly anthropic?: {
-    readonly apiKey: string;
-    readonly model: (typeof ANTHROPIC_MODELS)[number];
-    readonly requestTimeoutMs: number;
-    readonly writerCap: ReasoningCap;
-    readonly judgeCap: ReasoningCap;
-    /** The Sonnet support check's own role cap (`content.library-support-check.anthropic`, D-484): used only when `supportRepairChecker` is `anthropic`. */
-    readonly supportCheckCap: ReasoningCap;
-  };
-  /**
-   * Who checks a draft's sentences against their passages before a Scroll is held (`KS_SCROLL_SUPPORT_REPAIR_CHECKER`, D-484): `minimax` (the default) is
-   * the library support check's role over MiniMax; `anthropic` is a text-only Sonnet check under a role of its own with its own small cap, and needs the
-   * Anthropic provider (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1`). A world's choice, not a writer's: both writer arms are checked by it.
-   */
-  readonly supportRepairChecker: 'minimax' | 'anthropic';
-  /**
-   * The off switch of the writer stage's support repair (`KS_SCROLL_SUPPORT_REPAIR`, D-487): `on` (the default) checks a draft's sentences against their
-   * passages and sends the unsupported ones back once; `off` holds a take as it was held before D-484, with no check and no repair. The Ansible role sets it
-   * for the dev world only.
-   */
-  readonly supportRepair: 'on' | 'off';
-  /**
-   * The live code writer's own role cap (`content.live-picture-writer`, #895, D-480): `KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY` and
-   * `..._TOKENS_PER_DAY`, both or neither. Absent (the default, in every world) the writer may not run: `content live-picture make` refuses.
-   * Ansible gives it to dev only.
-   */
-  readonly livePictureWriterCap?: ReasoningCap;
-  /**
-   * The live code writer streams its answers (D-485): the idle limit and the overall ceiling of a streamed call, replacing the request
-   * deadline for that role alone. Present exactly when `livePictureWriterCap` is (the role cannot run without a cap); defaults 120 s and 900 s.
-   */
-  readonly livePictureWriterStream?: { readonly idleTimeoutMs: number; readonly ceilingMs: number };
-  /**
    * What the steps that make a story may spend a day (`content.story`, D-526): `KS_REASONING_STORY_REQUESTS_PER_DAY` and `..._TOKENS_PER_DAY`,
-   * both or neither. Absent (the default, in every world) no story is made. The steps stream their answers, as the live code writer does.
+   * both or neither. Absent (the default, in every world) no story is made. The steps stream their answers.
    */
   readonly story?: {
     readonly cap: ReasoningCap;
@@ -480,12 +433,6 @@ const supplyGrowthCapVariable = z.coerce.number().int().min(0).max(500).default(
  * coordinator turns it on for dev, and nothing about it moves until then (no signal is recorded, no scan runs, no model is asked).
  */
 const supplyGrowthEnabledVariable = z.enum(['0', '1']).default('0');
-
-/**
- * Worlds that may serve live code pictures (`KS_LIVE_PICTURES_ENABLED=1`, #895, D-480): dev, and the two worlds of tests. Stage and live
- * refuse the setting, whatever a settings file says: the owner chose dev only for now.
- */
-const LIVE_PICTURE_WORLDS: readonly string[] = ['dev', 'ci', 'local'];
 
 /**
  * `KS_SUPPLY_GAP_DEPTH_TARGET`: how many released explanations a planet should hold before the loop stops calling it shallow
@@ -652,7 +599,6 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_PLANNER_CREATE_DAILY_CAP: supplyPlannerCapVariable,
       KS_SUPPLY_GROWTH_DAILY_CAP: supplyGrowthCapVariable,
       KS_SUPPLY_GROWTH_ENABLED: supplyGrowthEnabledVariable,
-      KS_LIVE_PICTURES_ENABLED: z.enum(['0', '1']).default('0'),
       KS_SUPPLY_QUICK_ANSWER_DAILY_CAP: supplyQuickAnswerDailyCapVariable,
       KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP: supplyQuickAnswerPersonCapVariable,
       KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
@@ -683,7 +629,6 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_PLANNER_CREATE_DAILY_CAP',
       'KS_SUPPLY_GROWTH_DAILY_CAP',
       'KS_SUPPLY_GROWTH_ENABLED',
-      'KS_LIVE_PICTURES_ENABLED',
       'KS_SUPPLY_QUICK_ANSWER_DAILY_CAP',
       'KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP',
       'KS_REASONING_ROOM_ENABLED',
@@ -716,10 +661,6 @@ export function readApiConfig(env: Environment): ApiConfig {
     ],
     [parsed.KS_AUTH_ADAPTER === 'test-bearer' && release.nodeEnv !== 'test', 'KS_AUTH_ADAPTER: refused_outside_test'],
     [
-      parsed.KS_LIVE_PICTURES_ENABLED === '1' && !LIVE_PICTURE_WORLDS.includes(release.world),
-      'KS_LIVE_PICTURES_ENABLED: refused_in_this_world',
-    ],
-    [
       parsed.KS_AUTH_ADAPTER === 'test-bearer' && !TEST_ADAPTER_WORLDS.includes(release.world),
       'KS_AUTH_ADAPTER: refused_in_this_world',
     ],
@@ -739,7 +680,6 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyPlannerCreateDailyCap: parsed.KS_SUPPLY_PLANNER_CREATE_DAILY_CAP,
     supplyGrowthDailyCap: parsed.KS_SUPPLY_GROWTH_DAILY_CAP,
     supplyGrowthEnabled: parsed.KS_SUPPLY_GROWTH_ENABLED === '1',
-    livePicturesEnabled: parsed.KS_LIVE_PICTURES_ENABLED === '1',
     supplyQuickAnswerDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_QUICK_ANSWER_DAILY_CAP, release.world),
     supplyQuickAnswerPersonDailyCap: parsed.KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP,
     roomResidentsEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
@@ -950,25 +890,6 @@ export function readOperatorConfig(env: Environment): OperatorConfig {
  * chains requests must outlast this many of them, so its queue derives its claim time from it.
  */
 export const MINIMAX_REQUEST_TIMEOUT_MAX_MS = 300_000;
-/** The same ceiling for the Anthropic transport (`KS_ANTHROPIC_REQUEST_TIMEOUT_MS`): the queue claim and the orphan sweep are sized by it. */
-export const ANTHROPIC_REQUEST_TIMEOUT_MAX_MS = 300_000;
-/**
- * The bounds of a streamed call (D-485). The idle limit stays under undici's own 300 s wait between two chunks of a body, so our timer is the one
- * that fires; the ceiling is the most a streamed call may take in all. Only the live code writer streams, and it is never queued, so
- * `MINIMAX_REQUEST_TIMEOUT_MAX_MS`, which sizes every queue claim, does not change.
- */
-export const STREAM_IDLE_TIMEOUT_MIN_MS = 10_000;
-export const STREAM_IDLE_TIMEOUT_MAX_MS = 240_000;
-export const STREAM_CEILING_MIN_MS = 60_000;
-export const STREAM_CEILING_MAX_MS = 1_800_000;
-
-/**
- * The shape the worker accepts for `ANTHROPIC_API_KEY` when the Sonnet writer is switched on: a Console key, `sk-ant-` and a body of
- * letters, digits, hyphens and underscores (the prefix is the `claude-api` documentation's; the body's length is not documented, so
- * only an empty or obviously short value is refused). An organisation admin key (`sk-ant-admin…`) is refused: it can manage the organisation, and this worker must never hold one. The playbook's check on the key file is the same.
- */
-const ANTHROPIC_API_KEY_SHAPE = /^sk-ant-(?!admin)[A-Za-z0-9_-]{16,}$/u;
-
 const reasoningVariables = z.object({
   KS_REASONING_PRODUCTION_ENABLED: z.enum(['0', '1']).default('0'),
   KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
@@ -982,42 +903,9 @@ const reasoningVariables = z.object({
   KS_MINIMAX_REQUEST_TIMEOUT_MS: positiveInteger(240_000, MINIMAX_REQUEST_TIMEOUT_MAX_MS),
   // At least 1: a floor of 0 would switch the quota check off.
   KS_MINIMAX_QUOTA_FLOOR_PERCENT: z.coerce.number().int().min(1).max(100).default(25),
-  // The Anthropic provider (#895): off by default in every world, and only the worker of a world whose switch is on is given the key.
-  KS_SCROLL_WRITER_ANTHROPIC_ENABLED: z.enum(['0', '1']).default('0'),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  KS_ANTHROPIC_MODEL: z.enum(ANTHROPIC_MODELS).default('claude-sonnet-5-5'),
-  KS_ANTHROPIC_REQUEST_TIMEOUT_MS: positiveInteger(240_000, ANTHROPIC_REQUEST_TIMEOUT_MAX_MS),
-  // The Sonnet writer arm and the picture judge each have a role cap of their own (they are separate role ids), so neither draws on
-  // the MiniMax writer's. The writer's default covers a wave of 11 Scrolls and their repairs; the judge's is small on purpose.
-  KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY: positiveInteger(150, 1_000_000),
-  KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
-  KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY: positiveInteger(40, 1_000_000),
-  KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY: positiveInteger(400_000, 1_000_000_000),
-  // The support repair's checker (D-484): MiniMax's library support check role unless the world says Sonnet. The Sonnet check has a role cap of its
-  // own: a Scroll's check is four or five requests of about 10,000 tokens, so 120 requests a day cover about 25 takes and their rechecks.
-  KS_SCROLL_SUPPORT_REPAIR_CHECKER: z.enum(['minimax', 'anthropic']).default('minimax'),
-  // The support repair's off switch (D-487): on unless the world says off.
-  KS_SCROLL_SUPPORT_REPAIR: z.enum(['on', 'off']).default('on'),
-  KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY: positiveInteger(120, 1_000_000),
-  KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY: positiveInteger(1_200_000, 1_000_000_000),
-  // The live code writer (MiniMax, #895, D-480) has no default: a world with no cap cannot run it. Both or neither.
+  // What the steps of a story may spend a day has no default: a world with no cap makes none. Both or neither.
   KS_REASONING_STORY_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
   KS_REASONING_STORY_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
-  KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
-  KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000_000).optional(),
-  // The live code writer's answers are streamed (D-485): no byte for this long, or this long in all, and the call is `unknown` (never resent).
-  KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS: z.coerce
-    .number()
-    .int()
-    .min(STREAM_IDLE_TIMEOUT_MIN_MS)
-    .max(STREAM_IDLE_TIMEOUT_MAX_MS)
-    .default(120_000),
-  KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: z.coerce
-    .number()
-    .int()
-    .min(STREAM_CEILING_MIN_MS)
-    .max(STREAM_CEILING_MAX_MS)
-    .default(900_000),
   KS_REASONING_GLOBAL_REQUESTS_PER_DAY: positiveInteger(300, 1_000_000),
   KS_REASONING_GLOBAL_TOKENS_PER_DAY: positiveInteger(3_000_000, 1_000_000_000),
   KS_REASONING_SCOPE_REQUESTS_PER_DAY: positiveInteger(60, 1_000_000),
@@ -1049,12 +937,10 @@ const STORY_STREAM = { idleTimeoutMs: 120_000, ceilingMs: 900_000 } as const;
 /**
  * Reasoning variables of the worker (blueprint §15; providers-and-secrets.md). `MINIMAX_API_KEY`
  * is required, and must be a token-plan key (`sk-cp-…`), only when `KS_REASONING_PROVIDER` is
- * `minimax`; `ANTHROPIC_API_KEY` is required, and must be a Console key (`sk-ant-…`), only when
- * `KS_SCROLL_WRITER_ANTHROPIC_ENABLED` is `1`. Neither is ever echoed in a problem.
+ * `minimax`. It is never echoed in a problem.
  */
 function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): ReasoningSettings {
   const key = parsed.MINIMAX_API_KEY;
-  const anthropicKey = parsed.ANTHROPIC_API_KEY;
   crossChecks([
     [
       parsed.KS_REASONING_PROVIDER === 'minimax' && (key === undefined || key === ''),
@@ -1068,39 +954,13 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
       'MINIMAX_API_KEY: invalid_format',
     ],
     [
-      (parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY === undefined) !==
-        (parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY === undefined),
-      'KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY: set_both_or_neither_cap',
-    ],
-    [
       (parsed.KS_REASONING_STORY_REQUESTS_PER_DAY === undefined) !==
         (parsed.KS_REASONING_STORY_TOKENS_PER_DAY === undefined),
       'KS_REASONING_STORY_REQUESTS_PER_DAY: set_both_or_neither_cap',
     ],
-    [
-      parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS < parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
-      'KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS: below_idle_timeout',
-    ],
-    [
-      parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && (anthropicKey === undefined || anthropicKey === ''),
-      'ANTHROPIC_API_KEY: missing_or_wrong_type',
-    ],
-    [
-      parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' &&
-        anthropicKey !== undefined &&
-        anthropicKey !== '' &&
-        !ANTHROPIC_API_KEY_SHAPE.test(anthropicKey),
-      'ANTHROPIC_API_KEY: invalid_format',
-    ],
-    [
-      parsed.KS_SCROLL_SUPPORT_REPAIR_CHECKER === 'anthropic' && parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED !== '1',
-      'KS_SCROLL_SUPPORT_REPAIR_CHECKER: needs_anthropic_enabled',
-    ],
   ]);
   return {
     provider: parsed.KS_REASONING_PROVIDER,
-    supportRepairChecker: parsed.KS_SCROLL_SUPPORT_REPAIR_CHECKER,
-    supportRepair: parsed.KS_SCROLL_SUPPORT_REPAIR,
     productionEnabled: parsed.KS_REASONING_PRODUCTION_ENABLED === '1',
     roomEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomGeneration: parsed.KS_REASONING_ROOM_GENERATION,
@@ -1112,40 +972,6 @@ function reasoningSettings(parsed: z.infer<typeof reasoningVariables>): Reasonin
             model: parsed.KS_MINIMAX_MODEL,
             requestTimeoutMs: parsed.KS_MINIMAX_REQUEST_TIMEOUT_MS,
             quotaFloorPercent: parsed.KS_MINIMAX_QUOTA_FLOOR_PERCENT,
-          },
-        }
-      : {}),
-    ...(parsed.KS_SCROLL_WRITER_ANTHROPIC_ENABLED === '1' && anthropicKey !== undefined
-      ? {
-          anthropic: {
-            apiKey: anthropicKey,
-            model: parsed.KS_ANTHROPIC_MODEL,
-            requestTimeoutMs: parsed.KS_ANTHROPIC_REQUEST_TIMEOUT_MS,
-            writerCap: {
-              requestsPerDay: parsed.KS_REASONING_ANTHROPIC_WRITER_REQUESTS_PER_DAY,
-              tokensPerDay: parsed.KS_REASONING_ANTHROPIC_WRITER_TOKENS_PER_DAY,
-            },
-            judgeCap: {
-              requestsPerDay: parsed.KS_REASONING_PICTURE_JUDGE_REQUESTS_PER_DAY,
-              tokensPerDay: parsed.KS_REASONING_PICTURE_JUDGE_TOKENS_PER_DAY,
-            },
-            supportCheckCap: {
-              requestsPerDay: parsed.KS_REASONING_SUPPORT_CHECK_REQUESTS_PER_DAY,
-              tokensPerDay: parsed.KS_REASONING_SUPPORT_CHECK_TOKENS_PER_DAY,
-            },
-          },
-        }
-      : {}),
-    ...(parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY !== undefined &&
-    parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY !== undefined
-      ? {
-          livePictureWriterCap: {
-            requestsPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_REQUESTS_PER_DAY,
-            tokensPerDay: parsed.KS_REASONING_LIVE_PICTURE_WRITER_TOKENS_PER_DAY,
-          },
-          livePictureWriterStream: {
-            idleTimeoutMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_IDLE_MS,
-            ceilingMs: parsed.KS_LIVE_PICTURE_WRITER_STREAM_CEILING_MS,
           },
         }
       : {}),
@@ -1681,63 +1507,7 @@ export function readScrollProductionOperatorConfig(env: Environment): ScrollProd
   };
 }
 
-/**
- * Where the live code generator finds Chrome and the frame (`content live-picture make`, #895, D-480): the Chrome to drive
- * (`KS_LIVE_PICTURE_CHROME_PATH`, default `/usr/bin/google-chrome`), the folder holding `live-frame.html` and `live-frame.js`, which is the
- * client export the web serves (`KS_LIVE_PICTURE_FRAME_DIR`, required), where the pen's two fonts are looked for (`KS_LIVE_PICTURE_FONT_DIR`,
- * the frame folder when unset), and whether Chrome may start without its own sandbox (`KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1`, off by default).
- */
-export interface LivePictureMakeConfig extends ScrollProductionOperatorConfig {
-  readonly livePictures: {
-    readonly chromePath: string;
-    readonly frameDir: string;
-    readonly fontDir?: string;
-    readonly noSandbox: boolean;
-  };
-}
-
-/**
- * The live code generator's configuration: the Scroll production operator's (world, database, harness and caps) plus the checker's. Refused in
- * every world but dev, ci and local, like the API's `KS_LIVE_PICTURES_ENABLED`, and in a world where that switch is not `1`: the command never
- * runs where nothing would serve what it makes. Throws one `ConfigurationError` listing every problem.
- */
-export function readLivePictureMakeConfig(env: Environment): LivePictureMakeConfig {
-  const production = readScrollProductionOperatorConfig(env);
-  const [live] = combineChecks(
-    checkEnvironment(
-      z.object({
-        KS_LIVE_PICTURES_ENABLED: z.enum(['0', '1']).default('0'),
-        KS_LIVE_PICTURE_CHROME_PATH: z.string().min(1).max(512).default('/usr/bin/google-chrome'),
-        KS_LIVE_PICTURE_FRAME_DIR: z.string().min(1).max(512).optional(),
-        KS_LIVE_PICTURE_FONT_DIR: z.string().min(1).max(512).optional(),
-        KS_LIVE_PICTURE_CHROME_NO_SANDBOX: z.enum(['0', '1']).default('0'),
-      }),
-      pick(env, [
-        'KS_LIVE_PICTURES_ENABLED',
-        'KS_LIVE_PICTURE_CHROME_PATH',
-        'KS_LIVE_PICTURE_FRAME_DIR',
-        'KS_LIVE_PICTURE_FONT_DIR',
-        'KS_LIVE_PICTURE_CHROME_NO_SANDBOX',
-      ]),
-    ),
-  );
-  crossChecks([
-    [!LIVE_PICTURE_WORLDS.includes(production.world), 'KS_WORLD: live_pictures_refused_in_this_world'],
-    [live.KS_LIVE_PICTURES_ENABLED !== '1', 'KS_LIVE_PICTURES_ENABLED: not_enabled'],
-    [live.KS_LIVE_PICTURE_FRAME_DIR === undefined, 'KS_LIVE_PICTURE_FRAME_DIR: missing'],
-  ]);
-  return {
-    ...production,
-    livePictures: {
-      chromePath: live.KS_LIVE_PICTURE_CHROME_PATH,
-      frameDir: live.KS_LIVE_PICTURE_FRAME_DIR ?? '',
-      ...(live.KS_LIVE_PICTURE_FONT_DIR === undefined ? {} : { fontDir: live.KS_LIVE_PICTURE_FONT_DIR }),
-      noSandbox: live.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
-    },
-  };
-}
-
-/** A Chrome that photographs the pictures of a story, and the folder with its two fonts. It is the Chrome of the live pictures, under the same names. */
+/** A Chrome that photographs the pictures of a story, and the folder with its two fonts. The settings keep the names of the pictures they were first made for. */
 export interface StoryStillSettings {
   readonly chromePath: string;
   readonly fontDir: string;
