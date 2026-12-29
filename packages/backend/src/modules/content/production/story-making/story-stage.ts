@@ -60,7 +60,7 @@ async function makeStory(ask: Ask, eyes: Eyes, research: Parameters<typeof tellS
   if (told.kind === 'failed') return { kind: 'refused', code: `story_${told.step}` };
   const staged = await stageStory(ask, eyes, told);
   if (staged.kind === 'failed') return { kind: 'refused', code: `story_${staged.step}` };
-  return { kind: 'made', finished: await finishStory(ask, research, told, staged) };
+  return { kind: 'made', finished: await finishStory(ask, research, told, staged, eyes.questionsLeft) };
 }
 
 /**
@@ -119,7 +119,12 @@ export function makeStoryStage(
     const watch = watching();
     let made: Made;
     try {
-      const eyes = { draw: watch.over(arm.draw), look: watch.over(steps.look), record: watch.over(arm.record) };
+      const eyes = {
+        questionsLeft: steps.left,
+        draw: watch.over(arm.draw),
+        look: watch.over(steps.look),
+        record: watch.over(arm.record),
+      };
       made = await makeStory(watch.over(steps.ask), eyes, { brief: subject.brief, passages, pages });
     } catch (error) {
       const broken = watch.broken();

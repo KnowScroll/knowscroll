@@ -46,10 +46,16 @@ function markOf(track: Track): SketchMark[] {
 export const toStillMarks = ({ marks }: DrawnPicture): readonly StillMark[] =>
   marks.map((mark) => ({ ...looksOf(mark), paths: mark.paths.flatMap((path) => withFewCorners([path]).map(flat)) }));
 
-/** A word as the text writes it. The program may shout it; null when the text does not hold it. */
+const isLetter = (sign: string | undefined): boolean => sign !== undefined && /[\p{L}\p{N}]/u.test(sign);
+/** A word as the text writes it. The program may shout it; null when the text does not hold it, or only as a part of another word. */
 export function asWritten(word: string, text: string): string | null {
-  const at = text.toLowerCase().indexOf(word.toLowerCase());
-  return at < 0 || word === '' ? null : text.slice(at, at + word.length);
+  const [low, wanted] = [text.toLowerCase(), word.toLowerCase()];
+  if (wanted === '') return null;
+  for (let at = low.indexOf(wanted); at >= 0; at = low.indexOf(wanted, at + 1)) {
+    const end = at + wanted.length;
+    if (!isLetter(low[at - 1]) && !isLetter(low[end])) return text.slice(at, end);
+  }
+  return null;
 }
 
 /** The pictures as they are kept: every part once, with its course in each paragraph, and the names that are words of the text. */

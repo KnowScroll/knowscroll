@@ -8,7 +8,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v12';
+export const STORY_WRITER_VERSION = 'story-writer.v13';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -122,7 +122,8 @@ NEVER
 - "In short", "This shows", "Notice", "Imagine", "It turns out", "little did he know", a question to the reader, "learn", "understand", "lesson", "explore", "fascinating", "remarkable".
 - A word about the drawing, the paragraph, the reader or this story itself: "you could draw", "another part of the story".
 - "Not X but Y" as a habit, three examples in a row as a habit, dashes as decoration.
-- The name of a source, a website, or the words "source", "article" or "passage".
+- The name of a source, or the words "source", "article" or "passage".
+- A web address, in the title, the text or a quotation. Call the page by its name: "the Million Dollar Homepage".
 
 ${TRUTH_RULES}
 

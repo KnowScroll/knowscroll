@@ -1,5 +1,5 @@
 import { countWords } from '@knowscroll/scroll-model/producer';
-import type { Fault } from '@knowscroll/scroll-model/admission';
+import { mentionsWebAddress, type Fault } from '@knowscroll/scroll-model/admission';
 import { bannedNames } from '../banned-names.js';
 import {
   showsNothing,
@@ -73,74 +73,70 @@ export function heavyWords(text: string): readonly string[] {
   return [...new Set(words)].toSorted((one, other) => other.length - one.length).slice(0, 4);
 }
 
-/** What makes a text weaker and not wrong. */
-function styleFaults(story: WrittenStory): Fault[] {
-  const faults: Fault[] = [];
-  const counts = story.paragraphs.map((paragraph) => countWords(wordsOfParagraph(paragraph)));
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  const [least, most] = STORY_LIMITS.words.allowed;
-  if (total < least || total > most)
-    faults.push({
-      at: 'paragraphs',
-      problem: `${String(total)} words in all; it must be ${STORY_LIMITS.words.asked.join(' to ')}`,
-    });
-  counts.forEach((count, index) => {
-    const quote = 'quote' in (story.paragraphs[index] ?? {});
-    const limit = quote ? STORY_LIMITS.quoteWords : STORY_LIMITS.paragraphWords;
-    if (count > limit)
-      faults.push({ at: `paragraphs.${String(index)}`, problem: `${String(count)} words; at most ${String(limit)}` });
-  });
-  const figures = story.paragraphs.flatMap(
-    (paragraph) => wordsOfParagraph(paragraph).match(/\d[\d,.]*/gu) ?? [],
-  ).length;
-  if (figures > STORY_LIMITS.figures)
-    faults.push({
-      at: 'paragraphs',
-      problem: `${String(figures)} numbers and dates; keep the ten that the story turns on, never more than ${String(STORY_LIMITS.figures)}`,
-    });
-  if (story.paragraphs.filter((paragraph) => 'quote' in paragraph).length > 2)
-    faults.push({ at: 'paragraphs', problem: 'more than two quotations' });
-  story.paragraphs.forEach((paragraph, index) => {
-    const at = `paragraphs.${String(index)}`;
-    const earlier = seenBefore(story.paragraphs, index);
-    if (earlier >= 0)
-      faults.push({
-        at,
-        problem: `it lets us see the same as paragraph ${String(earlier)} ("${paragraph.see}"). Tell what is different now and let us see that, or join the two and send all paragraphs again`,
-      });
-    if ('quote' in paragraph) return;
-    const heavy = heavyWords(paragraph.text);
-    if (heavy.length > 0)
-      faults.push({
-        at,
-        problem: `it reads like an encyclopedia (${heavy.join(', ')}). Say what happens in short everyday words, or leave the paragraph out`,
-      });
-    const school = SCHOOL_WORDS.exec(paragraph.text);
-    if (school !== null) faults.push({ at, problem: `"${school[0]}" sounds like school; say it another way` });
-    if (paragraph.text.includes('?')) faults.push({ at, problem: 'no questions to the reader' });
-    const aside = ABOUT_ITSELF.exec(paragraph.text);
-    if (aside !== null) faults.push({ at, problem: `"${aside[0]}" talks about the telling; just tell` });
-  });
-  faults.push(...heldFaults(story));
-  const inside = insideOnes(story.paragraphs);
-  if (inside.length > INSIDE_PAGES.paragraphs)
-    faults.push({
-      at: 'paragraphs',
-      problem: `${String(inside.length)} of them (${inside.join(', ')}) play inside a thing; at most ${String(INSIDE_PAGES.paragraphs)} may. Keep the steps that the story turns on, tell what people did out in the world instead of the others, and send all paragraphs again`,
-    });
-  const counted = story.paragraphs.length;
-  if (counted < STORY_LIMITS.paragraphs.min || counted > STORY_LIMITS.paragraphs.max)
-    faults.push({
-      at: 'paragraphs',
-      problem: `${String(counted)} paragraphs; it must be ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)}`,
-    });
-  if (TITLE_QUESTION.test(story.title) || /[:?]/u.test(story.title))
-    faults.push({
-      at: 'title',
-      problem: 'a title is a thing or a moment: no question word, no colon, no question mark',
-    });
-  return faults;
+/** What is wrong with the length and the number of things in the whole. */
+function measureFaults({ paragraphs }: WrittenStory): readonly Fault[] {
+  const total = paragraphs.reduce((sum, paragraph) => sum + countWords(wordsOfParagraph(paragraph)), 0);
+  const figures = paragraphs.flatMap((paragraph) => wordsOfParagraph(paragraph).match(/\d[\d,.]*/gu) ?? []).length;
+  const quotations = paragraphs.filter((paragraph) => 'quote' in paragraph).length;
+  const inside = insideOnes(paragraphs);
+  const { words, paragraphs: pages } = STORY_LIMITS;
+  const wrong = [
+    total < words.allowed[0] || total > words.allowed[1]
+      ? `${String(total)} words in all; it must be ${words.asked.join(' to ')}`
+      : null,
+    figures > STORY_LIMITS.figures
+      ? `${String(figures)} numbers and dates; keep the ten that the story turns on, never more than ${String(STORY_LIMITS.figures)}`
+      : null,
+    quotations > 2 ? 'more than two quotations' : null,
+    inside.length > INSIDE_PAGES.paragraphs
+      ? `${String(inside.length)} of them (${inside.join(', ')}) play inside a thing; at most ${String(INSIDE_PAGES.paragraphs)} may. Keep the steps that the story turns on, tell what people did out in the world instead of the others, and send all paragraphs again`
+      : null,
+    paragraphs.length < pages.min || paragraphs.length > pages.max
+      ? `${String(paragraphs.length)} paragraphs; it must be ${String(pages.min)} to ${String(pages.max)}`
+      : null,
+  ];
+  return wrong.flatMap((problem) => (problem === null ? [] : [{ at: 'paragraphs', problem }]));
 }
+
+/** What is wrong with the length, the sight and the sound of one paragraph. */
+function paragraphFaults(paragraphs: WrittenStory['paragraphs'], index: number): readonly string[] {
+  const paragraph = paragraphs[index];
+  if (paragraph === undefined) return [];
+  const isQuote = 'quote' in paragraph;
+  const text = wordsOfParagraph(paragraph);
+  const [count, most] = [countWords(text), isQuote ? STORY_LIMITS.quoteWords : STORY_LIMITS.paragraphWords];
+  const earlier = seenBefore(paragraphs, index);
+  const always = [
+    count > most ? `${String(count)} words; at most ${String(most)}` : null,
+    earlier >= 0
+      ? `it lets us see the same as paragraph ${String(earlier)} ("${paragraph.see}"). Tell what is different now and let us see that, or join the two and send all paragraphs again`
+      : null,
+  ];
+  const heavy = heavyWords(text);
+  const [school, aside] = [SCHOOL_WORDS.exec(text), ABOUT_ITSELF.exec(text)];
+  const told = [
+    heavy.length > 0
+      ? `it reads like an encyclopedia (${heavy.join(', ')}). Say what happens in short everyday words, or leave the paragraph out`
+      : null,
+    school === null ? null : `"${school[0]}" sounds like school; say it another way`,
+    text.includes('?') ? 'no questions to the reader' : null,
+    aside === null ? null : `"${aside[0]}" talks about the telling; just tell`,
+  ];
+  // Nobody can be asked to say it better who said it long ago.
+  return [...always, ...(isQuote ? [] : told)].filter((problem) => problem !== null);
+}
+
+/** What makes a text weaker and not wrong. */
+const styleFaults = (story: WrittenStory): readonly Fault[] => [
+  ...measureFaults(story),
+  ...story.paragraphs.flatMap((_, index) =>
+    paragraphFaults(story.paragraphs, index).map((problem) => ({ at: `paragraphs.${String(index)}`, problem })),
+  ),
+  ...heldFaults(story),
+  ...(TITLE_QUESTION.test(story.title) || /[:?]/u.test(story.title)
+    ? [{ at: 'title', problem: 'a title is a thing or a moment: no question word, no colon, no question mark' }]
+    : []),
+];
 
 /** What may never reach a reader. */
 function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
@@ -156,9 +152,17 @@ function truthFaults(story: WrittenStory, input: StoryWriterInput): Fault[] {
       for (const run of copiedFrom(text, all, STORY_LIMITS.copyRun))
         faults.push({ at, problem: `copied from a passage: "${run}". Say it in your own words` });
     for (const name of names) if (name.pattern.test(text)) faults.push({ at, problem: name.hint });
+    if (mentionsWebAddress(text))
+      faults.push({
+        at,
+        problem: 'it holds a web address, and no Scroll may. Call the page by its name, without the ending',
+      });
   };
   check('title', story.title, all, false);
   check('dek', story.dek, all, false);
+  story.questions.forEach((question, index) => {
+    check(`questions.${String(index)}`, question, all, false);
+  });
   story.paragraphs.forEach((paragraph, index) => {
     const at = `paragraphs.${String(index)}`;
     const missing = paragraph.cites.filter((handle) => !passages.has(handle));

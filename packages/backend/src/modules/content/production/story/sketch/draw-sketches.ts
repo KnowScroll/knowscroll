@@ -1,12 +1,13 @@
+import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { SketchDrawing, SketchStage, Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, type Ask } from '../ask.js';
+import { askOnce, ROOM, type Ask } from '../ask.js';
 import type { Eyes, Looked } from '../look-at-pictures.js';
 import { badness, pictureFaults } from '../picture-check.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import { CANVAS } from './record-program.js';
 import { checkSketches, type SketchedPage, type SketchedPages } from './sketch-check.js';
-import { askForSketch, askToMendSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
+import { askForSketch, askToMendSketch, programOf, readSketch, weightOf, type SketchToDraw } from './sketch-writer.js';
 
 /** A sketch that was drawn for this story, and what the check made of it. */
 export interface MadeSketch {
@@ -24,7 +25,12 @@ const GOOD_ENOUGH = 1;
 const askedOf = ({ sheet, words, thread, beats }: SketchToDraw['stage']): string =>
   JSON.stringify([sheet, words, thread, beats.map(({ p, shows }) => [p, shows])]);
 const pagesOf = ({ beats }: SketchToDraw['stage'], program: string): SketchedPages =>
-  Object.fromEntries(beats.map(({ p }, picture): [string, SketchedPage] => [p, { program, picture }]));
+  Object.fromEntries(
+    beats.map(({ p, shows }, picture): [string, SketchedPage] => [
+      p,
+      { sketch: beats[0]?.p ?? p, program, picture, shows },
+    ]),
+  );
 const withDrawing = (stage: SketchStage, drawing: SketchDrawing): SketchStage => ({ ...stage, drawing });
 
 /** Draws one sketch and has it checked, until it is right. A repair that makes it worse is thrown away. */
@@ -59,7 +65,7 @@ async function drawSketch(
     const verdicts = await checkSketches(ask, `right-${step}`, wanted.story, pagesOf(stage, programOf(answer)));
     const stills = await eyes.draw(alone(drawing));
     return {
-      stills: new Map(stills.map(({ paragraph, jpeg }) => [paragraph, jpeg])),
+      stills: new Map(stills.map(({ paragraph, drawing }) => [paragraph, drawing])),
       seen: {},
       verdicts,
     };
@@ -70,7 +76,7 @@ async function drawSketch(
   const looked = await check(first.answer, first.result.value, `${name}-0`);
   let best = { answer: first.answer, drawing: first.result.value, looked };
   for (const round of REPAIRS) {
-    if (badness(best.looked.verdicts) <= GOOD_ENOUGH) break;
+    if (badness(best.looked.verdicts) <= GOOD_ENOUGH || eyes.questionsLeft() < ROOM.pictures) break;
     const faults = pictureFaults(alone(best.drawing), best.looked.seen, best.looked.verdicts).map((fault, index) => ({
       ...fault,
       at: fault.at.replace(/^.*\.beats\.(\d+).*$/u, 'u = $1') || String(index),
@@ -88,6 +94,12 @@ async function drawSketch(
   };
 }
 
+/** What all sketches of a story may weigh together. A Scroll has room for its words and its other pictures beside them. */
+const SKETCHES_BYTES = SCROLL_SIZE.bytes - 32 * 1024;
+/** What one sketch may weigh: an equal share, so that a finished story always fits into its document. */
+const shareOf = ({ stages }: Staging): number =>
+  Math.floor(SKETCHES_BYTES / Math.max(2, stages.filter(({ kind }) => kind === 'sketch').length));
+
 /** Draws every sketch of a staging that nobody has drawn yet. `name` tells this round of drawing from the others. */
 export async function drawSketches(
   ask: Ask,
@@ -100,6 +112,7 @@ export async function drawSketches(
   const made: MadeSketch[] = [];
   const stages: Staging['stages'] = [];
   let before: string | null = null;
+  const bytes = shareOf(staging);
   for (const stage of staging.stages) {
     if (stage.kind !== 'sketch') {
       stages.push(stage);
@@ -107,8 +120,14 @@ export async function drawSketches(
     }
     const asked = askedOf(stage);
     const sketch: MadeSketch =
-      known.find((each) => each.asked === asked) ??
-      (await drawSketch(ask, eyes, { stage, story, before }, staging, `sketch-${name}-${stage.beats[0]?.p ?? ''}`));
+      known.find((each) => each.asked === asked && weightOf(each.drawn?.drawing) <= bytes) ??
+      (await drawSketch(
+        ask,
+        eyes,
+        { stage, story, before, bytes },
+        staging,
+        `sketch-${name}-${stage.beats[0]?.p ?? ''}`,
+      ));
     before = sketch.drawn?.program ?? before;
     made.push(sketch);
     stages.push(sketch.drawn === null ? stage : withDrawing(stage, sketch.drawn.drawing));

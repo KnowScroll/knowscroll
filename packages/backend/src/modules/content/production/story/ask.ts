@@ -35,6 +35,11 @@ export interface Answered<Value> {
 /** A check that nobody could read, after its repairs. It proves nothing, so whatever was to be checked must not go on as if it were right. */
 export class NoVerdict extends Error {}
 
+/** How many questions the making may still ask. A story has a bound, so that none can go on for ever. */
+export type QuestionsLeft = () => number;
+/** What a step may need in the worst case. With fewer left it does not begin, and the story goes on as it is: a finished one is not thrown away at the bound. */
+export const ROOM = { pictures: 60, lastHand: 30, joined: 10 } as const;
+
 /** One question with at most two repairs. */
 export async function askOnce<Value>(ask: Ask, step: Mendable<Value>): Promise<Answered<Value>> {
   const { name, request, read, mend, lay, over } = step;

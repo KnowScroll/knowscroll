@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
 import { drawPicture, SvgPen } from '@knowscroll/scroll-stage';
 import type { Eyes, Still } from '../production/story/index.js';
@@ -25,11 +26,13 @@ export function drawingsOf(staging: Staging): readonly { readonly paragraph: str
     });
 }
 
+const hashOf = (svg: string): string => createHash('sha256').update(svg).digest('hex');
+
 /**
  * Draws the pictures of a story for the one who checks them (D-525): with the pen and the fonts of the app, so what is judged is what the reader
  * gets. The browser only turns the SVG into a photograph. It starts for one staging, runs no script and reaches no host.
  *
- * The same drawing is photographed once and kept as long as this function: the making knows a new picture by its bytes, and even with one
+ * The same drawing is photographed once and kept as long as this function. The making knows a picture by the hash of its drawing: even with one
  * painter one photograph in a hundred differs by a few dots.
  */
 export function makeStoryStills(settings: StillSettings): Eyes['draw'] {
@@ -48,6 +51,6 @@ export function makeStoryStills(settings: StillSettings): Eyes['draw'] {
         if (drawing !== undefined) taken.set(drawing.svg, jpeg.toString('base64'));
       });
     }
-    return drawings.map(({ paragraph, svg }) => ({ paragraph, jpeg: taken.get(svg) ?? '' }));
+    return drawings.map(({ paragraph, svg }) => ({ paragraph, jpeg: taken.get(svg) ?? '', drawing: hashOf(svg) }));
   };
 }

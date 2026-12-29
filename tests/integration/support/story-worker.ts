@@ -99,7 +99,10 @@ export function fixtureStoryWorker(
           stages.flatMap(({ beats }) =>
             beats
               .filter((beat) => !('shot' in beat && beat.shot === 'quote'))
-              .map((beat) => ({ paragraph: beat.p, jpeg: Buffer.from(JSON.stringify(beat)).toString('base64') })),
+              .map((beat) => {
+                const drawing = JSON.stringify(beat);
+                return { paragraph: beat.p, jpeg: Buffer.from(drawing).toString('base64'), drawing };
+              }),
           ),
         ),
       photographForLinks: ({ title }) => Promise.resolve(Buffer.from(title)),

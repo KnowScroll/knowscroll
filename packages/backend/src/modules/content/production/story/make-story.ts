@@ -1,6 +1,6 @@
 import type { EvidencePassage } from '../evidence.js';
 import { askOnce, failed, type Ask, type Unfinished } from './ask.js';
-import { cutToProven, mendUntilProven } from './prove-story.js';
+import { cutAndReadAgain, mendUntilProven } from './prove-story.js';
 import type { StepResult } from './step.js';
 import { askForEdit } from './story-editor.js';
 import { askForStory, askToMendStory, citedBy, readStory, type StoryPlan } from './story-plan.js';
@@ -37,7 +37,12 @@ async function writeStory(ask: Ask, input: StoryWriterInput): Promise<StepResult
   const wrong = read.ok ? wordFaults(read.value, input) : { truth: read.faults, style: [] };
   const { result } = await askOnce(ask, {
     name: 'edit',
-    request: askForEdit({ ...input, draft, faults: [...wrong.truth, ...wrong.style] }),
+    // The faults count the paragraphs as they were read, so the editor gets the draft in that form.
+    request: askForEdit({
+      ...input,
+      draft: read.ok ? JSON.stringify(read.value) : draft,
+      faults: [...wrong.truth, ...wrong.style],
+    }),
     read: readWords,
     mend: (reply, faults) => askToMendWords(input, reply, faults),
     lay: layWords,
@@ -73,6 +78,7 @@ export async function tellStory(
   const chosen = chosenFor(plan, research);
   const edited = await writeStory(ask, chosen);
   if (!edited.ok) return failed('edit', edited.faults);
-  const right = cutToProven(await mendUntilProven(ask, edited.value, chosen, research.passages, 'edited'));
+  const proven = await mendUntilProven(ask, edited.value, chosen, research.passages, 'edited');
+  const right = await cutAndReadAgain(ask, proven, chosen, research.passages, 'edited');
   return right.ok ? { kind: 'told', plan, story: right.value.story } : failed('facts', right.faults);
 }

@@ -10,7 +10,7 @@ export { STORY_EDITOR_VERSION } from './story-editor.js';
 export { STORY_PLAN_VERSION } from './story-plan.js';
 export { STORY_WRITER_VERSION, type WrittenStory } from './story-writer.js';
 export { THING_MAKER_VERSION } from './thing-maker.js';
-export type { Ask } from './ask.js';
+export type { Ask, QuestionsLeft } from './ask.js';
 export { tellStory } from './make-story.js';
 export { pagesOf, paragraphIds } from './pages.js';
 export { arePublishable, PICTURE_CHECK_VERSION, Verdict, type LookRequest, type Still } from './picture-check.js';

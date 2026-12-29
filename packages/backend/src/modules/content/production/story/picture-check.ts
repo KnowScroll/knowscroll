@@ -10,12 +10,14 @@ import { readJsonReply, type StepRequest, type StepResult } from './step.js';
  * right for its paragraph. What a model built itself, a sketch or a drawing of its own, is looked at by somebody who does not know the
  * story, because nobody else can say whether it can be recognised.
  */
-export const PICTURE_CHECK_VERSION = 'picture-check.v7';
+export const PICTURE_CHECK_VERSION = 'picture-check.v8';
 
 /** The picture of one paragraph as a reader sees it, without a word of the text. */
 export interface Still {
   readonly paragraph: string;
   readonly jpeg: string;
+  /** The hash of what was drawn. It is the name of the picture: a browser does not paint every photograph of it the same twice. */
+  readonly drawing: string;
 }
 export interface LookRequest extends StepRequest {
   readonly stills: readonly Still[];

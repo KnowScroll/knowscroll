@@ -22,6 +22,7 @@ import {
   type Ask,
   type Eyes,
   type LookRequest,
+  type QuestionsLeft,
   type StepRequest,
 } from '../story/index.js';
 import { STORY_PRODUCTION_VERSION, STORY_REQUEST_BOUND } from '../topics.js';
@@ -80,6 +81,8 @@ export interface StorySteps {
   readonly answered: () => readonly AskedStep[];
   /** Every run that has to be closed with the job. One whose answer was lost stays open, so that nothing sends it again. */
   readonly opened: () => readonly ClosingRun[];
+  /** How many more it may ask before it has to stop. */
+  readonly left: QuestionsLeft;
 }
 
 export const STORY_ROLE_ID = 'content.story';
@@ -228,7 +231,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       return output === null ? '' : JSON.stringify(output);
     },
     look: async (step, request) => {
-      const shows = request.stills.map(({ paragraph, jpeg }) => `${paragraph}:${jpeg}`).join('\n');
+      const shows = request.stills.map(({ paragraph, drawing }) => `${paragraph}:${drawing}`).join('\n');
       const output = await through(models.eyeFor(request), step, request, shows, {
         outputSchema: Said,
         maxOutputTokens: MOST_SEEING_TOKENS,
@@ -237,6 +240,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
     },
     answered: () => answered,
     opened: () => [...opened.values()],
+    left: () => STORY_REQUEST_BOUND - opened.size - lost.size,
   };
 }
 

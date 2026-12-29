@@ -19,8 +19,8 @@ export const SCROLL_SIZE = {
   titleLetters: 60,
   dekLetters: 140,
   questions: { min: 1, max: 3 },
-  /** The whole document, pictures included. */
-  bytes: 96 * 1024,
+  /** The whole document, pictures included. A careful drawing is some 20 KB, and packed for the way a story of 120 KB is one of 25. */
+  bytes: 192 * 1024,
 } as const;
 
 /** The id is what a kept place, a shared moment, a question and the reading record name. It never changes and never moves to other words. */

@@ -1,5 +1,6 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, NoVerdict, type Ask } from './ask.js';
+import { askedAgain } from './step.js';
 import { askWhetherRight, readVerdicts, worseOf, type Seen, type Verdicts } from './picture-check.js';
 import type { Reader } from './picture-readers.js';
 import type { StageWriterInput } from './stage-writer.js';
@@ -30,7 +31,7 @@ export async function comparePictures(
         name: nameFor(step, reader),
         request,
         read: (reply) => readVerdicts(reply, asked),
-        mend: () => request,
+        mend: (reply, faults) => askedAgain(request, reply, faults, 'Answer again with the whole JSON object.'),
       });
       if (!result.ok) throw new NoVerdict(`the ${reader} reader gave no verdict on the pictures (${step})`);
       return result.value;

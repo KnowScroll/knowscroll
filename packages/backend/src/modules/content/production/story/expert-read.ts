@@ -2,7 +2,7 @@ import { shapeFaults } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText } from '../evidence.js';
 import { isProof, sentencesOf, type FactCheckInput, type StorySentence, type Unproven } from './fact-check.js';
-import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
+import { askedAgain, readJsonReply, type StepRequest, type StepResult } from './step.js';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 
 /**
@@ -45,13 +45,8 @@ export function askForExpert({ story, passages }: FactCheckInput): StepRequest {
   return { system: RULES, reply: 'json', user: `THE RESEARCH\n${evidenceText(passages)}\n\nTHE STORY\n${told}` };
 }
 
-export function askExpertAgain(input: FactCheckInput, before: string, faults: readonly Fault[]): StepRequest {
-  const first = askForExpert(input);
-  return {
-    ...first,
-    user: `${first.user}\n\nYOUR ANSWER\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nAnswer again with the whole JSON object.`,
-  };
-}
+export const askExpertAgain = (input: FactCheckInput, before: string, faults: readonly Fault[]): StepRequest =>
+  askedAgain(askForExpert(input), before, faults, 'Answer again with the whole JSON object.');
 
 const Reply = z.object({
   wrong: z.array(z.object({ at: z.string(), words: z.string().min(1), proof: z.string(), problem: z.string().min(3) })),
@@ -62,6 +57,17 @@ const plain = (text: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+
+/** The sentences that a finding is about: the one that holds its words, or those that its words run over. The place alone is often written in another way. */
+function sentencesWith(words: string, at: string, sentences: readonly StorySentence[]): readonly StorySentence[] {
+  const said = plain(words);
+  if (said === '') return [];
+  const place = at.toLowerCase().replace(/^dek$/u, NAMES.dek);
+  const holds = sentences.filter(({ text }) => plain(text).includes(said));
+  const there = holds.find((sentence) => nameOf(sentence.at) === place) ?? holds[0];
+  if (there !== undefined) return [there];
+  return sentences.filter(({ text }) => plain(text) !== '' && said.includes(plain(text)));
+}
 
 /** The sentences that a passage shows to be wrong. A finding without its passage, or about words that nobody wrote, is dropped. */
 export function readExpert(reply: string, { story, passages }: FactCheckInput): StepResult<readonly Unproven[]> {
@@ -74,9 +80,8 @@ export function readExpert(reply: string, { story, passages }: FactCheckInput): 
   return {
     ok: true,
     value: parsed.data.wrong.flatMap(({ at, words, proof, problem }): Unproven[] => {
-      const said = plain(words);
-      const sentence = sentences.find((each) => nameOf(each.at) === at && plain(each.text).includes(said));
-      return sentence === undefined || said === '' || !isProof(proof, texts) ? [] : [{ sentence, words, problem }];
+      if (!isProof(proof, texts)) return [];
+      return sentencesWith(words, at, sentences).map((sentence) => ({ sentence, words, problem }));
     }),
   };
 }

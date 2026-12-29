@@ -88,9 +88,12 @@ function scripted(replies: Readonly<Record<string, string>>) {
     return reply === undefined ? Promise.reject(new Error(`nobody expected ${step}`)) : Promise.resolve(reply);
   };
   const eyes: Eyes = {
+    questionsLeft: () => 150,
     draw: ({ stages }: Staging) =>
       Promise.resolve(
-        stages.flatMap((stage) => stage.beats.map((beat) => ({ paragraph: beat.p, jpeg: JSON.stringify(beat) }))),
+        stages.flatMap((stage) =>
+          stage.beats.map((beat) => ({ paragraph: beat.p, jpeg: '', drawing: JSON.stringify(beat) })),
+        ),
       ),
     look: (step, { stills }) => {
       asked.push(step);
@@ -214,6 +217,15 @@ describe('staging a story', () => {
     expect(asked.at(-1)).toBe('right-1');
   });
 
+  it('begins no new round of pictures when few questions are left, and keeps what it has', async () => {
+    const { ask, eyes, asked } = scripted({ pictures: staging('lamp', 'lit'), 'right-0': FALSE });
+    expect(await stageStory(ask, { ...eyes, questionsLeft: () => 20 }, TOLD)).toMatchObject({
+      kind: 'staged',
+      verdicts: { p2: { verdict: 'false' } },
+    });
+    expect(asked).toEqual(['pictures', 'right-0']);
+  });
+
   it('draws a sketch again until its program is right, and has no picture judged twice', async () => {
     const { ask, eyes, asked, requests } = scripted({
       pictures: SKETCH,
@@ -228,7 +240,8 @@ describe('staging a story', () => {
         stages.flatMap((stage) =>
           stage.beats.map(({ p }) => ({
             paragraph: p,
-            jpeg: stage.kind === 'sketch' ? JSON.stringify(stage.drawing) : p,
+            jpeg: '',
+            drawing: stage.kind === 'sketch' ? JSON.stringify(stage.drawing) : p,
           })),
         ),
       );

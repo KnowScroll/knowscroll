@@ -1,17 +1,17 @@
 import { describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, NoVerdict, type Ask } from './ask.js';
+import { askOnce, NoVerdict, ROOM, type Ask, type QuestionsLeft } from './ask.js';
 import { retold, type Book } from './book.js';
 import { comparePictures } from './compare-pictures.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
 import { pagesOf, paragraphIds, type Page } from './pages.js';
 import { arePublishable, badness, withRepeats, type Verdict, type Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
-import { cutToProven, mendUntilProven } from './prove-story.js';
+import { cutAndReadAgain, mendUntilProven } from './prove-story.js';
 import { doubtsAbout, doubtsOf, isInFrame, withOldWords } from './safe-words.js';
 import { checkSketches } from './sketch/sketch-check.js';
 import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
-import { joined, STORY_LIMITS } from './story-writer.js';
+import { joined, STORY_LIMITS, type WrittenStory } from './story-writer.js';
 import { wordFaults } from './word-faults.js';
 import { askForFit, askToMendFit, readFit, type DrawnPage, type FitRound } from './words-to-pictures.js';
 
@@ -63,7 +63,8 @@ async function fitted(
   const safe = withOldWords(story, left, proven);
   // Old words beside new ones: what code can check is checked once more.
   const { truth } = wordFaults(safe.story, { ...chosen, passages: research.passages });
-  const cut = cutToProven({ story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth });
+  const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth };
+  const cut = await cutAndReadAgain(ask, judged, chosen, research.passages, `${round}ted`);
   const ids = paragraphIds(safe.story);
   const whole = cut.ok ? retold(book, safe.story, left) : null;
   const kept = cut.ok ? cut.value.kept.map((at) => ids[at] ?? '') : [];
@@ -118,12 +119,19 @@ async function orAsBefore(book: Book, step: () => Promise<Book>): Promise<Book> 
 }
 
 /** At most twice: a page that does not fit after the first time is worth one more try, or goes. */
-async function fittedAndCompared(ask: Ask, research: StoryResearch, plan: StoryPlan, drawn: Book): Promise<Book> {
+async function fittedAndCompared(
+  ask: Ask,
+  research: StoryResearch,
+  plan: StoryPlan,
+  drawn: Book,
+  left: QuestionsLeft,
+): Promise<Book> {
+  if (left() < ROOM.lastHand) return drawn;
   const once = await orAsBefore(drawn, async () => {
     const { after } = await fitted(ask, research, plan, drawn, 'fit');
     return comparedAgain(ask, plan, after, 'fitted');
   });
-  if (arePublishable(verdictsOf(once))) return once;
+  if (arePublishable(verdictsOf(once)) || left() < ROOM.lastHand) return once;
   return orAsBefore(once, async () => {
     const { before, after } = await fitted(ask, research, plan, once, 'refit');
     const twice = await comparedAgain(ask, plan, after, 'refitted');
@@ -139,7 +147,7 @@ const MOST_WORDS_OF_TWO = 70;
  * A picture that is still wrong after everything is not shown, and one that shows nothing new is not worth a page: its words stand with the
  * ones before them, under a picture that is right. Where there is no room for them it stays, and the Scroll waits for a person.
  */
-function withoutBadPictures(book: Book): Book {
+function withoutBadPictures(book: Book, isRight: (story: WrittenStory) => boolean): Book {
   // From the end, so that the ids of the pages before stay as they are.
   return book.pages.toReversed().reduce<Book>((left, { id }) => {
     const verdict = left.verdicts[id];
@@ -154,7 +162,8 @@ function withoutBadPictures(book: Book): Book {
     if (both === null) return left;
     const paragraphs = [...left.story.paragraphs.slice(0, at - 1), both, ...left.story.paragraphs.slice(at + 1)];
     const others = left.pages.filter((page) => page.id !== id).map((page) => page.id);
-    return retold(left, { ...left.story, paragraphs }, others) ?? left;
+    const story = { ...left.story, paragraphs };
+    return isRight(story) ? (retold(left, story, others) ?? left) : left;
   }, book);
 }
 
@@ -164,10 +173,13 @@ export async function finishStory(
   research: StoryResearch,
   told: ToldStory,
   staged: StagedPages,
+  left: QuestionsLeft,
 ): Promise<FinishedStory> {
   const drawn: Book = { story: told.story, pages: pagesOf(told.story), ...staged, doubts: {} };
-  const whole = await fittedAndCompared(ask, research, told.plan, drawn);
-  const shorter = withoutBadPictures(whole);
+  const whole = await fittedAndCompared(ask, research, told.plan, drawn, left);
+  const input = { ...chosenFor(told.plan, research), passages: research.passages };
+  const shorter =
+    left() < ROOM.joined ? whole : withoutBadPictures(whole, (story) => wordFaults(story, input).truth.length === 0);
   // A page that took in the words of another one was never compared with them.
   const before = new Set(whole.pages.map(({ text }) => text));
   const book = await orAsBefore(whole, () =>

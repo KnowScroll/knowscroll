@@ -24,6 +24,19 @@ function unclosed(json: string): string {
   return open.join('');
 }
 
+/** Every text as a Scroll may hold it: one line, without spaces at its ends, its letters written in the one usual way. */
+function tidyTexts(value: unknown): unknown {
+  if (typeof value === 'string')
+    return value
+      .replace(/\p{Cs}/gu, '')
+      .normalize('NFC')
+      .replace(/[\p{Cc}\s]+/gu, ' ')
+      .trim();
+  if (Array.isArray(value)) return value.map(tidyTexts);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, tidyTexts(each)]));
+}
+
 /** The one JSON object of a reply. A model that wraps it in a fence or a sentence is still understood; anything else is a fault. */
 export function readJsonReply(text: string): StepResult<unknown> {
   const from = text.indexOf('{');
@@ -31,12 +44,18 @@ export function readJsonReply(text: string): StepResult<unknown> {
   if (from < 0 || to < from) return { ok: false, faults: [{ at: '', problem: 'the answer holds no JSON object' }] };
   const json = text.slice(from, to + 1);
   try {
-    return { ok: true, value: JSON.parse(`${json}${unclosed(json)}`) as unknown };
+    return { ok: true, value: tidyTexts(JSON.parse(`${json}${unclosed(json)}`)) };
   } catch (error) {
     const said = error instanceof Error ? error.message : 'unreadable';
     return { ok: false, faults: [{ at: '', problem: `the answer is not valid JSON: ${said}` }] };
   }
 }
+
+/** The same question with the answer it got and what is wrong with that. `how` says what to send now. */
+export const askedAgain = (first: StepRequest, before: string, faults: readonly Fault[], how: string): StepRequest => ({
+  ...first,
+  user: `${first.user}\n\nYOUR ANSWER\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\n${how}`,
+});
 
 /** The faults as lines of a repair request. */
 export const faultLines = (faults: readonly Fault[]): string =>

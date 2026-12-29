@@ -3,13 +3,13 @@ import { z } from 'zod';
 /**
  * A command of the program: its name, the place in the program that gave it, and what it was told. `set` is a property that was given a value.
  */
-const Told = z.union([z.number(), z.string(), z.boolean(), z.null(), z.array(z.number())]);
+const Told = z.union([z.number(), z.string().max(100), z.boolean(), z.null(), z.array(z.number()).max(20)]);
 const Command = z.tuple([z.string(), z.string()], Told);
 export type Command = z.infer<typeof Command>;
 /** What came of running a program: the commands of each picture, or why there are none. */
 export const Recorded = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('drawn'), pictures: z.array(z.array(Command)) }),
-  z.object({ kind: z.literal('stopped'), why: z.string() }),
+  z.object({ kind: z.literal('stopped'), why: z.string().max(300) }),
 ]);
 export type Recorded = z.infer<typeof Recorded>;
 
@@ -63,10 +63,12 @@ export interface RecordingOrder {
  */
 export function recordProgram({ program, pictures, canvas }: RecordingOrder): unknown {
   const oneOf = (names: readonly string[], name: string): boolean => names.includes(name);
-  const told = (value: unknown): unknown =>
-    typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' || Array.isArray(value)
-      ? value
-      : null;
+  // What comes back is read by us and sent on to a model, so a program cannot make it as long as it likes.
+  const told = (value: unknown): unknown => {
+    if (typeof value === 'string') return value.slice(0, 100);
+    if (Array.isArray(value)) return value.slice(0, 20).map((each) => (typeof each === 'number' ? each : 0));
+    return typeof value === 'number' || typeof value === 'boolean' ? value : null;
+  };
   const placeInProgram = (): string => {
     const lines = (new Error().stack ?? '').split('\n').filter((line) => line.includes('<anonymous>'));
     return lines.map((line) => (/(\d+:\d+)\)?$/u.exec(line) ?? ['', ''])[1]).join('<');
@@ -115,6 +117,6 @@ export function recordProgram({ program, pictures, canvas }: RecordingOrder): un
     }
     return { kind: 'drawn', pictures: all };
   } catch (error) {
-    return { kind: 'stopped', why: error instanceof Error ? error.message : 'it stops with an error' };
+    return { kind: 'stopped', why: error instanceof Error ? error.message.slice(0, 300) : 'it stops with an error' };
   }
 }

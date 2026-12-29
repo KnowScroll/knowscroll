@@ -122,7 +122,7 @@ ks_v2_reasoning_role_requests_per_day: { dev: 300 }
 ks_v2_reasoning_role_tokens_per_day: { dev: 2000000 }
 # Stories (#1130, D-526): every new Scroll is one, and a world makes them only when it has all of this. No world has it yet; setting it is the
 # owner's decision, because it spends the model plan. The two caps are what the steps of all stories may ask in a UTC day
-# (KS_REASONING_STORY_REQUESTS_PER_DAY and _TOKENS_PER_DAY): one story asks 30 to 80 questions, at most 120, and the production caps above count
+# (KS_REASONING_STORY_REQUESTS_PER_DAY and _TOKENS_PER_DAY): one story asks 40 to 115 questions, at most 150, and the production caps above count
 # them too. A world with caps must have a font folder, or its worker would not start: the role refuses it. The release carries the two fonts:
 # `{ dev: /srv/knowscroll/dev/current/worker/fonts }`. The Chrome (/usr/bin/google-chrome for a world not listed) must be installed on the server.
 # The worker's unit forbids new namespaces (RestrictNamespaces, NoNewPrivileges), which Chrome's own sandbox needs, so expect to list the world in

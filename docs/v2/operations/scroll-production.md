@@ -260,7 +260,7 @@ node dist/operator.js content review-show --asset <asset id> --sources          
 node dist/operator.js content release --asset <asset id> --revision <n>         # or reject, with a reason
 ```
 
-One recipe in this shell is `content produce-scroll --topic <key> [--take <n>] [--resume]`. A story takes from a quarter of an hour to an hour and asks 30 to 120 questions. A
+One recipe in this shell is `content produce-scroll --topic <key> [--take <n>] [--resume]`. A story takes from a quarter of an hour to an hour and asks 40 to 150 questions. A
 story is never released by the release policy. Releasing it retires the older Scrolls of its asset and joins it to its series and its coverage.
 
 What to read for: whether each paragraph says what its passages say, whether the pictures show what the paragraph tells, and whether it is a true story and not a list.
@@ -501,7 +501,7 @@ The rules do not change:
 
 A wave is a set of recipes produced, read and released together, each series whole, each Scroll read by a person.
 
-Size it first: a story asks 30 to 120 questions and takes from a quarter of an hour to an hour, and the budget of stories (`KS_REASONING_STORY_REQUESTS_PER_DAY`) and the five-hour MiniMax window decide how many recipes run before a pause.
+Size it first: a story asks 40 to 150 questions and takes from a quarter of an hour to an hour, and the budget of stories (`KS_REASONING_STORY_REQUESTS_PER_DAY`) and the five-hour MiniMax window decide how many recipes run before a pause.
 
 The thirty-five recipes of D-199 go in four waves, one for each system. Every series is inside one wave, so each can be admitted whole once its parts are released.
 

@@ -6,8 +6,11 @@ import { isGeneratedRecipeKey, type GeneratedRecipeKey } from '../domain/library
  * version gives every recipe fresh takes: it must change when a step's version does in a way that is worth them.
  */
 export const STORY_PRODUCTION_VERSION = 'scroll-production-v4.v1';
-/** The most questions one story may ask. A good one asks about 30, one with many repairs and drawings of its own about 80. */
-export const STORY_REQUEST_BOUND = 120;
+/**
+ * The most questions one story may ask, so that none goes on for ever. A good one asks about 40, one with many repairs and drawings of its own
+ * about 115. The making knows how many are left and begins no step it may not finish (`ROOM`).
+ */
+export const STORY_REQUEST_BOUND = 150;
 export { MAX_TAKES_PER_RECIPE, MAX_TAKE_NUMBER } from '../domain/library/serving.js';
 export type ScrollTopic = RecipeKey;
 /** Parse a bounded, code-defined topic identifier. */

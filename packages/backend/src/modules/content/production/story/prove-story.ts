@@ -6,6 +6,7 @@ import {
   askForFacts,
   askToMendFacts,
   factFaults,
+  questionOfFault,
   readFacts,
   sentencesOf,
   withoutWrong,
@@ -61,7 +62,8 @@ async function examine(ask: Ask, name: string, story: WrittenStory, input: Story
 function onlyMended(before: WrittenStory, after: WrittenStory, wrong: readonly Fault[]): WrittenStory {
   const places = new Set(wrong.map(paragraphOfFault));
   const inPlaces = wrong.every(
-    (fault) => paragraphOfFault(fault) !== null || fault.at === 'title' || fault.at === 'dek',
+    (fault) =>
+      paragraphOfFault(fault) !== null || questionOfFault(fault) !== null || fault.at === 'title' || fault.at === 'dek',
   );
   if (!inPlaces || before.paragraphs.length !== after.paragraphs.length) return after;
   return {
@@ -74,6 +76,7 @@ function onlyMended(before: WrittenStory, after: WrittenStory, wrong: readonly F
 
 const FITTED = (name: string) => ({
   check: `facts-${name}`,
+  afterCut: `facts-${name}-cut`,
   repairs: [{ mend: `mended-${name}`, check: `facts-${name}-last` }],
   styleToo: null,
   mayCutAnew: false,
@@ -83,6 +86,7 @@ const ROUNDS = {
   /** The words as the editor left them. */
   edited: {
     check: 'facts',
+    afterCut: 'facts-cut',
     repairs: [
       { mend: 'mended', check: 'facts-again' },
       { mend: 'mended-again', check: 'facts-last' },
@@ -167,4 +171,24 @@ export function cutToProven({ story, unproven, truth }: Judged): StepResult<Shor
   if (cut !== null && isWhole(cut.story)) return { ok: true, value: cut };
   const tooShort: Fault = { at: 'paragraphs', problem: 'too little of the story is left' };
   return { ok: false, faults: [...truth, ...factFaults(unproven), tooShort] };
+}
+
+/**
+ * The same, and when a whole paragraph went, what is left is read once more: "he" at the head of the next one may be somebody else now. What is
+ * found then is cut as well.
+ */
+export async function cutAndReadAgain(
+  ask: Ask,
+  judged: Judged,
+  input: StoryWriterInput,
+  research: readonly EvidencePassage[],
+  words: keyof typeof ROUNDS,
+): Promise<StepResult<Shorter>> {
+  const cut = cutToProven(judged);
+  if (!cut.ok || cut.value.kept.length === judged.story.paragraphs.length) return cut;
+  const { story, kept } = cut.value;
+  const { unproven, truth } = await examine(ask, ROUNDS[words].afterCut, story, { ...input, passages: research });
+  const again = cutToProven({ story, unproven, truth });
+  if (!again.ok) return again;
+  return { ok: true, value: { story: again.value.story, kept: again.value.kept.map((at) => kept[at] ?? at) } };
 }

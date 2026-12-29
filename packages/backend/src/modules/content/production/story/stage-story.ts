@@ -1,5 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask.js';
+import { askOnce, failed, ROOM, type Answered, type Ask, type Unfinished } from './ask.js';
 import { drawMissing, isWholeDrawn, madeInBoth, NOTHING_MADE, notUsable, type Made } from './draw-missing.js';
 import { betterOfTwo, type Try } from './better-of-two.js';
 import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
@@ -20,7 +20,7 @@ import {
 } from './stage-writer.js';
 import type { StepRequest } from './step.js';
 
-/** One picture for each page, named by the first paragraph of the page, and what the eye made of it. */
+/** One picture for each page, and what the eye made of it. */
 export interface StagedPages {
   readonly staging: Staging;
   readonly seen: Seen;
@@ -117,7 +117,7 @@ async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first:
   for (const round of ROUNDS) {
     const { looked, staging, answer, made } = best;
     const verdicts = verdictsOf(best);
-    if (arePublishable(verdicts)) break;
+    if (arePublishable(verdicts) || eyes.questionsLeft() < ROOM.pictures) break;
     const faults = [...pictureFaults(staging, looked.seen, verdicts), ...notUsable(made)];
     const request = askToMendWhatWasSeen(input, answer, faults);
     const next = await writePictures(ask, input, `pictures-seen-${round}`, request, answer);

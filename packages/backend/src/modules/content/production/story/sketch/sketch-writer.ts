@@ -55,6 +55,8 @@ export interface SketchToDraw {
   readonly story: StageWriterInput;
   /** The program of the sketch before this one in the story. Two pictures of one geyser must not look like two geysers. */
   readonly before: string | null;
+  /** The most it may weigh in the document of its Scroll. */
+  readonly bytes: number;
 }
 
 const textOf = ({ title, pages }: StageWriterInput): string => [title, ...pages.map(({ text }) => text)].join('\n');
@@ -133,13 +135,17 @@ function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
   });
 }
 
+/** How much room a sketch takes in the document of its Scroll. */
+export const weightOf = (drawing: SketchDrawing | undefined): number =>
+  drawing === undefined ? 0 : JSON.stringify(drawing).length;
+
 /**
  * What a program drew, as it is kept, or what is wrong with it. A wrong name and a small drawing are worth telling once (`slips: 'told'`). After
  * that the picture goes without the name, and whoever looks at it says whether it is too small, because a story is not lost for either.
  */
 export function readSketch(
   recorded: Recorded,
-  { stage, story }: SketchToDraw,
+  { stage, story, bytes }: SketchToDraw,
   slips: 'told' | 'let-pass' = 'told',
 ): StepResult<SketchDrawing> {
   if (recorded.kind === 'stopped')
@@ -157,6 +163,16 @@ export function readSketch(
   if (drawing === null)
     return { ok: false, faults: [{ at: 'the program', problem: `nothing is yellow; ${story.thread.object} must be` }] };
   const kept = SketchDrawing.safeParse(drawing);
+  if (kept.success && weightOf(kept.data) > bytes)
+    return {
+      ok: false,
+      faults: [
+        {
+          at: 'the program',
+          problem: 'its shapes have too many corners in all; draw it with fewer and simpler shapes',
+        },
+      ],
+    };
   if (kept.success) return { ok: true, value: kept.data };
   const { length } = drawing.marks;
   const problem =

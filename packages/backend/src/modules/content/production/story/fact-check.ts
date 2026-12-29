@@ -2,7 +2,7 @@ import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
-import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
+import { askedAgain, readJsonReply, type StepRequest, type StepResult } from './step.js';
 import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
 import { paragraphOfFault } from './word-faults.js';
 
@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v8';
+export const FACT_CHECK_VERSION = 'story-fact-check.v9';
 
 export interface StorySentence {
   readonly number: number;
@@ -76,14 +76,8 @@ export function askForFacts({ story, passages }: FactCheckInput): StepRequest {
   };
 }
 
-export function askToMendFacts(input: FactCheckInput, before: string, faults: readonly Fault[]): StepRequest {
-  const first = askForFacts(input);
-  return {
-    system: first.system,
-    reply: 'json',
-    user: `${first.user}\n\nYOUR ANSWER\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nSend the whole object again, with one verdict for every sentence.`,
-  };
-}
+export const askToMendFacts = (input: FactCheckInput, before: string, faults: readonly Fault[]): StepRequest =>
+  askedAgain(askForFacts(input), before, faults, 'Send the whole object again, with one verdict for every sentence.');
 
 const Verdict = z.discriminatedUnion('verdict', [
   z.object({
@@ -110,9 +104,11 @@ export interface Unproven {
   readonly problem: string;
 }
 
-/** A line that carries the reader on is short, and has no number that could be wrong. "One" is seldom a number. */
+/** A name inside a sentence. The first word has a capital in any case. */
+const NAMES_SOMEBODY = /[\p{L}\p{N},;’'] \p{Lu}\p{Ll}/u;
+/** A line that carries the reader on is short, and has no number and no name that could be wrong. "One" is seldom a number. */
 const mayCarry = (text: string): boolean =>
-  text.split(/\s+/u).length <= 14 && !statesFigure(text.replace(/\bone\b/giu, ''));
+  text.split(/\s+/u).length <= 14 && !statesFigure(text.replace(/\bone\b/giu, '')) && !NAMES_SOMEBODY.test(text);
 
 const wordsIn = (text: string): readonly string[] =>
   text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,]*[\p{L}\p{N}]|\p{N}/gu) ?? [];
@@ -130,13 +126,21 @@ function standsIn(piece: string, text: string): boolean {
   return words.length >= 5 && found.length >= words.length * 0.8 && figures.every((figure) => there.has(figure));
 }
 
-/** Every piece of a proof stands in a passage. Left-out words cut it into pieces, whoever wrote it so. */
+const LEAST_PROOF = 3;
+/**
+ * Every piece of a proof stands in a passage. Left-out words cut it into pieces, whoever wrote it so. Whether it speaks of its sentence is left
+ * to the model: a story says things in plainer words than its sources, and of 735 proofs a rule about shared words refused 66, most of them right.
+ */
 export function isProof(proof: string | readonly string[], texts: readonly string[]): boolean {
   const pieces = [proof]
     .flat()
     .flatMap((piece) => piece.split(/\s*(?:…|\.{3})\s*/u))
     .filter((piece) => piece !== '');
-  return pieces.length > 0 && pieces.every((piece) => texts.some((text) => standsIn(piece, text)));
+  // One word or two stand in some passage in any case.
+  return (
+    wordsIn(pieces.join(' ')).length >= LEAST_PROOF &&
+    pieces.every((piece) => texts.some((text) => standsIn(piece, text)))
+  );
 }
 
 /** The sentences without proof. Words given as proof that stand in no passage are no proof. */
@@ -195,6 +199,13 @@ function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
   return kept.join(' ');
 }
 
+const QUESTION = /^questions\.(\d+)$/u;
+/** The question a fault lies in, or null when it lies somewhere else. */
+export const questionOfFault = ({ at }: Fault): number | null => {
+  const found = QUESTION.exec(at)?.[1];
+  return found === undefined ? null : Number(found);
+};
+
 /** A story of which only some paragraphs are left, and the places these had before. */
 export interface Shorter {
   readonly story: WrittenStory;
@@ -202,19 +213,21 @@ export interface Shorter {
 }
 
 /**
- * The last resort: takes out the unproven sentences and the paragraphs that code found wrong, with their pictures. Null when the title is
- * wrong, or all of the line under it, because a story cannot do without them.
+ * The last resort: takes out the unproven sentences and the paragraphs and questions that code found wrong. Null when the title is wrong, all
+ * of the line under it, or every question, because a story cannot do without them.
  */
 export function withoutWrong(
   story: WrittenStory,
   unproven: readonly Unproven[],
   faults: readonly Fault[],
 ): Shorter | null {
-  const places = faults.map(paragraphOfFault);
+  const asked = new Set(faults.map(questionOfFault));
+  const questions = story.questions.filter((_, index) => !asked.has(index));
+  const places = faults.filter((fault) => questionOfFault(fault) === null).map(paragraphOfFault);
   const wrongAt = (at: number | 'title' | 'dek'): ReadonlySet<string> =>
     new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
   const dek = withoutSentences(story.dek, wrongAt('dek'));
-  if (places.includes(null) || wrongAt('title').size > 0 || dek === '') return null;
+  if (places.includes(null) || wrongAt('title').size > 0 || dek === '' || questions.length === 0) return null;
   const left = story.paragraphs.map((paragraph, at) => {
     if (places.includes(at)) return null;
     const wrong = wrongAt(at);
@@ -224,7 +237,7 @@ export function withoutWrong(
     return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
   });
   return {
-    story: { ...story, dek, paragraphs: left.flatMap((paragraph) => paragraph ?? []) },
+    story: { ...story, dek, questions, paragraphs: left.flatMap((paragraph) => paragraph ?? []) },
     kept: left.flatMap((paragraph, at) => (paragraph === null ? [] : [at])),
   };
 }

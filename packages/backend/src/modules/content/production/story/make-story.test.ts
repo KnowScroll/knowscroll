@@ -143,6 +143,56 @@ describe('telling a story', () => {
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
   });
+  it('reads the story again when a whole paragraph went, because "he" in the next one may be somebody else now', async () => {
+    const [first, ...others] = told(RIGHT).paragraphs;
+    if (first === undefined) throw new Error('no paragraph');
+    const story = (...middle: readonly string[]): WrittenStory => ({
+      ...told(RIGHT),
+      paragraphs: [first, ...middle.map((text) => ({ ...first, text, see: `${text} Here.` })), ...others],
+    });
+    const whole = story('Harrison was afraid.', 'He went home that night.');
+    const { ask, asked } = scripted({
+      ...start,
+      edit: JSON.stringify(whole),
+      facts: facts(whole),
+      ...stubborn(whole),
+      'facts-cut': facts(story('He went home that night.')),
+      'expert-one-facts-cut': JSON.stringify({
+        wrong: [
+          {
+            at: 'p2',
+            words: 'He went home',
+            proof: 'The lamp of the lighthouse was dark',
+            problem: 'That was Harrison.',
+          },
+        ],
+      }),
+    });
+    expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
+    expect(asked).toContain('facts-cut');
+  });
+  it('shows the editor the draft as the faults count it', async () => {
+    const [first, second, ...others] = told(RIGHT).paragraphs;
+    const draft = {
+      ...told(RIGHT),
+      paragraphs: [
+        first,
+        { ...second, text: 'Nobody came.', see: 'the same' },
+        ...others,
+        { ...first, text: 'In 1702 it burned.' },
+      ],
+    };
+    const { ask, requests } = scripted({
+      ...start,
+      draft: JSON.stringify(draft),
+      edit: JSON.stringify(told(RIGHT)),
+      facts: facts(told(RIGHT)),
+    });
+    await tellStory(ask, research);
+    // The second paragraph stands in the first by now, so the wrong one is number 11 and not 12.
+    expect(requests.get('edit')).toContain('- paragraphs.11: the cited passages do not write these figures so: 1702');
+    expect(requests.get('edit')).toContain(`${RIGHT} Nobody came.`);
+  });
   it('gives up when too little is left', async () => {
     const story = { ...told(WRONG), paragraphs: told(WRONG).paragraphs.map((each) => ({ ...each, text: WRONG })) };
     const { ask } = scripted({

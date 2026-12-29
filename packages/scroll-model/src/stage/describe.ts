@@ -122,6 +122,12 @@ function describeSceneBeat(
   }
 }
 
+/** The words and the number that stand in a picture. A name on the wrong person is as false as the wrong person. */
+function writtenIn({ label, number }: Pick<SceneBeat, 'label' | 'number'>, name: (id: string) => string): string {
+  const on = label === undefined ? '' : ` The name "${label.text}" stands on ${name(label.on)}.`;
+  return `${on}${number === undefined ? '' : ` The number ${number} stands large in the picture.`}`;
+}
+
 function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
   const known = knownIn(stage);
   const visible = visibleIn(stage);
@@ -134,7 +140,8 @@ function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
     );
     const { words } = PLACES[stage.place];
     const moon = light === 'night' && stage.moon === 'full' ? ' under a full moon' : '';
-    return `${words[0]?.toUpperCase() ?? ''}${words.slice(1)} ${LIGHT[light]}${WEATHER[weather]}${moon}: ${what}.`;
+    const written = writtenIn(beat, (id) => nameThing(id, stage.things[id], staging, known[index] ?? NOTHING_KNOWN));
+    return `${words[0]?.toUpperCase() ?? ''}${words.slice(1)} ${LIGHT[light]}${WEATHER[weather]}${moon}: ${what}.${written}`;
   });
 }
 
@@ -148,7 +155,7 @@ function describeMapBeat(stage: MapStage, beat: MapBeat): string {
   if (beat.travel !== undefined) parts.push(`a way from ${name(beat.travel.from)} to ${name(beat.travel.to)}`);
   if (beat.ring !== undefined) parts.push(`a circle of ${beat.ring.text} around ${name(beat.ring.around)}`);
   if (beat.villages !== undefined) parts.push(`${beat.villages} villages`);
-  return `${parts.join('; ')}.`;
+  return `${parts.join('; ')}.${writtenIn(beat, name)}`;
 }
 
 function describeStage(stage: Stage, staging: Staging): readonly string[] {
@@ -158,7 +165,7 @@ function describeStage(stage: Stage, staging: Staging): readonly string[] {
     case 'map':
       return stage.beats.map((beat) => describeMapBeat(stage, beat));
     case 'sketch':
-      return stage.beats.map(({ shows }) => shows);
+      return stage.beats.map((beat) => `${beat.shows}${writtenIn({ number: beat.number }, () => '')}`);
   }
 }
 

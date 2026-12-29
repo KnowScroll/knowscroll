@@ -1,5 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import type { Ask } from './ask.js';
+import type { Ask, QuestionsLeft } from './ask.js';
 import { comparePictures } from './compare-pictures.js';
 import {
   askWhatIsSeen,
@@ -14,8 +14,9 @@ import type { Reader } from './picture-readers.js';
 import type { Recorded, RecordingOrder } from './sketch/record-program.js';
 import type { StageWriterInput } from './stage-writer.js';
 
-/** What the making needs to look at its own pictures: somebody who draws them, and a model that can see. */
+/** What the making needs to look at its own pictures: somebody who draws them, a model that can see, and room for its questions. */
 export interface Eyes {
+  readonly questionsLeft: QuestionsLeft;
   /** One still for each beat that is not a quotation, named by its paragraph. */
   readonly draw: (staging: Staging) => Promise<readonly Still[]>;
   readonly look: (step: string, request: LookRequest) => Promise<string>;
@@ -28,6 +29,7 @@ const STILLS_AT_ONCE = 7;
 
 /** One look at a staging: the stills, what was seen in them, and what that is worth. */
 export interface Looked {
+  /** The `drawing` of each still. */
   readonly stills: ReadonlyMap<string, string>;
   readonly seen: Seen;
   readonly verdicts: Verdicts;
@@ -53,8 +55,8 @@ export async function lookAt(
   readers: readonly Reader[],
 ): Promise<Looked> {
   const all = await eyes.draw(staging);
-  const fresh = all.filter(({ paragraph, jpeg }) => before?.stills.get(paragraph) !== jpeg);
-  const stills = new Map(all.map(({ paragraph, jpeg }) => [paragraph, jpeg]));
+  const fresh = all.filter(({ paragraph, drawing }) => before?.stills.get(paragraph) !== drawing);
+  const stills = new Map(all.map(({ paragraph, drawing }) => [paragraph, drawing]));
   if (fresh.length === 0) return { stills, seen: before?.seen ?? {}, verdicts: before?.verdicts ?? {} };
   const built = builtByModel(staging);
   const toSee = fresh.filter(({ paragraph }) => built.has(paragraph));

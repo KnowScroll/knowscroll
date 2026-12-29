@@ -196,6 +196,21 @@ const withoutYear = (stages: readonly unknown[], text: string): readonly Fault[]
       })
     : [];
 
+/** Pictures that show again what the page before them shows. That page may still go, and what is held then is another picture. */
+const heldPictures = ({ stages }: Staging): readonly Fault[] =>
+  stages.flatMap(({ beats }, stage) =>
+    beats.flatMap((beat, index) =>
+      'shot' in beat && beat.shot === 'hold'
+        ? [
+            {
+              at: `stages.${String(stage)}.beats.${String(index)}.shot`,
+              problem: 'there is no "hold"; every page has a picture of its own',
+            },
+          ]
+        : [],
+    ),
+  );
+
 function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepResult<WrittenStaging> {
   const wanted = Object.fromEntries(Object.entries(reply.make ?? {}).filter(([name]) => shows(reply.stages, name)));
   const names = Object.keys(wanted);
@@ -225,6 +240,7 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
   const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
   if (checked.ok && slips === 'told' && !endsOnThread(checked.staging))
     faults.push({ at: 'thread', problem: `the last picture does not show "${thread}"; the story ends with it` });
+  if (checked.ok) faults.push(...heldPictures(checked.staging));
   return checked.ok && faults.length === 0
     ? { ok: true, value: { staging: checked.staging, wanted } }
     : { ok: false, faults };

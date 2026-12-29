@@ -1,6 +1,6 @@
 import { STAGE_LANGUAGE_VERSION, type Staging } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
-import { withRepeats, type Verdicts } from './picture-check.js';
+import { readVerdicts, withRepeats, type Verdicts } from './picture-check.js';
 
 const good = { verdict: 'good' as const, why: '', do: '' };
 const staging = (...beats: object[]): Staging =>
@@ -68,5 +68,18 @@ describe('a picture that comes again', () => {
   it('is no fault where the making says that it stays', () => {
     const pictures = staging(both('p1', {}), { p: 'p2', shot: 'hold' });
     expect(withRepeats(pictures, { p1: good })).toEqual({ p1: good });
+  });
+});
+
+describe('the answer of a judge', () => {
+  it('counts only for the pictures that were asked about', () => {
+    const reply = '{"p5": {"verdict": "good"}, "p3": {"verdict": "good"}, "note": "all fine"}';
+    expect(readVerdicts(reply, ['p5'])).toEqual({ ok: true, value: { p5: good } });
+  });
+  it('is asked for again when a picture is missing in it', () => {
+    expect(readVerdicts('{"p5": {"verdict": "good"}}', ['p5', 'p6'])).toMatchObject({
+      ok: false,
+      faults: [{ at: 'p6' }],
+    });
   });
 });

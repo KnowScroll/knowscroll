@@ -82,6 +82,14 @@ describe('a picture in words', () => {
     );
   });
 
+  it('says whose name stands in it, and which number', () => {
+    const things = { one: { is: 'person', look: 'king' }, two: { is: 'person', look: 'sailor' } };
+    const beat = { shot: 'meet', left: 'one', right: 'two', label: { on: 'one', text: 'Harrison' }, number: '1819' };
+    expect(describeStaging(staged(things, beat)).p1).toBe(
+      'In a room full of books by day: a king faces a sailor. The name "Harrison" stands on a king. The number 1819 stands large in the picture.',
+    );
+  });
+
   it('counts a crowd', () => {
     const things = { one: { is: 'crowd', look: 'sailors', count: 12 } };
     expect(describeStaging(staged(things, { shot: 'alone', main: 'one' })).p1).toBe(
