@@ -31,7 +31,6 @@ import {
   currentRegionOffers,
   declaresCover,
   isDiscover,
-  isPartOpen,
   isRegionOpen,
   json,
   readWithheld,
@@ -335,13 +334,11 @@ async function buildOffers(
     const link = prepared.links.find((l) => same(l.target, target));
     const relation: EncounterOffer['relation'] = link
       ? link.relation
-      : prepared.part
-        ? { kind: 'series_step', ...prepared.part }
-        : prepared.mode === 'variant'
-          ? { kind: 'format_variant' }
-          : prepared.mode === 'return'
-            ? { kind: 'return' }
-            : { kind: 'discovery' };
+      : prepared.mode === 'variant'
+        ? { kind: 'format_variant' }
+        : prepared.mode === 'return'
+          ? { kind: 'return' }
+          : { kind: 'discovery' };
     offers.push({
       policyVersion: 'offer.v0',
       id,
@@ -395,7 +392,7 @@ async function writeOutcome(
   await p.insertReceipt(scope, key);
   await p.recording?.remember(scope, key, originalRecordingGeneration(command), eligible, p.now());
   // Covers passed before this move (#745): routing state, kept only while recording is on, never evidence.
-  const passes = isDiscover(command) || isPartOpen(command) ? command.passes : undefined;
+  const passes = isDiscover(command) ? command.passes : undefined;
   if (passes && recording?.kind === 'recording') await p.recordCoverPasses(scope, passes, recording.scope.generation);
   await p.writeSession(
     scope,

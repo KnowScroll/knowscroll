@@ -1,13 +1,13 @@
 /**
- * Turning to another Part of a series (#1126, D-528) on real PostgreSQL with labelled CI fixtures: the Part that is asked for from the cover of
- * another is opened as itself, and a Reel has the Parts of the Scroll it was made from (#1107).
+ * The Parts of a series (#1126, D-528) on real PostgreSQL with labelled CI fixtures: a Reel has the Parts of the Scroll it was made from
+ * (#1107), and an offer that was stored with the covers of the other Parts still opens (D-537).
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { admitLibraryContinuityUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import type { NavigationOutcome, OpenPartRequest } from '@knowscroll/contracts';
+import type { NavigationOutcome } from '@knowscroll/contracts';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
@@ -27,7 +27,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
   let database: TestDatabase<Database>;
   let c: Cases;
   let parts: readonly StoredStory[];
-  let alone: StoredStory;
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('story_parts');
@@ -43,7 +42,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         }),
       );
     parts = stored;
-    alone = await storeStory(database.db, { topicId: 'space.stars' });
     await admitLibraryContinuityUseCase(database.db)({ dryRun: false });
   });
   afterAll(async () => {
@@ -70,12 +68,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         capabilities: client,
       }),
     );
-  const turnTo = (hand: Ready, story: { assetId: string; assetRevision: number }): OpenPartRequest => ({
-    commandId: randomUUID(),
-    target: { kind: 'part', offerId: hand.offer.offerId, ...story },
-    session: { sessionId: hand.sessionId, expectedIntentRevision: hand.intentRevision },
-    capabilities: storyClient,
-  });
   const activate = (person: FixturePerson, hand: Ready) =>
     c.activateOffer(person.authority, {
       commandId: randomUUID(),
@@ -86,43 +78,7 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         expectedIntentRevision: hand.intentRevision,
       },
     });
-  /** What is stored as opened, by the asset each activated offer was for. */
-  const openedBy = async (person: FixturePerson) => {
-    const { rows } = await sql<{ asset_id: string }>`select o.asset_id from experience.offer_activations a
-      join experience.offers o on o.universe_id = a.universe_id and o.id = a.offer_id
-      where a.universe_id = ${person.universeId}::uuid`.execute(database.db);
-    return rows.map((row) => row.asset_id);
-  };
-
-  it('are opened as themselves: the Part turned to is met, and the one that was offered is only a cover that was seen', async () => {
-    const person = await recordingPerson(database);
-    const hand = await before(person, refOf(parts[0]!));
-    const turned = ready(
-      await c.navigate(person.authority, {
-        ...turnTo(hand, refOf(parts[2]!)),
-        passes: [{ offerId: hand.offer.offerId, onScreen: '1_5s_to_5s', way: 'left' }],
-      }),
-    );
-    expect(turned.offer).toMatchObject({
-      ...refOf(parts[2]!),
-      relation: { kind: 'series_step', seriesId: 'library.earth.tides', part: 3 },
-    });
-    expect(await openedBy(person)).toEqual([]);
-    expect(await activate(person, turned)).toMatchObject({ kind: 'accepted', outcome: refOf(parts[2]!) });
-    expect(await openedBy(person)).toEqual([parts[2]!.assetId]);
-    const { rows } = await sql<{ asset_id: string; outcome: string }>`select asset_id, outcome
-      from experience.cover_outcomes where universe_id = ${person.universeId}::uuid`.execute(database.db);
-    expect(rows).toEqual([{ asset_id: parts[0]!.assetId, outcome: 'passed' }]);
-    // The decision keeps what the person turned from.
-    const decision = await sql<{ payload: { input: unknown } }>`select payload
-      from composer.decisions where id = ${turned.decisionId}::uuid`.execute(database.db);
-    expect(decision.rows[0]?.payload.input).toMatchObject({
-      source: refOf(parts[0]!),
-      intent: { exactTarget: refOf(parts[2]!) },
-    });
-  });
-
-  it('can be opened from an offer that was stored while its cover still held them', async () => {
+  it('are opened from an offer that was stored while its cover still held them', async () => {
     const person = await recordingPerson(database);
     const hand = await before(person, refOf(parts[0]!));
     await database.db.transaction().execute(async (tx) => {
@@ -132,21 +88,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         where universe_id = ${person.universeId}::uuid and id = ${hand.offer.offerId}::uuid`.execute(tx);
     });
     expect(await activate(person, hand)).toMatchObject({ kind: 'accepted', outcome: refOf(parts[0]!) });
-  });
-
-  it('are the only thing that can be opened this way, from a cover that is still in front of the person', async () => {
-    const person = await recordingPerson(database);
-    const stranger = await recordingPerson(database);
-    const hand = await before(person, refOf(parts[0]!));
-    const refused = { kind: 'refused', code: 'OFFER_UNAVAILABLE' };
-    expect(await c.navigate(person.authority, turnTo(hand, refOf(alone)))).toEqual(refused);
-    expect(await c.navigate(person.authority, turnTo(hand, refOf(parts[0]!)))).toEqual(refused);
-    expect(await c.navigate(person.authority, turnTo(hand, { ...refOf(parts[1]!), assetRevision: 9 }))).toEqual(
-      refused,
-    );
-    expect((await c.navigate(stranger.authority, turnTo(hand, refOf(parts[1]!)))).kind).toBe('refused');
-    await activate(person, hand);
-    expect(await c.navigate(person.authority, turnTo(hand, refOf(parts[1]!)))).toEqual(refused);
   });
 
   it('are the Parts of a Reel too: the Reel of the next Part, or its Scroll while it has none', async () => {

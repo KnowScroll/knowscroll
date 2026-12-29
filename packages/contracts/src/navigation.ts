@@ -171,31 +171,6 @@ export const OpenRevisitRequestSchema = z
   });
 
 /**
- * Opens another Part of the series from the cover of one of its Parts. `offerId` is the offer of that cover: one of the session's latest
- * hand, not opened. The server checks that both are Parts of one series as it is served now. It answers like any move, with
- * an offer of the Part that was asked for, which is then activated; so what is stored as opened is that Part, and the offered one stays a
- * cover that was seen. `passes` may report it.
- */
-export const OpenPartRequestSchema = z
-  .strictObject({
-    commandId: CommandIdSchema,
-    target: z.strictObject({
-      kind: z.literal('part'),
-      offerId: UuidSchema,
-      assetId: AssetIdSchema,
-      assetRevision: Revision,
-    }),
-    session: ExperienceSessionRefSchema,
-    capabilities: ClientCapabilities,
-    recordingGeneration: RecordingGenerationSchema.optional(),
-    passes: CoverPassesSchema.optional(),
-  })
-  .refine((r) => !Object.hasOwn(r, 'recordingGeneration') || r.recordingGeneration !== undefined, {
-    path: ['recordingGeneration'],
-    message: 'A supplied recording generation must be defined.',
-  });
-
-/**
  * Semantic moves, not gesture directions. A previous series step is a new forward navigation in
  * history; it is never platform Back. `return` is an explicit fresh revisit (for example Saved),
  * whose qualification/separation is decided by evidence policy. Restoring a parked Back entry is
@@ -408,7 +383,6 @@ export type EncounterOffer = z.infer<typeof EncounterOfferSchema>;
 export type OfferCover = z.infer<typeof OfferCoverSchema>;
 export type OpenDiscoveryRequest = z.infer<typeof OpenDiscoveryRequestSchema>;
 export type OpenRevisitRequest = z.infer<typeof OpenRevisitRequestSchema>;
-export type OpenPartRequest = z.infer<typeof OpenPartRequestSchema>;
 export type NavigateExperienceRequest = z.infer<typeof NavigateExperienceRequestSchema>;
 export type NavigationOutcome = z.infer<typeof NavigationOutcomeSchema>;
 export type ActivateOfferRequest = z.infer<typeof ActivateOfferRequestSchema>;

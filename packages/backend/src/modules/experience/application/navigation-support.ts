@@ -1,10 +1,5 @@
 import { ClientCapabilities, OFFER_COVER_V3_SCHEMA } from '@knowscroll/contracts';
-import type {
-  OpenDiscoveryRequest,
-  OpenPartRequest,
-  ProblemCode,
-  RegionEncounterOpenRequest,
-} from '@knowscroll/contracts';
+import type { OpenDiscoveryRequest, ProblemCode, RegionEncounterOpenRequest } from '@knowscroll/contracts';
 import type { EncounterRef } from '../../content/public.js';
 import type { GeographyRegionConstraint } from '../../geography/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
@@ -25,8 +20,6 @@ export const isRegionOpen = (command: NavigationCommand): command is RegionEncou
   !('intent' in command) && command.target.kind === 'region';
 export const isDiscover = (command: NavigationCommand): command is OpenDiscoveryRequest =>
   !('intent' in command) && command.target.kind === 'discover';
-export const isPartOpen = (command: NavigationCommand): command is OpenPartRequest =>
-  !('intent' in command) && command.target.kind === 'part';
 export const sameRegion = (p: NavigationPorts, a: GeographyRegionConstraint, b: GeographyRegionConstraint) =>
   p.hashRequest('region-constraint', json(a)) === p.hashRequest('region-constraint', json(b));
 

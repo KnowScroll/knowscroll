@@ -11,7 +11,7 @@ export { STORY_PLAN_VERSION } from './story-plan.js';
 export { STORY_WRITER_VERSION, type WrittenStory } from './story-writer.js';
 export { THING_MAKER_VERSION } from './thing-maker.js';
 export type { Ask } from './ask.js';
-export { tellStory, type ToldStory } from './make-story.js';
+export { tellStory } from './make-story.js';
 export { pagesOf, paragraphIds } from './pages.js';
 export { arePublishable, PICTURE_CHECK_VERSION, Verdict, type LookRequest, type Still } from './picture-check.js';
 export type { Eyes } from './look-at-pictures.js';

@@ -131,10 +131,6 @@ frozen in the stored offer descriptor, so a replay returns it unchanged. Other s
 without the key. The Composer snapshot and buffers never hold a cover. Implemented, CI-tested against real
 PostgreSQL; not runtime-verified.
 
-Another Part of a series can be opened from the cover of one (D-528; the cover itself does not show the others, D-537). It is an exact open with
-`target: { kind: 'part' }`: `navigation-prepare.ts` checks that the offer is an unopened cover of the session's latest hand and that both are
-Parts of one series as it is served now, and the Part gets a decision and an offer of its own.
-
 ### Cover outcomes (#745, #748)
 
 `experience.cover_outcomes` (migration 0123, owner: Experience) holds what happened to an offer shown as a cover: one row per

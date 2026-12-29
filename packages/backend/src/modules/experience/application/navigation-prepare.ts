@@ -1,9 +1,4 @@
-import {
-  ClientCapabilities,
-  type NavigateExperienceRequest,
-  type NavigationOutcome,
-  type OpenPartRequest,
-} from '@knowscroll/contracts';
+import { ClientCapabilities, type NavigateExperienceRequest, type NavigationOutcome } from '@knowscroll/contracts';
 import {
   assembleSnapshot,
   bufferIsServable,
@@ -44,7 +39,6 @@ import { receipt } from './navigation-receipt.js';
 import {
   commandRegion,
   isDiscover,
-  isPartOpen,
   isRegionOpen,
   json,
   readWithheld,
@@ -53,7 +47,6 @@ import {
   same,
 } from './navigation-support.js';
 
-type SeriesPosition = NonNullable<EncounterSnapshot['series']>;
 type Intent = NavigateExperienceRequest['intent'];
 type ExhaustedReason = Extract<NavigationOutcome, { status: 'exhausted' }>['reason'];
 type CommandRegion = Extract<Awaited<ReturnType<typeof commandRegion>>, { kind: 'region' | 'none' }>;
@@ -76,8 +69,6 @@ export interface Prepared {
   readonly reason: ExhaustedReason;
   readonly decisionId: string;
   readonly now: Date;
-  /** The Part of a series that was opened from the cover of another. */
-  readonly part?: SeriesPosition;
   readonly region?: {
     readonly constraint: GeographyRegionConstraint;
     readonly candidates: readonly RegionEncounterCandidate[];
@@ -101,8 +92,6 @@ interface Start {
   readonly now: Date;
   readonly source?: { readonly offerId: string; readonly exposureId: string };
   readonly sourceContent?: EncounterSnapshot;
-  /** A Part opened from the cover of another, which is `sourceContent`: it was seen, never opened, so there is no `source`. */
-  readonly part?: EncounterSnapshot;
   /**
    * "More covers" (#745): a new hand after the session's latest one, in this format, leaving out what this session dealt
    * and nobody opened, so the next hand is not the last one again. Lasts for this one request.
@@ -148,7 +137,6 @@ export async function prepare(
     creates: started.creates,
     ...(started.source ? { source: started.source } : {}),
     mode: started.mode,
-    ...(started.part?.series ? { part: started.part.series } : {}),
     now: started.now,
   };
 
@@ -230,48 +218,15 @@ async function startOf(
       ? command.intent.mode
       : command.target.kind === 'return'
         ? ('return' as const)
-        : command.target.kind === 'part'
-          ? ('series' as const)
-          : ('vertical' as const),
+        : ('vertical' as const),
     now: p.now(),
   };
-  if (isPartOpen(command)) return partOf(p, scope, command, start);
   if (!isNavigation) return isDiscover(command) && command.after ? moreCoversOf(p, scope, command.after, start) : start;
   const member = await p.readMember(scope, command.sessionId, command.from.offerId, command.from.exposureId);
   if (!member) return refuse('OFFER_UNAVAILABLE');
   const sourceContent = await p.readExactEncounter(scope, { ...ref(member.offer.descriptor), capabilities });
   if (!sourceContent) return refuse('OFFER_UNAVAILABLE');
   return { ...start, source: { ...command.from }, sourceContent };
-}
-
-/**
- * A Part asked for from the cover of another (D-528): the offer must be a cover of the session's latest hand that nobody opened, and both must
- * be Parts of one series as it is served now. What the page sends is a claim; the series is read here.
- */
-async function partOf(
-  p: NavigationPorts,
-  scope: PersonalScopeTx,
-  command: OpenPartRequest,
-  start: Start,
-): Promise<Start | NavigationResult> {
-  const { offerId, ...target } = command.target;
-  const offer = await p.readOffer(scope, offerId);
-  if (offer?.sessionId !== start.session.id || Date.parse(offer.expiresAt) <= start.now.getTime())
-    return refuse('OFFER_UNAVAILABLE');
-  if (offer.intentRevision !== start.existing?.intentRevision) return refuse('INTENT_REVISION_STALE');
-  if (await p.readMember(scope, offer.sessionId, offerId)) return refuse('OFFER_UNAVAILABLE');
-  const [shown, asked] = [
-    await p.readExactEncounter(scope, { ...ref(offer.descriptor), capabilities: start.capabilities }),
-    await p.readExactEncounter(scope, { ...ref(target), capabilities: start.capabilities }),
-  ];
-  const oneSeries =
-    shown?.series !== undefined &&
-    asked?.series !== undefined &&
-    shown.kind === asked.kind &&
-    shown.series.seriesId === asked.series.seriesId &&
-    shown.series.seriesRevision === asked.series.seriesRevision &&
-    shown.series.part !== asked.series.part;
-  return oneSeries ? { ...start, sourceContent: shown, part: asked } : refuse('OFFER_UNAVAILABLE');
 }
 
 /**
@@ -434,8 +389,6 @@ async function retrieve(
         : nothing;
     case 'series':
     case 'related':
-      if (start.part)
-        return { ...nothing, candidates: [start.part], exact: ref(start.part), reason: 'series_boundary' };
       return 'intent' in command &&
         (command.intent.mode === 'series' || command.intent.mode === 'related') &&
         start.sourceContent
@@ -555,8 +508,6 @@ async function retrieveContinuation(
 }
 
 function rankingModeOf(start: Start): ComposerSnapshot['mode'] {
-  // A Part turned to on a cover is the exact thing the person named, as a return is; there is no link to weigh.
-  if (start.part) return 'return';
   return start.mode === 'series' || start.mode === 'related' ? 'horizontal' : start.mode;
 }
 

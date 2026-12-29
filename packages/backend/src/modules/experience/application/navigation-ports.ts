@@ -11,7 +11,6 @@ import type {
   NavigateExperienceRequest,
   NavigationOutcome,
   OpenDiscoveryRequest,
-  OpenPartRequest,
   OpenRevisitRequest,
   ProblemCode,
   RegionEncounterOpenRequest,
@@ -218,7 +217,7 @@ export interface SessionCovers {
   readonly dealtNotOpened: readonly string[];
 }
 export type NavigationCommand =
-  OpenDiscoveryRequest | OpenRevisitRequest | OpenPartRequest | NavigateExperienceRequest | RegionEncounterOpenRequest;
+  OpenDiscoveryRequest | OpenRevisitRequest | NavigateExperienceRequest | RegionEncounterOpenRequest;
 export type NavigationResult =
   | { readonly kind: 'accepted'; readonly outcome: NavigationOutcome }
   | { readonly kind: 'refused'; readonly code: ProblemCode };
