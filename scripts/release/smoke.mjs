@@ -10,7 +10,7 @@
 // release.json, files.sha256 and the program and web folders, all real folders; release.json has
 // the ks-release.v2 shape for this commit; files.sha256 describes every file and link exactly and
 // every link stays inside the release (none under web/); each program's script, the migrate script
-// and web/index.html exist. The rules and the reading are ops/vps/tool/plan.ts and tree.ts, the
+// and web/index.html exist, and so do the two fonts the worker draws in. The rules and the reading are ops/vps/tool/plan.ts and tree.ts, the
 // same code `ks deploy` runs.
 //
 // With --start and DATABASE_URL in the environment (a disposable database), the programs run the way
@@ -214,6 +214,8 @@ try {
   }
   check('migrate script exists', existsSync(join(root, m.migrate.cwd, scriptOf(m.migrate.exec))), `${m.migrate.cwd}/${scriptOf(m.migrate.exec)}`);
   check('web/index.html exists', existsSync(join(root, 'web', 'index.html')));
+  for (const font of ['BricolageGrotesque.woff2', 'InstrumentSans.woff2'])
+    check(`worker/fonts/${font} exists`, existsSync(join(root, 'worker', 'fonts', font)));
 
   if (args.start) {
     check('--start has a DATABASE_URL (a disposable database)', Boolean(process.env.DATABASE_URL));

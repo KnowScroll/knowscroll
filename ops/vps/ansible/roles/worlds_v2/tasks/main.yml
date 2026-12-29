@@ -17,6 +17,18 @@
     fail_msg: ks_v2_research_search_worlds may name only worlds in ks_v2_worlds.
     quiet: true
 
+# A world with half of this would not start its worker, or would order stories that nobody makes (#1130, D-526).
+- name: A world that makes stories has both caps, the fonts of the pictures and production on (#1130)
+  ansible.builtin.assert:
+    that:
+      - ks_v2_story_requests_per_day.keys() | symmetric_difference(ks_v2_story_tokens_per_day.keys()) | length == 0
+      - ks_v2_story_requests_per_day.keys() | difference(ks_v2_story_font_dir.keys()) | length == 0
+      - ks_v2_story_requests_per_day.keys() | difference(ks_v2_production_enabled_worlds) | length == 0
+    fail_msg: >-
+      Every world in ks_v2_story_requests_per_day must also be in ks_v2_story_tokens_per_day (and no other world may be), in
+      ks_v2_story_font_dir (the folder with the two fonts of the pictures) and in ks_v2_production_enabled_worlds.
+    quiet: true
+
 - name: The v2 worlds, with their v1 settings (port, host, OOM score)
   ansible.builtin.set_fact:
     ks_v2_world_list: "{{ ks_worlds | selectattr('name', 'in', ks_v2_worlds) | list }}"
@@ -197,7 +209,7 @@
       # Worker only: the whole world's daily model caps. Residents and the cast need more than the defaults (D-068).
       KS_REASONING_GLOBAL_REQUESTS_PER_DAY={{ ks_v2_reasoning_global_requests_per_day[item.name] | default(300) }}
       KS_REASONING_GLOBAL_TOKENS_PER_DAY={{ ks_v2_reasoning_global_tokens_per_day[item.name] | default(3000000) }}
-      # Worker and production operator only: Scroll production may run (#232, #239). The database
+      # API, worker and production operator: Scroll production may run (#232, #239). The database
       # root reasoning.production_scopes must be enabled too.
       KS_REASONING_PRODUCTION_ENABLED={{ '1' if item.name in ks_v2_production_enabled_worlds else '0' }}
       {% if item.name in ks_v2_reasoning_production_requests_per_day %}
@@ -205,6 +217,24 @@
       # world not listed in group_vars, which keeps the defaults (200 requests, 3,000,000 tokens).
       KS_REASONING_PRODUCTION_REQUESTS_PER_DAY={{ ks_v2_reasoning_production_requests_per_day[item.name] }}
       KS_REASONING_PRODUCTION_TOKENS_PER_DAY={{ ks_v2_reasoning_production_tokens_per_day[item.name] | default(3000000) }}
+      {% endif %}
+      {% if item.name in ks_v2_story_requests_per_day %}
+      # API, worker and production operator: what the stories may ask a day (D-526). With these, production above and the fonts below the world
+      # makes stories; without any one of them the API orders none.
+      KS_REASONING_STORY_REQUESTS_PER_DAY={{ ks_v2_story_requests_per_day[item.name] }}
+      KS_REASONING_STORY_TOKENS_PER_DAY={{ ks_v2_story_tokens_per_day[item.name] }}
+      {% endif %}
+      {% if item.name in ks_v2_story_font_dir %}
+      # API, worker and production operator: the folder with the two fonts of a story's pictures.
+      KS_LIVE_PICTURE_FONT_DIR={{ ks_v2_story_font_dir[item.name] }}
+      {% endif %}
+      {% if item.name in ks_v2_story_chrome_path %}
+      # Worker and production operator: the Chrome that draws them. Unset (/usr/bin/google-chrome) in a world not listed.
+      KS_LIVE_PICTURE_CHROME_PATH={{ ks_v2_story_chrome_path[item.name] }}
+      {% endif %}
+      {% if item.name in ks_v2_story_chrome_no_sandbox_worlds %}
+      # Worker and production operator: Chrome starts without its own sandbox. Unset (off) in a world not listed.
+      KS_LIVE_PICTURE_CHROME_NO_SANDBOX=1
       {% endif %}
       {% if item.name in ks_v2_reasoning_role_requests_per_day %}
       # Worker and production operator only: the default daily cap of each role that has none of its own (Q46 A). Unset in a world not
