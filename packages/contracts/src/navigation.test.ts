@@ -453,12 +453,14 @@ describe('Explore prerequisite wire contracts', () => {
       picture: {
         language: 'stage-language.v1',
         thread: 'lamp',
+        colour: 'red',
         stages: [
           {
             kind: 'scene',
             place: 'street',
             light: 'night',
             weather: 'clear',
+            moon: 'full',
             things: { lamp: { is: 'lamp' } },
             beats: [{ shot: 'alone', main: 'lamp', p: 'p1' }],
           },
