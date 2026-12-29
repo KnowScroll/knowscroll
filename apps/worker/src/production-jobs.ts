@@ -42,10 +42,7 @@ export function scrollProductionConsumers(deps: {
     }),
     { makesStories: story !== undefined },
   );
-  const deliver = async (
-    job: ProduceScrollJob,
-    delivery: Parameters<typeof run>[1],
-  ): Promise<void> => {
+  const deliver = async (job: ProduceScrollJob, delivery: Parameters<typeof run>[1]): Promise<void> => {
     const startedAt = performance.now();
     const outcome = await run(job, delivery);
     const durationMs = Math.round(performance.now() - startedAt);

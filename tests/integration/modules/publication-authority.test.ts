@@ -22,7 +22,7 @@ const FAULTS = {
     "update content.scroll_production_runs set state='writer',asset_id=null,asset_revision=null,completed_at=null where id=new.id",
   foreign_asset: 'update content.scroll_production_runs set asset_id=gen_random_uuid() where id=new.id',
   wrong_writer_run: 'update content.scroll_production_runs set writer_run_id=gen_random_uuid() where id=new.id',
-  wrong_plan_version: evidenceSet('{production,steps,0,version}', "'\"story-plan.foreign\"'"),
+  wrong_plan_version: evidenceSet('{production,steps,0,version}', '\'"story-plan.foreign"\''),
   wrong_document_version:
     "update content.asset_revisions set document_version='scroll-document.foreign' where asset_id=new.asset_id",
   wrong_evidence_version:
@@ -34,7 +34,7 @@ const FAULTS = {
     "update content.scroll_production_runs set outcomes=jsonb_set(outcomes,'{0,attempts}','[]'::jsonb) where id=new.id",
   fixture_evidence: evidenceSet('{production}', '\'{"kind":"fixture","label":"CI fixture"}\''),
   foreign_attempt: evidenceSet('{production,steps,0,attemptId}', 'to_jsonb(gen_random_uuid()::text)'),
-  foreign_model: evidenceSet('{production,steps,0,model}', "'\"foreign-model\"'"),
+  foreign_model: evidenceSet('{production,steps,0,model}', '\'"foreign-model"\''),
   wrong_job_version:
     "update content.scroll_production_runs set policy_version='scroll-production.foreign' where id=new.id",
   no_writer_output: 'update content.scroll_production_runs set writer_output=null where id=new.id',
@@ -57,7 +57,10 @@ describe('what a published story may claim about itself (CI fixture model, real 
     await database.drop();
   });
 
-  const publishing = (recipe: RecipeKey, harness?: (each: ProductionReasoningHarness) => ProductionReasoningHarness) => {
+  const publishing = (
+    recipe: RecipeKey,
+    harness?: (each: ProductionReasoningHarness) => ProductionReasoningHarness,
+  ) => {
     const p = fixtureStoryWorker(database, harness === undefined ? {} : { harness });
     return { p, publish: (resume = false) => p.produce(recipe, false, signal(), resume) };
   };
@@ -145,27 +148,30 @@ describe('what a published story may claim about itself (CI fixture model, real 
   it.each([
     ['content.encounter_topics', 'CI_TOPIC_PROJECTION_FAILURE'],
     ['content.coverage_revisions', 'CI_COVERAGE_FAILURE'],
-  ])('rolls everything back when writing %s fails, then resumes the same paid story without a resend', async (table, message) => {
-    const mend = await failAt(table, message);
-    const { p, publish } = publishing(RECIPE);
-    await expect(publish()).rejects.toThrow(message);
-    const asked = p.asked.length;
-    expect(await revisions()).toEqual([]);
-    expect(await topics()).toEqual([]);
-    expect(
-      await database.db.selectFrom('content.scroll_production_runs').select('state').executeTakeFirstOrThrow(),
-    ).toEqual({ state: 'writer' });
-    // Every run is still open: the answers they paid for are read again, not asked again.
-    const states = await database.db.selectFrom('reasoning.production_runs').select('state').execute();
-    expect(new Set(states.map(({ state }) => state))).toEqual(new Set(['admitted']));
-    await mend();
-    expect((await publish(true)).outcome).toBe('published');
-    expect(p.asked).toHaveLength(asked);
-    expect(await topics()).toHaveLength(1);
-    expect(await database.db.selectFrom('content.coverage_heads').select('revision').execute()).toEqual([
-      { revision: 1 },
-    ]);
-  });
+  ])(
+    'rolls everything back when writing %s fails, then resumes the same paid story without a resend',
+    async (table, message) => {
+      const mend = await failAt(table, message);
+      const { p, publish } = publishing(RECIPE);
+      await expect(publish()).rejects.toThrow(message);
+      const asked = p.asked.length;
+      expect(await revisions()).toEqual([]);
+      expect(await topics()).toEqual([]);
+      expect(
+        await database.db.selectFrom('content.scroll_production_runs').select('state').executeTakeFirstOrThrow(),
+      ).toEqual({ state: 'writer' });
+      // Every run is still open: the answers they paid for are read again, not asked again.
+      const states = await database.db.selectFrom('reasoning.production_runs').select('state').execute();
+      expect(new Set(states.map(({ state }) => state))).toEqual(new Set(['admitted']));
+      await mend();
+      expect((await publish(true)).outcome).toBe('published');
+      expect(p.asked).toHaveLength(asked);
+      expect(await topics()).toHaveLength(1);
+      expect(await database.db.selectFrom('content.coverage_heads').select('revision').execute()).toEqual([
+        { revision: 1 },
+      ]);
+    },
+  );
 
   it('publishes without a planet or coverage when the lineage cannot be verified, and records why', async () => {
     await sql`create function content.ci_fixture_production() returns trigger language plpgsql as $$
