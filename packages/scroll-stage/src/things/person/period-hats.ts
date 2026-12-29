@@ -10,6 +10,49 @@ function linen(pen: Pen, spots: readonly Spot[], { ink, paper }: Tones): void {
 }
 
 export const PERIOD_HATS = {
+  // A deep brim that stands round the face and frames it in pale, a low crown behind, ribbons tied under the chin.
+  bonnet: (pen, { ink, cut, paper }) => {
+    blob(
+      pen,
+      [
+        [-5.4, -1.2],
+        [-5, -4.6],
+        [-1.8, -6.2],
+        [2.6, -7.8],
+        [7, -6.2],
+        [4.8, -3.4],
+        [1.6, -1.6],
+        [0.4, 1.6],
+        [-3, 1.6],
+      ],
+      ink,
+    );
+    line(
+      pen,
+      [
+        [6.4, -5.8],
+        [3.6, -3],
+        [1.2, -0.6],
+        [0.8, 1.8],
+        [2.6, 3.8],
+      ],
+      paper,
+      0.8,
+    );
+    line(
+      pen,
+      [
+        [1, 2.4],
+        [0.6, 5.4],
+      ],
+      paper,
+      0.6,
+    );
+    cuts(pen, cut, [
+      [-4, -3.2, 5.4, 0.35, -0.5],
+      [-0.4, -5.6, 5, 0.35, -0.3],
+    ]);
+  },
   // A full round cap with a frill round the face and a ribbon drawn through it.
   mobcap: (pen, tones) => {
     linen(

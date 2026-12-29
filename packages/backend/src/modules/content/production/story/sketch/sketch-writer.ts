@@ -1,5 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { SKETCH_LIMITS, SKETCH_SHEET, SketchDrawing, type SketchStage } from '@knowscroll/scroll-model/stage';
+import { wordsOfPage } from '../pages.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import { faultLines, type StepRequest, type StepResult } from '../step.js';
 import { TONE_COLOURS } from './colour.js';
@@ -15,13 +16,13 @@ const LEAST_MARKS = 3;
 const { width, height } = SKETCH_SHEET;
 const { ink, sand, pale, dark, grey, deep, water, flesh, rust, thread, gold } = TONE_COLOURS;
 
-const RULES = `You draw how one thing works, for a short true story on a phone. The words are finished. One picture fills the top half of the screen and goes on from paragraph to paragraph while somebody reads. It looks like an old linocut print: solid black shapes with pale cuts in them, a few quiet colours, one yellow thing.
+const RULES = `You draw a few pictures for a short true story on a phone: how a thing works, or one moment seen from near. The words are finished. One picture fills the top half of the screen and goes on from paragraph to paragraph while somebody reads. It looks like an old linocut print: solid black shapes with pale cuts in them, a few quiet colours, one yellow thing.
 
 A good picture shows the ONE thing its paragraph tells, large and clear, doing what the words say.
 - Settle first how the real thing is built, and write it down as short comments at the top of your program: which part lies in which, what touches what, on which side the push comes, and through which opening air, water, blood or thread goes in and comes out. A pipe opens where the thing that flows through it really is; what is caught is caught where it really happens. Would it work if somebody built it from your picture? A picture that shows it wrong is worse than none.
 - Draw it so that somebody who never saw one understands it at once. Show only what the text says.
 - The thing fills the sheet: it is drawn on a phone as wide as a hand. Come close, and leave out what lies around it. A part that matters is at least 40 wide or high, and never thinner than 20: a pipe that carries the story is as thick as a thumb.
-- Four or five large parts are better than fifteen small ones. Each has its own unmistakable outline: a wheel has spokes, a hand has fingers, a boiler has rivets and a fire under it. Something alive is never an empty circle: a cell has a soft uneven edge, a dark nucleus and grains; a germ is a rod or a ball with a skin.
+- Four or five large parts are better than fifteen small ones. Each has its own unmistakable outline: a wheel has spokes, a hand has fingers, a boiler has rivets and a fire under it. Something alive is never an empty circle: a cell has a soft uneven edge, a dark nucleus and grains; a germ is a rod or a ball with a skin. A person is seen from the side, in clothes of their time, with a face, two arms and hands that touch what they work on.
 - What makes it move must be seen: a hand, a flame, a wheel, or thick black arrows where air, water or a weight presses.
 - Every picture shows something its paragraph tells and the one before did not: a part that has moved, a flow that has begun, a gate that has opened.
 - What is joined moves together. Nothing hangs loose in the air, and nothing passes through something solid.
@@ -32,7 +33,7 @@ Write one plain JavaScript function and nothing else: function draw(ctx, u) { ..
 - The sheet is ${String(width)} wide and ${String(height)} high, x to the right, y down. Its background is there already: do not paint one. Nothing important, and no name, within 16 of an edge. Water, skin, cloth or ground that has no end goes to the very edge of the sheet.
 - ctx is a 2D canvas that knows only this: fillStyle, strokeStyle, lineWidth, globalAlpha, font, textAlign, textBaseline, lineCap, lineJoin, setLineDash, save, restore, translate, rotate, scale, beginPath, moveTo, lineTo, quadraticCurveTo, bezierCurveTo, arc, ellipse, rect, closePath, fill, stroke, fillRect, strokeRect, fillText. No clip, no gradients, no shadows, no images, no Math.random.
 - Colours, and no others: black '${ink}', dark grey '${dark}', grey '${grey}', sand '${sand}' (also for the pale cuts in black), paper '${pale}', dark blue '${deep}', water '${water}', skin '${flesh}', red '${rust}', and yellow '${thread}' with '${gold}' for its shadow.
-- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. It is set on a small slip of paper, 27 high and about 10 wide for each letter, so leave room and never put it over what matters. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}: what the part is called, never how it is ("piston", not "narrow" or "cooler"). Never a sentence.
+- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. We set it on a small slip of paper, 27 high and about 10 wide for each letter: draw no box for it, leave room, and never put it over what matters, least of all over a face. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}: what the part is called, never how it is ("piston", not "narrow" or "cooler"). Never a sentence.
 
 The shape of a program:
 const INK = '${ink}', CUT = '${sand}';
@@ -53,17 +54,16 @@ export interface SketchToDraw {
   readonly before: string | null;
 }
 
-const textOf = ({ title, paragraphs }: StageWriterInput): string =>
-  [title, ...paragraphs.map(({ text }) => text)].join('\n');
+const textOf = ({ title, pages }: StageWriterInput): string => [title, ...pages.map(wordsOfPage)].join('\n');
 
 const goOnFrom = (program: string): string =>
   `\n\nTHE SKETCH BEFORE THIS ONE in the same story was drawn by this program:\n${program}\nWhat is in both sketches is the same thing to the reader: take its shapes, places, sizes and colours from there, as they were in the last picture, and change only what your pictures say. When yours shows something else, draw it new, in the same manner.`;
 
 export function askForSketch({ stage, story, before }: SketchToDraw): StepRequest {
   const drawn = new Map(stage.beats.map(({ p }, index) => [p, index]));
-  const lines = story.paragraphs.map(({ id, text }) => {
-    const u = drawn.get(id);
-    return `${u === undefined ? '' : `[u = ${String(u)}] `}${text}`;
+  const lines = story.pages.map((page) => {
+    const u = drawn.get(page.id);
+    return `${u === undefined ? '' : `[u = ${String(u)}] `}${wordsOfPage(page)}`;
   });
   const yellow = stage.thread
     ? `Yellow is ${story.thread.object}, and nothing else. It is in every picture where it can be seen.`
@@ -86,22 +86,37 @@ export function askToMendSketch(wanted: SketchToDraw, before: string, faults: re
 
 export const programOf = (reply: string): string => /```(?:\w+)?\n([\s\S]*?)```/u.exec(reply)?.[1] ?? reply;
 
-function faultsOf(pictures: readonly DrawnPicture[], text: string): readonly Fault[] {
-  return pictures.flatMap(({ marks, words }, u): Fault[] => {
+const mayBeName = (word: string, text: string): boolean =>
+  asWritten(word, text) !== null && word.length <= SKETCH_LIMITS.nameLetters;
+
+function nameFaults(pictures: readonly DrawnPicture[], text: string): readonly Fault[] {
+  return pictures.flatMap(({ words }, u): Fault[] => {
     const at = `u = ${String(u)}`;
-    const strange = words.filter(
-      ({ text: word }) => asWritten(word, text) === null || word.length > SKETCH_LIMITS.nameLetters,
-    );
-    const before = pictures[u - 1];
     return [
-      ...(marks.length < LEAST_MARKS ? [{ at, problem: 'there is next to nothing in this picture' }] : []),
       ...(words.length > SKETCH_LIMITS.namesAtOnce
         ? [{ at, problem: `${String(words.length)} names at once; at most ${String(SKETCH_LIMITS.namesAtOnce)}` }]
         : []),
-      ...strange.map(({ text: word }) => ({
-        at,
-        problem: `"${word.slice(0, 40)}" must be a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters`,
-      })),
+      ...words
+        .filter(({ text: word }) => !mayBeName(word, text))
+        .map(({ text: word }) => ({
+          at,
+          problem: `"${word.slice(0, 40)}" must be a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters`,
+        })),
+    ];
+  });
+}
+
+const withoutWrongNames = (picture: DrawnPicture, text: string): DrawnPicture => ({
+  ...picture,
+  words: picture.words.filter(({ text: word }) => mayBeName(word, text)).slice(0, SKETCH_LIMITS.namesAtOnce),
+});
+
+function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
+  return pictures.flatMap(({ marks, words }, u): Fault[] => {
+    const at = `u = ${String(u)}`;
+    const before = pictures[u - 1];
+    return [
+      ...(marks.length < LEAST_MARKS ? [{ at, problem: 'there is next to nothing in this picture' }] : []),
       ...(before !== undefined && JSON.stringify(before) === JSON.stringify({ marks, words })
         ? [{ at, problem: 'it is the same picture as the one before; show what this paragraph tells' }]
         : []),
@@ -109,13 +124,21 @@ function faultsOf(pictures: readonly DrawnPicture[], text: string): readonly Fau
   });
 }
 
-/** What a program drew, as it is kept, or what is wrong with it. */
-export function readSketch(recorded: Recorded, { stage, story }: SketchToDraw): StepResult<SketchDrawing> {
+/**
+ * What a program drew, as it is kept, or what is wrong with it. A wrong name is worth telling once (`names: 'told'`); after that the picture
+ * goes without it (`'left-out'`), because a story is not lost for a label.
+ */
+export function readSketch(
+  recorded: Recorded,
+  { stage, story }: SketchToDraw,
+  names: 'told' | 'left-out' = 'told',
+): StepResult<SketchDrawing> {
   if (recorded.kind === 'stopped')
     return { ok: false, faults: [{ at: 'the program', problem: `it stops: ${recorded.why}` }] };
-  const pictures = recorded.pictures.map(replay);
   const text = textOf(story);
-  const faults = faultsOf(pictures, text);
+  const drawn = recorded.pictures.map(replay);
+  const pictures = names === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
+  const faults = [...pictureFaults(pictures), ...nameFaults(pictures, text)];
   if (faults.length > 0) return { ok: false, faults };
   const drawing = withRightYellow(toDrawing(pictures, text), stage.thread);
   if (drawing === null)

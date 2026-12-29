@@ -16,6 +16,7 @@ export type Coat =
   | 'dress'
   | 'girl-dress'
   | 'bustle'
+  | 'crinoline'
   | 'gown'
   | 'habit'
   | 'royal'
@@ -27,6 +28,7 @@ export type Coat =
   | 'toga'
   | 'surcoat'
   | 'gambeson'
+  | 'fieldcoat'
   | 'tee'
   | 'skirted'
   | 'bodice'
@@ -50,6 +52,7 @@ export type Hat =
   | 'diadem'
   | 'scarf'
   | 'plumed'
+  | 'bonnet'
   | 'sailor'
   | 'kettle'
   | 'galea'
@@ -59,6 +62,7 @@ export type Hat =
   | 'mobcap'
   | 'hood'
   | 'headcloth'
+  | 'kepi'
   | 'steel'
   | 'combat';
 export type Hair =
@@ -159,6 +163,8 @@ export const WARDROBES: Readonly<Record<PersonLook | Folk, Wardrobe>> = {
   woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', extras: ['apron'], height: 0.96 }),
   gentleman: wears({ coat: 'tails', hat: 'top', held: 'cane' }),
   lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', extras: ['earring'], height: 0.97 }),
+  // A bonnet, a narrow waist and a skirt as wide as a bell; nothing in her hands but each other.
+  'lady-1800s': wears({ coat: 'crinoline', hat: 'bonnet', hair: 'bun', held: 'clasp', height: 0.97 }),
   worker: wears({ coat: 'shirt', hat: 'cap', feet: 'boot', extras: ['braces'] }),
   cook: wears({ coat: 'shirt', hat: 'chef', held: 'ladle', extras: ['apron'] }),
   boy: wears({ hat: 'cap', ...CHILD }),
@@ -175,6 +181,8 @@ export const WARDROBES: Readonly<Record<PersonLook | Folk, Wardrobe>> = {
   traveller: wears({ coat: 'cape', hat: 'wide', feet: 'boot', held: 'bundle' }),
   sailor: wears({ coat: 'sailor', hat: 'sailor' }),
   soldier: wears({ coat: 'military', hat: 'shako', feet: 'boot', held: 'musket' }),
+  // The plain field dress of the later nineteenth century, of no one army: no plume, no white belts, no badge.
+  'soldier-1800s': wears({ coat: 'fieldcoat', hat: 'kepi', feet: 'boot', held: 'musket' }),
   officer: wears({ coat: 'tails', hat: 'bicorne', feet: 'boot', extras: ['sword', 'epaulettes'] }),
   roman: wears({ coat: 'armour', hat: 'crest', feet: 'sandal', held: 'spear' }),
   keeper: wears({

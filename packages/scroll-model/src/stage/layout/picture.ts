@@ -53,12 +53,16 @@ function frameOf(stage: PreparedStage, position: number, slide: number): StageFr
 /** The paper starts to tear when the old paragraph leaves the reading line and is gone when the new one reaches it. */
 const TEAR = { from: 0.22, to: 0.8 } as const;
 
-/** On the cover the title stands where a big number would. The number comes when the title has gone. */
-const NUMBER_COMES = { from: 0.55, to: 0.95 } as const;
-function underTitle<Frame extends StageFrame>(frame: Frame, position: number): Frame {
-  if (frame.number === null || position >= NUMBER_COMES.to) return frame;
-  const here = clamp((position - NUMBER_COMES.from) / (NUMBER_COMES.to - NUMBER_COMES.from), 0, 1);
-  return { ...frame, number: here === 0 ? null : { ...frame.number, alpha: frame.number.alpha * here } };
+/**
+ * On the cover the title stands where a big number would, and where a sketch may reach that was drawn for the whole sheet. Both come when
+ * the title has gone.
+ */
+const TITLE_GOES = { from: 0.55, to: 0.95 } as const;
+function underTitle(frame: StageFrame, position: number): StageFrame {
+  if (position >= TITLE_GOES.to) return frame;
+  const here = clamp((position - TITLE_GOES.from) / (TITLE_GOES.to - TITLE_GOES.from), 0, 1);
+  const number = frame.number === null || here === 0 ? null : { ...frame.number, alpha: frame.number.alpha * here };
+  return frame.kind === 'sketch' ? { ...frame, number, titled: 1 - here } : { ...frame, number };
 }
 
 /**

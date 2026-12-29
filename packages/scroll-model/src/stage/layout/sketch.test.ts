@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SketchStage } from '../language.js';
 import type { SketchDrawing } from '../sketch.js';
+import { pictureAt, prepareStaging } from './picture.js';
 import { prepareSketch, sketchAt } from './sketch.js';
 import { wayBetween, type Path } from './sketch-way.js';
 
@@ -51,6 +52,24 @@ describe('a sketch while somebody reads', () => {
 
   it('lets what reaches the edge of the sheet go on past the edge of the picture', () => {
     expect(at(1).marks[1]?.paths[0]?.[0]?.[0]).toBeLessThan(-20);
+  });
+});
+
+describe('a sketch on the cover', () => {
+  it('leaves the place of the title free until the title has gone', () => {
+    const drawing: SketchDrawing = { marks: [{ ink: 'fill', tone: 'ink', courses: [[box(100)]] }], names: [[]] };
+    const staging = prepareStaging({
+      language: 'stage-language.v1',
+      thread: 'plate',
+      colour: 'yellow',
+      drawings: [],
+      stages: [sketch(drawing)],
+    });
+    const titled = [0, 0.75, 1].map((position) => {
+      const { under } = pictureAt(staging, position);
+      return under.kind === 'sketch' ? under.titled : undefined;
+    });
+    expect(titled).toEqual([1, expect.closeTo(0.5), 0]);
   });
 });
 

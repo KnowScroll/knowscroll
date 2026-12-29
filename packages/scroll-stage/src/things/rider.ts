@@ -120,6 +120,13 @@ const RIDERS: Readonly<Record<string, RiderKind>> = {
     riding: [112, 14],
     thing: sabre,
   },
+  // The same trooper a generation later: the cap and the dark coat, and still the sabre.
+  'soldier-1800s': {
+    wardrobe: { ...wardrobeOf('soldier-1800s'), held: 'nothing' },
+    waiting: [34, 92],
+    riding: [112, 14],
+    thing: sabre,
+  },
   messenger: {
     wardrobe: { ...wardrobeOf('man'), hat: 'cap', feet: 'boot', extras: ['satchel'] },
     waiting: [96, 52],

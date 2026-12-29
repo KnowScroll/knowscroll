@@ -16,15 +16,20 @@ const COCKED_HATS: Years = { from: 1650, to: 1820 };
 /** Brimmed hats, long skirts and caps: the clothes of the nineteenth century and a while after it. */
 const OLD_DRESS: Years = { from: 1850, to: 1950 };
 const TODAY: Years = { from: 1950 };
-/** A shako and a musket. They stay to 1914, so that no year between them and the steel helmet is without a soldier. */
-const SHAKOS: Years = { from: 1800, to: 1914 };
+/** A tall shako with a plume, crossed white belts and a musket: the soldier of the line until the dress of the field turned plain. */
+const SHAKOS: Years = { from: 1800, to: 1860 };
+/** A low flat cap and a plain dark coat. They stay to the steel helmet, so that no year before it is without a soldier. */
+const KEPIS: Years = { from: 1855, to: 1914 };
 const STEEL_HELMETS: Years = { from: 1914, to: 1990 };
 
 const PEOPLE: Partial<Record<PersonLook, Years>> = {
   man: { from: 1820, to: 1970 },
   woman: { from: 1830, to: 1960 },
   gentleman: { from: 1790, to: 1930 },
-  lady: { from: 1820, to: 1915 },
+  // The bustle and the hat with a plume.
+  lady: { from: 1865, to: 1915 },
+  // The bonnet and the bell of a skirt before it.
+  'lady-1800s': { from: 1815, to: 1865 },
   worker: OLD_DRESS,
   farmer: { from: 1700, to: 1950 },
   cook: { from: 1820 },
@@ -36,6 +41,7 @@ const PEOPLE: Partial<Record<PersonLook, Years>> = {
   traveller: { from: 1600, to: 1950 },
   sailor: { from: 1800, to: 1960 },
   soldier: SHAKOS,
+  'soldier-1800s': KEPIS,
   officer: { from: 1760, to: 1870 },
   roman: ANCIENT,
   'roman-citizen': ANCIENT,
@@ -76,6 +82,7 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       workers: OLD_DRESS,
       gentlemen: { from: 1790, to: 1930 },
       soldiers: SHAKOS,
+      'soldiers-1800s': KEPIS,
       sailors: { from: 1800, to: 1960 },
       'modern-people': TODAY,
       'ancient-people': { from: -4000, to: 1200 },
@@ -91,6 +98,7 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       // He wears the three-cornered hat.
       robber: { from: 1650, to: 1820 },
       soldier: SHAKOS,
+      'soldier-1800s': KEPIS,
       messenger: { from: 1800, to: 1914 },
       king: { from: -1000, to: 1840 },
       'ancient-soldier': ANCIENT,
@@ -146,8 +154,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   gun: { looks: { cannon: { from: 1350, to: 1900 }, rifle: { from: 1890 } } },
   spyglass: { from: 1608 },
   microscope: { from: 1650 },
-  // A dial and a cradle, or a sheet of glass.
-  telephone: { looks: { old: { from: 1920, to: 1995 }, mobile: { from: 2007 } } },
+  // A dial and a cradle, or a sheet of glass. The first stays until the second is there: many still had one at home.
+  telephone: { looks: { old: { from: 1920, to: 2007 }, mobile: { from: 2007 } } },
   camera: { from: 1880 },
   radio: { from: 1920 },
   computer: { looks: { laptop: { from: 1990 }, old: { from: 1975, to: 2005 } } },

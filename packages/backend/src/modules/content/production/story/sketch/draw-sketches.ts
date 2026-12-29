@@ -39,16 +39,20 @@ async function drawSketch(
     stages: [{ ...stage, drawing }],
     drawings: [],
   });
-  const write = (step: string, request = askForSketch(wanted)) =>
-    askOnce(ask, {
+  const write = (step: string, request = askForSketch(wanted)) => {
+    let names: 'told' | 'left-out' = 'told';
+    return askOnce(ask, {
       name: step,
       request,
       read: async (reply) => {
         const order = { program: programOf(reply), pictures: stage.beats.length, canvas: CANVAS };
-        return readSketch(await eyes.record(order), wanted);
+        const read = readSketch(await eyes.record(order), wanted, names);
+        names = 'left-out';
+        return read;
       },
       mend: (reply, faults) => askToMendSketch(wanted, programOf(reply), faults),
     });
+  };
   const check = async (answer: string, drawing: SketchDrawing, step: string): Promise<Looked> => {
     const request = askWhetherSketchIsRight(wanted, programOf(answer));
     const read = (reply: string) => readSketchVerdicts(reply, wanted);

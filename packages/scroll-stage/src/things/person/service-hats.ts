@@ -77,6 +77,36 @@ export const SERVICE_HATS = {
       [-1.4, -11.4, 3.8, 0.3, -1.3],
     ]);
   },
+  // A low cloth cap: straight sides, a flat round top that tips forward over the brow, a small stiff peak.
+  kepi: (pen, { ink, cut, paper }) => {
+    shape(
+      pen,
+      [
+        [-3.9, -1.8],
+        [-3.8, -4],
+        [-3.1, -6.9],
+        [5, -5.1],
+        [4.2, -3.7],
+        [3.9, -2.3],
+      ],
+      ink,
+      0,
+    );
+    shape(
+      pen,
+      [
+        [3.5, -2.9],
+        [6.8, -1.2],
+        [6.4, -0.6],
+        [3.3, -1.5],
+      ],
+      ink,
+      0,
+    );
+    // The edge of the top and the band are all that model so small a cap.
+    cuts(pen, paper, [[-2.7, -6.15, 7.2, 0.45, 0.22]]);
+    cuts(pen, cut, [[-3.4, -3.2, 7, 0.4, -0.06]]);
+  },
   bicorne: (pen, { ink, cut, paper }) => {
     blob(
       pen,

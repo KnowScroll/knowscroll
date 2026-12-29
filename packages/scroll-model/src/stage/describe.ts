@@ -30,9 +30,29 @@ const list = (words: readonly string[]): string =>
 const spoken = (name: string): string => name.replaceAll('-', ' ');
 
 interface Known {
-  readonly states: Map<string, string>;
-  readonly counts: Map<string, number>;
+  readonly states: ReadonlyMap<string, string>;
+  readonly counts: ReadonlyMap<string, number>;
 }
+
+/** The state and the count of each thing, on every beat of a stage. */
+function knownIn(stage: SceneStage): readonly Known[] {
+  const states = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const [id, thing] of Object.entries(stage.things)) {
+    if (!('is' in thing)) continue;
+    if (thing.state !== undefined) states.set(id, thing.state);
+    if (thing.count !== undefined) counts.set(id, thing.count);
+  }
+  return stage.beats.map((beat) => {
+    for (const [id, now] of Object.entries(beat.now ?? {})) {
+      if (typeof now === 'number') counts.set(id, now);
+      else states.set(id, now);
+    }
+    return { states: new Map(states), counts: new Map(counts) };
+  });
+}
+
+const NOTHING_KNOWN: Known = { states: new Map(), counts: new Map() };
 
 const withArticle = (name: string): string => `${/^[aeiou]/u.test(name) ? 'an' : 'a'} ${spoken(name)}`;
 /** The thing in the look it has. Without one it is drawn in the first of its looks. */
@@ -90,23 +110,14 @@ function describeSceneBeat(
 }
 
 function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
-  const known: Known = { states: new Map(), counts: new Map() };
-  for (const [id, thing] of Object.entries(stage.things)) {
-    if (!('is' in thing)) continue;
-    if (thing.state !== undefined) known.states.set(id, thing.state);
-    if (thing.count !== undefined) known.counts.set(id, thing.count);
-  }
+  const known = knownIn(stage);
   const visible = visibleIn(stage);
   let { light, weather } = stage;
   return stage.beats.map((beat, index) => {
-    for (const [id, now] of Object.entries(beat.now ?? {})) {
-      if (typeof now === 'number') known.counts.set(id, now);
-      else known.states.set(id, now);
-    }
     light = beat.light ?? light;
     weather = beat.weather ?? weather;
     const what = describeSceneBeat(stage, beat, visible[index] ?? new Set(), (id) =>
-      nameThing(id, stage.things[id], staging, known),
+      nameThing(id, stage.things[id], staging, known[index] ?? NOTHING_KNOWN),
     );
     const { words } = PLACES[stage.place];
     const moon = light === 'night' && stage.moon === 'full' ? ' under a full moon' : '';
@@ -144,6 +155,34 @@ export function describeStaging(staging: Staging): Readonly<Record<string, strin
     staging.stages.flatMap((stage) => {
       const sentences = describeStage(stage, staging);
       return stage.beats.map((beat, index) => [beat.p, sentences[index] ?? ''] as const);
+    }),
+  );
+}
+
+const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'portrait'];
+
+/**
+ * What stands in each picture of a scene, and where. Two pictures with the same cast are the same picture to a reader, also when a person sat
+ * in the one and stands in the other. A picture that is meant to stay as it is has none.
+ */
+export function castOfPictures(staging: Staging): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    staging.stages.flatMap((stage) => {
+      if (stage.kind !== 'scene') return [];
+      const known = knownIn(stage);
+      const visible = visibleIn(stage);
+      return stage.beats.flatMap((beat, index): [string, string][] => {
+        if (beat.shot === 'hold' || beat.shot === 'quote' || beat.shot === 'share') return [];
+        const { states, counts } = known[index] ?? NOTHING_KNOWN;
+        const names = [...(visible[index] ?? [])].map((id) => {
+          const thing = stage.things[id];
+          const isPerson = thing !== undefined && 'is' in thing && PEOPLE.includes(thing.is);
+          return nameThing(id, thing, staging, { counts, states: isPerson ? NOTHING_KNOWN.states : states });
+        });
+        const near = beat.shot === 'close' && beat.part !== undefined ? `the ${spoken(beat.part)} of ` : '';
+        const said = beat.number === undefined ? '' : `, with ${beat.number}`;
+        return [[beat.p, `${near}${list(names.toSorted())} ${PLACES[stage.place].words}${said}`]];
+      });
     }),
   );
 }

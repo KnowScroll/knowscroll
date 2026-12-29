@@ -2,10 +2,11 @@ import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import { z } from 'zod';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { quotationFault } from './quotation.js';
+import { boxOfDrawings } from './stage-guide.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
-export const STORY_PLAN_VERSION = 'story-plan.v7';
+export const STORY_PLAN_VERSION = 'story-plan.v8';
 
 const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))
@@ -37,8 +38,8 @@ export const StoryPlan = z.object({
         cites,
       }),
     )
-    .min(5)
-    .max(10),
+    .min(4)
+    .max(9),
   /** How the thing works, for a story that turns on it: shown once, at the beat that needs it. */
   inside: z.preprocess(insideOf, Inside.nullable()),
   thread: z.object({
@@ -67,7 +68,8 @@ const NoStory = z.object({ noStory: z.string().min(3).max(300) });
 export type StoryFound =
   { readonly kind: 'story'; readonly plan: StoryPlan } | { readonly kind: 'none'; readonly why: string };
 
-const RULES = `You find the story inside a pile of research. Somebody else will write it, and somebody else will draw it. It is for people who pick up their phone to be told something good. They did not come to be taught.
+const RULES =
+  (): string => `You find the story inside a pile of research. Somebody else will write it, and somebody else will draw it. It is for people who pick up their phone to be told something good. They did not come to be taught.
 
 THE RULE. Something happens to someone, somewhere, and you want to know how it ends.
 
@@ -77,12 +79,16 @@ Give this:
 - "follow": who or what we follow from the first line to the last: a person, an object or a place, by name. Never a concept, a field or "scientists".
 - "wants": what they want, in plain words.
 - "stake": what is lost if it goes wrong, in plain words.
-- "beats": 6 to 9 beats, a chain. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is what a person standing there would see. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake. How the thing works is never a beat, because nobody does anything in it: that goes into "inside".
+- "beats": 6 to 9 beats, a chain. Each is one page of a picture book: one moment, one picture, and one or two short paragraphs under it. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is the picture, as THE PICTURES below says. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake. How the thing works is never a beat, because nobody does anything in it: that goes into "inside".
   The first beat is a moment with something already happening. Around the sixth, it goes another way than you expect.
-- "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. When the subject asks to show how, why or what happens inside, it is never null: the people are the way in, and this is what the reader came to see. Otherwise null.
+- "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. When the subject asks to show how, why or what happens inside, it is never null: the people are the way in, and this is what the reader came to see. When a passage tells how such things work in general, the steps are about such things in general, "a cell" and "a germ", and never about the very one of this story. Otherwise null.
 - "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. "opens" and "closes" say what it is doing then, and "cites" names the passages that tell its end. Do not give the object an end that nobody reports.
 - "lastLine": the last line of the story. It ends on the thread. It is not a summary, a lesson or a prize.
 - "quote": something that one of the people really said or wrote, in their own mouth ("I will", not "he said that he would"), at most 40 words, copied letter by letter from between quotation marks in a passage, when it is worth hearing and belongs to a beat: {"words": "...", "by": "...", "cites": ["e12"]}. Otherwise null.
+
+THE PICTURES. "see" says in one plain sentence what the picture of the beat shows: who does what, with what, where. They are drawn from the box below, and from at most two objects made new for this story, each one solid thing with an outline that everybody knows. So choose the moments that these can show, and say them with what is in the box: "An old man bows before the king, in a great hall." Of all the moments the passages tell, a man who empties a cup makes a better page than a man who doubts, a letter that is torn better than an agreement that ends. What nobody can draw, a thought, a rate, a refusal by post, an idea that spreads, is told in half a sentence on the page of something that can be seen, or left out. No two beats let us see the same.
+What happens inside a thing, in a lock, under the ground, in a cell, is drawn for this story: the thing cut open, with what moves in it. That is what "inside" is for, one drawing for each step, and none of them needs a beat. A picture always shows the thing itself. Never something else that works like it: no kettle for a geyser, no broken chain for a promise.
+${boxOfDrawings()}
 
 The writer sees only the passages you cite, so cite for each beat everything it needs: where, when, who, and what makes it alive.
 
@@ -105,7 +111,7 @@ export interface StoryPlanInput {
 
 export function askForStory(input: StoryPlanInput): StepRequest {
   return {
-    system: RULES,
+    system: RULES(),
     reply: 'json',
     user: `THE SUBJECT\n${input.brief}\n\nTHE PASSAGES\n${evidenceText(input.passages)}`,
   };

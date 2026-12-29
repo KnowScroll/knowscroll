@@ -125,6 +125,7 @@ export function sketchAt(sketch: PreparedSketch, position: number): SketchFrame 
     marks: sketch.marks.flatMap((mark, order) => markAt(mark, order, index, share) ?? []),
     names: namesBetween(before.names, after.names, before === after ? 0 : share),
     number: swap(before, after, share, ({ beat }, alpha) => bigNumber(beat.number, alpha)),
+    titled: 0,
   };
 }
 

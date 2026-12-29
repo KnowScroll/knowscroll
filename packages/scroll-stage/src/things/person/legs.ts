@@ -31,6 +31,14 @@ function band(pen: Pen, from: Spot, to: Spot, share: number, half: number, colou
   );
 }
 
+/** Trousers a shade lighter than the coat, in their own black edge, and boots that come up the shin over them. */
+function fieldTrousers(pen: Pen, { knee, ankle }: Leg, hip: Spot, tones: Tones): void {
+  segment(pen, hip, knee, [4, 3.7, 2.8], tones.mid);
+  segment(pen, knee, ankle, [2.8, 2.8, 2.1], tones.mid);
+  segment(pen, along(knee, ankle, 0.5), ankle, [3.8, 3.7, 3.1], tones.ink);
+  band(pen, knee, ankle, 0.5, 1.9, tones.cut, 0.45);
+}
+
 /** What tells a time below the knee. */
 function dressShin(pen: Pen, leg: Leg, { coat }: Wardrobe, tones: Tones, near: boolean): void {
   const { knee, ankle } = leg;
@@ -76,6 +84,7 @@ export function drawLeg(pen: Pen, leg: Leg, wardrobe: Wardrobe, joints: Joints, 
     mail(pen, joints.hip, leg.knee, tones);
     mail(pen, leg.knee, leg.ankle, tones);
   }
+  if (wardrobe.coat === 'fieldcoat') fieldTrousers(pen, leg, joints.hip, tones);
   dressShin(pen, leg, wardrobe, tones, near);
   foot(pen, leg.ankle, leg.foot, wardrobe.feet, tones);
   if (wardrobe.feet === 'buckled') {

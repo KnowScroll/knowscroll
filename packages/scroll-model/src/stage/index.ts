@@ -3,7 +3,9 @@
  * the work of `@knowscroll/scroll-stage`; checking it is done before a Scroll is stored, by `@knowscroll/scroll-model/admission`.
  */
 export {
+  isOfYear,
   isThingName,
+  lookInYear,
   PERSON_LOOKS,
   THING_NAMES,
   THINGS,
@@ -13,7 +15,7 @@ export {
   type ThingName,
   type Years,
 } from './catalogue/index.js';
-export { describeStaging } from './describe.js';
+export { castOfPictures, describeStaging } from './describe.js';
 export { boundsOf, Drawing, MARKS_OF_THING, type StillMark } from './drawing.js';
 export * from './language.js';
 export * from './places.js';
@@ -36,5 +38,5 @@ export type {
   Support,
 } from './layout/frame.js';
 export { LAND, MIDDLE_OF_MAP } from './layout/map-camera.js';
-export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, fitLetters, wordWidth } from './layout/measure.js';
+export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, THINGS_HEIGHT, fitLetters, wordWidth } from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';

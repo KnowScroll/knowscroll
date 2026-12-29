@@ -13,6 +13,7 @@ const NARROW: ReadonlySet<Wardrobe['coat']> = new Set([
   'dress',
   'girl-dress',
   'bustle',
+  'crinoline',
   'gown',
   'jumper',
   'bodice',

@@ -1,7 +1,7 @@
 import { z } from '../../zod.js';
 import { THINGS, type ThingEntry } from '../catalogue/index.js';
 import { Drawing } from '../drawing.js';
-import { Stage, Staging, type SceneBeat } from '../language.js';
+import { Stage, STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
 import { Faults, type Fault, type StagedParagraph } from './fault.js';
 import { checkMap } from './map.js';
 import { saysNumber, saysWords } from './said.js';
@@ -118,18 +118,21 @@ function checkWords(
   });
 }
 
+const tooStill = `the picture stays still for more than ${STAGE_LIMITS.holdsInARow} paragraphs: show something`;
 const sameAs = (one: Stage['beats'][number], other: Stage['beats'][number]): boolean =>
   JSON.stringify({ ...one, p: '' }) === JSON.stringify({ ...other, p: '' });
 
-/** Every paragraph moves something, or says with `hold` that it does not. */
+/** A scene moves something in every paragraph, or says with `hold` that it does not. A map or a sketch that stays is told again as it was. */
 function checkChanges(stage: Stage, faults: Faults): void {
+  let still = 0;
   stage.beats.forEach((beat, index) => {
     const before = stage.beats[index - 1];
-    if (before === undefined) return;
-    if ('shot' in beat && beat.shot === 'hold') return;
-    const still = sameAs(beat, before);
-    const instead = stage.kind === 'scene' ? 'change something, or use hold' : 'move or show something';
-    faults.at('beats', index).need(!still, `this picture is the same as the one before: ${instead}`);
+    if (before === undefined || ('shot' in beat && beat.shot === 'hold')) return;
+    still = sameAs(beat, before) ? still + 1 : 0;
+    const where = faults.at('beats', index);
+    if (stage.kind === 'scene')
+      where.need(still === 0, 'this picture is the same as the one before: change something, or use hold');
+    else where.need(still <= STAGE_LIMITS.holdsInARow, tooStill);
   });
 }
 

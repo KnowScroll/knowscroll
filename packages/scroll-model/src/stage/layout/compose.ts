@@ -159,7 +159,10 @@ function copies(scene: Scene, id: string, height: number): Composition {
   const things = Array.from({ length: count }, (_, index): Standing => {
     const line = Math.floor(index / across);
     const inLine = Math.min(across, count - line * across);
-    const shift = line % 2 === 1 ? 0.25 : best.rows > 1 ? -0.25 : 0;
+    // A row that is one, three or five short stands in the gaps already, by being centred: moved as well, it would stand on the heads.
+    const inGaps = (across - inLine) % 2 === 1;
+    const side = (line % 2 === 1) === inGaps ? -0.25 : 0.25;
+    const shift = best.rows > 1 ? side : 0;
     return {
       key: index === 0 ? id : `${id}#${index}`,
       id,

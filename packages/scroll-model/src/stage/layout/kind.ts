@@ -1,4 +1,4 @@
-import { THINGS, type Rest, type ThingName } from '../catalogue/index.js';
+import { THINGS, type Rest, type ThingEntry, type ThingName } from '../catalogue/index.js';
 import { boundsOf, type Drawing } from '../drawing.js';
 import type { SceneStage, Thing } from '../language.js';
 
@@ -26,9 +26,12 @@ export interface Kind {
 const DRAWN_STATES = [''] as const;
 /** Beside people a cup is drawn at this share of its own size: still larger than life, or nobody would see it. */
 const SMALL_IN_COMPANY = 0.42;
+const widthFor = ({ size, few }: ThingEntry, count: number): number =>
+  few === undefined ? size[0] : Math.min(size[0], few[0] + few[1] * count);
 const companyOf = (rest: Rest): number => (rest === 'table' ? SMALL_IN_COMPANY : 1);
 
-export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
+/** `most` is the largest number of it that this stage ever shows: its room has to be wide enough for all of them. */
+export function kindOf(thing: Thing, drawings: readonly Drawing[], most = 1): Kind {
   if ('drawn' in thing) {
     const drawing = drawings.find((candidate) => candidate.id === thing.drawn);
     if (drawing === undefined) throw new Error(`no drawing ${thing.drawn}`);
@@ -50,11 +53,12 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
       parts: {},
     };
   }
-  const entry = THINGS[thing.is];
+  const entry: ThingEntry = THINGS[thing.is];
+  const count = thing.count ?? entry.usually ?? entry.count?.[0] ?? 1;
   const sign = thing.sign ?? '';
   return {
     draw: { kind: 'library', name: thing.is },
-    width: entry.size[0],
+    width: widthFor(entry, Math.max(count, most)),
     height: entry.size[1],
     inCompany: entry.inCompany ?? companyOf(entry.rest),
     rest: entry.rest,
@@ -63,15 +67,18 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
     states: entry.states,
     look: thing.look ?? entry.looks?.[0] ?? '',
     sign,
-    count: thing.count ?? entry.count?.[0] ?? 1,
+    count,
     holdsMany: entry.count !== undefined,
     parts: entry.parts ?? {},
   };
 }
 
 export type Kinds = ReadonlyMap<string, Kind>;
-export const kindsOf = (stage: SceneStage, drawings: readonly Drawing[]): Kinds =>
-  new Map(Object.entries(stage.things).map(([id, thing]) => [id, kindOf(thing, drawings)]));
+export const kindsOf = (stage: SceneStage, drawings: readonly Drawing[]): Kinds => {
+  const mostOf = (id: string): number =>
+    Math.max(1, ...stage.beats.map(({ now }) => now?.[id]).filter((count) => typeof count === 'number'));
+  return new Map(Object.entries(stage.things).map(([id, thing]) => [id, kindOf(thing, drawings, mostOf(id))]));
+};
 
 const MOVING_STATES: ReadonlySet<string> = new Set([
   'walking',

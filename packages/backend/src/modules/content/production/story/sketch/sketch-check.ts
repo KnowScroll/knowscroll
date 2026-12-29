@@ -1,3 +1,4 @@
+import { wordsOfPage } from '../pages.js';
 import { readVerdicts, type Verdicts } from '../picture-check.js';
 import type { StepRequest, StepResult } from '../step.js';
 import type { SketchToDraw } from './sketch-writer.js';
@@ -25,7 +26,7 @@ const counted = (u: number): string => `p${String(u + 1)}`;
 
 /** Asks about the pictures of one program. */
 export function askWhetherSketchIsRight({ stage, story }: SketchToDraw, program: string): StepRequest {
-  const text = new Map(story.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
+  const text = new Map(story.pages.map((page) => [page.id, wordsOfPage(page)]));
   const lines = stage.beats.map(({ p }, u) => `${counted(u)} (u = ${String(u)}): ${text.get(p) ?? ''}`);
   return { system: RULES, reply: 'json', user: `${story.title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
 }

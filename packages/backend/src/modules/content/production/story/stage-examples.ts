@@ -1,13 +1,48 @@
+import type { Page } from './pages.js';
+
+const page = (id: string, see: string, text: string, ...more: readonly string[]): Page => ({
+  id,
+  text,
+  see,
+  more: more.map((each, index) => ({ id: `${id}${String.fromCharCode(98 + index)}`, text: each })),
+  quote: false,
+});
 /** A story with people, a town and a map, shortened. Its subject is never one of the library's test stories. */
-export const EXAMPLE_TEXT = `p1: In 1772 a bank opened in Manchester. Every day its money left for London, by coach and horses.
-p2: Highwaymen attacked many of the coaches.
-p3: It was called Arthur Heywood's Bank. No bank in the town held its own reserve of notes and coins until 1829.
-p4: In 1781 Richard Arkwright opened a mill on Miller Street and ran it on steam.
-p5: By 1853 the city had 108 cotton mills.
-p6 (quotation): Dark and smoky from the coal vapours, it resembles a huge forge or workshop.
-p7: After 1853 the number fell, and new mills opened in the towns around it: Bury, Oldham, Bolton.
-p8: Manchester's money had to leave every day and take its chances on the road.
-p9: A century later it was the spinning that had moved out. The money stayed in.`;
+export const EXAMPLE_PAGES: readonly Page[] = [
+  page(
+    'p1',
+    'A coach with two horses on an empty road at dusk.',
+    'In 1772 a bank opened in Manchester. Every day its money left for London, by coach and horses.',
+  ),
+  page('p2', 'Robbers on horses come up behind the coach.', 'Highwaymen attacked many of the coaches.'),
+  page(
+    'p3',
+    'A man stands small before a great bank with its vault open.',
+    'It was called Arthur Heywood’s Bank.',
+    'No bank in the town held its own reserve of notes and coins until 1829.',
+  ),
+  page(
+    'p5',
+    'A brick mill with a smoking chimney.',
+    'In 1781 Richard Arkwright opened a mill on Miller Street and ran it on steam.',
+  ),
+  page('p6', 'A whole skyline of smoking chimneys.', 'By 1853 the city had 108 cotton mills.'),
+  {
+    ...page('p7', '', 'Dark and smoky from the coal vapours, it resembles a huge forge or workshop.'),
+    quote: true,
+  },
+  page(
+    'p8',
+    'A map: Manchester in the middle, and around it Bury, Oldham and Bolton begin to smoke.',
+    'After 1853 the number fell, and new mills opened in the towns around it: Bury, Oldham, Bolton.',
+  ),
+  page(
+    'p9',
+    'One window of a dark house in the town is lit.',
+    'A century later it was the spinning that had moved out.',
+    'The money stayed in.',
+  ),
+];
 
 export const EXAMPLE_STAGING = {
   thread: 'money',
@@ -41,9 +76,9 @@ export const EXAMPLE_STAGING = {
         stacks: { is: 'chimneys', state: 'smoking', count: 1 },
       },
       beats: [
-        { p: 'p4', shot: 'alone', main: 'mill' },
-        { p: 'p5', shot: 'many', main: 'stacks', now: { stacks: 108 }, number: '108', weather: 'smoke' },
-        { p: 'p6', shot: 'quote' },
+        { p: 'p5', shot: 'alone', main: 'mill' },
+        { p: 'p6', shot: 'many', main: 'stacks', now: { stacks: 108 }, number: '108', weather: 'smoke' },
+        { p: 'p7', shot: 'quote' },
       ],
     },
     {
@@ -58,19 +93,11 @@ export const EXAMPLE_STAGING = {
       },
       beats: [
         {
-          p: 'p7',
+          p: 'p8',
           show: ['city', 'bury', 'oldham', 'bolton'],
           now: { city: 'quiet', bury: 'smoking', oldham: 'smoking', bolton: 'smoking' },
         },
       ],
-    },
-    {
-      kind: 'scene',
-      place: 'road',
-      year: 1790,
-      light: 'night',
-      things: { money: { is: 'coach', state: 'loaded' } },
-      beats: [{ p: 'p8', shot: 'alone', main: 'money' }],
     },
     {
       kind: 'scene',
@@ -87,8 +114,7 @@ export const EXAMPLE_STAGING = {
 export const EXAMPLE_SKETCHES = [
   {
     text: `p4: Push the handle down, and the air under the plate has nowhere to go. It is squeezed.
-p5: Then it pushes the flap at the foot open and rushes into the tyre.
-p6: Pull the handle up. The flap shuts, and nothing comes back.`,
+p5: Then it pushes the flap at the foot open and rushes into the tyre.`,
     sketch: {
       kind: 'sketch',
       sheet: 'paper',
@@ -104,11 +130,6 @@ p6: Pull the handle up. The flap shuts, and nothing comes back.`,
           p: 'p5',
           shows:
             'The hand has pushed the plate nearly to the foot. The flap is swung open to the right, and the dots stream through it into the tyre.',
-        },
-        {
-          p: 'p6',
-          shows:
-            'The hand has pulled the plate up to the top. The flap is shut again. The dots are all in the tyre, and the tube under the plate is empty.',
         },
       ],
     },

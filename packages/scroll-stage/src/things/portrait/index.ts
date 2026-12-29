@@ -20,6 +20,7 @@ const SLIPPING: ReadonlySet<Wardrobe['hat']> = new Set([
   'straw',
   'wide',
   'souwester',
+  'kepi',
 ]);
 
 function drawHead(pen: Pen, wardrobe: Wardrobe, mood: Mood, asleep: number, tones: Tones): void {

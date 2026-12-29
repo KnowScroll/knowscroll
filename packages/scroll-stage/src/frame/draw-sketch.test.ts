@@ -49,6 +49,15 @@ describe('the drawing of a sketch', () => {
         expect(pen.marks.some((mark) => mark.includes(YELLOW))).toBe(tone === 'thread');
       }
   });
+  it('keeps its lines out of the title of a cover', () => {
+    const drawn = (position: number) => {
+      const pen = new CheckingPen();
+      drawPicture(pen, pictureAt(staged('ink', 'paper'), position, 0), VIEW);
+      expect(pen.finish()).toEqual([]);
+      return pen.marks.filter((mark) => mark.startsWith('haze')).length;
+    };
+    expect([drawn(0), drawn(0.75), drawn(1)]).toEqual([1, 1, 0]);
+  });
   it('puts the colour of the story in the place of yellow', () => {
     const pen = new CheckingPen();
     drawPicture(pen, { ...pictureAt(staged('thread', 'paper'), 1, 0), colour: 'red' }, VIEW);

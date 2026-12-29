@@ -7,6 +7,9 @@ const isIn = ({ x, y }: Spot, part: number): boolean => {
   const { rx, ry } = reachOf(part);
   return Math.hypot((x - MIDDLE.x) / rx, (y - MIDDLE.y) / ry) < 1;
 };
+/** A story that gives no year. */
+const UNDATED = { year: undefined, ofToday: false };
+
 const SHARES = [
   [17, 54],
   [1, 99],
@@ -27,14 +30,14 @@ describe('a hundred people', () => {
     for (const share of [0, 0.31, 0.5, 0.82, 1])
       for (const inside of ['town', 'light'] as const) {
         const pen = new CheckingPen();
-        drawShare(pen, { part: { from, to, share }, inside, alpha: 1 }, { above: 364, time: 2 });
+        drawShare(pen, { part: { from, to, share }, inside, alpha: 1 }, { above: 364, time: 2 }, UNDATED);
         expect(pen.finish()).toEqual([]);
       }
   });
   it('writes only numbers that are true', () => {
     const numbersAt = (share: number): readonly string[] => {
       const pen = new CheckingPen();
-      drawShare(pen, { part: { from: 17, to: 54, share }, inside: 'town', alpha: 1 }, { above: 364, time: 0 });
+      drawShare(pen, { part: { from: 17, to: 54, share }, inside: 'town', alpha: 1 }, { above: 364, time: 0 }, UNDATED);
       return pen.marks.filter((mark) => mark.startsWith('text')).map((mark) => mark.split(' ')[1] ?? '');
     };
     expect([numbersAt(0), numbersAt(0.5), numbersAt(1)]).toEqual([['17%'], [], ['54%']]);

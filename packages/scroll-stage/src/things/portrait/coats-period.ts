@@ -4,6 +4,96 @@ import { linen, type DrawCollar } from './cloth.js';
 
 /** Collars of the looks that say a time. */
 export const PERIOD_COLLARS = {
+  // The wide pale collar that falls over the great sleeves, with a brooch.
+  crinoline: (pen, tones) => {
+    for (const [x, y] of [
+      [-29, -7],
+      [23, -6],
+    ] as const)
+      blob(
+        pen,
+        [
+          [x - 13, 3],
+          [x - 11, y - 6],
+          [x, y - 10],
+          [x + 11, y - 5],
+          [x + 12, 3],
+        ],
+        tones.ink,
+      );
+    linen(
+      pen,
+      [
+        [-28, -13],
+        [-13, -22],
+        [1, -18],
+        [11, -16],
+        [22, -10],
+        [13, -2],
+        [3, -9],
+        [-12, -3],
+      ],
+      tones,
+    );
+    dot(pen, 3, -11, 3, tones.ink);
+    dot(pen, 3, -11, 1.2, tones.paper);
+    sweeps(pen, tones.mid, [
+      [[-22, -12], [-16, -9], [-12, -4], 1],
+      [[-2, -18], [-1, -14], [1, -12], 0.8],
+      [[14, -12], [12, -8], [12, -5], 0.8],
+    ]);
+    sweeps(pen, tones.cut, [
+      [[-40, -6], [-33, -14], [-22, -13], 1.2],
+      [[21, -13], [30, -10], [33, -2], 1],
+    ]);
+  },
+  // A low collar turned down, one row of plain buttons, the seam of the shoulder.
+  fieldcoat: (pen, tones) => {
+    blob(
+      pen,
+      [
+        [-13, -27],
+        [-3, -24],
+        [8, -23],
+        [13, -18],
+        [3, -14],
+        [-6, -18],
+        [-15, -20],
+      ],
+      tones.ink,
+    );
+    line(
+      pen,
+      [
+        [-14, -21],
+        [-6, -18.6],
+        [3, -14.6],
+        [12, -18],
+        [7, -23],
+      ],
+      tones.cut,
+      1.1,
+    );
+    line(
+      pen,
+      [
+        [5, -14],
+        [8, 3],
+      ],
+      tones.mid,
+      1,
+    );
+    for (const [x, y] of [
+      [10, -9],
+      [11, -2],
+    ] as const)
+      dot(pen, x, y, 1.8, tones.paper);
+    sweeps(pen, tones.cut, [
+      [[-33, -15], [-22, -19], [-12, -16], 0.9],
+      [[-20, -13], [-17, -5], [-18, 3], 1.1],
+      [[24, -11], [25, -4], [23, 3], 0.9],
+    ]);
+  },
   // A white neckcloth with its frill falling into the open coat, and a row of large buttons.
   skirted: (pen, tones) => {
     linen(

@@ -5,6 +5,7 @@ import { STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
 import { DIRECTIONS, PLACE_NAMES, PLACES } from '../places.js';
 import { MANCHESTER_STAGING } from '../test-support/manchester.js';
 import type { PlacedThing, SceneFrame } from './frame.js';
+import { kindOf } from './kind.js';
 import { layPlaces } from './map.js';
 import { READING_HEIGHT, STAGE_WIDTH, wordWidth } from './measure.js';
 import { pictureAt, prepareStaging } from './picture.js';
@@ -49,10 +50,10 @@ const sceneAt = (staging: Staging, position: number): SceneFrame => {
   if (under.kind !== 'scene') throw new Error('not a scene');
   return under;
 };
-const widthOf = async (placed: PlacedThing): Promise<number> => {
-  const { THINGS } = await import('../catalogue/index.js');
-  return placed.draw.kind === 'library' ? THINGS[placed.draw.name].size[0] * placed.scale : 0;
-};
+const widthOf = (placed: PlacedThing): number =>
+  placed.draw.kind === 'library'
+    ? kindOf({ is: placed.draw.name, count: Math.max(1, Math.round(placed.count)) }, []).width * placed.scale
+    : 0;
 
 describe('where the layout puts things', () => {
   it('leaves the place of the title free on the cover, and brings the number with the first paragraph', () => {
@@ -73,6 +74,32 @@ describe('where the layout puts things', () => {
     expect(sceneAt(staging, 0).number).toBeNull();
     expect(sceneAt(staging, 0.5).number).toBeNull();
     expect(sceneAt(staging, 1).number).toMatchObject({ alpha: 1 });
+  });
+
+  it('hands on the year, and without one tells whether something of today stands in the stage', () => {
+    const dated = (stage: object) =>
+      sceneAt(
+        Staging.parse({
+          language: 'stage-language.v1',
+          thread: 'one',
+          drawings: [],
+          stages: [
+            {
+              kind: 'scene',
+              place: 'square',
+              light: 'day',
+              beats: [{ p: 'p1', shot: 'alone', main: 'one' }],
+              ...stage,
+            },
+          ],
+        }),
+        1,
+      );
+    const old = { one: { is: 'book' } };
+    const today = { one: { is: 'book' }, two: { is: 'car', look: 'modern' } };
+    expect(dated({ year: 1882, things: today })).toMatchObject({ year: 1882, ofToday: false });
+    expect(dated({ things: old })).toMatchObject({ year: undefined, ofToday: false });
+    expect(dated({ things: today })).toMatchObject({ year: undefined, ofToday: true });
   });
 
   it('does not come close while a big number stands above', () => {
@@ -97,13 +124,13 @@ describe('where the layout puts things', () => {
     expect([near(), near('24 hours')]).toEqual([1.5, 1]);
   });
 
-  it('keeps every thing whole inside the picture, whatever the shot', async () => {
-    await fc.assert(
-      fc.asyncProperty(stagings, async (staging) => {
+  it('keeps every thing whole inside the picture, whatever the shot', () => {
+    fc.assert(
+      fc.property(stagings, (staging) => {
         const beats = staging.stages[0]?.beats.length ?? 0;
         for (let position = 1; position <= beats; position += 1) {
           for (const placed of sceneAt(staging, position).things) {
-            const half = (await widthOf(placed)) / 2;
+            const half = widthOf(placed) / 2;
             expect(placed.x - half).toBeGreaterThanOrEqual(-1);
             expect(placed.x + half).toBeLessThanOrEqual(STAGE_WIDTH + 1);
             expect(placed.y).toBeLessThanOrEqual(0.01);
@@ -115,9 +142,9 @@ describe('where the layout puts things', () => {
     );
   });
 
-  it('never lets two things cover each other in a row', async () => {
-    await fc.assert(
-      fc.asyncProperty(stagings, async (staging) => {
+  it('never lets two things cover each other in a row', () => {
+    fc.assert(
+      fc.property(stagings, (staging) => {
         const stage = staging.stages[0];
         if (stage?.kind !== 'scene') return;
         for (const [index, each] of stage.beats.entries()) {
@@ -126,13 +153,35 @@ describe('where the layout puts things', () => {
           for (const [at, placed] of row.entries()) {
             const right = row[at + 1];
             if (right === undefined) continue;
-            const room = right.x - placed.x - ((await widthOf(placed)) + (await widthOf(right))) / 2;
+            const room = right.x - placed.x - (widthOf(placed) + widthOf(right)) / 2;
             expect(room).toBeGreaterThanOrEqual(-0.5);
           }
         }
       }),
       { numRuns: 150 },
     );
+  });
+
+  it('never stands one of many on the head of another', () => {
+    for (let count = 2; count <= 60; count += 1) {
+      const scene = {
+        kind: 'scene',
+        place: 'field',
+        light: 'day',
+        things: { hands: { is: 'person', look: 'farmer', count } },
+        beats: [{ p: 'p1', shot: 'many', main: 'hands' }],
+      };
+      const staging = { language: 'stage-language.v1', thread: 'hands', drawings: [], stages: [scene] };
+      const hands = sceneAt(Staging.parse(staging), 1).things;
+      const rows = [...new Set(hands.map(({ y }) => y))].sort((one, other) => other - one);
+      const inRow = (y: number | undefined) => hands.filter((each) => each.y === y);
+      for (const [index, y] of rows.entries()) {
+        const apart = inRow(y).flatMap((one) => inRow(rows[index + 1]).map((other) => Math.abs(one.x - other.x)));
+        const [first] = hands;
+        if (apart.length > 0 && first !== undefined)
+          expect(Math.min(...apart), `${count} of them`).toBeGreaterThan(widthOf(first) * 0.4);
+      }
+    }
   });
 
   it('moves with the finger and never jumps', () => {
@@ -153,6 +202,21 @@ describe('where the layout puts things', () => {
     );
   });
 
+  it('draws a board of six larger than a host, and a crowd without a number as a crowd', () => {
+    const crowd = (count: number | undefined): PlacedThing | undefined => {
+      const scene = {
+        kind: 'scene',
+        place: 'hall',
+        light: 'day',
+        things: { board: { is: 'crowd', count }, king: { is: 'person', look: 'king' } },
+        beats: [{ p: 'p1', shot: 'meet', left: 'board', right: 'king' }],
+      };
+      const staging = { language: 'stage-language.v1', thread: 'king', drawings: [], stages: [scene] };
+      return sceneAt(Staging.parse(staging), 1).things.find(({ key }) => key === 'board');
+    };
+    expect(crowd(6)?.scale).toBeGreaterThan((crowd(60)?.scale ?? 0) * 1.2);
+    expect(crowd(undefined)?.count).toBe(24);
+  });
   it('takes the moon out of the sky when the story has one of its own', () => {
     const night = (things: object) => ({
       language: 'stage-language.v1',

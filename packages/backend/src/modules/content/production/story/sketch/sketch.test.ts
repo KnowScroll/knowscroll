@@ -29,10 +29,16 @@ const wanted = (thread = false): SketchToDraw => ({
   },
   story: {
     title: 'The pump',
-    paragraphs: [
-      { id: 'p1', text: 'A man had a pump.', quote: false },
-      { id: 'p2', text: 'The plate stands high.', quote: false },
-      { id: 'p3', text: 'It goes down, and Air has nowhere to go.', quote: false },
+    pages: [
+      { id: 'p1', text: 'A man had a pump.', more: [], see: 'A man had a pump.', quote: false },
+      { id: 'p2', text: 'The plate stands high.', more: [], see: 'The plate stands high.', quote: false },
+      {
+        id: 'p3',
+        text: 'It goes down, and Air has nowhere to go.',
+        more: [],
+        see: 'It goes down, and Air has nowhere to go.',
+        quote: false,
+      },
     ],
     thread: { object: 'the plate', opens: '', closes: '' },
   },
@@ -160,6 +166,10 @@ describe('reading a sketch', () => {
     expect(problems(PUMP.replace("'AIR'", "'PRESSURE'"))).toContain('"PRESSURE" must be a word of the text');
     expect(problems(PUMP, true)).toContain('nothing is yellow; the plate must be');
     expect(problems(PUMP.replace("'#14120D'", "'#FFD83A'"), true)).toBe('');
+  });
+  it('goes without a name that stays wrong', () => {
+    const wrong = run(PUMP.replace("'AIR'", "'PRESSURE'"));
+    expect(readSketch(wrong, wanted(), 'left-out')).toMatchObject({ ok: true, value: { names: [[], []] } });
   });
   it('makes nothing yellow that is not the thread', () => {
     const read = readSketch(run(PUMP.replace("'#14120D'", "'#FFD83A'")), wanted());

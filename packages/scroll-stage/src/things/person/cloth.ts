@@ -42,6 +42,8 @@ export interface Hem {
   /** How far it drags behind on the ground. */
   readonly train: number;
   readonly waist: number;
+  /** How far a long skirt is held out at the knees, as hoops and petticoats hold it. */
+  readonly swell?: number;
 }
 
 export interface Skirt {
@@ -55,7 +57,7 @@ export interface Skirt {
  * The part of a coat or a dress below the waist. It is hung from the waist and thrown over wherever the legs are, so that the same
  * garment walks, sits and kneels.
  */
-export function skirt(pen: Pen, joints: Joints, { along, flare, train, waist }: Hem, colour: string): Skirt {
+export function skirt(pen: Pen, joints: Joints, { along, flare, train, waist, swell = 0 }: Hem, colour: string): Skirt {
   const legs = [joints.nearLeg, joints.farLeg];
   const hems = legs.map((leg) => onLeg(joints.hip, leg, along));
   const facing: Spot = [
@@ -73,10 +75,12 @@ export function skirt(pen: Pen, joints: Joints, { along, flare, train, waist }: 
   const knees = legs.map((leg) => onLeg(joints.hip, leg, 1));
   const front =
     along > 1.2
-      ? foremost(knees.map((knee) => beside(knee, 2.3 + flare * 0.12)))
+      ? foremost(knees.map((knee) => beside(knee, 2.3 + flare * 0.12 + swell)))
       : beside(onLeg(joints.hip, joints.nearLeg, along * 0.5), flare * 0.5 + 2.6);
   const back =
-    along > 1.2 ? rearmost(knees.map((knee) => beside(knee, -(2.3 + flare * 0.12)))) : onSpine(joints, -4.3, -2);
+    along > 1.2
+      ? rearmost(knees.map((knee) => beside(knee, -(2.3 + flare * 0.12 + swell))))
+      : onSpine(joints, -4.3, -2);
   pen.beginPath();
   pen.moveTo(...waistFront);
   pen.quadraticCurveTo(...bend(waistFront, front, hemFront), ...hemFront);

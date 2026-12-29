@@ -44,7 +44,16 @@ const KING: readonly Spot[] = [
   [4.2, -2.6],
   [4, 1.2],
 ];
-const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper', 'bodice', 'kirtle']);
+const WOMEN: ReadonlySet<Coat> = new Set([
+  'dress',
+  'girl-dress',
+  'bustle',
+  'crinoline',
+  'gown',
+  'jumper',
+  'bodice',
+  'kirtle',
+]);
 
 /** The trunk and everything that is on it. The pen is already at the hip and turned as the spine is. */
 export function drawTrunk(pen: Pen, wardrobe: Wardrobe, tones: Tones): void {

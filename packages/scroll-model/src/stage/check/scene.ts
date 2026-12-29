@@ -170,12 +170,23 @@ function checkShot(beat: SceneBeat, stage: SceneStage, paragraph: StagedParagrap
         .at('then', 'when')
         .need(saysWords(paragraph.text, beat.then.when), `the paragraph does not say "${beat.then.when}"`);
       return;
+    case 'line-up':
+      beat.things.forEach((id, index) => {
+        const thing = stage.things[id];
+        if (thing === undefined || 'drawn' in thing) return;
+        faults
+          .at('things', index)
+          .need(
+            thing.is !== 'crowd',
+            `in a line-up everything is drawn equally large, and the crowd "${id}" would be a heap of dwarfs: use the shot wide`,
+          );
+      });
+      return;
     case 'alone':
     case 'meet':
     case 'approach':
     case 'beside':
     case 'wide':
-    case 'line-up':
     case 'many':
     case 'quote':
     case 'hold':

@@ -78,6 +78,17 @@ describe('checking a staging', () => {
     expect(faults(staging(clean)).some((fault) => fault.startsWith(at) && fault.includes(problem))).toBe(true);
   });
 
+  it('has no place for a crowd in a line-up, where it would be a heap of dwarfs', () => {
+    const things = { ...lamp.things, board: { is: 'crowd', look: 'gentlemen', count: 4 } };
+    const row = (shot: string) => ({
+      ...beats({ shot, main: undefined, small: undefined, things: ['lamp', 'board'] }),
+      things,
+    });
+    const of = (shot: string) => faults(JSON.parse(JSON.stringify(staging(row(shot)))));
+    expect(of('line-up').join()).toContain('use the shot wide');
+    expect(of('wide')).toEqual([]);
+  });
+
   it('wants every paragraph once and in order', () => {
     const turned = { ...lamp, beats: [...lamp.beats].reverse() };
     expect(faults(staging(turned)).join()).toContain('must follow the paragraphs');
@@ -110,6 +121,19 @@ describe('checking a staging', () => {
     const paragraphs = [...TEXT, { id: 'p3', text: 'It stayed out.', quote: false }];
     const again = { ...lamp, beats: [...lamp.beats, { ...lamp.beats[1], p: 'p3' }] };
     expect(faults(staging(again), paragraphs).join()).toContain('same as the one before');
+  });
+  it('lets a map stay for two more paragraphs, and no longer', () => {
+    const map = (count: number) => ({
+      kind: 'map',
+      land: 'island',
+      light: 'night',
+      places: { lamp: { name: 'rock', where: 'middle', as: 'lighthouse' } },
+      beats: Array.from({ length: count }, (_, index) => ({ p: `p${index + 1}`, show: ['lamp'] })),
+    });
+    const text = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `p${index + 1}`, text: 'The rock.', quote: false }));
+    expect(faults(staging(map(3)), text(3))).toEqual([]);
+    expect(faults(staging(map(4)), text(4)).join()).toContain('stays still for more than 2');
   });
 
   it('says where a wrong shape is', () => {

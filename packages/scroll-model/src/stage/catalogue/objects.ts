@@ -136,6 +136,7 @@ export const OBJECTS = {
   },
   coat: {
     size: [48, 86],
+    inCompany: 0.6,
     rest: 'ground',
     looks: ['coat', 'oilskin'],
     states: ['hanging'],
@@ -156,6 +157,7 @@ export const OBJECTS = {
   anchor: { size: [70, 90], rest: 'ground', states: ['still'], canBeThread: true, words: 'an anchor' },
   spyglass: {
     size: [120, 90],
+    inCompany: 0.6,
     rest: 'ground',
     states: ['level', 'raised'],
     canBeThread: true,
@@ -185,14 +187,16 @@ export const OBJECTS = {
   screen: {
     size: [190, 130],
     rest: 'ground',
-    states: ['off', 'on', 'filling', 'chart', 'broken'],
+    states: ['off', 'on', 'empty', 'few', 'half', 'full', 'chart', 'broken'],
+    inCompany: 0.6,
     lettering: 12,
     canBeThread: true,
     words: 'a large screen',
-    note: 'on shows a web page; filling fills with small squares; chart shows a rising line; broken is a page that does not load',
+    note: 'on shows a web page; empty is a page of empty small squares, few has some of them filled, half every second one, full all; chart shows a rising line; broken is a page that does not load',
   },
   servers: {
     size: [150, 130],
+    inCompany: 0.6,
     rest: 'ground',
     states: ['running', 'dark'],
     canBeThread: true,
@@ -200,6 +204,7 @@ export const OBJECTS = {
   },
   robot: {
     size: [60, 96],
+    inCompany: 0.6,
     rest: 'ground',
     states: ['still', 'working', 'broken'],
     travels: true,
