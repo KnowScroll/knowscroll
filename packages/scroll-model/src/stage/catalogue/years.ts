@@ -111,7 +111,12 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   coach: { from: 1600, to: 1920 },
   boat: {
     looks: {
-      steamer: { from: 1810 },
+      // A gaff sail and a foresail; before that a ship carried a square sail or a lateen.
+      sail: { from: 1600 },
+      'square-sail': { from: -1500, to: 1600 },
+      steamer: { from: 1810, to: 1960 },
+      barge: { from: 1780, to: 1970 },
+      'container-ship': { from: 1960 },
       galley: { from: -1500, to: 1750 },
       'man-of-war': { from: 1550, to: 1870 },
       warship: { from: 1880 },
