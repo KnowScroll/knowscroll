@@ -251,11 +251,11 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
       ...over,
     });
   const reworded =
-    'Tell the story of one heartbeat. The heart refills while the muscle relaxes, then pumps blood onward as it contracts. Take the reader through each phase, showing the valves that keep blood flowing one way and the two sides, one for the lungs and one for the body. Leave out disease and any rate.';
+    'The young doctor Werner Forssmann slid a tube up a vein until it was in his heart, then went down to the X-ray room for a picture of it. Show what the heart does in one beat, valve by valve.';
   const distinct =
-    'Explain why a doctor hears two separate sounds through a stethoscope and which valves closing makes each one. Ask only for what the page says about the sounds and their timing. Do not suggest a sound means disease.';
+    'René Laennec rolled up some sheets of paper to listen to a patient, and heard the heart better than ever. Show which valves make the two sounds.';
   const draftOf = (brief: string, over: Partial<RecipeDraft> = {}): RecipeDraft => ({
-    title: 'One heartbeat told from start to finish',
+    title: 'The doctor and his own heart',
     facetId: cardiac.facetId,
     brief,
     pages: [PAGE],
@@ -270,7 +270,7 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
 
   it('refuses the reworded brief, and accepts a distinct angle on the same facet and page', () => {
     expect(refusalOf(draftOf(reworded), ctx())).toBe('near_duplicate');
-    expect(refusalOf(draftOf(distinct, { title: 'Why the heart makes two sounds' }), ctx())).toBe('accepted');
+    expect(refusalOf(draftOf(distinct, { title: 'A rolled-up sheet of paper' }), ctx())).toBe('accepted');
   });
 
   it('needs all three: another facet, or other pages, or fewer shared words, is not the same angle', () => {
@@ -281,7 +281,7 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
   });
 
   it('refuses a draft that repeats an angle an earlier draft of the same batch already took', () => {
-    const first = checkRecipeDraft(draftOf(distinct, { title: 'Why the heart makes two sounds' }), ctx());
+    const first = checkRecipeDraft(draftOf(distinct, { title: 'A rolled-up sheet of paper' }), ctx());
     expect(first.kind).toBe('accepted');
     if (first.kind !== 'accepted') return;
     const withFirst = [
@@ -294,9 +294,12 @@ describe("the same angle in other words (the plan's cardiac-cycle recipe)", () =
       },
     ];
     const rewordedSounds =
-      'Explain why a doctor hears two sounds through a stethoscope, and which valves closing makes each one. Ask only for what the page says about the sounds and their timing. Do not say a sound means disease.';
+      'René Laennec rolled up paper to listen to a patient and heard the heart better than with his ear. Show the valves that make its two sounds.';
     expect(
-      refusalOf(draftOf(rewordedSounds, { title: 'The two sounds a stethoscope hears' }), ctx({ existing: withFirst })),
+      refusalOf(
+        draftOf(rewordedSounds, { title: 'The doctor who listened through paper' }),
+        ctx({ existing: withFirst }),
+      ),
     ).toBe('near_duplicate');
   });
 

@@ -9,8 +9,8 @@ import { readThing } from '../thing-maker.js';
 import { toDrawing } from './to-drawing.js';
 
 /** The tests run their own programs right here; a model's program runs in a closed browser (`adapters/story-program.ts`). */
-const run = (program: string, pictures = 2, canvas = CANVAS): Recorded =>
-  Recorded.parse(recordProgram({ program, pictures, canvas }));
+const run = (program: string, pictures = 2, most: number = CANVAS.most): Recorded =>
+  Recorded.parse(recordProgram({ program, pictures, canvas: { ...CANVAS, most } }));
 const drawn = (body: string, pictures = 2) => {
   const recorded = run(`function draw(ctx, u) { ${body} }`, pictures);
   if (recorded.kind === 'stopped') throw new Error(recorded.why);
@@ -60,7 +60,7 @@ describe('running a program', () => {
       why: expect.stringContaining('ctx.createLinearGradient is not there') as string,
     });
     const endless = 'function draw(ctx) { for (;;) ctx.fillRect(0, 0, 1, 1); }';
-    expect(run(endless, 1, { ...CANVAS, most: 50 })).toMatchObject({
+    expect(run(endless, 1, 50)).toMatchObject({
       why: expect.stringContaining('more than 50 commands') as string,
     });
   });

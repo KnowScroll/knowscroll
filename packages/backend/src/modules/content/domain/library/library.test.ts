@@ -129,10 +129,10 @@ describe('library plan (code-owned data; fetching is checked by scripts/check-li
     }
   });
 
-  it('writes short briefs and names one to three allowlisted research pages', () => {
+  it('says what a Scroll is about in one to four sentences, and names one to three allowlisted research pages', () => {
     for (const recipe of recipes) {
       const sentences = recipe.brief.split(/(?<=[.?!])\s+/u);
-      expect(sentences.length, recipe.key).toBeGreaterThanOrEqual(2);
+      expect(sentences.length, recipe.key).toBeLessThanOrEqual(4);
       expect(recipe.pages.length, recipe.key).toBeGreaterThanOrEqual(1);
       expect(recipe.pages.length, recipe.key).toBeLessThanOrEqual(3);
       expect(new Set(recipe.pages).size, recipe.key).toBe(recipe.pages.length);
@@ -210,7 +210,9 @@ describe('what a recipe says (D-526)', () => {
 
   it('names somebody, some place or some thing in every brief, and asks for nothing to operate (D-526)', () => {
     for (const { brief, key } of recipes) {
-      expect(brief.slice(1), key).toMatch(/\p{Lu}|\d{3}/u);
+      expect(brief.replace(/^(?:A|An|The|How|What|When|In|On|Two|Three|Every|Eight|Somebody)\b/u, ''), key).toMatch(
+        /\p{Lu}|\d{3}/u,
+      );
       expect(brief, key).not.toMatch(
         /illustrative|let the reader|step the reader|interactive|disclosure|canonical|explain/iu,
       );

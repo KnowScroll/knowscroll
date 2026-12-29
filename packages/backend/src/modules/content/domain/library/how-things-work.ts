@@ -116,7 +116,6 @@ export const howThingsWorkRecipes = {
       'https://en.wikipedia.org/wiki/Lockstitch',
       'https://en.wikipedia.org/wiki/Walter_Hunt_(inventor)',
       'https://en.wikipedia.org/wiki/Elias_Howe',
-      'https://en.wikipedia.org/wiki/Isaac_Singer',
     ],
   },
   'pumped-storage': {

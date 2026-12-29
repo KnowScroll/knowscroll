@@ -50,7 +50,7 @@ export const historySystem = {
         },
         {
           id: 'history.true-stories.million-dollar-homepage',
-          meaning: 'A student sold a million pixels of a web page to pay for university.',
+          meaning: 'Alex Tew, a student, sold a million pixels of one web page to pay for university.',
         },
       ],
     },
@@ -151,7 +151,7 @@ export const historyRecipes = {
     systemId: system,
     topicId: 'history.true-stories',
     facetId: 'history.true-stories.million-dollar-homepage',
-    brief: 'A student sold a million pixels of a web page to pay for university.',
+    brief: 'Alex Tew, a student, sold a million pixels of one web page to pay for university.',
     pages: ['https://en.wikipedia.org/wiki/The_Million_Dollar_Homepage'],
   },
 } as const satisfies SystemRecipes<typeof historySystem>;
