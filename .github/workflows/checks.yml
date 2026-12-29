@@ -514,11 +514,11 @@ jobs:
           cache: pnpm
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
-      # The export bundles @knowscroll/contracts and the @knowscroll/scroll-model it re-exports from
+      # The export bundles @knowscroll/contracts, the @knowscroll/scroll-model it re-exports from and @knowscroll/scroll-stage from
       # their dist/, like every other build (D-012); the trailing `...` builds contracts' own
       # workspace dependencies first.
       - name: Build the packages the web export bundles
-        run: pnpm --filter '@knowscroll/contracts...' build
+        run: pnpm --filter '@knowscroll/contracts...' --filter @knowscroll/scroll-stage build
       # About seven minutes of recorded test time each, on at most eight machines.
       - name: How many machines the browser smoke needs
         id: size
@@ -632,7 +632,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       # The specs import @knowscroll/contracts and @knowscroll/scroll-model, which resolve to dist/.
       - name: Build the packages the specs import
-        run: pnpm --filter '@knowscroll/contracts...' build
+        run: pnpm --filter '@knowscroll/contracts...' --filter @knowscroll/scroll-stage build
       - name: Download the exports that client build made
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
