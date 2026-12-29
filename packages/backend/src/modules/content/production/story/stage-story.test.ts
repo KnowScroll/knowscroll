@@ -127,6 +127,24 @@ describe('staging a story', () => {
     expect(asked).toEqual(['pictures', 'right-0']);
   });
 
+  it('is told once that the story begins without its yellow thing, and not again in every round', async () => {
+    const inside = {
+      place: 'body',
+      things: { nerve: { is: 'nerve' } },
+      beats: [{ p: 'p1', shot: 'alone', main: 'nerve' }],
+    };
+    const lit = { place: 'study', things: { lamp: { is: 'lamp' } }, beats: [{ p: 'p2', shot: 'alone', main: 'lamp' }] };
+    const stages = [inside, lit].map((stage) => ({ kind: 'scene', light: 'night', ...stage }));
+    const { ask, eyes, asked } = scripted({
+      pictures: JSON.stringify({ thread: 'lamp', stages }),
+      'pictures-mended': '{}',
+      'right-0': FALSE,
+      ...Object.fromEntries([1, 2, 3, 4].map((round) => [`pictures-seen-${String(round)}`, '{}'])),
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged' });
+    expect(asked.filter((step) => step.endsWith('-mended'))).toEqual(['pictures-mended']);
+  });
+
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
     const wrong = staging('torch', 'dark');
     const { ask, eyes, asked } = scripted({

@@ -1,5 +1,6 @@
 import { sentencesOf, type Unproven } from './fact-check.js';
 import { paragraphIds } from './pages.js';
+import { withPagesBack } from './mix-words.js';
 import type { Judged } from './prove-story.js';
 import type { WrittenStory } from './story-writer.js';
 import { paragraphOfFault } from './word-faults.js';
@@ -12,20 +13,33 @@ const stillIn = (story: WrittenStory, unproven: readonly Unproven[]): readonly U
   );
 };
 
+/** The findings about the pages of `from`, at the places these have among the ones of `to`. */
+const movedTo = (to: readonly string[], from: readonly string[], unproven: readonly Unproven[]): readonly Unproven[] =>
+  unproven.map((each) => {
+    const { at } = each.sentence;
+    return typeof at === 'number' ? { ...each, sentence: { ...each.sentence, at: to.indexOf(from[at] ?? '') } } : each;
+  });
+
 /**
  * Where a new sentence could not be proven, or code found something wrong, the page gets back the words it had: they were proven before.
- * When these hold the very sentence that is refused now, nothing is won by that, and the finding stays.
+ * When these hold the very sentence that is refused now, nothing is won by that, and the finding stays. `left` names the pages of the story by
+ * their old ids: a page that went can come back.
  */
-export function withOldWords(old: WrittenStory, left: readonly string[], { story, unproven, truth }: Judged): Judged {
-  const before = new Map(paragraphIds(old).map((id, at) => [id, old.paragraphs[at]]));
+export function withOldWords(
+  old: WrittenStory,
+  left: readonly string[],
+  { story, unproven, truth }: Judged,
+): Omit<Judged, 'truth'> & { readonly left: readonly string[] } {
   const wrong = new Set([...unproven.map(({ sentence }) => sentence.at), ...truth.map(paragraphOfFault)]);
   const inFrame = (part: 'title' | 'dek'): string =>
     wrong.has(part) || truth.some(({ at }) => at === part) ? old[part] : story[part];
-  const paragraphs = story.paragraphs.map((paragraph, at) =>
-    wrong.has(at) ? (before.get(left[at] ?? '') ?? paragraph) : paragraph,
+  const mix = withPagesBack(
+    old,
+    { story, left },
+    left.filter((_, at) => wrong.has(at)),
   );
-  const safe = { ...story, title: inFrame('title'), dek: inFrame('dek'), paragraphs };
-  return { story: safe, unproven: stillIn(safe, unproven), truth };
+  const safe = { ...story, title: inFrame('title'), dek: inFrame('dek'), paragraphs: mix.paragraphs };
+  return { story: safe, unproven: stillIn(safe, movedTo(mix.left, left, unproven)), left: mix.left };
 }
 
 /** A title and the line under it cannot be cut out of a story. */
@@ -47,9 +61,5 @@ export function doubtsAbout(
   unproven: readonly Unproven[],
 ): Readonly<Record<string, string>> {
   const ids = paragraphIds(old);
-  const there = unproven.map((each) => {
-    const { at } = each.sentence;
-    return typeof at === 'number' ? { ...each, sentence: { ...each.sentence, at: ids.indexOf(left[at] ?? '') } } : each;
-  });
-  return doubtsOf(stillIn(old, there), ids);
+  return doubtsOf(stillIn(old, movedTo(ids, left, unproven)), ids);
 }

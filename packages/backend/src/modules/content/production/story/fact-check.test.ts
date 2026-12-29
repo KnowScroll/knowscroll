@@ -65,6 +65,13 @@ describe('the fact check', () => {
     expect(withoutWrong(longer, [wrong], [])?.story.dek).toBe(line);
     const figure = { at: 'dek', problem: 'the cited passages do not write these figures so: 1901' };
     expect(withoutWrong(longer, [], [figure])?.story.dek).toBe(line);
+    // Whoever reads the line first has not met Sully yet, unless the title names him.
+    const rowed = 'Old Sully rowed to the rock in poor weather.';
+    const sully = told(`A clockmaker called Sully came. ${rowed} Nobody slept on the same night.`);
+    const [first = sully, ...others] = longer.paragraphs;
+    const withSully = { ...longer, paragraphs: [first, sully, ...others, ...others.slice(-1)] };
+    expect(withoutWrong(withSully, [wrong], [])?.story.dek).toBe(line);
+    expect(withoutWrong({ ...withSully, title: 'The lamp of Sully' }, [wrong], [])?.story.dek).toBe(rowed);
     // Only the end of the story has such a line, and that would give it away.
     expect(withoutWrong({ ...longer, paragraphs: longer.paragraphs.slice(2) }, [wrong], [])).toBeNull();
   });

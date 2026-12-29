@@ -202,6 +202,40 @@ describe('the last hand on a story', () => {
     expect(Object.values(verdicts)).toEqual(Array.from({ length: 8 }, GOOD));
   });
 
+  it('keeps the page of a wrong picture when its words make a good one wrong', async () => {
+    const wrong = { p7: { verdict: 'weak', why: 'A dark shape.' } };
+    const paragraphs = STORY.paragraphs.map((each, index) => (index === 6 ? told(6, 'Nobody came.') : each));
+    const { ask, asked } = scripted({ pages: {} }, (ids, step) =>
+      step === 'right-joined'
+        ? Object.fromEntries(ids.map((id) => [id, { verdict: 'false', why: 'It shows something else.' }]))
+        : { ...allGood(ids), ...wrong },
+    );
+    const { told: now, verdicts } = await finishStory(
+      ask,
+      research,
+      { ...TOLD, story: { ...STORY, paragraphs } },
+      STAGED,
+      MANY,
+    );
+    expect(asked).toContain('right-joined');
+    expect(now.story.paragraphs).toHaveLength(9);
+    expect(Object.values(verdicts).filter(({ verdict }) => verdict !== 'good')).toMatchObject([wrong.p7]);
+  });
+
+  it('calls a picture the same as another only as long as both are there', async () => {
+    const [first, second] = STAGED.staging.stages;
+    if (second?.kind !== 'scene') throw new Error('the second stage is a scene');
+    const things = { ...second.things, p4: { is: 'person', look: LOOKS[3] } };
+    const beats = second.beats.map((beat) => (beat.p === 'p7' ? { ...beat, right: 'p4' } : beat));
+    const staging = { ...STAGED.staging, stages: [first, { ...second, things, beats }] } as unknown as Staging;
+    const weak = { verdict: 'weak', why: 'Beside the point.' };
+    const said = (ids: readonly string[]) => ({ ...allGood(ids), p2: weak, p4: weak, p8: weak });
+    const { ask } = scripted({ pages: {} }, said, undefined, undefined, { pages: { p2: null, p4: null } });
+    const { verdicts } = await finishStory(ask, research, TOLD, { ...STAGED, staging }, MANY);
+    expect(Object.values(verdicts).filter(({ why }) => why.startsWith('It is the picture of'))).toEqual([]);
+    expect(Object.keys(verdicts)).toHaveLength(7);
+  });
+
   it('keeps no page for a picture that shows nothing new, when its few words have room before it', async () => {
     const paragraphs = STORY.paragraphs.map((each, index) => (index === 3 ? told(3, 'Nobody came.') : each));
     const weak = { verdict: 'weak', why: 'It is the picture before.' };

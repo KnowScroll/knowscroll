@@ -75,7 +75,7 @@ const MOST_WORDS_OF_TWO = 70;
 function withoutBadPictures(book: Book, isRight: (story: WrittenStory) => boolean): Book {
   // From the end, so that the ids of the pages before stay as they are.
   return book.pages.toReversed().reduce<Book>((left, { id }) => {
-    const verdict = left.verdicts[id];
+    const verdict = verdictsOf(left)[id];
     if (verdict === undefined || verdict.verdict === 'good') return left;
     if (left.pages.length <= STORY_LIMITS.paragraphs.least) return left;
     const at = left.pages.findIndex((page) => page.id === id);
@@ -106,7 +106,10 @@ export async function finishStory(
   const making: Making = { ask, research, plan: told.plan, left, isRight };
   const whole = await shortened(making, await fittedAndCompared(making, drawn));
   const shorter = left() < ROOM.joined ? whole : withoutBadPictures(whole, isRight);
-  const book = await orAsBefore(whole, () => comparedAgain(ask, told.plan, shorter, 'joined', isNewIn(whole)));
+  const book = await orAsBefore(whole, async () => {
+    const compared = await comparedAgain(ask, told.plan, shorter, 'joined', isNewIn(whole));
+    return badness(verdictsOf(compared)) <= badness(verdictsOf(whole)) ? compared : whole;
+  });
   return {
     told: { plan: told.plan, story: book.story },
     staging: book.staging,

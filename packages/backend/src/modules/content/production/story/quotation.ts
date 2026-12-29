@@ -2,7 +2,7 @@
 const ABOUT_THE_SPEAKER = /\b(?:he|she|they) (?:said|says|wrote|told|recalled|added|explained)\b/iu;
 
 /** Words that turn round what stands beside them. A quotation that leaves one out of its sentence can say the opposite. */
-const TURNS_ROUND =
+export const TURNS_ROUND =
   /\b(?:not|no|never|nobody|nothing|none|neither|nor|cannot|hardly|without|if|unless|whether|\p{L}+n't)\b/iu;
 
 const plain = (text: string): string =>

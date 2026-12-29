@@ -198,7 +198,7 @@ describe('the review gate commands from the built release', () => {
     expect(lastLine(dry.stdout)).toMatchObject({
       command: 'content regenerate',
       dryRun: true,
-      requestBoundPerTake: 120,
+      requestBoundPerTake: 150,
       wouldQueue: [{ recipe: 'seasons-elsewhere', take: 2 }],
       skipped: [{ recipe: 'exoplanet-kinds', reason: 'not_published' }],
     });

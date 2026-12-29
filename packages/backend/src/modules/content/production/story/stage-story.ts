@@ -38,35 +38,41 @@ export async function stageStory(
   sketches: Sketches = 'of-things',
 ): Promise<({ readonly kind: 'staged' } & StagedPages) | Unfinished> {
   const input: StageWriterInput = { title: story.title, pages: pagesOf(story), thread: plan.thread, sketches };
-  const written = await writePictures(ask, input, 'pictures', askForPictures(input));
+  const at: Easel = { ask, eyes, input, write: pictureWriter(ask, input) };
+  const written = await at.write('pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
   const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
-  const first = await withoutUseless(ask, eyes, input, { answer: written.answer, ...drawn });
+  const first = await withoutUseless(at, { answer: written.answer, ...drawn });
   if (!isWholeDrawn(first.made)) return failed('drawings', notUsable(first.made));
-  return { kind: 'staged', ...(await lookAndMend(ask, eyes, input, first)) };
+  return { kind: 'staged', ...(await lookAndMend(at, first)) };
 }
 
-const writePictures = (
-  ask: Ask,
-  input: StageWriterInput,
-  name: string,
-  request: StepRequest,
-  over?: string,
-): Promise<Answered<WrittenStaging>> => {
+type WritePictures = (name: string, request: StepRequest, over?: string) => Promise<Answered<WrittenStaging>>;
+/** What the pictures of one story are made with. */
+interface Easel {
+  readonly ask: Ask;
+  readonly eyes: Eyes;
+  readonly input: StageWriterInput;
+  readonly write: WritePictures;
+}
+
+/** A slip is told once for the whole story: who begins without the yellow thing on purpose does so in every round. */
+function pictureWriter(ask: Ask, input: StageWriterInput): WritePictures {
   let slips: 'told' | 'let-pass' = 'told';
-  return askOnce(ask, {
-    name,
-    request,
-    read: (answer) => {
-      const read = readPictures(answer, input, slips);
-      slips = 'let-pass';
-      return read;
-    },
-    mend: (answer, faults) => askToMendPictures(input, answer, faults),
-    lay: layPictures,
-    ...(over === undefined ? {} : { over }),
-  });
-};
+  return (name, request, over) =>
+    askOnce(ask, {
+      name,
+      request,
+      read: (answer) => {
+        const read = readPictures(answer, input, slips);
+        slips = 'let-pass';
+        return read;
+      },
+      mend: (answer, faults) => askToMendPictures(input, answer, faults),
+      lay: layPictures,
+      ...(over === undefined ? {} : { over }),
+    });
+}
 
 interface Pictures {
   readonly answer: string;
@@ -75,11 +81,11 @@ interface Pictures {
 }
 
 /** Before anybody looks at the whole story: the pictures again, without what could not be drawn. */
-async function withoutUseless(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<Pictures> {
+async function withoutUseless({ ask, eyes, input, write }: Easel, first: Pictures): Promise<Pictures> {
   const faults = notUsable(first.made);
   if (faults.length === 0) return first;
   const request = askToMendWhatWasSeen(input, first.answer, faults);
-  const again = await writePictures(ask, input, 'pictures-without', request, first.answer);
+  const again = await write('pictures-without', request, first.answer);
   if (!again.result.ok) return first;
   const drawn = await drawMissing(ask, eyes, input, again.result.value, first.made, 'without');
   return { answer: again.answer, ...drawn };
@@ -96,7 +102,7 @@ const asTry = (pictures: SeenPictures): Try => ({
 });
 
 /** The better pictures of both, stage by stage; where that cannot be done, the better of the two as a whole. */
-async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: SeenPictures, after: SeenPictures) {
+async function bestOf({ ask, eyes, input }: Easel, before: SeenPictures, after: SeenPictures) {
   const whole = badness(verdictsOf(after)) < badness(verdictsOf(before)) ? after : before;
   const mixed = betterOfTwo(asTry(before), asTry(after));
   if (mixed === null) return whole;
@@ -113,7 +119,8 @@ const seenAlready = (made: Made): readonly Looked[] =>
 
 const ROUNDS = ['1', '2', '3', '4'] as const;
 /** At most four more tries at the pictures that one of the readers found wrong. A picture that was right is never lost to a repair. */
-async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedPages> {
+async function lookAndMend(at: Easel, first: Pictures): Promise<StagedPages> {
+  const { ask, eyes, input, write } = at;
   const looked = await lookAt(ask, eyes, input, first.staging, '0', lookedAtAll(seenAlready(first.made)), READERS);
   let best: SeenPictures = { ...first, looked };
   for (const round of ROUNDS) {
@@ -122,18 +129,18 @@ async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first:
     if (arePublishable(verdicts) || eyes.questionsLeft() < ROOM.pictures) break;
     const faults = [...pictureFaults(staging, looked.seen, verdicts), ...notUsable(made)];
     const request = askToMendWhatWasSeen(input, answer, faults);
-    const next = await writePictures(ask, input, `pictures-seen-${round}`, request, answer);
+    const next = await write(`pictures-seen-${round}`, request, answer);
     if (!next.result.ok) continue;
     const drawn = await drawMissing(ask, eyes, input, next.result.value, made, round);
     if (!isWholeDrawn(drawn.made)) continue;
     const known = lookedAtAll([looked, ...seenAlready(drawn.made)]);
     const again = await lookAt(ask, eyes, input, drawn.staging, round, known, READERS);
-    best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });
+    best = await bestOf(at, best, { answer: next.answer, ...drawn, looked: again });
   }
   return {
     staging: best.staging,
     seen: best.looked.seen,
-    verdicts: verdictsOf(best),
+    verdicts: best.looked.verdicts,
     sketched: sketchedPages(best.staging, best.made.sketches),
   };
 }

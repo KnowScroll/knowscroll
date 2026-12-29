@@ -10,7 +10,7 @@ import {
 } from './story-writer.js';
 import { INSIDE_PAGES, insideOnes } from './inside-pages.js';
 import { quotationFault } from './quotation.js';
-import { datesIn, listedByDate, MOST_DATES } from './story-dates.js';
+import { datesIn, listedByDate, MOST_DATES, MOST_DATES_ON_A_PAGE } from './story-dates.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
 /** What code can know about the words, without asking a model. Whether a sentence is true is the question of `fact-check.ts`. */
@@ -28,11 +28,12 @@ const ABOUT_ITSELF =
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
 const longWords = (text: string): ReadonlySet<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
-/** How much of the shorter text stands in the longer one too, and in how many words. */
-export function sharedBy(one: string, other: string): { readonly words: number; readonly share: number } {
+/** In how many words two texts are the same, and how much that is of the shorter and of the longer one. */
+export function sharedBy(one: string, other: string): Readonly<Record<'words' | 'share' | 'ofLonger', number>> {
   const [some, others] = [longWords(one), longWords(other)];
   const words = [...some].filter((word) => others.has(word)).length;
-  return { words, share: words / Math.max(1, Math.min(some.size, others.size)) };
+  const [shorter, longer] = [Math.min(some.size, others.size), Math.max(some.size, others.size)];
+  return { words, share: words / Math.max(1, shorter), ofLonger: words / Math.max(1, longer) };
 }
 const SAME = { anywhere: 0.75, neighbours: 0.5, sight: 0.8, words: 4 };
 /** Two paragraphs that share most of their words tell the reader one thing twice. Side by side it takes fewer to notice. */
@@ -126,8 +127,8 @@ function paragraphFaults(paragraphs: WrittenStory['paragraphs'], index: number):
     school === null ? null : `"${school[0]}" sounds like school; say it another way`,
     text.includes('?') ? 'no questions to the reader' : null,
     aside === null ? null : `"${aside[0]}" talks about the telling; just tell`,
-    datesIn(text).length > 1
-      ? 'it tells of more than one day, and a page is one moment: keep the one that we see and leave the other out'
+    datesIn(text).length > MOST_DATES_ON_A_PAGE
+      ? 'it tells of three days, and a page is one moment: keep the one that we see and leave the others out'
       : null,
   ];
   // Nobody can be asked to say it better who said it long ago.

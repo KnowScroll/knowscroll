@@ -36,7 +36,9 @@ export interface Shorter {
 /** A line that somebody understands who has read nothing yet: a whole thought of some length that leans on none before it. */
 const LINE_WORDS = { least: 6, most: 18 } as const;
 const LEANS_BACK =
-  /^(?:and|but|or|yet|then|now|still|also|instead|by then|after that|soon|later|again|another|both|inside|here)\b/iu;
+  /^(?:and|but|or|yet|then|now|still|also|instead|by then|after that|soon|later|again|another|both|inside|here)\b|\bthe same\b/iu;
+/** Names: words with a capital that do not begin a sentence. */
+const namesIn = (text: string): readonly string[] => text.match(/(?<=[\p{L}\p{N},;] )\p{Lu}\p{L}+/gu) ?? [];
 const standsAlone = (sentence: string): boolean => {
   const words = countWords(sentence);
   return (
@@ -49,12 +51,17 @@ const standsAlone = (sentence: string): boolean => {
 };
 /**
  * A line for under the title, from the story itself: its sentences are proven. Not the very first, which the reader meets next, and nothing
- * from the second half, which would tell how it ends. Empty when none stands alone.
+ * from the second half, which would tell how it ends. Nobody in it whom only an earlier line has introduced. Empty when none stands alone.
  */
-function lineFrom(paragraphs: WrittenStory['paragraphs']): string {
+function lineFrom({ title, paragraphs }: Pick<WrittenStory, 'title' | 'paragraphs'>): string {
   const early = paragraphs.slice(0, Math.floor(paragraphs.length / 2));
   const sentences = early.flatMap((paragraph) => ('quote' in paragraph ? [] : splitSentences(paragraph.text)));
-  return sentences.slice(1).find(standsAlone) ?? '';
+  const isAboutStrangers = (sentence: string, at: number): boolean =>
+    sentences
+      .slice(0, at)
+      .flatMap(namesIn)
+      .some((name) => sentence.includes(name) && !title.includes(name));
+  return sentences.find((sentence, at) => at > 0 && standsAlone(sentence) && !isAboutStrangers(sentence, at)) ?? '';
 }
 
 /**
@@ -82,7 +89,9 @@ export function withoutWrong(
     return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
   });
   const paragraphs = left.flatMap((paragraph) => paragraph ?? []);
-  const dek = (faults.some(isDek) ? '' : withoutSentences(story.dek, wrongAt('dek'))) || lineFrom(paragraphs);
+  const dek =
+    (faults.some(isDek) ? '' : withoutSentences(story.dek, wrongAt('dek'))) ||
+    lineFrom({ title: story.title, paragraphs });
   if (dek === '') return null;
   return {
     story: { ...story, dek, questions, paragraphs },

@@ -75,8 +75,15 @@ function checkCount(thing: LibraryThing, entry: ThingEntry, count: number, fault
   faults.need(count >= least && count <= most, `"${thing.is}" can be counted from ${least} to ${most}`);
 }
 
+/** The places on the water that there are in this year. */
+const waters = (year: number | undefined): string =>
+  PLACE_NAMES.filter((name) => {
+    const { years }: PlaceEntry = PLACES[name];
+    return settingOf(name) === 'water' && (year === undefined || isOfYear(years, year));
+  }).join(' or ');
+
 /** Why a thing cannot be in this place, or null when it can. */
-function misplaced(thing: LibraryThing, place: SceneStage['place']): string | null {
+function misplaced(thing: LibraryThing, { place, year }: Pick<SceneStage, 'place' | 'year'>): string | null {
   const entry: ThingEntry = THINGS[thing.is];
   const { setting } = PLACES[place];
   if (place === 'body' && entry.ofBody !== true) return `"${thing.is}" is not inside a body`;
@@ -84,14 +91,14 @@ function misplaced(thing: LibraryThing, place: SceneStage['place']): string | nu
     return `"${thing.is}" cannot be in a room: change the place or the thing`;
   const isDry = place !== 'beach' && place !== 'ice' && place !== 'cliff';
   if (setting === 'outdoors' && entry.rest === 'water' && isDry)
-    return `"${thing.is}" needs water: use the place harbour, sea or river`;
+    return `"${thing.is}" needs water: use the place ${waters(year)}`;
   return null;
 }
 
 /** Whether a thing of the library can stand on this stage: in its place and in its year. */
 export function canStandOn(thing: LibraryThing, { place, year }: Pick<SceneStage, 'place' | 'year'>): boolean {
   const look = thing.look ?? THINGS[thing.is].looks?.[0];
-  return misplaced(thing, place) === null && (year === undefined || isOfYear(yearsOf(thing.is, look), year));
+  return misplaced(thing, { place, year }) === null && (year === undefined || isOfYear(yearsOf(thing.is, look), year));
 }
 
 /** Nothing stands in a picture before it was made, or long after it was gone. */
@@ -133,7 +140,7 @@ function checkThings(stage: SceneStage, drawings: readonly Drawing[], faults: Fa
       continue;
     }
     checkEntry(thing, THINGS[thing.is], where);
-    const why = misplaced(thing, stage.place);
+    const why = misplaced(thing, stage);
     if (why !== null) where.add(why);
   }
 }
