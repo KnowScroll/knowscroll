@@ -1,5 +1,5 @@
 import type { PersonLook } from './living.js';
-import type { ThingName } from './index.js';
+import type { ThingName } from './things.js';
 
 /** The years in which something can be met, as it is drawn. Without an end it still can; without a beginning it always could. */
 export interface Years {

@@ -8,7 +8,7 @@ Draws the picture of a Scroll. What stands on the stage, and where, is decided i
 | `src/things/` | One drawing for every thing of the catalogue |
 | `src/places/` | Skies, ground and one backdrop for every place |
 | `src/map/` | The land from above, towns, roads and travellers |
-| `src/frame/` | Puts a whole picture together: scene, map, bench, words, weather, the tear between two stages |
+| `src/frame/` | Puts a whole picture together: scene, map, sketch, words, weather, the tear between two stages |
 | `sheet/` | A tool for whoever draws: it paints things, places or a whole staging on one sheet |
 
 ```sh
