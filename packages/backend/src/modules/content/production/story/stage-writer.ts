@@ -86,6 +86,7 @@ WHAT MAKES IT GOOD
 - Never show what the text does not say, or what it says was not there: no coins when nobody paid. A person whose looks we do not know is simply a person of that time. Everything is of the right kind and time: a ship of the navy has guns, a lamp of 1880 burns oil.
 - A state means what it says: "broken" is broken, not old, stopped or unwanted. It is so when the page says it, not before: nothing is half full while the words tell of a quarter.
 - Experts, judges and officers are never a crowd from the street.
+- Somebody who comes back looks as they did before: in a sketch say again what they wear, their hair and their age.
 
 ${stageGuide()}
 

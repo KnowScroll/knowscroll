@@ -3,6 +3,7 @@ import { SKETCH_LIMITS, SKETCH_SHEET, SketchDrawing, type SketchStage } from '@k
 import type { StageWriterInput } from '../stage-writer.js';
 import { faultLines, type StepRequest, type StepResult } from '../step.js';
 import { TONE_COLOURS } from './colour.js';
+import { withNames } from './labels.js';
 import type { Recorded } from './record-program.js';
 import { replay, type DrawnPicture } from './replay.js';
 import { asWritten, toDrawing } from './to-drawing.js';
@@ -105,10 +106,10 @@ function nameFaults(pictures: readonly DrawnPicture[], text: string): readonly F
   });
 }
 
-const withoutWrongNames = (picture: DrawnPicture, text: string): DrawnPicture => ({
-  ...picture,
-  words: picture.words.filter(({ text: word }) => mayBeName(word, text)).slice(0, SKETCH_LIMITS.namesAtOnce),
-});
+function withoutWrongNames(picture: DrawnPicture, text: string): DrawnPicture {
+  const right = picture.words.filter(({ text: word }) => mayBeName(word, text)).slice(0, SKETCH_LIMITS.namesAtOnce);
+  return withNames(picture, (word) => right.includes(word));
+}
 
 function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
   return pictures.flatMap(({ marks, words }, u): Fault[] => {
@@ -116,7 +117,7 @@ function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
     const before = pictures[u - 1];
     return [
       ...(marks.length < LEAST_MARKS ? [{ at, problem: 'there is next to nothing in this picture' }] : []),
-      ...(before !== undefined && JSON.stringify(before) === JSON.stringify({ marks, words })
+      ...(before !== undefined && JSON.stringify([before.marks, before.words]) === JSON.stringify([marks, words])
         ? [{ at, problem: 'it is the same picture as the one before; show what this paragraph tells' }]
         : []),
     ];
@@ -135,7 +136,7 @@ export function readSketch(
   if (recorded.kind === 'stopped')
     return { ok: false, faults: [{ at: 'the program', problem: `it stops: ${recorded.why}` }] };
   const text = textOf(story);
-  const drawn = recorded.pictures.map(replay);
+  const drawn = recorded.pictures.map((commands) => withNames(replay(commands), () => true));
   const pictures = names === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
   const faults = [...pictureFaults(pictures), ...nameFaults(pictures, text)];
   if (faults.length > 0) return { ok: false, faults };

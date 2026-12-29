@@ -171,6 +171,26 @@ describe('reading a sketch', () => {
     const wrong = run(PUMP.replace("'AIR'", "'PRESSURE'"));
     expect(readSketch(wrong, wanted(), 'left-out')).toMatchObject({ ok: true, value: { names: [[], []] } });
   });
+  describe('a name that the program put on a slip of paper', () => {
+    const slip = "ctx.fillStyle = '#F2E8D0'; ctx.fillRect(170, 246, 50, 27);";
+    const pointer = 'ctx.beginPath(); ctx.moveTo(220, 260); ctx.lineTo(282, 230); ctx.stroke();';
+    const named = (name: string): string =>
+      PUMP.replace("ctx.fillText('AIR', 180, 260);", `${slip} ctx.fillText('${name}', 180, 264); ${pointer}`);
+    it('stands on our slip alone, and keeps the line to its part', () => {
+      const read = readSketch(run(named('AIR')), wanted());
+      expect(read.ok && read.value.names[0]).toHaveLength(1);
+      expect(read.ok && read.value.marks.map(({ ink }) => ink)).toEqual(['fill', 'fill', 'fill', 'line']);
+    });
+    it('takes its slip and its line along when it is left out', () => {
+      const read = readSketch(run(named('PRESSURE')), wanted(), 'left-out');
+      expect(read.ok && read.value.marks.map(({ ink }) => ink)).toEqual(['fill', 'fill', 'fill']);
+    });
+    it('leaves a large thing alone that a name stands on', () => {
+      const wall = named('AIR').replace('fillRect(170, 246, 50, 27)', 'fillRect(120, 150, 160, 150)');
+      const read = readSketch(run(wall), wanted());
+      expect(read.ok && read.value.marks).toHaveLength(5);
+    });
+  });
   it('makes nothing yellow that is not the thread', () => {
     const read = readSketch(run(PUMP.replace("'#14120D'", "'#FFD83A'")), wanted());
     expect(read.ok && read.value.marks.map(({ tone }) => tone)).toEqual(['sand', 'sand', 'sand']);
