@@ -1,6 +1,4 @@
 import {
-  isOfYear,
-  lookInYear,
   STAGE_WIDTH,
   THINGS,
   type Light,
@@ -8,12 +6,12 @@ import {
   type PlaceName,
   type SceneFrame,
   type ThingEntry,
-  yearsOf,
 } from '@knowscroll/scroll-model/stage';
 import { chance, clamp } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { PALE_TONES, type Tones } from '../pen/tones.js';
 import { drawPerson } from '../things/person/index.js';
+import { castOfYear, fits, type When } from './cast-of-year.js';
 import type { FrameView } from './view.js';
 
 /** Where people pass whatever else happens. Everywhere else an empty place stays empty, because that may be the story. */
@@ -28,7 +26,6 @@ const TONES: Readonly<Record<Light, Tones | null>> = {
 };
 /** Who passes when nothing says otherwise: people of the later nineteenth century. */
 const PEOPLE = ['gentleman', 'woman', 'worker', 'lady', 'man'] as const;
-const OF_TODAY = ['modern-man', 'modern-woman', 'modern-shopper', 'modern-man', 'modern-woman'] as const;
 const SIZE = 1.1;
 const STRIDE = { length: 27, drawings: 6 };
 /** The way they walk is longer than the picture is wide, so that one is not back as soon as they are gone. */
@@ -41,17 +38,10 @@ export function standsBehindPassersBy({ draw }: PlacedThing): boolean {
   return outside === true && travels !== true && rest === 'ground';
 }
 
-const fits = (look: string, year: number): boolean => isOfYear(yearsOf('person', look), year);
-
-/** Who walks by, by the same table of years that holds the things of a story to their time. */
-export function passersByOf({ year, ofToday }: Pick<SceneFrame, 'year' | 'ofToday'>): readonly string[] {
-  if (ofToday) return OF_TODAY;
-  if (year === undefined) return PEOPLE;
-  if (year > 1950) return OF_TODAY;
-  // Villagers are the earliest people drawn for a street: before their time it stays empty.
-  if (year < 1650 && !fits('villager', year)) return [];
-  // Each is met in the clothes of the year; whoever has none for it stays at home.
-  return PEOPLE.map((look) => lookInYear('person', look, year) ?? look).filter((look) => fits(look, year));
+/** Who walks by: the people of the year, and nobody before there were villagers, the earliest drawn for a street. */
+export function passersByOf(when: When): readonly string[] {
+  if (when.year !== undefined && when.year < 1650 && !fits('villager', when.year)) return [];
+  return castOfYear(PEOPLE, when);
 }
 
 export function drawPassersBy(pen: Pen, frame: SceneFrame, { time }: FrameView): void {

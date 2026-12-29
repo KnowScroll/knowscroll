@@ -140,7 +140,7 @@ export const MANCHESTER_STAGING = {
       weather: 'smoke',
       things: {
         mill: { is: 'mill', state: 'working' },
-        writer: { is: 'person', look: 'woman', state: 'reading' },
+        writer: { is: 'person', look: 'lady-1800s', state: 'reading' },
       },
       beats: [{ p: 'p12', shot: 'beside', main: 'mill', small: 'writer' }],
     },

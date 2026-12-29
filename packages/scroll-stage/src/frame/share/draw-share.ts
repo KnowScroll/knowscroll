@@ -5,6 +5,7 @@ import { paintAcross } from '../../pen/paint-across.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, type Tones, YELLOW_RGB } from '../../pen/tones.js';
 import { drawPerson } from '../../things/person/index.js';
+import { castOfYear, type When } from '../cast-of-year.js';
 import type { FrameView } from '../view.js';
 import { between, MIDDLE, type Place, placesFor, reachOf } from './places.js';
 import { drawLight, drawTownBefore, drawTownBehind } from './town.js';
@@ -48,8 +49,8 @@ function standingOf(place: Place, { from, to, share }: Share['part']): Standing 
   };
 }
 
-function drawOne(pen: Pen, { place, x, y, walking, inside, right, gone }: Standing): void {
-  const who = MEMBERS[Math.floor(chance(place.index + 31) * MEMBERS.length)] ?? 'man';
+function drawOne(pen: Pen, { place, x, y, walking, inside, right, gone }: Standing, cast: readonly string[]): void {
+  const who = cast[Math.floor(chance(place.index + 31) * cast.length)] ?? 'man';
   const frame = walking ? Math.floor(((gone / SIZE / STRIDE.length) % 1) * STRIDE.drawings) : -1;
   pen.save();
   pen.translate(x, y);
@@ -101,8 +102,12 @@ function drawNumber(pen: Pen, { from, to, share }: Share['part']): void {
   pen.restore();
 }
 
-/** A hundred people, some of them inside: in a walled town, or in the light. The reader may move the share, and they walk. */
-export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, time }: FrameView): void {
+/**
+ * A hundred people, some of them inside: in a walled town, or in the light. The reader may move the share, and they walk. They wear
+ * the clothes of the year, and there are a hundred of them in every year: in antiquity too, in robes and plain gowns.
+ */
+export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, time }: FrameView, when: When): void {
+  const cast = castOfYear(MEMBERS, when);
   const walked = ease(0, 1, part.share);
   const from = reachOf(part.from);
   const to = reachOf(part.to);
@@ -130,8 +135,8 @@ export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, tim
     pen.glow(0, 0, town.rx * 1.5, YELLOW_RGB, 0.4);
     drawLight(pen, town.rx, town.ry);
   });
-  for (const one of people) if (!before(one)) drawOne(pen, one);
+  for (const one of people) if (!before(one)) drawOne(pen, one, cast);
   if (inside === 'town') inTheMiddle(() => drawTownBefore(pen, town));
-  for (const one of people) if (before(one)) drawOne(pen, one);
+  for (const one of people) if (before(one)) drawOne(pen, one, cast);
   pen.restore();
 }

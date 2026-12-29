@@ -87,7 +87,7 @@ function drawBackdrop(pen: Pen, frame: SceneFrame, view: FrameView, placeView: (
 
 export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   // A hundred people cover the whole picture: nothing is drawn behind them.
-  if (frame.share?.alpha === 1) return drawShare(pen, frame.share, view);
+  if (frame.share?.alpha === 1) return drawShare(pen, frame.share, view, frame);
   const art = artOf(frame);
   const palette = paletteOf(frame);
   const placeView = (light: Light): PlaceView => ({
@@ -105,12 +105,12 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   drawWords(pen, frame.number, palette.number, wall);
   throughCamera(pen, frame, () => {
     for (const support of frame.supports) drawSupport(pen, support);
-    for (const thing of frame.things) if (standsBehindPassersBy(thing)) drawThing(pen, thing, view);
+    for (const thing of frame.things) if (standsBehindPassersBy(thing)) drawThing(pen, thing, view, frame.year);
     drawPassersBy(pen, frame, view);
-    for (const thing of frame.things) if (!standsBehindPassersBy(thing)) drawThing(pen, thing, view);
+    for (const thing of frame.things) if (!standsBehindPassersBy(thing)) drawThing(pen, thing, view, frame.year);
     inLight(pen, frame.light, (light) => art.front?.(pen, placeView(light)));
   });
-  if (frame.share !== null) drawShare(pen, frame.share, view);
+  if (frame.share !== null) drawShare(pen, frame.share, view, frame);
   drawWeatherBefore(pen, frame.weather, view, palette);
   hush(pen, frame.hushed, view);
 }

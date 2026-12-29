@@ -1,3 +1,4 @@
+import { isOfYear, yearsOf } from '@knowscroll/scroll-model/stage';
 import { chance, clamp } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { PAPER, type Tones, WARM } from '../pen/tones.js';
@@ -105,9 +106,16 @@ function momentOf(look: Look, index: number, frames: typeof NEAR): Parameters<ty
   };
 }
 
-function drawMember(pen: Pen, look: Look, { x, row, index }: Place, fade: number): void {
+/** A mix keeps those of the year the scene plays in; one that the year would leave empty stays whole. */
+function membersOf({ look, year }: Look): readonly string[] {
   // A look that is not a mixed crowd is a person's: a group of just those.
-  const members = MEMBERS[look.look] ?? (look.look === '' ? MEMBERS.people! : [look.look]);
+  const all = MEMBERS[look] ?? (look === '' ? MEMBERS.people! : [look]);
+  if (year === undefined) return all;
+  const there = all.filter((who) => isOfYear(yearsOf('person', who), year));
+  return there.length > 0 ? there : all;
+}
+
+function drawMember(pen: Pen, look: Look, members: readonly string[], { x, row, index }: Place, fade: number): void {
   const detail = row.shade > 1 ? FAR : NEAR;
   const who = members[Math.floor(chance(index + 11) * Math.min(members.length, detail.kinds))] ?? 'man';
   const moment = momentOf(look, index, detail);
@@ -132,7 +140,8 @@ export const crowd: DrawThing = (pen, look) => {
   const count = clamp(look.count, 0, PLACES.length);
   const present = PLACES.slice(0, Math.ceil(count));
   const last = present.at(-1);
+  const members = membersOf(look);
   // The far rows are drawn first, so that the near ones stand in front of them.
   for (const place of [...present].sort((a, b) => a.row.foot - b.row.foot))
-    drawMember(pen, look, place, place === last ? count - Math.floor(count) || 1 : 1);
+    drawMember(pen, look, members, place, place === last ? count - Math.floor(count) || 1 : 1);
 };

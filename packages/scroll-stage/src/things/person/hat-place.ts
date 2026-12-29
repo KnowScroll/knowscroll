@@ -10,6 +10,7 @@ const FAST: ReadonlySet<Hat> = new Set([
   'crown',
   'diadem',
   'scarf',
+  'bonnet',
   'souwester',
   'kettle',
   'galea',

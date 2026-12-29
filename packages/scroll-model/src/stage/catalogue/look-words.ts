@@ -5,6 +5,7 @@ import { PERSON_LOOKS, type PersonLook } from './living.js';
 export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
   'man-1700s': 'a man in a three-cornered hat',
   'woman-1700s': 'a woman in a linen cap and a wide skirt',
+  'lady-1800s': 'a lady in a bonnet and a wide skirt',
   'soldier-1700s': 'a soldier in a three-cornered hat',
   'soldier-1800s': 'a soldier in a low flat cap',
   'villager-woman': 'a village woman',
@@ -18,6 +19,7 @@ const PLURALS: Partial<Record<PersonLook, string>> = {
   woman: 'women',
   gentleman: 'gentlemen',
   lady: 'ladies',
+  'lady-1800s': 'ladies in bonnets and wide skirts',
   'old-man': 'old men',
   'old-woman': 'old women',
   roman: 'Roman soldiers',

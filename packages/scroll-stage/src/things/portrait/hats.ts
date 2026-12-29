@@ -3,6 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { drawHat, type Wardrobe } from '../person/index.js';
 import { sweeps } from '../carve.js';
+import { bonnetBig } from './bonnet.js';
 import { combatHelmet, headClothBig, hoodBig, mobCap, steelHelmet, tricornHat } from './hats-period.js';
 import { knightHelm } from './helm.js';
 import { kepiBig } from './kepi.js';
@@ -335,6 +336,7 @@ const CUT_FOR_PORTRAIT: Partial<Record<Wardrobe['hat'], (pen: Pen, tones: Tones)
   headcloth: headClothBig,
   steel: steelHelmet,
   kepi: kepiBig,
+  bonnet: bonnetBig,
   combat: combatHelmet,
 };
 

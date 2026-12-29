@@ -71,6 +71,12 @@ function frill(pen: Pen, { elbow, hand }: Arm, tones: Tones): void {
   band(pen, mixed(elbow, hand, 0.04), mixed(elbow, hand, 0.18), 2.1, tones.paper);
 }
 
+/** The great full upper sleeve of about 1830, gathered in above the elbow. */
+function puff(pen: Pen, { root, elbow }: Arm, tones: Tones, near: boolean): void {
+  segment(pen, root, mixed(root, elbow, 0.86), [3.6, 6.8, 2.8], tones.ink);
+  if (near) edgeLight(pen, root, mixed(root, elbow, 0.86), 2.7, tones.cut);
+}
+
 /** A toga hangs over the near arm and a knight's arm is in mail: both are drawn on top of the arm. */
 function dressArm(pen: Pen, arm: Arm, { wardrobe, tones }: Figure): void {
   if (wardrobe.coat === 'toga') drape(pen, arm.elbow, arm.hand, tones);
@@ -135,6 +141,7 @@ function drawArm(pen: Pen, arm: Arm, figure: Figure, near: boolean): void {
       ? [2.7, 2.8, 1.8]
       : [3, 2.8, 2.3];
   segment(pen, arm.elbow, arm.hand, cuff, colour);
+  if (coat === 'crinoline') puff(pen, arm, tones, near);
   if (near && !pale) {
     edgeLight(pen, arm.root, arm.elbow, 1.55, tones.cut);
     edgeLight(pen, arm.elbow, arm.hand, 1.05, tones.cut);

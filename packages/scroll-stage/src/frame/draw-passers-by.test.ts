@@ -39,6 +39,7 @@ describe('who passes by', () => {
     expect(passersByOf(square(1880))).toEqual(['gentleman', 'woman', 'worker', 'lady', 'man']);
     expect(passersByOf(square(2005)).every((look) => look.startsWith('modern-'))).toBe(true);
     expect(passersByOf(square(1200))).toContain('villager');
+    expect(passersByOf(square(1840))).toContain('lady-1800s');
   });
 
   it('is nobody of another time, in any year', () => {

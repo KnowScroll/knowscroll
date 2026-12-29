@@ -26,6 +26,8 @@ export interface Look {
   readonly tones: Tones;
   /** A fixed number for this thing, so that two people in one picture are not twins. */
   readonly seed: number;
+  /** The year the scene plays in, when it gives one: a mixed crowd is made of the people of that time. */
+  readonly year?: number | undefined;
 }
 
 /**

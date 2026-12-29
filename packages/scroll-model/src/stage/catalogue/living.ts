@@ -5,6 +5,7 @@ export const PERSON_LOOKS = [
   'woman',
   'gentleman',
   'lady',
+  'lady-1800s',
   'worker',
   'cook',
   'boy',
@@ -87,7 +88,7 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: 'one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword, soldier-1800s in a low flat cap; roman is a soldier of Rome, roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; king and queen wear a crown, which a man only has after he became king; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
+    note: 'worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword, soldier-1800s in a low flat cap; roman is a soldier of Rome, roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; king and queen wear a crown, which a man only has after he became king; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
   },
   crowd: {
     size: [176, 66],
@@ -109,7 +110,7 @@ export const LIVING = {
     parts: { eyes: [0.66, 0.62], mouth: [0.7, 0.42] },
     faces: true,
     words: 'a face from the side',
-    note: 'head and shoulders, large; only a shape, never a likeness; the looks are those of a person',
+    note: 'head and shoulders, large; only a shape, never a likeness',
   },
   hand: {
     size: [96, 110],

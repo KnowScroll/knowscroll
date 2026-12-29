@@ -339,7 +339,7 @@
           },
           "writer": {
             "is": "person",
-            "look": "woman",
+            "look": "lady-1800s",
             "state": "reading"
           }
         },
@@ -578,6 +578,6 @@
   "questions": ["Who robbed the coaches?", "What happened to the mills after 1853?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "8a65ab356e4b0f43be6cc1c1a6f8d6af3788474f4943858e0336b361fe421be8"
+    "sha256": "0f55a88c1ec0c4055c469bba3fae1ca51efa02ccae5065339f52c18d3bbe7fd4"
   }
 }
