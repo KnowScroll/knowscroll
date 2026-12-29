@@ -28,7 +28,7 @@ function tidyStroke(stroke: Json): Json {
   if (!isFields(stroke)) return stroke;
   const draw = kindOfStroke(stroke);
   const width = USUAL_WIDTH[String(draw)];
-  const known = { ...without(stroke, 'hidden'), draw };
+  const known: Fields = { ...without(stroke, 'hidden'), draw };
   return width === undefined || known.width !== undefined ? known : { ...known, width };
 }
 
