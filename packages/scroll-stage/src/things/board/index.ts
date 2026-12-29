@@ -50,22 +50,25 @@ function quill(pen: Pen, [x, y]: readonly [number, number], feather: boolean, { 
     );
 }
 
-/** Two forearms folded one over the other high on the chest, a fist at each end, edged in pale so that black on black reads. */
-function crossedArms(pen: Pen, { ink, cut }: Tones): void {
+/**
+ * Two forearms crossed high on the chest, pale with a dark edge. They are drawn bold, as one cross on each of them: arms folded as
+ * they really are cannot be told from writing across a room.
+ */
+function crossedArms(pen: Pen, { ink, paper }: Tones): void {
   for (const [from, to] of [
     [
-      [-2.6, -5.4],
-      [6.2, -7.8],
+      [-3.4, -3.4],
+      [6.6, -11],
     ],
     [
-      [6.6, -5],
-      [-1.8, -8.6],
+      [6.6, -3.4],
+      [-3.4, -11],
     ],
   ] as const) {
-    line(pen, [from, to], cut, 3.1);
-    dot(pen, to[0], to[1], 1.75, cut);
-    line(pen, [from, to], ink, 2.3);
-    dot(pen, to[0], to[1], 1.25, ink);
+    line(pen, [from, to], ink, 3.9);
+    dot(pen, to[0], to[1], 2.4, ink);
+    line(pen, [from, to], paper, 2.2);
+    dot(pen, to[0], to[1], 1.55, paper);
   }
 }
 
