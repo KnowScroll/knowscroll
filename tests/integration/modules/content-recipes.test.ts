@@ -706,7 +706,6 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
       expect(row.commissioned_by).toBe('planner');
     });
 
-    // #781: a stored recipe is a document v3 recipe, so the fake model answers the production writer in the document v3 reply shape (`orrinV3`).
     it('produces the recipe through the real job, holds its Scroll for the operator and serves it only once released', async () => {
       const key = (await recipeRows()).find((row) => row.facet_id === FACET_A)!.key as `gen-${string}`;
       const asset = (await recipeRows()).find((row) => row.key === key)!.asset_id;

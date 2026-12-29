@@ -235,11 +235,11 @@ export interface CutroomV2Publisher {
 /** Where the world's own facts come from: the recipe and the twin Scroll. */
 export interface CutroomV2World {
   recipeOf(key: string): Promise<RecipeFacts | undefined>;
-  /** The Scroll's current revision when it is admitted, served (not held at the review gate) and a factual document v3. */
+  /** The Scroll's current revision when it is admitted, served (not held at the review gate) and a factual story. */
   twinOf(assetId: string): Promise<TwinNow | undefined>;
   /**
    * The recipes a Reel may be ordered for without anyone asking (#1063, D-517), oldest admitted Scroll first. A recipe is listed when it is
-   * not retired, its Scroll is admitted, served (not held at the review gate) and a factual document v3 at its current revision, the
+   * not retired, its Scroll is admitted, served (not held at the review gate) and a factual story at its current revision, the
    * recipe's explanation unit has no admitted Reel (an old Cutroom one counts), and fewer than `takes` of its attempts ran the engine or
    * were turned away by it. A unit is listed once, under its first recipe.
    */

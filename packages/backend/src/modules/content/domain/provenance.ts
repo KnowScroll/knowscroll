@@ -1,6 +1,6 @@
 /**
  * How an admitted revision came to be (D-005). The label is a product fact, not decoration: an
- * authored starter Scroll is never presented as generated, and a Cutroom import never as written
+ * authored Scroll is never presented as generated, and a Cutroom import never as written
  * here. Stored as `content.asset_revisions.provenance_kind`; the database checks the same list.
  */
 export const PROVENANCE_KINDS = ['authored_editorial', 'generated', 'cutroom_import'] as const;

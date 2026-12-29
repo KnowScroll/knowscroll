@@ -157,15 +157,15 @@ export async function buildLibrary(db: Kysely<Database>, config: SimConfig): Pro
 
 /**
  * The one planet the lab gives a stored recipe, and so the one topic whose missing content Create can still commission.
- * Since #790 every recipe of the code plan is planned as document v3, which an operator's run makes and a person's ask or the
- * Planner's demand never starts, so Create can choose only a recipe stored in the database (`gen-` key, D-412). The planned-demand
+ * A code recipe is made by an operator's run, and a person's ask or the
+ * Planner's demand never starts one (D-138), so Create can choose only a recipe stored in the database (`gen-` key, D-412). The planned-demand
  * scenario of #712 (`link-reader-exoplanets`) needs a demand that Create accepts and a group that waits, so it has this one.
  */
 const STORED_RECIPE_TOPIC = 'space.exoplanets';
 
 /**
  * Stores one labelled CI fixture recipe for {@link STORED_RECIPE_TOPIC}, as dev holds a recipe the growth loop accepted: a
- * `gen-` key, status `checked` (accepted, nothing sent), a document v3 plan and no v2 plan, the topic and a facet of the real
+ * `gen-` key, status `checked` (accepted, nothing sent), the topic and a facet of the real
  * `exoplanet-kinds` recipe, and its pages. Nothing is produced from it: the lab never runs production, a commissioned job is
  * only counted. The asset and run ids are drawn from the library's seeded source, so a seed reproduces the row.
  */

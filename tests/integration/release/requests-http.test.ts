@@ -11,7 +11,7 @@ import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from 
 import { scrollCapabilities } from '../support/capabilities.js';
 import { storeStory } from '../support/story.js';
 
-/** Built Nest API + real PostgreSQL, disposable CI bearer callers and authored starter content.
+/** Built Nest API + real PostgreSQL, disposable CI bearer callers and one stored story.
  * No worker or provider runs. Fixture topic routing is not trusted semantic coverage or live supply. */
 describe('private Supply HTTP boundary in the installed release', () => {
   let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
@@ -242,8 +242,7 @@ describe('private Supply HTTP boundary in the installed release', () => {
   });
 
   it('cancels only its private waiter, replays cancellation and rejects command-key reuse', async () => {
-    // Create commissions only a v1 code recipe or a stored recipe (D-138, D-412), and the plan has no v1 recipe since #790: every recipe
-    // is a document v3 recipe, which only an operator's run produces. So this topic gets a stored recipe, a labelled CI fixture.
+    // Create commissions only a stored recipe (D-138, D-412): a code recipe is made by an operator's run. So this topic gets a stored recipe, a labelled CI fixture.
     const storedKey = 'gen-release-00000007';
     await handle.db
       .insertInto('content.recipes')

@@ -1,6 +1,5 @@
 /**
  * The names a reader must not see in a Scroll, from the sources a job offers, and the strings of a written value that the check reads.
- * The v1 writer that first held them is deleted (#818); the document v3 writer (`writer-v3.ts`) checks its replies with them.
  */
 /** A name a reader must not see because the Scroll rests on that publisher's or site's pages. */
 interface SourceName {

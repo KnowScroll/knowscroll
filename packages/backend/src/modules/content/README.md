@@ -953,7 +953,7 @@ Settings: `readCutroomV2Config` (`KS_WORLD`, `DATABASE_URL`, `KS_MEDIA_ROOT`, `K
 - **A unit has one Reel** (D-470). The first approved cut is revision 1 of a new asset in the twin's explanation unit and planet; a later
   approved job for the unit is revision n+1 of the same asset (`assets.revision` moves). The Reel and its twin Scroll are then the
   switch Explore offers. The publish transaction holds the advisory locks of the unit and of the Reel, rechecks that the twin is still
-  the Scroll's current, released, factual document v3 (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
+  the Scroll's current, released, factual story (else the cut is **held**, `twin_changed`, and the next `follow` tries again), and
   publishes the same attempt once (`reel_imports.run_id` is the attempt's id). The media is installed first; no file, network or probe
   work is inside a transaction.
 - **A research Reel** gets a unit of its own, `cutroom-v2-research-<order id>` (the ledger names it and a table check enforces it), in the twin's planet, no region and no coverage
