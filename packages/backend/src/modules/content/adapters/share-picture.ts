@@ -31,8 +31,8 @@ function withoutWords(frame: StageFrame): StageFrame {
       return { ...frame, label: null, things: frame.things.map((thing) => ({ ...thing, sign: '' })) };
     case 'map':
       return { ...frame, names: [], ring: frame.ring && { ...frame.ring, words: { ...frame.ring.words, text: '' } } };
-    case 'bench':
-      return { ...frame, label: null };
+    case 'sketch':
+      return { ...frame, names: [] };
   }
 }
 
@@ -63,7 +63,7 @@ const escaped = (words: string): string => words.replace(/[&<>"']/gu, (letter) =
 export function sharePageOf({ title, staging }: PicturedScroll): { readonly style: string; readonly body: string } {
   const pen = new SvgPen(PICTURE_FONTS);
   const cover = pictureAt(prepareStaging(staging), 0);
-  drawPicture(pen, { under: withoutWords(cover.under), over: null }, { above: DRAWN.above, time: 0 });
+  drawPicture(pen, { ...cover, under: withoutWords(cover.under), over: null }, { above: DRAWN.above, time: 0 });
   const style = [
     'body{margin:0;background:#14120D}',
     `.drawing{position:absolute;right:0;top:0;width:${String(DRAWN_WIDTH)}px;height:${String(HEIGHT)}px}`,

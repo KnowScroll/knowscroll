@@ -147,7 +147,7 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
     workerMaterialChange: true,
   });
   const { database, c } = geo;
-  const library = await buildLibrary(database.db, c.importScroll, config);
+  const library = await buildLibrary(database.db, config);
   const calls = { planner: 0, cartographer: 0 };
   const withScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
   const own = accountAccessUseCases({ db: database.db, lockTimeoutMs: 5_000 }).fenceOwnAccount;
