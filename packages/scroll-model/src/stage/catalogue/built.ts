@@ -125,6 +125,15 @@ export const BUILT = {
     outside: true,
     words: 'a tent',
   },
+  lift: {
+    size: [70, 172],
+    rest: 'ground',
+    looks: ['cage', 'cabin'],
+    states: ['down', 'up', 'falling'],
+    canBeThread: true,
+    words: 'a lift in its shaft',
+    note: 'an elevator, or the cage of a mine; cage is iron and open, of 1850 to 1950, cabin is of today; falling is with its cable broken',
+  },
   windmill: { size: [110, 160], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a windmill' },
   bridge: {
     size: [360, 110],
@@ -205,11 +214,13 @@ export const BUILT = {
   truck: {
     size: [150, 72],
     rest: 'ground',
+    looks: ['lorry', 'box'],
     states: ['parked', 'driving'],
     lettering: 10,
     travels: true,
     outside: true,
     words: 'a truck',
+    note: 'of today; lorry pulls a long trailer, box is a box van for parcels and furniture',
   },
   snowmobile: {
     size: [96, 50],

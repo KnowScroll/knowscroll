@@ -41,6 +41,7 @@ import { house } from './house.js';
 import { hut } from './hut.js';
 import { iceberg } from './iceberg.js';
 import { island } from './island.js';
+import { lift } from './lift.js';
 import { lighthouse } from './lighthouse.js';
 import { lightning } from './lightning.js';
 import type { DrawThing } from './look.js';
@@ -122,6 +123,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   hut,
   iceberg,
   island,
+  lift,
   lighthouse,
   lightning,
   lungs,
