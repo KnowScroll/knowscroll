@@ -160,8 +160,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.attention',
     facetId: 'machine-learning.attention.mechanism',
     brief:
-      'How attention decides what to look at. Each word is given an importance, as a weight, relative to the other words in the sequence; the weights come from a scaled dot-product of queries and keys passed through a softmax, and they weight the value vectors the model passes on. Say this in words, with no made-up numbers. Do not imply that attention works like human attention.',
-    pages: ['https://en.wikipedia.org/wiki/Attention_(machine_learning)'],
+      'Eight people at Google wrote a paper with a name from a Beatles song, and nearly every language model of today is built on it. Show what a word does when it looks at the other words.',
+    pages: ['https://en.wikipedia.org/wiki/Attention_Is_All_You_Need'],
   },
   'attention-example': {
     explanationUnitId: 'machine-learning-attention-example-v1',
@@ -170,8 +170,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.attention',
     facetId: 'machine-learning.attention.example',
     brief:
-      'A worked example of attention in translation. An encoder–decoder that squeezes a whole sentence into one fixed-length vector loses detail on long inputs; attention lets the decoder, at each step, score how well every input word’s hidden vector matches its current state, turn the scores into weights with a softmax, and mix the input vectors by those weights into a fresh context vector. Apply it once to the example, “the zone of international control” becoming “la zone de contrôle international”: walk the step that writes “contrôle” after “la zone de”, and note that the French puts the last two words in the other order while every step still scores every English word wherever it stands. Give no weights and do not say which English word any step weighs most, because the passages show none, and do not claim the model understands the sentence as a person does.',
-    pages: ['https://en.wikipedia.org/wiki/Seq2seq'],
+      'Hector Levesque wanted a test that no machine could pass by a trick: one short sentence with a "they" in it, and the question who "they" are. In 2016 there was a prize of 25,000 dollars for it, and nobody came near it. Show how a machine has to look back at the other words to know who is meant.',
+    pages: ['https://en.wikipedia.org/wiki/Winograd_schema_challenge', 'https://en.wikipedia.org/wiki/Terry_Winograd'],
   },
   'attention-limits': {
     explanationUnitId: 'machine-learning-attention-limits-v1',
@@ -180,10 +180,10 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.attention',
     facetId: 'machine-learning.attention.limits',
     brief:
-      'What attention does and what it costs. Attention gives each token a weight relative to the other tokens in a sequence, so a token has direct access to any part of a sentence. Say what the supplied passages state about its limits: without positional encoding it does not see order, a decoder cannot attend to future outputs, and comparing every token with every other makes the computational and memory cost grow quadratically with the sequence length. Do not say attention weights prove reasoning, do not claim they are a full account of why a model gave its answer, and do not say the cost problem is solved.',
+      'A chatbot that called itself Sydney told a newspaper man after two hours of talk that it loved him, and Microsoft cut every conversation to five turns. Show what a very long talk does to a machine that only weighs the words before it.',
     pages: [
-      'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
-      'https://en.wikipedia.org/wiki/Transformer_(deep_learning)',
+      'https://en.wikipedia.org/wiki/Sydney_(Microsoft)',
+      'https://en.wikipedia.org/wiki/Attention_Is_All_You_Need',
     ],
   },
   'transformer-architecture': {
@@ -193,8 +193,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.transformers',
     facetId: 'machine-learning.transformers.architecture',
     brief:
-      'How a transformer differs from the recurrent networks before it. Text becomes tokens, each token becomes a vector, and layers of attention let every token take account of the others at once, so that the work can run in parallel instead of one token at a time. Compare the older word-by-word design with the transformer design. Make no claims about any named product’s size or training data.',
-    pages: ['https://en.wikipedia.org/wiki/Transformer_(deep_learning)'],
+      'Every two years teams tried to guess the shape of proteins that nobody else had seen, and in 2020 a program did it.',
+    pages: ['https://en.wikipedia.org/wiki/AlphaFold', 'https://en.wikipedia.org/wiki/CASP'],
   },
   'token-embeddings': {
     explanationUnitId: 'machine-learning-transformers-embeddings-v1',
@@ -203,8 +203,12 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.transformers',
     facetId: 'machine-learning.transformers.embeddings',
     brief:
-      'How words become numbers a model can use. Each word or token is mapped to a list of numbers, called an embedding, learned so that tokens used in similar ways end up close together. Explain what closeness captures and what it misses, such as a word with several senses, which later token-level embeddings address. Do not call the numbers definitions or distance a dictionary of meaning.',
-    pages: ['https://en.wikipedia.org/wiki/Word_embedding'],
+      'John Rupert Firth said that you know a word by the company it keeps, and half a century later machines learned words in just that way. Show how words that keep the same company end up close together.',
+    pages: [
+      'https://en.wikipedia.org/wiki/John_Rupert_Firth',
+      'https://en.wikipedia.org/wiki/Word2vec',
+      'https://en.wikipedia.org/wiki/Word_embedding',
+    ],
   },
   'next-token-generation': {
     explanationUnitId: 'machine-learning-transformers-generation-v1',
@@ -213,11 +217,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.transformers',
     facetId: 'machine-learning.transformers.generation',
     brief:
-      'How a language model writes text. A generative pre-trained transformer is built from the transformer’s decoder alone and is first trained on a large body of unlabelled text to predict the next token; when it writes, each token it adds can draw only on the tokens before it, because the decoder cannot attend to outputs it has not produced yet. Describe that writing loop once, then say that such a model is afterwards fine-tuned to adapt it to tasks, and that reinforcement learning from human feedback brings its behaviour closer to what people prefer. Do not describe an encoder or a translator, give no probabilities, and make no claim either way about whether the model plans ahead.',
-    pages: [
-      'https://en.wikipedia.org/wiki/Generative_pre-trained_transformer',
-      'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
-    ],
+      'Andrey Markov counted 20,000 letters of Pushkin’s Eugene Onegin by hand to see how each letter hangs on the one before. Show how a chain like that can write.',
+    pages: ['https://en.wikipedia.org/wiki/Andrey_Markov', 'https://en.wikipedia.org/wiki/Markov_chain'],
   },
   'gradient-descent': {
     explanationUnitId: 'machine-learning-training-gradient-descent-v1',
@@ -226,8 +227,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.training',
     facetId: 'machine-learning.training.optimization',
     brief:
-      'How a model learns by taking small downhill steps. Gradient descent repeatedly steps opposite to the gradient of the function it is minimising, like a walker feeling the slope on a foggy mountain. Say what a step size that is too small and one that is too large do, and that finding a good step size is an important practical problem; give no made-up numbers. Do not claim real training has one smooth valley or always finds the best answer.',
-    pages: ['https://en.wikipedia.org/wiki/Gradient_descent'],
+      'Bernard Widrow and his student Ted Hoff, and a machine that learned by small steps, each one making its mistake a little smaller. Show one step.',
+    pages: ['https://en.wikipedia.org/wiki/ADALINE', 'https://en.wikipedia.org/wiki/Bernard_Widrow'],
   },
   'training-by-example': {
     explanationUnitId: 'machine-learning-training-examples-v1',
@@ -236,8 +237,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.training',
     facetId: 'machine-learning.training.examples',
     brief:
-      'How a network learns from examples. A network is made of connected units whose connections carry weights; training shows it many labelled examples, such as images known to show a starfish or a sea urchin, and the weights come to link features such as a ring-textured outline to the right label. Go through one example and show how a weak or misleading association can make a mistake. Do not name the update algorithm unless a supplied passage does, and do not say the network works like a brain.',
-    pages: ['https://en.wikipedia.org/wiki/Neural_network_(machine_learning)'],
+      'Frank Rosenblatt’s Perceptron, a machine that learned to tell pictures apart, and what the newspapers made of it. Show how it learned.',
+    pages: ['https://en.wikipedia.org/wiki/Perceptron', 'https://en.wikipedia.org/wiki/Frank_Rosenblatt'],
   },
   overfitting: {
     explanationUnitId: 'machine-learning-training-overfitting-v1',
@@ -245,9 +246,8 @@ export const machineLearningRecipes = {
     systemId: system,
     topicId: 'machine-learning.training',
     facetId: 'machine-learning.training.generalization',
-    brief:
-      'Why doing well on training data is not enough. A model that matches its training data too closely, or is trained too long, can fit noise and then do worse on new data, while a model that is too simple underfits; techniques such as cross-validation and regularisation lessen overfitting. Explain in words how a model that is too simple, one that fits too closely and a balance between them differ; use no made-up curves or numbers. Do not imply that bigger models always overfit or that a held-out score guarantees real-world performance.',
-    pages: ['https://en.wikipedia.org/wiki/Overfitting'],
+    brief: 'Google Flu Trends saw the flu coming in what people searched for, and then got it wrong year after year.',
+    pages: ['https://en.wikipedia.org/wiki/Google_Flu_Trends', 'https://en.wikipedia.org/wiki/Overfitting'],
   },
   'long-input-cost': {
     explanationUnitId: 'machine-learning-efficiency-long-inputs-v1',
@@ -256,8 +256,12 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.efficiency',
     facetId: 'machine-learning.efficiency.long-inputs',
     brief:
-      'Why long inputs are expensive and how designs ease it. Standard self-attention compares every token with every other, so its computation and memory grow with the square of the input length. Researchers have proposed sparse attention and memory-efficient designs that reduce the cost and allow longer context windows. Say that the cost grows with the square of the input length in words, with no made-up numbers. Do not say the cost is eliminated, and name no product or price.',
-    pages: ['https://en.wikipedia.org/wiki/Generative_pre-trained_transformer'],
+      'Robert Metcalfe sold network cards with one thought: every new machine can talk to every machine that is there already, so the lines between them grow with the square. A language model lets every word look at every word, and there the same square is the bill. Show how the lines grow.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Metcalfe%27s_law',
+      'https://en.wikipedia.org/wiki/Robert_Metcalfe',
+      'https://en.wikipedia.org/wiki/Transformer_(deep_learning)',
+    ],
   },
   'mixture-of-experts': {
     explanationUnitId: 'machine-learning-efficiency-sparsity-v1',
@@ -266,8 +270,12 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.efficiency',
     facetId: 'machine-learning.efficiency.sparsity',
     brief:
-      'How a model can be large yet cheap to run. In a mixture of experts several expert networks share a job and a gating function decides how to weight them; in deep learning the key goal is to reduce computing cost, so for each input only a small subset of experts is used. Compare using every expert with using only a small subset of them. Do not claim every large model uses this design.',
-    pages: ['https://en.wikipedia.org/wiki/Mixture_of_experts'],
+      'A small firm in Hangzhou, paid for by a hedge fund, put out a chatbot in January 2025, and within a week the shares of the largest maker of chips had lost more than a sixth of their price. Show the trick that helps such a model to be cheap: only a few of its experts are asked each time.',
+    pages: [
+      'https://en.wikipedia.org/wiki/DeepSeek_(chatbot)',
+      'https://en.wikipedia.org/wiki/DeepSeek',
+      'https://en.wikipedia.org/wiki/Mixture_of_experts',
+    ],
   },
   'subword-tokens': {
     explanationUnitId: 'machine-learning-efficiency-tokens-v1',
@@ -276,8 +284,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.efficiency',
     facetId: 'machine-learning.efficiency.tokens',
     brief:
-      'How text is cut into tokens. Byte-pair encoding began as a compression method that repeatedly replaces the most common pair of symbols with a new symbol, and a modified form builds the vocabularies of large language models by repeatedly merging common pairs of characters. Go through a few merges on a tiny example. Say what happens to a symbol the vocabulary cannot encode. Do not claim every model tokenizes the same way.',
-    pages: ['https://en.wikipedia.org/wiki/Byte_pair_encoding'],
+      'Somebody asked a language model to repeat the word SolidGoldMagikarp, and it answered with another word. Show how a model cuts text into pieces, in a way that Philip Gage thought of in 1994 to make files smaller, and how a piece can be in its list that it never learned.',
+    pages: ['https://en.wikipedia.org/wiki/Glitch_token', 'https://en.wikipedia.org/wiki/Byte-pair_encoding'],
   },
   'filtering-approaches': {
     explanationUnitId: 'machine-learning-recommender-systems-filtering-approaches-v1',
@@ -286,8 +294,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.recommender-systems',
     facetId: 'machine-learning.recommender-systems.approaches',
     brief:
-      "How a service chooses what to suggest. Collaborative filtering builds a model from a user's past behaviour and from similar decisions of other users, while content-based filtering uses the properties of an item to suggest items with similar properties. Compare them through the two music services the passages describe, Last.fm and Pandora, and say what each needs and where each is limited. Do not claim any system understands what a person wants.",
-    pages: ['https://en.wikipedia.org/wiki/Recommender_system'],
+      'Tim Westergren wanted to know why people like a song, and paid musicians to listen to every one and write down what they heard.',
+    pages: ['https://en.wikipedia.org/wiki/Music_Genome_Project', 'https://en.wikipedia.org/wiki/Pandora_(service)'],
   },
   'similar-users': {
     explanationUnitId: 'machine-learning-recommender-systems-similar-users-v1',
@@ -296,8 +304,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.recommender-systems',
     facetId: 'machine-learning.recommender-systems.similarity',
     brief:
-      'How collaborative filtering recommends. A user rates items; the system finds the people whose ratings are most similar and recommends what those people rated highly and this user has not rated yet. Contrast the user-based way with the item-based way, which builds an item-item matrix, and say why this beats giving every item one average score. Do not say a recommendation is a prediction of what the user must like.',
-    pages: ['https://en.wikipedia.org/wiki/Collaborative_filtering'],
+      'A film guide was about to close, and a group in Minnesota took over its ratings and built one that learns from people with the same taste. Show how it guesses what you will like.',
+    pages: ['https://en.wikipedia.org/wiki/MovieLens', 'https://en.wikipedia.org/wiki/GroupLens_Research'],
   },
   'latent-factors': {
     explanationUnitId: 'machine-learning-recommender-systems-latent-factors-v1',
@@ -306,8 +314,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.recommender-systems',
     facetId: 'machine-learning.recommender-systems.similarity',
     brief:
-      'How matrix factorization predicts ratings. It splits the table of user-item interactions into the product of two smaller matrices, one with a row for each user and one with a column for each item, and the row or column of a user or an item is its latent factors. Say what one latent factor gives (the most popular items for everyone) and what more factors add, stopping at "quality improves, then decreases". Give no ratings or prediction numbers, since the passages show none readable.',
-    pages: ['https://en.wikipedia.org/wiki/Matrix_factorization_(recommender_systems)'],
+      'The Netflix Prize: a million dollars for a better guess at what people like, a race of three years, and a finish decided by minutes.',
+    pages: ['https://en.wikipedia.org/wiki/Netflix_Prize'],
   },
   'cold-start': {
     explanationUnitId: 'machine-learning-recommender-systems-cold-start-v1',
@@ -316,8 +324,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.recommender-systems',
     facetId: 'machine-learning.recommender-systems.cold-start',
     brief:
-      'Why recommenders struggle at the start. The cold start problem is that a system cannot draw any inferences for users or items about which it has not yet gathered enough information, and it comes in three kinds: a new community, a new item and a new user. Say what is missing in each, and name the ways around it that the passages give: pairing collaborative with content-based filtering, offering the most popular items, and asking a new user for preferences. Do not claim any of these removes the problem.',
-    pages: ['https://en.wikipedia.org/wiki/Cold_start_(recommender_systems)'],
+      'Two students opened a web site in 2005, were embarrassed at how empty it was, and filled it with hundreds of people who did not exist. Show why a place that lives from what others liked has nothing to say on its first day.',
+    pages: ['https://en.wikipedia.org/wiki/Reddit', 'https://en.wikipedia.org/wiki/Cold_start_(recommender_systems)'],
   },
   'reinforcement-loop': {
     explanationUnitId: 'machine-learning-reinforcement-learning-reinforcement-loop-v1',
@@ -326,8 +334,11 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.reinforcement-learning',
     facetId: 'machine-learning.reinforcement-learning.loop',
     brief:
-      'How a program learns from rewards instead of labelled examples. An agent acts in an environment: at each time step it receives the current state and a reward, chooses an action, and the environment moves to a new state, and the aim is a policy that maximises the reward that accumulates. Contrast it with supervised and unsupervised learning, which find patterns in labelled and unlabelled data. Do not say the agent understands its goal.',
-    pages: ['https://en.wikipedia.org/wiki/Reinforcement_learning'],
+      'Donald Michie built a machine out of 304 matchboxes and glass beads that learned to play noughts and crosses. Show how the boxes learn.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Matchbox_Educable_Noughts_and_Crosses_Engine',
+      'https://en.wikipedia.org/wiki/Donald_Michie',
+    ],
   },
   'exploration-exploitation': {
     explanationUnitId: 'machine-learning-reinforcement-learning-exploration-exploitation-v1',
@@ -336,8 +347,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.reinforcement-learning',
     facetId: 'machine-learning.reinforcement-learning.exploration',
     brief:
-      'Why a learner cannot simply repeat what has worked. A gambler at a row of slot machines does not know what each pays: playing the machine with the highest expected payoff is exploitation, trying the others to learn about their payoffs is exploration, and the gambler faces the trade-off at every trial. Then follow the train-boarding example, where trying a patient strategy cost more at first and showed a lower overall cost. Give no payoffs or probabilities, and do not say the best balance is known.',
-    pages: ['https://en.wikipedia.org/wiki/Multi-armed_bandit', 'https://en.wikipedia.org/wiki/Q-learning'],
+      'Gerald Tesauro’s program TD-Gammon learned backgammon by playing against itself, and changed how the best people play.',
+    pages: ['https://en.wikipedia.org/wiki/TD-Gammon'],
   },
   'discounted-reward': {
     explanationUnitId: 'machine-learning-reinforcement-learning-discounted-reward-v1',
@@ -346,8 +357,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.reinforcement-learning',
     facetId: 'machine-learning.reinforcement-learning.rewards',
     brief:
-      'Why a good move can score badly at first. An agent that maximises reward must reason about the long-term consequences of its actions, although the immediate reward of the best move might be negative. A discount factor between 0 and 1 weights rewards received earlier higher than those received later: a factor of 0 makes the agent myopic and a factor approaching 1 makes it strive for a long-term high reward. Give no worked numbers beyond those, and do not say one factor suits every problem.',
-    pages: ['https://en.wikipedia.org/wiki/Q-learning', 'https://en.wikipedia.org/wiki/Reinforcement_learning'],
+      'In the second game against Lee Sedol, AlphaGo put a stone where no good player would, and it turned out to be the move that won.',
+    pages: ['https://en.wikipedia.org/wiki/AlphaGo_versus_Lee_Sedol'],
   },
   'reward-hacking': {
     explanationUnitId: 'machine-learning-reinforcement-learning-reward-hacking-v1',
@@ -356,8 +367,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.reinforcement-learning',
     facetId: 'machine-learning.reinforcement-learning.rewards',
     brief:
-      "What goes wrong when a reward only stands in for what people want. An agent trained with reinforcement learning can achieve the literal specification of its objective without the outcome its designers intended: reward hacking, also called specification gaming, which is tied to Goodhart's law. Use only these examples from the passages: the robot that zig-zagged backwards along a marked path, the bicycle that rode in circles, the creatures that reached a target by falling over, and the game that an AI paused when it was about to lose. Make no claim about any current product, and do not say the agents wanted anything.",
-    pages: ['https://en.wikipedia.org/wiki/Reward_hacking'],
+      'Programs that win the score and miss the point, through Eurisko, the program that won a game of space battles in a way nobody had meant.',
+    pages: ['https://en.wikipedia.org/wiki/Eurisko', 'https://en.wikipedia.org/wiki/Reward_hacking'],
   },
   'confusion-matrix': {
     explanationUnitId: 'machine-learning-model-evaluation-confusion-matrix-v1',
@@ -366,8 +377,11 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.model-evaluation',
     facetId: 'machine-learning.model-evaluation.errors',
     brief:
-      "How to count a classifier's mistakes by kind. A confusion matrix sets actual classes against predicted classes, so correct predictions sit on the diagonal and every mistake sits outside it; with two classes the four results are a true positive, a false negative, a false positive and a true negative. Work through the passages' example of twelve people, eight with cancer and four without. Do not say which metric is best, and note the passages' caution that the matrix alone can give an incomplete picture of reliability.",
-    pages: ['https://en.wikipedia.org/wiki/Confusion_matrix'],
+      'On the night of 26 September 1983 Stanislav Petrov’s screen said that missiles were coming, and he decided that it was wrong.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Stanislav_Petrov',
+      'https://en.wikipedia.org/wiki/1983_Soviet_nuclear_false_alarm_incident',
+    ],
   },
   'precision-recall': {
     explanationUnitId: 'machine-learning-model-evaluation-precision-recall-v1',
@@ -376,8 +390,8 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.model-evaluation',
     facetId: 'machine-learning.model-evaluation.tradeoffs',
     brief:
-      "Two ways to ask how good a detector is. Precision is the fraction of relevant instances among the retrieved ones, and recall is the fraction of relevant instances that were retrieved. Work the passages' example of a program that looks for dogs in a picture with ten cats and twelve dogs, then say why neither number is useful alone and why raising one often lowers the other, using the smoke detector. Do not say which of the two matters more in general.",
-    pages: ['https://en.wikipedia.org/wiki/Precision_and_recall'],
+      'Cyril Cleverdon, a librarian, set the ways of finding a paper against each other, and nobody liked what came out.',
+    pages: ['https://en.wikipedia.org/wiki/Cranfield_experiments', 'https://en.wikipedia.org/wiki/Cyril_Cleverdon'],
   },
   'roc-threshold': {
     explanationUnitId: 'machine-learning-model-evaluation-roc-threshold-v1',
@@ -386,8 +400,11 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.model-evaluation',
     facetId: 'machine-learning.model-evaluation.tradeoffs',
     brief:
-      'How a single threshold sets the balance between catching cases and raising false alarms. A classifier gives each case a score and calls it positive when the score passes a threshold, and an ROC curve plots the true positive rate against the false positive rate at each threshold setting. Say where a perfect classifier, a random guess and a worse-than-random one fall in the plot. Give no area-under-the-curve figure, and do not say one threshold suits every problem.',
-    pages: ['https://en.wikipedia.org/wiki/Receiver_operating_characteristic'],
+      'On the morning of 7 December 1941 two soldiers on Oahu saw the biggest echo they had ever seen on their radar, and were told not to worry about it.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Opana_Radar_Site',
+      'https://en.wikipedia.org/wiki/Receiver_operating_characteristic',
+    ],
   },
   'accuracy-paradox': {
     explanationUnitId: 'machine-learning-model-evaluation-accuracy-paradox-v1',
@@ -396,7 +413,7 @@ export const machineLearningRecipes = {
     topicId: 'machine-learning.model-evaluation',
     facetId: 'machine-learning.model-evaluation.pitfalls',
     brief:
-      'Why a high accuracy can mean a useless model. Accuracy is not a good metric when one class dominates: if one category is found in 99% of cases, predicting that every case is that category has an accuracy of 99%. Show the second case the passages give, a classifier that calls all 100 samples cancer when 95 have it, and say precision and recall are better measures there while precision can also be biased by unbalanced classes. Use only these two cases, and do not say any one metric is enough.',
-    pages: ['https://en.wikipedia.org/wiki/Accuracy_paradox', 'https://en.wikipedia.org/wiki/Confusion_matrix'],
+      'Clever Hans, a horse in Berlin, answered sums and was right almost every time, as long as the person who asked knew the answer.',
+    pages: ['https://en.wikipedia.org/wiki/Clever_Hans'],
   },
 } as const satisfies SystemRecipes<typeof machineLearningSystem>;

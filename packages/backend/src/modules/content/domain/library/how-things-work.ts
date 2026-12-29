@@ -84,8 +84,12 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.everyday-mechanisms',
     facetId: 'how-things-work.everyday-mechanisms.soap-pump',
     brief:
-      'How a pump bottle lifts liquid soap up a tube and out into your hand. Pressing the top moves a piston against a spring, a small ball lets the soap come up from the tube, and the ball then drops back so the soap cannot run down again. Go through one press and one release in order, and name the ball as a one-way valve. Do not give pressures, volumes per press or the workings of foam and sensor dispensers.',
-    pages: ['https://en.wikipedia.org/wiki/Soap_dispenser', 'https://en.wikipedia.org/wiki/Check_valve'],
+      'Robert Taylor put soap in a bottle with a pump, and bought up every pump there was so that nobody could copy him. Show how the pump lifts the soap.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Robert_R._Taylor',
+      'https://en.wikipedia.org/wiki/Softsoap',
+      'https://en.wikipedia.org/wiki/Soap_dispenser',
+    ],
   },
   'retractable-pen': {
     explanationUnitId: 'how-things-work-everyday-mechanisms-retractable-pen-v1',
@@ -94,8 +98,11 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.everyday-mechanisms',
     facetId: 'how-things-work.everyday-mechanisms.retractable-pen',
     brief:
-      'How the click of a pen pushes its tip out and pulls it back in. Name the parts the page names: a button, two cams, a guide pin, a spring and the ink cartridge. Explain that the cams give two steady positions, one with the tip in and one with it out, and that each press moves the pen from one to the other. End with what holds the tip out and what brings it back: the pen locks the tip at the bottom of the housing when it comes out, and the spring’s tension pulls the cartridge back in. Leave out the pen’s history and every date. Do not describe how any one brand builds its pen, and keep out the habit of pen clicking.',
-    pages: ['https://en.wikipedia.org/wiki/Retractable_pen'],
+      'László Bíró saw that the ink of newspapers dries at once, and wanted a pen that writes with it. Show what the ball in the tip does.',
+    pages: [
+      'https://en.wikipedia.org/wiki/L%C3%A1szl%C3%B3_B%C3%ADr%C3%B3',
+      'https://en.wikipedia.org/wiki/Ballpoint_pen',
+    ],
   },
   lockstitch: {
     explanationUnitId: 'how-things-work-everyday-mechanisms-lockstitch-v1',
@@ -104,8 +111,13 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.everyday-mechanisms',
     facetId: 'how-things-work.everyday-mechanisms.lockstitch',
     brief:
-      'How a sewing machine joins cloth with two threads and no knots. Follow one stitch: the needle takes the upper thread through the cloth, a hook catches it below and carries it round the thread on the bobbin, the take-up arm pulls the loop tight, and the feed dogs move the cloth along. Say why it is called a lockstitch and where in the cloth the threads meet. Do not give stitch lengths or speeds, and do not describe any one maker’s machine.',
-    pages: ['https://en.wikipedia.org/wiki/Lockstitch'],
+      'The lockstitch: how a sewing machine ties two threads together with a needle that never lets go, and the people who fought over it. Show how the stitch is made.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Lockstitch',
+      'https://en.wikipedia.org/wiki/Walter_Hunt_(inventor)',
+      'https://en.wikipedia.org/wiki/Elias_Howe',
+      'https://en.wikipedia.org/wiki/Isaac_Singer',
+    ],
   },
   'pumped-storage': {
     explanationUnitId: 'how-things-work-everyday-mechanisms-pumped-storage-v1',
@@ -114,8 +126,8 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.everyday-mechanisms',
     facetId: 'how-things-work.everyday-mechanisms.pumped-storage',
     brief:
-      'How a power station can store electricity by lifting water. Two reservoirs stand at different heights: when there is spare power, pumps lift water to the upper one, and when demand is high the water runs down through turbines and makes power again. Say that the plant gets back less energy than it uses, give the range the page states, and say why selling at busy times can still pay. Do not claim that the plant creates energy.',
-    pages: ['https://en.wikipedia.org/wiki/Pumped-storage_hydroelectricity'],
+      'When a big match ends in Britain, a million kettles go on at once, and a mountain in Wales is kept ready for that minute. Show what happens inside the mountain.',
+    pages: ['https://en.wikipedia.org/wiki/TV_pickup', 'https://en.wikipedia.org/wiki/Dinorwig_Power_Station'],
   },
   arches: {
     explanationUnitId: 'how-things-work-forces-at-work-arches-v1',
@@ -124,8 +136,11 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.forces-at-work',
     facetId: 'how-things-work.forces-at-work.arches',
     brief:
-      'How a stone arch carries a load that a flat beam of the same stone could not. The wedge-shaped blocks press against each other, so most of the load goes along the curve as a push and sideways at the ends, where heavy supports or neighbouring arches hold it. Then say what centring is: a temporary frame that holds the blocks in place until the top block goes in. Do not give spans, weights or dates beyond what the pages state.',
-    pages: ['https://en.wikipedia.org/wiki/Arch', 'https://en.wikipedia.org/wiki/Centring'],
+      'William Edwards built a bridge over the Taff at Pontypridd, and it fell, and fell again, until he left holes in it. Show why the holes kept it up.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Old_Bridge,_Pontypridd',
+      'https://en.wikipedia.org/wiki/William_Edwards_(architect)',
+    ],
   },
   'apparent-weight': {
     explanationUnitId: 'how-things-work-forces-at-work-apparent-weight-v1',
@@ -134,8 +149,8 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.forces-at-work',
     facetId: 'how-things-work.forces-at-work.apparent-weight',
     brief:
-      'Why you feel heavier when a lift starts to rise. Your weight, the pull of gravity on you, does not change; what changes is the force between you and the floor, which is what a scale shows and what the page calls apparent weight. Say what apparent weight means, and use the astronaut in low orbit, who feels weightless while gravity there is almost as strong as on the ground. Do not give lift speeds or any reading in kilograms.',
-    pages: ['https://en.wikipedia.org/wiki/Apparent_weight'],
+      'The aeroplane they call the Vomit Comet, in which people float for less than half a minute at a time. Show why they float.',
+    pages: ['https://en.wikipedia.org/wiki/Reduced-gravity_aircraft'],
   },
   'floating-ice': {
     explanationUnitId: 'how-things-work-forces-at-work-floating-ice-v1',
@@ -144,8 +159,8 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.forces-at-work',
     facetId: 'how-things-work.forces-at-work.floating-ice',
     brief:
-      'Why most of an iceberg is out of sight. Ice is a little less dense than seawater, so it floats, and Archimedes’s principle of buoyancy fixes how much of it shows above the surface. Give the density of ice and of seawater as the page states them, side by side, and the share of the volume that shows. Do not say how deep any real iceberg goes and do not give figures for any other liquid.',
-    pages: ['https://en.wikipedia.org/wiki/Iceberg'],
+      'Geoffrey Pyke wanted to win the war with a ship of ice, and a small one was built on a lake in Canada. Show why ice floats and what the wood pulp does.',
+    pages: ['https://en.wikipedia.org/wiki/Project_Habakkuk'],
   },
   'angle-of-repose': {
     explanationUnitId: 'how-things-work-forces-at-work-angle-of-repose-v1',
@@ -154,8 +169,8 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.forces-at-work',
     facetId: 'how-things-work.forces-at-work.angle-of-repose',
     brief:
-      'Why a pile of sand stops at one steepness and slides beyond it. The angle of repose is the steepest slope at which loose grains can stay piled without slumping, and at that angle the surface is on the verge of sliding. Say what changes it: the shape and roughness of the grains, and a little water between them. Say where it is used: judging whether a slope or stockpile may collapse, and avalanche danger. Give no angle for any material.',
-    pages: ['https://en.wikipedia.org/wiki/Angle_of_repose'],
+      'The antlion digs a hole in the sand, just as steep as sand can stand, and waits at the bottom. Show why the ant slides.',
+    pages: ['https://en.wikipedia.org/wiki/Antlion'],
   },
   'regular-polygons': {
     explanationUnitId: 'how-things-work-shapes-and-distances-regular-polygons-v1',
@@ -164,8 +179,8 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.shapes-and-distances',
     facetId: 'how-things-work.shapes-and-distances.regular-polygons',
     brief:
-      'What makes a polygon regular, and what happens as sides are added one at a time. A regular polygon has equal sides and equal angles, all its corners lie on one circle, and the turns at its corners always add up to one full turn. Show that more sides bring the inside angle ever closer to a straight line and the shape ever closer to a circle, without reaching it, using the figure the page gives for 10,000 sides. Do not say that a circle is a polygon with infinitely many sides.',
-    pages: ['https://en.wikipedia.org/wiki/Regular_polygon'],
+      'Gauss was not yet twenty when he drew a shape with seventeen equal sides, which nobody had managed in two thousand years.',
+    pages: ['https://en.wikipedia.org/wiki/Carl_Friedrich_Gauss', 'https://en.wikipedia.org/wiki/Heptadecagon'],
   },
   longitude: {
     explanationUnitId: 'how-things-work-shapes-and-distances-longitude-v1',
@@ -173,9 +188,8 @@ export const howThingsWorkRecipes = {
     systemId: system,
     topicId: 'how-things-work.shapes-and-distances',
     facetId: 'how-things-work.shapes-and-distances.longitude',
-    brief:
-      'Why lines of longitude meet at the poles, and what they measure. Each line of longitude, a meridian, is a half circle running from pole to pole through all the places with the same longitude, so every one of them ends at the two poles. Longitude is an angle east or west of the prime meridian, and because the Earth turns, 15 degrees of it is one hour of local time. Do not say the lines are parallel, and leave out the history of ship clocks.',
-    pages: ['https://en.wikipedia.org/wiki/Longitude'],
+    brief: 'John Harrison, a carpenter, and the clock that could find a ship at sea. Show how his clock kept time.',
+    pages: ['https://en.wikipedia.org/wiki/John_Harrison', 'https://en.wikipedia.org/wiki/Marine_chronometer'],
   },
   'earth-moon-distance': {
     explanationUnitId: 'how-things-work-shapes-and-distances-earth-moon-distance-v1',
@@ -184,7 +198,10 @@ export const howThingsWorkRecipes = {
     topicId: 'how-things-work.shapes-and-distances',
     facetId: 'how-things-work.shapes-and-distances.earth-moon-distance',
     brief:
-      'How far away the Moon is and how that is known to within millimetres. The average distance is about 384,399 km, roughly 30 times Earth’s diameter, and it changes through the month because the orbit is not a circle. Explain the method: laser light is sent from Earth to mirrors left on the Moon and the time it takes to return is measured. Say that the Moon is moving away by a few centimetres a year. Do not call the distance fixed.',
-    pages: ['https://en.wikipedia.org/wiki/Lunar_distance'],
+      'A Soviet rover was lost on the Moon for almost forty years, until somebody shone a laser at the right spot and it answered. Show how light measures the way to the Moon.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Lunokhod_1',
+      'https://en.wikipedia.org/wiki/Lunar_Laser_Ranging_experiments',
+    ],
   },
 } as const satisfies SystemRecipes<typeof howThingsWorkSystem>;
