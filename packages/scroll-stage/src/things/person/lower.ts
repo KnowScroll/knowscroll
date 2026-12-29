@@ -37,7 +37,7 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   tee: { along: 0.04, flare: 2.6, train: 0, waist: 3.1 },
   // Stiff skirts that stand out behind, to the knee.
   skirted: { along: 0.95, flare: 4.6, train: 2.2, waist: 2.9 },
-  bodice: { along: 1.84, flare: 8.4, train: 2.6, waist: 1.8 },
+  bodice: { along: 1.84, flare: 7.8, train: 1.2, waist: 1.8 },
   hooded: { along: 0.72, flare: 3, train: 0, waist: 3 },
   kirtle: { along: 1.92, flare: 4, train: 0.8, waist: 2.2 },
   battledress: { along: 0.36, flare: 3, train: 0, waist: 3.3 },
