@@ -270,6 +270,15 @@ export const OBJECTS = {
     words: 'a stone head on a pedestal',
     note: 'a bust: a statue of head and shoulders, for a famous person of the past or an honour; never a likeness',
   },
+  flare: {
+    size: [58, 150],
+    rest: 'ground',
+    states: ['waiting', 'burning'],
+    canBeThread: true,
+    outside: true,
+    words: 'a signal rocket',
+    note: 'a distress flare at sea or a signal in war; waiting it stands ready to be lit, burning it has gone up and hangs high as a bright light',
+  },
   'snow-globe': {
     size: [60, 70],
     rest: 'table',

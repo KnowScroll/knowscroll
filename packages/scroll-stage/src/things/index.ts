@@ -33,6 +33,7 @@ import { crowd } from './crowd.js';
 import { earth } from './earth.js';
 import { fire } from './fire.js';
 import { flag } from './flag.js';
+import { flare } from './flare.js';
 import { flower } from './flower.js';
 import { gate } from './gate.js';
 import { hand } from './hand/index.js';
@@ -112,6 +113,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   fire,
   fish,
   flag,
+  flare,
   flower,
   frog,
   gate,
