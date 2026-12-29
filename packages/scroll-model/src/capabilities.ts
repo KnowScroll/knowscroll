@@ -4,11 +4,13 @@ import { z } from './zod.js';
 const BLOCK_NAMES = 64;
 
 /**
- * What a client can open: the names of the document formats it reads. An installed app from before the one format also says which
+ * What a client can open: the names of the document formats it reads, and how new the pictures in them may be. An installed app from before the one format also says which
  * blocks and pictures of the older ones it can draw. That is accepted, so the app is never refused for it, and read by nobody.
  */
 export const ClientCapabilities = z.strictObject({
   documentSchemas: z.array(z.string().min(1).max(40)).min(1).max(8),
+  /** The edition of the catalogue it draws pictures from (`stage/edition.ts`). An app that names none can draw no Scroll. */
+  catalogue: z.number().int().min(1).max(10_000).optional(),
   pictureKinds: z.array(z.string().min(1).max(32)).max(32).optional(),
   blocks: z
     .record(z.string().regex(/^[a-z][a-z-]{1,31}$/), z.array(z.number().int().min(1).max(99)).min(1).max(8))

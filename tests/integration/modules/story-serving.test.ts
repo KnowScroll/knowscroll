@@ -31,6 +31,8 @@ type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 
 const RETOLD = 'Every January Earth stands nearest the Sun, about 147.1 million kilometres away.';
 
+/** It reads the format of today and does not say how new the pictures may be, so it is given none. */
+const { catalogue: _, ...silentClient } = storyClient;
 /** An installed app from before `scroll-document.v4`. */
 const olderClient = capabilitiesOf('scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3');
 /** What two beats of the old Scroll said: the first is told again from the same passage, the second by nobody. */
@@ -129,11 +131,13 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
           [retold.assetId, 2],
         ]),
       );
-      expect(await offered(olderClient)).toEqual(new Map());
-      expect(await c.renderScroll({ assetId: story.assetId, revision: 1, capabilities: olderClient })).toEqual({
-        kind: 'cannot_render',
-        reason: 'unsupported_document',
-      });
+      for (const capabilities of [olderClient, silentClient]) {
+        expect(await offered(capabilities)).toEqual(new Map());
+        expect(await c.renderScroll({ assetId: story.assetId, revision: 1, capabilities })).toEqual({
+          kind: 'cannot_render',
+          reason: 'unsupported_document',
+        });
+      }
     });
   });
 

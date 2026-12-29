@@ -1,3 +1,4 @@
+import type { ClientCapabilities } from '@knowscroll/contracts';
 import {
   UNSEEN_FIRST_MAX_UNITS,
   type CatalogueSnapshot,
@@ -138,9 +139,11 @@ export async function readVerticalCandidates(
   return [...preferred, ...(await query(others, VERTICAL_RETRIEVAL_LIMIT - preferred.length))];
 }
 
-/** The renderable formats a client's declared document schemas allow. */
-export function renderableFormats(documentSchemas: readonly string[]): readonly ('reel' | 'scroll')[] {
+/** The formats a client can be offered. A Scroll is drawn from a catalogue, so a client that names none can draw no Scroll. */
+export function renderableFormats({ documentSchemas, catalogue }: ClientCapabilities): readonly ('reel' | 'scroll')[] {
   return (['reel', 'scroll'] as const).filter((format) =>
-    documentSchemas.includes(format === 'scroll' ? 'scroll-document.v4' : 'reel-document.v1'),
+    format === 'scroll'
+      ? documentSchemas.includes('scroll-document.v4') && catalogue !== undefined
+      : documentSchemas.includes('reel-document.v1'),
   );
 }

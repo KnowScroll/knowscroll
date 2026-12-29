@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ClientCapabilities, parseCapabilities } from './index.js';
 import { fastestMs } from './test-support/timing.js';
 
-const TODAY = { documentSchemas: ['scroll-document.v4', 'reel-document.v1'], blocks: {} };
+const TODAY = { documentSchemas: ['scroll-document.v4', 'reel-document.v1'], blocks: {}, catalogue: 3 };
 
 describe('what a client says it can open', () => {
   it('is accepted from the app of today and from an installed app of before', () => {
@@ -24,6 +24,8 @@ describe('what a client says it can open', () => {
       { ...TODAY, blocks: { Chart: [1] } },
       { ...TODAY, blocks: { chart: [0] } },
       { ...TODAY, livePictures: 2 },
+      { ...TODAY, catalogue: 0 },
+      { ...TODAY, catalogue: 'all' },
       { ...TODAY, more: true },
     ])
       expect(parseCapabilities(bad), JSON.stringify(bad)).toBeUndefined();

@@ -249,15 +249,22 @@ describe('lane-reading retrieval (policy v3, D-420)', () => {
 });
 
 describe('the formats a client declares it can render', () => {
+  const declaring = (...documentSchemas: string[]) => ({ documentSchemas, catalogue: 1, blocks: {} });
+
   it('offers Scrolls to a client that declares scroll-document.v4, and Reels to one that declares the Reel player', () => {
-    expect(renderableFormats(['scroll-document.v4'])).toEqual(['scroll']);
-    expect(renderableFormats(['scroll-document.v1', 'scroll-document.v3'])).toEqual([]);
-    expect(renderableFormats(['reel-document.v1'])).toEqual(['reel']);
-    expect(renderableFormats(['reel-document.v1', 'scroll-document.v4'])).toEqual(['reel', 'scroll']);
+    expect(renderableFormats(declaring('scroll-document.v4'))).toEqual(['scroll']);
+    expect(renderableFormats(declaring('scroll-document.v1', 'scroll-document.v3'))).toEqual([]);
+    expect(renderableFormats(declaring('reel-document.v1'))).toEqual(['reel']);
+    expect(renderableFormats(declaring('reel-document.v1', 'scroll-document.v4'))).toEqual(['reel', 'scroll']);
+  });
+
+  it('offers no Scroll to a client that does not say from which catalogue it draws', () => {
+    const { catalogue: _, ...silent } = declaring('reel-document.v1', 'scroll-document.v4');
+    expect(renderableFormats(silent)).toEqual(['reel']);
   });
 
   it('offers nothing to a client that declares no document schema it knows, a cover alone included', () => {
-    expect(renderableFormats([])).toEqual([]);
-    expect(renderableFormats(['offer-cover.v3', 'scroll-document.v9'])).toEqual([]);
+    expect(renderableFormats(declaring())).toEqual([]);
+    expect(renderableFormats(declaring('offer-cover.v3', 'scroll-document.v9'))).toEqual([]);
   });
 });

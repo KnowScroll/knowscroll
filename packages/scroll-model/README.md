@@ -13,7 +13,7 @@ only the ids and the words of their parts (`content/adapters/citing-parts.ts`).
 
 | Entry | Who may import it | Contents |
 |---|---|---|
-| `@knowscroll/scroll-model` | everyone | `Scroll`, `readScroll`, `SCROLL_SIZE`, `coverOf`, `paragraphOf`, the reading time, the anchor of a shared moment, `ClientCapabilities`, canonical JSON and its hash |
+| `@knowscroll/scroll-model` | everyone | `Scroll`, `readScroll`, `SCROLL_SIZE`, `coverOf`, `paragraphOf`, the reading time, the anchor of a shared moment, `ClientCapabilities`, the edition of the catalogue, canonical JSON and its hash |
 | `@knowscroll/scroll-model/stage` | everyone | The language of the pictures: the `Staging` schema, the catalogue of things, the layout, and the words that describe a picture |
 | `@knowscroll/scroll-model/admission` | backend only | `sealScroll`, `checkScroll` and `checkStaging`: every check before a Scroll is stored |
 | `@knowscroll/scroll-model/internal` | backend only | `ScrollEvidence` (`scroll-provenance.v4`): the passages, where they come from, which paragraph cites which, and how the Scroll was made |
@@ -45,7 +45,9 @@ dependency-cruiser enforces who may import what, and `pnpm boundaries:probe` pro
 - **Reading time** (`scroll-measures.v4`) is counted from the words (230 a minute) and two seconds for each new picture, whenever it is asked. It is never stored in the document.
 - **The cover** (`coverOf`) is the first stage with its first beat, drawn by the same code as the opened Scroll.
 - **A moment** is one whole paragraph. Its anchor names the paragraph and the hash of its words, and carries no words itself.
-- **What a client declares.** `ClientCapabilities` holds the names of the formats a client opens. The `blocks`, `pictureKinds` and `livePictures` that an installed app of before sends are accepted and not read.
+- **What a client declares.** `ClientCapabilities` holds the names of the formats a client opens, and in `catalogue` the edition of the words its pictures may use.
+  `editionFor` says which edition a staging needs. A new thing, state, look or place is a new edition (`stage/edition.ts`; a test fails until it is one), so an app
+  that was open or installed before it is never given a picture it cannot draw. An app that names no edition is given no Scroll. The `blocks`, `pictureKinds` and `livePictures` that an installed app of before sends are accepted and not read.
 
 ## Tests
 

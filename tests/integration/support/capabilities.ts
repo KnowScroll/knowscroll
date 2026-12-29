@@ -1,8 +1,9 @@
-import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
+import { CATALOGUE_EDITION, SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 
 /** What an installed app says it can show. */
 export const capabilitiesOf = (...documentSchemas: string[]) => ({
   documentSchemas,
+  catalogue: CATALOGUE_EDITION,
   blocks: {} as Record<string, number[]>,
 });
 
