@@ -1,4 +1,4 @@
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import scrollDocument from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { expect, test } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
@@ -141,6 +141,11 @@ test('canonical region card opens displayed A through actual activation, then Ba
       await route.fulfill({ json: emptyInbox(path, body, fixtureAccount.accountId) });
       return;
     }
+    // The Scroll's Ask asks whether requests are on (D-436).
+    if (path === '/v1/account/features') {
+      await route.fulfill({ json: { madeToOrder: false } });
+      return;
+    }
     calls.push({ path, body });
     let value: unknown;
     if (path.endsWith('/formation/read'))
@@ -194,7 +199,7 @@ test('canonical region card opens displayed A through actual activation, then Ba
             decisionId,
             assetId,
             assetRevision: 1,
-            explanationUnitId: 'fixture-eu-spring-neap',
+            explanationUnitId: 'fixture-eu-manchester',
             metadata,
             relation: { kind: 'discovery' },
             variants: [{ kind: 'reel', status: 'unavailable' }],
@@ -273,8 +278,7 @@ test('canonical region card opens displayed A through actual activation, then Ba
   expect(calls.some((c) => /region\/open|activate|observations/.test(c.path))).toBe(false);
   await card.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: metadata.title, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Got it', exact: true }).click();
-  const article = page.getByTestId('scroll-article');
+  const article = page.getByTestId('story-page');
   await article.hover();
   await page.mouse.wheel(0, 420);
   await expect.poll(() => article.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -352,6 +356,11 @@ test('durable formation waits for an exact current claim after a lost reply, pre
     }
     if (isInboxPath(path)) {
       await route.fulfill({ json: emptyInbox(path, body, fixtureAccount.accountId) });
+      return;
+    }
+    // The Scroll's Ask asks whether requests are on (D-436).
+    if (path === '/v1/account/features') {
+      await route.fulfill({ json: { madeToOrder: false } });
       return;
     }
     calls.push({ path, body });

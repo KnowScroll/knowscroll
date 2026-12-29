@@ -1,24 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import sourceDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import { parseDocument, computeIntegrity } from '@knowscroll/scroll-model';
+import document from '@knowscroll/scroll-model/fixtures/manchester.json';
+import { reader, readOnTo, showActions } from './story-page';
 
 /** Production-export consumer over authored HTTP fixtures. No live backend or decoded Reel proof. */
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 async function keptUI(page: Page, kind: 'reel' | 'scroll') {
-  const parsed = parseDocument({ ...sourceDocument, assetId: id(3) });
-  if (parsed.kind !== 'valid') throw new Error('Canonical authored fixture');
-  const document = {
-    ...parsed.document,
-    integrity: { ...parsed.document.integrity, sha256: computeIntegrity(parsed.document) },
-  };
-  expect(parseDocument(document, { verify: true }).kind).toBe('valid');
   const assetId = id(3);
   const revision = kind === 'scroll' ? document.revision : 1;
   let membership = id(4);
   let placeRevision = 1;
   let position: unknown =
     kind === 'scroll'
-      ? { kind, blockId: document.sections[0]!.blocks[0]!.id, offsetWithinBlock: 37.5 }
+      ? { kind, blockId: document.paragraphs[2]!.id, offsetWithinBlock: 0 }
       : { kind, positionMs: 12345.5 };
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const metadata = { kind, title: `Kept ${kind} CI fixture`, summary: 'Authored HTTP fixture only', language: 'en' };
@@ -163,7 +156,13 @@ async function keptUI(page: Page, kind: 'reel' | 'scroll') {
       });
     if (path.endsWith('/document'))
       return route.fulfill({
-        json: { exposureId: id(8), assetId, assetRevision: revision, document, degradedEssential: [] },
+        json: {
+          exposureId: id(8),
+          assetId,
+          assetRevision: revision,
+          document: { ...document, assetId },
+          degradedEssential: [],
+        },
       });
     if (path === '/v1/media/grants')
       return route.fulfill({
@@ -232,18 +231,27 @@ for (const kind of ['scroll', 'reel'] as const) {
     expect(f.calls.filter((c) => c.path.endsWith('/keep/place'))).toHaveLength(0);
     await page.getByRole('button', { name: 'Resume where you left off' }).click();
     await expect(page.getByTestId('encounter-explore')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'More options' })).toBeVisible();
     expect(f.calls.filter((c) => c.path.endsWith('/keep/place'))).toHaveLength(0);
     expect(f.calls.filter((c) => c.path.endsWith('/experience/activate'))).toHaveLength(1);
     expect(f.calls.find((c) => c.path.endsWith('/experience/open'))?.body.target).toMatchObject({ kind: 'return' });
     if (kind === 'scroll') {
-      await expect(page.getByTestId('scroll-article')).toBeVisible();
-      await page.getByRole('button', { name: 'More options' }).click();
-      await page.getByRole('button', { name: 'Keep this place' }).click();
-      await expect.poll(() => f.calls.filter((c) => c.path.endsWith('/keep/place')).length).toBe(1);
-      const sent = f.calls.find((c) => c.path.endsWith('/keep/place'))!.body;
-      expect(sent.entry).toMatchObject({ savedEntryId: id(4) });
-      expect(sent.position).toMatchObject({ kind: 'scroll' });
+      await expect(reader(page)).toBeVisible();
+      // Reading on and leaving keeps the paragraph the person was at: a Scroll has no button for it.
+      await readOnTo(page, document.paragraphs[5]!.id);
+      // The rows come up first, as they do for a person: to press a hidden Back the browser would scroll the page away.
+      await showActions(page);
+      await page
+        .getByRole('link', { name: 'Keep', exact: true })
+        .or(reader(page).getByRole('button', { name: 'Back' }))
+        .first()
+        .click();
+      // The last place sent is where the person was; the paragraphs passed on the way may have been sent before it.
+      await expect
+        .poll(() => f.calls.filter((c) => c.path.endsWith('/keep/place')).at(-1)?.body)
+        .toMatchObject({
+          entry: { savedEntryId: id(4) },
+          position: { kind: 'scroll', blockId: document.paragraphs[5]!.id },
+        });
     }
     expect(page.url()).not.toContain('savedEntryId');
     expect(page.url()).not.toContain('position');

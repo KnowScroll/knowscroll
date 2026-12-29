@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import document from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
+import { act, openFromExplore, press, scroller, topOf, toTheEnd } from './story-page';
 
 test('Explore activates once per offer; browser Back restores the retained Scroll without another lineage command; Keep removes withdrawn references', async ({
   page,
@@ -8,17 +9,16 @@ test('Explore activates once per offer; browser Back restores the retained Scrol
   const { commands } = await encounterFixture(page, 'scroll');
   await page.goto('/explore');
   // Explore arrives on the Scroll's cover; looking at a cover activates nothing.
-  await expect(page.getByTestId('essay-cover')).toBeVisible();
+  await expect(page.getByTestId('story-cover')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'CI encounter fixture 1' })).toBeVisible();
   expect(commands.map((call) => call.path)).toEqual(['/v1/experience/open']);
   await readCover(page);
-  await expect(page.getByTestId('essay-cover')).toHaveCount(0);
+  await expect(page.getByTestId('story-cover')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'CI encounter fixture 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Got it' }).click();
-  await page.getByRole('button', { name: 'Next subject', exact: true }).last().click();
+  await press(page, 'n');
   await readCover(page);
-  // The cover's title is the page's h1 too: the essay is open once the cover is gone.
-  await expect(page.getByTestId('essay-cover')).toHaveCount(0);
+  // The cover's title is the page's h1 too: the Scroll is open once the cover is gone.
+  await expect(page.getByTestId('story-cover')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'CI encounter fixture 2' })).toBeVisible();
   expect(commands.map((call) => call.path)).toEqual([
     '/v1/experience/open',
@@ -29,16 +29,19 @@ test('Explore activates once per offer; browser Back restores the retained Scrol
   const count = commands.length;
   // Back from the Scroll opened from its cover is that cover; Back from the covers is the Scroll they were dealt over.
   await page.goBack();
-  await expect(page.getByTestId('essay-cover')).toBeVisible();
+  await expect(page.getByTestId('story-cover')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: 'CI encounter fixture 1' })).toBeVisible();
-  await expect(page.getByTestId('essay-cover')).toHaveCount(0);
+  await expect(page.getByTestId('story-cover')).toHaveCount(0);
   expect(commands).toHaveLength(count);
-  await page.getByRole('button', { name: 'More options' }).click();
+  await act(page, 'More');
   await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'More', exact: true })).not.toBeVisible();
   expect(commands).toHaveLength(count);
+  // A Scroll is read on the whole phone. This one has nothing behind it, so the tab bar comes back with the next cover.
+  await press(page, 'n');
+  await expect(page.getByTestId('story-cover')).toBeVisible();
   await page.getByRole('link', { name: 'Keep', exact: true }).click();
   await expect(page.getByText('Saved encounter', { exact: true })).toBeVisible();
   // A withdrawn reference is a card that cannot be opened.
@@ -391,49 +394,23 @@ test('the full-bleed Reel keeps every control reachable and the same video acros
   expect(commands.filter((c) => /\/(open|activate|navigate)$/.test(c.path))).toHaveLength(lineage);
 });
 
-test('the narrow Scroll keeps its own bounded reading viewport and vertical reading never navigates', async ({
+test('a Scroll is read in its own viewport on a narrow phone, and reading it to the end never navigates', async ({
   page,
 }) => {
-  const { commands } = await encounterFixture(page, 'scroll');
-  await page.setViewportSize({ width: 355, height: 767 });
-  await page.goto('/explore');
-  await readCover(page);
-  await page.getByRole('button', { name: 'Got it' }).click();
-  const article = page.getByTestId('scroll-article');
-  await expect(article).toBeVisible();
+  const { commands } = await openFromExplore(page, { viewport: { width: 355, height: 767 } });
   const before = commands.length;
-  const reading = await article.evaluate((node) => {
-    node.scrollTop = 1000;
-    return { height: node.clientHeight, content: node.scrollHeight };
-  });
+  const reading = await scroller(page).evaluate((node) => ({ height: node.clientHeight, content: node.scrollHeight }));
   expect(reading.height).toBeGreaterThan(100);
   expect(reading.content).toBeGreaterThan(reading.height);
-  await expect.poll(() => article.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.move(180, 400);
+  await page.mouse.wheel(0, 1000);
+  await expect.poll(() => topOf(page)).toBeGreaterThan(1000);
+  await toTheEnd(page);
   expect(commands).toHaveLength(before);
-  const pageBox = await page.getByTestId('encounter-page').boundingBox();
-  const articleBox = await article.boundingBox();
-  if (!pageBox || !articleBox) throw new Error('The real reading viewport is measurable');
-  expect(articleBox.y).toBeGreaterThanOrEqual(pageBox.y);
-  expect(articleBox.y + articleBox.height).toBeLessThanOrEqual(pageBox.y + pageBox.height + 1);
-  // Underway the actions float; at the end card, which holds its own row, only that one is on screen.
-  const actionRowsOnScreen = () =>
-    page.evaluate(
-      () =>
-        [...globalThis.document.querySelectorAll('[aria-label="Actions"]')].filter((node) => {
-          const r = node.getBoundingClientRect();
-          return r.bottom > 0 && r.top < innerHeight && r.width > 0;
-        }).length,
-    );
-  await article.evaluate((node) => {
-    node.scrollTop = 900;
-  });
-  await expect(page.getByTestId('encounter-floating-actions')).toBeVisible();
-  await article.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await expect(page.getByTestId('encounter-scroll-end')).toBeVisible();
-  await expect(page.getByTestId('encounter-floating-actions')).toHaveCount(0);
-  expect(await actionRowsOnScreen()).toBe(1);
+  const pageBox = (await page.getByTestId('encounter-page').boundingBox())!;
+  const readerBox = (await scroller(page).boundingBox())!;
+  expect(readerBox.y).toBeGreaterThanOrEqual(pageBox.y);
+  expect(readerBox.y + readerBox.height).toBeLessThanOrEqual(pageBox.y + pageBox.height + 1);
 });
 
 test('a Scroll opened from the Reel by the format switch says where from, and the chip goes back to the Reel (E06)', async ({

@@ -2,17 +2,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import v2 from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import v3 from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
+import { act, press, reader, sample } from './story-page';
 
 /**
  * The Scrolls made to order switched off (D-436, #784), in the production export over labelled HTTP fixtures (no backend):
  * `GET /v1/account/features` says `madeToOrder: false`, and "You asked" has no way in.
- * A v2 Scroll and a document v3 Scroll, in Explore and on their own address, show no Ask row in the ••• sheet, answer neither the
- * A key nor the ? key, and send nothing to `/v1/content/requests`. Every other row and control stays. Both viewports are
+ * A Scroll, in Explore and on its own address, has no Ask on its row and none in the ••• sheet, answers neither the A key nor the ? key,
+ * and sends nothing to `/v1/content/requests`. Every other row and control stays. Both viewports are
  * scanned with axe, as the other specs do. Screenshots are written only when `KS_OFF_SHOTS` names a folder (outside the repository).
- * The same screens with the switch on are in `ask-smoke.spec.ts` and `folio-reader-smoke.spec.ts`.
+ * The same screens with the switch on are in `ask-smoke.spec.ts`.
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
@@ -40,21 +39,11 @@ async function audit(page: Page) {
     .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
 }
 
-const documents = [
-  { name: 'v2', document: v2 as unknown as Record<string, unknown>, suggestions: v2.askSuggestions },
-  { name: 'document v3', document: v3 as unknown as Record<string, unknown>, suggestions: v3.askSuggestions },
-] as const;
-
-const reader = (page: Page) => page.getByRole('group', { name: 'Scroll reader' });
 const askDialog = (page: Page) => page.getByRole('dialog', { name: 'Ask for something' });
 
 /** Nothing of "You asked" is on the screen or in the ••• sheet, and the keys that opened Ask open nothing. */
-async function expectNoWayIn(
-  page: Page,
-  served: Awaited<ReturnType<typeof encounterFixture>>,
-  suggestions: readonly string[],
-) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+async function expectNoWayIn(page: Page, served: Awaited<ReturnType<typeof encounterFixture>>) {
+  await act(page, 'More');
   const more = page.getByRole('dialog', { name: 'More' });
   await expect(more).toBeVisible();
   const titles = await page
@@ -64,7 +53,7 @@ async function expectNoWayIn(
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   // The rows that are not made to order stay, in their order, with nothing where Ask was.
   expect(titles).not.toContain('Ask about this');
-  expect(titles).toContain('Simpler (this screen)');
+  expect(titles).toContain('Text version');
   expect(titles).toContain('Report');
   await expect(page.getByTestId('more-ask')).toHaveCount(0);
   await expect(more.getByRole('button', { name: 'Ask about this' })).toHaveCount(0);
@@ -73,56 +62,47 @@ async function expectNoWayIn(
   await page.keyboard.press('Escape');
   await expect(more).toHaveCount(0);
   for (const key of ['a', '?']) {
-    await reader(page).focus();
-    await page.keyboard.press(key);
+    await press(page, key);
     await expect(askDialog(page)).toHaveCount(0);
   }
-  for (const suggestion of suggestions) await expect(page.getByText(suggestion, { exact: true })).toHaveCount(0);
+  await expect(reader(page).getByRole('button', { name: 'Ask about this' })).toHaveCount(0);
+  for (const suggestion of sample.questions) await expect(page.getByText(suggestion, { exact: true })).toHaveCount(0);
   expect(served.commands.filter((command) => command.path === '/v1/content/requests')).toEqual([]);
 }
 
-for (const { name, document, suggestions } of documents)
-  for (const { label, size, shot: tag } of viewports) {
-    test(`a ${name} Scroll in Explore has no way into a Scroll made to order, at ${label}`, async ({ page }) => {
-      const served = await encounterFixture(page, 'scroll', {
-        series: true,
-        viewport: size,
-        scrollDocument: document,
-        madeToOrder: false,
-      });
-      const reads: string[] = [];
-      page.on('request', (request) => {
-        const { pathname } = new URL(request.url());
-        if (pathname === '/v1/account/features') reads.push(pathname);
-      });
-      await page.goto('/explore');
-      // The switch is read by a screen that can show a way in, not at app start: the cover has none.
-      await expect(page.getByTestId('essay-cover-read')).toBeVisible();
-      expect(reads).toEqual([]);
-      await readCover(page);
-      await expect.poll(() => reads.length).toBe(1);
-      await expect(
-        page.getByTestId('reader-top-title').getByRole('heading', { level: 1, name: 'CI encounter fixture 1' }),
-      ).toBeVisible();
-      await page.getByRole('button', { name: 'Got it' }).click();
-      await shot(page, `reader-${name.replace(' ', '-')}-${tag}`);
-      expect(await audit(page)).toEqual([]);
-      await expectNoWayIn(page, served, suggestions);
-      expect(await audit(page)).toEqual([]);
+for (const { label, size, shot: tag } of viewports) {
+  test(`a Scroll in Explore has no way into a Scroll made to order, at ${label}`, async ({ page }) => {
+    const served = await encounterFixture(page, 'scroll', {
+      series: true,
+      viewport: size,
+      madeToOrder: false,
     });
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname === '/v1/account/features') reads.push(pathname);
+    });
+    await page.goto('/explore');
+    // The switch is read by a screen that can show a way in, not at app start: the cover has none.
+    await expect(page.getByTestId('story-cover-read')).toBeVisible();
+    expect(reads).toEqual([]);
+    await readCover(page);
+    await expect.poll(() => reads.length).toBe(1);
+    await expect(reader(page)).toBeVisible();
+    await shot(page, `reader-${tag}`);
+    expect(await audit(page)).toEqual([]);
+    await expectNoWayIn(page, served);
+    expect(await audit(page)).toEqual([]);
+  });
 
-    test(`a ${name} Scroll on its own address has no way into a Scroll made to order, at ${label}`, async ({
-      page,
-    }) => {
-      const served = await encounterFixture(page, 'scroll', {
-        viewport: size,
-        direct: { parts: 1 },
-        scrollDocument: document,
-        madeToOrder: false,
-      });
-      await page.goto(`/scroll/${id(300)}`);
-      await expect(page.getByTestId('scroll-reader')).toBeVisible();
-      await expect(page.getByTestId('folio-scroller')).toBeVisible();
-      await expectNoWayIn(page, served, suggestions);
+  test(`a Scroll on its own address has no way into a Scroll made to order, at ${label}`, async ({ page }) => {
+    const served = await encounterFixture(page, 'scroll', {
+      viewport: size,
+      direct: { parts: 1 },
+      madeToOrder: false,
     });
-  }
+    await page.goto(`/scroll/${id(300)}`);
+    await expect(reader(page)).toBeVisible();
+    await expectNoWayIn(page, served);
+  });
+}
