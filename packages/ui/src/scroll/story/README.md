@@ -37,4 +37,4 @@ Every size, distance and colour is in `packages/design-tokens/src/scroll-story.t
 
 ## Looking at it
 
-`/gallery-story?story=manchester` in the gallery build. `story` is one of the files in `../fixtures/stories`, and `stop`, `scale`, `motion=reduce`, `end=slot`, `next=none` and `view=cover` are explained in `story-gallery-screen.tsx`. `gallery-story-fit.spec.ts` looks at every paragraph of every story on five screens in three text sizes: no two texts or controls touch.
+`/gallery-story?story=manchester` in the gallery build. `story` is one of the `scroll-document.v4` files in `packages/scroll-model/fixtures/documents`, and `stop`, `scale`, `motion=reduce`, `end=slot`, `next=none` and `view=cover` are explained in `story-gallery-screen.tsx`. `gallery-story-fit.spec.ts` looks at every paragraph of every story on five screens in three text sizes: no two texts or controls touch.

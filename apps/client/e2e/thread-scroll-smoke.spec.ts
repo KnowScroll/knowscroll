@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { id } from './encounter-fixture';
 import { PARTY_CALL, openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
 import { nextPart, openPart, openThreadCard, threadPanel } from './thread-screen-page';

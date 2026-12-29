@@ -1,4 +1,4 @@
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { momentOfPlace, whyNoMomentAt } from './scroll-moment';
 import { isStory, placeOfAnchor, positionIds, type OpenedScrollFolio } from './scroll-session';
 import { arrivalFoot, PLACE_GONE, storyFoot } from './story-foot';

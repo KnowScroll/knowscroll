@@ -36,6 +36,11 @@ pnpm --filter @knowscroll/scroll-model fixtures   # builds, then runs regenerate
 pnpm format
 ```
 
+## Stories (`scroll-document.v4`)
+
+`documents/{homepage,manchester,watch}.json` are three stories with their staging. `longest.json` and `shortest.json` stand at the
+two ends of the limits: the longest words and the fewest. The reader's tests, the gallery and the browser specs draw them.
+
 ## Hand-written document v3 fixtures
 
 `documents/{fence,seasons,broad-street}-v3-ci.json` are the owner's three `CONTENT.md` topics as `scroll-document.v3`

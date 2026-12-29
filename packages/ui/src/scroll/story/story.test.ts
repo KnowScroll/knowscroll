@@ -1,5 +1,5 @@
 import { quotedWords, rowKindsOf, runsOf } from './story';
-import manchester from '../fixtures/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { readScroll } from '@knowscroll/scroll-model';
 
 test('strong words are set apart where they stand, in any order they are given', () => {

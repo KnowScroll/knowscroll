@@ -6,8 +6,7 @@
   "license": "UNLICENSED",
   "exports": {
     ".": "./src/index.ts",
-    "./scroll-fixtures": "./src/scroll/fixtures/index.ts",
-    "./stories/*.json": "./src/scroll/fixtures/stories/*.json"
+    "./scroll-fixtures": "./src/scroll/fixtures/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
