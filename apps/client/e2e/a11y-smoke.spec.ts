@@ -5,6 +5,7 @@ import { conversation, talkFixture, thread } from './talk-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { signedInAccount } from './account-fixture';
 import { encounterFixture, readCover } from './encounter-fixture';
+import { actions, atRest } from './story-page';
 import { sheetSettled } from './sheet-settled';
 
 /**
@@ -126,7 +127,12 @@ test.describe('an encounter', () => {
         );
         await page.goto('/explore');
         // A Scroll is offered as a cover; the Scroll it opens is checked after it.
-        if (kind === 'scroll') await readCover(page);
+        if (kind === 'scroll') {
+          await readCover(page);
+          // The page glides to the first paragraph and its controls fade away on the way: half faded, they have no contrast to measure.
+          await atRest(page);
+          await expect(actions(page)).toHaveCSS('opacity', /^[01]$/);
+        }
         await expectAccessible(page, () =>
           expect(page.getByTestId(kind === 'reel' ? 'encounter-reel-caption' : 'encounter-page')).toContainText(
             'CI encounter fixture 1',
