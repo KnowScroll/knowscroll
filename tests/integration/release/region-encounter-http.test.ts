@@ -13,7 +13,6 @@ import {
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { COVERAGE_POLICY, CONCEPT_CATALOGUE_VERSION, type CoverageCommand } from '@knowscroll/backend/modules/content';
 import {
-  importEditorialScrollUseCase,
   makeAdmitCoverage,
   makeCoverageAdmissionPorts,
   planCoverageCatalogue,

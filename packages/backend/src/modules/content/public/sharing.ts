@@ -1,6 +1,5 @@
 import type { z } from 'zod';
 import type { ConversationContentProjectionSchema } from '@knowscroll/contracts';
-import type { BlockStateSnapshot } from '@knowscroll/scroll-model';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { ContentRef } from './content-ref.js';
 
@@ -40,14 +39,6 @@ export type SnippetAnchorInput =
       readonly start: number;
       readonly end: number;
       readonly quoteHash: string;
-    }
-  | {
-      readonly kind: 'scroll_block';
-      readonly blockId: string;
-      readonly blockType: string;
-      readonly blockVersion: number;
-      /** Settings travel only when the sender included them; personal values also need `confirmPersonal`. */
-      readonly settings?: { readonly snapshot: BlockStateSnapshot; readonly confirmPersonal: boolean };
     };
 /** A snippet anchor after it was checked, with the text copied from the exact, immutable revision. */
 export type StoredSnippetAnchor =
@@ -60,6 +51,7 @@ export type StoredSnippetAnchor =
       readonly quote: string;
       readonly quoteHash: string;
     }
+  /** A block of a Scroll in a format of the past (D-536): only read back, for the words that were sent. */
   | {
       readonly kind: 'scroll_block';
       readonly blockId: string;
@@ -67,25 +59,22 @@ export type StoredSnippetAnchor =
       readonly blockVersion: number;
       /** The block's own accessible label. */
       readonly label: string;
-      readonly settings?: {
-        readonly snapshot: BlockStateSnapshot;
-        /** Built from the block's own parameter labels, never from sender text. */
-        readonly description: string;
-      };
+      /** What its settings were, in words, and whether the sender had entered values of their own. */
+      readonly settings?: { readonly description: string; readonly personalIncluded: boolean };
     };
+/** A snippet anchor as it is sent today. */
+export type SentSnippetAnchor = Exclude<StoredSnippetAnchor, { kind: 'scroll_block' }>;
 export type SnippetValidation =
-  | { readonly status: 'valid'; readonly anchor: StoredSnippetAnchor }
-  /** A rule failed: range outside the Reel, unknown block, quote that does not match, settings that do not fit. */
+  | { readonly status: 'valid'; readonly anchor: SentSnippetAnchor }
+  /** A rule failed: range outside the Reel, unknown paragraph, not the whole paragraph, or a quote that does not match. */
   | { readonly status: 'invalid' }
   /** The exact revision is not the current admitted one: withdrawn, missing, corrected or another kind. */
   | { readonly status: 'unavailable' };
 /**
  * Port: checks a snippet anchor against the exact revision it names, inside the caller's personal
  * transaction. A Reel range must lie inside the Reel's duration and be at least one second
- * long (it may be as long as the Reel); a passage needs a stable block, a range on grapheme boundaries and the hash of the
- * quote; a block needs its id, type and version and, only when included, a snapshot that fits the
- * block's own parameter declarations (a value the sender entered themselves needs
- * `confirmPersonal`). Only the current revision of an admitted asset can be anchored. It decides
+ * long (it may be as long as the Reel); a passage is exactly one
+ * whole paragraph, with the hash of the words the sender saw. Only the current revision of an admitted asset can be anchored. It decides
  * nothing about who may share and reads nothing personal.
  */
 export type ValidateSnippetAnchor = (
@@ -107,12 +96,9 @@ export type SnippetResolution =
       readonly content: ContentLocation;
       readonly anchor:
         | { readonly kind: 'reel_range'; readonly startMs: number; readonly endMs: number }
-        | { readonly kind: 'scroll_passage'; readonly blockId: string; readonly start: number; readonly end: number }
-        | { readonly kind: 'scroll_block'; readonly blockId: string; readonly snapshot?: BlockStateSnapshot };
+        | { readonly kind: 'scroll_passage'; readonly blockId: string; readonly start: number; readonly end: number };
       /** True when a correction moved the anchor through an explicit mapping. */
       readonly mapped: boolean;
-      /** True when shared settings no longer fit the block and were dropped. */
-      readonly settingsReset: boolean;
     };
 /**
  * Port: where a stored snippet leads now. On the revision it was made against it holds as is. After

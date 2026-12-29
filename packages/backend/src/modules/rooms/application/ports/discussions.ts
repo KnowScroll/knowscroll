@@ -1,5 +1,5 @@
 import type { MessageReactionKind } from '@knowscroll/contracts';
-import type { StoredSnippetAnchor } from '../../../content/public.js';
+import type { SentSnippetAnchor, StoredSnippetAnchor } from '../../../content/public.js';
 import type { MessageRef, ReactionKey, ResolvedMention } from '../../../messages/public.js';
 import type { UnnoticedQuestion } from '../question-ports.js';
 import type { ContributionKind } from '../../domain/residents/contribution.js';
@@ -262,7 +262,7 @@ export interface DiscussionStore {
     lock: RoomLock,
     messageId: string,
   ): Promise<{ readonly discussionId: string; readonly message: MessageRow } | undefined>;
-  saveSnippet(lock: RoomLock, messageId: string, anchor: StoredSnippetAnchor): Promise<void>;
+  saveSnippet(lock: RoomLock, messageId: string, anchor: SentSnippetAnchor): Promise<void>;
   snippetsOf(lock: RoomLock, messageIds: readonly string[]): Promise<ReadonlyMap<string, StoredSnippetAnchor>>;
   snippetOfMessage(
     lock: RoomLock,

@@ -73,7 +73,7 @@ The HTTP and live-hint API: Nest 12 with the Express adapter, oRPC contract hand
 (`@orpc/nest`), RFC 9457 problem details, and a Socket.IO gateway for revision hints. Entry
 points: `dist/main.js` (serve), `dist/migrate.js` (migrate the database, install pg-boss, apply
 queue policies) and `dist/operator.js` (dev/stage/ci/local only: `issue-sign-in --email <address>` prints a one-time
-sign-in link for a disposable test account, D-007; `content import-editorial --file <path>` admits the authored starter Scroll, D-005). Variables:
+sign-in link for a disposable test account, D-007). Variables:
 `docs/v2/engineering/runtime-configuration.md`.
 
 | File | Role |
@@ -96,7 +96,7 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/modules/*.ts` | Feature wiring: identity (read ports, sign-in use cases and the mail sender chosen by configuration, the operator use case), content (read ports, the document renderer, the import use case), experience and evidence (intake) providers bound to this app's tokens |
 | `src/queues.ts` | The backend's `releaseQueues` (applied by `migrate.js`) |
 | `src/migrate.ts` | Migration command |
-| `src/operator.ts` | Operator commands: `issue-sign-in` (refused in live and without `KS_ALLOW_OPERATOR_SIGN_IN=1`; link on stdout, diagnostics on stderr) and `content import-editorial --file <path>` (allow-listed worlds only; one JSON line on stdout, a `content.scroll_admitted` record and, for a refusal, its stage and issue codes and paths on stderr; exit 0 admitted or unchanged, 1 refused or failed, 2 usage) |
+| `src/operator.ts` | Operator command: `issue-sign-in` (refused in live and without `KS_ALLOW_OPERATOR_SIGN_IN=1`; link on stdout, diagnostics on stderr) |
 
 Routes: `GET /health` (release identity and relay state), `POST /auth/sign-in`, `POST /auth/redeem`,
 `GET /auth/session`, `POST /auth/sign-out`, `POST /v1/actions`, `GET /v1/saved`, `POST /v1/experience/open`,

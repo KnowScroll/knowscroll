@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { AuthoringEvidence } from '@knowscroll/scroll-model/producer';
 import { RESEARCH_POLICY, researchUrl, type ResearchPage } from '../../../infrastructure/research/public-pages.js';
 
 /**
@@ -147,13 +146,4 @@ export function evidencePassageCount(page: { readonly passages: readonly { reado
 /** The context text the writer reads: one line per passage, `[e7] text`. */
 export function evidenceText(passages: readonly EvidencePassage[]): string {
   return passages.map((passage) => `[${passage.handle}] ${passage.text}`).join('\n');
-}
-
-/** What the authoring compiler needs to resolve cited handles and check figures against sources. */
-export function authoringEvidence(passages: readonly EvidencePassage[]): AuthoringEvidence {
-  return {
-    claimIdOf: new Map(passages.map((passage) => [passage.handle, passage.claimId])),
-    quoteOf: new Map(passages.map((passage) => [passage.claimId, passage.text])),
-    minDistinctCitations: MIN_EVIDENCE_PASSAGES,
-  };
 }

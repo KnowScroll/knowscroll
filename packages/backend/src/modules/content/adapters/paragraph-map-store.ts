@@ -2,26 +2,13 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { EarlierParts } from '../public.js';
-import { mapParagraphs, type CitingPart, type ParagraphMap } from '../domain/paragraph-map.js';
-import { citedProvenanceOf } from './cited-provenance.js';
-import { proseBlocksOf } from './prose-blocks.js';
+import { mapParagraphs, type ParagraphMap } from '../domain/paragraph-map.js';
+import { citingPartsOf } from './citing-parts.js';
 import { notUnderReview } from './review-gate-sql.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
 const PlacesSchema = z.record(z.string(), z.string().nullable());
-
-/** The parts of a stored Scroll a person can point at, each with the passages it cites. */
-function citingPartsOf(document: unknown, provenance: unknown): readonly CitingPart[] {
-  const evidence = citedProvenanceOf(provenance);
-  const quotes = new Map(evidence?.claims.map((claim) => [claim.claimId, claim.quote]));
-  const cited = new Map(evidence?.citations.map((entry) => [entry.partId, entry.claimIds]));
-  return proseBlocksOf(document).map(({ blockId, text }) => ({
-    id: blockId,
-    text,
-    passages: (cited.get(blockId) ?? []).flatMap((claimId) => quotes.get(claimId) ?? []),
-  }));
-}
 
 /**
  * Keeps where every earlier revision of the asset is told in the one just stored (D-527), inside the transaction that stored it and under the

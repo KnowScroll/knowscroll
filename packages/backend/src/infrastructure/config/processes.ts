@@ -183,7 +183,7 @@ export interface OperatorConfig {
 }
 
 /**
- * The content operator command's configuration (`dist/operator.js content import-editorial`): the
+ * The content operator command's configuration (the worker's `content` commands): the
  * world (an allow-listed one) and its database. Nothing about sign-in: admitting shared content
  * touches no person's data.
  */
@@ -1049,7 +1049,7 @@ function researchSearchSettings(parsed: z.infer<typeof researchSearchVariables>)
 }
 
 /**
- * The content operator command's configuration (`dist/operator.js content import-editorial`, D-005):
+ * The content operator commands' configuration (the worker's `content` commands):
  * `KS_WORLD`, `DATABASE_URL` and `KS_DB_STATEMENT_TIMEOUT_MS`. Refused in every world outside
  * `OPERATOR_WORLDS` (dev, stage, ci, local: live included, whatever it is called), like the
  * operator sign-in command. Throws one `ConfigurationError` listing every problem.

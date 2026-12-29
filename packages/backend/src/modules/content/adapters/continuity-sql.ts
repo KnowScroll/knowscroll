@@ -1,13 +1,15 @@
 import { sql } from 'kysely';
 import type { ContinuityLink, EncounterRef } from '../domain/discovery.js';
 import type { ReadNextLinks } from '../public.js';
+import { isReadable } from './readable-sql.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 
 /**
  * SQL, the `from` of every read that follows a continuity link: a link `l` that is active, from an admitted asset `a` to an admitted
- * asset `b`. A caller adds which sources and directions it wants, and never repeats what makes a link usable.
+ * asset `b`, whose revision a person can be given. A caller adds which sources and directions it wants, and never repeats what makes a link usable.
  */
-export const usableLinks = sql`content.continuity_links l join content.assets a on a.id=l.source_asset_id and a.status='admitted' join content.assets b on b.id=l.target_asset_id and b.status='admitted' and l.active`;
+export const usableLinks = sql`content.continuity_links l join content.assets a on a.id=l.source_asset_id and a.status='admitted' join content.assets b on b.id=l.target_asset_id and b.status='admitted' and l.active
+  join content.asset_revisions led on led.asset_id=l.target_asset_id and led.revision=l.target_asset_revision and ${isReadable('led.document_version')}`;
 
 /**
  * SQL: the exact revision whose place in a series the row `r` of an asset `a` has. A Scroll has its own. A Reel is never written into a series: it
@@ -18,7 +20,7 @@ export const partOfRow = sql`(select part.asset_id, part.asset_revision from (
     union all
     (select twin.asset_id, twin.revision from content.asset_revisions twin
       join content.assets told on told.id=twin.asset_id and told.revision=twin.revision and told.kind='scroll' and told.status='admitted'
-      where a.kind='reel' and twin.explanation_unit_id=r.explanation_unit_id order by twin.asset_id limit 1)
+      where a.kind='reel' and twin.explanation_unit_id=r.explanation_unit_id and ${isReadable('twin.document_version')} order by twin.asset_id limit 1)
   ) part)`;
 
 export type LinkRow = {
@@ -49,6 +51,7 @@ export const linksFrom = (source: EncounterRef) => sql<LinkRow>`
     join content.assets reel on reel.id=r.asset_id and reel.kind='reel' and reel.status='admitted'
     join content.asset_revisions twin on twin.explanation_unit_id=r.explanation_unit_id
     join content.assets told on told.id=twin.asset_id and told.revision=twin.revision and told.kind='scroll' and told.status='admitted'
+      and ${isReadable('twin.document_version')}
     join (${usableLinks}) on l.source_asset_id=twin.asset_id and l.source_asset_revision=twin.revision and l.direction in ('next','previous')
     join content.asset_revisions target on target.asset_id=l.target_asset_id and target.revision=l.target_asset_revision
     left join lateral (select f.asset_id, f.revision from content.asset_revisions f

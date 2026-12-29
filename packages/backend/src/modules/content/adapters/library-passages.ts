@@ -3,6 +3,7 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { CatalogueSnapshot } from '../domain/catalogue/snapshot.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import type { LibraryPassageSource, ReadLibraryPassages } from '../public.js';
+import { isReadable } from './readable-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { proseBlocksOf } from './prose-blocks.js';
 
@@ -37,7 +38,7 @@ const notOrdered = sql`not exists (select 1 from content.made_to_order_scrolls o
 const servedScrolls = sql`from content.assets a
   join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
   join content.discovery_revisions d on d.asset_id = r.asset_id and d.asset_revision = r.revision
-  where a.status = 'admitted' and a.kind = 'scroll' and ${notOrdered} and ${notUnderReview('r.asset_id', 'r.revision')}`;
+  where a.status = 'admitted' and a.kind = 'scroll' and ${notOrdered} and ${isReadable('r.document_version')} and ${notUnderReview('r.asset_id', 'r.revision')}`;
 
 /**
  * The library Scrolls under a topic with their prose (see `ReadLibraryPassages`). A Scroll counts under a topic when that

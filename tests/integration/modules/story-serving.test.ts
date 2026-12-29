@@ -224,7 +224,6 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
         content: { kind: 'scroll', ...now() },
         anchor: { kind: 'scroll_passage', blockId: 'p4', start: 0, end: RETOLD.length },
         mapped: true,
-        settingsReset: false,
       });
     });
 

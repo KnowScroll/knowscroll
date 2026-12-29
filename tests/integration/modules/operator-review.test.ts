@@ -107,7 +107,6 @@ describe('the operator review of held Scrolls (real PostgreSQL, hand-written fix
       const item = parsed.revisions.find((candidate) => candidate.assetId === held.assetId);
       expect(item).toMatchObject({
         revision: 1,
-        documentVersion: 'scroll-document.v4',
         coverage: 'unmapped',
         topic: null,
       });

@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { ClientCapabilities, LocalId, Scroll, ScrollDocument, ScrollDocumentV2, ScrollDocumentV3 } from './content.js';
+import { ClientCapabilities, LocalId, Scroll } from './content.js';
 import {
   LegacySavedItemSchema,
   SavedPageRequestSchema,
@@ -237,10 +237,9 @@ export const activateExposureContract = oc
 
 /**
  * `GET /v1/experience/exposures/{exposureId}/document`: the consumer document the exposure
- * presents, negotiated for the capabilities the client declared when it opened (D-012). Immutable
+ * presents, for a client that declared it can read a Scroll when it opened (D-012). Immutable
  * per revision. It never carries claims, sources, production records or any other internal
- * provenance. `degradedEssential` lists essential blocks the client will see only as fallback text,
- * so it can say "this part needs an app update". `NOT_FOUND` for an exposure that is not the
+ * provenance. `degradedEssential` is always empty: an installed app still expects it. `NOT_FOUND` for an exposure that is not the
  * caller's.
  */
 export const ExposureDocumentRequestSchema = z.object({ exposureId: UuidSchema });
@@ -249,8 +248,7 @@ export const ExposureDocumentResponseSchema = z.object({
   exposureId: UuidSchema,
   assetId: AssetIdSchema,
   assetRevision: z.number().int().min(1),
-  /** A v1 document, or a newer one for a client that declared its schema (`schemaVersion` names which). */
-  document: z.union([ScrollDocument, ScrollDocumentV2, ScrollDocumentV3, Scroll]),
+  document: Scroll,
   /**
    * What became of the parts of the revisions this `scroll-document.v4` replaced, for a place or a link that names one of them (D-527).
    * `paragraphId` is the paragraph that tells the same thing now; `null` says it is gone, and the Scroll opens at its start. An id that

@@ -40,7 +40,7 @@ import { storeStory } from '../support/story.js';
  * nothing about speed (a budget that is missed is a finding in the report, not a red test), only that each path ran and answered.
  * See README.md for what is synthetic. Run with `pnpm --filter @knowscroll/integration-tests test:load`.
  */
-const CAPABILITIES = { ...scrollCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const CAPABILITIES = { ...scrollCapabilities, documentSchemas: ['scroll-document.v4', 'reel-document.v1'] };
 type UseCases = Awaited<ReturnType<typeof scrollUseCases>>;
 type DryRun = (universeId: string) => Promise<{ readonly kind: string; readonly refusal?: string }>;
 const log = (line: string) => {
@@ -326,7 +326,7 @@ describe('load test: the design target (#674, slice 4.4)', () => {
   // Covers (#745): every hand is ranked on the request, since the worker prepares a buffer only after an activation
   // ----------------------------------------------------------------------------------------------------------------
   it('covers: one hand after another for the heavy reader, none of them opened', async () => {
-    const covers = { ...CAPABILITIES, documentSchemas: [...CAPABILITIES.documentSchemas, 'offer-cover.v1'] };
+    const covers = { ...CAPABILITIES, documentSchemas: [...CAPABILITIES.documentSchemas, 'offer-cover.v3'] };
     const opened = await direct.navigate(heavy.authority, {
       commandId: randomUUID(),
       target: { kind: 'discover' },

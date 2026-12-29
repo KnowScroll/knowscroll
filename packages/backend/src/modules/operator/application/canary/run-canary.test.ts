@@ -29,7 +29,7 @@ import { CanaryRunFailed, runCanary, type CanaryReport } from './run-canary.js';
  * The canary driven against a scripted world, on a virtual clock. The world plays the server's part where the
  * canary's honesty depends on it: it validates each batch against the real wire contract, bounds every claim by the
  * time since activation as the intake does, and judges a reading with the product's own `summariseRecordingReading`
- * and `qualifyScrollReading` under its recording policy (only the reading facts of the stops are derived here, as the
+ * and `qualifyScrollReading` under its recording policy (only the reading facts of the paragraphs are derived here, as the
  * content module derives them), so a canary that claimed too much, too little or the wrong shape would fail here
  * before it ever ran against dev.
  */
@@ -44,11 +44,10 @@ interface LibraryUnit {
   readonly part?: number;
 }
 
-const stops: readonly ReadingUnit[] = [
-  { id: 'stop-a', kind: 'read', nominalMs: 40_000 },
-  { id: 'stop-b', kind: 'read', nominalMs: 30_000 },
-  { id: 'call-c', kind: 'call', nominalMs: 10_000 },
-  { id: 'stop-d', kind: 'read', nominalMs: 25_000 },
+const paragraphs: readonly ReadingUnit[] = [
+  { id: 'p1', nominalMs: 40_000 },
+  { id: 'p2', nominalMs: 30_000 },
+  { id: 'p3', nominalMs: 25_000 },
 ];
 const estimatedMs = 120_000;
 
@@ -69,21 +68,15 @@ const series = (id: string, parts: number): LibraryUnit[] =>
 
 const reelTwin = (unit: LibraryUnit): LibraryUnit => ({ ...unit, assetId: uuid('bbbbbbbb'), format: 'reel' });
 
-/** The reading facts of the stops as content derives them for a v2 Scroll: a stop is read once visible for 40% of its words' time. */
+/** The reading facts of the paragraphs as content derives them: one is read once visible for 40% of its words' time. */
 const facts: EvidenceReadingFacts = {
-  totalWeight: stops
-    .filter((stop) => stop.kind === 'read')
-    .reduce((sum, stop) => sum + Math.round(stop.nominalMs / 1000), 0),
+  totalWeight: paragraphs.reduce((sum, one) => sum + Math.round(one.nominalMs / 1000), 0),
   estimatedReadingMs: estimatedMs,
-  blocks: stops.map((stop) => ({
-    id: stop.id,
-    weight: stop.kind === 'read' ? Math.round(stop.nominalMs / 1000) : 0,
-    seen:
-      stop.kind === 'read'
-        ? { kind: 'visible' as const, minVisibleMs: Math.max(500, Math.round(stop.nominalMs * 0.4)) }
-        : { kind: 'interaction' as const, interactions: ['locked', 'revealed'] },
+  blocks: paragraphs.map((one) => ({
+    id: one.id,
+    weight: Math.round(one.nominalMs / 1000),
+    seen: { minVisibleMs: Math.max(500, Math.round(one.nominalMs * 0.4)) },
   })),
-  nested: [],
 };
 
 interface Exposure {
@@ -127,7 +120,7 @@ class World {
     supply: { requests: 0, commissionedWork: 0 },
     attempts: [],
   };
-  /** How much of a stop's real reading time the canary believes it has: below 1 it under-reads. */
+  /** How much of a paragraph's real reading time the canary believes it has: below 1 it under-reads. */
   unitScale = 1;
   /** The worker's projection backlog: this many evidence reads answer that projections are still pending. */
   projectionsPendingReads = 0;
@@ -291,7 +284,7 @@ function fakeApi(world: World, accountId: string): CanaryApi {
       return Promise.resolve({ exposureId, intentRevision: revision });
     },
     readingUnits: () =>
-      Promise.resolve(stops.map((stop) => ({ ...stop, nominalMs: Math.round(stop.nominalMs * world.unitScale) }))),
+      Promise.resolve(paragraphs.map((one) => ({ ...one, nominalMs: Math.round(one.nominalMs * world.unitScale) }))),
     reelGrant: () => Promise.resolve({ durationMs: 30_000, path: '/media/x' }),
     reelBytesServed: () => Promise.resolve(true),
     submitBatch(batch) {
@@ -335,13 +328,6 @@ function fakeApi(world: World, accountId: string): CanaryApi {
             if (to > cap) world.problems.push('claim_beyond_wall_clock');
           record({ kind: 'scroll.active_dwell', activeIntervalsMs: event.payload.activeIntervalsMs });
         }
-        if (event.kind === 'scroll.block_interaction')
-          record({
-            kind: 'scroll.block_interaction',
-            blockId: event.payload.blockId,
-            interaction: event.payload.kind,
-            atMs: event.payload.atMs,
-          });
         if (event.kind === 'reel.playback') {
           for (const sample of event.payload.samples)
             if (sample.activeMs[1] > cap) world.problems.push('claim_beyond_wall_clock');

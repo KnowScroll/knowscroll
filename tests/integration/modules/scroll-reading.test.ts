@@ -7,10 +7,7 @@ import type { ReadingFacts } from '@knowscroll/backend/modules/content';
 import { makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgres';
 import { recordingPolicyFor } from '@knowscroll/backend/modules/identity/nest-providers';
 import { compiledStory } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
-import {
-  SCROLL_QUALIFICATION_POLICY_V0,
-  SCROLL_SHARED_QUALIFICATION_POLICY as shared,
-} from '../../../packages/backend/src/modules/evidence/domain/policy.js';
+import { SCROLL_QUALIFICATION_POLICY as policy } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
 import { qualifyScrollReading } from '../../../packages/backend/src/modules/evidence/domain/qualification.js';
 import {
   summariseReading,
@@ -95,30 +92,30 @@ function observations(screens: readonly Screen[], activeMs = 0): ObservationReco
   }));
 }
 
-const qualifyUnder = (policy: typeof shared, facts: ReadingFacts, screens: readonly Screen[], activeMs = 0) =>
+const qualify = (facts: ReadingFacts, screens: readonly Screen[], activeMs = 0) =>
   qualifyScrollReading(summariseReading(observations(screens, activeMs), facts, policy), policy);
 
 describe('Qualifying a reading on the shared clock (pure, from the CI story)', () => {
   const { facts, nominalMs } = told();
 
   it('qualifies a careful reader who has each paragraph alone on screen for the time its words take', () => {
-    const result = qualifyUnder(shared, facts, carefulReader(facts, nominalMs, 1));
+    const result = qualify(facts, carefulReader(facts, nominalMs, 1));
     expect(result).toMatchObject({ qualification: 'qualified', coverage: 1 });
     expect(result.q).toBeGreaterThanOrEqual(0.6);
   });
 
   it('qualifies a fast reader who takes just over the 40 % of each paragraph’s time that counts it as read', () => {
-    expect(qualifyUnder(shared, facts, carefulReader(facts, nominalMs, 0.45)).qualification).toBe('qualified');
+    expect(qualify(facts, carefulReader(facts, nominalMs, 0.45)).qualification).toBe('qualified');
   });
 
   it('does not qualify a reader who gives each paragraph less than 40 % of its words’ time', () => {
-    const result = qualifyUnder(shared, facts, carefulReader(facts, nominalMs, 0.35));
+    const result = qualify(facts, carefulReader(facts, nominalMs, 0.35));
     expect(result.qualification).toBe('not_qualified');
     expect(result.q).toBeLessThan(0.6);
   });
 
   it('does not qualify a skimmer: four paragraphs on screen together, six seconds a screen', () => {
-    const result = qualifyUnder(shared, facts, skimmer(facts, 4, 6_000));
+    const result = qualify(facts, skimmer(facts, 4, 6_000));
     expect(result.qualification).toBe('not_qualified');
     expect(result.q).toBeLessThan(0.6);
   });
@@ -126,17 +123,14 @@ describe('Qualifying a reading on the shared clock (pure, from the CI story)', (
   it('does not qualify a skimmer who is active for the whole reading time but never has fewer than four paragraphs on screen', () => {
     // Enough active time that dwell cannot be what fails the reading: only the shared clock keeps the coverage down.
     const screens = skimmer(facts, 4, 6_000);
-    const result = qualifyUnder(shared, facts, screens, facts.estimatedReadingMs);
-    // A sixth of a minute split four ways is under any paragraph's own minimum: no paragraph of the skim counts as seen.
-    expect(result).toMatchObject({ qualification: 'not_qualified', dwellRatio: 1, coverage: 0 });
-    expect(result.reasons).toContain('no_visibility');
+    const result = qualify(facts, screens, facts.estimatedReadingMs);
+    // Six seconds split four ways is under the minimum of every paragraph but those on a screen of few words.
+    expect(result).toMatchObject({ qualification: 'not_qualified', dwellRatio: 1 });
+    expect(result.coverage).toBeLessThan(0.5);
   });
 
-  it('proves the check can fail: with each paragraph earning the whole screen, that same skim would qualify', () => {
-    // The per-unit clock gives every paragraph of a screen all six seconds, which clears each paragraph's own minimum. A Scroll
-    // must never be read on it.
-    const screens = skimmer(facts, 4, 6_000);
-    expect(qualifyUnder(SCROLL_QUALIFICATION_POLICY_V0, facts, screens, facts.estimatedReadingMs)).toMatchObject({
+  it('proves the check can fail: the same time with one paragraph on each screen qualifies', () => {
+    expect(qualify(facts, skimmer(facts, 1, 6_000), facts.estimatedReadingMs)).toMatchObject({
       qualification: 'qualified',
       coverage: 1,
     });
@@ -146,13 +140,12 @@ describe('Qualifying a reading on the shared clock (pure, from the CI story)', (
     const [first, second, third, fourth] = facts.blocks.slice(0, 4);
     if (!first || !second || !third || !fourth) throw new Error('fixture shape');
     const screen = skimmer(facts, 4, 12_000).slice(0, 1);
-    const summary = summariseReading(observations(screen), facts, shared);
+    const summary = summariseReading(observations(screen), facts, policy);
     const weights = [first, second, third, fourth].map((block) => block.weight);
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     // Each paragraph earns 12 s × weight / total; it is seen when that reaches its own minimum.
     const seen = [first, second, third, fourth].filter(
-      (block) =>
-        (12_000 * block.weight) / total >= Math.max(500, block.seen?.kind === 'visible' ? block.seen.minVisibleMs : 0),
+      (block) => (12_000 * block.weight) / total >= Math.max(500, block.seen?.minVisibleMs ?? 0),
     );
     expect(summary.seenBlocks.filter((id) => screen[0]?.blockIds.includes(id)).sort()).toEqual(
       seen.map((block) => block.id).sort(),

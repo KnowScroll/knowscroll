@@ -1,4 +1,4 @@
-import { ClientCapabilities, declaredCoverSchemas } from '@knowscroll/contracts';
+import { ClientCapabilities, OFFER_COVER_V3_SCHEMA } from '@knowscroll/contracts';
 import type {
   OpenDiscoveryRequest,
   OpenPartRequest,
@@ -31,13 +31,12 @@ export const sameRegion = (p: NavigationPorts, a: GeographyRegionConstraint, b: 
   p.hashRequest('region-constraint', json(a)) === p.hashRequest('region-constraint', json(b));
 
 /**
- * Whether a session's stored capabilities say its client draws Scroll offers as covers (any version of
- * `offer-cover`; content picks which one it is sent). A client that did not say so is sent offers exactly as
+ * Whether a session's stored capabilities say its client draws Scroll offers as covers. A client that did not say so is sent offers exactly as
  * before, so an older app never meets the field.
  */
 export function declaresCover(capabilities: unknown): boolean {
   const parsed = ClientCapabilities.safeParse(capabilities);
-  return parsed.success && declaredCoverSchemas(parsed.data.documentSchemas).length > 0;
+  return parsed.success && parsed.data.documentSchemas.includes(OFFER_COVER_V3_SCHEMA);
 }
 
 /**

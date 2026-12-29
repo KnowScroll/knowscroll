@@ -113,21 +113,13 @@ describe('a moment of a Scroll in a thread (real PostgreSQL, labelled CI fixture
     const { a, aRef, scroll } = await momentThread();
     const moment = paragraphOf(scroll.document);
     const anchor = momentAnchorOf(moment);
-    // Part of a paragraph, a changed hash, a paragraph that is not there and a block anchor.
+    // Part of a paragraph, a changed hash, a paragraph that is not there.
     expect(await send(a, aRef, scroll.assetId, { ...anchor, end: anchor.end - 1 })).toEqual(refused('invalid_input'));
     expect(await send(a, aRef, scroll.assetId, { ...anchor, start: 1 })).toEqual(refused('invalid_input'));
     expect(await send(a, aRef, scroll.assetId, { ...anchor, quoteHash: quoteHash('something else') })).toEqual(
       refused('invalid_input'),
     );
     expect(await send(a, aRef, scroll.assetId, { ...anchor, blockId: 'no-such' })).toEqual(refused('invalid_input'));
-    expect(
-      await send(a, aRef, scroll.assetId, {
-        kind: 'scroll_block',
-        blockId: moment.stopId,
-        blockType: 'paragraph',
-        blockVersion: 1,
-      }),
-    ).toEqual(refused('invalid_input'));
     expect((await ready(a, aRef)).latestMessageSequence).toBe(0);
   });
 

@@ -5,7 +5,7 @@ import {
   type InteractionEvent,
   type ObservationBatchResponse,
 } from '@knowscroll/contracts';
-import { isReadingInteractionAllowed, type ReadingFacts } from '../../content/public.js';
+import type { ReadingFacts } from '../../content/public.js';
 import type { PersonalAuthority, PersonalScopeTx, RecordingScopeTx, ScopeRefusal } from '../../identity/public.js';
 import { boundIntervals, boundOccurredAt, elapsedCapMs } from '../domain/bounds.js';
 import type { ExposureLineage } from '../domain/exposure-lineage.js';
@@ -62,11 +62,14 @@ interface BatchContext {
   readonly receivedAt: Date;
 }
 
+/** What a reader reports of a Scroll or a Reel. */
+type ObservedEvent = Exclude<InteractionEvent, { kind: 'scroll.block_interaction' }>;
+
 /** One event after the checks that need no other event: refused, or whose it is and when its clock began. */
 type CheckedEvent =
   | { readonly event: InteractionEvent; readonly state: ExposureState | undefined; readonly refusal: RejectionReason }
   | {
-      readonly event: InteractionEvent;
+      readonly event: ObservedEvent;
       readonly state: ExposureState;
       readonly refusal?: undefined;
       readonly clockStartedAt: Date;
@@ -228,6 +231,9 @@ async function checkLineage(
   const lineage = events.map((event): CheckedEvent => {
     const state = states.get(event.exposureId);
     const refusal = refusalOf(event, state);
+    // An installed app may still report the use of a block of an old Scroll (D-536): it is refused, and the rest of the batch kept.
+    if (event.kind === 'scroll.block_interaction')
+      return { event, state, refusal: refusal ?? 'interaction_kind_invalid' };
     if (refusal !== undefined || state?.exposure.activatedAt === undefined)
       return { event, state, refusal: refusal ?? 'exposure_unknown' };
     return { event, state, clockStartedAt: state.exposure.activatedAt };
@@ -297,7 +303,12 @@ function decideEvents(
     if (intake.count >= OBSERVATION_LIMITS.maxEventsPerExposure) return refused('exposure_event_limit');
     const capMs = elapsedCapMs(entry.clockStartedAt, batch.receivedAt, OBSERVATION_BOUNDS_V1);
     observations.push(
-      observationOf(ports.newId(), batch, entry.state, event, { seq: intake.nextSeq, wireSha256, occurred, capMs }),
+      observationOf(ports.newId(), batch, entry.state, entry.event, {
+        seq: intake.nextSeq,
+        wireSha256,
+        occurred,
+        capMs,
+      }),
     );
     known.set(event.eventId.toLowerCase(), { generation: batch.cap.generation, wireSha256 });
     intake.nextSeq += 1;
@@ -313,7 +324,7 @@ function observationOf(
   id: string,
   batch: BatchContext,
   state: ExposureState,
-  event: InteractionEvent,
+  event: ObservedEvent,
   accepted: {
     readonly seq: number;
     readonly wireSha256: string;
@@ -362,7 +373,7 @@ function refusalOf(event: InteractionEvent, state: ExposureState | undefined): R
   if (exposure.activatedAt === undefined) return 'exposure_not_active';
   if (facts === undefined) return 'lineage_mismatch';
   if (event.kind !== 'reel.playback' && facts.reelDurationMs !== undefined) return 'lineage_mismatch';
-  const known = new Set<string>([...facts.blocks.map((block) => block.id), ...facts.nested.map((block) => block.id)]);
+  const known = new Set<string>(facts.blocks.map((block) => block.id));
   switch (event.kind) {
     case 'reel.playback':
       return facts.reelDurationMs !== undefined &&
@@ -371,12 +382,8 @@ function refusalOf(event: InteractionEvent, state: ExposureState | undefined): R
         : 'lineage_mismatch';
     case 'scroll.block_coverage':
       return event.payload.blocks.every((block) => known.has(block.blockId)) ? undefined : 'block_unknown';
-    case 'scroll.block_interaction': {
-      const block = [...facts.blocks, ...facts.nested].find((item) => item.id === event.payload.blockId);
-      if (block === undefined) return 'block_unknown';
-      return isReadingInteractionAllowed(block.type, event.payload.kind) ? undefined : 'interaction_kind_invalid';
-    }
     case 'scroll.active_dwell':
+    case 'scroll.block_interaction':
       return undefined;
   }
 }
@@ -386,7 +393,7 @@ function refusalOf(event: InteractionEvent, state: ExposureState | undefined): R
  * offsets beyond it are clipped, never trusted. The stored payload is the bounded one.
  */
 function boundPayload(
-  event: InteractionEvent,
+  event: ObservedEvent,
   capMs: number,
 ): { readonly payload: { readonly [key: string]: unknown }; readonly bounded: boolean } {
   switch (event.kind) {
@@ -415,13 +422,6 @@ function boundPayload(
     case 'scroll.active_dwell': {
       const clipped = boundIntervals(event.payload.activeIntervalsMs, capMs);
       return { payload: { activeIntervalsMs: clipped.intervals }, bounded: clipped.bounded };
-    }
-    case 'scroll.block_interaction': {
-      const atMs = Math.min(event.payload.atMs, Math.floor(capMs));
-      return {
-        payload: { blockId: event.payload.blockId, kind: event.payload.kind, atMs },
-        bounded: atMs !== event.payload.atMs,
-      };
     }
   }
 }

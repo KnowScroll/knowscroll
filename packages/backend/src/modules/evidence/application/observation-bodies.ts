@@ -1,15 +1,10 @@
-import {
-  ReelPlaybackPayloadSchema,
-  ActiveDwellPayloadSchema,
-  BlockCoveragePayloadSchema,
-  BlockInteractionPayloadSchema,
-} from '@knowscroll/contracts';
+import { ReelPlaybackPayloadSchema, ActiveDwellPayloadSchema, BlockCoveragePayloadSchema } from '@knowscroll/contracts';
 import type { ObservationBody } from '../domain/reading-summary.js';
 
 /**
  * Reads a stored observation's bounded payload back into the domain's body, validated on read (the
  * stored JSON is parsed by the same schemas the wire used, never cast). `undefined` for an unknown
- * kind or a payload that no longer parses: such an observation contributes nothing and is counted
+ * kind (a use of a block, which no Scroll has any more, D-536) or a payload that no longer parses: such an observation contributes nothing and is counted
  * by the caller.
  */
 export function observationBody(kind: string, payload: unknown): ObservationBody | undefined {
@@ -25,12 +20,6 @@ export function observationBody(kind: string, payload: unknown): ObservationBody
     case 'scroll.active_dwell': {
       const parsed = ActiveDwellPayloadSchema.safeParse(payload);
       return parsed.success ? { kind, activeIntervalsMs: parsed.data.activeIntervalsMs } : undefined;
-    }
-    case 'scroll.block_interaction': {
-      const parsed = BlockInteractionPayloadSchema.safeParse(payload);
-      return parsed.success
-        ? { kind, blockId: parsed.data.blockId, interaction: parsed.data.kind, atMs: parsed.data.atMs }
-        : undefined;
     }
     default:
       return undefined;

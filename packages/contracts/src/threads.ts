@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BlockStateSnapshot, BlockTypeName, BlockVersionNumber, LocalId, Sha256Hex } from '@knowscroll/scroll-model';
+import { LocalId, Sha256Hex } from '@knowscroll/scroll-model';
 import {
   ConversationChangesCursorSchema,
   ConversationContentProjectionSchema,
@@ -55,10 +55,8 @@ export type ContentThreadRef = z.infer<typeof ContentThreadRefSchema>;
 
 /**
  * Where in the original a snippet points. The exact asset revision comes with the command; nothing
- * here is media or code. A Reel range is a start and an end in milliseconds. A passage is a text
- * range of one block, with the hash of what the sender saw. A block names one block and, only when
- * the sender chose to include them, its settings; values the sender entered themselves travel
- * only with `confirmPersonal` (D-006 g).
+ * here is media or code. A Reel range is a start and an end in milliseconds. A passage is one
+ * whole paragraph, with the hash of what the sender saw.
  */
 export const SnippetAnchorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('reel_range'), startMs: Millis, endMs: Millis }),
@@ -68,13 +66,6 @@ export const SnippetAnchorSchema = z.discriminatedUnion('kind', [
     start: z.number().int().min(0),
     end: z.number().int().min(1),
     quoteHash: Sha256Hex,
-  }),
-  z.strictObject({
-    kind: z.literal('scroll_block'),
-    blockId: LocalId,
-    blockType: BlockTypeName,
-    blockVersion: BlockVersionNumber,
-    settings: z.strictObject({ snapshot: BlockStateSnapshot, confirmPersonal: z.boolean().optional() }).optional(),
   }),
 ]);
 export type SnippetAnchor = z.infer<typeof SnippetAnchorSchema>;
@@ -109,10 +100,11 @@ export const SnippetCardSchema = z.discriminatedUnion('kind', [
     quote: z.string().min(1).max(600).optional(),
     content: ConversationContentProjectionSchema,
   }),
+  /** A block of a Scroll in a format of the past (D-536), shown with the words that were sent. No new one can be sent. */
   z.strictObject({
     kind: z.literal('scroll_block'),
     blockId: LocalId,
-    blockType: BlockTypeName,
+    blockType: z.string().min(1).max(40),
     /** The block's own accessible label, set by the document, never by the sender. */
     label: z.string().min(1).max(240).optional(),
     settings: z.discriminatedUnion('included', [
@@ -586,7 +578,7 @@ export const ThreadPlaceHiddenAcceptanceSchema = z.strictObject({
 /**
  * Opens a snippet: where it points now. `ready` names the content to open and the anchor in it;
  * `mapped` is true when a correction moved the anchor through an explicit compatible mapping, and
- * `settingsReset` when shared settings no longer fit the block. `changed` means the moment is no
+ * `settingsReset` is always false (installed apps expect it; D-536). `changed` means the moment is no
  * longer there: the card offers the current content and never plays or shows the old range.
  * Opening a snippet is not an encounter and writes nothing; reading or playing it afterwards is
  * an ordinary encounter of the original content.
@@ -608,14 +600,6 @@ export const ResolvedSnippetAnchorSchema = z.discriminatedUnion('kind', [
      * the whole paragraph that tells the same thing now, and it may say it in other words.
      */
     quote: z.string().min(1).max(600),
-  }),
-  z.strictObject({
-    kind: z.literal('scroll_block'),
-    blockId: LocalId,
-    snapshot: BlockStateSnapshot.optional(),
-    /** The block's own label and the settings in words, for the banner above the opened block. */
-    label: z.string().min(1).max(240).optional(),
-    description: z.string().max(400).optional(),
   }),
 ]);
 const OpenedContent = z.strictObject({

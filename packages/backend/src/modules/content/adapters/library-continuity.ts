@@ -15,6 +15,7 @@ import { RECIPES, RECIPE_KEYS, type RecipeKey } from '../domain/library/index.js
 import type { AdmissionTx } from '../application/ports.js';
 import { admitContinuity, lockContinuity } from './continuity-admission.js';
 import { admissionTransaction, makeAdmissionStore } from './postgres-store.js';
+import { isReadable } from './readable-sql.js';
 
 /** A name-based (version 5 style) UUID of the content, so equal links have equal ids. */
 function deriveLinkId(content: string): string {
@@ -51,15 +52,19 @@ interface LinkRow {
   authority_reference: string;
 }
 
-/** The Scroll revision admitted now for each recipe whose asset is an admitted Scroll. */
+/** The Scroll revision admitted now for each recipe whose asset is an admitted Scroll that can be read. */
 async function readAdmittedScrolls(trx: Transaction<Database>): Promise<AdmittedScrolls> {
   const assetIds = RECIPE_KEYS.map((key) => RECIPES[key].assetId);
   const rows = await trx
-    .selectFrom('content.assets')
-    .select(['id', 'revision'])
-    .where('id', 'in', assetIds)
-    .where('kind', '=', 'scroll')
-    .where('status', '=', 'admitted')
+    .selectFrom('content.assets as a')
+    .innerJoin('content.asset_revisions as r', (join) =>
+      join.onRef('r.asset_id', '=', 'a.id').onRef('r.revision', '=', 'a.revision'),
+    )
+    .select(['a.id', 'a.revision'])
+    .where('a.id', 'in', assetIds)
+    .where('a.kind', '=', 'scroll')
+    .where('a.status', '=', 'admitted')
+    .where(isReadable('r.document_version'))
     .execute();
   const admitted = new Map<RecipeKey, { assetId: string; assetRevision: number }>();
   for (const key of RECIPE_KEYS) {

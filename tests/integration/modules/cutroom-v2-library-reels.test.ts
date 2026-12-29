@@ -180,14 +180,14 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
     expect(await ledger().latestOfRecipe(thinKey)).toBeUndefined();
   });
 
-  it('leaves out a Scroll that is withdrawn, held at the review gate, or not a factual document', async () => {
+  it('leaves out a Scroll that is withdrawn, held at the review gate, or in a format of the past', async () => {
     const [withdrawn, held, other, whole] = await twins(4);
     await sql`update content.assets set status = 'withdrawn' where id = ${withdrawn!.recipe.assetId}::uuid`.execute(
       db(),
     );
     await sql`insert into content.revision_reviews (asset_id, revision, state)
       values (${held!.recipe.assetId}::uuid, 1, 'held')`.execute(db());
-    await sql`update content.asset_revisions set document = jsonb_set(document, '{framing,kind}', '"story"')
+    await sql`update content.asset_revisions set document_version = 'scroll-document.v3'
       where asset_id = ${other!.recipe.assetId}::uuid`.execute(db());
     expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: whole!.key });
     await publishNewest();

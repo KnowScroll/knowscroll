@@ -473,8 +473,7 @@ function ruleBrokenBy(
       return noClaimGround(sentence, citedTexts, rules) === undefined ? 'no_claim_without_ground' : undefined;
     case 'supported':
       if (!hasEnoughWords(verdict.quote)) return 'quote_too_short';
-      if (!answerTexts.some((text) => quoteIsIn(verdict.quote, text)))
-        return 'quote_not_in_cited_passages';
+      if (!answerTexts.some((text) => quoteIsIn(verdict.quote, text))) return 'quote_not_in_cited_passages';
       return isAboutSentence(verdict.quote, sentence.text, rules) ? undefined : 'quote_not_about_sentence';
   }
 }
@@ -535,9 +534,6 @@ export function judgeVerdicts(
 
 /** The most sentences one request to the checker carries. A long answer is checked in batches, so no reply is cut short. */
 export const ASK_SUPPORT_BATCH_SENTENCES = 10;
-
-/** The most batches one draft may need. An answer with more sentences than this holds is not checked (D-267). */
-export const ASK_SUPPORT_MAX_BATCHES = 4;
 
 /** The sentences split into runs of at most `size` ({@link ASK_SUPPORT_BATCH_SENTENCES} by default), in order. An empty answer has none. */
 export function batchesOf<Sentence extends SentenceUnderCheck>(

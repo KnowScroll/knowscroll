@@ -11,10 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { LibraryPassageSource, ReadLibraryPassages } from '@knowscroll/backend/modules/content';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
-import {
-  importEditorialScrollUseCase,
-  makeReadLibraryPassages,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { makeReadLibraryPassages } from '@knowscroll/backend/modules/content/nest-providers';
 import { holdCast, makeReadGround, type GroundAsk } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { attemptsOf, fixtureModel, receiptClassesOf } from '../support/fixture-model.js';

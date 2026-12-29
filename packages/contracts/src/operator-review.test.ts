@@ -18,29 +18,25 @@ describe('the operator review contract', () => {
   });
 
   it('carries a passage as its quote and the title of its page, never an address', () => {
-    const part = { partId: 'b1', passages: [{ quote: 'Snow found the pump.', source: 'A page title' }] };
+    const part = { partId: 'p1', passages: [{ quote: 'Snow found the pump.', source: 'A page title' }] };
     expect(ReviewCitedPartSchema.safeParse(part).success).toBe(true);
     const withAddress = {
-      partId: 'b1',
+      partId: 'p1',
       passages: [{ quote: 'Snow.', source: 'A', url: 'https://example.com/?sig=1' }],
     };
     expect(ReviewCitedPartSchema.safeParse(withAddress).success).toBe(false);
   });
 
-  it('lists a revision with titles and words about its checks, and refuses a field it does not name', () => {
+  it('lists a revision with its title and where it belongs, and refuses a field it does not name', () => {
     const item = {
       assetId: '0199a000-0000-7000-8000-0000000000aa',
       revision: 1,
       title: 'A title',
-      kicker: 'A kicker',
-      documentVersion: 'scroll-document.v3',
       heldAt: '2026-11-22T01:00:00.000Z',
       recipe: null,
       topic: null,
       coverage: 'mapped',
       readingMinutes: 4,
-      answerCheck: null,
-      supportCheck: 'passed',
     };
     expect(ReviewListItemSchema.safeParse(item).success).toBe(true);
     expect(ReviewListItemSchema.safeParse({ ...item, body: 'the essay' }).success).toBe(false);

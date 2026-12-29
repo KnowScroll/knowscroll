@@ -1,10 +1,6 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
-import {
-  SCROLL_QUALIFICATION_POLICY_V0 as policy,
-  SCROLL_RECORDING_QUALIFICATION_POLICY,
-  type ScrollQualificationPolicy,
-} from './policy.js';
+import { SCROLL_QUALIFICATION_POLICY as policy, type ScrollQualificationPolicy } from './policy.js';
 import { qualifyScrollReading } from './qualification.js';
 import {
   summariseReading,
@@ -13,7 +9,7 @@ import {
   type ReadingFacts,
 } from './reading-summary.js';
 
-/** Four top-level blocks of weights 10, 10, 20 and 60 (word-equivalents) and one nested in the third. */
+/** Four paragraphs of 10, 10, 20 and 60 words. */
 const facts: ReadingFacts = {
   totalWeight: 100,
   estimatedReadingMs: 100_000,
@@ -23,7 +19,6 @@ const facts: ReadingFacts = {
     { id: 'c', weight: 20 },
     { id: 'd', weight: 60 },
   ],
-  nested: [{ id: 'c-child', owner: 'c' }],
 };
 
 let seq = 0;
@@ -74,22 +69,6 @@ describe('Scroll qualification (blueprint §8), as pure functions of the observa
     expect(result).toMatchObject({ coverage: 0.8, dwellRatio: 0.5, q: 0.65, qualification: 'qualified', reasons: [] });
   });
 
-  it('gives the same numbers under the v0 and the recording policy: the per-unit clock did not move with the shared clock (#761)', () => {
-    const records = reading(
-      [
-        ['c', 0, 5_000],
-        ['d', 5_000, 50_000],
-      ],
-      [[0, 50_000]],
-    );
-    const expected = { coverage: 0.8, dwellRatio: 0.5, q: 0.65, qualification: 'qualified', reasons: [] };
-    expect(qualify(records, policy)).toMatchObject(expected);
-    expect(qualify(records, SCROLL_RECORDING_QUALIFICATION_POLICY)).toMatchObject(expected);
-    expect(summariseReading(records, facts, SCROLL_RECORDING_QUALIFICATION_POLICY)).toEqual(
-      summariseReading(records, facts, policy),
-    );
-  });
-
   it('weights coverage by content size: many tiny blocks do not dominate', () => {
     const result = qualify(
       reading(
@@ -130,14 +109,14 @@ describe('Scroll qualification (blueprint §8), as pure functions of the observa
     expect(result.coverage).toBe(0);
   });
 
-  it('counts a nested block for the block that owns it, and ignores a block the revision does not have', () => {
+  it('ignores a block the revision does not have', () => {
     const summary = summariseReading(
       reading(
         [
-          ['c-child', 0, 5_000],
-          ['ghost', 0, 5_000],
+          ['c', 0, 5_000],
+          ['ghost', 5_000, 10_000],
         ],
-        [[0, 5_000]],
+        [[0, 10_000]],
       ),
       facts,
       policy,
@@ -207,14 +186,14 @@ describe('Scroll qualification (blueprint §8), as pure functions of the observa
     const records = reading([['a', 0, 5_000]], [[0, 10_000]]);
     expect(qualify(records, policy).qualification).toBe('not_qualified');
     expect(qualify(records, lenient).qualification).toBe('qualified');
-    expect(policy.version).toBe('scroll-qualification.v0');
+    expect(policy.version).toBe('scroll-qualification.shared.v1');
     expect([policy.coverageWeight, policy.dwellWeight, policy.minQ, policy.minCoverage]).toEqual([0.5, 0.5, 0.6, 0.5]);
   });
 
   test.prop([
     fc.array(
       fc.record({
-        block: fc.constantFrom('a', 'b', 'c', 'd', 'c-child'),
+        block: fc.constantFrom('a', 'b', 'c', 'd', 'ghost'),
         from: fc.integer({ min: 0, max: 100_000 }),
         length: fc.integer({ min: 1, max: 60_000 }),
       }),

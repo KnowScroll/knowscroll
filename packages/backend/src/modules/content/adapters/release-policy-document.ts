@@ -7,7 +7,9 @@ const wordsOf = ({ title, dek, paragraphs, questions, staging }: Scroll): string
   [
     title,
     dek,
-    ...paragraphs.flatMap((paragraph) => (paragraph.kind === 'quote' ? [paragraph.text, paragraph.by] : paragraph.text)),
+    ...paragraphs.flatMap((paragraph) =>
+      paragraph.kind === 'quote' ? [paragraph.text, paragraph.by] : paragraph.text,
+    ),
     ...questions,
     ...Object.values(describeStaging(staging)),
   ].join('\n');
@@ -15,5 +17,5 @@ const wordsOf = ({ title, dek, paragraphs, questions, staging }: Scroll): string
 /** What the release policy reads of a stored Scroll (D-418): every word a reader would read in it, or `undefined` when it cannot be read. */
 export function policyWordsOf(stored: unknown): string | undefined {
   const scroll = readStoredScroll(stored);
-  return scroll?.schemaVersion === SCROLL_SCHEMA ? wordsOf(scroll) : undefined;
+  return scroll && wordsOf(scroll);
 }

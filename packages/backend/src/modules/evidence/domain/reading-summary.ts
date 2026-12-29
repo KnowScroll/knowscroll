@@ -2,32 +2,19 @@ import { intersectIntervals, intervalsLength, mergeIntervals, type Interval } fr
 import type { ScrollQualificationPolicy } from './policy.js';
 
 /**
- * How one block counts as seen (content's `SeenRule`, structurally): visible for at least its own
- * minimum while the article was active, or reported with one of a few value-free interactions (a
- * call locked in or revealed). The option a reader picked is not among them.
- */
-export type SeenRule =
-  | { readonly kind: 'visible'; readonly minVisibleMs: number }
-  | { readonly kind: 'interaction'; readonly interactions: readonly string[] };
-
-/**
- * The reading facts of one Scroll revision as qualification needs them (provided by content,
- * derived from the document's code-set measures): the weight of each top-level block, which
- * top-level block owns each nested block, and the reading estimate. A plain structural copy of
- * content's `ReadingFacts`, so the domain stays pure.
+ * The reading facts of one Scroll revision as qualification needs them (provided by content, from the document): the weight of each
+ * paragraph and the reading estimate. A plain structural copy of content's `ReadingFacts`, so the domain stays pure.
  */
 export interface ReadingFacts {
   readonly totalWeight: number;
   readonly estimatedReadingMs: number;
-  /** Top-level blocks in document order (for a v2 document, its stops and calls). */
+  /** The paragraphs in document order. */
   readonly blocks: readonly {
     readonly id: string;
     readonly weight: number;
-    /** How the block comes to count as seen; absent means the policy's own visibility minimum. */
-    readonly seen?: SeenRule;
+    /** The visible time it needs to count as seen; absent means the policy's own minimum. */
+    readonly seen?: { readonly minVisibleMs: number };
   }[];
-  /** Blocks nested in a disclosure, with their owning top-level block. */
-  readonly nested: readonly { readonly id: string; readonly owner: string }[];
 }
 
 /** What one stored observation says, by kind. Payloads were bounded and validated at intake. */
@@ -44,13 +31,7 @@ export type ObservationBody =
         readonly peakFraction: number;
       }[];
     }
-  | { readonly kind: 'scroll.active_dwell'; readonly activeIntervalsMs: readonly Interval[] }
-  | {
-      readonly kind: 'scroll.block_interaction';
-      readonly blockId: string;
-      readonly interaction: string;
-      readonly atMs: number;
-    };
+  | { readonly kind: 'scroll.active_dwell'; readonly activeIntervalsMs: readonly Interval[] };
 
 /** One stored observation of an exposure, in intake order. */
 export interface ObservationRecord {
@@ -65,7 +46,7 @@ export interface ObservationRecord {
 export interface ReadingSummary {
   /** The highest observation `seq` this was computed from. */
   readonly inputWatermark: number;
-  /** Top-level blocks that counted as seen, in document order. */
+  /** The paragraphs that counted as seen, in document order. */
   readonly seenBlocks: readonly string[];
   readonly seenWeight: number;
   readonly totalWeight: number;
@@ -74,8 +55,6 @@ export interface ReadingSummary {
   /** Unique time the article was active with something visible. */
   readonly activeDwellMs: number;
   readonly estimatedReadingMs: number;
-  /** Distinct deliberate interactions: one per block and kind however often reported. */
-  readonly interactions: readonly { readonly blockId: string; readonly interaction: string }[];
   readonly coverageEvents: number;
   readonly dwellEvents: number;
   /** The lowest recorder build among the observations (0 when there are none). */
@@ -83,9 +62,6 @@ export interface ReadingSummary {
   /** Missing device sequence numbers within recorder sessions: events were lost. */
   readonly sequenceGaps: number;
 }
-
-/** One distinct interaction: a block and a kind, however often it was reported. */
-const interactionKey = (blockId: string, kind: string): string => `${blockId}\u0000${kind}`;
 
 /** A unit's visible intervals and the largest share of it that was ever visible, as the observations report them. */
 interface Visible {
@@ -131,8 +107,8 @@ export function sharedVisibleMs(
 
 /**
  * Whether a unit counts as seen: it reached the policy's peak visible fraction, and its visible time while the article
- * was active (its own, or its share of it under the shared clock) reached the policy's minimum. That minimum is a
- * floor: a unit's own minimum (a stop or a beat that takes longer to read) can only raise it.
+ * was active (its share of the moments it was on screen with others) reached the policy's minimum. That minimum is a
+ * floor: a unit's own minimum (a paragraph that takes longer to read) can only raise it.
  */
 function isVisibleLongEnough(
   entry: Visible | undefined,
@@ -146,16 +122,15 @@ function isVisibleLongEnough(
 
 /**
  * Projects an exposure's observations into its reading summary (blueprint §8: unique visible
- * coverage, active dwell, deliberate interactions; automatic, background and duplicate time never
+ * coverage and active dwell; automatic, background and duplicate time never
  * add coverage).
  * - **Unique time:** intervals are merged, so a retried, duplicated or overlapping report adds
  *   nothing. A block's visible time only counts where the article was **active** (its visible
  *   intervals are intersected with the active intervals), so background time never adds coverage.
  * - **Seen:** a block counts when its unique active visible time reaches the policy's minimum and
- *   it reached the policy's peak fraction. Under the shared clock its visible time is its share of each
- *   moment it shared the screen with other blocks (`sharedVisibleMs`). A nested block counts for its owning top-level block;
- *   unknown blocks never count (they were refused at intake).
- * - **Coverage:** the weight of the seen top-level blocks over the total weight, so passing several
+ *   it reached the policy's peak fraction. Its visible time is its share of each
+ *   moment it was on screen with other blocks (`sharedVisibleMs`). Unknown blocks never count (they were refused at intake).
+ * - **Coverage:** the weight of the seen blocks over the total weight, so passing several
  *   tiny headings cannot dominate it.
  * - **Gaps:** within one recorder session the device sequence numbers are 1, 2, 3...; a missing
  *   number means an event was lost, and what it carried is unknown (never inferred as reading).
@@ -167,13 +142,9 @@ export function summariseReading(
   facts: ReadingFacts,
   policy: ScrollQualificationPolicy,
 ): ReadingSummary {
-  const owner = new Map<string, string>();
-  for (const block of facts.blocks) owner.set(block.id, block.id);
-  for (const child of facts.nested) owner.set(child.id, child.owner);
-
+  const weights = new Map(facts.blocks.map((block) => [block.id, block.weight]));
   const active: Interval[] = [];
   const visibleByBlock = new Map<string, Visible>();
-  const interactions = new Map<string, { blockId: string; interaction: string }>();
   let coverageEvents = 0;
   let dwellEvents = 0;
   let watermark = 0;
@@ -197,47 +168,24 @@ export function summariseReading(
       case 'scroll.block_coverage':
         coverageEvents += 1;
         for (const block of body.blocks) {
-          const top = owner.get(block.blockId);
-          if (top === undefined) continue;
-          const entry = visibleByBlock.get(top) ?? { intervals: [], peak: 0 };
+          if (!weights.has(block.blockId)) continue;
+          const entry = visibleByBlock.get(block.blockId) ?? { intervals: [], peak: 0 };
           entry.intervals.push(...block.intervalsMs);
           entry.peak = Math.max(entry.peak, block.peakFraction);
-          visibleByBlock.set(top, entry);
+          visibleByBlock.set(block.blockId, entry);
         }
-        break;
-      case 'scroll.block_interaction':
-        if (owner.has(body.blockId))
-          interactions.set(interactionKey(body.blockId, body.interaction), {
-            blockId: body.blockId,
-            interaction: body.interaction,
-          });
         break;
     }
   }
 
   const activeUnion = mergeIntervals(active);
-  const weights = new Map(facts.blocks.map((block) => [block.id, block.weight]));
-  const shared =
-    policy.clock === 'shared' ? sharedVisibleMs(visibleByBlock, activeUnion, (id) => weights.get(id) ?? 0) : undefined;
-  const visibleMsOf = (id: string): number => {
-    if (shared !== undefined) return shared.get(id) ?? 0;
-    const entry = visibleByBlock.get(id);
-    return entry === undefined ? 0 : intervalsLength(intersectIntervals(mergeIntervals(entry.intervals), activeUnion));
-  };
+  const visibleMs = sharedVisibleMs(visibleByBlock, activeUnion, (id) => weights.get(id) ?? 0);
   const seenBlocks: string[] = [];
   let seenWeight = 0;
   for (const block of facts.blocks) {
-    const own = block.seen;
-    const counts =
-      own?.kind === 'interaction'
-        ? own.interactions.some((kind) => interactions.has(interactionKey(block.id, kind)))
-        : isVisibleLongEnough(
-            visibleByBlock.get(block.id),
-            visibleMsOf(block.id),
-            policy,
-            own?.kind === 'visible' ? own.minVisibleMs : undefined,
-          );
-    if (counts) {
+    if (
+      isVisibleLongEnough(visibleByBlock.get(block.id), visibleMs.get(block.id) ?? 0, policy, block.seen?.minVisibleMs)
+    ) {
       seenBlocks.push(block.id);
       seenWeight += block.weight;
     }
@@ -254,9 +202,6 @@ export function summariseReading(
     coverage: facts.totalWeight === 0 ? 0 : Math.min(1, seenWeight / facts.totalWeight),
     activeDwellMs: intervalsLength(activeUnion),
     estimatedReadingMs: facts.estimatedReadingMs,
-    interactions: [...interactions.values()].sort(
-      (a, b) => a.blockId.localeCompare(b.blockId) || a.interaction.localeCompare(b.interaction),
-    ),
     coverageEvents,
     dwellEvents,
     instrumentationVersion: Number.isFinite(instrumentation) ? instrumentation : 0,
@@ -283,9 +228,6 @@ export function summariseRecordingReading(
   const seen = new Set(parts.flatMap((part) => part.seenBlocks));
   const seenBlocks = facts.blocks.filter((block) => seen.has(block.id)).map((block) => block.id);
   const seenWeight = facts.blocks.filter((block) => seen.has(block.id)).reduce((sum, block) => sum + block.weight, 0);
-  const interactions = new Map(
-    parts.flatMap((part) => part.interactions).map((x) => [`${x.blockId}\0${x.interaction}`, x]),
-  );
   return {
     inputWatermark: Math.max(0, ...parts.map((p) => p.inputWatermark)),
     seenBlocks,
@@ -299,7 +241,6 @@ export function summariseRecordingReading(
       ),
     ),
     estimatedReadingMs: facts.estimatedReadingMs,
-    interactions: [...interactions.values()],
     coverageEvents: parts.reduce((sum, p) => sum + p.coverageEvents, 0),
     dwellEvents: parts.reduce((sum, p) => sum + p.dwellEvents, 0),
     instrumentationVersion: parts.length ? Math.min(...parts.map((p) => p.instrumentationVersion)) : 0,

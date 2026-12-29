@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import {
-  OFFER_COVER_V3_SCHEMA,
   type ReviewListItem,
   type ReviewReleaseResult,
   type ReviewRejectResult,
@@ -48,25 +47,16 @@ async function primaryTopics(db: Kysely<Database>, rows: readonly ListingRow[]):
 const keyOf = (row: { readonly asset_id: string; readonly revision: number }): string =>
   `${row.asset_id}:${String(row.revision)}`;
 
-function listItemOf(
-  row: ListingRow,
-  scroll: Scroll,
-  recipe: string | null,
-  topic: string | undefined,
-): ReviewListItem {
+function listItemOf(row: ListingRow, scroll: Scroll, recipe: string | null, topic: string | undefined): ReviewListItem {
   return {
     assetId: row.asset_id,
     revision: row.revision,
     title: row.title,
-    kicker: null,
-    documentVersion: scroll.schemaVersion,
     heldAt: row.held_at.toISOString(),
     recipe,
     topic: topic ?? null,
     coverage: row.mapped ? 'mapped' : 'unmapped',
     readingMinutes: readingMinutesOf(scroll),
-    answerCheck: null,
-    supportCheck: null,
   };
 }
 
@@ -193,10 +183,8 @@ export function makeOperatorReview(ports: {
           topic: topics.get(keyOf(row)) ?? null,
           coverage: row.mapped ? 'mapped' : 'unmapped',
           document,
-          cover: coverOfDocument(document, [OFFER_COVER_V3_SCHEMA]) ?? null,
+          cover: coverOfDocument(document) ?? null,
           parts,
-          answerCheck: null,
-          supportCheck: null,
           ...(pictures === null ? {} : { pictureCheck: pictureFindingsOf(pictures) }),
         },
       };

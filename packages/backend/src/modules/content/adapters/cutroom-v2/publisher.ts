@@ -11,7 +11,7 @@ import { coverageHeadPorts } from '../coverage-store.js';
 import { notUnderReview } from '../review-gate-sql.js';
 import { inAdmissionTransaction } from '../postgres-store.js';
 import { sha256 } from '../sha256.js';
-import { isTrueStory } from '../true-story-sql.js';
+import { isReadable } from '../readable-sql.js';
 
 const ATTRIBUTION_VERSION = 'reel-twin-taxonomy.v1';
 /** A test cut with no Scroll has no planet: it is attributed to none. */
@@ -34,7 +34,7 @@ async function twinStillCurrent(trx: Transaction<Database>, twin: { assetId: str
     join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
     join content.asset_provenance p on p.asset_id = r.asset_id and p.revision = r.revision
     where a.id = ${twin.assetId}::uuid and a.kind = 'scroll' and a.status = 'admitted' and a.revision = ${twin.revision}
-      and r.explanation_unit_id = ${unit} and ${isTrueStory()}
+      and r.explanation_unit_id = ${unit} and ${isReadable('r.document_version')}
       and ${notUnderReview('r.asset_id', 'r.revision')}`.execute(trx);
   return rows.length === 1;
 }

@@ -9,7 +9,6 @@ import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import type { TopicGrowthLock } from '../production/grow-topics.js';
-import { makeImportEditorialScroll } from '../application/import-editorial-scroll.js';
 import { makeEnqueueScrollProduction } from './enqueue-production.js';
 import {
   READ_DISCOVERY_CANDIDATES,
@@ -78,10 +77,7 @@ import { makeRenderScroll } from './render-scroll.js';
 import { readScrollAskFacts } from './scroll-ask-facts.js';
 import { readScrollQuickAnswerFacts } from './scroll-quick-answer-facts.js';
 import { makeReadPublicContent, readShareableContent } from './shareable-content.js';
-import { admitEditorialCoverage } from './editorial-coverage.js';
-import { compileEditorialSourceFile, parseEditorialSourceFile } from './editorial-sources.js';
-import { recipeOfEditorialSourceV3 } from './scroll-compiler-v3.js';
-import { findAssetForAction, findOpenableAsset, makeAdmissionStore, readScrollReadingFacts } from './postgres-store.js';
+import { findAssetForAction, findOpenableAsset, readScrollReadingFacts } from './postgres-store.js';
 import { makeCheckAssetAudience } from './asset-audience.js';
 import { readAdmittedCoverageMapping, lockCurrentCoverageAuthorities } from './coverage-store.js';
 import { readContentSequence, readContentSequences, readSeriesTotal } from './content-sequence.js';
@@ -259,21 +255,6 @@ export function contentRenderProviders(tokens: { readonly database: symbol }) {
       useFactory: (db: Kysely<Database>): SharePictures => makeSharePictures(db),
     },
   ];
-}
-
-/**
- * The operator command's use case (`dist/operator.js content import-editorial`): admits an authored
- * editorial Scroll over its own database handle. Re-exported by the API's `modules/content.ts`,
- * because only composition roots choose concrete implementations.
- */
-export function importEditorialScrollUseCase(db: Kysely<Database>) {
-  return makeImportEditorialScroll({
-    parseSource: parseEditorialSourceFile,
-    compile: compileEditorialSourceFile,
-    recipeOf: recipeOfEditorialSourceV3,
-    admitCoverage: admitEditorialCoverage,
-    ...makeAdmissionStore(db),
-  });
 }
 
 export { makeReadLibraryPassages } from './library-passages.js';

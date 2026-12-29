@@ -14,7 +14,7 @@ import {
 const id = (n: number) => `0199f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const version = 'region-encounter-open.v1';
 const target = { kind: 'region', regionId: id(1), expectedObjectRevision: 2, expectedGeographyRevision: 3 };
-const capabilities = { documentSchemas: ['reel-document.v1', 'scroll-document.v1'], blocks: { fallback: [1] } };
+const capabilities = { documentSchemas: ['reel-document.v1', 'scroll-document.v4'], blocks: {} };
 const request = { version, commandId: id(2), target, capabilities };
 const common = {
   commandId: id(2),

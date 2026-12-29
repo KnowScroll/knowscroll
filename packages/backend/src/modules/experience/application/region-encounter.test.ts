@@ -10,7 +10,7 @@ const authority: PersonalAuthority = {
 };
 const target = { kind: 'region' as const, regionId: id(3), expectedObjectRevision: 1, expectedGeographyRevision: 1 };
 const capabilities = {
-  documentSchemas: ['scroll-document.v1'],
+  documentSchemas: ['scroll-document.v4'],
   blocks: { fallback: [1], paragraph: [1], subheading: [1] },
 };
 const command = { version: 'region-encounter-open.v1' as const, commandId: id(4), target, capabilities };

@@ -31,7 +31,7 @@ export type LockedAsset =
       readonly documentSha256: string | undefined;
     };
 
-/** A reason an editorial source could not be admitted, as a stable code and a path; never the text. */
+/** A reason a document could not be admitted, as a stable code and a path; never the text. */
 export interface AdmissionIssue {
   readonly code: string;
   readonly path: string;
@@ -44,7 +44,7 @@ export interface AdmissionIssue {
   readonly detail?: string;
 }
 
-/** The result of compiling an editorial source at a given revision number. Pure and deterministic. */
+/** The result of compiling a document at a given revision number. Pure and deterministic. */
 export type CompileOutcome =
   | {
       readonly kind: 'compiled';
@@ -60,19 +60,8 @@ export type CompileOutcome =
       readonly language: string;
       readonly title: string;
       readonly readingFacts: ReadingFacts;
-      /**
-       * Parts the compile left out because it could not place them (a document v3's links, `link_*`), at the model's own
-       * paths. Not findings: the document is whole without them, and absent when nothing was left out. The caller records
-       * how many, never which words.
-       */
-      readonly notices?: readonly AdmissionIssue[];
     }
   | { readonly kind: 'refused'; readonly stage: string; readonly issues: readonly AdmissionIssue[] };
-
-/** What a parsed editorial source file names before anything is compiled. */
-export type SourceParse =
-  | { readonly kind: 'source'; readonly assetId: string; readonly source: unknown }
-  | { readonly kind: 'invalid'; readonly issues: readonly AdmissionIssue[] };
 
 /** One admitted revision to store, with the asset's new current revision. */
 export interface AdmittedRevision {
@@ -89,38 +78,3 @@ export interface AdmittedRevision {
    */
   readonly held?: boolean;
 }
-
-/** Capabilities of `importEditorialScroll`. Adapters implement them; the composition root wires them. */
-export interface ImportEditorialScrollPorts {
-  /** Parses an editorial source file's envelope: its asset ID and everything `compile` needs. */
-  readonly parseSource: (raw: unknown) => SourceParse;
-  /** Compiles and admits the source as revision `revision` (scroll-model admission: every check, the integrity hash). */
-  readonly compile: (source: unknown, revision: number) => CompileOutcome;
-  /** Runs `work` in one transaction (admission is all or nothing). */
-  readonly inAdmission: <T>(work: (tx: AdmissionTx) => Promise<T>) => Promise<T>;
-  /** Serialises admissions of one asset, then reads its current state (no row may be missed or doubled). */
-  readonly lockAsset: (tx: AdmissionTx, assetId: string) => Promise<LockedAsset>;
-  /** Refresh derived facts only; the document, provenance and revision identity stay immutable. */
-  readonly refreshReadingFacts: (
-    tx: AdmissionTx,
-    assetId: string,
-    revision: number,
-    facts: ReadingFacts,
-  ) => Promise<boolean>;
-  readonly storeRevision: (tx: AdmissionTx, revision: AdmittedRevision) => Promise<void>;
-  /** The library recipe a document v3 source names (`recipe`); `undefined` for any other source. */
-  readonly recipeOf: (source: unknown) => string | undefined;
-  /**
-   * Attributes a stored document v3 revision to its recipe's planet and admits its beat coverage, in `tx`. Called
-   * only after `storeRevision`; a `not_admitted` outcome means the caller must roll the whole admission back.
-   */
-  readonly admitCoverage: (
-    tx: AdmissionTx,
-    revision: { readonly assetId: string; readonly revision: number; readonly explanationUnitId: string },
-    recipe: string,
-  ) => Promise<EditorialCoverage>;
-}
-
-/** Whether a hand-written document v3 got its topic and coverage, and if not, why (a stable code). */
-export type EditorialCoverage =
-  { readonly kind: 'admitted' } | { readonly kind: 'not_admitted'; readonly code: string };

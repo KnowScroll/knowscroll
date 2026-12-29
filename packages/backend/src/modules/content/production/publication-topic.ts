@@ -121,7 +121,7 @@ function storedLineage(
 ): { readonly document: Scroll; readonly evidence: ScrollEvidence; readonly production: PlanRun } | undefined {
   const document = readStoredScroll(row.document);
   const evidence = ScrollEvidence.safeParse(row.provenance).data;
-  if (document?.schemaVersion !== SCROLL_SCHEMA || evidence?.production.kind !== 'model') return undefined;
+  if (document === undefined || evidence?.production.kind !== 'model') return undefined;
   // A story is made in many runs. The one the job names is its plan's, and the plan is the first step of the record.
   const { runId, steps } = evidence.production;
   const [plan] = steps;

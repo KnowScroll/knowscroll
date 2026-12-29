@@ -6,9 +6,13 @@ import {
   type ScrollParagraph,
 } from '@knowscroll/scroll-model';
 import { PARAGRAPH_FACTS_VERSION, type ReadingFacts } from '../domain/reading-facts.js';
-import { MIN_STOP_VISIBLE_MS, STOP_READ_SHARE } from './reading-facts-v2.js';
 
-/** The unit kind of paragraph facts. Not `paragraph`: that is the name of a block of a v1 document, which is read by another rule. */
+/** The least time a paragraph is visible to count as read, however short it is (D-128). */
+const LEAST_VISIBLE_MS = 500;
+/** The share of the time its words take that a paragraph needs (D-128). */
+const READ_SHARE = 0.4;
+
+/** The unit kind of paragraph facts, as stored with every mapping of a Scroll. */
 export const STORY_PARAGRAPH_UNIT = 'story-paragraph';
 
 /** Quiet reading of plain prose, the pace the reading time of a Scroll is counted at. */
@@ -20,7 +24,7 @@ const READING_WORDS_PER_MINUTE = 230;
  */
 export function minVisibleMsOfParagraph(paragraph: Pick<ScrollParagraph, 'text'>): number {
   const nominalMs = (wordsOf(paragraph) * 60_000) / READING_WORDS_PER_MINUTE;
-  return Math.max(MIN_STOP_VISIBLE_MS, Math.round(nominalMs * STOP_READ_SHARE));
+  return Math.max(LEAST_VISIBLE_MS, Math.round(nominalMs * READ_SHARE));
 }
 
 /**

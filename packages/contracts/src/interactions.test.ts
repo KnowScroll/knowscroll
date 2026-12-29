@@ -4,7 +4,6 @@ import {
   InteractionEventSchema,
   OBSERVATION_LIMITS,
   ObservationBatchRequestSchema,
-  SCROLL_INTERACTION_KINDS,
   ObservationBatchResponseSchema,
   RecordingObservationBatchRequestSchema,
   RecordingObservationBatchResponseSchema,
@@ -27,7 +26,7 @@ const base = {
 const coverage = (payload: unknown) => ({ ...base, kind: 'scroll.block_coverage', payload });
 
 describe('interaction.v1 (observations the recorder sends)', () => {
-  it('accepts the three scroll kinds with bounded payloads', () => {
+  it('accepts the scroll kinds with bounded payloads, and the use of a block an installed app may still report', () => {
     expect(
       InteractionEventSchema.safeParse(
         coverage({ blocks: [{ blockId: 'intro-look-up', intervalsMs: [[0, 4_000]], peakFraction: 1 }] }),
@@ -40,7 +39,7 @@ describe('interaction.v1 (observations the recorder sends)', () => {
         payload: { activeIntervalsMs: [[0, 1]] },
       }).success,
     ).toBe(true);
-    for (const kind of SCROLL_INTERACTION_KINDS)
+    for (const kind of ['param-changed', 'revealed'])
       expect(
         InteractionEventSchema.safeParse({
           ...base,
@@ -75,17 +74,10 @@ describe('interaction.v1 (observations the recorder sends)', () => {
     ).toBe(false);
   });
 
-  it('refuses unknown kinds, unknown interaction kinds and any extra field (no free text, no values)', () => {
+  it('refuses unknown kinds and any extra field (no free text, no values)', () => {
     expect(InteractionEventSchema.safeParse({ ...base, kind: 'scroll.pointer_frame', payload: {} }).success).toBe(
       false,
     );
-    expect(
-      InteractionEventSchema.safeParse({
-        ...base,
-        kind: 'scroll.block_interaction',
-        payload: { blockId: 'rule-steps', kind: 'slider', atMs: 1 },
-      }).success,
-    ).toBe(false);
     expect(
       InteractionEventSchema.safeParse({
         ...base,
