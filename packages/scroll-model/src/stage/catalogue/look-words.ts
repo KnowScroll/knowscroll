@@ -102,7 +102,7 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   'model-engine': { boiler: 'a small model steam engine', beam: 'a small model of a pumping engine' },
   clock: {
     'alarm-clock': 'an alarm clock',
-    'grandfather-clock': 'a grandfather clock',
+    'grandfather-clock': 'a tall house clock with a pendulum',
     'pocket-watch': 'a pocket watch',
   },
   lamp: { oil: 'an oil lamp', electric: 'an electric lamp', street: 'a street lamp' },

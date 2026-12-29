@@ -1,5 +1,5 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
-import { castOfPictures, describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
+import { castOfPictures, describeStaging, PLACES, type PlaceEntry, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { wordsOfPage } from './pages.js';
 import type { StageWriterInput } from './stage-writer.js';
@@ -71,7 +71,7 @@ const COMPARE = `You check the pictures of a short true story on a phone, a pict
 Give each picture one verdict:
 - "good": it shows what was asked, or the same moment in another way that is as plain: the people it needs are there, they do what they do, and the thing they do it with is there.
 - "weak": true, but beside the point; or what was asked for is missing and something general stands in its place, such as a person who only stands there; or the thing that counts is one of many small ones; or it is the same as the picture before.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that is only a bit like the one the text tells of (a kettle for a geyser, a small sailing boat for a ship of the navy, a blood vessel for the body of a starfish), things that go the wrong way, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the page does not; on a map, a place that lies in the wrong direction from another one: compare it with the real world.
+- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that is only a bit like the one the text tells of (a kettle for a geyser, a small sailing boat for a ship of the navy, a blood vessel for the body of a starfish), things that go the wrong way, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, a label or a sign that says what the picture or the page does not, a village behind something that lay in the wild, a thing that is back in the state it had before although nothing on the pages undid it; on a map, a place that lies in the wrong direction from another one: compare it with the real world.
 - "unreadable": only for a picture with "seen": nobody could tell what the main thing is.
 What is never a fault:
 - the style: people are plain black figures without faces, sizes may be told large;
@@ -84,14 +84,16 @@ Answer with one JSON object and nothing else: {"<id of the page>": {"verdict": "
 
 /**
  * The verdicts, and what code sees better than a model: a picture that holds the same things in the same place as one before it tells the
- * reader nothing new, however well it fits its page.
+ * reader nothing new, however well it fits its page. Only the end may be the picture of the beginning: many a story comes back to where it began.
  */
 export function withRepeats(staging: Staging, verdicts: Verdicts): Verdicts {
   const firstWith = new Map<string, string>();
+  const beats = staging.stages.flatMap((stage) => stage.beats.map(({ p }) => p));
+  const comesBack = (id: string, before: string): boolean => id === beats.at(-1) && before === beats[0];
   const repeats = Object.entries(castOfPictures(staging)).flatMap(([id, cast]): [string, Verdict][] => {
     const before = firstWith.get(cast);
     if (before === undefined) firstWith.set(cast, id);
-    return before === undefined || verdicts[id]?.verdict !== 'good'
+    return before === undefined || comesBack(id, before) || verdicts[id]?.verdict !== 'good'
       ? []
       : [
           [
@@ -107,6 +109,16 @@ export function withRepeats(staging: Staging, verdicts: Verdicts): Verdicts {
   return { ...verdicts, ...Object.fromEntries(repeats) };
 }
 
+/** What stands in the backdrop of each picture. It is no part of what a reader hears, but a church behind a geyser is part of what they see. */
+const behindIn = (staging: Staging): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    staging.stages.flatMap((stage) => {
+      if (stage.kind !== 'scene') return [];
+      const { behind }: PlaceEntry = PLACES[stage.place];
+      return behind === undefined ? [] : stage.beats.map(({ p }) => [p, ` In the backdrop: ${behind}.`]);
+    }),
+  );
+
 /** Compares the pictures of these pages with their words. `seen` holds what a stranger saw in the ones a model built. */
 export function askWhetherRight(
   input: StageWriterInput,
@@ -115,12 +127,13 @@ export function askWhetherRight(
   seen: Seen,
 ): StepRequest {
   const told = describeStaging(staging);
+  const behind = behindIn(staging);
   const lines = input.pages.flatMap((page) => {
     const { id } = page;
     if (!asked.includes(id)) return [];
     const saw = seen[id];
     const wanted = `${id}\n  words: ${wordsOfPage(page)}${page.see === '' ? '' : `\n  asked: ${page.see}`}`;
-    if (saw === undefined) return [`${wanted}\n  shown: ${told[id] ?? ''}`];
+    if (saw === undefined) return [`${wanted}\n  shown: ${told[id] ?? ''}${behind[id] ?? ''}`];
     const unclear = saw.unclear === '' ? '' : ` UNCLEAR: ${saw.unclear}`;
     return [`${wanted}\n  meant: ${told[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
   });

@@ -181,7 +181,7 @@ export function castOfPictures(staging: Staging): Readonly<Record<string, string
         });
         const near = beat.shot === 'close' && beat.part !== undefined ? `the ${spoken(beat.part)} of ` : '';
         const said = beat.number === undefined ? '' : `, with ${beat.number}`;
-        return [[beat.p, `${near}${list(names.toSorted())} (${PLACES[stage.place].words[0]})${said}`]];
+        return [[beat.p, `${near}${list(names.toSorted())} ${PLACES[stage.place].words}${said}`]];
       });
     }),
   );

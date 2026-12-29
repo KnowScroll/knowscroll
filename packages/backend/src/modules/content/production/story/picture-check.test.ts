@@ -47,6 +47,24 @@ describe('a picture that comes again', () => {
     expect(p2?.why).toContain('the picture of p1 again');
     expect(others).toEqual({ p1: good, p3: good, p4: verdicts.p4, p5: good });
   });
+  it('may end the story as it began it', () => {
+    const alone = { shot: 'alone', main: 'screen' };
+    const pictures = staging(both('p1', {}), { p: 'p2', ...alone }, both('p3', {}));
+    const all = { p1: good, p2: good, p3: good };
+    expect(withRepeats(pictures, all)).toEqual(all);
+  });
+  it('is another picture in another place', () => {
+    const [stage] = staging(both('p1', {})).stages;
+    if (stage?.kind !== 'scene') throw new Error('not a scene');
+    const alone = {
+      ...staging(),
+      stages: [stage, { ...stage, place: 'road', beats: [both('p2', {}), both('p3', {})] }],
+    };
+    const moved = JSON.parse(JSON.stringify(alone)) as Staging;
+    const checked = withRepeats(moved, { p1: good, p2: good, p3: good });
+    expect(checked.p2).toEqual(good);
+    expect(checked.p3?.why).toContain('the picture of p2 again');
+  });
   it('is no fault where the making says that it stays', () => {
     const pictures = staging(both('p1', {}), { p: 'p2', shot: 'hold' });
     expect(withRepeats(pictures, { p1: good })).toEqual({ p1: good });
