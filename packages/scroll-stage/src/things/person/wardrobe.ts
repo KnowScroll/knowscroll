@@ -22,7 +22,12 @@ export type Coat =
   | 'sweater'
   | 'jumper'
   | 'robe'
-  | 'frockcoat';
+  | 'frockcoat'
+  | 'tunic'
+  | 'toga'
+  | 'surcoat'
+  | 'gambeson'
+  | 'tee';
 export type Hat =
   | 'none'
   | 'felt'
@@ -40,7 +45,12 @@ export type Hat =
   | 'diadem'
   | 'scarf'
   | 'plumed'
-  | 'sailor';
+  | 'sailor'
+  | 'kettle'
+  | 'galea'
+  | 'helm'
+  | 'veil'
+  | 'ballcap';
 export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver';
 export type Held =
   | 'nothing'
@@ -57,7 +67,26 @@ export type Held =
   | 'parasol'
   | 'phone'
   | 'basket'
-  | 'clasp';
+  | 'clasp'
+  | 'pike'
+  | 'longsword'
+  | 'shopping'
+  | 'filming'
+  | 'amphora';
+
+export type Extra =
+  | 'apron'
+  | 'glasses'
+  | 'sword'
+  | 'braces'
+  | 'satchel'
+  | 'mask'
+  | 'shawl'
+  | 'epaulettes'
+  | 'earring'
+  | 'scutum'
+  | 'heater'
+  | 'backpack';
 
 export interface Wardrobe {
   readonly coat: Coat;
@@ -68,9 +97,7 @@ export interface Wardrobe {
   readonly feet: 'shoe' | 'boot' | 'sandal' | 'trainer';
   readonly held: Held;
   /** Small things that tell one look from another. */
-  readonly extras: readonly (
-    'apron' | 'glasses' | 'sword' | 'braces' | 'satchel' | 'mask' | 'shawl' | 'epaulettes' | 'earring'
-  )[];
+  readonly extras: readonly Extra[];
   /** Height against a grown man, size of the head against the body, and how bent the back is, in degrees. */
   readonly height: number;
   readonly head: number;
@@ -95,7 +122,23 @@ const CHILD = { height: 0.68, head: 1.22 };
 
 export type PersonLook = (typeof PERSON_LOOKS)[number];
 
-export const WARDROBES: Readonly<Record<PersonLook, Wardrobe>> = {
+/** Who is only ever met in a crowd. */
+export type Folk =
+  | 'ancient-man'
+  | 'ancient-elder'
+  | 'ancient-woman'
+  | 'ancient-matron'
+  | 'ancient-child'
+  | 'legionary'
+  | 'centurion'
+  | 'pikeman'
+  | 'footman'
+  | 'modern-walker'
+  | 'modern-shopper'
+  | 'modern-filmer'
+  | 'modern-child';
+
+export const WARDROBES: Readonly<Record<PersonLook | Folk, Wardrobe>> = {
   man: wears({ hat: 'felt' }),
   woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', extras: ['apron'], height: 0.96 }),
   gentleman: wears({ coat: 'tails', hat: 'top', held: 'cane' }),
@@ -135,6 +178,22 @@ export const WARDROBES: Readonly<Record<PersonLook, Wardrobe>> = {
   'modern-woman': wears({ coat: 'jumper', hair: 'ponytail', feet: 'trainer', height: 0.96 }),
   // The beard keeps a long tunic from being taken for a dress.
   robed: wears({ coat: 'robe', beard: 'dark', feet: 'sandal' }),
+  'roman-citizen': wears({ coat: 'toga', feet: 'sandal' }),
+  knight: wears({ coat: 'surcoat', hat: 'helm', feet: 'boot', held: 'longsword', extras: ['heater'], height: 1.02 }),
+
+  'ancient-man': wears({ coat: 'tunic', feet: 'sandal' }),
+  'ancient-elder': wears({ coat: 'toga', hair: 'silver', feet: 'sandal' }),
+  'ancient-woman': wears({ coat: 'toga', hat: 'veil', feet: 'sandal', height: 0.95 }),
+  'ancient-matron': wears({ coat: 'robe', hair: 'bun', feet: 'sandal', held: 'amphora', height: 0.95 }),
+  'ancient-child': wears({ coat: 'tunic', feet: 'sandal', ...CHILD }),
+  legionary: wears({ coat: 'armour', hat: 'galea', feet: 'sandal', held: 'spear', extras: ['scutum'] }),
+  centurion: wears({ coat: 'armour', hat: 'crest', feet: 'sandal', held: 'spear', extras: ['scutum'] }),
+  pikeman: wears({ coat: 'gambeson', hat: 'kettle', feet: 'boot', held: 'pike' }),
+  footman: wears({ coat: 'gambeson', hat: 'kettle', feet: 'boot', held: 'pike', extras: ['heater'] }),
+  'modern-walker': wears({ coat: 'tee', hat: 'ballcap', feet: 'trainer', extras: ['backpack'] }),
+  'modern-shopper': wears({ coat: 'jumper', hair: 'long', feet: 'trainer', held: 'shopping', height: 0.96 }),
+  'modern-filmer': wears({ coat: 'tee', hair: 'long', feet: 'trainer', held: 'filming' }),
+  'modern-child': wears({ coat: 'hoodie', hair: 'tousled', feet: 'trainer', extras: ['backpack'], ...CHILD }),
 };
 
 export const wardrobeOf = (look: string): Wardrobe => (WARDROBES as Record<string, Wardrobe>)[look] ?? WARDROBES.man;

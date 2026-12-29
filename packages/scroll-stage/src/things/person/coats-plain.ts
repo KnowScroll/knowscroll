@@ -149,6 +149,24 @@ export const PLAIN_COATS = {
       );
     cuts(pen, cut, [[-1.8, -1.7, 4.2, 0.3]]);
   },
+  // A pale shirt with short sleeves and a print on it: no one wore that before our time.
+  tee: (pen, { ink, mid }) => {
+    line(
+      pen,
+      [
+        [-0.6, -12.8],
+        [1.2, -11.2],
+        [2.8, -12],
+      ],
+      ink,
+      0.8,
+    );
+    cuts(pen, ink, [[-1.6, -7.6, 4.8, 1.1, -0.06]]);
+    cuts(pen, mid, [
+      [-3.4, -9, 6, 0.35, 1.6],
+      [-2.6, -0.8, 5.4, 0.35],
+    ]);
+  },
   hoodie: (pen, { ink, cut, paper }) => {
     blob(
       pen,

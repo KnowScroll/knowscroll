@@ -4,7 +4,18 @@ import type { Joints } from './skeleton.js';
 import type { Hat, Wardrobe } from './wardrobe.js';
 
 /** These are tied, strapped or too proud to come off. */
-const FAST: ReadonlySet<Hat> = new Set(['none', 'crest', 'crown', 'diadem', 'scarf', 'souwester']);
+const FAST: ReadonlySet<Hat> = new Set([
+  'none',
+  'crest',
+  'crown',
+  'diadem',
+  'scarf',
+  'souwester',
+  'kettle',
+  'galea',
+  'helm',
+  'veil',
+]);
 
 interface Rest {
   readonly x: number;
