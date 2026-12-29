@@ -154,6 +154,7 @@ test('a drawn story in a thread ends with the thread’s own finish, and Back go
   const world = partyWorld({ scrolls: true, scrollDocument: manchester });
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
+  await page.setViewportSize({ width: 360, height: 692 });
   await readPart(page, 1);
   await expect(page.getByTestId('story-reader')).toBeVisible();
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'on' });
@@ -161,10 +162,15 @@ test('a drawn story in a thread ends with the thread’s own finish, and Back go
   await expect(page.getByTestId('story-next')).toHaveCount(0);
   const finish = page.getByRole('button', { name: 'I’ve finished this part' });
   await expect(finish).toBeInViewport({ ratio: 1 });
-  await shot(page, 'thread-story-390-end');
+  await shot(page, 'thread-story-360-end');
   expect(await seriousViolations(page)).toEqual([]);
   await finish.click();
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'finished' });
+  // The card grew under the finger. What the thread offers next is on the screen, and nobody has to look for it.
+  const card = page.getByTestId('part-end');
+  await expect(card.getByRole('link', { name: 'Read Part 2' })).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('button', { name: 'Back to the thread' })).toBeInViewport({ ratio: 1 });
+  await shot(page, 'thread-story-360-finished');
   await page.getByRole('button', { name: 'Back to thread' }).click();
   await expect(page.getByTestId('chat-face')).toBeVisible();
   await closeAll(asha.context);
