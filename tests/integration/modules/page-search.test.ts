@@ -240,9 +240,15 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
       net.redirects.set(MOVED_PAGE, MOVED_TO);
       net.redirects.set(MOVED_KNOWN, KNOWN_RECIPE_PAGE);
       net.served.set(KNOWN_RECIPE_PAGE, article('Tidal range', 12));
-      let wikipediaQueries = 0;
+      const asked = new Map<string, number>();
+      /** Each host answers its first question and knows nothing more. */
+      const isFirst = (query: string, host: string): boolean => {
+        if (hostOfQuery(query) !== host) return false;
+        asked.set(host, (asked.get(host) ?? 0) + 1);
+        return asked.get(host) === 1;
+      };
       const provider = fakeSearch((query) =>
-        hostOfQuery(query) === 'en.wikipedia.org' && (wikipediaQueries += 1) === 1
+        isFirst(query, 'en.wikipedia.org')
           ? results(
               NEW_PAGE,
               STUB_PAGE,
@@ -256,7 +262,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
               MOVED_PAGE,
               MOVED_KNOWN,
             )
-          : hostOfQuery(query) === 'oceanservice.noaa.gov'
+          : isFirst(query, 'oceanservice.noaa.gov')
             ? results(NOAA_PAGE)
             : results(),
       );
