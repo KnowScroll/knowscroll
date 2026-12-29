@@ -16,7 +16,7 @@ const configWith = (productionEnabled: boolean, madeToOrderEnabled: boolean, wor
 /** The settings of a world that makes stories: a key that opens nothing, and a budget. */
 const storyWorld = {
   provider: 'minimax',
-  minimax: { apiKey: 'ci', model: 'MiniMax-M3.1-Flash', requestTimeoutMs: 1_000, quotaFloorPercent: 0 },
+  minimax: { apiKey: 'sk-cp-', model: 'MiniMax-M3.1-Flash', requestTimeoutMs: 1_000, quotaFloorPercent: 0 },
   maxRequestBytes: 1_000,
   story: { cap: { requestsPerDay: 1, tokensPerDay: 1 }, stream: { idleTimeoutMs: 1_000, ceilingMs: 1_000 } },
 };
