@@ -108,6 +108,61 @@ function drawQuill(pen: Pen, stuff: Stuff): void {
   dot(pen, -6.4, 0.1, 0.8, cut);
 }
 
+/** A steel nib in a wooden holder. */
+function drawDip(pen: Pen, stuff: Stuff): void {
+  const { cut } = stuff;
+  piece(
+    pen,
+    [
+      [-22, -2.8],
+      [-50, -4],
+      [-80, -2.2],
+      [-86, 0],
+      [-80, 2.2],
+      [-50, 4],
+      [-22, 2.8],
+    ],
+    stuff,
+    0.3,
+  );
+  piece(
+    pen,
+    [
+      [-16, -3.4],
+      [-27, -3.8],
+      [-27, 3.8],
+      [-16, 3.4],
+    ],
+    stuff,
+    0.1,
+  );
+  shape(
+    pen,
+    [
+      [0, 0.2],
+      [-6, -1.8],
+      [-12, -3.4],
+      [-17, -2.6],
+      [-17, 2.6],
+      [-12, 3.4],
+      [-6, 2],
+    ],
+    INK,
+    0.2,
+  );
+  line(
+    pen,
+    [
+      [-1, 0.2],
+      [-9, 0.1],
+    ],
+    stuff.thread ? PAPER : cut,
+    0.7,
+  );
+  dot(pen, -9.8, 0.1, 1, stuff.thread ? PAPER : cut);
+  sweeps(pen, stuff.thread ? PAPER : cut, [[[-34, -1.4], [-52, -1.9], [-74, -0.8], 0.8]]);
+}
+
 /** A steel ballpoint: the nib cone, a knurled grip, the barrel with its clip and the button at the end. */
 function drawClick(pen: Pen, stuff: Stuff): void {
   const { cut } = stuff;
@@ -222,6 +277,7 @@ function drawAtWork(pen: Pen, look: Look, stuff: Stuff, writing: number): void {
     0.2 * writing + scratch * 0.008,
     () => {
       if (look.look === 'click') drawClick(pen, stuff);
+      else if (look.look === 'dip') drawDip(pen, stuff);
       else drawQuill(pen, stuff);
     },
   );
@@ -230,7 +286,7 @@ function drawAtWork(pen: Pen, look: Look, stuff: Stuff, writing: number): void {
 /** At rest the whole pen is centred; at work its nib is where the writing is. */
 const mixAcross = (writing: number, nibX: number): number => 40 + (nibX - 40) * writing;
 
-/** A quill or a ballpoint, lying still or writing. */
+/** A quill, a steel nib or a ballpoint, lying still or writing. */
 export const writingPen: DrawThing = (pen, look) => {
   const stuff = stuffOf(look);
   threadGlow(pen, stuff, 0, -8, 50);

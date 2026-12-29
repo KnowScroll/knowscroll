@@ -147,7 +147,7 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   // The oil lamp is drawn with a glass chimney, the street lamp as a gas lantern on an iron post.
   lamp: { looks: { oil: { from: 1780 }, electric: { from: 1880 }, street: { from: 1810 } } },
   paper: { looks: { ticket: { from: 1920 }, chart: { from: 1780 }, newspaper: { from: 1600 } } },
-  pen: { looks: { quill: { from: 600, to: 1900 }, click: { from: 1945 } } },
+  pen: { looks: { quill: { from: 600, to: 1900 }, dip: { from: 1830, to: 1960 }, click: { from: 1945 } } },
   // The cap is a peaked sports cap, the helmet a hard hat of a building site.
   hat: { looks: { top: { from: 1790, to: 1960 }, cap: { from: 1860 }, helmet: { from: 1930 } } },
   // The rifle on its own has a bolt and a magazine.

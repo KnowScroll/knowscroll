@@ -1,3 +1,4 @@
+import { canStandOn } from '@knowscroll/scroll-model/admission';
 import { MapStage, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
 
 const LONGEST_ID = 24;
@@ -102,10 +103,11 @@ const names = (beat: SceneBeat): readonly string[] => {
   }
 };
 
-/** Puts the thread into this picture when it stands ready on this stage, or on another one, and the shot has room for it. */
+/** Puts the thread into this picture when it stands on this stage or can stand here too, and the shot has room for it. */
 function withThreadIn(stage: SceneStage, at: number, thread: string, thing: Thing): SceneStage {
   const beat = stage.beats.at(at);
   if (beat === undefined || names(beat).includes(thread)) return stage;
+  if (!(thread in stage.things) && 'is' in thing && !canStandOn(thing, stage)) return stage;
   const joined = joinedBy(beat, thread);
   if (joined === null) return stage;
   const place = at < 0 ? stage.beats.length + at : at;

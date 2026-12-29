@@ -66,21 +66,23 @@ function checkCount(thing: LibraryThing, entry: ThingEntry, count: number, fault
   faults.need(count >= least && count <= most, `"${thing.is}" can be counted from ${least} to ${most}`);
 }
 
-function checkFits(id: string, thing: LibraryThing, stage: SceneStage, faults: Faults): void {
+/** Why a thing cannot be in this place, or null when it can. */
+function misplaced(thing: LibraryThing, place: SceneStage['place']): string | null {
   const entry: ThingEntry = THINGS[thing.is];
-  const { setting } = PLACES[stage.place];
-  const where = faults.at('things', id);
-  if (stage.place === 'body') where.need(entry.ofBody === true, `"${thing.is}" is not inside a body`);
-  if (setting === 'indoors') {
-    where.need(
-      entry.outside !== true && entry.rest !== 'water',
-      `"${thing.is}" cannot be in a room: change the place or the thing`,
-    );
-  }
-  if (setting === 'outdoors' && entry.rest === 'water') {
-    const dry = stage.place !== 'beach' && stage.place !== 'ice' && stage.place !== 'cliff';
-    where.need(!dry, `"${thing.is}" needs water: use the place harbour, sea or river`);
-  }
+  const { setting } = PLACES[place];
+  if (place === 'body' && entry.ofBody !== true) return `"${thing.is}" is not inside a body`;
+  if (setting === 'indoors' && (entry.outside === true || entry.rest === 'water'))
+    return `"${thing.is}" cannot be in a room: change the place or the thing`;
+  const isDry = place !== 'beach' && place !== 'ice' && place !== 'cliff';
+  if (setting === 'outdoors' && entry.rest === 'water' && isDry)
+    return `"${thing.is}" needs water: use the place harbour, sea or river`;
+  return null;
+}
+
+/** Whether a thing of the library can stand on this stage: in its place and in its year. */
+export function canStandOn(thing: LibraryThing, { place, year }: Pick<SceneStage, 'place' | 'year'>): boolean {
+  const look = thing.look ?? THINGS[thing.is].looks?.[0];
+  return misplaced(thing, place) === null && (year === undefined || isOfYear(yearsOf(thing.is, look), year));
 }
 
 /** Nothing stands in a picture before it was made, or long after it was gone. */
@@ -122,7 +124,8 @@ function checkThings(stage: SceneStage, drawings: readonly Drawing[], faults: Fa
       continue;
     }
     checkEntry(thing, THINGS[thing.is], where);
-    checkFits(id, thing, stage, faults);
+    const why = misplaced(thing, stage.place);
+    if (why !== null) where.add(why);
   }
 }
 

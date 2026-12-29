@@ -40,6 +40,7 @@ const KIN: Partial<Record<ThingName, Kin>> = {
   lamp: [['electric', 'oil']],
   telephone: [['old', 'mobile']],
   computer: [['old', 'laptop']],
+  pen: [['quill', 'dip', 'click']],
 };
 
 /** The look in which this thing is met in that year: the one that was asked for, or its counterpart of that time when there is one. */

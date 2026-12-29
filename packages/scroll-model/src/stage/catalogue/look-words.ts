@@ -125,7 +125,7 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   },
   lamp: { oil: 'an oil lamp', electric: 'an electric lamp', street: 'a street lamp' },
   paper: { page: 'a page', ticket: 'a ticket', chart: 'a chart', newspaper: 'a newspaper', map: 'a map' },
-  pen: { quill: 'a quill', click: 'a click pen' },
+  pen: { quill: 'a quill', dip: 'a pen with a steel nib', click: 'a click pen' },
   jar: { plain: 'a glass jar', heart: 'a jar with a heart in it', beans: 'a jar of beans' },
   hat: { top: 'a top hat', cap: 'a cap', helmet: 'a hard hat', crown: 'a crown' },
   coat: { coat: 'a coat on a hook', oilskin: 'an oilskin on a hook' },

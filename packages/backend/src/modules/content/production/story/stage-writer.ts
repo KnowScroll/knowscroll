@@ -1,4 +1,4 @@
-import { checkStaging, endsOnThread, shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
+import { checkStaging, frameFaults, shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import {
   STAGE_LANGUAGE_VERSION,
   STAGE_LIMITS,
@@ -238,8 +238,7 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
     input.pages,
   );
   const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
-  if (checked.ok && slips === 'told' && !endsOnThread(checked.staging))
-    faults.push({ at: 'thread', problem: `the last picture does not show "${thread}"; the story ends with it` });
+  if (checked.ok && slips === 'told') faults.push(...frameFaults(checked.staging));
   if (checked.ok) faults.push(...heldPictures(checked.staging));
   return checked.ok && faults.length === 0
     ? { ok: true, value: { staging: checked.staging, wanted } }

@@ -85,7 +85,7 @@ export const OBJECTS = {
   pen: {
     size: [80, 18],
     rest: 'table',
-    looks: ['quill', 'click'],
+    looks: ['quill', 'dip', 'click'],
     states: ['still', 'writing'],
     canBeThread: true,
     words: 'a pen',

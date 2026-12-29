@@ -26,6 +26,25 @@ describe('the thread of a story', () => {
     ]);
   });
 
+  it('is not put where it cannot be: a ship in a laboratory, a screen in 1800', () => {
+    const lab = {
+      ...ROOM,
+      place: 'laboratory',
+      things: { pen: { is: 'pen' } },
+      beats: [{ p: 'p1', shot: 'alone', main: 'pen' }],
+    };
+    const ship = { ...ROOM, things: { ship: { is: 'boat' } }, beats: [{ p: 'p2', shot: 'alone', main: 'ship' }] };
+    expect(withThread([lab, ship], 'ship')[0]).toMatchObject({ things: { pen: {} }, beats: [{ shot: 'alone' }] });
+    const old = {
+      ...ROOM,
+      year: 1800,
+      things: { hut: { is: 'hut' } },
+      beats: [{ p: 'p1', shot: 'alone', main: 'hut' }],
+    };
+    const screen = { ...ROOM, things: { page: { is: 'screen' } }, beats: [{ p: 'p2', shot: 'alone', main: 'page' }] };
+    expect(withThread([old, screen], 'page')[0]).toMatchObject({ beats: [{ shot: 'alone' }] });
+  });
+
   it('gets its name back from a thing that it was traded for', () => {
     const traded = {
       ...ROOM,

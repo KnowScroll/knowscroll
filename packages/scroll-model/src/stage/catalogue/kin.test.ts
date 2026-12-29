@@ -14,6 +14,7 @@ describe('a look in its year', () => {
     expect(lookInYear('rider', 'soldier', 1882)).toBe('soldier-1800s');
     expect(lookInYear('board', undefined, 1766)).toBe('wigs');
     expect(lookInYear('board', 'beards', 2005)).toBe('suits');
+    expect(lookInYear('pen', undefined, 1905)).toBe('dip');
     // Gentlemen are dressed for their year by the drawing, so they stay gentlemen.
     expect(lookInYear('crowd', 'gentlemen', 1766)).toBe('gentlemen');
   });
