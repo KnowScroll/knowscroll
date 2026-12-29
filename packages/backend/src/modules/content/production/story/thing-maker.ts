@@ -82,5 +82,5 @@ export function readThing(recorded: Recorded, { id, thing, thread }: ThingToMake
   const kept = Drawing.safeParse({ id, ...thing, marks: plain });
   return kept.success
     ? { ok: true, value: kept.data }
-    : refused('it draws far outside the sheet, or one path with too many corners');
+    : refused('one of its lines has more than 200 corners; draw it in parts');
 }

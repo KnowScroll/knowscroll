@@ -119,7 +119,7 @@ export function readSketch(recorded: Recorded, { stage, story }: SketchToDraw): 
   const problem =
     length > SKETCH_LIMITS.marks
       ? `it draws ${String(length)} shapes; at most ${String(SKETCH_LIMITS.marks)}, so make it simpler`
-      : 'it draws far outside the sheet, or one path with too many corners';
+      : 'one of its lines has more than 200 corners; draw it in parts';
   return { ok: false, faults: [{ at: 'the program', problem }] };
 }
 

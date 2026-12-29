@@ -24,7 +24,8 @@ export type SketchTone = (typeof SKETCH_TONES)[number];
 
 /** x and y in turn, in halves of a unit. Whole numbers keep a document small, and nobody sees a quarter of a unit. */
 const Path = z.array(z.number().int().min(-2000).max(2000)).min(4).max(POINTS_IN_PATH);
-export const Paths = z.array(Path).min(1).max(24);
+export const PATHS_IN_MARK = 24;
+export const Paths = z.array(Path).min(1).max(PATHS_IN_MARK);
 /** How a mark looks, wherever it lies. */
 export const LOOK = {
   tone: z.enum(SKETCH_TONES),

@@ -32,9 +32,8 @@ export async function stageStory(
   const written = await writePictures(ask, input, 'pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
   const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
-  if (drawn.kind === 'failed') return drawn;
   const first = await withoutUseless(ask, eyes, input, { answer: written.answer, ...drawn });
-  if (!isWholeDrawn(first.made)) return failed('sketch', notUsable(first.made));
+  if (!isWholeDrawn(first.made)) return failed('drawings', notUsable(first.made));
   return { kind: 'staged', ...(await lookAndMend(ask, eyes, input, first)) };
 }
 
@@ -68,7 +67,7 @@ async function withoutUseless(ask: Ask, eyes: Eyes, input: StageWriterInput, fir
   const again = await writePictures(ask, input, 'pictures-without', request, first.answer);
   if (!again.result.ok) return first;
   const drawn = await drawMissing(ask, eyes, input, again.result.value, first.made, 'without');
-  return drawn.kind === 'failed' ? first : { answer: again.answer, staging: drawn.staging, made: drawn.made };
+  return { answer: again.answer, ...drawn };
 }
 
 interface SeenPictures extends Pictures {
@@ -84,9 +83,8 @@ async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: See
   const read = readPictures(mixed.answer, input);
   if (!read.ok) return whole;
   const drawn = await drawMissing(ask, eyes, input, read.value, madeInBoth(after.made, before.made), 'both');
-  if (drawn.kind === 'failed') return whole;
   const looked = lookedAtBoth(before.looked, after.looked, mixed.mended);
-  return { answer: mixed.answer, staging: drawn.staging, made: drawn.made, looked };
+  return { answer: mixed.answer, ...drawn, looked };
 }
 
 /** A sketch was looked at while it was drawn, and nobody looks at the same picture twice. */
@@ -106,7 +104,7 @@ async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first:
     const next = await writePictures(ask, input, `pictures-seen-${round}`, request, answer);
     if (!next.result.ok) continue;
     const drawn = await drawMissing(ask, eyes, input, next.result.value, made, round);
-    if (drawn.kind === 'failed' || !isWholeDrawn(drawn.made)) continue;
+    if (!isWholeDrawn(drawn.made)) continue;
     const known = lookedAtAll([looked, ...seenAlready(drawn.made)]);
     const again = await lookAt(ask, eyes, input, drawn.staging, round, known);
     best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });

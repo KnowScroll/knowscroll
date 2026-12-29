@@ -3,6 +3,7 @@ import { colourOf } from './colour.js';
 import { withFewCorners } from './few-corners.js';
 import { CANVAS, Recorded, recordProgram } from './record-program.js';
 import { replay, type Path } from './replay.js';
+import { askWhetherSketchIsRight, readSketchVerdicts } from './sketch-check.js';
 import { askForSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
 import { readThing } from '../thing-maker.js';
 import { toDrawing } from './to-drawing.js';
@@ -85,6 +86,12 @@ describe('from commands to marks', () => {
     );
     expect(picture?.marks).toHaveLength(1);
   });
+  it('keeps fifty hairs drawn in one stroke, as more than one mark', () => {
+    const hairs =
+      'ctx.beginPath(); for (let i = 0; i < 50; i++) { ctx.moveTo(20 + i * 7, 20); ctx.lineTo(20 + i * 7, 300); } ctx.stroke();';
+    const [picture] = drawn(hairs, 1);
+    expect(picture?.marks.map(({ paths }) => paths.length)).toEqual([24, 24, 2]);
+  });
   it('knows a colour by the nearest of ours', () => {
     expect(colourOf('#000')).toEqual({ tone: 'ink', alpha: 1 });
     expect(colourOf('rgba(255, 220, 60, 0.5)')).toEqual({ tone: 'thread', alpha: 0.5 });
@@ -161,6 +168,17 @@ describe('reading a sketch', () => {
     expect(user).toContain('\nA man had a pump.\n[u = 0] The plate stands high.');
     expect(user).toContain('u = 1: The plate has gone down.');
     expect(programOf('Here:\n```js\nfunction draw() {}\n```')).toBe('function draw() {}\n');
+  });
+});
+
+describe('the verdicts about a sketch', () => {
+  it('counts its pictures from 1 for the model, and gives them back under their paragraphs', () => {
+    const { user } = askWhetherSketchIsRight(wanted(), PUMP);
+    expect(user).toContain('p1 (u = 0): The plate stands high.');
+    const reply = '{"p1":{"verdict":"good"},"p2":{"verdict":"weak","why":"It stands still.","do":"Lower it."}}';
+    const read = readSketchVerdicts(reply, wanted());
+    expect(read).toMatchObject({ ok: true, value: { p2: { verdict: 'good' }, p3: { verdict: 'weak' } } });
+    expect(readSketchVerdicts('{"p1":{"verdict":"good"}}', wanted())).toMatchObject({ ok: false });
   });
 });
 

@@ -63,6 +63,7 @@ export const MANCHESTER_STAGING = {
   stages: [
     {
       kind: 'scene',
+      year: 1772,
       place: 'road',
       light: 'dusk',
       things: { money: { is: 'coach', state: 'loaded' }, riders: { is: 'rider', look: 'robber', state: 'running' } },
@@ -73,6 +74,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1800,
       place: 'street',
       light: 'dusk',
       things: {
@@ -88,6 +90,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1780,
       place: 'field',
       light: 'dusk',
       things: {
@@ -101,6 +104,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1820,
       place: 'mill-town',
       light: 'day',
       things: {
@@ -114,6 +118,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1862,
       place: 'river',
       light: 'day',
       weather: 'smoke',
@@ -129,6 +134,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1830,
       place: 'mill-town',
       light: 'day',
       weather: 'smoke',
@@ -151,6 +157,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1850,
       place: 'street',
       light: 'dusk',
       things: {
@@ -187,6 +194,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1850,
       place: 'square',
       light: 'day',
       things: {},
@@ -194,6 +202,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1772,
       place: 'road',
       light: 'night',
       things: { money: { is: 'coach', state: 'loaded' } },
@@ -201,6 +210,7 @@ export const MANCHESTER_STAGING = {
     },
     {
       kind: 'scene',
+      year: 1870,
       place: 'street',
       light: 'night',
       things: { money: { is: 'house', state: 'treasure' } },

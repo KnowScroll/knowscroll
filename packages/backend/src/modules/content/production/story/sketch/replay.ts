@@ -1,4 +1,4 @@
-import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
+import { PATHS_IN_MARK, SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
 import { colourOf, type Colour } from './colour.js';
 import type { Command } from './record-program.js';
 
@@ -108,18 +108,21 @@ class Sheet {
   private mark(place: string, ink: Mark['ink'], drawn: readonly Path[]): void {
     const paths = drawn.filter((path) => path.length > (ink === 'fill' ? 2 : 1));
     const colour = colourOf(ink === 'fill' ? this.hand.fill : this.hand.line);
-    if (paths.length === 0 || colour === null) return;
-    const times = (this.made.get(place) ?? 0) + 1;
-    this.made.set(place, times);
+    if (colour === null) return;
     const [a, b, c, d] = this.hand.matrix;
-    this.marks.push({
-      key: `${place}#${String(times)}`,
-      ink,
-      colour: { ...colour, alpha: Math.min(1, colour.alpha * this.hand.alpha) },
-      width: this.hand.width * Math.sqrt(Math.abs(a * d - b * c)),
-      dashed: this.hand.dashed,
-      paths,
-    });
+    // Fifty hairs drawn in one stroke are more than one mark holds.
+    for (let from = 0; from < paths.length; from += PATHS_IN_MARK) {
+      const times = (this.made.get(place) ?? 0) + 1;
+      this.made.set(place, times);
+      this.marks.push({
+        key: `${place}#${String(times)}`,
+        ink,
+        colour: { ...colour, alpha: Math.min(1, colour.alpha * this.hand.alpha) },
+        width: this.hand.width * Math.sqrt(Math.abs(a * d - b * c)),
+        dashed: this.hand.dashed,
+        paths: paths.slice(from, from + PATHS_IN_MARK),
+      });
+    }
   }
   private word(text: string, x: number, y: number): void {
     const half = (text.length * LETTER * this.hand.letters) / 2;

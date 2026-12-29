@@ -1,5 +1,7 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
+import { MANCHESTER_PARTS } from '../../../../../../scroll-model/src/scroll/test-support/manchester.js';
+import { readPictures } from './stage-writer.js';
 import type { Ask } from './ask.js';
 import type { ToldStory } from './make-story.js';
 import type { Eyes } from './look-at-pictures.js';
@@ -96,6 +98,20 @@ function scripted(replies: Readonly<Record<string, string>>) {
   };
   return { ask, eyes, asked, requests };
 }
+
+describe('the approved story', () => {
+  it('passes every rule for pictures as it is, so a new rule that refuses it is seen here first', () => {
+    const { title, staging: approved, paragraphs } = MANCHESTER_PARTS;
+    const input = {
+      title,
+      paragraphs: paragraphs.map(({ id, text, kind }) => ({ id, text, quote: kind === 'quote' })),
+      thread: { object: 'the strongbox', opens: 'It leaves.', closes: 'It stays.' },
+    };
+    expect(readPictures(JSON.stringify({ thread: approved.thread, stages: approved.stages }), input)).toMatchObject({
+      ok: true,
+    });
+  });
+});
 
 describe('staging a story', () => {
   it('is done when the eye finds nothing wrong', async () => {
@@ -281,6 +297,22 @@ describe('staging a story', () => {
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', staging: { drawings: [] } });
     expect(asked.slice(-2)).toEqual(['pictures-without', 'right-0']);
+  });
+
+  it('tells the story without a thing that nobody can draw, and gives up only when it cannot', async () => {
+    const answers = {
+      pictures: WITH_OIL_LAMP,
+      'thing-oil-lamp': 'I cannot.',
+      'thing-oil-lamp-mended': 'I cannot.',
+      'thing-oil-lamp-mended-again': 'I cannot.',
+      'right-0': GOOD,
+    };
+    const without = { ...answers, 'pictures-without': staging('lamp', 'dark') };
+    const { ask, eyes, requests } = scripted(without);
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', staging: { drawings: [] } });
+    expect(requests.get('pictures-without')).toContain('nobody could draw it');
+    const stuck = scripted({ ...answers, 'pictures-without': WITH_OIL_LAMP });
+    expect(await stageStory(stuck.ask, stuck.eyes, TOLD)).toMatchObject({ kind: 'failed', step: 'drawings' });
   });
 
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
