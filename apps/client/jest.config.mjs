@@ -22,7 +22,7 @@ const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')
  * (`global.Math = ...`): a module that is already loaded keeps the first one.
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
-/** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
+/** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the web app's fonts). */
 const assetTransform = createRequire(import.meta.url).resolve('jest-expo/src/preset/assetFileTransformer.js');
 const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnorePatterns;
 
