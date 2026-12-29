@@ -1,7 +1,7 @@
 import { checkStaging, shapeFaults, type Fault, type StagedParagraph } from '@knowscroll/scroll-model/admission';
 import { STAGE_LANGUAGE_VERSION, STAGE_LIMITS, type Drawing, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
-import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_SKETCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { stageGuide } from './stage-guide.js';
 import { fitStage } from './stage-fit.js';
 import { withThread } from './stage-thread.js';
@@ -9,7 +9,7 @@ import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v5';
+export const STAGE_WRITER_VERSION = 'stage-writer.v6';
 
 /** A thing the library lacks, asked for by name. Another step draws it. */
 const WantedThing = z.strictObject({
@@ -62,8 +62,8 @@ WHAT MAKES IT GOOD
 - Stay in a place while the story stays there: two to five paragraphs on one stage. A new place, or a jump in time, is a new stage. Between stages the paper tears.
 - Most paragraphs want one large thing, or two that do something to each other. Vary the shots: near, far, one, many. Go close at the moment that matters most.
 - The cover is the first picture. It has to make somebody stop.
-- "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a bench, or a place on a map.
-- The thing itself, never one that is a bit like it. A kettle is not a geyser, a torch is not a volcano. A thing the story is about and the list lacks is asked for under "make", or built on a bench.
+- "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a sketch, or a place on a map.
+- The thing itself, never one that is a bit like it. A kettle is not a geyser, a torch is not a volcano. A thing the story is about and the list lacks is asked for under "make", or shown in a sketch.
 - Never show what the text does not say. A person whose looks we do not know is simply a person.
 - A state means what it says: "broken" is broken, not old, stopped or unwanted. Two things of one kind in the text are the same kind in the picture: a second pocket watch is a pocket watch.
 - One picture, one thought. Two or three things are plenty.
@@ -77,8 +77,8 @@ ${EXAMPLE_TEXT}
 
 ${JSON.stringify(EXAMPLE_STAGING)}
 
-TWO EXAMPLES OF A BENCH, from other stories
-${EXAMPLE_BENCHES.map(({ text, bench }) => `${text}\n${JSON.stringify(bench)}`).join('\n\n')}
+TWO EXAMPLES OF A SKETCH, from other stories
+${EXAMPLE_SKETCHES.map(({ text, sketch }) => `${text}\n${JSON.stringify(sketch)}`).join('\n\n')}
 
 THE ANSWER is one JSON object and nothing else: {"thread": "...", "stages": [...], "make": {...}}. Leave "make" out when nothing is missing.
 - Every paragraph has exactly one beat, in order, and names it in "p".
@@ -121,7 +121,7 @@ export function askToMendWhatWasSeen(input: StageWriterInput, before: string, fa
     system,
     user: `${user}
 
-Somebody looked at the drawn pictures and saw this. Change every picture that is false or unreadable, and the weak ones where you can. What a stranger does not recognise must become simpler: another shot, a thing of the list that everybody knows, the person or the place itself, or a bench of ready pieces instead of your own strokes. Use only what the list offers, and leave the good pictures as they are.`,
+Somebody looked at the drawn pictures and saw this. Change every picture that is false or unreadable, and the weak ones where you can. What a stranger does not recognise must become simpler: another shot, a thing of the list that everybody knows, the person or the place itself. A sketch that was seen wrong has been drawn several times already: say in "shows" with fewer and larger parts what is to be seen, or tell the moment in a scene. Use only what the list offers, and leave the good pictures as they are.`,
   };
 }
 
@@ -136,6 +136,16 @@ const blank = (id: string, { words, height, rest }: WantedThing): Drawing => ({
     { draw: 'circle', at: [50, 70], r: 12, tone: 'thread' },
   ],
 });
+/** Stands in for a sketch that is not drawn yet: one mark, yellow when the thread is to be in it. */
+function withBlankSketch(stage: unknown): unknown {
+  const sketch = Fields.safeParse(stage);
+  if (!sketch.success || sketch.data.kind !== 'sketch') return stage;
+  const beats = Array.isArray(sketch.data.beats) ? sketch.data.beats : [];
+  const tone = sketch.data.thread === true ? 'thread' : 'ink';
+  const courses = beats.map((_, index) => (index === 0 ? [[0, 0, 100, 0, 100, 100]] : 0));
+  return { ...sketch.data, drawing: { marks: [{ ink: 'fill', tone, courses }], names: beats.map(() => []) } };
+}
+
 const drawingId = (name: string): string => `${name}.v1`;
 
 /** The model names a wanted thing by its plain name; the staging names it by the id of its drawing. */
@@ -172,7 +182,7 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
       stages: withThread(
         reply.stages
           .map((stage) => withDrawingIds(tidyStage(stage, text), new Set(names)))
-          .map((stage) => fitStage(stage, reply.thread)),
+          .map((stage) => fitStage(withBlankSketch(stage), reply.thread)),
         reply.thread,
       ),
       drawings: Object.entries(wanted).map(([name, thing]) => blank(drawingId(name), thing)),

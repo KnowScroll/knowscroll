@@ -157,6 +157,8 @@ function describeStage(stage: Stage, staging: Staging): readonly string[] {
       return stage.beats.map((beat) => describeMapBeat(stage, beat));
     case 'bench':
       return stage.beats.map((beat) => describeBenchBeat(stage.words, beat));
+    case 'sketch':
+      return stage.beats.map(({ shows }) => shows);
   }
 }
 

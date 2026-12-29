@@ -11,6 +11,7 @@ import {
   type Still,
   type Verdicts,
 } from './picture-check.js';
+import type { Recorded, RecordingOrder } from './sketch/record-program.js';
 import type { StageWriterInput } from './stage-writer.js';
 
 /** What the making needs to look at its own pictures: somebody who draws them, and a model that can see. */
@@ -18,6 +19,8 @@ export interface Eyes {
   /** One still for each beat that is not a quotation, named by its paragraph. */
   readonly draw: (staging: Staging) => Promise<readonly Still[]>;
   readonly look: (step: string, request: LookRequest) => Promise<string>;
+  /** Runs a drawing program where it can reach nothing, and says what it told its canvas. */
+  readonly record: (order: RecordingOrder) => Promise<Recorded>;
 }
 
 /** A model that sees twenty pictures at once mixes them up. */
@@ -71,6 +74,14 @@ export async function lookAt(
   const kept = Object.fromEntries(Object.entries(before?.seen ?? {}).filter(([id]) => !gone.has(id)));
   return { stills, seen: { ...kept, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
 }
+
+/** What several looks found, the later ones over the earlier. */
+export const lookedAtAll = (looks: readonly Looked[]): Looked =>
+  looks.reduce<Looked>((all, look) => lookedAtBoth(all, look, new Set(look.stills.keys())), {
+    stills: new Map(),
+    seen: {},
+    verdicts: {},
+  });
 
 /** What is known about a staging that is put together from two: of the `taken` paragraphs the later look, of the others the earlier. */
 export function lookedAtBoth(earlier: Looked, later: Looked, taken: ReadonlySet<string>): Looked {

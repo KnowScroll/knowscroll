@@ -3,6 +3,7 @@ import { THING_NAMES, type ThingName } from './catalogue/index.js';
 import { Drawing, DrawingId, Point, Stroke } from './drawing.js';
 import { PIECE_NAMES, type PieceName } from './pieces/index.js';
 import { DIRECTIONS, LIGHTS, MOONS, PLACE_NAMES, WEATHERS } from './places.js';
+import { SketchDrawing } from './sketch.js';
 
 /**
  * `stage-language.v1`: what the picture of a Scroll shows, paragraph by paragraph. It holds no position and no size. A beat names a
@@ -249,7 +250,29 @@ export const BenchStage = z.strictObject({
 });
 export type BenchStage = z.infer<typeof BenchStage>;
 
-export const Stage = z.discriminatedUnion('kind', [SceneStage, MapStage, BenchStage]);
+// ---- a sketch: how one thing works, drawn for this story
+
+export const SketchBeat = z.strictObject({
+  p: beatBase.p,
+  number: beatBase.number,
+  /** What this picture shows, in one or two sentences. It is drawn from these words, and read out to whoever cannot see it. */
+  shows: z.string().min(10).max(600),
+});
+export type SketchBeat = z.infer<typeof SketchBeat>;
+
+export const SketchStage = z.strictObject({
+  kind: z.literal('sketch'),
+  sheet: z.enum(SHEETS),
+  /** What is drawn: "a needle, cloth and the hook below it, cut open". */
+  words: z.string().min(3).max(200),
+  /** Whether the yellow thing of the story is in it. */
+  thread: z.boolean(),
+  beats: z.array(SketchBeat).min(1).max(STAGE_LIMITS.beatsPerStage),
+  drawing: SketchDrawing,
+});
+export type SketchStage = z.infer<typeof SketchStage>;
+
+export const Stage = z.discriminatedUnion('kind', [SceneStage, MapStage, BenchStage, SketchStage]);
 export type Stage = z.infer<typeof Stage>;
 
 export const Staging = z.strictObject({

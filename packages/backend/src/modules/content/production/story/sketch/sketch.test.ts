@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { colourOf } from './colour.js';
+import { withFewCorners } from './few-corners.js';
+import { CANVAS, Recorded, recordProgram } from './record-program.js';
+import { replay, type Path } from './replay.js';
+import { askForSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
+import { toDrawing } from './to-drawing.js';
+
+/** The tests run their own programs right here; a model's program runs in a closed browser (`adapters/story-program.ts`). */
+const run = (program: string, pictures = 2): Recorded =>
+  Recorded.parse(recordProgram({ program, pictures, canvas: CANVAS }));
+const drawn = (body: string, pictures = 2) => {
+  const recorded = run(`function draw(ctx, u) { ${body} }`, pictures);
+  if (recorded.kind === 'stopped') throw new Error(recorded.why);
+  return recorded.pictures.map(replay);
+};
+const wanted = (thread = false): SketchToDraw => ({
+  stage: {
+    kind: 'sketch',
+    sheet: 'paper',
+    words: 'a pump, cut open',
+    thread,
+    beats: [
+      { p: 'p2', shows: 'The plate stands high.' },
+      { p: 'p3', shows: 'The plate has gone down.' },
+    ],
+  },
+  story: {
+    title: 'The pump',
+    paragraphs: [
+      { id: 'p1', text: 'A man had a pump.', quote: false },
+      { id: 'p2', text: 'The plate stands high.', quote: false },
+      { id: 'p3', text: 'It goes down, and Air has nowhere to go.', quote: false },
+    ],
+    thread: { object: 'the plate', opens: '', closes: '' },
+  },
+});
+const PUMP = `function draw(ctx, u) {
+  ctx.fillStyle = '#14120D';
+  ctx.fillRect(100, 40, 16, 270); ctx.fillRect(280, 40, 16, 270);
+  ctx.fillRect(118, [80, 200][u], 160, 30);
+  ctx.font = '14px Instrument'; ctx.fillText('AIR', 180, 260);
+}`;
+
+describe('running a program', () => {
+  it('writes down what it tells its canvas, and where in the program', () => {
+    const recorded = run(PUMP);
+    if (recorded.kind !== 'drawn') throw new Error(recorded.why);
+    const rects = recorded.pictures.map((commands) => commands.filter(([name]) => name === 'fillRect'));
+    expect(rects[0]).toHaveLength(3);
+    expect(rects[0]?.[2]?.[1]).toBe(rects[1]?.[2]?.[1]);
+    expect(rects[0]?.[0]?.[1]).not.toBe(rects[0]?.[1]?.[1]);
+  });
+  it('says why it stops', () => {
+    expect(run('const x = 1;')).toEqual({ kind: 'stopped', why: 'there is no function called draw' });
+    expect(run('function draw(ctx) { ctx.createLinearGradient(0, 0, 1, 1); }')).toMatchObject({
+      why: expect.stringContaining('ctx.createLinearGradient is not there') as string,
+    });
+    expect(run('function draw(ctx) { for (;;) ctx.fillRect(0, 0, 1, 1); }')).toMatchObject({
+      why: expect.stringContaining('more than 20000 commands') as string,
+    });
+  });
+});
+
+describe('from commands to marks', () => {
+  it('puts every point where the shifts and turns put it', () => {
+    const [picture] = drawn(
+      'ctx.save(); ctx.translate(100, 50); ctx.rotate(Math.PI / 2); ctx.fillRect(0, 0, 20, 10); ctx.restore(); ctx.fillRect(1, 2, 3, 4);',
+      1,
+    );
+    const spots = picture?.marks[0]?.paths[0]?.map((spot) => spot.map(Math.round));
+    expect(spots).toEqual([
+      [100, 50],
+      [100, 70],
+      [90, 70],
+      [90, 50],
+    ]);
+    expect(picture?.marks[1]?.paths[0]?.[0]).toEqual([1, 2]);
+  });
+  it('leaves out a painted background and what lies outside the sheet', () => {
+    const [picture] = drawn(
+      "ctx.fillStyle = '#F2E8D0'; ctx.fillRect(0, 0, 412, 340); ctx.fillRect(500, 0, 20, 20); ctx.fillRect(50, 50, 20, 20);",
+      1,
+    );
+    expect(picture?.marks).toHaveLength(1);
+  });
+  it('knows a colour by the nearest of ours', () => {
+    expect(colourOf('#000')).toEqual({ tone: 'ink', alpha: 1 });
+    expect(colourOf('rgba(255, 220, 60, 0.5)')).toEqual({ tone: 'thread', alpha: 0.5 });
+    expect(colourOf('gradient')).toBeNull();
+  });
+  it('takes out the corners nobody would miss, the same ones in every picture', () => {
+    const line = (bend: number): Path => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((x) => [x * 10, x === 3 ? bend : 0]);
+    const [flat, bent] = withFewCorners([line(0), line(9)]);
+    expect(bent).toContainEqual([30, 9]);
+    expect(flat).toContainEqual([30, 0]);
+    expect(flat).toHaveLength(bent?.length ?? 0);
+    expect(flat?.length).toBeLessThan(9);
+  });
+});
+
+describe('the same part in the next picture', () => {
+  it('is the mark that the same place in the program made', () => {
+    const { marks } = toDrawing(
+      drawn('ctx.fillRect(10, [20, 200][u], 30, 30); if (u === 1) ctx.fillRect(200, 20, 30, 30);'),
+      '',
+    );
+    expect(marks.map(({ courses }) => courses.map((course) => course !== null))).toEqual([
+      [true, true],
+      [false, true],
+    ]);
+  });
+  it('is found again when another place in the program drew it', () => {
+    const { marks } = toDrawing(
+      drawn('if (u === 0) { ctx.fillRect(10, 20, 80, 30); } else { ctx.fillRect(10, 30, 80, 30); }'),
+      '',
+    );
+    expect(marks).toHaveLength(1);
+  });
+  it('keeps what lies in front in front', () => {
+    const pictures = drawn(
+      "const a = () => { ctx.fillStyle = '#14120D'; ctx.fillRect(10, 10, 50, 50); }; const b = () => { ctx.fillStyle = '#71868C'; ctx.fillRect(20, 20, 50, 50); }; if (u === 0) { a(); b(); } else { b(); a(); }",
+    );
+    const { marks } = toDrawing(pictures, '');
+    const order = (picture: number) =>
+      marks.filter(({ courses }) => (courses[picture] ?? null) !== null).map(({ tone }) => tone);
+    expect(order(0)).toEqual(['ink', 'water']);
+    expect(order(1)).toEqual(['water', 'ink']);
+  });
+  it('holds no point twice when nothing moved', () => {
+    const { marks } = toDrawing(drawn('ctx.fillRect(10, 20, 30, 30);', 3), '');
+    expect(marks[0]?.courses).toEqual([[[20, 40, 80, 40, 80, 100, 20, 100]], 0, 0]);
+  });
+});
+
+describe('reading a sketch', () => {
+  it('keeps the drawing, and writes a name as the text writes it', () => {
+    const read = readSketch(run(PUMP), wanted());
+    expect(read).toMatchObject({ ok: true, value: { names: [[{ text: 'Air' }], [{ text: 'Air' }]] } });
+  });
+  it('says what is wrong with a picture', () => {
+    const problems = (program: string, thread = false): string => {
+      const read = readSketch(run(program), wanted(thread));
+      return read.ok ? '' : read.faults.map(({ at, problem }) => `${at}: ${problem}`).join(' | ');
+    };
+    expect(problems('function draw(ctx, u) { ctx.fillRect(10, 10, 20, 20); }')).toContain(
+      'u = 0: there is next to nothing',
+    );
+    expect(problems(PUMP.replace('[80, 200][u]', '80'))).toContain('u = 1: it is the same picture');
+    expect(problems(PUMP.replace("'AIR'", "'PRESSURE'"))).toContain('"PRESSURE" must be a word of the text');
+    expect(problems(PUMP, true)).toContain('nothing is yellow; the plate must be');
+    expect(problems(PUMP.replace("'#14120D'", "'#FFD83A'"), true)).toBe('');
+  });
+  it('makes nothing yellow that is not the thread', () => {
+    const read = readSketch(run(PUMP.replace("'#14120D'", "'#FFD83A'")), wanted());
+    expect(read.ok && read.value.marks.map(({ tone }) => tone)).toEqual(['sand', 'sand', 'sand']);
+  });
+  it('is asked for with the whole story, and with what each picture shows', () => {
+    const { user } = askForSketch(wanted());
+    expect(user).toContain('\nA man had a pump.\n[u = 0] The plate stands high.');
+    expect(user).toContain('u = 1: The plate has gone down.');
+    expect(programOf('Here:\n```js\nfunction draw() {}\n```')).toBe('function draw() {}\n');
+  });
+});

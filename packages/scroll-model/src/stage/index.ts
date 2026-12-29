@@ -8,6 +8,16 @@ export { boundsOf, Drawing, Stroke, TONES, type Point, type Tone } from './drawi
 export * from './language.js';
 export { PIECE_NAMES, PIECES, type PieceEntry, type PieceName } from './pieces/index.js';
 export * from './places.js';
+export {
+  SKETCH_LIMITS,
+  SKETCH_SHEET,
+  SKETCH_TONES,
+  SketchDrawing,
+  type Course,
+  type SketchMark,
+  type SketchName,
+  type SketchTone,
+} from './sketch.js';
 export type {
   BenchFrame,
   BenchPartFrame,
@@ -21,6 +31,8 @@ export type {
   PlacedThing,
   PlacedWords,
   SceneFrame,
+  SketchFrame,
+  SketchMarkFrame,
   StageFrame,
   Support,
 } from './layout/frame.js';

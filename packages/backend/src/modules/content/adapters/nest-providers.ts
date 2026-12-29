@@ -408,6 +408,7 @@ export { makeMediaAccess } from './media-access.js';
 
 /** Composition-only factory for the worker's bounded, nonpersonal Scroll operator. */
 export { makeProduceScroll as produceScrollUseCase } from '../production/produce.js';
+export { makeProgramRecorder } from './story-program.js';
 export { makeStoryStills } from './story-stills.js';
 /** The operator's `content propose-recipes` and `content recipes`: stored recipes for the planets that exist (#674, D-412). */
 export { makeProposeRecipes, previewRecipeProposal, type ProposeRecipesResult } from '../production/propose-recipes.js';

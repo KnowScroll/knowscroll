@@ -156,8 +156,22 @@ function tidyWords(told: Json, text: TextOfStory): Json {
 function kindOf(stage: Fields): Json {
   if (stage.kind !== undefined) return stage.kind;
   if (stage.things !== undefined) return 'scene';
-  return stage.places === undefined ? 'bench' : 'map';
+  if (stage.parts !== undefined) return 'bench';
+  return stage.places === undefined ? 'sketch' : 'map';
 }
+
+/** A sketch is asked for in words. What else the reply says about it belongs to whoever draws it. */
+const tidySketch = ({ sheet, words, thread }: Fields, beats: readonly Json[]): Json => ({
+  kind: 'sketch',
+  sheet,
+  words,
+  thread: thread === true,
+  beats: beats.map((beat) =>
+    isFields(beat)
+      ? { p: beat.p, shows: beat.shows, ...(beat.number === undefined ? {} : { number: beat.number }) }
+      : beat,
+  ),
+});
 
 export function tidyStage(stage: Json, text: TextOfStory): Json {
   if (!isFields(stage)) return stage;
@@ -173,6 +187,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
       beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),
     };
   }
+  if (kind === 'sketch') return tidySketch(stage, beats);
   if (kind !== 'bench') return { ...stage, kind, beats };
   return {
     ...stage,
@@ -185,7 +200,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
 }
 
 /** What a reader reads, or what names a paragraph, is never an id of a thing. */
-const NO_IDS: ReadonlySet<string> = new Set(['text', 'sign', 'name', 'words', 'number', 'when', 'p']);
+const NO_IDS: ReadonlySet<string> = new Set(['text', 'sign', 'name', 'words', 'shows', 'number', 'when', 'p']);
 const keysOf = (value: Json): readonly string[] => (isFields(value) ? Object.keys(value) : []);
 const plainId = (id: string): string =>
   id

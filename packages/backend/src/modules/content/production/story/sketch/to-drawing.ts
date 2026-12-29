@@ -1,0 +1,60 @@
+import type { Course, SketchDrawing, SketchMark, SketchName } from '@knowscroll/scroll-model/stage';
+import { withFewCorners } from './few-corners.js';
+import type { DrawnPicture, Path } from './replay.js';
+import { tracksOf, type Track } from './same-part.js';
+
+/** Everything on a sheet is kept in halves of a unit; what is far outside does not have to be exact. */
+const FAR = 2000;
+const inHalves = (value: number): number => Math.min(FAR, Math.max(-FAR, Math.round(value * 2)));
+const flat = (path: Path): number[] => path.flatMap(([x, y]) => [inHalves(x), inHalves(y)]);
+
+/** The course of a part in every picture. One that lies as it did before says so, and holds no points again. */
+function coursesOf(track: Track): Course[] {
+  const there = track.flatMap((mark) => (mark === null ? [] : [mark]));
+  const lines = (there[0]?.paths ?? []).map((_, line) => withFewCorners(there.map((mark) => mark.paths[line] ?? [])));
+  const seen = new Map<string, number>();
+  let time = -1;
+  return track.map((mark, picture) => {
+    if (mark === null) return null;
+    time += 1;
+    const course = lines.map((line) => flat(line[time] ?? []));
+    const key = JSON.stringify(course);
+    const earlier = seen.get(key);
+    if (earlier !== undefined) return earlier;
+    seen.set(key, picture);
+    return course;
+  });
+}
+
+function markOf(track: Track): SketchMark[] {
+  const first = track.find((mark) => mark !== null);
+  if (first === undefined || first === null) return [];
+  const { ink, colour, width, dashed } = first;
+  const common = {
+    tone: colour.tone,
+    ...(colour.alpha > 0.95 ? {} : { light: Math.max(0.05, Math.round(colour.alpha * 100) / 100) }),
+    courses: coursesOf(track),
+  };
+  if (ink === 'fill') return [{ ink, ...common }];
+  const wide = Math.min(60, Math.max(1.4, Math.round(width * 10) / 10));
+  return [{ ink, width: wide, ...(dashed ? { dashed } : {}), ...common }];
+}
+
+/** A word as the text writes it. The program may shout it; null when the text does not hold it. */
+export function asWritten(word: string, text: string): string | null {
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  return at < 0 || word === '' ? null : text.slice(at, at + word.length);
+}
+
+/** The pictures as they are kept: every part once, with its course in each paragraph, and the names that are words of the text. */
+export function toDrawing(pictures: readonly DrawnPicture[], text: string): SketchDrawing {
+  return {
+    marks: tracksOf(pictures).flatMap(markOf),
+    names: pictures.map(({ words }) =>
+      words.flatMap(({ text: word, at }): SketchName[] => {
+        const written = asWritten(word, text);
+        return written === null ? [] : [{ text: written, at: [inHalves(at[0]), inHalves(at[1])] }];
+      }),
+    ),
+  };
+}

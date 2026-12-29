@@ -3,7 +3,7 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_SKETCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
@@ -42,18 +42,20 @@ describe('the examples the model is shown', () => {
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
 
-  it.each([
-    [0, 'plunger'],
-    [1, 'red'],
-  ] as const)('hold benches that pass it too (%i)', (index, thread) => {
-    const { bench } = EXAMPLE_BENCHES[index];
-    const story = bench.beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false }));
-    const checked = checkStaging(
-      { language: STAGE_LANGUAGE_VERSION, thread, drawings: [], stages: [bench] },
-      'How it works',
-      story,
+  it('hold sketches that a stage writer may ask for', () => {
+    const sketches = EXAMPLE_SKETCHES.map(({ sketch }) => sketch);
+    const input: StageWriterInput = {
+      title: 'How it works',
+      paragraphs: sketches.flatMap(({ beats }) =>
+        beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false })),
+      ),
+      thread: { object: '', opens: '', closes: '' },
+    };
+    const read = readPictures(
+      JSON.stringify({ thread: 'air', stages: sketches.map((each) => ({ ...each, thread: true })) }),
+      input,
     );
-    expect(checked.ok ? [] : checked.faults).toEqual([]);
+    expect(problems(read)).toBe('');
   });
 });
 
@@ -291,9 +293,10 @@ describe('the pictures step', () => {
   });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'plunger', '- piston:'])
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'bicycle pump', 'SKETCHES:'])
       expect(system).toContain(word);
-    expect(system.length).toBeLessThan(40_000);
+    // A role holds this much (`reasoning`), and a rule that is cut off is lost.
+    expect(system.length).toBeLessThan(32_768);
   });
 });
 

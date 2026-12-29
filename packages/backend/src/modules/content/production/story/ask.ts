@@ -18,7 +18,8 @@ export const failed = (step: string, faults: readonly Fault[]): Unfinished => ({
 export interface Mendable<Value> {
   readonly name: string;
   readonly request: StepRequest;
-  readonly read: (reply: string) => StepResult<Value>;
+  /** Reading a drawing program means running it, and that takes a while. */
+  readonly read: (reply: string) => StepResult<Value> | Promise<StepResult<Value>>;
   readonly mend: (reply: string, faults: readonly Fault[]) => StepRequest;
   /** Lays a repair that sends only what changed over the whole answer; without it a repair is a whole answer. */
   readonly lay?: (before: string, repair: string) => string;
@@ -37,11 +38,11 @@ export async function askOnce<Value>(ask: Ask, step: Mendable<Value>): Promise<A
   const laid = (before: string | undefined, reply: string): string =>
     lay === undefined || before === undefined ? reply : lay(before, reply);
   let answer = laid(over, await ask(name, request));
-  let result = read(answer);
+  let result = await read(answer);
   for (const again of ['mended', 'mended-again']) {
     if (result.ok) break;
     answer = laid(answer, await ask(`${name}-${again}`, mend(answer, result.faults)));
-    result = read(answer);
+    result = await read(answer);
   }
   return { answer, result };
 }

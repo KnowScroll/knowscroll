@@ -14,6 +14,7 @@ import {
   STORY_EDITOR_VERSION,
   STORY_PLAN_VERSION,
   STORY_WRITER_VERSION,
+  SKETCH_WRITER_VERSION,
   THING_MAKER_VERSION,
   type Ask,
   type Eyes,
@@ -33,6 +34,7 @@ export interface StoryModels {
   /** Over the model that sees, for this one question and its pictures. */
   readonly eyeFor: (request: LookRequest) => ProductionReasoningHarness;
   readonly draw: Eyes['draw'];
+  readonly record: Eyes['record'];
   /** What all steps together may spend in a day. */
   readonly budget: BudgetCap;
 }
@@ -80,6 +82,7 @@ export function versionOfStep(step: string): string {
   if (step.startsWith('facts')) return FACT_CHECK_VERSION;
   if (step.startsWith('pictures')) return STAGE_WRITER_VERSION;
   if (step.startsWith('thing-')) return THING_MAKER_VERSION;
+  if (step.startsWith('sketch-')) return SKETCH_WRITER_VERSION;
   if (step.startsWith('seen-') || step.startsWith('right-')) return PICTURE_CHECK_VERSION;
   throw new Error(`no version is known for the story step ${step}`);
 }
