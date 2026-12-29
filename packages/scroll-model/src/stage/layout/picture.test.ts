@@ -76,30 +76,43 @@ describe('where the layout puts things', () => {
     expect(sceneAt(staging, 1).number).toMatchObject({ alpha: 1 });
   });
 
+  const dated = (stage: object) =>
+    sceneAt(
+      Staging.parse({
+        language: 'stage-language.v1',
+        thread: 'one',
+        drawings: [],
+        stages: [
+          {
+            kind: 'scene',
+            place: 'square',
+            light: 'day',
+            beats: [{ p: 'p1', shot: 'alone', main: 'one' }],
+            ...stage,
+          },
+        ],
+      }),
+      1,
+    );
+
   it('hands on the year, and without one tells whether something of today stands in the stage', () => {
-    const dated = (stage: object) =>
-      sceneAt(
-        Staging.parse({
-          language: 'stage-language.v1',
-          thread: 'one',
-          drawings: [],
-          stages: [
-            {
-              kind: 'scene',
-              place: 'square',
-              light: 'day',
-              beats: [{ p: 'p1', shot: 'alone', main: 'one' }],
-              ...stage,
-            },
-          ],
-        }),
-        1,
-      );
     const old = { one: { is: 'book' } };
     const today = { one: { is: 'book' }, two: { is: 'car', look: 'modern' } };
     expect(dated({ year: 1882, things: today })).toMatchObject({ year: 1882, ofToday: false });
     expect(dated({ things: old })).toMatchObject({ year: undefined, ofToday: false });
     expect(dated({ things: today })).toMatchObject({ year: undefined, ofToday: true });
+  });
+
+  it('takes its year from what stands there when the stage gives none, and the dress of 1880 cannot be true', () => {
+    const person = (look: string) => ({ is: 'person', look });
+    const yearWith = (things: object) => dated({ things: { one: { is: 'book' }, ...things } }).year;
+    expect(yearWith({ two: person('knight') })).toBe(1560);
+    expect(yearWith({ two: person('man-1700s'), three: { is: 'crowd' } })).toBe(1780);
+    expect(yearWith({ two: person('roman') })).toBe(560);
+    expect(yearWith({ two: { is: 'car', look: 'old' } })).toBe(1906);
+    // The dress of 1880 will do, or the two never met: nothing is decided.
+    expect(yearWith({ two: person('man') })).toBeUndefined();
+    expect(yearWith({ two: person('knight'), three: person('man') })).toBeUndefined();
   });
 
   it('does not come close while a big number stands above', () => {
