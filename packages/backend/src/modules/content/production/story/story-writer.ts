@@ -85,6 +85,7 @@ export const TRUTH_RULES = `THE TRUTH
 - What is true of such things in general is told in general: "A cell that meets a germ folds itself around it." Never as if it had happened to this one, on this day, when no passage says so.
 - "So", "because" and "that is why" stand only where a passage gives that reason. One thing after another is not cause and effect. Keep the order in which things happened.
 - When a newer passage corrects an old report, tell the newer one, or say whose report it was.
+- What was found out later is never what somebody in the story saw, knew or meant. Tell it as what is known now, or leave it out.
 - A real doubt is said in the sentence where it belongs: "Nobody saw them go." What somebody only believed or worked out afterwards is told as theirs and in its place: "He thought the sea had taken them", not "The sea took them".
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
 - A quotation is a paragraph of its own, in the person's own mouth: only words that stand between quotation marks in a passage, never a sentence that a passage tells about them. Word for word and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
@@ -99,6 +100,7 @@ You get a plan with the beats of the story, and the passages it rests on. The pl
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 15 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. One or two are a single short line, and they stand where it matters.
 - It is a picture book. Each paragraph is a page with a picture of its own: each beat of the plan is one, and each step of "inside" is one too. No picture stands over two paragraphs, and none comes twice.
+- One paragraph is one moment in one place. Another day or another place is another paragraph.
 - A paragraph tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that.
 - What somebody thought, wanted, doubted, was told or was called never has a page of its own, and neither has what it would cost them. It is a sentence in the paragraph of the moment that can be seen: "He had written to two hundred doctors. Nobody had answered."
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.

@@ -56,10 +56,15 @@ export async function tellStory(
   ask: Ask,
   research: StoryResearch,
 ): Promise<({ readonly kind: 'told' } & ToldStory) | NoStory | Unfinished> {
+  let slips: 'told' | 'let-pass' = 'told';
   const { result: found } = await askOnce(ask, {
     name: 'plan',
     request: askForStory(research),
-    read: (reply) => readStory(reply, research),
+    read: (reply) => {
+      const read = readStory(reply, research, slips);
+      slips = 'let-pass';
+      return read;
+    },
     mend: (reply, faults) => askToMendStory(research, reply, faults),
   });
   if (!found.ok) return failed('plan', found.faults);

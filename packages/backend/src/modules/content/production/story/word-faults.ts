@@ -8,6 +8,7 @@ import {
   type StoryWriterInput,
   type WrittenStory,
 } from './story-writer.js';
+import { INSIDE_PAGES, insideOnes } from './inside-pages.js';
 import { quotationFault } from './quotation.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
@@ -121,6 +122,12 @@ function styleFaults(story: WrittenStory): Fault[] {
     if (aside !== null) faults.push({ at, problem: `"${aside[0]}" talks about the telling; just tell` });
   });
   faults.push(...heldFaults(story));
+  const inside = insideOnes(story.paragraphs);
+  if (inside.length > INSIDE_PAGES.paragraphs)
+    faults.push({
+      at: 'paragraphs',
+      problem: `${String(inside.length)} of them (${inside.join(', ')}) play inside a thing; at most ${String(INSIDE_PAGES.paragraphs)} may. Keep the steps that the story turns on, tell what people did out in the world instead of the others, and send all paragraphs again`,
+    });
   const counted = story.paragraphs.length;
   if (counted < STORY_LIMITS.paragraphs.min || counted > STORY_LIMITS.paragraphs.max)
     faults.push({

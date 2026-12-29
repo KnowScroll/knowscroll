@@ -86,6 +86,13 @@ describe('the story step', () => {
     for (const inside of [{ beat: 2, steps: [step, step] }, [{ beat: 2, steps: [step, step] }], [step, step]])
       expect(problems(readStory(planned('e1', inside), asked))).toBe('');
   });
+  it('is told once that its beats play inside a thing', () => {
+    const under = planned('e1').replaceAll('a dark lamp', 'a cutaway of the rock under the lamp');
+    expect(problems(readStory(under, input))).toContain(
+      '5 of them (1, 2, 3, 4, 5, counted from 1) play inside a thing',
+    );
+    expect(readStory(under, input, 'let-pass')).toMatchObject({ ok: true });
+  });
   it('finds the end of a plan in `inside`, where a model forgot to close that part', () => {
     const { thread, lastLine, ...rest } = JSON.parse(planned('e1')) as Record<string, unknown>;
     const step = { text: 'the lamp turns', cites: ['e1'] };
@@ -288,6 +295,14 @@ describe('the words step', () => {
     expect(problems(read({ text: heavy, strong: [], cites: ['e1'] }))).toContain('encyclopedia (compartment,');
     const light = 'The pocket turned sour, and whatever was in it began to come apart.';
     expect(problems(read({ text: light, strong: [], cites: ['e1'] }))).not.toContain('encyclopedia');
+  });
+  it('counts the paragraphs that play inside a thing', () => {
+    const under = (many: number) =>
+      story(good).paragraphs.map((each, index) =>
+        index < many ? { ...each, see: `Cell ${LETTERS[index] ?? ''} cut open.` } : each,
+      );
+    expect(problems(read(good, { paragraphs: under(5) }))).toContain('5 of them (0, 1, 2, 3, 4) play inside a thing');
+    expect(problems(read(good, { paragraphs: under(4) }))).toBe('');
   });
   it('refuses more numbers than anybody remembers', () => {
     const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };

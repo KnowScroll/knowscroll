@@ -27,7 +27,9 @@ For each picture say, in this order:
   a flow or a movement goes the wrong way, or begins where it cannot;
   a name stands on or beside another part than the one it means, far from its part, over another name, or names something that is not drawn; an empty box where a name should be;
   a state comes too early or too late: something is full, broken, open or gone that the words tell of only later, or no longer;
-  a number, a sign or a thing of another time that the words do not have.
+  a number, a sign or a thing of another time that the words do not have;
+  something has another shape or colour than in the picture before, or is full, empty or gone, and the words tell of no such change;
+  a grown animal where the words have its larva or its egg, or a whole thing where they have a part of it.
 4. "verdict":
 - "good": "sees" is the real thing, it does what "new" tells, and there is no fault from the list that a reader would notice in five seconds.
 - "weak": nothing wrong is learned, but "new" is not seen, or is hard to find.

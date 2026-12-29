@@ -26,6 +26,8 @@ A good picture shows the ONE thing its paragraph tells, large and clear, doing w
 - Four or five large parts are better than fifteen small ones. Each has its own unmistakable outline: a wheel has spokes, a hand has fingers, a boiler has rivets and a fire under it. Something alive is never an empty circle: a cell has a soft uneven edge, a dark nucleus and grains; a germ is a rod or a ball with a skin. A person is seen from the side, in clothes of their time, with a face, two arms and hands that touch what they work on.
 - What makes it move must be seen: a hand, a flame, a wheel, or thick black arrows where air, water or a weight presses.
 - Every picture shows something its paragraph tells and the one before did not: a part that has moved, a flow that has begun, a gate that has opened.
+- What the words do not change stays as it was, from picture to picture: its shape, its colour, whether it is full or empty. Water is '${water}' in all of them.
+- Nothing lies over the thing its paragraph is about. When many gather round one, leave the one in sight.
 - What is joined moves together. Nothing hangs loose in the air, and nothing passes through something solid.
 
 Write one plain JavaScript function and nothing else: function draw(ctx, u) { ... }
