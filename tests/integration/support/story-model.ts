@@ -46,6 +46,7 @@ const citesOf = (index: number): string[] => {
     .slice(0, 6);
 };
 
+/** Told in the older way, with a picture for every paragraph: one repair asks for fewer, gets none, and the story stays as it is. */
 const story = {
   title,
   dek,
@@ -53,7 +54,7 @@ const story = {
   paragraphs: MANCHESTER_PARTS.paragraphs.map((each, index) =>
     each.kind === 'quote'
       ? { quote: each.text, by: each.by, cites: citesOf(index), see: 'the same' }
-      : { text: each.text, strong: each.strong.slice(0, 1), cites: citesOf(index), see: 'the same' },
+      : { text: each.text, strong: each.strong.slice(0, 1), cites: citesOf(index), see: each.text.slice(0, 200) },
   ),
 };
 const beat = { link: 'but', what: 'The money leaves the town', see: 'a coach on a road', strong: [], cites: ['e1'] };

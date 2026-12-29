@@ -111,6 +111,19 @@ describe('checking a staging', () => {
     const again = { ...lamp, beats: [...lamp.beats, { ...lamp.beats[1], p: 'p3' }] };
     expect(faults(staging(again), paragraphs).join()).toContain('same as the one before');
   });
+  it('lets a map stay for two more paragraphs, and no longer', () => {
+    const map = (count: number) => ({
+      kind: 'map',
+      land: 'island',
+      light: 'night',
+      places: { lamp: { name: 'rock', where: 'middle', as: 'lighthouse' } },
+      beats: Array.from({ length: count }, (_, index) => ({ p: `p${index + 1}`, show: ['lamp'] })),
+    });
+    const text = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `p${index + 1}`, text: 'The rock.', quote: false }));
+    expect(faults(staging(map(3)), text(3))).toEqual([]);
+    expect(faults(staging(map(4)), text(4)).join()).toContain('stays still for more than 2');
+  });
 
   it('says where a wrong shape is', () => {
     expect(faults(staging({ ...lamp, light: 'noon' })).join()).toContain('stages.0.light');

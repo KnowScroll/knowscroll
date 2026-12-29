@@ -1,9 +1,10 @@
-import { checkStaging, type StagedParagraph } from '@knowscroll/scroll-model/admission';
+import { checkStaging } from '@knowscroll/scroll-model/admission';
 import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_SKETCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import type { Page } from './pages.js';
+import { EXAMPLE_PAGES, EXAMPLE_SKETCHES, EXAMPLE_STAGING } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
@@ -22,22 +23,18 @@ const passages = [
   passage('e2', 'The relief keeper said: "The clock was stopped, the beds were empty and the gate was shut."'),
   passage('e3', 'That day, he said, was the longest of his life. He called and nobody came.'),
 ];
+const page = (id: string, text: string): Page => ({ id, text, more: [], see: text, quote: false });
 const problems = (result: {
   readonly ok: boolean;
   readonly faults?: readonly { readonly problem: string }[];
 }): string => (result.faults ?? []).map((fault) => fault.problem).join(' | ');
 
 describe('the examples the model is shown', () => {
-  const paragraphs: readonly StagedParagraph[] = EXAMPLE_TEXT.split('\n').map((line) => {
-    const [, id = '', quote, text = ''] = /^(p\d+)( \(quotation\))?: (.*)$/u.exec(line) ?? [];
-    return { id, text, quote: quote !== undefined };
-  });
-
   it('pass the check that the model has to pass', () => {
     const checked = checkStaging(
       { language: STAGE_LANGUAGE_VERSION, drawings: [], ...EXAMPLE_STAGING },
       'The money left by coach',
-      paragraphs,
+      EXAMPLE_PAGES,
     );
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
@@ -46,9 +43,7 @@ describe('the examples the model is shown', () => {
     const sketches = EXAMPLE_SKETCHES.map(({ sketch }) => sketch);
     const input: StageWriterInput = {
       title: 'How it works',
-      paragraphs: sketches.flatMap(({ beats }) =>
-        beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false })),
-      ),
+      pages: sketches.flatMap(({ beats }) => beats.map(({ p }) => page(p, 'Something moves.'))),
       thread: { object: '', opens: '', closes: '' },
     };
     const read = readPictures(
@@ -112,7 +107,12 @@ describe('the words step', () => {
     questions: ['Who came to the rock first?'],
     paragraphs: [
       { see: 'A lamp on a rock in the sea.', ...first },
-      ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), strong: [], cites: [], see: 'the same' })),
+      ...Array.from({ length: 11 }, (_, index) => ({
+        text: filler(index),
+        strong: [],
+        cites: [],
+        see: index % 3 === 2 ? `Keeper ${LETTERS[index] ?? ''} on the stairs.` : 'the same',
+      })),
     ],
   });
   /** Everything code finds in one answer: its shape first, then its words. */
@@ -237,6 +237,34 @@ describe('the words step', () => {
     const next = { ...second, see: 'Three men climb the stairs of the lighthouse.' };
     expect(problems(read(good, { paragraphs: [first, next, ...rest] }))).toBe('');
   });
+  it('lets the story end on the thing it began with', () => {
+    const { paragraphs } = story(good);
+    const end = { ...paragraphs[11], see: good.see };
+    expect(problems(read(good, { paragraphs: [...paragraphs.slice(0, 11), end] }))).toBe('');
+  });
+  it('wants few pictures, and none that lasts too long', () => {
+    const { paragraphs } = story(good);
+    const seeing = (see: (index: number) => string) => ({
+      paragraphs: paragraphs.map((each, index) => (index === 0 ? each : { ...each, see: see(index) })),
+    });
+    expect(
+      problems(
+        read(
+          good,
+          seeing((index) => `Picture ${String(index)}`),
+        ),
+      ),
+    ).toContain('12 different pictures');
+    expect(
+      problems(
+        read(
+          good,
+          seeing(() => 'the same'),
+        ),
+      ),
+    ).toContain('12th paragraph under one picture');
+    expect(problems(read({ ...good, see: 'the same' }))).toContain('no picture before it');
+  });
   it('asks for what there is to see in every paragraph', () => {
     expect(problems(read({ ...good, see: undefined }))).not.toBe('');
   });
@@ -258,10 +286,7 @@ describe('the words step', () => {
 describe('the pictures step', () => {
   const input: StageWriterInput = {
     title: 'The dark lamp',
-    paragraphs: [
-      { id: 'p1', text: 'The lamp stood on a rock.', quote: false },
-      { id: 'p2', text: 'One night it went dark.', quote: false },
-    ],
+    pages: [page('p1', 'The lamp stood on a rock.'), page('p2', 'One night it went dark.')],
     thread: { object: 'the lamp', opens: 'It burns.', closes: 'It is dark.' },
   };
   const scene = {
@@ -318,7 +343,7 @@ describe('the pictures step', () => {
     expect(lay({ 0: { light: 'dusk' } })).toEqual(['dusk', 'day', 'day']);
   });
   it('wants a year for every scene of a story with a date, and nothing of another century in it', () => {
-    const dated = { ...input, paragraphs: [{ id: 'p1', text: 'In 1846 he drew a watch.', quote: false }] };
+    const dated = { ...input, pages: [page('p1', 'In 1846 he drew a watch.')] };
     const faultsOf = (stage: object, more: object = {}): string => {
       const scene = {
         kind: 'scene',

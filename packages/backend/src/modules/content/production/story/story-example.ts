@@ -24,31 +24,27 @@ export const STORY_EXAMPLE_INSIDE = `The cloudy cup
 A young doctor was sure he knew what makes holes in stomachs. Nobody would test it, so he drank it.
 
 In 1984, in Perth, a doctor stirred a dish of bacteria into a cup of broth.
-  [see: Marshall tips a flat dish over a cup on the bench of a laboratory.]
+  [see: A doctor in a laboratory lifts a cup to his mouth.]
 Then Barry Marshall drank it.
-  [see: He puts his head back and empties the cup.]
+  [see: the same]
 For two years he had been telling other doctors that they were wrong about ulcers. Ulcers came from worry, they said. You took pills against the acid, and you took them for life.
-  [see: A patient at a table with a row of pill bottles, and a doctor who holds out one more.]
+  [see: A patient sits at a table with a row of pill bottles.]
 Marshall and his colleague Robin Warren had seen something else. In the stomachs of the sick there were small bent bacteria, again and again.
-  [see: Very near: the wall of a stomach with small bent bacteria on it.]
+  [see: Two men in a laboratory, one of them bent over a microscope.]
 Nothing can live in all that acid, the others answered. He tried to make piglets ill with them. The piglets stayed well.
-  [see: Three lively piglets, and Marshall, who looks down at them.]
+  [see: Marshall looks down at three lively piglets.]
 That left one animal to try.
   [see: the same]
 For a few days nothing happened. Then he woke early and ran to the bathroom.
-  [see: Marshall runs from his bed to a door, at dawn.]
-On the eighth day a colleague let a thin tube down his throat and took a crumb of his stomach.
-  [see: Marshall lies on a table; a man bends over him and holds a long thin tube.]
-Under the microscope, there they were.
-  [see: A man at a microscope, and beside him, large, what he sees: small bent bacteria.]
+  [see: A man runs from his bed at dawn.]
+On the eighth day a colleague let a thin tube down his throat and took a crumb of his stomach. Under the microscope, there they were.
+  [see: Very near: small bent bacteria on the wall of a stomach.]
+He swallowed antibiotics, and he was well again.
+  [see: the same]
 They had come through the acid because each of them wears a cloud. It makes the acid around it weak.
-  [see: Very near: one bent bacterium in sharp yellow liquid, with a pale cloud around it.]
-Inside the cloud it turns like a corkscrew and bores into the slime that covers the wall of the stomach.
-  [see: The bacterium, half in the thick layer of slime, on its way to the wall below.]
-Behind the slime no acid can reach it. The wall around it swells and gets sore.
-  [see: The bacterium behind the slime, on the wall, which is red and swollen there.]
-Marshall swallowed antibiotics, and he was well again.
-  [see: Marshall stands upright by the window with a pill bottle in his hand.]
+  [see: One bent bacterium, large, in sharp yellow liquid, with a pale cloud around it.]
+Inside the cloud it turns like a corkscrew and bores into the slime that covers the wall of the stomach. Behind the slime no acid can reach it.
+  [see: The same bacterium, now half inside a thick layer of slime, with the wall under it.]
 In 2005 he and Warren were drinking a beer together when the telephone rang. It was Stockholm.
   [see: Two men at a table with two glasses, and a telephone that rings.]
 All of it had fitted into one cup.

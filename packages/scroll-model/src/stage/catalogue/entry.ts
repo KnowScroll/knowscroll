@@ -30,6 +30,10 @@ export interface ThingEntry {
   readonly looks?: readonly [string, ...string[]];
   /** How many of it one drawing can hold. */
   readonly count?: readonly [least: number, most: number];
+  /** How many there are when the writer gives no number. Without this it is the least that the drawing holds. */
+  readonly usually?: number;
+  /** A few of it take less than its whole width: this much, and so much more for each. */
+  readonly few?: readonly [room: number, each: number];
   /** It has a sign, a plate or a page that can carry a word of at most this many letters. */
   readonly lettering?: number;
   /** It has something that can be the one yellow thing of the story: a light, metal, a flag, a page. */

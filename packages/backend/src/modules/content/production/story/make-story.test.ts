@@ -38,7 +38,12 @@ const told = (first: string): WrittenStory => ({
   questions: ['Who came to the rock first?'],
   paragraphs: [
     { text: first, strong: [], cites: ['e1'], see: 'A lamp on a rock.' },
-    ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), strong: [], cites: [], see: 'the same' })),
+    ...Array.from({ length: 12 }, (_, index) => ({
+      text: filler(index),
+      strong: [],
+      cites: [],
+      see: index % 3 === 2 ? `Room ${String(index)}.` : 'the same',
+    })),
   ],
 });
 const RIGHT = 'The lamp was dark.';

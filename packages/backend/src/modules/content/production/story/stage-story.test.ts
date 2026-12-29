@@ -104,7 +104,7 @@ describe('the approved story', () => {
     const { title, staging: approved, paragraphs } = MANCHESTER_PARTS;
     const input = {
       title,
-      paragraphs: paragraphs.map(({ id, text, kind }) => ({ id, text, quote: kind === 'quote' })),
+      pages: paragraphs.map(({ id, text, kind }) => ({ id, text, more: [], see: text, quote: kind === 'quote' })),
       thread: { object: 'the strongbox', opens: 'It leaves.', closes: 'It stays.' },
     };
     expect(readPictures(JSON.stringify({ thread: approved.thread, stages: approved.stages }), input)).toMatchObject({
@@ -114,6 +114,29 @@ describe('the approved story', () => {
 });
 
 describe('staging a story', () => {
+  it('asks for one picture for a page, and gives it to every paragraph of the page', async () => {
+    const { story, plan } = TOLD;
+    const stays = { text: 'It has burned all night.', strong: [], cites: [], see: 'the same' };
+    const told = { plan, story: { ...story, paragraphs: [...story.paragraphs.slice(0, 1), stays, stays] } };
+    const one = JSON.parse(staging('lamp', 'dark')) as { stages: { beats: object[] }[] };
+    one.stages[0]?.beats.splice(1);
+    const { ask, eyes, requests } = scripted({ pictures: JSON.stringify(one), 'right-0': '{"p1":{"verdict":"good"}}' });
+    expect(await stageStory(ask, eyes, told)).toMatchObject({
+      staging: {
+        stages: [
+          {
+            beats: [
+              { p: 'p1', shot: 'alone' },
+              { p: 'p2', shot: 'hold' },
+              { p: 'p3', shot: 'hold' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(requests.get('pictures')).toContain('under the same picture: It has burned all night.');
+  });
+
   it('is done when the eye finds nothing wrong', async () => {
     const { ask, eyes, asked } = scripted({ pictures: staging('lamp', 'dark'), 'right-0': GOOD });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', verdicts: { p2: { verdict: 'good' } } });

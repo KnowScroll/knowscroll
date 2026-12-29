@@ -1,5 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { SKETCH_LIMITS, SKETCH_SHEET, SketchDrawing, type SketchStage } from '@knowscroll/scroll-model/stage';
+import { wordsOfPage } from '../pages.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import { faultLines, type StepRequest, type StepResult } from '../step.js';
 import { TONE_COLOURS } from './colour.js';
@@ -53,17 +54,16 @@ export interface SketchToDraw {
   readonly before: string | null;
 }
 
-const textOf = ({ title, paragraphs }: StageWriterInput): string =>
-  [title, ...paragraphs.map(({ text }) => text)].join('\n');
+const textOf = ({ title, pages }: StageWriterInput): string => [title, ...pages.map(wordsOfPage)].join('\n');
 
 const goOnFrom = (program: string): string =>
   `\n\nTHE SKETCH BEFORE THIS ONE in the same story was drawn by this program:\n${program}\nWhat is in both sketches is the same thing to the reader: take its shapes, places, sizes and colours from there, as they were in the last picture, and change only what your pictures say. When yours shows something else, draw it new, in the same manner.`;
 
 export function askForSketch({ stage, story, before }: SketchToDraw): StepRequest {
   const drawn = new Map(stage.beats.map(({ p }, index) => [p, index]));
-  const lines = story.paragraphs.map(({ id, text }) => {
-    const u = drawn.get(id);
-    return `${u === undefined ? '' : `[u = ${String(u)}] `}${text}`;
+  const lines = story.pages.map((page) => {
+    const u = drawn.get(page.id);
+    return `${u === undefined ? '' : `[u = ${String(u)}] `}${wordsOfPage(page)}`;
   });
   const yellow = stage.thread
     ? `Yellow is ${story.thread.object}, and nothing else. It is in every picture where it can be seen.`

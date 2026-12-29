@@ -1,7 +1,14 @@
 import { countWords } from '@knowscroll/scroll-model/producer';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { bannedNames } from '../banned-names.js';
-import { STORY_LIMITS, wordsOfParagraph, type StoryWriterInput, type WrittenStory } from './story-writer.js';
+import {
+  staysWithPicture,
+  STORY_LIMITS,
+  wordsOfParagraph,
+  type StoryWriterInput,
+  type WrittenStory,
+} from './story-writer.js';
+import { pagesOf } from './pages.js';
 import { quotationFault } from './quotation.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
@@ -34,14 +41,40 @@ function sayTheSame(paragraphs: WrittenStory['paragraphs'], before: number, inde
   const { words, share } = sharedBy(wordsOfParagraph(one), wordsOfParagraph(other));
   return words >= SAME.words && share >= (index - before === 1 ? SAME.neighbours : SAME.anywhere);
 }
-/** An earlier paragraph that lets the reader see the very same thing. */
+/** An earlier paragraph that lets the reader see the very same thing. The last one may: a story often ends on the thing it began with. */
 function seenBefore(paragraphs: WrittenStory['paragraphs'], index: number): number {
   const see = paragraphs[index]?.see ?? '';
   return paragraphs.findIndex((paragraph, before) => {
-    if (before >= index) return false;
+    if (before >= index || index === paragraphs.length - 1) return false;
     const { words, share } = sharedBy(paragraph.see, see);
     return words >= SAME.words && share >= SAME.sight;
   });
+}
+
+/** Too many pictures, or one that has to last too long. */
+function pageFaults(story: WrittenStory): readonly Fault[] {
+  const { most, paragraphsUnderOne } = STORY_LIMITS.pictures;
+  const pages = pagesOf(story).filter(({ quote }) => !quote);
+  const [first] = story.paragraphs;
+  return [
+    ...(pages.length > most
+      ? [
+          {
+            at: 'paragraphs',
+            problem: `${String(pages.length)} different pictures; at most ${String(most)}. Put what belongs to one moment under one picture ("see": "the same"), leave the weakest moments out, and send all paragraphs again`,
+          },
+        ]
+      : []),
+    ...(first !== undefined && staysWithPicture(first)
+      ? [{ at: 'paragraphs.0', problem: 'there is no picture before it that it could stay with: say what it shows' }]
+      : []),
+    ...pages
+      .filter(({ more }) => more.length >= paragraphsUnderOne)
+      .map(({ more }) => ({
+        at: `paragraphs.${String(Number(more.at(-1)?.id.slice(1)) - 1)}`,
+        problem: `it is the ${String(more.length + 1)}th paragraph under one picture; at most ${String(paragraphsUnderOne)}. Let us see something new here`,
+      })),
+  ];
 }
 
 /** The words that make a paragraph heavy, longest first; none when it reads as people talk. Names cannot be said more simply. */
@@ -100,6 +133,7 @@ function styleFaults(story: WrittenStory): Fault[] {
     const aside = ABOUT_ITSELF.exec(paragraph.text);
     if (aside !== null) faults.push({ at, problem: `"${aside[0]}" talks about the telling; just tell` });
   });
+  faults.push(...pageFaults(story));
   const counted = story.paragraphs.length;
   if (counted < STORY_LIMITS.paragraphs.min || counted > STORY_LIMITS.paragraphs.max)
     faults.push({

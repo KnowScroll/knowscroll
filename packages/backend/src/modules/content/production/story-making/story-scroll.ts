@@ -3,7 +3,7 @@ import type { ResearchPage } from '../../../../infrastructure/research/public-pa
 import { compileScroll, type EvidenceParts } from '../../adapters/compiled-scroll.js';
 import type { CompileOutcome } from '../../application/ports.js';
 import type { EvidencePassage } from '../evidence.js';
-import { paragraphsOf, type StagedStory, type ToldStory, type WrittenStory } from '../story/index.js';
+import { paragraphIds, type StagedStory, type ToldStory, type WrittenStory } from '../story/index.js';
 import { strongIn } from '../story/story-writer.js';
 
 export interface StoryIdentity {
@@ -21,7 +21,7 @@ export function scrollOfStory(
   production: EvidenceParts['production'],
 ): CompileOutcome {
   const { story } = told;
-  const ids = paragraphsOf(story).map(({ id }) => id);
+  const ids = paragraphIds(story);
   const parts: ScrollParts = {
     schemaVersion: SCROLL_SCHEMA,
     assetId: who.assetId,

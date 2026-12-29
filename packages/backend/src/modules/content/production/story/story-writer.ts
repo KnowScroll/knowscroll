@@ -7,12 +7,14 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v10';
+export const STORY_WRITER_VERSION = 'story-writer.v11';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
-  words: { asked: [300, 400], allowed: [260, 430], least: 200 },
-  paragraphs: { min: 10, max: 16, least: 8 },
+  words: { asked: [280, 380], allowed: [240, 410], least: 190 },
+  paragraphs: { min: 9, max: 15, least: 7 },
+  /** Each picture is one more that can be wrong, and one more for the reader to take in. */
+  pictures: { most: 10, paragraphsUnderOne: 3 },
   paragraphWords: 45,
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
@@ -45,6 +47,9 @@ export const WrittenStory = z.strictObject({
 });
 export type WrittenStory = z.infer<typeof WrittenStory>;
 
+/** A paragraph that is read while the picture before it stays. */
+export const staysWithPicture = ({ see }: WrittenStory['paragraphs'][number]): boolean => /^the same\b/iu.test(see);
+
 export const wordsOfParagraph = (paragraph: WrittenStory['paragraphs'][number]): string =>
   'quote' in paragraph ? paragraph.quote : paragraph.text;
 
@@ -65,7 +70,7 @@ ${STORY_EXAMPLE_INSIDE}
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
 {"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"], "see": "..."}, {"quote": "...", "by": "...", "cites": ["e9"], "see": "..."}], "questions": ["..."]}
-"see" is for the one who draws, and no reader gets it: what somebody standing there has before their eyes at that moment, in one plain sentence. Who, doing what, with what, where: "Marshall tips his head back and empties the cup, in the laboratory." Only people, things and places; never a thought, a reason, a number, a comparison or words on a page. It says no more than the paragraph and the passages do. When a paragraph goes on about the very moment of the one before, "see" is "the same".
+"see" is for the one who draws, and no reader gets it: what somebody standing there has before their eyes at that moment, in one plain sentence. Who, doing what, with what, where: "Marshall tips his head back and empties the cup, in the laboratory." Only people, things and places; never a thought, a reason, a number, a comparison or words on a page. It says no more than the paragraph and the passages do. A paragraph that stays with the picture before it has "see": "the same", in these words.
 "strong" are the one to four words of a paragraph that an eye that only skims should catch, copied from its text: what happens, not a name or a date by itself. In "Every day its money left for London, by coach and horses." it is "left for London". Most paragraphs have one, none more than two, a one-line paragraph often none.
 "questions" are the two or three questions that a reader is most likely to ask afterwards, short, each one that the research can answer.`;
 
@@ -90,8 +95,9 @@ You get a plan with the beats of the story, and the passages it rests on. The pl
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
-- One moment in each paragraph that can be seen: somebody does something with their hands or their feet, a thing breaks, moves, opens, fills, burns. Of all that the passages tell, choose the moments one could film without a voice. When there is nothing to see in a paragraph, or the same as in the one before, it has no place of its own: join it to the one it belongs to, or leave it out. Two or three short lines may stay with the picture before them.
-- What people thought, decided, doubted, or were called is told in half a sentence beside something they did.
+- It is a picture book. Each beat of the plan is a page with one picture, and each step of "inside" is one too. Under a picture stand one to ${String(STORY_LIMITS.pictures.paragraphsUnderOne)} paragraphs about that very moment, and together they are read in ten seconds. At most ${String(STORY_LIMITS.pictures.most)} pictures.
+- The first paragraph of a page tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that. The paragraphs after it on the same page have "see": "the same". They may tell what somebody thought, wanted or was told at that moment, or what it would cost them; nothing else happens in them. When something else happens, it is the next page.
+- What people thought, decided, doubted, or were called never has a page of its own.
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
 - Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again.
 - What the person wants, and what they lose if it fails, is clear by the fourth paragraph.

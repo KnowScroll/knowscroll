@@ -3,7 +3,6 @@ import type { EvidencePassage } from '../evidence.js';
 import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask.js';
 import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
 import { askForFacts, askToMendFacts, factFaults, readFacts, withoutWrong, type Unproven } from './fact-check.js';
-import type { StageWriterInput } from './stage-writer.js';
 import type { StepResult } from './step.js';
 import { askForEdit } from './story-editor.js';
 import { askForStory, askToMendStory, citedBy, readStory, type StoryPlan } from './story-plan.js';
@@ -12,7 +11,6 @@ import {
   askToMendWords,
   layWords,
   readWords,
-  wordsOfParagraph,
   type StoryWriterInput,
   type WrittenStory,
 } from './story-writer.js';
@@ -27,7 +25,6 @@ export interface ToldStory {
   readonly plan: StoryPlan;
   readonly story: WrittenStory;
 }
-export type StagedParagraphs = StageWriterInput['paragraphs'];
 
 /** The research holds no story. More pages may help; another try will not. */
 export interface NoStory {
@@ -164,10 +161,3 @@ export async function tellStory(
   const right = await putRight(ask, edited.value, chosen, research.passages);
   return right.ok ? { kind: 'told', plan, story: right.value } : failed('facts', right.faults);
 }
-
-export const paragraphsOf = ({ paragraphs }: WrittenStory): StagedParagraphs =>
-  paragraphs.map((paragraph, index) => ({
-    id: `p${String(index + 1)}`,
-    text: wordsOfParagraph(paragraph),
-    quote: 'quote' in paragraph,
-  }));

@@ -3,7 +3,8 @@ import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask
 import { drawMissing, isWholeDrawn, madeInBoth, NOTHING_MADE, notUsable, type Made } from './draw-missing.js';
 import { betterOfTwo, type Try } from './better-of-two.js';
 import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
-import { paragraphsOf, type ToldStory } from './make-story.js';
+import type { ToldStory } from './make-story.js';
+import { pagesOf, underEveryParagraph } from './pages.js';
 import { arePublishable, badness, pictureFaults, type Verdicts } from './picture-check.js';
 import {
   askForPictures,
@@ -18,23 +19,24 @@ import type { StepRequest } from './step.js';
 
 export interface StagedStory {
   readonly staging: Staging;
-  /** What the eye made of each picture: it goes with the Scroll to whoever reviews it. */
+  /** What the eye made of each picture, under the first paragraph it belongs to: it goes with the Scroll to whoever reviews it. */
   readonly verdicts: Verdicts;
 }
 
-/** The pictures: one staging for all paragraphs, a drawing for each thing the library does not have, and an eye on all of it. */
+/** The pictures: one for each page, a drawing for each thing the library does not have, and an eye on all of it. */
 export async function stageStory(
   ask: Ask,
   eyes: Eyes,
   { plan, story }: ToldStory,
 ): Promise<({ readonly kind: 'staged' } & StagedStory) | Unfinished> {
-  const input: StageWriterInput = { title: story.title, paragraphs: paragraphsOf(story), thread: plan.thread };
+  const input: StageWriterInput = { title: story.title, pages: pagesOf(story), thread: plan.thread };
   const written = await writePictures(ask, input, 'pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
   const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
   const first = await withoutUseless(ask, eyes, input, { answer: written.answer, ...drawn });
   if (!isWholeDrawn(first.made)) return failed('drawings', notUsable(first.made));
-  return { kind: 'staged', ...(await lookAndMend(ask, eyes, input, first)) };
+  const { staging, verdicts } = await lookAndMend(ask, eyes, input, first);
+  return { kind: 'staged', staging: underEveryParagraph(staging, input.pages), verdicts };
 }
 
 const writePictures = (

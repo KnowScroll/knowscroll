@@ -93,9 +93,11 @@ export const LIVING = {
     looks: [...CROWD_MIXES, ...PERSON_LOOKS],
     states: ['standing', 'walking', 'cheering'],
     count: [2, 100],
+    usually: 24,
+    few: [46, 14],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen; the look of a person gives a group of just those',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen, before 1800 man-1700s; the look of a person gives a group of just those',
   },
   portrait: {
     size: [84, 100],
