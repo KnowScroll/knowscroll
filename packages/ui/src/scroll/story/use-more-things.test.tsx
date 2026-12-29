@@ -44,7 +44,7 @@ async function open(staging: Staging) {
   const seen = { here: false, missing: false };
   function Probe() {
     seen.here = useMoreThings(staging) !== null;
-    seen.missing = useMissingDrawings();
+    seen.missing = useMissingDrawings(staging);
     return null;
   }
   await render(<Probe />);
@@ -71,4 +71,11 @@ it('says that drawings are missing when the file does not come', async () => {
   const seen = await open(stagingOf('table'));
   await wait(60_000);
   expect([mockFile.asked, seen]).toEqual([3, { here: false, missing: true }]);
+});
+
+it('does not say so of a cover that is whole, when another one on the page lost the file', async () => {
+  const lost = await open(stagingOf('table'));
+  await wait(60_000);
+  const whole = await open(stagingOf('coach'));
+  expect([lost.missing, whole.missing]).toEqual([true, false]);
 });

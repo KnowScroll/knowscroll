@@ -43,7 +43,7 @@ export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, n
         <PictureLayer staging={picture} frame={frame} titleEnds={titleEndsAt(text, frame, textScale)} motion={motion} />
         <CoverWords text={text} picture={picture} frame={frame} motion={motion} />
       </View>
-      <MissingPicture motion={motion} />
+      <MissingPicture staging={picture} motion={motion} />
       <View style={[styles.row, { top: safeTop + story.controls.inset }]}>
         <StoryCoverRow open={open} next={next} previous={previous} />
       </View>

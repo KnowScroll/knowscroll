@@ -190,7 +190,7 @@ export function StoryReader(props: StoryReaderProps) {
                 {[...shares].map(([index, pair]) => (
                   <ShareSlider key={index} pair={pair} index={index} frame={frame} motion={motion} />
                 ))}
-                <MissingPicture motion={motion} />
+                <MissingPicture staging={scroll.staging} motion={motion} />
               </Pinned>
               {/* The controls lie in the page itself, so that a thumb or a wheel that starts on them moves the page too. */}
               <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.controls}>

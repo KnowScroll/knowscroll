@@ -11,12 +11,14 @@ export function useLate<Value>(late: Late<Value>): Value | null {
   return useSyncExternalStore(late.follow, late.now, late.now);
 }
 
+const useNeedsMoreThings = (staging: Staging): boolean => useMemo(() => needsMoreThings(staging), [staging]);
+
 /**
  * The drawings of the objects and machines, or null while they are not here or nothing in this staging needs them. They are asked for as
  * soon as the staging is known, long before the reader comes to the picture that shows one.
  */
 export function useMoreThings(staging: Staging): MoreArt | null {
-  const needed = useMemo(() => needsMoreThings(staging), [staging]);
+  const needed = useNeedsMoreThings(staging);
   useEffect(() => {
     if (needed) lateMoreThings.load();
   }, [needed]);
@@ -27,11 +29,12 @@ export function useMoreThings(staging: Staging): MoreArt | null {
 /** Whether it was given up, although the network is there. */
 const useMissing = (late: Late<unknown>): boolean => useSyncExternalStore(late.follow, late.missing, late.missing);
 
-/** Whether drawings were given up that a part of this page asked for. */
-export function useMissingDrawings(): boolean {
+/** Whether drawings were given up that this staging needs. What another cover on the page lost is nothing to this one. */
+export function useMissingDrawings(staging: Staging): boolean {
+  const needed = useNeedsMoreThings(staging);
   const stage = useMissing(lateStage);
   const things = useMissing(lateMoreThings);
-  return stage || things;
+  return stage || (needed && things);
 }
 
 /** Loads the drawings before they are needed: a Scroll is being opened. */
