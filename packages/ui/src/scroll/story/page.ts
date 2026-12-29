@@ -35,6 +35,8 @@ export interface PlacedRow {
   readonly top: number;
   readonly room: number;
   readonly wordsTop: number;
+  /** The height of its words as they are set. */
+  readonly height: number;
   /** Where the ground of the picture lies while it is read, in pixels from the top of the screen. */
   readonly ground: number;
   /** The page is scrolled this far when its words can be read, and this far when the last of them has been read. */
@@ -118,9 +120,11 @@ export function pageOf(rows: readonly PageRow[], shape: PageShape): Page {
     const room = Math.max(least, row.height + 2 * around);
     const wordsTop = top + (room - row.height) / 2;
     const ground = groundOf(row, shape);
-    const band = bandOf(row, shape, index === rows.length - 1);
-    const placedRow = { kind: row.kind, top, wordsTop, ground, ...restOf(wordsTop, row.height, band) };
-    top = row.kind === 'last' ? placedRow.leave + shape.height - shape.peek : top + room;
+    const isLast = index === rows.length - 1;
+    const { kind, height } = row;
+    const placedRow = { kind, top, wordsTop, height, ground, ...restOf(wordsTop, height, bandOf(row, shape, isLast)) };
+    // Whatever the last words are, the page ends where they have been read: with the edge of what comes next in sight.
+    top = isLast ? placedRow.leave + shape.height - shape.peek : top + room;
     placed.push({ ...placedRow, room: top - placedRow.top });
   }
   return { rows: placed, end: top };

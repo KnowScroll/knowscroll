@@ -219,6 +219,7 @@ export function StoryReader(props: StoryReaderProps) {
                     index={index}
                     kind={kind}
                     placed={placed}
+                    isLast={index === scroll.paragraphs.length - 1}
                     sizes={size}
                     frame={frame}
                     motion={motion}

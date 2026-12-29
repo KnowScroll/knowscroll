@@ -19,6 +19,7 @@ const rows = [row(114), row(38, 'short'), row(560), row(300, 'quote'), row(90), 
 const shapes: readonly (readonly [string, PageShape])[] = [
   ['a small phone', phone],
   ['a tall phone', { ...phone, height: 844, unit: 390 / 412, safeBottom: 34 }],
+  ['a phone on its side', { height: 390, unit: 0.71, beside: true, safeBottom: 21, peek: story.next.peek + 21 }],
   ['a wide screen', { height: 820, unit: 1.4, beside: true, safeBottom: 0, peek: 0 }],
 ];
 
@@ -108,6 +109,19 @@ test('the Scroll has ended when the last of its words has been read, not when th
   const { rest, leave } = page.rows[1]!;
   expect([isAtEnd(page, 0), isAtEnd(page, rest), isAtEnd(page, leave)]).toEqual([false, false, true]);
 });
+
+test.each(['last', 'quote'] as const)(
+  'the page can be read to its end, and what comes next is in sight there: %s',
+  (kind) => {
+    for (const [, shape] of shapes)
+      for (const height of [96, 300, 700]) {
+        const page = pageOf([row(114), row(height, kind)], shape);
+        const furthest = page.end + shape.peek - shape.height;
+        expect(furthest).toBeCloseTo(page.rows[1]!.leave, 6);
+        expect(isAtEnd(page, furthest)).toBe(true);
+      }
+  },
+);
 
 test.each(['last', 'quote'] as const)('the last words end above the controls that stay there: %s', (kind) => {
   for (const [, shape] of shapes)
