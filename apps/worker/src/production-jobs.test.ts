@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkerConfig } from '@knowscroll/backend/infrastructure/config';
-import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { produceScrollJob } from '@knowscroll/backend/modules/content';
 import { scrollProductionConsumers } from './production-jobs.js';
 
@@ -27,7 +26,7 @@ function consumers(makesStories: boolean) {
     db: {} as never,
     harness: {} as never,
     withScope: {} as never,
-    logEvent: (() => undefined) as unknown as LogEvent,
+    logEvent: () => undefined,
   });
 }
 
