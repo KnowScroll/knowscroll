@@ -1,6 +1,9 @@
 /** What the overlap check asks the page (`gallery-story-fit.spec.ts`). Each function runs in the browser, so it may use nothing from outside itself. */
 
-/** The paragraph that is read now, and how far down the opaque picture lies over the words that have been read: 0 where it stands beside them. */
+/**
+ * The paragraph that is read now, and how far down something opaque lies over the words that have been read: the picture, or at the end
+ * the ground of the top row where the picture stands beside them. 0 when nothing does.
+ */
 export interface Reading {
   readonly id: string;
   readonly pictureTo: number;
@@ -46,9 +49,10 @@ export async function faultsNow(reading: Reading | undefined): Promise<string[]>
       });
   };
   /** Words that have been read slide away behind the picture. A quotation stands before it. */
-  const isCovered = (node: Element, box: Box): boolean => {
+  const uncovered = (node: Element, box: Box): Box => {
     const row = node.closest('[data-ks-words]');
-    return row !== null && row.getAttribute('data-ks-words') !== 'quote' && box.bottom <= (reading?.pictureTo ?? 0);
+    if (row === null || row.getAttribute('data-ks-words') === 'quote') return box;
+    return { left: box.left, right: box.right, bottom: box.bottom, top: Math.max(box.top, reading?.pictureTo ?? 0) };
   };
   /** The title in the row at the top is one line and may end in dots: the whole of it is on the cover. */
   const isShortened = (node: Element) => getComputedStyle(node).textOverflow === 'ellipsis';
@@ -65,7 +69,10 @@ export async function faultsNow(reading: Reading | undefined): Promise<string[]>
     }));
   const pieces = [...texts, ...controls].map((piece) => ({
     ...piece,
-    boxes: piece.boxes.filter((box) => seen(box) && !isCovered(piece.node, box)),
+    boxes: piece.boxes
+      .filter(seen)
+      .map((box) => uncovered(piece.node, box))
+      .filter((box) => box.bottom > box.top),
   }));
 
   const faults: string[] = [];

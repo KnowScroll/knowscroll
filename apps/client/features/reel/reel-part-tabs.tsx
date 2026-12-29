@@ -10,7 +10,7 @@ import {
 /** Room an edge tab takes from what stands beside it. */
 export const EDGE_TAB_WIDTH = 76;
 
-/** What the tabs take from each side of the row they stand in: the title, or on a short screen the progress row. */
+/** What the tabs take from each side of the row they stand in: the title, and on a short screen the progress row too. */
 export const roomForTabs = ({ next, previous }: ReelContinuations) => ({
   start: previous === undefined ? 0 : EDGE_TAB_WIDTH,
   end: next === undefined ? 0 : EDGE_TAB_WIDTH,

@@ -73,6 +73,16 @@ export function ControlsLayer({
         testID="story-top"
         style={[styles.up, { top: insets.top + controls.inset }, slide(-AWAY)]}
       >
+        {/* Above the words the picture covers what has been read. Beside it, tall words run on under the row. */}
+        {frame.beside ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.upGround,
+              { left: frame.words.left - controls.inset, width: frame.words.width, top: -controls.inset - insets.top },
+            ]}
+          />
+        ) : null}
         {top}
       </Animated.View>
       <Moving
@@ -105,6 +115,7 @@ const styles = StyleSheet.create({
   up: { position: 'absolute', left: controls.inset, right: controls.inset, zIndex: 7 },
   down: { position: 'absolute', bottom: 0, zIndex: 7 },
   across: { left: 0, right: 0 },
+  upGround: { position: 'absolute', bottom: -controls.gap, backgroundColor: colour.ground },
   // Words that run on under the row are not seen beside it.
   ground: { position: 'absolute', left: 0, right: 0, top: -controls.gap, bottom: 0, backgroundColor: colour.ground },
 });

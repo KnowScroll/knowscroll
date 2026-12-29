@@ -60,7 +60,7 @@ function ReelChrome({
   const progressBottom = metrics.bottom + spacing[2];
   const titleBottom = progressBottom + 44 + spacing[3];
   const continuations = reelContinuations(entry.context.continuations);
-  // The tab of the Part before stands at the left edge, beside the title, or beside the progress row on a short screen.
+  // The tab of the Part before stands at the left edge, beside the title. On a short screen it reaches down beside the progress row too.
   const tabBefore = framed ? 0 : roomForTabs(continuations).start;
   return (
     <>
@@ -100,7 +100,7 @@ function ReelChrome({
           styles.title,
           {
             bottom: titleBottom,
-            left: spacing[5] + (metrics.short ? 0 : tabBefore),
+            left: spacing[5] + tabBefore,
             right: spacing[5] + (framed ? 0 : EDGE_TAB_WIDTH),
           },
         ]}

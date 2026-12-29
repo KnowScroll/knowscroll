@@ -300,8 +300,8 @@ function ReadyReel({
                 styles.title,
                 {
                   bottom: metrics.bottom + 64,
-                  left: spacing[5] + (metrics.short ? 0 : tabs.start),
-                  right: spacing[5] + (metrics.short ? 0 : tabs.end),
+                  left: spacing[5] + tabs.start,
+                  right: spacing[5] + tabs.end,
                 },
               ]}
               pointerEvents="none"

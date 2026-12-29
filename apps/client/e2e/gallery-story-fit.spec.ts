@@ -56,6 +56,8 @@ for (const screen of SCREENS)
           ? 0
           : share * screen.height;
       };
+      /** At the end the controls are there, and the top row has its own ground. */
+      const topRowTo = measures.controls.inset + measures.controls.height + measures.controls.gap;
       const lookAtTitle = async (where: string, testId: string) => {
         const { lines, words, wordsOnLast } = await page.getByTestId(testId).evaluate(lastLineOf);
         if (lines > 1 && words > 2 && wordsOnLast < 2) faults.push(`${where}: a word alone on the last line`);
@@ -88,7 +90,7 @@ for (const screen of SCREENS)
           if ((await lastStop(page)) !== id) faults.push(`${story}, ${id}: its end belongs to another paragraph`);
         }
         await page.getByTestId('scroll-reader').press('End');
-        await look(`${story}, the end`, { id: ids.at(-1) ?? '', pictureTo: pictureTo('last') });
+        await look(`${story}, the end`, { id: ids.at(-1) ?? '', pictureTo: pictureTo('last') || topRowTo });
         await lookAtTitle(`${story}, next cover`, 'story-next-title');
       }
       expect(faults).toEqual([]);
