@@ -765,7 +765,7 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
     const BRIEFS = [
       'Explain why the two shallow seas of the invented moon Orrin rise and fall twice during each lunar day. Ask only for what the page says about the pull of the planet and the two bulges. Do not offer any prediction of the tides.',
       'Describe how the water of Orrin climbs highest in narrow bays, where the incoming sea is squeezed into a smaller space. Ask only for what the page says about bays and the height of the water. Do not give any heights or times.',
-      'Show how the sailors of Orrin read the high and low waters to keep a calendar of fishing and trade. Ask only for what the page says about the calendar and the pilots. Do not invent any dates or customs.',
+      'Tell how the sailors of Orrin read the high and low waters to keep a calendar of fishing and trade. Ask only for what the page says about the calendar and the pilots. Do not invent any dates or customs.',
     ] as const;
 
     it('sees it as a thin planet and can propose its first recipes from the page it grew from', async () => {
