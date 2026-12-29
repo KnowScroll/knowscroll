@@ -13,7 +13,7 @@ export { THING_MAKER_VERSION } from './thing-maker.js';
 export type { Ask } from './ask.js';
 export { tellStory, type ToldStory } from './make-story.js';
 export { pagesOf, paragraphIds } from './pages.js';
-export { PICTURE_CHECK_VERSION, type LookRequest, type Still } from './picture-check.js';
+export { arePublishable, PICTURE_CHECK_VERSION, Verdict, type LookRequest, type Still } from './picture-check.js';
 export type { Eyes } from './look-at-pictures.js';
 export { stageStory } from './stage-story.js';
 export { finishStory, type FinishedStory } from './finish-story.js';

@@ -15,7 +15,8 @@ import {
   type AutoReleaseFacts,
 } from '../domain/release-policy.js';
 import { SENSITIVITY_VERSION, type SensitiveCategory } from '../domain/release-sensitive-data.js';
-import { FACT_CHECK_VERSION } from '../production/story/index.js';
+import { arePublishable, FACT_CHECK_VERSION, PICTURE_CHECK_VERSION } from '../production/story/index.js';
+import { readPictureCheck } from './picture-check-store.js';
 import { policyWordsOf } from './release-policy-document.js';
 import { releasePolicyStore, type HeldSummary, type PolicyCounts } from './release-policy-store.js';
 import { lockAssetForReview, makeReviewGate, type ReleaseGuard, type ReleaseResult } from './review-gate.js';
@@ -27,10 +28,10 @@ export const RELEASE_POLICY_SWEEP_LIMIT = 100;
 export const RELEASE_POLICY_SWEEP_PAGES = 10;
 
 /**
- * The rules a hold was judged under: the policy, the sensitivity file and the version of the fact check. A recorded permanent hold is skipped
+ * The rules a hold was judged under: the policy, the sensitivity file and the versions of the two checks. A recorded permanent hold is skipped
  * only while this is the same, so changing any of them makes the sweep look again.
  */
-const RULES_VERSION = `${RELEASE_POLICY.id}|${SENSITIVITY_VERSION}|${FACT_CHECK_VERSION}`;
+const RULES_VERSION = `${RELEASE_POLICY.id}|${SENSITIVITY_VERSION}|${FACT_CHECK_VERSION}|${PICTURE_CHECK_VERSION}`;
 
 /** The most held revisions `status` evaluates. */
 export const RELEASE_POLICY_STATUS_LIMIT = 1_000;
@@ -120,9 +121,10 @@ const bump = (counts: Record<string, number>, key: string): void => {
 /** The facts of a held revision the policy decides from, read from stored rows: nothing is asked of a model. */
 async function factsOf(db: Queryable, summary: HeldSummary, catalogue: CatalogueSnapshot): Promise<AutoReleaseFacts> {
   const topicId = summary.topicIds.length === 1 ? (summary.topicIds[0] ?? null) : null;
-  const [document, raised] = await Promise.all([
+  const [document, raised, pictures] = await Promise.all([
     releasePolicyStore.readDocument(db, summary.assetId, summary.revision),
     releasePolicyStore.raisesOf(db, summary.assetId, summary.revision),
+    readPictureCheck(db, summary.assetId, summary.revision),
   ]);
   const words = policyWordsOf(document);
   return {
@@ -133,6 +135,7 @@ async function factsOf(db: Queryable, summary: HeldSummary, catalogue: Catalogue
     documentReadable: words !== undefined,
     coverageMapped: summary.mapped,
     factsChecked: summary.factsChecked,
+    picturesRight: pictures !== null && arePublishable(pictures.verdicts),
   };
 }
 

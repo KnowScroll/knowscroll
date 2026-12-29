@@ -16,7 +16,7 @@ import {
  *
  * What a policy release needs, all of it: a new Scroll (nothing is served for the asset yet: one that would replace a served Scroll waits for a
  * person, D-526), a topic a person approved, no sensitive category by the catalogue, the words or a recorded raise, a readable and mapped document,
- * and the story's own fact check under the version of this build. Anything else stays held for a person.
+ * the story's own fact check under the version of this build, and pictures its own check found right. Anything else stays held for a person.
  */
 
 /** The decision's name in `content.revision_reviews.decided_by` (`policy:<name>`). Any change to what the policy requires is a new name. */
@@ -168,6 +168,8 @@ export interface AutoReleaseFacts {
   readonly coverageMapped: boolean;
   /** The making checked every sentence against its passages, under the version of the check this build runs (`FACT_CHECK_VERSION`). */
   readonly factsChecked: boolean;
+  /** Its making looked at every picture and found none false or unreadable, and few weak ones. False when nothing is stored about them. */
+  readonly picturesRight: boolean;
 }
 
 /** Why a held Scroll stays held, as a code. Never a sentence of the Scroll. */
@@ -179,6 +181,7 @@ export const AUTO_RELEASE_HOLDS = [
   'unreadable',
   'unmapped',
   'facts_not_checked',
+  'pictures_in_doubt',
 ] as const;
 export type AutoReleaseHold = (typeof AUTO_RELEASE_HOLDS)[number];
 
@@ -189,11 +192,17 @@ export type AutoReleaseHold = (typeof AUTO_RELEASE_HOLDS)[number];
 export type AutoReleaseRefusal = AutoReleaseHold | 'daily_cap_reached' | 'not_held';
 
 /**
- * The holds nothing but a person or a new version of the rules can change: the Scroll's words, its document, its attribution and the check its making ran
+ * The holds nothing but a person or a new version of the rules can change: the Scroll's words, its document, its attribution and the checks its making ran
  * are all fixed once stored, so the sweep does not read such a revision again under the rules it was judged by. Every other hold
  * (a topic without an approval, a missing coverage) can pass later.
  */
-export const PERMANENT_HOLDS: readonly AutoReleaseHold[] = ['no_topic', 'sensitive', 'unreadable', 'facts_not_checked'];
+export const PERMANENT_HOLDS: readonly AutoReleaseHold[] = [
+  'no_topic',
+  'sensitive',
+  'unreadable',
+  'facts_not_checked',
+  'pictures_in_doubt',
+];
 
 export type AutoReleaseDecision =
   { readonly kind: 'release' } | { readonly kind: 'hold'; readonly reason: AutoReleaseHold };
@@ -211,7 +220,8 @@ export function decideAutoRelease(facts: AutoReleaseFacts): AutoReleaseDecision 
   if (!facts.topicApproved) return hold('topic_not_approved');
   if (!facts.documentReadable) return hold('unreadable');
   if (!facts.coverageMapped) return hold('unmapped');
-  return facts.factsChecked ? { kind: 'release' } : hold('facts_not_checked');
+  if (!facts.factsChecked) return hold('facts_not_checked');
+  return facts.picturesRight ? { kind: 'release' } : hold('pictures_in_doubt');
 }
 
 /** How many more Scrolls the policy may release today. Never negative. */

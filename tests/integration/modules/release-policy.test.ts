@@ -251,6 +251,27 @@ describe('the release policy of held library Scrolls (labelled CI fixtures, real
       expect(await holds()).toMatchObject({ wouldRelease: 1 });
     });
 
+    it('holds it when its own check found a picture false, or says something no check of this build says', async () => {
+      const ofSeasons = sql`asset_id = ${seasons.assetId}::uuid and revision = ${seasons.revision}::integer`;
+      const { rows } = await sql<{ verdicts: Readonly<Record<string, object>> }>`select verdicts
+        from content.picture_checks where ${ofSeasons}`.execute(database.db);
+      const { verdicts } = rows[0]!;
+      const [first] = Object.keys(verdicts);
+      const oneFalse = { ...verdicts, [first!]: { verdict: 'false', why: 'a mill of another century', do: '' } };
+      const store = (all: object) =>
+        sql`update content.picture_checks set verdicts = ${JSON.stringify(all)}::jsonb where ${ofSeasons}`.execute(
+          database.db,
+        );
+      for (const spoilt of [oneFalse, { [first!]: { verdict: 'a word no check of ours says' } }]) {
+        await store(spoilt);
+        expect(await holds()).toEqual({ evaluated: 1, wouldRelease: 0, byReason: { pictures_in_doubt: 1 } });
+        expect(await policy().sweep(on)).toMatchObject({ released: [], held: { pictures_in_doubt: 1 } });
+        await forgetLooks();
+      }
+      await store(verdicts);
+      expect(await holds()).toMatchObject({ wouldRelease: 1 });
+    });
+
     it('releases an ordinary new Scroll of an approved topic whose check passed, through the review gate, as the policy', async () => {
       const result = await policy().sweep(on);
       expect(result).toEqual({

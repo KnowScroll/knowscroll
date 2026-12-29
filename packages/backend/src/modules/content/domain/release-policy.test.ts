@@ -38,6 +38,7 @@ const releasable: AutoReleaseFacts = {
   documentReadable: true,
   coverageMapped: true,
   factsChecked: true,
+  picturesRight: true,
 };
 
 describe('the name of a policy decision', () => {
@@ -179,6 +180,7 @@ describe('whether the policy may release a Scroll', () => {
     ['unreadable', { documentReadable: false }],
     ['unmapped', { coverageMapped: false }],
     ['facts_not_checked', { factsChecked: false }],
+    ['pictures_in_doubt', { picturesRight: false }],
   ];
 
   it.each(holds)('holds with %s', (reason, spoil) => {

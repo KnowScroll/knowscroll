@@ -1,10 +1,14 @@
 import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../../../infrastructure/postgres/database.js';
+import { Verdict } from '../production/story/index.js';
 
-const Verdicts = z.record(z.string(), z.object({ verdict: z.string(), why: z.string(), do: z.string() }));
+const Verdicts = z.record(z.string(), Verdict);
 
-/** What the making said about each of its own pictures, by paragraph. It is shown to whoever reviews the Scroll, and decides nothing. */
+/**
+ * What the making said about each of its own pictures, by paragraph. It is shown to whoever reviews the Scroll. Where the pictures are in doubt no
+ * policy releases the Scroll, only a person (`domain/release-policy.ts`).
+ */
 export interface PictureCheck {
   readonly checker: string;
   readonly verdicts: z.infer<typeof Verdicts>;

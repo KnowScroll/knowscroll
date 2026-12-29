@@ -571,6 +571,7 @@ All four refuse worlds other than `local`, `ci`, `dev` and `stage`, use the shar
 | `topic_not_approved` | No live approval of its topic. |
 | `unreadable`, `unmapped` | The stored document does not read, or no coverage mapping is active at its head. |
 | `facts_not_checked` | The evidence names no fact check of this build's version, or the story was carried in from a file (D-538). |
+| `pictures_in_doubt` | Its own picture check found a picture false or unreadable, or more than two that add nothing; or nothing is stored about its pictures. |
 
 **Turning it on is the owner's decision.** The steps are then: approve the first topics with `approve-topic`; set `KS_CONTENT_AUTO_RELEASE_ENABLED=1` (and, if five a day is wrong, `KS_CONTENT_AUTO_RELEASE_DAILY_CAP`) in the world's worker environment file and restart the worker; watch `content policy status` and the `content.release_policy_released` and `content.release_policy_swept` log lines. **Turning it off:** set the switch to `0` and restart the worker. A Scroll the policy released that should not have been: `withdraw` it (the asset stops being served everywhere, nobody can ask or get a quick answer from it any more, its topic's approval is revoked so nothing more of the topic is released unread, and who withdrew it and when is kept in `content.release_withdrawals`). `withdraw` leaves a Scroll you released yourself alone.
 
