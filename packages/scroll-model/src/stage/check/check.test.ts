@@ -103,6 +103,25 @@ describe('checking a staging', () => {
       expect(of('line-up', is), is).not.toContain('would have the wrong size');
   });
 
+  it('has no rider and no board beside it either', () => {
+    for (const is of ['rider', 'board']) {
+      const row = beats({ shot: 'line-up', main: undefined, small: undefined, things: ['lamp', 'some'] });
+      const things = { ...lamp.things, lamp: { is: 'lighthouse' }, some: { is } };
+      expect(faults(JSON.parse(JSON.stringify(staging({ ...row, things })))).join(), is).toContain('"lamp" would have');
+    }
+  });
+
+  it('sends a boat only to water that there was in that year', () => {
+    const boat = (year?: number) =>
+      faults(
+        JSON.parse(
+          JSON.stringify(staging({ ...lamp, place: 'road', year, things: { ...lamp.things, lamp: { is: 'boat' } } })),
+        ),
+      ).join();
+    expect(boat(1800)).toContain('use the place harbour or sea or river');
+    expect(boat(-55)).toContain('use the place sea or river');
+  });
+
   it('wants every paragraph once and in order', () => {
     const turned = { ...lamp, beats: [...lamp.beats].reverse() };
     expect(faults(staging(turned)).join()).toContain('must follow the paragraphs');

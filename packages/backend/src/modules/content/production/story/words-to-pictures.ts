@@ -12,7 +12,7 @@ import { heavyWords } from './word-faults.js';
  * The last hand on the words. A picture is stiff: it shows what our box of drawings holds. Words are not. So when the pictures are finished,
  * each page is told again as the moment that its picture shows.
  */
-export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v3';
+export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v4';
 
 const LEAST_PAGES = STORY_LIMITS.paragraphs.least;
 
@@ -82,7 +82,7 @@ const STILL_WRONG = `
 These words were fitted to their pictures once. The pages with a "wrong" still do not fit. Change only these. Tell of such a page the one thing that its picture does show; when that is nothing that the story needs, answer null for it.`;
 const TOO_MANY_WRONG = ({ mayGo, mustGo }: FitTask): string => `
 
-These words were fitted to their pictures twice, and too many pages still have a "wrong". Now the story gets shorter. At least ${String(mustGo)} of these pages go: ${[...mayGo].join(', ')}. Answer null for the ones that the story needs least, and first of all for the ones that are false or unreadable. No other page goes. Then read what is left as somebody who never saw them. When a page needs something that went (who somebody is, what a thing is, why it happens), say it there in half a sentence. Change nothing else.`;
+These words were fitted to their pictures twice, and too many pages still have a "wrong". Now the story gets shorter. At least ${String(mustGo)} of these pages go: ${[...mayGo].join(', ')}. Answer null for the ones that the story needs least, and first of all for the ones that are false or unreadable. No other page goes. Then read what is left as somebody who never saw them. When a page needs something that went (who somebody is, what a thing is, why it happens), say it there in half a sentence: only for that may a page get longer. Change nothing else.`;
 function taskLines(task: FitTask): string {
   switch (task.round) {
     case 'fit':

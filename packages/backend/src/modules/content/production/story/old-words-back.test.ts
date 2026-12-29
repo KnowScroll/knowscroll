@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { finishStory } from './finish-story.js';
+import { allGood, filler, GOOD, MANY, research, scripted, STAGED, STORY, told, TOLD } from './finish-story.fixture.js';
+import type { ToldStory } from './make-story.js';
+
+const weak = { verdict: 'weak' as const, why: 'Beside the point.', do: '' };
+const wrong = { verdict: 'false' as const, why: 'It is lit.', do: '' };
+const withPages = (over: Readonly<Record<number, string>>): ToldStory => ({
+  ...TOLD,
+  story: {
+    ...STORY,
+    paragraphs: STORY.paragraphs.map((each, at) => (over[at] === undefined ? each : told(at, over[at]))),
+  },
+});
+const textsOf = ({ story }: ToldStory): string[] => story.paragraphs.map((each) => ('text' in each ? each.text : ''));
+
+describe('a page that gets its old words back in the last hand', () => {
+  it('brings back the page that went, when only that one named somebody, and what is wrong further on is still found', async () => {
+    const named = `${filler(4)} Henry Winstanley came.`;
+    const given = withPages({ 4: named, 7: `${filler(7)} They were afraid.` });
+    // The fifth page goes and gives its name to the sixth, whose new sentence no passage proves.
+    const fit = { pages: { p5: null, p6: { text: 'Winstanley came. They were afraid.', cites: ['e1'] } } };
+    const { ask } = scripted(fit, allGood);
+    const { told: now, verdicts } = await finishStory(ask, research, given, STAGED, MANY);
+    expect(textsOf(now)).toEqual(textsOf(withPages({ 4: named })));
+    expect(Object.values(verdicts)).toEqual(Array.from({ length: 9 }, GOOD));
+  });
+
+  /** The third page goes and gives its name to the fifth, which also takes the ships of the sixth. */
+  const given = withPages({ 2: `${filler(2)} Henry Winstanley came.`, 5: `${filler(5)} Both ships went down.` });
+  const fit = {
+    pages: {
+      p3: null,
+      p5: { text: `Winstanley saw the ships. ${filler(4)}`, cites: ['e1'] },
+      p6: { text: 'The lamp was dark.', cites: ['e1'] },
+    },
+  };
+  const staged = (third: typeof weak | typeof wrong) => ({
+    ...STAGED,
+    verdicts: { ...STAGED.verdicts, p3: third, p5: GOOD(), p8: weak },
+  });
+
+  it('brings back all that was moved to it, and each page keeps the verdict of the words it has', async () => {
+    // By the new numbers the fourth page is the fifth of before, and the seventh the eighth.
+    const { ask } = scripted(fit, (ids, step) => ({
+      ...allGood(ids),
+      ...(step === 'right-fitted' ? { p4: wrong, p7: weak } : {}),
+    }));
+    const { told: now, verdicts } = await finishStory(ask, research, given, staged(weak), MANY);
+    expect(textsOf(now)).toEqual(textsOf(given));
+    expect(Object.entries(verdicts).filter(([, { verdict }]) => verdict !== 'good')).toEqual([
+      ['p3', weak],
+      ['p8', weak],
+    ]);
+  });
+
+  it('stays as it is told now when the pages that would come back are worse', async () => {
+    const { ask } = scripted(fit, (ids, step) => ({
+      ...allGood(ids),
+      ...(step === 'right-fitted' ? { p4: weak } : {}),
+    }));
+    const { told: now, verdicts } = await finishStory(ask, research, given, staged(wrong), MANY);
+    expect(textsOf(now)).toHaveLength(8);
+    expect(textsOf(now)[3]).toContain('Winstanley saw the ships.');
+    expect(verdicts['p4']).toEqual(weak);
+  });
+
+  it('leaves what a check found in the old words on their page, when the round itself comes to nothing', async () => {
+    const [named, afraid] = [`${filler(4)} Henry Winstanley came.`, 'They were afraid.'];
+    const doubted = withPages({ 4: named, 6: afraid, 7: afraid, 8: afraid });
+    // The fifth page comes back here too. Without the last three the story would be too short, so all of it stays as it was.
+    const refit = { pages: { p5: null, p6: { text: 'Winstanley came. They were afraid.', cites: ['e1'] } } };
+    const { ask, asked } = scripted({ pages: {} }, (ids) => ({ ...allGood(ids), p5: wrong, p6: wrong }), refit);
+    // Only the second reading of the facts stumbles over these sentences.
+    const later: typeof ask = (step, request) =>
+      ask(
+        step,
+        step.startsWith('facts-fitted') ? { ...request, user: request.user.replaceAll('afraid', 'cold') } : request,
+      );
+    const left = () => (asked.includes('refit') ? 5 : MANY());
+    const { told: now, verdicts } = await finishStory(later, research, doubted, STAGED, left);
+    expect(textsOf(now)).toEqual(textsOf(doubted));
+    const doubts = Object.entries(verdicts).flatMap(([id, { why }]) => (why.includes('afraid') ? [id] : []));
+    expect(doubts).toEqual(['p7', 'p8', 'p9']);
+  });
+});

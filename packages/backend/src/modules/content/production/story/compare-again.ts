@@ -2,7 +2,7 @@ import type { Ask } from './ask.js';
 import type { Book } from './book.js';
 import { comparePictures } from './compare-pictures.js';
 import type { Page } from './pages.js';
-import { withRepeats, type Verdicts } from './picture-check.js';
+import type { Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
 import { checkSketches } from './sketch/sketch-check.js';
 import type { StoryPlan } from './story-plan.js';
@@ -31,7 +31,7 @@ export async function comparedAgain(
   const inOrder = Object.fromEntries(
     pages.flatMap(({ id }) => (all[id] === undefined ? [] : [[id, all[id]] as const])),
   );
-  return { ...book, verdicts: withRepeats(book.staging, inOrder) };
+  return { ...book, verdicts: inOrder };
 }
 
 /** A page whose words are not in the other book was never compared with its picture. */

@@ -1,4 +1,4 @@
-import { canStandOn } from '@knowscroll/scroll-model/admission';
+import { canStandOn, misfitsInRow } from '@knowscroll/scroll-model/admission';
 import { MapStage, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
 
 const LONGEST_ID = 24;
@@ -103,6 +103,16 @@ const names = (beat: SceneBeat): readonly string[] => {
   }
 };
 
+/** A row that would draw one of them in the wrong size is a wide view of the same things. */
+function inItsSize(beat: SceneBeat, things: SceneStage['things']): SceneBeat {
+  if (beat.shot !== 'line-up') return beat;
+  const names = beat.things.flatMap((id) => {
+    const thing = things[id];
+    return thing !== undefined && 'is' in thing ? [thing.is] : [];
+  });
+  return misfitsInRow(names).size > 0 ? { ...beat, shot: 'wide' } : beat;
+}
+
 /** Puts the thread into this picture when it stands on this stage or can stand here too, and the shot has room for it. */
 function withThreadIn(stage: SceneStage, at: number, thread: string, thing: Thing): SceneStage {
   const beat = stage.beats.at(at);
@@ -111,10 +121,11 @@ function withThreadIn(stage: SceneStage, at: number, thread: string, thing: Thin
   const joined = joinedBy(beat, thread);
   if (joined === null) return stage;
   const place = at < 0 ? stage.beats.length + at : at;
+  const things = { [thread]: thing, ...stage.things };
   return {
     ...stage,
-    things: { [thread]: thing, ...stage.things },
-    beats: stage.beats.map((each, index) => (index === place ? joined : each)),
+    things,
+    beats: stage.beats.map((each, index) => (index === place ? inItsSize(joined, things) : each)),
   };
 }
 

@@ -45,6 +45,22 @@ describe('the thread of a story', () => {
     expect(withThread([old, screen], 'page')[0]).toMatchObject({ beats: [{ shot: 'alone' }] });
   });
 
+  it('is no dwarf in a row with people: the row becomes a wide view', () => {
+    const row = {
+      ...ROOM,
+      things: { keeper: { is: 'person', look: 'sailor' }, horse: { is: 'horse' } },
+      beats: [{ p: 'p2', shot: 'line-up', things: ['keeper', 'horse'] }],
+    };
+    const light = {
+      ...ROOM,
+      things: { light: { is: 'lighthouse' } },
+      beats: [{ p: 'p1', shot: 'alone', main: 'light' }],
+    };
+    expect(withThread([light, row], 'light')[1]).toMatchObject({
+      beats: [{ shot: 'wide', things: ['keeper', 'horse', 'light'] }],
+    });
+  });
+
   it('gets its name back from a thing that it was traded for', () => {
     const traded = {
       ...ROOM,

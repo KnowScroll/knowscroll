@@ -1,7 +1,7 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { followWords } from './follow-words.js';
 import { pagesOf, type Page } from './pages.js';
-import type { Seen, Verdicts } from './picture-check.js';
+import { withRepeats, type Seen, type Verdicts } from './picture-check.js';
 import type { SketchedPages } from './sketch/sketch-check.js';
 import type { WrittenStory } from './story-writer.js';
 
@@ -11,6 +11,7 @@ export interface Book {
   readonly pages: readonly Page[];
   readonly staging: Staging;
   readonly seen: Seen;
+  /** What the readers said of each picture by itself. That it comes twice depends on the pages that are left, so it is counted when it is asked. */
   readonly verdicts: Verdicts;
   readonly sketched: SketchedPages;
   /** What the last check of the facts found wrong and nobody could take out, by the page it stands on. */
@@ -40,8 +41,8 @@ export function retold(book: Book, story: WrittenStory, left: readonly string[])
   };
 }
 
-/** The verdicts with the doubts among them: whoever reviews the story, and the rule it is released by, hear of both in the same way. */
-export const verdictsOf = ({ verdicts, doubts }: Book): Verdicts => ({
-  ...verdicts,
+/** The verdicts with the repeats and the doubts among them: whoever reviews the story, and the rule it is released by, hear of all in the same way. */
+export const verdictsOf = ({ staging, verdicts, doubts }: Book): Verdicts => ({
+  ...withRepeats(staging, verdicts),
   ...Object.fromEntries(Object.entries(doubts).map(([id, why]) => [id, { verdict: 'false' as const, why, do: '' }])),
 });

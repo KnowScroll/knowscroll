@@ -1,6 +1,6 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { NoVerdict, ROOM, type Ask, type QuestionsLeft } from './ask.js';
-import { needsAnotherLook, withBetterWords } from './better-words.js';
+import { withBetterWords } from './better-words.js';
 import { retold, verdictsOf, type Book } from './book.js';
 import { comparedAgain, isNewIn } from './compare-again.js';
 import { fitted, mayGoFrom } from './fit-words.js';
@@ -55,11 +55,12 @@ async function fittedAndCompared({ ask, research, plan, left, isRight }: Making,
 }
 
 /** Eight pages that are right are a better story than eleven of which three are not: the ones it needs least go, and their neighbours are put right. */
-async function shortened({ ask, research, plan, left }: Making, book: Book): Promise<Book> {
+async function shortened({ ask, research, plan, left, isRight }: Making, book: Book): Promise<Book> {
   if (mayGoFrom(book).mustGo === 0 || left() < ROOM.lastHand) return book;
   return orAsBefore(book, async () => {
     const fit = await fitted(ask, research, plan, book, 'shorten');
-    const fewer = await comparedAgain(ask, plan, fit.after, 'shortened', needsAnotherLook(fit));
+    const compared = await comparedAgain(ask, plan, fit.after, 'shortened', isNewIn(fit.before));
+    const fewer = withBetterWords(fit, compared, isRight);
     return badness(verdictsOf(fewer)) < badness(verdictsOf(fit.before)) ? fewer : fit.before;
   });
 }
@@ -75,7 +76,7 @@ const MOST_WORDS_OF_TWO = 70;
 function withoutBadPictures(book: Book, isRight: (story: WrittenStory) => boolean): Book {
   // From the end, so that the ids of the pages before stay as they are.
   return book.pages.toReversed().reduce<Book>((left, { id }) => {
-    const verdict = left.verdicts[id];
+    const verdict = verdictsOf(left)[id];
     if (verdict === undefined || verdict.verdict === 'good') return left;
     if (left.pages.length <= STORY_LIMITS.paragraphs.least) return left;
     const at = left.pages.findIndex((page) => page.id === id);
@@ -106,7 +107,10 @@ export async function finishStory(
   const making: Making = { ask, research, plan: told.plan, left, isRight };
   const whole = await shortened(making, await fittedAndCompared(making, drawn));
   const shorter = left() < ROOM.joined ? whole : withoutBadPictures(whole, isRight);
-  const book = await orAsBefore(whole, () => comparedAgain(ask, told.plan, shorter, 'joined', isNewIn(whole)));
+  const book = await orAsBefore(whole, async () => {
+    const compared = await comparedAgain(ask, told.plan, shorter, 'joined', isNewIn(whole));
+    return badness(verdictsOf(compared)) <= badness(verdictsOf(whole)) ? compared : whole;
+  });
   return {
     told: { plan: told.plan, story: book.story },
     staging: book.staging,

@@ -127,6 +127,46 @@ describe('staging a story', () => {
     expect(asked).toEqual(['pictures', 'right-0']);
   });
 
+  it('is told once that the story begins without its yellow thing, and not again in every round', async () => {
+    const inside = {
+      place: 'body',
+      things: { nerve: { is: 'nerve' } },
+      beats: [{ p: 'p1', shot: 'alone', main: 'nerve' }],
+    };
+    const lit = { place: 'study', things: { lamp: { is: 'lamp' } }, beats: [{ p: 'p2', shot: 'alone', main: 'lamp' }] };
+    const stages = [inside, lit].map((stage) => ({ kind: 'scene', light: 'night', ...stage }));
+    const { ask, eyes, asked } = scripted({
+      pictures: JSON.stringify({ thread: 'lamp', stages }),
+      'pictures-mended': '{}',
+      'right-0': FALSE,
+      ...Object.fromEntries([1, 2, 3, 4].map((round) => [`pictures-seen-${String(round)}`, '{}'])),
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged' });
+    expect(asked.filter((step) => step.endsWith('-mended'))).toEqual(['pictures-mended']);
+  });
+
+  it('is told in every round that people are sketched, because each round can bring new sketches', async () => {
+    const sketch = {
+      kind: 'sketch',
+      sheet: 'night',
+      words: 'two men and a lamp',
+      thread: true,
+      beats: [
+        { p: 'p1', shows: 'Two men hold a lamp.' },
+        { p: 'p2', shows: 'Two men hold a dark lamp.' },
+      ],
+    };
+    const { ask, eyes, asked } = scripted({
+      pictures: staging('lamp', 'lit'),
+      'right-0': FALSE,
+      'pictures-seen-1': JSON.stringify({ stages: { 0: sketch } }),
+      'pictures-seen-1-mended': staging('lamp', 'dark'),
+      'right-1': GOOD,
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', verdicts: { p2: { verdict: 'good' } } });
+    expect(asked).toContain('pictures-seen-1-mended');
+  });
+
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
     const wrong = staging('torch', 'dark');
     const { ask, eyes, asked } = scripted({

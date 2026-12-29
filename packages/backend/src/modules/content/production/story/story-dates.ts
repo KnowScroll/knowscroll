@@ -4,14 +4,25 @@
  */
 const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
 const DAY = String.raw`\d{1,2}(?:st|nd|rd|th)?`;
-/** "26 December 1900", "December 26", "July 2005", "in May", "1905", "55 BC". A month without a day is one only where May cannot be a verb. */
+/** A plural behind it makes it a number: "1905 bolts". */
+const COUNTS = String.raw`(?! (?!(?:was|is|has|does|this|always|perhaps|sometimes)\b)\p{Ll}{2,}s\b)`;
+/** After one of these it is a year, whatever comes behind it: "in 1905 ships came". */
+const YEAR = String.raw`(?:(?<=\b(?:[Ii]n|[Bb]y|[Ss]ince|[Uu]ntil|[Aa]fter|[Bb]efore) )(?:1\d|20)\d\d|(?:(?<=\b[Mm]id-)|(?<![\d,.$£€-]))(?:1\d|20)\d\d${COUNTS})(?!\d|%|[,.]\d)`;
+/**
+ * "26 December 1900", "December 26", "July 2005", "in May", "a July morning", "Christmas Day", "1905", "the 1880s", "55 BC". From one year to
+ * another is one stretch of time. A month without a day is a date only where May cannot be a verb.
+ */
 const DATE = [
+  String.raw`(?<![\d,.$£€-])(?:1\d|20)\d\d(?:\s?[-–—]\s?| (?:and|to|until|or) )(?:(?:1\d|20)\d\d|\d\d)(?!\d|%|[,.]\d)`,
+  String.raw`(?:1\d|20)\d0s`,
   `${DAY} ${MONTH}(?:,? \\d{4})?`,
   `${MONTH} ${DAY}\\b(?:,? \\d{4})?`,
   `${MONTH},? \\d{4}`,
   `(?<=\\b(?:[Ii]n|[Bb]y|[Oo]f|[Ss]ince|[Uu]ntil|[Ee]arly|[Ll]ate|[Tt]hat|[Tt]he) )${MONTH}`,
+  `${MONTH} (?:morning|evening|night|afternoon|day)`,
+  'Christmas(?: Day| Eve| night)',
   String.raw`\d{1,4} (?:BC|AD)`,
-  String.raw`(?<![\d,.$£€-])(?:1\d|20)\d\d(?![\d%]|[,.]\d)`,
+  YEAR,
 ].join('|');
 const EVERY_DATE = new RegExp(String.raw`\b(?:${DATE})\b`, 'gu');
 /**
@@ -25,6 +36,8 @@ const BEGINS = new RegExp(
 
 /** How many a whole story may have, and how many of its paragraphs may begin with one after another. */
 export const MOST_DATES = 7;
+/** Two can be one moment: the day the ship was due and the day it came. */
+export const MOST_DATES_ON_A_PAGE = 2;
 const MOST_IN_A_ROW = 2;
 
 export const datesIn = (text: string): readonly string[] => text.match(EVERY_DATE) ?? [];

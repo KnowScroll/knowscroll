@@ -78,9 +78,10 @@ export async function fitted(
   });
   const fit = result.ok ? result : readFit(answer, story, task, false);
   if (!fit.ok) return unchanged(book);
-  const { left } = fit.value;
+  const { left: offered } = fit.value;
   const proven = await mendUntilProven(ask, fit.value.story, chosen, research.passages, PROVEN[round]);
-  const safe = withOldWords(story, left, proven);
+  const safe = withOldWords(story, offered, proven);
+  const { left } = safe;
   // Old words beside new ones: what code can check is checked once more.
   const { truth } = wordFaults(safe.story, { ...chosen, passages: research.passages });
   const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth };
@@ -90,7 +91,7 @@ export async function fitted(
   const kept = cut.ok ? cut.value.kept.map((at) => ids[at] ?? '') : [];
   const now = cut.ok && whole !== null ? retold(whole, cut.value.story, kept) : null;
   // The check read the old words too, wherever they had not changed. What it found there does not go away when the new ones are dropped.
-  const before = { ...book, doubts: { ...book.doubts, ...doubtsAbout(story, left, proven.refused) } };
+  const before = { ...book, doubts: { ...book.doubts, ...doubtsAbout(story, offered, proven.refused) } };
   if (now === null) return unchanged(before);
   const after = { ...now, doubts: doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story)) };
   return { before, after, from: kept.map((id) => left[ids.indexOf(id)] ?? '') };

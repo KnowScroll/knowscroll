@@ -208,6 +208,12 @@ describe('the words step', () => {
     const listed = { text: `It was dark on ${'15 1900 '.repeat(9).trim()}.`, strong: [], cites: ['e1'] };
     expect(problems(read(listed))).toContain('18 numbers and dates');
   });
+  it('lets a page tell of two days, and not of three', () => {
+    const dated = (...days: string[]) =>
+      problems(read({ ...good, text: `The lamp was dark on ${days.join(' and on ')}.` }));
+    expect(dated('15 December', '26 December')).not.toContain('it tells of three days');
+    expect(dated('15 December', '20 December', '26 December')).toContain('it tells of three days');
+  });
   it('refuses a title that asks', () => {
     expect(problems(read(good, { title: 'Why the lamp went dark' }))).toContain('a title is a thing');
   });
