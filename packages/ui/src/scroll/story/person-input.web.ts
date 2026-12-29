@@ -7,16 +7,24 @@ function scrollableNodeOf(scroller: RefObject<unknown>): HTMLElement | null | un
   return (scroller.current as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
 }
 
+/** Tab moves the focus, and the page with it. Heard from the whole page, because the focus may still be outside the Scroll. */
+const isTab = (event: KeyboardEvent): boolean => event.key === 'Tab';
+
 /**
- * Web: calls `onInput` when the person wheels, touches or presses on the scroller. React Native Web has no drag event
+ * Web: calls `onInput` when the person wheels, touches or presses on the scroller, or presses Tab. React Native Web has no drag event
  * for a wheel or a trackpad, and a scroll event cannot tell the person from the page moving.
  */
 export function usePersonInput(scroller: RefObject<unknown>, onInput: () => void): void {
   useEffect(() => {
     const node = scrollableNodeOf(scroller);
     if (node === null || node === undefined) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (isTab(event)) onInput();
+    };
     for (const name of PERSON_EVENTS) node.addEventListener(name, onInput, { passive: true });
+    document.addEventListener('keydown', onKey, true);
     return () => {
+      document.removeEventListener('keydown', onKey, true);
       for (const name of PERSON_EVENTS) node.removeEventListener(name, onInput);
     };
   }, [scroller, onInput]);
