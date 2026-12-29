@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import type { NextPartPeek, NextStory, PartArrival, ReaderHandle, UnitReadingObserver } from '@knowscroll/ui';
+import type { NextPartPeek, NextStory, PartArrival, ReaderHandle, ScrollReadingObserver } from '@knowscroll/ui';
 import type { MomentThread } from '../threads/share-stop-sheet';
 import type { OpenedScroll } from './scroll-session';
 
@@ -62,7 +62,7 @@ export interface ReaderMoves {
 /** What every screen that opens a Scroll hands to the reader of it. */
 export interface ScrollReaderSurfaceProps {
   readonly scroll: OpenedScroll;
-  readonly observer?: UnitReadingObserver | undefined;
+  readonly observer?: ScrollReadingObserver | undefined;
   readonly paused?: boolean | undefined;
   readonly initialStopId?: string | undefined;
   /** The address named a place that this Scroll no longer has: it opens at its start, and its cover says so. */

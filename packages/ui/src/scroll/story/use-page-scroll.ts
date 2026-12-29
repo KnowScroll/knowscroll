@@ -15,7 +15,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import { stopScrolling, usePersonInput } from '../folio/person-input';
+import { stopScrolling, usePersonInput } from './person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
 import { isAtEnd, paragraphAt, scrolledAt, stepFrom } from './page';

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { ScrollReadingObserver } from '../observer';
-import { monotonicNow } from './visibility';
+import type { ScrollReadingObserver } from './observer';
+import { monotonicNow } from './monotonic-now';
 
 /** Web: the tab is visible (`visibilitychange`) and no overlay holds the reader (`paused`). */
-export function useArticleActivity(
+export function useReaderActivity(
   observer: Pick<ScrollReadingObserver, 'onActivity'> | undefined,
   paused: boolean,
 ): void {

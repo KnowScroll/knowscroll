@@ -50,9 +50,7 @@ const shared = {
     '^@knowscroll/scroll-model/stage$': '<rootDir>/../../packages/scroll-model/src/stage/index.ts',
     '^@knowscroll/scroll-stage$': '<rootDir>/../../packages/scroll-stage/src/index.ts',
     '^@knowscroll/scene-core$': '<rootDir>/../../packages/scene-core/src/index.ts',
-    // The native gesture module does not exist in Jest (the Scroll blocks import it): a stand-in.
     '^three$': threeModule,
-    '^react-native-gesture-handler$': '<rootDir>/../../packages/ui/src/test-support/gesture-handler.mock.tsx',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: { '\\.mjs$': babelTransform, '\\.woff2$': assetTransform },

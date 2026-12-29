@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { adaptive as webAdaptive, pageAdaptive as webPageAdaptive } from './adaptive.web';
+import { adaptive as webAdaptive } from './adaptive.web';
 import {
   appearancePalettes,
   appearanceStyleSheet,
   appearanceVariable,
   defaultAppearance,
   printed,
-  scrollPage,
-  scrollPagePalettes,
-  scrollPageStyleSheet,
   talkThemeForAppearance,
   breakpointFor,
   content,
@@ -436,52 +433,5 @@ describe('Appearance (#666)', () => {
     expect(sheet).toContain(`[data-ks-appearance="dark"]{${appearanceVariable('paper')}:#020308;`);
     expect(sheet).toContain('color-scheme:dark;');
     expect(sheet).toContain(`[data-ks-appearance="light"]{${appearanceVariable('paper')}:#FFFBF0;`);
-  });
-});
-
-describe('A Scroll’s page (D-424)', () => {
-  describe.each(Object.entries(scrollPagePalettes))('%s', (_name, page) => {
-    // Every pair an appearance is held to, on the page's own palette, and figure text on a figure's plate.
-    const text: [string, string, string][] = [
-      ...appearanceTextPairs(page),
-      ['ink on a figure plate', page.ink, page.plate],
-      ['ink-2 on a figure plate', page.ink2, page.plate],
-    ];
-    it.each(text)('%s meets 4.5:1', (_pair, foreground, background) => {
-      expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
-    });
-    // A cobalt action on the page is edged in ink, so its boundary is the ink edge (WCAG 1.4.11): cobalt itself cannot
-    // reach 3:1 on a warm near-black. Figures draw dark bodies in `solid` with an ink edge and light sides in `lit`.
-    const edges: [string, string, string][] = [
-      ...appearanceEdgePairs(page).filter(([pair]) => pair !== 'cobalt action on paper'),
-      ['a cobalt action’s ink edge on the page', page.ink, page.paper],
-      ['focus ring on a figure plate', page.focus, page.plate],
-      ['a figure plate’s ink edge on the page', page.ink, page.paper],
-      ['a lit side against a solid body', page.lit, page.solid],
-    ];
-    it.each(edges)('%s meets 3:1', (_pair, foreground, background) => {
-      expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
-    });
-  });
-
-  it('is printed Light exactly in Light, and has every role in both appearances', () => {
-    expect(Object.keys(scrollPagePalettes.dark).sort()).toEqual(Object.keys(scrollPagePalettes.light).sort());
-    for (const [role, value] of Object.entries(appearancePalettes.light)) {
-      expect(scrollPagePalettes.light[role as keyof typeof appearancePalettes.light]).toBe(value);
-    }
-    expect(scrollPage.plate).toBe(scrollPagePalettes.light.plate);
-  });
-
-  it('is never pure black nor pure white in Dark', () => {
-    expect(scrollPagePalettes.dark.paper).not.toBe('#000000');
-    expect(scrollPagePalettes.dark.ink).not.toBe('#FFFFFF');
-  });
-
-  it('on the web, takes the page’s palette inside a page, the dark one inside a dark root', () => {
-    expect(webPageAdaptive('plate')).toBe('var(--ks-page-plate, #F4EDD8)');
-    const sheet = scrollPageStyleSheet();
-    expect(sheet).toContain('[data-ks-page]{--ks-paper:#FFFBF0;');
-    expect(sheet).toContain('[data-ks-appearance="dark"] [data-ks-page]{--ks-paper:#17150F;');
-    expect(sheet).toContain('--ks-page-plate:#221F18;');
   });
 });

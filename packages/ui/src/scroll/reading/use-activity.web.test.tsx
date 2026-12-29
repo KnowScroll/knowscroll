@@ -1,25 +1,24 @@
 /**
- * Web: the article is active while the tab is visible and no overlay holds the reader
+ * Web: the reader is active while the tab is visible and no overlay holds the reader
  * (jest-expo/web, jsdom).
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
-import type { ScrollReadingObserver } from '../observer';
-import { useArticleActivity } from './use-activity';
+import type { ScrollReadingObserver } from './observer';
+import { useReaderActivity } from './use-activity';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const anyNumber = expect.any(Number) as number;
 
 function Probe({ observer, paused }: { observer?: ScrollReadingObserver; paused: boolean }) {
-  useArticleActivity(observer, paused);
+  useReaderActivity(observer, paused);
   return null;
 }
 
 function observerDouble() {
   return {
     onBlockVisibility: jest.fn(),
-    onBlockInteraction: jest.fn(),
     onActivity: jest.fn(),
   } satisfies ScrollReadingObserver;
 }
@@ -44,7 +43,7 @@ function changeVisibility(next: 'visible' | 'hidden') {
   });
 }
 
-describe('the web article activity', () => {
+describe('the activity of the reader on the web', () => {
   it('is active when it mounts, inactive when the tab is hidden, active when it comes back', () => {
     const watcher = observerDouble();
     act(() => root.render(<Probe observer={watcher} paused={false} />));
@@ -89,7 +88,7 @@ describe('the web article activity', () => {
     expect(next.onActivity).toHaveBeenLastCalledWith({ active: true, at: anyNumber });
   });
 
-  it('reports inactive when the article unmounts', () => {
+  it('reports inactive when the reader unmounts', () => {
     const watcher = observerDouble();
     act(() => root.render(<Probe observer={watcher} paused={false} />));
 
