@@ -14,7 +14,12 @@ it('every browser test file runs, and against the export it was written for', ()
   expect(files.filter((name) => name.endsWith('.spec.ts')).length).toBeGreaterThan(50);
 
   const gallery = [...read('playwright.config.ts').matchAll(/'([\w-]+\.spec\.ts)'/g)].map((match) => match[1] ?? '');
-  expect(gallery.length).toBeGreaterThan(5);
+  expect(gallery).toEqual([
+    'gallery-smoke.spec.ts',
+    'gallery-story-fit.spec.ts',
+    'space-gallery.spec.ts',
+    'talk-gallery.spec.ts',
+  ]);
   expect(gallery.filter((name) => !existsSync(join(__dirname, name)))).toEqual([]);
 
   // `split.test.mjs` is Node's own test runner; checks.yml names it.
