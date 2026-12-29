@@ -31,7 +31,6 @@ A `runtime-verified` mark that names a day and a run folder (`journeys-v3`, `dev
 | `src/health.ts` | `healthQueryOptions(api)`: `GET /health` validated against `HealthResponseSchema`, key `['operations', 'health']` (operations data, not account-scoped) |
 | `src/account-scope.ts` | `createAccountScope()`: one scope per `(accountId, privacyEpoch)` (`scopeIdOf`) owning its QueryClient, its API client (`fencedFetch`: requests carry the scope's abort signal, its own credential and its claim `X-KS-Scope: <account>:<epoch>`; once the scope ended nothing starts and a late response is dropped with `ScopeEndedError`; the API's `409 SCOPE_MISMATCH` makes the manager reread the session), its socket and its storage (keys `ks.scope.<account>:<epoch>.…`). `end()` closes the socket, aborts and fences in-flight requests, clears the cache and purges the storage, in that order; retained storage handles become inert, so late unmount/HTTP callbacks cannot repopulate it |
 | `src/account-scope-manager.ts` | `createAccountScopeManager()`: the single owner of the current scope. `start()` reads the session; `peek()` (whose account a link opens, masked); `redeem()` (the current scope ends **before** the redemption is sent, so nothing it starts can go out with the next credential; a failed redemption remounts the session's scope; native sends the verifier of `SignInBinding`), `refresh()` (a new privacy epoch → a new scope; a refused session → `signed_out: session_ended`), `signOut()` (web: only when the server answered, since only it clears the HttpOnly cookie; native: always drops the secure-store token), `requestLink()` (native: with the S256 challenge of `SignInBinding`); state `starting · signed_out · unavailable · signed_in` for `useSyncExternalStore` |
-| `src/scroll-state/` | `createScopedBlockStateStore(scope.storage)`: reader state of Scroll blocks by `(assetId, revision, blockId)` in the AccountScope's own storage, so it is purged when the scope ends. Reads go through the scroll-model `BlockState` schema (anything else is forgotten), writes over 1 KiB are ignored, the newest four revisions of a block are kept, and `earlier()` lets a new revision say it started over. Structurally the `ScrollBlockStateStore` of `@knowscroll/ui`. Personal simulation values never leave the device: nothing here sends anything, and a snippet carries one only when its sender explicitly includes it (`buildBlockStateSnapshot`) |
 | `src/sign-in-binding.ts` | `base64UrlOfBytes`, `base64UrlOfBase64`: the encodings of the native verifier and its S256 challenge (RFC 7636; the app's `platform/sign-in-binding.ts` keeps the verifier in the secure store) |
 | `src/room-channels.ts` | The room's channel list (Rooms v6, v5 layout): `createRoomChannels` reads `rooms/channels/read` (the order and each row's "new" are the server's) and keeps the last answer. `markRead` clears a row's dot at once and tells the server (`rooms/discussions/mark-read`) how far the person has read; the dot stays away while the mark is on its way and across a read that started before it landed, a mark the server never got is tried again, and a place already sent is not sent again unless the dot came back for it. The row's one small line is built by `channelLine` from the row's structured fields only (`shortAgo` for the time). A controller stops answering when its account scope ends. Status: **implemented** (unit tests); not yet runtime-verified |
 | `src/room-members.ts` | The room's people for the people panel and the mention picker (Rooms v6): `createRoomMembers` reads `rooms/members/read` (who is here now, the other members with a coarse last-here, the residents). `lastHereWords` turns the server's coarse step into "here last night" (never a time); `peopleNotHere` is the picker's "In this room" (nobody in a room too big to list). A controller stops answering when its account scope ends. Status: **implemented** (unit tests); not yet runtime-verified |
@@ -51,7 +50,6 @@ A `runtime-verified` mark that names a day and a run folder (`journeys-v3`, `dev
 | `src/feedback-undo.ts` | `createUndoAcknowledgement()`: "Not interested" with its 8 s Undo (saving, acknowledged, undoing, failed; the command ID survives a retry) |
 | `src/feedback-queue.ts` | `createReportQueue()`: the reports kept for a connection (saved in the scope's storage, at most ten, sent again with the same command ID after 1, 2, 4 ... 60 s) |
 | `src/feedback-flow.ts` | `createReportFlow()`: the forms of P03 (menu, content error, abuse, sending, received, queued, failed), the command ID of one report, and "Also block". Holds nothing once the sheet closes |
-| `src/play-session.ts` | `playSessionFor()` / `createPlaySession()`: play on one Scroll revision for the account scope (D-063, D-083, D-180, D-187, D-188), the Final call included: a right one after a combo of two earns two sparks, and the snapshot carries the landmark the Scroll's document names (gold for a right Final call, plain otherwise; left out once recording resumes if it was made while paused). A lock is shown at once, judged from the document; it is sent with the recording generation (same command ID on every retry, in the order made, again after 1, 5 and 30 s) and the server's answer wins: the first lock that stands, the sparks. `load()` reads what the server kept, so a reload shows the calls revealed. With recording paused nothing is sent and each lock says `recording_paused`; a lock the server refuses is `refused`, one not reached is `waiting`. While paused the dock counts what the device just judged; once recording resumes it shows the server's numbers, leaving out any lock made while paused (D-083). The scope ending empties it and stops its retries. Nothing here is evidence |
 | `src/first-open.ts` | `claimFirstOpen()`: asks the account whether this device may play the Universe tab's first-open animation (D-114). `play` for exactly one request in the life of the account, `skip` for every other one and for no answer (it is never shown twice). Called as the animation starts; never under reduced motion, Simple drawing, the desktop layout or without WebGL |
 | `src/visit-session.ts` | `createVisitSession()`: U06. One list in memory, replaced by every read and dropped the moment a read says the visit is not available; rereads every 15 s while the screen is open; keeps the last list for two minutes without an answer, then drops it. Nothing is cached or persisted, and a visit is never evidence |
 | `src/availability-session.ts` | `createAvailabilitySession()`: friends' "Online" and "Recently active" for the Friends screen. Each word lives for the server's lease counted from when the read started and then stops, even with no further read; hidden, expired and unknown are the same silence |
@@ -79,8 +77,8 @@ No grant URL or credential is persisted. A failing native cleanup cannot prevent
 
 For a parked encounter, retain the **same** Scroll/Reel recorder handle and call `suspend()` before
 leaving it. Suspension flushes actual reading/playback, closes its active intervals, drops the
-renderer/player baseline and stops the Scroll timer. Observer/sample calls while parked are ignored,
-including interactions. `resume()` preserves the exposure, session ID, device sequence and original
+renderer/player baseline and stops the Scroll timer. Observer/sample calls while parked are ignored.
+`resume()` preserves the exposure, session ID, device sequence and original
 monotonic origin; parked time stays a gap. Scroll resumes its timer only if `start()` was called and
 requires fresh actual visibility **and** activity reports from the renderer. Reel requires fresh
 player samples; the first establishes a baseline, so restoring a paused playhead records nothing.
@@ -105,13 +103,10 @@ original event IDs and retry behavior across parking; suspension does not dispos
 
 ## Parsing a document (D-129)
 
-Status: **implemented**, unit-tested. `parseScrollDocument(input, {verify?})` is the device's one way into an
-exposure's document, for every schema: the schema the server named picks `readScroll` (v4: the shape only) or `parseDocument`,
-`parseDocumentV2` or `parseDocumentV3` for the older ones, each checking structure and bounds and leaving the measures and hash to
-`verify`. The result is `valid` with its schema, `unsupported`, or `invalid` with codes and paths. The
-Explore and `/scroll/<id>` use it and draw a v2 document with Folio's essay (D-425).
-Each mounted surface declares what it can render; thread readers also choose the v2-capable
-path when supplied. A client that does not declare `scroll-document.v2` is never sent a v2 document. The recorder is unchanged: a v2 reader names a stop by its id as the block id. A call's reveal is the `revealed` interaction, which `SCROLL_INTERACTION_KINDS` carries; Folio draws calls as text and reports none.
+Status: **implemented**, unit-tested. `parseScrollDocument(input)` is the app's one way into the document of an
+exposure. A Scroll has one format, `scroll-document.v4`: `readScroll` checks its structure and bounds, and what the server proved
+when it admitted the Scroll is not repeated. The result is `valid` with the Scroll, `unsupported` for another named format (the
+screen says that the app needs an update), or `invalid` with the faults. It never throws.
 
 ## Readonly Universe session
 
@@ -583,16 +578,6 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   `peopleInThread`), of a part's sheet (`partAbout` "Part 2 of 3 · Scroll") and of its end (`partEndWords`), and `movedOn`: who went on to
   another part between two reads, in one line, never about the reader and never backwards. No line says "watching". _Implemented; runtime-verified on dev (1 Nov, journeys-v3); exercised in browsers
   locally._
-- Challenge a friend (S-9, D-244, D-245). `createShareSession({ ..., challenge: { stopId } })` makes the share a challenge: `send()` sends the card with the stop and no pick, then locks the sender's own pick (`setPick`) as a second command and puts `pick: 'kept' | 'paused' | 'not_kept'` on the sent state; a pick that cannot be kept never undoes the send. `createConversationThread(...).lockChallenge(messageId, option)` locks the person's pick on a card with the recording generation, sends nothing while the policy says paused (`challengeNotice`), reads the policy again and sends once more on a stale generation, and catches the thread up so the card shows what the server holds. `challengeStatusWords`, `challengeRevealWords` and `challengeNoticeWords` word the card (a right call a spark, a wrong one a plot twist, no loss). Covered by `challenge-client.test.ts` and `challenge-words.test.ts`. _Implemented._
-- `createThreadCalls({scope, thread, newId})` (`thread-calls.ts`, Call it, D-155 to D-157, D-512): `load` reads the calls this person
-  may see (one per part with an authored question, each in the stage it is in: counts, the person's own pick, or the reveal);
-  `lock(part, option)` sends the pick with the recording generation, and nothing else. It sends nothing while the recording
-  policy says paused (the state says so), reads the policy again and sends once more on a stale generation, never throws,
-  ignores a second press while one is on its way, and may be pressed again after a lost answer because the first lock stands.
-  The calls are read again after every answer. A failed read keeps what was shown. When the account scope ends the controller
-  drops what it read, other members' revealed picks included, and shows nothing more. `call-words.ts` holds the words
-  (`callBandWords` for the top line, `callCountWords`, `callWaitWords`, `callClosedWords`, `callTagWords` for a small chip; another answer is a twist and never a loss). `callInChat` (`call-in-chat.ts`) says which one call stands at the end of the thread, from what this device has seen and put away, and whether its answers are covered (a reader whose own shared place doesn't say that they finished that part asks for them, D-389).
-  _Implemented; exercised in browsers locally. The reads and the lock: runtime-verified on dev (1 Nov, dev-check-4)._
 - `createNewPrivateRoom(...)` (`new-private-room.ts`, Rooms v6 V6_P09): the state behind "New private room": the friends to choose among (`readFriendChoices`, shared with Explore with friends), the ones ticked (at most `NEW_PRIVATE_ROOM_FRIENDS_MAX`, 19: the default limit of 20 less the maker, so a world with a smaller limit may still refuse a long list, D-497), the trimmed name, the look (`PRIVATE_ROOM_LOOKS`, five kits that pass the server's contrast rule; `lookOfKit` finds the one a room wears) and the one create command, whose ID is kept for a retry after an unknown outcome and dropped after a refusal. `limit` is the server's "as many private rooms as you may have". A made room reads Talk's room list again. The room controller (`createRoom`) also has the maker's commands: `rename`, `setLook`, `setInvitesOpen`, `removeMember` and `deleteRoom` (Talk's room list is read again, the gone room is not), and the links: `createLink` makes the member's own link (each try is a command of its own, because the room shows the secret only to the command that makes it; the answer carries it and the view then says when it ends) and `stopLinks` (the maker stops every link of the room, a member their own). `makeRoomLink` (`room-link-make.ts`) is the same call for a room the person has not opened yet (the new-room sheet). `createRoomLinkPage` is the state behind the page a link opens (V6_P11): `load` reads what the link shows and joins nobody; `join` joins, keeps its command for a retry after an unknown outcome and says exactly why a real link did not work (`expired`, `turned_off`, `full`) or only `unavailable`. The secret lives in the page's closure and in no state.
 - `createExploreWithFriends(...)`: lists friends (`friends.recentCount` of the first items are people the person already talks to), creates the thread with one command ID per intent, and reports
   `created`, `unavailable` or `unconfirmed` (retry sends the identical command, so it cannot make two threads).
@@ -606,36 +591,10 @@ Pure controllers over `scope.api.threads`, like the Talk ones above. *Implemente
   opening returned it, when others wrote after it (D-380: with no stored position, after the person's own last message). The
   screen draws "New since you were here" there; it is set once per opening, is never sent to anyone, and `newSinceAfter`
   (`away-divider.ts`) holds the rule.
-- `thread-snippets.ts`: `initialRange`, `nudgeRange`, `setRangeEnd`, `sentenceRanges`, `passageOf`, `formatRange` for the pickers.
-- `overlayBlockState` (`scroll-state/snippet-overlay.ts`): the sender's block settings, shown without writing the reader's own.
+- `thread-snippets.ts`: `initialRange`, `nudgeRange`, `setRangeEnd`, `formatRange`: the Reel range a person picks.
 - The Talk fixture serves `threads/create` and the thread reads for tests; it is a labelled fixture.
 
-## What if and Another perspective (#244, D-049)
-
-Pure controllers over `scope.api.scenarios`. *Implemented; exercised in tests and a browser locally; runtime-verified on dev (1 Nov, journeys-v3: a draft, the card, Open).*
-
-- `createScenarioBoard({scope, thread, newId})`: `load` reads the thread's branch cards (every read is "ask again", so a
-  lost hint only delays an update; `state.opened` lists the branches whose Scroll this member opened, from their own history only);
-  `remove` keeps one command ID per card revision, so a retry is the same command.
-- `createScenarioComposer({scope, thread, newId})`: `begin` asks for directions (the ask keeps one command ID, so a lost
-  answer cannot make two drafts), `refresh` looks at the draft while it is thinking, `choose` sends the one command that
-  commissions (one ID per selection; a refusal is final, a lost answer is retried with the same ID), `retry`, `reset`.
-  Phases: `idle`, `sending`, `thinking`, `ready`, `failed`, `choosing`, `chosen`, `blocked` (`budget`, `unsupported`,
-  `invalid`, `stale`, `unavailable`, `offline`). Nothing it holds reaches the thread before a branch exists.
-  `attach(draftId)` picks up a draft the member was offered and has not chosen, and shows its directions.
-  The board also carries `suggestions`, the member's own unmade offers from `list`.
-- `subjectOfStatement`, `chipText`, `describeOption`, `kindWord`, `kindedTitle`: the words a screen uses for an assumption chip and a card (`kindedTitle` does not say "What if" twice).
-- `scenario-answers.ts` (pure, D-211): the short answer card's words and states. `WHAT_IF_MADE_BY` is the label every card carries;
-  `answerStage` says `none`, `making`, `slow` (past 90 s), `ready` or `unavailable`; `awaitingServer` says when the board is read again
-  soon (a branch preparing or an answer being made); `madeInSeconds`; `branchesMadeToday` and `threadMadeAllToday` count a thread's
-  UTC day against the cap of five (D-158) so a refusal can say why. The server decides; these only explain. *Implemented.*
-- `ownSelection` carries `fromOptionId` when a request was edited from one of the draft's directions.
-- `scenario-map.ts` (pure): `buildMap` (a few named steps: `forestOf`, `narrow`, `layOut`) makes the outline of a thread
-  (X04) from its episodes, the branch cards and the member's offers: branches nested under the root episode, the Mine, Everyone and Suggestions filters (they keep the
-  path to what they show), search (a removed branch never matches), folding after `GROUP_LIMIT`, "You" only on the
-  member's own place. `mapOffered` says when a thread has enough branches for a map. `returnTarget` names where the
-  way back from a branch goes. `loadMapPreferences`/`saveMapPreferences` and `loadHere`/`saveHere` keep the filter,
-  the opened groups and the member's place on the device only.
+## Residents in a discussion
 
 Room discussion sends refresh the server’s resident status before catching up messages. This makes a tagged or
 implicit ask’s real preparing/refusal state visible without sending a second Ask command. The metadata read

@@ -317,16 +317,12 @@ export {
   type ExploreWithFriendsState,
 } from './explore-with-friends';
 export {
-  MAX_PASSAGE_CHARS,
   MIN_RANGE_MS,
   formatClock,
   formatRange,
   initialRange,
   nudgeRange,
-  passageOf,
-  sentenceRanges,
   setRangeEnd,
-  type PassageRange,
   type ReelRange,
 } from './thread-snippets';
 export {
@@ -364,7 +360,6 @@ export {
   deliverBatch,
   outboxRetryDelay,
   scopeOutbox,
-  type InteractionKind,
   type Interval,
   type ObservationOutbox,
   type ObservationOutboxOptions,
@@ -380,13 +375,6 @@ export {
   type ScrollRecorderOptions,
   type SendOutcome,
 } from './recorder';
-export {
-  createScopedBlockStateStore,
-  type EarlierBlockState,
-  type ScrollBlockKey,
-  type ScrollBlockStateStore,
-  overlayBlockState,
-} from './scroll-state';
 export {
   createUniverseSceneSession,
   UNIVERSE_SCENE_LIMITS,
