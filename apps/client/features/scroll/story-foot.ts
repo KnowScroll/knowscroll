@@ -6,5 +6,8 @@ export function storyFoot(minutes: number, partLabel?: string): string {
   return partLabel === undefined ? time : `${time} · ${partLabel}`;
 }
 
+/** In the place of the Part, for a reader whose address led to something the Scroll no longer tells. */
+export const PLACE_GONE = 'that part is gone, so start here';
+
 /** The same place, for a reader who came here from the Part before. */
 export const arrivalFoot = ({ part, from }: PartArrival): string => `${part} · your place in ${from} is kept`;

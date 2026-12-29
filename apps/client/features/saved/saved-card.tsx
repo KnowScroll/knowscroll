@@ -7,7 +7,7 @@ import { BottomSheet, Button, IconButton, Tag, Text } from '@knowscroll/ui';
 import type { PrivatePosition } from '../encounter/encounter-history';
 import { KeepThumb } from './keep-thumb';
 import { createKeepView } from './keep-place-bridge';
-import { positionLine } from './keep-position';
+import { positionLine, rewrittenRevision } from './keep-position';
 import type { SavedItem } from './saved-query';
 
 /**
@@ -39,6 +39,8 @@ export function SavedCard({
   const format = item.kind === 'reel' ? 'Reel' : 'Scroll';
   const title = item.metadata?.title ?? 'Saved encounter';
   const line = positionLine(item, place, resume);
+  // The card itself opens a Scroll that was written again; a corrected Reel has two versions to choose from.
+  const updated = corrected && rewrittenRevision(item) === undefined ? item.currentAssetRevision : undefined;
   const [menuOpen, setMenuOpen] = useState(false);
   const removeOnCard = withdrawn || failed;
   return (
@@ -86,15 +88,10 @@ export function SavedCard({
           </Text>
         </View>
       ) : null}
-      {removeOnCard || (corrected && item.currentAssetRevision !== undefined) ? (
+      {removeOnCard || updated !== undefined ? (
         <View style={styles.actions}>
-          {corrected && item.currentAssetRevision !== undefined ? (
-            <Button
-              label="Open updated version"
-              size="sm"
-              disabled={removing}
-              onPress={() => onOpen(item.currentAssetRevision)}
-            />
+          {updated !== undefined ? (
+            <Button label="Open updated version" size="sm" disabled={removing} onPress={() => onOpen(updated)} />
           ) : null}
           {removeOnCard ? (
             <Button

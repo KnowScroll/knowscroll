@@ -14,6 +14,7 @@ import { EmptyKeepScreen, KeepTile } from './empty-keep-screen';
 import { RemovalNotice } from './removal-notice';
 import { KeptSavedCard } from './saved-card';
 import { KeepDetail } from './keep-detail';
+import { rewrittenRevision } from './keep-position';
 import type { AvailableKeep } from './keep-place-bridge';
 import { savedRemovalFor, savedPagesFor, type SavedItem } from './saved-query';
 
@@ -142,7 +143,9 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
                 scope={scope}
                 item={selected}
                 onBack={() => pages.select()}
-                onOpen={(mode, snapshot) => open(selected, selected.assetRevision, mode, snapshot)}
+                onOpen={(mode, snapshot) =>
+                  open(selected, rewrittenRevision(selected) ?? selected.assetRevision, mode, snapshot)
+                }
               />
             ) : null}
             {!selected

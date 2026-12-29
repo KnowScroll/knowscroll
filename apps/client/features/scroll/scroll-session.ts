@@ -108,12 +108,14 @@ export function positionIds(scroll: AnyOpenedScroll): readonly string[] {
 }
 
 /**
- * The place in this Scroll that an id names: a kept place, a shared moment, an address with an anchor. An id of an earlier revision
- * leads to the paragraph that tells the same thing now (D-523). `undefined` when the id is unknown or gone: the Scroll opens at its start.
+ * The place that an address with an anchor names. An address does not say which revision it was written for, and two revisions may use one
+ * id for two different things, so the map of earlier places is asked before the ids of now (D-527). `undefined` when nothing in the Scroll
+ * is that place any more. A place the server resolved is an id of this revision already and does not come here.
  */
-export function placeIn(scroll: AnyOpenedScroll, id: string | undefined): string | undefined {
-  if (id === undefined || positionIds(scroll).includes(id)) return id;
-  return scroll.earlierParts?.find(({ partId }) => partId === id)?.paragraphId ?? undefined;
+export function placeOfAnchor(scroll: AnyOpenedScroll, anchor: string): string | undefined {
+  const earlier = scroll.earlierParts?.find(({ partId }) => partId === anchor);
+  if (earlier !== undefined) return earlier.paragraphId ?? undefined;
+  return positionIds(scroll).includes(anchor) ? anchor : undefined;
 }
 
 /**

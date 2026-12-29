@@ -65,6 +65,8 @@ export interface ScrollReaderSurfaceProps {
   readonly observer?: UnitReadingObserver | undefined;
   readonly paused?: boolean | undefined;
   readonly initialStopId?: string | undefined;
+  /** The address named a place that this Scroll no longer has: it opens at its start, and its cover says so. */
+  readonly placeGone?: boolean | undefined;
   /** Opened from its cover in the feed. */
   readonly fromCover?: boolean | undefined;
   readonly handleRef?: Ref<ReaderHandle> | undefined;

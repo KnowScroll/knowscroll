@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/react-native';
 import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
 import type { SetKeepPlace } from '@knowscroll/contracts';
-import { createKeepView, keepBridgeFor, refreshKeep, sameKeep, type AvailableKeep } from './keep-place-bridge';
+import { createKeepView, keepBridgeFor, opensAt, refreshKeep, sameKeep, type AvailableKeep } from './keep-place-bridge';
 
 // Expo's native Jest mock intentionally returns no UUID. This labelled fixture supplies valid command IDs only.
 jest.mock('../../platform/command-id', () => ({
@@ -129,6 +129,17 @@ describe('mounted Keep bridge using the real bounded client session', () => {
     expect(sameKeep(snapshot(id(4), 9), snapshot(id(5), 1))).toBe(false);
     expect(sameKeep(snapshot(), { ...snapshot(), scope: { accountId: id(9), privacyEpoch: 1 } })).toBe(false);
     expect(sameKeep(snapshot(), snapshot())).toBe(true);
+  });
+  it("a Scroll's place holds in the revision that replaced its own, as the server gave it; a Reel's does not", () => {
+    const kept = snapshot();
+    const inScroll: AvailableKeep = {
+      ...kept,
+      place: { status: 'set', placeRevision: 1, position: { kind: 'scroll', blockId: 'p4', offsetWithinBlock: 0 } },
+    };
+    expect(opensAt(inScroll, 2)).toBe(true);
+    expect(opensAt(kept, 2)).toBe(false);
+    expect(opensAt(kept, 1)).toBe(true);
+    expect(opensAt(snapshot(id(4), 0), 2)).toBe(false);
   });
   it('preserves a lost-ACK command across release and explicit same-membership retry only', async () => {
     let failures = true;

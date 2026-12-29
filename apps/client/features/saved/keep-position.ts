@@ -3,6 +3,10 @@ import type { KeepPlaceState } from '@knowscroll/client-core';
 import type { PrivatePosition } from '../encounter/encounter-history';
 import type { SavedItem } from './saved-query';
 
+/** A Scroll that was written again is the only one there is to open, so a Keep of it opens that one; a Reel keeps the two versions apart. */
+export const rewrittenRevision = (item: SavedItem): number | undefined =>
+  item.kind === 'scroll' && item.availability === 'corrected' ? item.currentAssetRevision : undefined;
+
 /** The place the server holds for exactly this saved version, when it is known and set. */
 export function serverPositionOf(place: KeepPlaceState | undefined, item: SavedItem) {
   return place?.status === 'ready' &&

@@ -1,7 +1,7 @@
 import manchester from '@knowscroll/ui/stories/manchester.json';
 import { momentOfPlace, whyNoMomentAt } from './scroll-moment';
-import { isStory, placeIn, positionIds, type OpenedScrollFolio } from './scroll-session';
-import { arrivalFoot, storyFoot } from './story-foot';
+import { isStory, placeOfAnchor, positionIds, type OpenedScrollFolio } from './scroll-session';
+import { arrivalFoot, PLACE_GONE, storyFoot } from './story-foot';
 
 const paragraphs = manchester.paragraphs;
 const opened = {
@@ -13,6 +13,8 @@ const opened = {
   earlierParts: [
     { partId: 'beat-7', paragraphId: 'p3' },
     { partId: 'beat-9', paragraphId: null },
+    { partId: 'p4', paragraphId: 'p6' },
+    { partId: 'p5', paragraphId: null },
   ],
 } as unknown as OpenedScrollFolio;
 
@@ -23,11 +25,15 @@ describe('the places of a scroll-document.v4', () => {
   });
 
   it('are found by the name an earlier revision gave them, and an unknown or removed one opens the Scroll at its start', () => {
-    expect(placeIn(opened, 'p2')).toBe('p2');
-    expect(placeIn(opened, 'beat-7')).toBe('p3');
-    expect(placeIn(opened, 'beat-9')).toBeUndefined();
-    expect(placeIn(opened, 'nobody')).toBeUndefined();
-    expect(placeIn(opened, undefined)).toBeUndefined();
+    expect(placeOfAnchor(opened, 'p2')).toBe('p2');
+    expect(placeOfAnchor(opened, 'beat-7')).toBe('p3');
+    expect(placeOfAnchor(opened, 'beat-9')).toBeUndefined();
+    expect(placeOfAnchor(opened, 'nobody')).toBeUndefined();
+  });
+
+  it('are never mistaken for the ones of an earlier revision that had the same id', () => {
+    expect(placeOfAnchor(opened, 'p4')).toBe('p6');
+    expect(placeOfAnchor(opened, 'p5')).toBeUndefined();
   });
 
   it('can each be shared as a moment, word for word; the cover cannot', () => {
@@ -41,5 +47,6 @@ describe('the places of a scroll-document.v4', () => {
 it('the cover says how long it takes, which Part it is, and that the place left is kept', () => {
   expect(storyFoot(0.2)).toBe('1 min');
   expect(storyFoot(2.6, 'Part 2 of 3')).toBe('3 min · Part 2 of 3');
+  expect(storyFoot(2.6, PLACE_GONE)).toBe('3 min · that part is gone, so start here');
   expect(arrivalFoot({ part: 'Part 2', from: 'Part 1' })).toBe('Part 2 · your place in Part 1 is kept');
 });
