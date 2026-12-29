@@ -1,0 +1,55 @@
+import type { BUILT } from './built.js';
+import type { StateWordsOf } from './entry.js';
+
+/** What one sees of what people build, and what they travel in in each state. The rules of these words are with STATE_WORDS. */
+export const BUILT_WORDS: StateWordsOf<typeof BUILT> = {
+  house: {
+    dark: 'with dark windows',
+    lit: 'with lit windows',
+    treasure: 'with a strongbox in one large lit window',
+  },
+  bank: { shut: 'with its round vault door shut', 'vault-open': 'with its vault open on chests and coins' },
+  mill: { working: 'with lit windows and a smoking chimney', idle: 'with dark windows and no smoke' },
+  chimneys: { smoking: 'pouring out smoke', cold: 'with no smoke' },
+  warehouse: { dark: 'with dark windows', lit: 'with lit windows' },
+  church: { dark: 'with dark windows', lit: 'with lit windows' },
+  palace: { dark: 'with dark windows', lit: 'with lit windows' },
+  castle: { dark: 'with dark windows', lit: 'with lit windows' },
+  tower: {
+    dark: { stone: 'with dark windows', radio: 'sending out no signal', office: 'with dark windows' },
+    lit: { stone: 'with lit windows', radio: 'sending out waves', office: 'with lit windows' },
+  },
+  lighthouse: { dark: 'with its lamp out', lit: 'with beams of light from its lamp' },
+  shop: { dark: 'with dark windows', lit: 'with lit windows' },
+  hut: { dark: 'with dark windows', lit: 'with lit windows' },
+  tent: { dark: 'that is dark', lit: 'lit inside, someone sitting there' },
+  lift: {
+    down: 'at the bottom of its shaft',
+    up: 'at the top of its shaft',
+    falling: 'dropping down its shaft, the cable snapped',
+  },
+  railing: { whole: 'standing straight', bent: 'bent out of shape' },
+  'neon-sign': { dark: 'switched off', lit: 'glowing' },
+  windmill: { turning: 'with its sails going round', still: 'with its sails standing still' },
+  bridge: { whole: 'standing unbroken', broken: 'broken in the middle' },
+  wall: { whole: 'standing unbroken', broken: 'broken through in the middle' },
+  gate: { closed: 'that is shut', open: 'standing open' },
+  town: { dark: 'with dark windows', lit: 'with lit windows' },
+  coach: { loaded: 'with a strongbox on its roof', empty: 'with nothing on its roof' },
+  cart: { loaded: 'loaded with sacks', empty: 'with nothing in it' },
+  boat: {
+    afloat: 'afloat',
+    sinking: 'sinking, half under water',
+    burning: 'on fire, with flames and black smoke',
+    wrecked: 'broken apart in the water',
+  },
+  train: { moving: 'running along', standing: 'standing still' },
+  car: { parked: 'parked, nobody in it', driving: 'driving, someone at the wheel' },
+  truck: { parked: 'parked, nobody in it', driving: 'driving, someone at the wheel' },
+  snowmobile: { parked: 'parked, nobody on it', driving: 'being driven' },
+  bicycle: { standing: 'standing, nobody on it', rolling: 'being ridden' },
+  plane: { flying: 'in the air', parked: 'standing on the ground' },
+  balloon: { flying: 'rising, its burner lit', falling: 'falling, its bag crumpling' },
+  rocket: { standing: 'standing ready', flying: 'taking off on a jet of fire' },
+  satellite: { flying: '' },
+};

@@ -78,16 +78,14 @@ function nameThing(id: string, thing: Thing | undefined, staging: Staging, known
   return inState(`${many}${sign}`, thing, state);
 }
 
-/** The name with what is seen of its state after it, or the state's own name in brackets where there are no words for it. */
+/** The name with what is seen of its state after it. */
 function inState(
   named: string,
   thing: { readonly is: ThingName; readonly look?: string | undefined },
   state?: string,
 ): string {
-  if (state === undefined) return named;
-  const seen = stateWords(thing.is, state, thing.look);
-  if (seen === undefined) return `${named} (${spoken(state)})`;
-  if (seen === '') return named;
+  const seen = state === undefined ? '' : stateWords(thing.is, state, thing.look);
+  if (!seen) return named;
   // A name that has a comma in it needs another before what follows, or the words seem to be of its last part.
   return `${named}${named.includes(',') ? ',' : ''} ${seen}`;
 }

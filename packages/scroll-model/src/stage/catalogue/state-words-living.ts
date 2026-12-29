@@ -1,0 +1,63 @@
+import type { LIVING } from './living.js';
+import type { StateWordsOf } from './entry.js';
+
+/** What one sees of people and animals in each state. The rules of these words are with STATE_WORDS. */
+export const LIVING_WORDS: StateWordsOf<typeof LIVING> = {
+  person: {
+    standing: 'standing',
+    walking: 'walking',
+    running: 'running',
+    pointing: 'pointing ahead with one arm stretched out',
+    waving: 'waving a raised hand',
+    cheering: 'cheering with both arms in the air',
+    sitting: 'sitting on a stool',
+    kneeling: 'kneeling on one knee',
+    lying: 'lying flat on the ground',
+    asleep: 'asleep under a blanket, head on a pillow',
+    hammering: 'hammering on an anvil',
+    writing: 'sitting at a small desk, writing with a quill',
+    reading: 'reading a book held in both hands',
+    carrying: 'bent under a big sack',
+    bringing: 'holding a box with papers on it',
+    climbing: 'climbing a ladder',
+    'looking-up': 'looking up, a hand shading the eyes',
+    bowing: 'bowing low',
+    falling: 'falling backwards with arms flung out',
+  },
+  crowd: { standing: 'standing', walking: 'walking', cheering: 'cheering with raised arms' },
+  board: {
+    listening: 'with papers before them, sitting upright',
+    writing: 'bent over their papers, writing',
+    refusing: 'with arms crossed and heads turned away, one holding up a hand',
+    agreeing: 'each raising one hand high',
+  },
+  portrait: {
+    calm: '',
+    asleep: 'with closed eyes',
+    shouting: 'shouting with an open mouth',
+    'looking-down': 'with the head bent down',
+  },
+  hand: {
+    open: 'held up open, fingers spread',
+    holding: 'holding a coin between finger and thumb',
+    pointing: 'pointing with one finger',
+    shaking: 'clasping another hand in a handshake',
+  },
+  rider: { standing: 'that stands still', running: 'at a gallop' },
+  horse: { standing: 'standing still', running: 'galloping' },
+  dog: { standing: 'standing', running: 'running', asleep: 'lying asleep' },
+  cat: { standing: 'standing', walking: 'walking', asleep: 'curled up asleep' },
+  cow: { standing: 'standing', walking: 'walking' },
+  sheep: { standing: 'standing', walking: 'walking' },
+  rat: { standing: 'standing', running: 'running' },
+  bear: { standing: 'standing', walking: 'walking' },
+  frog: { sitting: 'sitting', jumping: 'in mid leap', lying: 'lying on its back, legs in the air' },
+  snake: {
+    raised: { cobra: 'rearing up with its hood spread', grass: 'with its head raised' },
+    coiled: 'lying coiled',
+  },
+  bird: { flying: 'in flight', sitting: 'standing with folded wings' },
+  fish: { swimming: 'swimming', still: 'not moving' },
+  whale: { swimming: 'spouting at the surface', diving: 'diving, only its tail above the water' },
+  bee: { flying: 'in flight', sitting: 'sitting still' },
+};
