@@ -17,7 +17,7 @@ import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The step after the words: what stands on the stage while each page is read. The words may still be fitted to what the pictures show. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v10';
+export const STAGE_WRITER_VERSION = 'stage-writer.v11';
 
 /** How high the knee of a grown-up is, who is 46 high. */
 const KNEE = 14;
@@ -83,6 +83,8 @@ WHAT MAKES IT GOOD
 - The cover is the first picture. It has to make somebody stop.
 - "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a sketch, or a place on a map. When the text itself says of what colour it is, add "colour": "red", "blue", "green" or "white" beside "thread", and it is that instead of yellow.
 - The thing itself, never one that is a bit like it. A kettle is not a geyser, nor is a volcano, and a larva is not the grown animal. A thing the story is about and the list lacks is asked for under "make", or shown in a sketch.
+- When the words say what form a thing had, or what it was made of, and the list says that ours looks otherwise, ours is another thing: ask for it under "make", take a sketch, or show something else that the page tells.
+- Where the page says how many there are, or how many were left, show as many: one coat still on its hook is one coat.
 - One picture is one moment in one place. Nobody stands in it who came on another day, and the yellow thing is not there when it was not.
 - Never show what the text does not say, or what it says was not there: no coins when nobody paid. A person whose looks we do not know is simply a person of that time. Everything is of the right kind and time: a ship of the navy has guns, a lamp of 1880 burns oil.
 - A state means what it says: "broken" is broken, not old, stopped or unwanted. It is so when the page says it, not before: nothing is half full while the words tell of a quarter.

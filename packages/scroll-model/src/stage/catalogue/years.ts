@@ -156,7 +156,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   microscope: { from: 1650 },
   // A dial and a cradle, or a sheet of glass. The first stays until the second is there: many still had one at home.
   telephone: { looks: { old: { from: 1920, to: 2007 }, mobile: { from: 2007 } } },
-  camera: { from: 1880 },
+  // A film camera held before the eye. The box and the bellows of the years before look otherwise.
+  camera: { from: 1925 },
   radio: { from: 1920 },
   computer: { looks: { laptop: { from: 1990 }, old: { from: 1975, to: 2005 } } },
   screen: { from: 1990 },
@@ -173,7 +174,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   'steam-engine': { looks: { mill: { from: 1785 }, pumping: { from: 1712, to: 1870 } } },
   'model-engine': { looks: { boiler: { from: 1800 }, beam: { from: 1712, to: 1850 } } },
   'sewing-machine': { from: 1850 },
-  press: { from: 1440 },
+  press: { from: 1440, to: 1900 },
+  crane: { from: 1850 },
 };
 
 const isByLook = (years: YearsOf): years is { readonly looks: Readonly<Record<string, Years>> } => 'looks' in years;

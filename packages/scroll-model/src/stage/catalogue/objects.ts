@@ -45,6 +45,7 @@ export const OBJECTS = {
     states: ['dark', 'lit'],
     canBeThread: true,
     words: 'a lamp',
+    note: 'oil has a glass chimney, electric stands on a table, street is a lantern on a post',
   },
   candle: { size: [22, 48], rest: 'table', states: ['dark', 'lit'], canBeThread: true, words: 'a candle' },
   crate: {
@@ -90,7 +91,7 @@ export const OBJECTS = {
     canBeThread: true,
     words: 'a pen',
   },
-  key: { size: [60, 24], rest: 'table', states: ['still', 'turning'], canBeThread: true, words: 'a key' },
+  key: { size: [60, 24], rest: 'table', states: ['still', 'turning'], canBeThread: true, words: 'an old iron key' },
   coins: {
     size: [60, 34],
     rest: 'table',
@@ -129,10 +130,16 @@ export const OBJECTS = {
     states: ['full', 'empty'],
     looks: ['plain', 'heart', 'beans'],
     canBeThread: true,
-    words: 'a glass jar',
+    words: 'a glass jar with a lid',
     note: 'heart is a small beating heart in liquid',
   },
-  cup: { size: [44, 40], rest: 'table', states: ['full', 'empty', 'spilled'], canBeThread: true, words: 'a cup' },
+  cup: {
+    size: [44, 40],
+    rest: 'table',
+    states: ['full', 'empty', 'spilled'],
+    canBeThread: true,
+    words: 'a cup and saucer',
+  },
   hat: {
     size: [56, 40],
     rest: 'table',
@@ -176,7 +183,7 @@ export const OBJECTS = {
     states: ['level', 'raised'],
     canBeThread: true,
     faces: true,
-    words: 'a telescope',
+    words: 'a small telescope on three legs',
   },
   microscope: { size: [60, 90], rest: 'table', states: ['still'], faces: true, words: 'a microscope' },
   telephone: {
@@ -186,9 +193,22 @@ export const OBJECTS = {
     states: ['still', 'ringing'],
     canBeThread: true,
     words: 'a telephone',
+    note: 'old has a dial, mobile is a smartphone',
   },
-  camera: { size: [66, 50], rest: 'table', states: ['still', 'flashing'], canBeThread: true, words: 'a camera' },
-  radio: { size: [84, 58], rest: 'table', states: ['off', 'on'], canBeThread: true, words: 'a radio' },
+  camera: {
+    size: [66, 50],
+    rest: 'table',
+    states: ['still', 'flashing'],
+    canBeThread: true,
+    words: 'a small hand camera',
+  },
+  radio: {
+    size: [84, 58],
+    rest: 'table',
+    states: ['off', 'on'],
+    canBeThread: true,
+    words: 'an old radio with a round top',
+  },
   computer: {
     size: [96, 80],
     rest: 'table',
@@ -223,7 +243,7 @@ export const OBJECTS = {
     states: ['still', 'working', 'broken'],
     travels: true,
     canBeThread: true,
-    words: 'a robot',
+    words: 'a robot with arms and legs, like a toy',
   },
   slot: {
     size: [70, 104],
@@ -251,7 +271,7 @@ export const OBJECTS = {
     canBeThread: true,
     words: 'a stove',
   },
-  generator: { size: [90, 62], rest: 'ground', states: ['still', 'running'], words: 'a generator' },
+  generator: { size: [90, 62], rest: 'ground', states: ['still', 'running'], words: 'a small motor generator' },
   keg: {
     size: [60, 74],
     rest: 'ground',
@@ -267,7 +287,7 @@ export const OBJECTS = {
     lettering: 6,
     canBeThread: true,
     words: 'a ballot box',
-    note: 'for votes only, not tickets; voting is a hand putting a paper in, full is heaped with votes',
+    note: 'for votes only, not tickets; voting is a hand putting a paper in, full is heaped with votes; before 1918 the voters are men',
   },
   gravestone: {
     size: [46, 54],
@@ -277,7 +297,7 @@ export const OBJECTS = {
     lettering: 8,
     canBeThread: true,
     outside: true,
-    words: 'a gravestone',
+    words: 'a rounded headstone with a cross on it',
     note: 'the sign is a name or a year',
   },
   bust: {

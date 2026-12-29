@@ -89,6 +89,20 @@ describe('checking a staging', () => {
     expect(of('wide')).toEqual([]);
   });
 
+  it('has no person in a line-up beside what is far larger than they are', () => {
+    const of = (shot: string, is: string) => {
+      const row = beats({ shot, main: undefined, small: undefined, things: ['lamp', 'large'] });
+      const things = { ...lamp.things, lamp: { is: 'person', look: 'keeper' }, large: { is } };
+      return faults(JSON.parse(JSON.stringify(staging({ ...row, things })))).join();
+    };
+    for (const is of ['lighthouse', 'wave', 'house']) {
+      expect(of('line-up', is), is).toContain('would have the wrong size');
+      expect(of('wide', is), is).not.toContain('would have the wrong size');
+    }
+    for (const is of ['door', 'horse', 'crate'])
+      expect(of('line-up', is), is).not.toContain('would have the wrong size');
+  });
+
   it('wants every paragraph once and in order', () => {
     const turned = { ...lamp, beats: [...lamp.beats].reverse() };
     expect(faults(staging(turned)).join()).toContain('must follow the paragraphs');

@@ -41,6 +41,9 @@ function looksOf(name: ThingName, looks: readonly string[]): string {
   return `${either(mixes.map((look) => lookOf(name, look)))}, or any look of a person, of that person's time`;
 }
 
+/** What is left of the words for a thing when they say no more than its name: "a cow", "the moon", "clouds". */
+const SAID_BY_NAME: ReadonlySet<string> = new Set(['', 'a ', 'an ', 'the ', 's']);
+
 function thingLine(name: ThingName, entry: ThingEntry): string {
   const always = yearsOf(name, undefined);
   const told = [
@@ -49,12 +52,12 @@ function thingLine(name: ThingName, entry: ThingEntry): string {
     ...(entry.count === undefined ? [] : [`count: ${entry.count.join(' to ')}`]),
     ...(entry.lettering === undefined ? [] : [`sign: up to ${String(entry.lettering)} letters`]),
     ...(entry.parts === undefined ? [] : [`parts: ${Object.keys(entry.parts).join(', ')}`]),
-    ...(entry.canBeThread === true ? ['can be the thread'] : []),
+    ...(entry.canBeThread === true ? ['thread'] : []),
     ...(entry.outside === true ? ['only outdoors'] : []),
     ...(always === undefined ? [] : [yearsInWords(always)]),
   ];
-  const words = entry.note === undefined ? entry.words : `${entry.words} (${entry.note})`;
-  return `- ${name}: ${words}. ${told.join('; ')}`;
+  const said = SAID_BY_NAME.has(entry.words.replace(plainly(name), '')) ? name : `${name}: ${entry.words}`;
+  return `- ${said}${entry.note === undefined ? '' : ` (${entry.note})`}. ${told.join('; ')}`;
 }
 
 const thingsWhere = (wanted: (entry: ThingEntry) => boolean): string =>
@@ -138,7 +141,7 @@ export const boxOfDrawings = (): string =>
 export const stageGuide = (): string =>
   [
     SCENES,
-    `THE THINGS a scene can show\n${thingsWhere((entry) => entry.ofBody !== true)}`,
+    `THE THINGS a scene can show. One with "thread" beside it can be the yellow thing.\n${thingsWhere((entry) => entry.ofBody !== true)}`,
     `Only in the place "body":\n${thingsWhere((entry) => entry.ofBody === true)}`,
     MAPS,
     SKETCHES,

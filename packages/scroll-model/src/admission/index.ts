@@ -6,6 +6,7 @@
 export { mentionsWebAddress } from '../primitives.js';
 export { checkScroll, sealScroll, stagedParagraphs } from '../scroll/check.js';
 export { numbersIn, saysNumber, saysWords } from '../stage/check/said.js';
+export { misfitsInRow } from '../stage/check/row.js';
 export { canStandOn } from '../stage/check/scene.js';
 export {
   checkStaging,

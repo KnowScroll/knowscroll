@@ -70,17 +70,20 @@ function mesas(sheet: Pen, { palette }: PlaceView): void {
   fillRidge(sheet, FAR, far, true);
 }
 
-/** A tall cactus with its arms, small because it is far away. */
-function cactus(sheet: Pen, x: number, foot: number, height: number, colour: string): void {
-  const thick = height * 0.14;
-  limb(sheet, [x, foot + 4], [x, foot - height], thick, thick * 0.9, colour);
-  for (const [side, at] of [
-    [-1, 0.45],
-    [1, 0.62],
+/** A dry bush, bare twigs from one root: it grows in every desert, where a cactus would say America. */
+function bush(sheet: Pen, x: number, foot: number, height: number, colour: string): void {
+  for (const [lean, share] of [
+    [-0.95, 0.62],
+    [-0.5, 0.88],
+    [-0.08, 1],
+    [0.36, 0.9],
+    [0.85, 0.66],
   ] as const) {
-    const elbow: Spot = [x + side * height * 0.26, foot - height * at];
-    limb(sheet, [x, elbow[1] + 3], elbow, thick * 0.6, thick * 0.6, colour);
-    limb(sheet, elbow, [elbow[0], elbow[1] - height * 0.26], thick * 0.62, thick * 0.54, colour);
+    const tip: Spot = [x + lean * height, foot - height * share];
+    limb(sheet, [x, foot + 3], tip, 1.8, 0.7, colour);
+    const fork: Spot = [x + lean * height * 0.55, foot - height * share * 0.55];
+    limb(sheet, fork, [fork[0] + height * 0.22, fork[1] - height * 0.34], 1.1, 0.5, colour);
+    limb(sheet, fork, [fork[0] - height * 0.24, fork[1] - height * 0.28], 1.1, 0.5, colour);
   }
 }
 
@@ -107,11 +110,11 @@ function dunes(sheet: Pen, { palette }: PlaceView): void {
   }
   cuts(sheet, middleCut, ripples);
   for (const [x, height] of [
-    [186, 54],
-    [214, 30],
-    [668, 46],
+    [186, 24],
+    [214, 15],
+    [668, 21],
   ] as const) {
-    cactus(sheet, x, -heightAt(DUNES, x) + 6, height, middle);
+    bush(sheet, x, -heightAt(DUNES, x) + 6, height, middle);
   }
 }
 
@@ -141,7 +144,7 @@ function sand(sheet: Pen, { palette }: PlaceView): void {
   }
 }
 
-/** A desert: rock far off, dune behind dune, and a cactus or two. */
+/** A desert: rock far off, dune behind dune, and a dry bush or two. */
 export const desert: PlaceArt = {
   back: drawSky,
   scenery: (pen, view) => {

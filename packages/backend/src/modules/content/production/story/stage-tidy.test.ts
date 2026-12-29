@@ -4,6 +4,12 @@ import { tidyStage } from './stage-tidy.js';
 const TEXT = { whole: 'The chain.', paragraphs: new Map([['p1', 'The chain.']]) };
 
 describe('tidying a scene', () => {
+  it('gives a night the moon that its pages tell of', () => {
+    const text = { whole: 'They sailed at full moon.', paragraphs: new Map([['p1', 'They sailed at full moon.']]) };
+    const night = { kind: 'scene', things: {}, beats: [{ p: 'p1', shot: 'hold' }] };
+    expect(tidyStage(night, text)).toMatchObject({ moon: 'full' });
+    expect(tidyStage(night, TEXT)).not.toHaveProperty('moon');
+  });
   const beatOf = (beat: object) =>
     tidyStage({ kind: 'scene', things: { hall: { is: 'house' } }, beats: [{ p: 'p1', ...beat }] }, TEXT);
   it('lets two meet who were named otherwise', () => {

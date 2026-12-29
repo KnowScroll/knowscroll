@@ -39,7 +39,13 @@ export const WORLD = {
     note: 'crumbling is ground giving way: turf or rocks fall',
   },
   rock: { size: [150, 84], rest: 'ground', states: ['still', 'falling', 'split'], outside: true, words: 'a rock' },
-  island: { size: [250, 90], rest: 'water', states: ['still'], outside: true, words: 'an island' },
+  island: {
+    size: [250, 90],
+    rest: 'water',
+    states: ['still'],
+    outside: true,
+    words: 'a small island with two palm trees',
+  },
   iceberg: {
     size: [220, 200],
     rest: 'water',
@@ -127,7 +133,7 @@ export const WORLD = {
     states: ['beating', 'slow', 'still'],
     canBeThread: true,
     ofBody: true,
-    words: 'a heart',
+    words: 'a human heart',
   },
   brain: {
     size: [120, 96],
@@ -135,7 +141,7 @@ export const WORLD = {
     states: ['quiet', 'active'],
     canBeThread: true,
     ofBody: true,
-    words: 'a brain',
+    words: 'a human brain',
   },
   nerve: {
     size: [300, 110],
@@ -146,8 +152,21 @@ export const WORLD = {
     ofBody: true,
     words: 'a nerve cell with a long arm',
   },
-  eye: { size: [130, 80], rest: 'air', states: ['open', 'closed'], canBeThread: true, ofBody: true, words: 'an eye' },
-  lungs: { size: [120, 130], rest: 'air', states: ['breathing', 'still'], ofBody: true, words: 'a pair of lungs' },
+  eye: {
+    size: [130, 80],
+    rest: 'air',
+    states: ['open', 'closed'],
+    canBeThread: true,
+    ofBody: true,
+    words: 'a human eye',
+  },
+  lungs: {
+    size: [120, 130],
+    rest: 'air',
+    states: ['breathing', 'still'],
+    ofBody: true,
+    words: 'a pair of human lungs',
+  },
   blood: {
     size: [220, 100],
     rest: 'air',
@@ -166,7 +185,7 @@ export const WORLD = {
     ofBody: true,
     words: 'germs',
   },
-  skeleton: { size: [44, 100], rest: 'ground', states: ['standing', 'lying'], words: 'a skeleton' },
+  skeleton: { size: [44, 100], rest: 'ground', states: ['standing', 'lying'], words: 'a human skeleton' },
   'steam-engine': {
     size: [300, 230],
     rest: 'ground',
@@ -196,8 +215,8 @@ export const WORLD = {
     words: 'a sewing machine',
   },
   loom: { size: [180, 150], rest: 'ground', states: ['still', 'working'], words: 'a loom' },
-  press: { size: [140, 150], rest: 'ground', states: ['still', 'working'], words: 'a printing press' },
-  crane: { size: [170, 220], rest: 'ground', states: ['still', 'lifting'], outside: true, words: 'a crane' },
+  press: { size: [140, 150], rest: 'ground', states: ['still', 'working'], words: 'a printing press worked by hand' },
+  crane: { size: [170, 220], rest: 'ground', states: ['still', 'lifting'], outside: true, words: 'a great iron crane' },
   waterwheel: { size: [130, 130], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a water wheel' },
-  pump: { size: [70, 110], rest: 'ground', states: ['still', 'working'], words: 'a pump' },
+  pump: { size: [70, 110], rest: 'ground', states: ['still', 'working'], words: 'a hand pump over a bucket' },
 } as const satisfies Catalogue;

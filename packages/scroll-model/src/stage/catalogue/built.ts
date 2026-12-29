@@ -58,7 +58,7 @@ export const BUILT = {
     states: ['dark', 'lit'],
     canBeThread: true,
     outside: true,
-    words: 'a church with a tower',
+    words: 'a stone church with a pointed tower and a clock',
   },
   palace: {
     size: [250, 150],
@@ -77,7 +77,7 @@ export const BUILT = {
     states: ['dark', 'lit'],
     canBeThread: true,
     outside: true,
-    words: 'a castle',
+    words: 'a castle with round towers',
   },
   tower: {
     size: [60, 210],
@@ -87,6 +87,7 @@ export const BUILT = {
     canBeThread: true,
     outside: true,
     words: 'a tower',
+    note: 'stone is round, with battlements',
   },
   lighthouse: {
     size: [50, 176],
@@ -114,7 +115,7 @@ export const BUILT = {
     states: ['dark', 'lit'],
     canBeThread: true,
     outside: true,
-    words: 'a wooden hut',
+    words: 'a log hut with a chimney',
   },
   tent: {
     size: [84, 58],
@@ -167,7 +168,13 @@ export const BUILT = {
     outside: true,
     words: 'a wall',
   },
-  gate: { size: [120, 130], rest: 'ground', states: ['closed', 'open'], outside: true, words: 'a gate' },
+  gate: {
+    size: [120, 130],
+    rest: 'ground',
+    states: ['closed', 'open'],
+    outside: true,
+    words: 'an iron gate between two posts',
+  },
   town: {
     size: [300, 130],
     rest: 'ground',
@@ -218,7 +225,7 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'galley has oars; barge carries goods; man-of-war is a sailing ship with guns; warship is of iron',
+    note: 'sail is small; steamer has a paddle wheel; galley has oars; barge carries goods; man-of-war is a sailing ship with guns; warship is of iron',
   },
   train: {
     size: [250, 78],
@@ -237,6 +244,7 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'a car',
+    note: 'old is an open one of the 1920s',
   },
   truck: {
     size: [150, 72],
@@ -273,6 +281,7 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'an aeroplane',
+    note: 'old has two wings one above the other, modern is a jet',
   },
   balloon: {
     size: [90, 140],
@@ -282,6 +291,13 @@ export const BUILT = {
     outside: true,
     words: 'a hot-air balloon',
   },
-  rocket: { size: [60, 190], rest: 'ground', states: ['standing', 'flying'], outside: true, words: 'a rocket' },
-  satellite: { size: [130, 60], rest: 'air', states: ['flying'], travels: true, outside: true, words: 'a satellite' },
+  rocket: { size: [60, 190], rest: 'ground', states: ['standing', 'flying'], outside: true, words: 'a space rocket' },
+  satellite: {
+    size: [130, 60],
+    rest: 'air',
+    states: ['flying'],
+    travels: true,
+    outside: true,
+    words: 'a satellite with two long solar wings',
+  },
 } as const satisfies Catalogue;

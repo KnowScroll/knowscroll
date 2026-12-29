@@ -1,10 +1,19 @@
-import { isOfYear, THING_NAMES, THINGS, yearsInWords, yearsOf, type ThingEntry } from '../catalogue/index.js';
+import {
+  isOfYear,
+  THING_NAMES,
+  THINGS,
+  yearsInWords,
+  yearsOf,
+  type ThingEntry,
+  type ThingName,
+} from '../catalogue/index.js';
 import type { Drawing } from '../drawing.js';
 import type { LibraryThing, SceneBeat, SceneStage, Thing } from '../language.js';
 import { STAGE_LIMITS } from '../language.js';
 import { PLACE_NAMES, PLACES, settingOf, type PlaceEntry } from '../places.js';
 import type { Faults } from './fault.js';
 import type { StagedParagraph } from './fault.js';
+import { misfitsInRow } from './row.js';
 import { saysNumber, saysWords } from './said.js';
 
 /** The things a beat names, by slot. A `hold` or a `quote` names none: what stood there stays. */
@@ -137,6 +146,23 @@ function checkChange(id: string, now: string | number, thing: Thing | undefined,
   faults.need(entry.states.includes(now), `"${thing.is}" has no state "${now}"`, entry.states);
 }
 
+function checkRow(ids: readonly string[], stage: SceneStage, faults: Faults): void {
+  const kindOf = (id: string): ThingName | undefined => {
+    const thing = stage.things[id];
+    return thing === undefined || 'drawn' in thing ? undefined : thing.is;
+  };
+  const misfits = misfitsInRow(ids.map(kindOf).filter((name) => name !== undefined));
+  ids.forEach((id, index) => {
+    const name = kindOf(id);
+    if (name === undefined || !misfits.has(name)) return;
+    faults
+      .at('things', index)
+      .add(
+        `in a line-up everything is drawn equally large, and "${id}" would have the wrong size beside the others: use the shot wide, or beside`,
+      );
+  });
+}
+
 /** Rules that only one kind of shot has. */
 function checkShot(beat: SceneBeat, stage: SceneStage, paragraph: StagedParagraph, faults: Faults): void {
   switch (beat.shot) {
@@ -174,16 +200,7 @@ function checkShot(beat: SceneBeat, stage: SceneStage, paragraph: StagedParagrap
         .need(saysWords(paragraph.text, beat.then.when), `the paragraph does not say "${beat.then.when}"`);
       return;
     case 'line-up':
-      beat.things.forEach((id, index) => {
-        const thing = stage.things[id];
-        if (thing === undefined || 'drawn' in thing) return;
-        faults
-          .at('things', index)
-          .need(
-            thing.is !== 'crowd',
-            `in a line-up everything is drawn equally large, and the crowd "${id}" would be a heap of dwarfs: use the shot wide`,
-          );
-      });
+      checkRow(beat.things, stage, faults);
       return;
     case 'alone':
     case 'meet':

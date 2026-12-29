@@ -1,5 +1,13 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import { isThingName, lookInYear, STAGE_LIMITS, THINGS, type ThingEntry } from '@knowscroll/scroll-model/stage';
+import {
+  isThingName,
+  lookInYear,
+  STAGE_LIMITS,
+  THINGS,
+  type ThingEntry,
+  type ThingName,
+} from '@knowscroll/scroll-model/stage';
+import { moonOf } from './stage-moon.js';
 import { tidyShot } from './stage-shot.js';
 
 /**
@@ -41,6 +49,9 @@ function tidyThing(thing: Json, year: Json): Json {
   const known = look === undefined ? thing : { ...thing, look };
   return hasState(thing, thing.state) ? known : without(known, 'state');
 }
+
+const nameIn = (thing: Json): ThingName | undefined =>
+  isFields(thing) && typeof thing.is === 'string' && isThingName(thing.is) ? thing.is : undefined;
 
 function tidyNow(beat: Json, things: Fields): Json {
   if (!isFields(beat) || !isFields(beat.now)) return beat;
@@ -126,11 +137,14 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
     const year = yearOf(stage.year);
     const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing, year)]));
     const ids = Object.keys(things);
-    const crowds = ids.filter((id) => isFields(things[id]) && things[id].is === 'crowd');
-    const inPlace = (beat: Json): Json => (isFields(beat) ? tidyShot(beat, ids, crowds) : beat);
+    const onStage = new Map(ids.map((id) => [id, nameIn(things[id])]));
+    const inPlace = (beat: Json): Json => (isFields(beat) ? tidyShot(beat, onStage) : beat);
+    const pages = beats.map((beat) => (isFields(beat) ? text.paragraphs.get(String(beat.p)) : '')).join('\n');
+    const moon = moonOf(stage.moon, pages, text.whole);
     return {
       ...stage,
       ...(year === undefined ? {} : { year }),
+      ...(moon === undefined ? {} : { moon }),
       kind,
       things,
       beats: beats.map((beat) => tidyNow(inPlace(beat), given)),

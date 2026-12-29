@@ -22,7 +22,12 @@ export interface PlaceEntry {
 
 export const PLACES = {
   road: { setting: 'outdoors', words: 'on an open road', behind: 'empty hills' },
-  field: { setting: 'outdoors', words: 'in the fields', behind: 'a village with a church, far off' },
+  field: {
+    setting: 'outdoors',
+    words: 'in the fields',
+    behind: 'a village with a church, far off',
+    years: { from: 800 },
+  },
   street: { setting: 'outdoors', words: 'in a street', behind: 'rows of brick houses', years: { from: 1650 } },
   'mill-town': {
     setting: 'outdoors',
@@ -30,14 +35,19 @@ export const PLACES = {
     behind: 'mills and smoking chimneys',
     years: { from: 1770, to: 1970 },
   },
-  square: { setting: 'outdoors', words: 'on a wide square', behind: 'arcades and a dome' },
+  square: { setting: 'outdoors', words: 'on a wide square', behind: 'arcades and a dome', years: { from: -100 } },
   forest: { setting: 'outdoors', words: 'in a forest' },
   mountains: { setting: 'outdoors', words: 'in the mountains' },
-  desert: { setting: 'outdoors', words: 'in a desert', behind: 'dunes, a cactus, a flat-topped rock' },
+  desert: { setting: 'outdoors', words: 'in a desert', behind: 'dunes and flat-topped rocks' },
   ice: { setting: 'outdoors', words: 'on the ice' },
   cliff: { setting: 'outdoors', words: 'on a cliff above the sea', behind: 'open sea, no houses' },
   beach: { setting: 'outdoors', words: 'on a beach', behind: 'open sea, no houses' },
-  harbour: { setting: 'water', words: 'in a harbour', behind: 'a whole town and the masts of ships' },
+  harbour: {
+    setting: 'water',
+    words: 'in a harbour',
+    behind: 'a whole town of gabled houses and the masts of tall ships',
+    years: { from: 1400, to: 1940 },
+  },
   sea: { setting: 'water', words: 'at sea', behind: 'nothing but water' },
   river: { setting: 'water', words: 'on a river', behind: 'trees on the far side' },
   room: { setting: 'indoors', words: 'in a room', behind: 'a window, a picture on the wall', years: { from: 1600 } },

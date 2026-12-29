@@ -130,7 +130,9 @@ describe('the pictures step', () => {
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
     for (const word of [
-      '- lighthouse:',
+      '- lighthouse (lit turns the beam). state: dark | lit; parts: lamp, door; thread; only outdoors; after 1600',
+      '- gravestone: a rounded headstone with a cross on it (',
+      '- dog. state:',
       'underwater: floating',
       'office: indoors; office towers; after 1950',
       'knight (1000 to 1600)',
