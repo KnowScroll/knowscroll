@@ -493,4 +493,3 @@ export { tellInboxes } from './inbox-heads.js';
 export const requestFriendshipIfAllowed = makeRequestFriendshipIfAllowed({ store: socialStore, newId: uuidv7 });
 export { socialStore, privatePairId } from './postgres-store.js';
 export type { SocialPorts } from '../application/ports.js';
-export { socialOldScrollRemoval } from './old-scroll-removal.js';

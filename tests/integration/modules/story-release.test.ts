@@ -16,7 +16,8 @@ import type { FixturePerson } from '../support/fixtures.js';
 import { holdV3 } from '../support/held-v3.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { storeStory, storyClient, type StoredStory } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Tide = 'tides' | 'tides-spring-neap' | 'tides-coasts';

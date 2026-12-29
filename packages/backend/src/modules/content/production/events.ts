@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineQueue } from '../../../infrastructure/jobs/queues.js';
 import { MINIMAX_REQUEST_TIMEOUT_MAX_MS } from '../../../infrastructure/config/index.js';
-import { MAX_TAKE_NUMBER, productionVersionOf, REQUEST_BOUND_ASK_ORDER, type WriterArm } from './topics.js';
+import { MAX_TAKE_NUMBER, SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
 
 /**
  * One request to produce the Scroll of a library recipe, or of an order placed from code (`order-…`).
@@ -47,7 +47,7 @@ export const PRODUCE_SCROLL_CLAIM_SECONDS = 6 * 3600;
 const PRODUCE_SCROLL_HEARTBEAT_SECONDS = 120;
 
 /** The answer to a question sends up to fourteen requests, its support check in batches (D-267, D-297): 14 x 320 s + 180 s = 4,660 s. */
-export const PRODUCE_ANSWER_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_ASK_ORDER);
+export const PRODUCE_ANSWER_CLAIM_SECONDS = claimSecondsFor(14);
 
 export const productionPolicy = (expireInSeconds: number) =>
   ({
@@ -90,9 +90,9 @@ export const produceAnswerQueue = defineQueue({
   exclusive: true,
 });
 
-/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (a story unless named; D-477, D-526). */
-export function produceScrollJob(recipe: string, take = 1, arm: WriterArm = 'story'): ProduceScrollJob {
-  return { v: 1, recipe, policyVersion: productionVersionOf(recipe, arm), take };
+/** The job a sender enqueues for `take` of `recipe` under the current production version. */
+export function produceScrollJob(recipe: string, take = 1): ProduceScrollJob {
+  return { v: 1, recipe, policyVersion: SCROLL_PRODUCTION_V4_VERSION, take };
 }
 
 /**

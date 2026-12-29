@@ -35,16 +35,6 @@ export type {
   ProduceScroll,
 } from '../production/job.js';
 /**
- * The support check of a library Scroll (D-415): one check job for a held revision, and the sweep that hands over every held revision
- * that has no result. IDs only; the worker consumes both and sends the check after the delivery that held a revision.
- */
-export {
-  checkLibrarySupportQueue,
-  checkLibrarySupportJob,
-  sweepLibrarySupportQueue,
-  type CheckLibrarySupportJob,
-} from '../production/library-support-events.js';
-/**
  * The release step of the release policy (#674, D-418): a sweep every ten minutes that releases a held library Scroll the policy allows. IDs
  * only; the worker consumes it, and it is off until the owner switches the policy on.
  */
@@ -106,15 +96,10 @@ export {
   parseProductionRecipe,
   parseScrollTopic,
   MAX_TAKE_NUMBER,
-  REQUEST_BOUND_PER_TOPIC,
-  REQUEST_BOUND_V2_PER_TOPIC,
-  REQUEST_BOUND_V3_PER_TOPIC,
-  requestBoundOf,
   SCROLL_PRODUCTION_VERSION,
   STORY_REQUEST_BOUND,
-  WRITER_ROLE_IDS,
 } from '../production/topics.js';
-export type { ScrollTopic, WriterArm } from '../production/topics.js';
+export type { ScrollTopic } from '../production/topics.js';
 /** Every recipe production can run: a code recipe or a stored one (`gen-…`, D-412). */
 export type { ProductionRecipeKey } from '../domain/library/serving.js';
 /** The statuses a stored recipe moves through, for the operator's list. */

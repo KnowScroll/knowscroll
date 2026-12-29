@@ -7,10 +7,8 @@ import {
 } from '@knowscroll/backend/modules/geography';
 import { answerQuickAnswerQueue, resolveSupplyQueue } from '@knowscroll/backend/modules/supply';
 import {
-  checkLibrarySupportQueue,
   produceAnswerQueue,
   produceScrollQueue,
-  sweepLibrarySupportQueue,
   sweepReleasePolicyQueue,
 } from '@knowscroll/backend/modules/content';
 import { plannerQueue } from '@knowscroll/backend/modules/planner';
@@ -89,8 +87,6 @@ export const testQueues = queueRegistry([
   answerQuickAnswerQueue,
   produceScrollQueue,
   produceAnswerQueue,
-  checkLibrarySupportQueue,
-  sweepLibrarySupportQueue,
   sweepReleasePolicyQueue,
   suggestDraftQueue,
   writeAnswerQueue,

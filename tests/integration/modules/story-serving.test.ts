@@ -34,7 +34,8 @@ import { holdV3, type HeldV3 } from '../support/held-v3.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { seedDocumentV2, v3Client } from '../support/scroll-v3.js';
-import { storeStory, storyClient, type StoredStory } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 

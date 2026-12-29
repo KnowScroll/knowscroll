@@ -13,9 +13,10 @@ import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/c
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { recordingPerson } from '../support/recording-person.js';
-import { capabilitiesOf } from '../support/scroll-v3.js';
+import { capabilitiesOf } from '../support/capabilities.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { storeStory, storyClient, type StoredStory } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;

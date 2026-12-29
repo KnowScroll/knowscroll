@@ -6,11 +6,15 @@ import {
   postgresProductionHarnessPorts,
   type ModelPort,
 } from '@knowscroll/backend/reasoning/nest-providers';
+import type { ProductionReasoningHarness } from '@knowscroll/backend/reasoning';
+import type { ResearchPage } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
 import type { TestDatabase } from './database.js';
 import { fixtureModel, fixtureSettings, silent } from './fixture-model.js';
 import type { FixtureScenario } from './fixture-model-port.js';
-import type { QuotaScript } from './production-worker.js';
 import { answerOfStory, seenBy, stepOf, storyResearchFor } from './story-model.js';
+
+/** The fixture model's quota observation per attempt. */
+type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota'];
 
 /** What answers one question about a story. It is given the words of the question, which name the step. */
 export type StoryAnswer = (user: string) => FixtureScenario | Promise<FixtureScenario>;
@@ -25,6 +29,9 @@ export function fixtureStoryWorker(
     readonly answer?: StoryAnswer;
     readonly budget?: { readonly requestsPerDay: number; readonly tokensPerDay: number };
     readonly quota?: QuotaScript;
+    readonly research?: (url: string, characters: number) => Promise<ResearchPage>;
+    /** Another harness over the same model, to simulate a crash or a refusal of the ledger. */
+    readonly harness?: (harness: ProductionReasoningHarness) => ProductionReasoningHarness;
   } = {},
 ) {
   const answer = options.answer ?? answerOfStory;
@@ -56,14 +63,14 @@ export function fixtureStoryWorker(
     provider: 'minimax',
     model,
   });
-  const harness = harnessOver(named('MiniMax-M3.1-Flash', answer));
+  const plain = harnessOver(named('MiniMax-M3.1-Flash', answer));
+  const harness = options.harness?.(plain) ?? plain;
   const produce = produceScrollUseCase({
     db: database.db,
     authority: { scopeId: 'scroll-supply', generation: 1 },
     withScope,
     harness,
-    model: 'MiniMax-M3.1-Flash',
-    research: (url, characters) => Promise.resolve(storyResearchFor(url, characters)),
+    research: options.research ?? ((url, characters) => Promise.resolve(storyResearchFor(url, characters))),
     story: {
       harness,
       model: 'MiniMax-M3.1-Flash',
@@ -87,6 +94,6 @@ export function fixtureStoryWorker(
     asked,
     planned,
     produce,
-    run: makeRunScrollProduction(produce, { madeToOrderEnabled: true, arms: ['story'] }),
+    run: makeRunScrollProduction(produce, { makesStories: true }),
   };
 }

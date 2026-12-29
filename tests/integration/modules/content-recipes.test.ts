@@ -46,7 +46,7 @@ import { answerWith, enableProductionScope } from '../support/generated-scroll.j
 import { plannedIntent, realSupply } from '../support/planned-demand.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { v2Capabilities } from '../support/scroll-v2.js';
-import { storyClient } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 import { lendRecipesToCreate } from '../support/commissioned-story.js';
 import { releaseOneSnapshot } from '../support/release-one.js';

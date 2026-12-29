@@ -6,20 +6,9 @@ import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeAdmissionStore } from '@knowscroll/backend/modules/content/nest-providers';
-import { SCROLL_SCHEMA, type Scroll, type ScrollParts } from '@knowscroll/scroll-model';
+import type { Scroll, ScrollParts } from '@knowscroll/scroll-model';
 import { compiledStory } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
 import type { EvidenceParts } from '../../../packages/backend/src/modules/content/adapters/compiled-scroll.js';
-import { capabilitiesOf } from './scroll-v3.js';
-
-/** A client that reads every Scroll format and draws the cover of the newest. */
-export const storyClient = capabilitiesOf(
-  'scroll-document.v1',
-  'scroll-document.v2',
-  'scroll-document.v3',
-  SCROLL_SCHEMA,
-  'offer-cover.v2',
-  'offer-cover.v3',
-);
 
 export interface StoredStory {
   readonly assetId: string;

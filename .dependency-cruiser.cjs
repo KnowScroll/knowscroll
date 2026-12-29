@@ -56,9 +56,6 @@ const compositionRoots = [
   // The story command composes the production harness (the writer and the model that sees), Chrome and the production use case (#1130, D-526).
   '^apps/worker/src/story-operator\\.ts$',
   '^apps/worker/src/story-arm\\.ts$',
-  // The cleanup of the v1 and v2 Scrolls composes every module's part of it and selective Clear for every account (#791).
-  '^apps/worker/src/old-scroll-cleanup\\.ts$',
-  '^apps/worker/src/old-scroll-cleanup-clear\\.ts$',
   // The topic commands compose the production harness and the candidate reads (#674, D-422).
   '^apps/worker/src/topic-operator\\.ts$',
   // The journey inspector composes the read-only operator views (#248).
@@ -72,11 +69,6 @@ const compositionRoots = [
   '^apps/worker/src/rooms-feed-operator\\.ts$',
   // The scenes operator sends the look backfill jobs (U-1, D-102).
   '^apps/worker/src/scenes-operator\\.ts$',
-  // The v3 writer spike composes the production harness and the document v3 writer for one operator command; its blind-read page reads the accepted documents it wrote (#771).
-  '^apps/worker/src/writer-spike-v3-operator\\.ts$',
-  '^apps/worker/src/writer-spike-v3-blind\\.ts$',
-  // The support-check replay composes the production harness and measures the library support check against the operator's decisions (#674, D-415).
-  '^apps/worker/src/support-check-operator\\.ts$',
   // The review gate commands compose the shared-content review gate, one operator command each (S-1e, D-138).
   '^apps/worker/src/review-operator\\.ts$',
   // The release policy's sweep and the operator's policy commands compose the shared-content release policy over the review gate (#674, D-418).

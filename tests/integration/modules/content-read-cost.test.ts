@@ -21,7 +21,7 @@ import { capturing } from '../load/measure.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { documentV3Source } from '../support/scroll.js';
-import { capabilitiesOf } from '../support/scroll-v3.js';
+import { capabilitiesOf } from '../support/capabilities.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 const topicId = 'earth.seasons';

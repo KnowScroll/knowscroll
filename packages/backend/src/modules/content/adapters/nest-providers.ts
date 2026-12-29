@@ -428,66 +428,11 @@ export { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-re
 export { chooseScrollRecipeIn, readScrollProductionIn } from './production-state.js';
 export { MAX_PROPOSAL_RETRY } from '../production/recipe-brief.js';
 export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './recipe-proposals.js';
-/** What the operator's writer spike shares: the one model it accepts, the most jobs that run at once and the batch that runs them (#771). */
-export { runSpikeJobs, SPIKE_MAX_CONCURRENCY, SPIKE_MODEL } from '../production/spike-run.js';
-/** The most paid requests the document v3 writer sends for one run: the writer and its two repairs (D-445). */
-export { REQUEST_BOUND_V3_WRITER } from '../production/topics.js';
-/**
- * The support repair of the writer stage (D-484): the checker a world chose (its harness, role id and cap), the role ids of the two checkers, and the
- * operator's replay of the check on stored revisions.
- */
-export { SUPPORT_CHECKER_ROLE_IDS, SUPPORT_CHECKERS, type SupportChecker } from '../production/support-repair.js';
-export type { SupportCheckerParts } from '../production/support-repair-step.js';
-export {
-  makeSupportRepairReplay,
-  readerOver as supportReplayReaderOver,
-  SUPPORT_REPLAY_MAX_REQUESTS,
-  SUPPORT_REPLAY_MAX_REVISIONS,
-  type ReplayLine as SupportRepairReplayLine,
-  type ReplaySummary as SupportRepairReplaySummary,
-  type SupportReplayTarget,
-} from '../production/support-repair-replay.js';
-/**
- * The operator's writer spike for the document v3 writer (#771): the ten recipes' plans, the two arms, the spike that
- * writes one recipe in one arm, and what the blind-read page needs of a stored document. Nothing is admitted or published.
- */
-export {
-  makeWriterSpikeV3,
-  SPIKE_ID_PATTERN,
-  spikeJobLabel,
-  type SpikeJobV3,
-  type SpikeLineV3,
-  type SpikeResultV3,
-} from '../production/spike-v3/run.js';
-export {
-  parseSpikeArms,
-  parseSpikeTopicsV3,
-  SPIKE_ARMS,
-  SPIKE_TOPICS_V3,
-  type SpikeArm,
-  type SpikeTopicV3,
-} from '../production/spike-v3/plans.js';
-export { describePicture, ScrollDocumentV3 } from '@knowscroll/scroll-model';
-/**
- * The support check of a library Scroll (D-415): the use case, the job that runs it for a queue delivery, the sweep that finds held
- * revisions with no result, the send that hands one over, and the operator's replay that measures the check against the
- * operator's own release and reject decisions.
- */
-export { makeCheckLibrarySupport } from '../production/library-support-check.js';
-export { makeRunLibrarySupportCheck, makeSweepLibrarySupport } from '../production/library-support-job.js';
-export { makeEnqueueLibrarySupport } from './enqueue-library-support.js';
-export {
-  LIBRARY_SUPPORT_REPLAY_MAX_REQUESTS,
-  LIBRARY_SUPPORT_REPLAY_MAX_REVISIONS,
-  makeLibrarySupportReplay,
-  type ReplayLine as LibrarySupportReplayLine,
-  type ReplaySummary as LibrarySupportReplaySummary,
-} from '../production/library-support-replay.js';
 /** The job one `content.produce-scroll` delivery runs, and the operator's enqueue and status reads. */
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
 export { readLibraryStatus } from './production-state.js';
-/** The facts the Sonnet rewrite's cost estimate rests on, and the stored recipes it may name (#895, D-477). */
+/** The stored recipes `content regenerate --only all-published` names. */
 export { readProducedStoredRecipeKeys } from './produced-recipes.js';
 /** The operator's review gate for library v2 Scrolls: list, show, release, reject (D-138). */
 export { makeReviewGate, type ReviewGate } from './review-gate.js';
@@ -563,12 +508,3 @@ export { contentCutroomV2Stores } from './cutroom-v2/stores.js';
 export { postgresReelPublisher } from './reel/postgres-publisher.js';
 export type { ReelOperator } from '../application/reel/operator.js';
 export type { PublishReel } from '../application/reel/ports.js';
-
-export {
-  contentOldScrollRemoval,
-  findWronglyWithdrawnAssets,
-  prepareOldScrolls,
-  repairWronglyWithdrawnAssets,
-  withdrawOldAssets,
-  withOldScrollCleanupLock,
-} from './old-scroll-removal.js';

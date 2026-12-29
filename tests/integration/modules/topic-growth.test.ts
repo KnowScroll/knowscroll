@@ -44,7 +44,7 @@ import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixtur
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { seedPerson } from '../support/fixtures.js';
 import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
-import { storyClient } from '../support/story.js';
+import { storyClient } from '../support/capabilities.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 import { authoredWorld, geographyReader, seedAuthoredGeography } from '../support/visit-world.js';
 

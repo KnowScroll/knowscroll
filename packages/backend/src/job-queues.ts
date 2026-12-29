@@ -15,10 +15,8 @@ import {
   scanGapsQueue,
 } from './modules/supply/public.js';
 import {
-  checkLibrarySupportQueue,
   produceAnswerQueue,
   produceScrollQueue,
-  sweepLibrarySupportQueue,
   sweepReleasePolicyQueue,
   growTopicsQueue,
 } from './modules/content/public.js';
@@ -94,8 +92,6 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     briefGapQueueFor(options.pageSearch),
     produceScrollQueue,
     produceAnswerQueue,
-    checkLibrarySupportQueue,
-    sweepLibrarySupportQueue,
     sweepReleasePolicyQueue,
     growTopicsQueue,
     suggestDraftQueue,

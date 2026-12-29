@@ -58,7 +58,6 @@ export const libraryConsumers: FactoryProvider = {
     ...scrollProductionConsumers({
       config,
       db,
-      boss,
       harness: productionHarness,
       withScope: withProductionScope,
       logEvent,

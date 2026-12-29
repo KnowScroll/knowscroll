@@ -1,6 +1,5 @@
 import type { Framing } from '@knowscroll/scroll-model';
 import type { PersonalAuthority, PersonalScopeTx, ReadOn } from '../../identity/public.js';
-import type { WriterArm } from '../production/topics.js';
 import type { ScrollProductionReading } from '../domain/library/serving.js';
 import type { ContentRef } from './content-ref.js';
 
@@ -53,8 +52,6 @@ export type EnqueueScrollProduction = (
   recipe: string,
   take: number,
   priority?: number,
-  /** The writer arm whose version the job names (D-477); a story's unless named. */
-  arm?: WriterArm,
 ) => Promise<'queued' | 'already_queued'>;
 export const ENQUEUE_SCROLL_PRODUCTION = Symbol('content.enqueueScrollProduction');
 /**
