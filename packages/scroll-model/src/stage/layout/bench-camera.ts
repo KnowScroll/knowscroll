@@ -25,6 +25,10 @@ const isShown = (pose: Pose | undefined): pose is Pose => pose !== undefined && 
 const shownIn = (stage: BenchStage, poses: Poses): string =>
   stage.parts.flatMap(({ id }) => (isShown(poses.get(id)) ? [id] : [])).join(' ');
 
+/** A key may wait beside the lock before it goes in. Until then it is outside the picture. */
+const isOutside = ({ left, right, top, bottom }: Bounds): boolean =>
+  left >= 100 || right <= 0 || top >= 100 || bottom <= 0;
+
 /** A strip has no ends: the picture may cut it off, so only its thickness needs room. */
 function needed(part: BenchPart, bounds: Bounds): Bounds {
   if (!('is' in part) || PIECES[part.is].strip !== true) return bounds;
@@ -43,7 +47,9 @@ function roomOf(stage: BenchStage, moments: readonly Poses[]): Bounds | null {
   const all = stage.parts.flatMap((part) =>
     moments.flatMap((poses) => {
       const pose = poses.get(part.id);
-      return isShown(pose) ? [inPicture(needed(part, boundsAt(part, pose)))] : [];
+      if (!isShown(pose)) return [];
+      const bounds = boundsAt(part, pose);
+      return isOutside(bounds) ? [] : [inPicture(needed(part, bounds))];
     }),
   );
   return all.length === 0 ? null : boundsAround(all);
