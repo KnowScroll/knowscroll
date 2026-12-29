@@ -76,6 +76,32 @@ describe('where the layout puts things', () => {
     expect(sceneAt(staging, 1).number).toMatchObject({ alpha: 1 });
   });
 
+  it('hands on the year, and without one tells whether something of today stands in the stage', () => {
+    const dated = (stage: object) =>
+      sceneAt(
+        Staging.parse({
+          language: 'stage-language.v1',
+          thread: 'one',
+          drawings: [],
+          stages: [
+            {
+              kind: 'scene',
+              place: 'square',
+              light: 'day',
+              beats: [{ p: 'p1', shot: 'alone', main: 'one' }],
+              ...stage,
+            },
+          ],
+        }),
+        1,
+      );
+    const old = { one: { is: 'book' } };
+    const today = { one: { is: 'book' }, two: { is: 'car', look: 'modern' } };
+    expect(dated({ year: 1882, things: today })).toMatchObject({ year: 1882, ofToday: false });
+    expect(dated({ things: old })).toMatchObject({ year: undefined, ofToday: false });
+    expect(dated({ things: today })).toMatchObject({ year: undefined, ofToday: true });
+  });
+
   it('does not come close while a big number stands above', () => {
     const near = (number?: string) =>
       sceneAt(

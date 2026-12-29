@@ -13,9 +13,9 @@ const PEOPLE: Kin = [
   ['worker', 'modern-man', 'man-1700s', 'villager'],
   ['farmer', 'modern-man', 'villager'],
   ['woman', 'modern-woman', 'woman-1700s', 'villager-woman'],
-  ['lady', 'modern-woman', 'woman-1700s', 'villager-woman'],
-  ['soldier', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
-  ['officer', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
+  ['lady', 'modern-woman', 'woman', 'woman-1700s', 'villager-woman'],
+  ['soldier', 'soldier-1800s', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
+  ['officer', 'soldier-1800s', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
   ['scientist', 'man', 'man-1700s', 'robed'],
 ];
 const CROWDS: Kin = [
@@ -23,12 +23,13 @@ const CROWDS: Kin = [
   ['workers', 'modern-people', 'people-1700s', 'villagers'],
   ['women', 'modern-people', 'people-1700s', 'villagers'],
   ['gentlemen', 'modern-people', 'people-1700s', 'villagers', 'ancient-people'],
-  ['soldiers', 'soldiers-1900s', 'soldier-1700s', 'medieval-soldiers', 'ancient-soldiers'],
+  ['soldiers', 'soldiers-1800s', 'soldiers-1900s', 'soldier-1700s', 'medieval-soldiers', 'ancient-soldiers'],
 ];
 const KIN: Partial<Record<ThingName, Kin>> = {
   person: PEOPLE,
   portrait: PEOPLE,
   crowd: [...CROWDS, ...PEOPLE],
+  rider: [['soldier', 'soldier-1800s']],
   boat: [
     ['sail', 'square-sail'],
     ['man-of-war', 'warship'],

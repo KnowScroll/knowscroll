@@ -5,6 +5,7 @@ import { drawHat, type Wardrobe } from '../person/index.js';
 import { sweeps } from '../carve.js';
 import { combatHelmet, headClothBig, hoodBig, mobCap, steelHelmet, tricornHat } from './hats-period.js';
 import { knightHelm } from './helm.js';
+import { kepiBig } from './kepi.js';
 
 /** A legion's helmet: a bowl with a neck guard and a cheek piece, and a crest of horsehair over it. */
 function helmet(pen: Pen, { ink, cut, paper }: Tones): void {
@@ -333,6 +334,7 @@ const CUT_FOR_PORTRAIT: Partial<Record<Wardrobe['hat'], (pen: Pen, tones: Tones)
   hood: hoodBig,
   headcloth: headClothBig,
   steel: steelHelmet,
+  kepi: kepiBig,
   combat: combatHelmet,
 };
 

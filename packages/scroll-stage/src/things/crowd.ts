@@ -10,6 +10,7 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   women: ['woman', 'lady', 'woman', 'old-woman', 'woman', 'girl'],
   workers: ['worker', 'worker', 'man', 'woman', 'worker'],
   soldiers: ['soldier'],
+  'soldiers-1800s': ['soldier-1800s'],
   sailors: ['sailor'],
   gentlemen: ['gentleman', 'gentleman', 'man', 'gentleman', 'old-man'],
   // Far off only the first three of a list are drawn: they carry the look.
@@ -25,10 +26,12 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
 /** Soldiers in ranks all face the same way. */
 const FORMED: ReadonlySet<string> = new Set([
   'soldiers',
+  'soldiers-1800s',
   'ancient-soldiers',
   'medieval-soldiers',
   'soldiers-1900s',
   'soldier',
+  'soldier-1800s',
   'officer',
   'roman',
   'knight',

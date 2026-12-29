@@ -1,4 +1,6 @@
 import {
+  isOfYear,
+  lookInYear,
   STAGE_WIDTH,
   THINGS,
   type Light,
@@ -6,6 +8,7 @@ import {
   type PlaceName,
   type SceneFrame,
   type ThingEntry,
+  yearsOf,
 } from '@knowscroll/scroll-model/stage';
 import { chance, clamp } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -23,7 +26,9 @@ const TONES: Readonly<Record<Light, Tones | null>> = {
   // At night they have gone home.
   night: null,
 };
+/** Who passes when nothing says otherwise: people of the later nineteenth century. */
 const PEOPLE = ['gentleman', 'woman', 'worker', 'lady', 'man'] as const;
+const OF_TODAY = ['modern-man', 'modern-woman', 'modern-shopper', 'modern-man', 'modern-woman'] as const;
 const SIZE = 1.1;
 const STRIDE = { length: 27, drawings: 6 };
 /** The way they walk is longer than the picture is wide, so that one is not back as soon as they are gone. */
@@ -36,14 +41,28 @@ export function standsBehindPassersBy({ draw }: PlacedThing): boolean {
   return outside === true && travels !== true && rest === 'ground';
 }
 
-export function drawPassersBy(pen: Pen, { place, light, camera, weather }: SceneFrame, { time }: FrameView): void {
+const fits = (look: string, year: number): boolean => isOfYear(yearsOf('person', look), year);
+
+/** Who walks by, by the same table of years that holds the things of a story to their time. */
+export function passersByOf({ year, ofToday }: Pick<SceneFrame, 'year' | 'ofToday'>): readonly string[] {
+  if (ofToday) return OF_TODAY;
+  if (year === undefined) return PEOPLE;
+  if (year > 1950) return OF_TODAY;
+  // Villagers are the earliest people drawn for a street: before their time it stays empty.
+  if (year < 1650 && !fits('villager', year)) return [];
+  // Each is met in the clothes of the year; whoever has none for it stays at home.
+  return PEOPLE.map((look) => lookInYear('person', look, year) ?? look).filter((look) => fits(look, year));
+}
+
+export function drawPassersBy(pen: Pen, frame: SceneFrame, { time }: FrameView): void {
+  const { place, light, camera, weather } = frame;
   const tones = TONES[light.share < 0.5 ? light.from : light.to];
   // They would be giants when the picture comes close, and nobody strolls through a storm.
   const seen = clamp(1 - (camera.zoom - 1.1) / 0.4) * (weather.to === 'storm' ? 1 - weather.share : 1);
   if (!LIVELY.has(place) || tones === null || seen <= 0.01) return;
   pen.save();
   pen.fade(seen);
-  PEOPLE.forEach((look, index) => {
+  passersByOf(frame).forEach((look, index) => {
     const direction = index % 2 === 0 ? 1 : -1;
     const gone = time * (9 + chance(index) * 6);
     const at = chance(index + 40) * WAY + direction * gone;

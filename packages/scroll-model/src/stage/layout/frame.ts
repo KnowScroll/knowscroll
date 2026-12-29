@@ -64,6 +64,10 @@ export interface Camera {
 export interface SceneFrame {
   readonly kind: 'scene';
   readonly place: PlaceName;
+  /** The year the stage plays in, when the text gives one: who passes by dresses for it. */
+  readonly year: number | undefined;
+  /** It gives none, and yet something stands in it that only our own time has. */
+  readonly ofToday: boolean;
   readonly light: Between<Light>;
   readonly weather: Between<Weather>;
   /** What hangs in the sky of the place. Neither is there when the story shows a sun or a moon of its own. */
