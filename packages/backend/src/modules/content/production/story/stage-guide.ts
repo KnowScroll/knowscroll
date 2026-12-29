@@ -4,6 +4,7 @@ import {
   LIGHTS,
   MAP_LOOKS,
   MAP_STATES,
+  PERSON_LOOKS,
   PLACES,
   SHEETS,
   STAGE_LIMITS,
@@ -28,11 +29,22 @@ const lookOf = (name: ThingName, look: string): string => {
   return years === undefined ? look : `${look} (${yearsInWords(years)})`;
 };
 
+/**
+ * The guide has to fit its role, so the looks of a person and their years are listed once: a portrait has the same ones, and a crowd
+ * may be any one of them.
+ */
+function looksOf(name: ThingName, looks: readonly string[]): string {
+  if (name === 'portrait') return 'the looks of person, with their years';
+  if (name !== 'crowd') return either(looks.map((look) => lookOf(name, look)));
+  const mixes = looks.filter((look) => !(PERSON_LOOKS as readonly string[]).includes(look));
+  return `${either(mixes.map((look) => lookOf(name, look)))}, or any look of a person, of that person's time`;
+}
+
 function thingLine(name: ThingName, entry: ThingEntry): string {
   const always = yearsOf(name, undefined);
   const told = [
     `state: ${either(entry.states)}`,
-    ...(entry.looks === undefined ? [] : [`look: ${either(entry.looks.map((look) => lookOf(name, look)))}`]),
+    ...(entry.looks === undefined ? [] : [`look: ${looksOf(name, entry.looks)}`]),
     ...(entry.count === undefined ? [] : [`count: ${entry.count.join(' to ')}`]),
     ...(entry.lettering === undefined ? [] : [`sign: up to ${String(entry.lettering)} letters`]),
     ...(entry.parts === undefined ? [] : [`parts: ${Object.keys(entry.parts).join(', ')}`]),

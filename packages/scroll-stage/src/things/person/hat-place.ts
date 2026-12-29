@@ -15,6 +15,11 @@ const FAST: ReadonlySet<Hat> = new Set([
   'galea',
   'helm',
   'veil',
+  'hood',
+  'headcloth',
+  'mobcap',
+  'steel',
+  'combat',
 ]);
 
 interface Rest {

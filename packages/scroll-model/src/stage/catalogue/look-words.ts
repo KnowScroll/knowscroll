@@ -1,4 +1,42 @@
 import type { ThingName } from './index.js';
+import { PERSON_LOOKS, type PersonLook } from './living.js';
+
+/** Figures whose look is not a word anybody says. */
+export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
+  'man-1700s': 'a man in a three-cornered hat',
+  'woman-1700s': 'a woman in a linen cap and a wide skirt',
+  'soldier-1700s': 'a soldier in a three-cornered hat',
+  'villager-woman': 'a village woman',
+  'soldier-1900s': 'a soldier in a steel helmet',
+  'modern-soldier': 'a soldier of today',
+};
+
+/** More than one of a kind of figure, where an `s` at the end would not say it. */
+const PLURALS: Partial<Record<PersonLook, string>> = {
+  man: 'men',
+  woman: 'women',
+  gentleman: 'gentlemen',
+  lady: 'ladies',
+  'old-man': 'old men',
+  'old-woman': 'old women',
+  roman: 'Roman soldiers',
+  'roman-citizen': 'men of Rome',
+  youth: 'young people',
+  'modern-man': 'men of today',
+  'modern-woman': 'women of today',
+  robed: 'men in long robes',
+  'man-1700s': 'men in three-cornered hats',
+  'woman-1700s': 'women in linen caps and wide skirts',
+  'soldier-1700s': 'soldiers in three-cornered hats',
+  'villager-woman': 'village women',
+  'foot-soldier': 'foot soldiers',
+  'soldier-1900s': 'soldiers in steel helmets',
+  'modern-soldier': 'soldiers of today',
+};
+
+const groupsOfOneKind = Object.fromEntries(
+  PERSON_LOOKS.map((look) => [look, `a group of ${PLURALS[look] ?? `${look}s`}`]),
+);
 
 /**
  * What a thing is called in the look it has: somebody who hears the picture has to know whether it is a pocket watch or an alarm clock.
@@ -16,6 +54,10 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
     'ancient-people': 'a crowd of people in robes and tunics',
     'ancient-soldiers': 'ranks of soldiers with tall shields and spears',
     'medieval-soldiers': 'ranks of soldiers with pikes',
+    'people-1700s': 'a crowd of people in three-cornered hats and linen caps',
+    villagers: 'a crowd of villagers',
+    'soldiers-1900s': 'ranks of soldiers in steel helmets',
+    ...groupsOfOneKind,
   },
   rider: {
     robber: 'a robber on a horse',
@@ -37,17 +79,21 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
     rowing: 'a rowing boat',
     sail: 'a sailing boat',
     steamer: 'a steamer',
-    barge: 'a barge with bales',
+    barge: 'a barge with bales, sacks and barrels',
     galley: 'a galley with oars',
     warship: 'an iron warship',
     speedboat: 'a speedboat',
     'man-of-war': 'a sailing ship with guns',
+    'square-sail': 'a wooden ship with one square sail',
+    'container-ship': 'a container ship',
   },
   train: { steam: 'a steam train', modern: 'a modern train' },
   car: { old: 'an old car', modern: 'a modern car' },
   lift: { cage: 'a lift cage in its shaft', cabin: 'a lift in its shaft' },
   truck: { lorry: 'a lorry', box: 'a box van' },
   plane: { old: 'an old aeroplane', modern: 'a modern aeroplane' },
+  'steam-engine': { mill: 'a beam engine with a great wheel', pumping: 'a pumping engine with a great beam' },
+  'model-engine': { boiler: 'a small model steam engine', beam: 'a small model of a pumping engine' },
   clock: {
     'alarm-clock': 'an alarm clock',
     'grandfather-clock': 'a grandfather clock',

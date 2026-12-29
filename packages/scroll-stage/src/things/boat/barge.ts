@@ -49,21 +49,117 @@ function bale(pen: Pen, x: number, y: number, seed: number, ink: string, paper: 
   );
 }
 
-/** Two tiers of bales; when she is wrecked the top ones slide off. */
+/** A cask stood on end: staves that swell in the middle, and iron hoops. */
+function barrel(pen: Pen, x: number, ink: string, paper: string): void {
+  blob(
+    pen,
+    [
+      [x + 2, 0],
+      [x + 8, -0.6],
+      [x + 14, 0],
+      [x + 16, 8],
+      [x + 14, 16],
+      [x + 8, 16.6],
+      [x + 2, 16],
+      [x, 8],
+    ],
+    ink,
+  );
+  for (const y of [3, 13])
+    line(
+      pen,
+      [
+        [x + 1, y],
+        [x + 8, y + 0.8],
+        [x + 15, y],
+      ],
+      paper,
+      1.1,
+    );
+  for (const stave of [4.6, 8, 11.4])
+    line(
+      pen,
+      [
+        [x + stave, 4.6],
+        [x + stave, 11.6],
+      ],
+      paper,
+      0.45,
+    );
+}
+
+/** A full sack tied at the neck, its two ears standing up. */
+function sack(pen: Pen, x: number, ink: string, paper: string): void {
+  const spots = [
+    [x + 1, 15],
+    [x, 7],
+    [x + 5, 2.6],
+    [x + 6, 1],
+    [x + 3, -2.6],
+    [x + 8.6, -0.6],
+    [x + 13, -3],
+    [x + 11, 1.4],
+    [x + 12.4, 3],
+    [x + 17, 8],
+    [x + 16, 15],
+    [x + 8, 16],
+  ] as const;
+  blob(pen, spots, paper);
+  line(pen, [...spots, spots[0]], ink, 1.1);
+  line(
+    pen,
+    [
+      [x + 5, 2.4],
+      [x + 12.6, 2.8],
+    ],
+    ink,
+    1.6,
+  );
+  cuts(pen, ink, [[x + 6, 5, 8, 0.3, 1.9]]);
+}
+
+/** Casks aft, bales amidships, sacks forward and on top, all under a rope; when she is wrecked they slide off. */
 function cargo(pen: Pen, { look, wreck }: Voyage): void {
   const { ink, paper } = look.tones;
   const stamped = look.sign !== '' && look.sign.length <= STAMP;
-  for (let tier = 0; tier < 2; tier += 1)
-    for (let index = 0; index < 4 - tier; index += 1) {
-      const slide = tier === 1 || index % 3 === 0 ? wreck : 0;
-      pen.save();
-      pen.translate(-46 + index * 22.6 + tier * 11.3, -32.4 - tier * 14.6);
-      pen.translate(slide * (index - 1.2) * 13, slide * (tier * 20 + 6));
-      pen.rotate(slide * (index - 1.4) * 0.45);
-      bale(pen, 0, 0, index + tier * 5, ink, paper);
-      if (stamped && (index + tier) % 2 === 0) paintName(pen, look.sign, 11.2, 10.4, 19, ink);
-      pen.restore();
+  const load = [
+    { kind: 'barrel', x: -46, y: -31 },
+    { kind: 'barrel', x: -30, y: -31 },
+    { kind: 'bale', x: -11, y: -30 },
+    { kind: 'bale', x: 12, y: -30 },
+    { kind: 'sack', x: 33, y: -31 },
+    { kind: 'barrel', x: -38, y: -47 },
+    { kind: 'bale', x: -18, y: -45 },
+    { kind: 'sack', x: 8, y: -46 },
+    { kind: 'sack', x: 25, y: -44 },
+  ] as const;
+  load.forEach(({ kind, x, y }, index) => {
+    const slide = y < -40 || index % 3 === 0 ? wreck : 0;
+    pen.save();
+    pen.translate(x + slide * (index - 4) * 6, y + slide * (y < -40 ? 30 : 8));
+    pen.rotate(slide * (index - 4) * 0.2);
+    if (kind === 'barrel') barrel(pen, 0, ink, paper);
+    else if (kind === 'sack') sack(pen, 0, ink, paper);
+    else {
+      bale(pen, 0, 0, index, ink, paper);
+      if (stamped) paintName(pen, look.sign, 11.2, 10.4, 19, ink);
     }
+    pen.restore();
+  });
+  if (wreck < 0.4)
+    line(
+      pen,
+      [
+        [-52, -17],
+        [-38, -48],
+        [-14, -44],
+        [6, -47],
+        [38, -42],
+        [52, -17],
+      ],
+      ink,
+      1,
+    );
 }
 
 function hull(pen: Pen, { look }: Voyage): void {

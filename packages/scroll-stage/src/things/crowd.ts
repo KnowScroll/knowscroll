@@ -17,10 +17,26 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   'ancient-people': ['ancient-elder', 'ancient-woman', 'ancient-man', 'ancient-matron', 'robed', 'ancient-child'],
   'ancient-soldiers': ['legionary', 'legionary', 'centurion', 'legionary', 'legionary', 'legionary'],
   'medieval-soldiers': ['pikeman', 'footman', 'pikeman', 'footman', 'knight'],
+  'people-1700s': ['man-1700s', 'woman-1700s', 'man-1700s', 'woman-1700s', 'man-1700s', 'woman-1700s'],
+  villagers: ['villager', 'villager-woman', 'villager', 'villager-woman', 'village-child', 'villager'],
+  'soldiers-1900s': ['soldier-1900s'],
 };
 
 /** Soldiers in ranks all face the same way. */
-const FORMED: ReadonlySet<string> = new Set(['soldiers', 'ancient-soldiers', 'medieval-soldiers']);
+const FORMED: ReadonlySet<string> = new Set([
+  'soldiers',
+  'ancient-soldiers',
+  'medieval-soldiers',
+  'soldiers-1900s',
+  'soldier',
+  'officer',
+  'roman',
+  'knight',
+  'soldier-1700s',
+  'foot-soldier',
+  'soldier-1900s',
+  'modern-soldier',
+]);
 
 /** From the front row back: how many stand in it, how large they are, where their feet are and how pale they are. */
 const ROWS = [
@@ -87,7 +103,8 @@ function momentOf(look: Look, index: number, frames: typeof NEAR): Parameters<ty
 }
 
 function drawMember(pen: Pen, look: Look, { x, row, index }: Place, fade: number): void {
-  const members = MEMBERS[look.look] ?? MEMBERS.people!;
+  // A look that is not a mixed crowd is a person's: a group of just those.
+  const members = MEMBERS[look.look] ?? (look.look === '' ? MEMBERS.people! : [look.look]);
   const detail = row.shade > 1 ? FAR : NEAR;
   const who = members[Math.floor(chance(index + 11) * Math.min(members.length, detail.kinds))] ?? 'man';
   const moment = momentOf(look, index, detail);

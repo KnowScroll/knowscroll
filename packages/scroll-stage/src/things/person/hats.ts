@@ -2,6 +2,7 @@ import { blob, box, cuts, dot, line, shape } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { ARMOUR_HATS } from './armour-hats.js';
+import { PERIOD_HATS } from './period-hats.js';
 import { SERVICE_HATS } from './service-hats.js';
 import type { Hat } from './wardrobe.js';
 
@@ -17,6 +18,7 @@ type DrawHat = (pen: Pen, tones: Tones) => void;
 const HATS: Readonly<Record<Exclude<Hat, 'none'>, DrawHat>> = {
   ...SERVICE_HATS,
   ...ARMOUR_HATS,
+  ...PERIOD_HATS,
   felt: (pen, { ink, cut }) => {
     blob(
       pen,
