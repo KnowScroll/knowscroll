@@ -198,6 +198,9 @@ export const diagnosticCatalogue = {
     module: 'content',
     fields: ['context', 'outcome', 'reasonCode', 'revision'],
   },
+  // An operator took a released Scroll down, or was refused (#1130): what happened (`outcome`), the revision and a refusal's code. Never the Scroll.
+  // Who and when are in `content.release_withdrawals`.
+  'content.scroll_withdrawn': { severity: 'by-call', module: 'content', fields: ['outcome', 'reasonCode', 'revision'] },
   // One delivery of the production job of a library recipe: the recipe key (`context`), the final
   // outcome and its first code, and how many paid attempts the job holds. Never a draft or research.
   'content.scroll_production_finished': {

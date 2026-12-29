@@ -1,17 +1,8 @@
-import { ConfigurationError, readContentOperatorConfig } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
-import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeReviewGate, type ReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
+import { parseAssetId, parseRevision, withContentDatabase } from './content-operator.js';
 
 type Print = (result: Record<string, unknown>) => void;
-
-const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** A positive revision number from the command line, or `undefined` when it is anything else. */
-function parseRevision(raw: string | undefined): number | undefined {
-  const revision = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isInteger(revision) && revision >= 1 && revision <= 1_000_000 ? revision : undefined;
-}
 
 /**
  * The diagnostic record of a decision, next to the `content.revision_reviews` row that holds who, when and
@@ -33,28 +24,12 @@ async function recordDecision(
   });
 }
 
-/** Runs one review command over its own database handle. Shared content only: no provider, no personal root. */
-async function withReviewGate(
+/** Runs one review command. */
+const withReviewGate = (
   reasonCode: string,
   logEvent: LogEvent,
   work: (gate: ReviewGate) => Promise<number>,
-): Promise<number> {
-  try {
-    const config = readContentOperatorConfig(process.env);
-    const database = createDatabase<Database>(config.database, {
-      onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
-    });
-    try {
-      return await work(makeReviewGate(database.db));
-    } finally {
-      await database.close();
-    }
-  } catch (error) {
-    if (error instanceof ConfigurationError) logEvent('config.invalid', { problems: error.problems });
-    else logEvent('process.crashed', { reasonCode, error });
-    return 1;
-  }
-}
+): Promise<number> => withContentDatabase(reasonCode, logEvent, (db) => work(makeReviewGate(db)));
 
 /**
  * `content review-list [--all]`: the Scrolls waiting for an operator, with their recipe,
@@ -81,15 +56,11 @@ export function reviewShowCommand(
   logEvent: LogEvent,
 ) {
   const revision = options.revision === undefined ? undefined : parseRevision(options.revision);
-  if (
-    options.asset === undefined ||
-    !ASSET_ID.test(options.asset) ||
-    (options.revision !== undefined && revision === undefined)
-  ) {
+  const assetId = parseAssetId(options.asset);
+  if (assetId === undefined || (options.revision !== undefined && revision === undefined)) {
     print({ result: 'usage', usage: 'content review-show --asset <uuid> [--revision <n>] [--sources]' });
     return Promise.resolve(2);
   }
-  const assetId = options.asset.toLowerCase();
   return withReviewGate('review_show_failed', logEvent, async (gate) => {
     const shown = await gate.show({
       assetId,
@@ -119,11 +90,11 @@ export function releaseCommand(
   logEvent: LogEvent,
 ) {
   const revision = parseRevision(options.revision);
-  if (options.asset === undefined || !ASSET_ID.test(options.asset) || revision === undefined) {
+  const assetId = parseAssetId(options.asset);
+  if (assetId === undefined || revision === undefined) {
     print({ result: 'usage', usage: 'content release --asset <uuid> --revision <n>' });
     return Promise.resolve(2);
   }
-  const assetId = options.asset.toLowerCase();
   return withReviewGate('review_release_failed', logEvent, async (gate) => {
     const result = await gate.release({ assetId, revision, decidedBy: options.decidedBy });
     const { kind, ...rest } = result;
@@ -149,11 +120,11 @@ export function rejectCommand(
   logEvent: LogEvent,
 ) {
   const revision = parseRevision(options.revision);
-  if (options.asset === undefined || !ASSET_ID.test(options.asset) || revision === undefined) {
+  const assetId = parseAssetId(options.asset);
+  if (assetId === undefined || revision === undefined) {
     print({ result: 'usage', usage: 'content reject --asset <uuid> --revision <n> --reason <text>' });
     return Promise.resolve(2);
   }
-  const assetId = options.asset.toLowerCase();
   return withReviewGate('review_reject_failed', logEvent, async (gate) => {
     const result = await gate.reject({
       assetId,

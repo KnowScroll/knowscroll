@@ -540,6 +540,15 @@ node dist/operator.js content readmit-coverage
 
 A rejected take frees the next one: run step 2 again for the same recipes (it queues the next take of each `retryable` recipe). A recipe has three takes to a production version.
 
+**Taking a released Scroll down.** `content withdraw` takes down any released Scroll, of any format, whoever released it. Without `--apply` it only says what it would do:
+
+```sh
+node dist/operator.js content withdraw --asset <asset id> --revision <n>           # would_withdraw, with its title and format
+node dist/operator.js content withdraw --asset <asset id> --revision <n> --apply   # withdrawn; who and when go to content.release_withdrawals
+```
+
+What people read, kept and wrote about it stays, and so does the approval of its topic. A withdrawn asset takes no later revision: to put a new Scroll in the place of an old one, `regenerate` it and release the new one, and do not withdraw.
+
 **Making a served Scroll again.** To replace a Scroll that is already served (a wrong answer found after release, a better writer), use `regenerate`. It sends the next take of a recipe whose Scroll is served, stores it held as the next revision, and leaves the served one serving until you release the new one:
 
 ```sh

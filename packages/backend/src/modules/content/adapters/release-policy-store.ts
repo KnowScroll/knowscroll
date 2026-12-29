@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { z } from 'zod';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -50,6 +50,11 @@ interface HeldRow {
 
 const assetStatusOf = (status: string): HeldSummary['assetStatus'] =>
   status === 'held' || status === 'admitted' ? status : 'withdrawn';
+
+/** The held revisions whose format is the one of today (`=`), or is not (`<>`). */
+const countHeld = (is: RawBuilder<unknown>) => sql`(select count(*)::integer from content.revision_reviews review
+  join content.asset_revisions revision on revision.asset_id = review.asset_id and revision.revision = review.revision
+  where review.state = 'held' and revision.document_version ${is} ${SCROLL_SCHEMA})`;
 
 const RaiseRows = z.array(z.object({ category: z.enum(SENSITIVE_CATEGORIES) }));
 
@@ -190,7 +195,7 @@ export const releasePolicyStore = {
       where approval.revoked_at is null for share of approval`.execute(trx);
   },
 
-  /** Records who withdrew a Scroll the policy released, and what became of its topic's approval. The first withdrawal of a revision is kept. */
+  /** Records who withdrew a Scroll, and what became of its topic's approval. The first withdrawal of a revision is kept. */
   async recordWithdrawal(
     trx: Transaction<Database>,
     withdrawal: {
@@ -198,7 +203,8 @@ export const releasePolicyStore = {
       readonly revision: number;
       readonly withdrawnBy: string;
       readonly topicId: string | null;
-      readonly approval: 'revoked' | 'already_revoked' | 'never_approved' | 'no_topic';
+      /** `kept`: the operator took this Scroll down and left its topic's approval as it was. */
+      readonly approval: 'revoked' | 'already_revoked' | 'never_approved' | 'no_topic' | 'kept';
     },
   ): Promise<void> {
     await sql`insert into content.release_withdrawals (asset_id, revision, withdrawn_by, topic_id, approval)
@@ -274,7 +280,8 @@ export const releasePolicyStore = {
     const { rows } = await sql<PolicyCounts>`select
         (select count(*)::integer from content.release_topic_approvals where revoked_at is null) as "approvedTopics",
         (select count(*)::integer from content.release_topic_approvals where revoked_at is not null) as "revokedApprovals",
-        (select count(*)::integer from content.revision_reviews where state = 'held') as "held",
+        ${countHeld(sql`=`)} as "held",
+        ${countHeld(sql`<>`)} as "heldInOlderFormat",
         (select count(*)::integer from content.revision_reviews
           where decided_by like ${POLICY_LIKE} and state = 'released') as "releasedByPolicy",
         (select count(*)::integer from content.revision_reviews
@@ -298,6 +305,8 @@ export interface PolicyCounts {
   readonly revokedApprovals: number;
   /** Revisions waiting for a decision, from anyone. */
   readonly held: number;
+  /** Revisions that were still waiting when their format went out of use. Nobody can decide them any more. */
+  readonly heldInOlderFormat: number;
   /** Scrolls the policy released, ever. */
   readonly releasedByPolicy: number;
   readonly releasedToday: number;

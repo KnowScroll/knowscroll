@@ -137,7 +137,15 @@ describe('the release policy commands from the built release', () => {
       command: 'content policy status',
       policy: 'approved-topic-facts-checked.v1',
       autoRelease: { enabled: false, dailyCap: 5 },
-      counts: { approvedTopics: 1, revokedApprovals: 0, held: 0, releasedByPolicy: 0, releasedToday: 0, raises: 0 },
+      counts: {
+        approvedTopics: 1,
+        revokedApprovals: 0,
+        held: 0,
+        heldInOlderFormat: 0,
+        releasedByPolicy: 0,
+        releasedToday: 0,
+        raises: 0,
+      },
       held: { evaluated: 0, wouldRelease: 0, byReason: {} },
     });
     expect(off.stdout).not.toContain('earth.seasons');
