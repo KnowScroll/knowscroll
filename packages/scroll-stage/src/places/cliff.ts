@@ -52,7 +52,7 @@ function brink(sheet: Pen, { palette }: PlaceView): void {
 
 /** Far above the sea: the water a long way down, a headland running out, gulls level with the eye. */
 export const cliff: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawSea(pen, view, HORIZON);

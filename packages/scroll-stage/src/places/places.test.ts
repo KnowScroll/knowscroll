@@ -1,4 +1,4 @@
-import { LIGHTS, PLACE_NAMES } from '@knowscroll/scroll-model/stage';
+import { LIGHTS, MOONS, PLACE_NAMES } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import { CheckingPen, type KnownSprites } from '../test-support/checking-pen.js';
 import { PLACE_ART } from './index.js';
@@ -14,13 +14,14 @@ describe('the drawings of places', () => {
         [0, 0],
         [213.4, 5.2],
         [-90, 77],
-      ] as const) {
-        const pen = new CheckingPen(known);
-        const view = { light, palette: PALETTES[light], pan, time, above: 412 };
-        art.back(pen, view);
-        art.scenery?.(pen, view);
-        art.front?.(pen, view);
-        expect(pen.finish()).toEqual([]);
-      }
+      ] as const)
+        for (const moon of MOONS) {
+          const pen = new CheckingPen(known);
+          const view = { light, palette: PALETTES[light], sky: { sun: true, moon }, pan, time, above: 412 };
+          art.back(pen, view);
+          art.scenery?.(pen, view);
+          art.front?.(pen, view);
+          expect(pen.finish()).toEqual([]);
+        }
   });
 });

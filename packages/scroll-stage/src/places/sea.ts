@@ -41,7 +41,7 @@ function swell(pen: Pen, { palette, time, pan }: PlaceView, { y, height, speed }
 
 /** Open sea: nothing but water to the horizon, and a swell that moves. */
 export const sea: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     drawSea(pen, view, HORIZON);
     drawCrests(pen, view, HORIZON);

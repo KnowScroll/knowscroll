@@ -45,7 +45,7 @@ function farBank(sheet: Pen, { palette }: PlaceView): void {
 
 /** A river: the far bank with its trees, and the water between. */
 export const river: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, palette, pan } = view;
     drawHills(pen, { height: 72, swing: 16, colour: palette.far, cut: palette.farCut, seed: 4.1 }, pan * 0.08);

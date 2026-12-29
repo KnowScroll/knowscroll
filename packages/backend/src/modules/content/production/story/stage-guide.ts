@@ -67,6 +67,7 @@ const SCENES = `SCENES: people and things in a place.
   hold: the picture stays as it is. At most ${String(L.holdsInARow)} in a row, and best never.
 - "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
+- The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
 - Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
 - Everything has to fit the year of the story. No white coat before 1880, no iron warship or electric lamp in the eighteenth century, no screen before there were any. When the right kind is not in the list, take a plain one.`;
 

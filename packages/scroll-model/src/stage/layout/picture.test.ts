@@ -153,6 +153,26 @@ describe('where the layout puts things', () => {
     );
   });
 
+  it('takes the moon out of the sky when the story has one of its own', () => {
+    const night = (things: object) => ({
+      language: 'stage-language.v1',
+      thread: 'one',
+      drawings: [],
+      stages: [
+        {
+          kind: 'scene',
+          place: 'sea',
+          light: 'night',
+          moon: 'full',
+          things: { one: { is: 'boat' }, ...things },
+          beats: [{ p: 'p1', shot: 'alone', main: 'one' }],
+        },
+      ],
+    });
+    expect(sceneAt(Staging.parse(night({})), 1).sky).toEqual({ sun: true, moon: 'full' });
+    expect(sceneAt(Staging.parse(night({ other: { is: 'moon' } })), 1).sky).toEqual({ sun: false, moon: 'none' });
+  });
+
   it('puts what cannot float on dry ground', () => {
     const staging = Staging.parse({
       ...MANCHESTER_STAGING,

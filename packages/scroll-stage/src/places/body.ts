@@ -5,7 +5,7 @@ import type { Pen } from '../pen/pen.js';
 import { STRIP } from './ground.js';
 import type { Bands } from './palette.js';
 import type { PlaceArt, PlaceView } from './place.js';
-import { drawSky } from './sky.js';
+import { drawBands } from './sky.js';
 import { drawStrip } from './strip.js';
 
 /** Warm and muted: the tissue, the wall of the vessel that runs through it, and the cells carried along. */
@@ -132,7 +132,7 @@ function carried(pen: Pen, { light, time, pan, above }: PlaceView): void {
 /** Inside a body: a vessel seen from within, tissue beyond it and cells drifting by. */
 export const body: PlaceArt = {
   back: (pen, view) => {
-    drawSky(pen, `body ${view.light}`, TISSUE[view.light].bands);
+    drawBands(pen, `body ${view.light}`, TISSUE[view.light].bands);
     pen.glow(STAGE_WIDTH / 2, -196, 230, [233, 190, 170], view.light === 'night' ? 0.1 : 0.22);
   },
   scenery: (pen, view) => {

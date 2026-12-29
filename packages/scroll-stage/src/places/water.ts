@@ -4,6 +4,7 @@ import { chance, series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { STRIP } from './ground.js';
 import type { PlaceView } from './place.js';
+import { mirrored } from './sky.js';
 import { drawStrip } from './strip.js';
 
 /** The low sun in the water: the colour of its disc. */
@@ -27,7 +28,8 @@ export function drawWater(pen: Pen, { light, palette, pan }: PlaceView, top: num
 }
 
 /** Light that moves on the water, and the image of what hangs in the sky. */
-export function drawGlints(pen: Pen, { palette, time, pan }: PlaceView, top: number): void {
+export function drawGlints(pen: Pen, view: PlaceView, top: number): void {
+  const { palette, time, pan } = view;
   const strokes: Gouge[] = [];
   for (let index = 0; index < 22; index += 1) {
     const x = (((chance(index + 37) * 520 + time * (3 + chance(index) * 5) - pan * 0.25) % 520) + 520) % 520;
@@ -35,9 +37,10 @@ export function drawGlints(pen: Pen, { palette, time, pan }: PlaceView, top: num
     strokes.push([x - 60, y, 8 + chance(index + 2) * 22, 0.55 + 0.35 * Math.sin(time * 1.7 + index)]);
   }
   cuts(pen, palette.farCut, strokes);
-  if (palette.disc === null) return;
+  const there = mirrored(view);
+  if (there === null) return;
   // The broken image of the sun or the moon, under where it stands.
-  const sun = palette.disc === 'sun';
+  const sun = there === 'sun';
   const image: Gouge[] = [];
   for (let line = 0; line < 8; line += 1) {
     const width = (sun ? 46 - line * 4 : 22 - line * 2) + Math.sin(time * 2.2 + line * 2) * (sun ? 7 : 4);
