@@ -8,7 +8,7 @@ import type { Tones } from '../../pen/tones.js';
 export const PIVOT: Spot = [0, -196];
 export const REACH = 94;
 export const CYLINDER_X = -REACH;
-export const PUMP_X = REACH;
+export const PUMP_X = -CYLINDER_X;
 
 /** The engine house: one heavy brick wall that carries the whole beam, with a door and a window. */
 export function brickWall(pen: Pen, { ink, cut, mid, paper }: Tones): void {
