@@ -81,7 +81,7 @@ describe('carrying a finished story in from a file (real PostgreSQL, a real file
       .select('provenance')
       .executeTakeFirstOrThrow();
     expect(provenance).toMatchObject({ production: { kind: 'carried', ...story.made } });
-    expect(new Set(story.made.steps.map(({ model }) => model))).toContain('claude-opus-5-6');
+    expect(new Set(story.made.steps.map(({ model }) => model))).toContain('MiniMax-M3.1-Flash');
     const job = await database.db.selectFrom('content.scroll_production_runs').selectAll().executeTakeFirstOrThrow();
     expect(job.outcomes).toEqual([
       { role: 'operator', kind: 'carried', by: 'cli:ci' },
@@ -118,7 +118,7 @@ describe('carrying a finished story in from a file (real PostgreSQL, a real file
     expect(picture && Buffer.from(picture).toString('base64')).toBe(story.share);
     const shown = await gate().show({ assetId: recipe.assetId, revision: 1, withSources: true });
     expect(shown).toMatchObject({ kind: 'shown' });
-    expect(shown.kind === 'shown' && shown.text).toContain('https://en.wikipedia.org/wiki/Old_Faithful');
+    expect(shown.kind === 'shown' && shown.text).toContain('https://en.wikipedia.org/wiki/Geyser');
   });
 
   it('always waits for a person: its own word for its fact check does not let the release policy have it', async () => {
@@ -168,11 +168,11 @@ describe('carrying a finished story in from a file (real PostgreSQL, a real file
   });
 
   describe('is refused, with a code and with nothing written,', () => {
-    it('when a figure in its words was changed by hand', async () => {
+    it('when a figure was put into its words by hand', async () => {
       const { told } = story.finished;
       const [first, ...rest] = told.story.paragraphs;
       if (first === undefined || !('text' in first)) throw new Error('CI expected a told paragraph');
-      const changed = { ...first, text: first.text.replace('1870', '1890') };
+      const changed = { ...first, text: `${first.text} It has done so since 1890.` };
       const file = {
         ...story,
         finished: { ...story.finished, told: { ...told, story: { ...told.story, paragraphs: [changed, ...rest] } } },
