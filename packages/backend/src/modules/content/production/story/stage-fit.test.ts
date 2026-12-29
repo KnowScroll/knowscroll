@@ -92,6 +92,29 @@ describe('what code puts right in a stage', () => {
       ),
     ).toHaveLength(8);
   });
+  it('lets what comes and goes within one paragraph be seen until the next', () => {
+    const steam = { id: 'steam', is: 'steam', at: [50, 50], size: [60, 60], hidden: true };
+    const bench = {
+      kind: 'bench',
+      sheet: 'paper',
+      words: 'an engine',
+      parts: [{ id: 'barrel', is: 'tube', at: [50, 50], size: [90, 90] }, steam],
+      beats: [
+        {
+          p: 'p1',
+          moves: [
+            { do: 'show', part: 'steam' },
+            { do: 'slide', part: 'steam', right: 4, down: 0 },
+            { do: 'hide', part: 'steam' },
+          ],
+        },
+        { p: 'p2' },
+      ],
+    };
+    expect(fitStage(bench, 'barrel')).toMatchObject({
+      beats: [{ moves: [{ do: 'show' }, { do: 'slide' }] }, { p: 'p2', moves: [{ do: 'hide', part: 'steam' }] }],
+    });
+  });
   it('does not touch what has no right shape', () => {
     expect(fitStage({ kind: 'scene' }, 'watch')).toEqual({ kind: 'scene' });
   });
