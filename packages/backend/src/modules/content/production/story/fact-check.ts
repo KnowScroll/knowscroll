@@ -41,7 +41,7 @@ You get the passages, each with a handle such as [e7], and the sentences, one JS
 
 Give one verdict for every sentence, in order:
 - "said": a passage says it, in these or in other words, or it follows from the passages in one plain step with nothing added. Give "proof": one to three pieces of 3 to 20 words, each copied exactly, letter by letter, from one passage.
-- "carries": the sentence only carries the reader on and tells nothing that could be false: "Then he looked." "Now look again at those mills." "Cells came." when the sentences beside it say the same with proof.
+- "carries": the sentence only carries the reader on and tells nothing that could be false: "Then he looked." "It held for a week." "Cells came." when the sentences beside it say the same with proof.
 - "loose": the telling goes a little further than the passages, and still nobody who reads it would come to believe something about the world that is wrong or that nobody knows. The passage says he "hypothesised" and the sentence says he "wondered whether"; the passage names a "marine watch" and the sentence speaks of its case; the passage says a release "was sent out" and the sentence says that he sent it; two steps are counted as two.
 - "not-said": anything else. Give "words", the few words of the sentence that the passages do not say, copied from the sentence; and "problem", one short sentence that says what the passages do say instead.
 
