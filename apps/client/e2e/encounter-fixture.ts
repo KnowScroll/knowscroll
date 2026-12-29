@@ -6,7 +6,7 @@ import {
   type EncounterOffer,
   type ExposureContextResponse,
 } from '@knowscroll/contracts';
-import { coverOf as firstPictureOf, readingMinutesOf, type Scroll } from '@knowscroll/scroll-model';
+import { coverOf as firstPictureOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -200,13 +200,16 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     if (n === 0) return options.firstTitle ?? (options.scrollDocument === undefined ? numbered : served.title);
     return options.covers?.others?.[n - 1] === undefined ? numbered : storyAt(n).title;
   };
-  /** What a Scroll offer shows before it opens: the first picture of the Scroll that is served for it. */
-  const coverOf = (n: number): NonNullable<EncounterOffer['cover']> => ({
-    version: OFFER_COVER_V3_SCHEMA,
-    readingMinutes: readingMinutesOf(storyAt(n)),
-    paragraphs: storyAt(n).paragraphs.length,
-    picture: firstPictureOf(storyAt(n)),
-  });
+  /** What a Scroll offer shows before it opens: the first picture of the Scroll that is served for it, read first as the server reads it. */
+  const coverOf = (n: number): NonNullable<EncounterOffer['cover']> => {
+    const story = Scroll.parse(storyAt(n));
+    return {
+      version: OFFER_COVER_V3_SCHEMA,
+      readingMinutes: readingMinutesOf(story),
+      paragraphs: story.paragraphs.length,
+      picture: firstPictureOf(story),
+    };
+  };
   const offer = (n: number): EncounterOffer => ({
     offerId: id(100 + n),
     decisionId: id(200 + n),

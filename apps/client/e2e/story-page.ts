@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { Scroll } from '@knowscroll/scroll-model';
+import { Scroll } from '@knowscroll/scroll-model';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, readCover, type EncounterFixtureOptions } from './encounter-fixture';
 
 /** What a person sees and does in an open Scroll, for the specs that read one. The Scroll is the sample story `manchester`. */
-export const sample = manchester as unknown as Scroll;
+export const sample = Scroll.parse(manchester);
 
 /** Where one Scroll follows another by its address the one before stays in the page, so the last is the one on screen. */
 export const reader = (page: Page): Locator => page.getByTestId('scroll-reader').last();
