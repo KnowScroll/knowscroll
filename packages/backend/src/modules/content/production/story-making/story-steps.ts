@@ -42,6 +42,17 @@ export interface StoryModels {
   readonly record: Eyes['record'];
   /** What all steps together may spend in a day. */
   readonly budget: BudgetCap;
+  /** Passes the time between two tries of a question. Ends at once, with an error, when the signal is aborted. */
+  readonly wait: (milliseconds: number, signal: AbortSignal) => Promise<void>;
+}
+
+/** The job whose questions are asked. */
+export interface StoryJob {
+  readonly id: string;
+  readonly planRunId: string;
+  readonly authority: ProductionAuthority;
+  /** Whether an earlier delivery got nothing from this run and can get nothing from it any more: the provider refused it, or could not be asked. */
+  readonly usedUp: (runId: string) => Promise<boolean>;
 }
 
 /** Why the making stopped although nothing is wrong with the story. */
@@ -77,7 +88,15 @@ const MOST_TOKENS = 32_000;
 const MOST_SEEING_TOKENS = 4_000;
 /** A context item holds this many letters, and no more. */
 const ITEM_LETTERS = 32_000;
-const TRIES = ['', ':again'] as const;
+/** How long a question waits before its second and its third try. When the third fails too, the provider is down, and the story pauses. */
+const WAITS_MS = [20_000, 120_000] as const;
+/** So often may the answer to one question be lost. A lost answer may have been paid for, so a person has to settle the second. */
+const MOST_LOST = 2;
+/** What the provider says about the question itself. The same question gets the same answer, however often it is asked. */
+const WRONG_QUESTION = /^(?:HTTP_4(?:00|13|22)(?:_|$)|REQUEST_|PICTURE_MISSING$)/u;
+
+/** The name of a try among the runs of a job. The first two have the names they always had, so that a story under way keeps its answers. */
+const tryName = (number: number): string => (number === 1 ? '' : number === 2 ? ':again' : `:again-${String(number)}`);
 
 /** What a step ran on: a repair is asked by the step that wrote the words, not by the check that found the fault. */
 export function versionOfStep(step: string): string {
@@ -111,18 +130,15 @@ export function itemsOf(text: string): readonly string[] {
 const Written = z.looseObject({});
 const Said = z.strictObject({ text: z.string().min(1) });
 
-export function makeStorySteps(
-  models: StoryModels,
-  job: { readonly id: string; readonly planRunId: string; readonly authority: ProductionAuthority },
-  signal: AbortSignal,
-): StorySteps {
+export function makeStorySteps(models: StoryModels, job: StoryJob, signal: AbortSignal): StorySteps {
   const answered: AskedStep[] = [];
   const opened = new Map<string, ClosingRun>();
   const lost = new Set<string>();
 
   /**
-   * One question. A refusal of the provider is worth one more try, as a run of its own, and so is an answer that was lost on its way: a story
-   * is some eighty questions, and one lost answer must not throw the others away. An answer nobody can read is an empty one.
+   * One question. A story is some eighty questions, and neither a lost answer nor an hour without the provider may throw the others away. So a
+   * question that failed is asked again after a while, each time as a run of its own, and when the provider stays away the story pauses with
+   * every answer it has: the next delivery goes on with a new try. An answer nobody can read is an empty one.
    */
   async function through<Output>(
     harness: ProductionReasoningHarness,
@@ -133,11 +149,21 @@ export function makeStorySteps(
   ): Promise<Output | null> {
     const asked = createHash('sha256').update(`${request.system}\n${request.user}\n${shows}`).digest('hex');
     const items = itemsOf(request.user);
-    let stop = new StoryStopped('failed', 'not_asked');
-    for (const again of TRIES) {
-      const runId = step === 'plan' && again === '' ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${again}`);
+    let lostHere = 0;
+    let failedHere = 0;
+    for (let number = 1; ; number += 1) {
+      const runId =
+        step === 'plan' && number === 1 ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${tryName(number)}`);
       if (!opened.has(runId) && !lost.has(runId) && opened.size + lost.size >= STORY_REQUEST_BOUND)
         throw new StoryStopped('failed', 'request_bound');
+      if (await job.usedUp(runId)) {
+        opened.set(runId, { runId, state: 'failed' });
+        continue;
+      }
+      const pause = WAITS_MS[lostHere + failedHere - 1];
+      if (pause !== undefined) await models.wait(pause, signal);
+      // A worker that stops, or that lost the lock of this story, says nothing about the provider.
+      signal.throwIfAborted();
       opened.set(runId, { runId, state: 'completed' });
       const outcome = await harness.proposeProduction(
         {
@@ -174,13 +200,15 @@ export function makeStorySteps(
       }
       opened.set(runId, { runId, state: 'failed' });
       if (outcome.kind === 'invalid_output') return null;
-      stop = stopOf(outcome);
       if (outcome.kind === 'unknown') {
         opened.delete(runId);
         lost.add(runId);
-      } else if (outcome.kind !== 'failed') throw stop;
+        lostHere += 1;
+      } else failedHere += 1;
+      const goesOn =
+        outcome.kind === 'unknown' ? lostHere < MOST_LOST : mayPass(outcome) && failedHere <= WAITS_MS.length;
+      if (!goesOn) throw stopOf(outcome);
     }
-    throw stop;
   }
 
   return {
@@ -212,11 +240,20 @@ export function makeStorySteps(
   };
 }
 
+/**
+ * Whether the same question may get an answer a little later. The brake is one of these: it counts the questions that are under way, too, and two
+ * stories ask several at a time.
+ */
+const mayPass = (outcome: Stop): boolean =>
+  outcome.kind === 'failed'
+    ? !WRONG_QUESTION.test(outcome.code)
+    : outcome.kind === 'refused' && outcome.reason === 'failure_brake';
+
 type Stop = Exclude<ProposeOutcome<unknown>, { readonly kind: 'proposed' | 'invalid_output' }>;
 function stopOf(outcome: Stop): StoryStopped {
   switch (outcome.kind) {
     case 'failed':
-      return new StoryStopped('failed', outcome.code);
+      return new StoryStopped(WRONG_QUESTION.test(outcome.code) ? 'failed' : 'paused', outcome.code);
     case 'unknown':
       return new StoryStopped('unknown', 'unknown');
     case 'budget_exhausted':

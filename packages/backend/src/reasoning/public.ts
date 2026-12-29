@@ -8,6 +8,7 @@ import type { ClearAccountingTx, ClearLiability, PrivacyScopeTx } from '../modul
  * with its own ledger or transport; composition roots and tests reach the factories through
  * `adapters/nest-providers.ts` only.
  */
+export { MAX_STEP_SEQUENCE } from './application/execute-attempt.js';
 export {
   MAX_CONTEXT_ITEMS,
   MAX_CONTEXT_ITEM_CHARS,

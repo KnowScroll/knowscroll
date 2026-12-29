@@ -45,6 +45,8 @@ export function fixtureStoryWorker(
   /** The step of every question asked, and the whole of every question for a plan. */
   const asked: string[] = [];
   const planned: string[] = [];
+  /** How long it waited before each further try of a question. No time passes in a test. */
+  const waited: number[] = [];
   const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5_000 });
   const harnessOver = (model: ModelPort) =>
     makeProductionReasoningHarness(
@@ -102,11 +104,16 @@ export function fixtureStoryWorker(
         ),
       photographForLinks: ({ title }) => Promise.resolve(Buffer.from(title)),
       budget: options.budget ?? { requestsPerDay: 1_000, tokensPerDay: 100_000_000 },
+      wait: (milliseconds) => {
+        waited.push(milliseconds);
+        return Promise.resolve();
+      },
     },
   });
   return {
     asked,
     planned,
+    waited,
     produce,
     run: makeRunScrollProduction(produce, { makesStories: true }),
   };

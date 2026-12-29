@@ -1,5 +1,5 @@
 import type { ResearchPage } from '../../../../infrastructure/research/public-pages.js';
-import type { ProductionAuthority, WithProductionScope } from '../../../../reasoning/public.js';
+import { MAX_STEP_SEQUENCE, type ProductionAuthority, type WithProductionScope } from '../../../../reasoning/public.js';
 import type { PhotographForLinks } from '../../adapters/share-picture.js';
 import type { StoryPictures } from '../../adapters/story-pictures.js';
 import type { CompileOutcome } from '../../application/ports.js';
@@ -77,6 +77,12 @@ export function makeStoryStage(
     return read.kind === 'entered' && read.value.kind === 'accounted' ? read.value.attempts : undefined;
   };
 
+  const usedUp = async (runId: string): Promise<boolean> => {
+    const attempts = (await attemptsOf(runId)) ?? [];
+    const unsent = attempts.filter(({ state }) => state === 'not_sent').length;
+    return unsent >= MAX_STEP_SEQUENCE || attempts.some(({ state }) => state === 'failed' || state === 'written_off');
+  };
+
   async function stopped(row: ProductionRow, stop: StoryStopped, steps: StorySteps): Promise<ProduceScrollResult> {
     switch (stop.kind) {
       case 'closed':
@@ -108,7 +114,7 @@ export function makeStoryStage(
     } catch (error) {
       return ops.end(row, 'rejected', [error instanceof EvidenceRefusal ? error.code : 'evidence_failed'], [], []);
     }
-    const job = { id: row.id, planRunId: row.writer_run_id, authority: deps.authority };
+    const job = { id: row.id, planRunId: row.writer_run_id, authority: deps.authority, usedUp };
     const steps = makeStorySteps(arm, job, signal);
     const watch = watching();
     let made: Made;

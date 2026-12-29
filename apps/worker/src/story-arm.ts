@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import type { Kysely } from 'kysely';
 import type { ReasoningSettings, StoryStillSettings } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
@@ -66,5 +67,6 @@ export function storyArmOf(deps: {
     record: makeProgramRecorder(stills),
     photographForLinks: makePhotographForLinks(stills),
     budget: reasoning.story.cap,
+    wait: (milliseconds, signal) => setTimeout(milliseconds, undefined, { signal }),
   };
 }

@@ -108,11 +108,14 @@ and role caps still apply. When a cap or the provider's quota (`KS_MINIMAX_QUOTA
 25) is used up, a run **pauses** (`outcome: paused`): nothing is sent and the job stays open. Run
 `produce-library` again after the window or the UTC day resets.
 
+A run also pauses when the provider is away: a question that fails is asked again after 20 seconds and after two minutes, and when the third try
+fails too the job waits with every answer it has (the code is the provider's, `HTTP_503` or `NOT_CONNECTED_...`). A refusal of the question itself
+(`HTTP_400`, `HTTP_413`, `HTTP_422`) ends the take, and a second lost answer to one question stops the recipe as `unknown`.
+
 A paused job is not lost, and nobody has to wait for the next `produce-library`: a person who asks for the
 same Scroll joins the group, and a join sends the group's job again (same identity, so a queued job is
-never doubled). That also revives a job the queue dead-lettered. A run that pauses again and again uses up
-the step's attempt slots (four unsent attempts per step, `attempts_exhausted`) and the take ends as
-`rejected`; the next take starts fresh.
+never doubled). That also revives a job the queue dead-lettered. A question that could not be sent four times
+goes on under a run of its own, so a story that pauses again and again is not refused for it.
 
 ### Research that is down
 
