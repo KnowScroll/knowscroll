@@ -3,6 +3,7 @@ import { STAGE_LANGUAGE_VERSION, type Drawing, type PlaceName, type Staging } fr
 import { askOnce, failed, type Ask, type Unfinished } from './ask.js';
 import { lookAt, type Eyes } from './look-at-pictures.js';
 import { arePublishable } from './picture-check.js';
+import { drawSketches, undrawn, type MadeSketch } from './sketch/draw-sketches.js';
 import type { StageWriterInput, WrittenStaging } from './stage-writer.js';
 import { askForThing, askToMendThing, readThing, type ThingToMake } from './thing-maker.js';
 
@@ -22,6 +23,7 @@ const alone = (drawing: Drawing): Staging => ({
       place: SHOWROOM[drawing.rest],
       light: 'day',
       weather: 'clear',
+      moon: 'none',
       things: { thing: { drawn: drawing.id } },
       beats: [{ p: 'p1', shot: 'alone', main: 'thing' }],
     },
@@ -75,13 +77,39 @@ async function drawThing(
   return { kind: 'thing', drawing, takenFor };
 }
 
-/** Draws what the staging wants and nobody has drawn yet. */
+/** What was drawn for one staging. */
+export interface Made {
+  readonly things: readonly MadeThing[];
+  readonly sketches: readonly MadeSketch[];
+}
+export const NOTHING_MADE: Made = { things: [], sketches: [] };
+export const madeInBoth = (one: Made, other: Made): Made => ({
+  things: [...one.things, ...other.things],
+  sketches: [...one.sketches, ...other.sketches],
+});
+
+/** Draws what the staging wants and nobody has drawn yet. `name` tells this round of drawing from the others. */
 export async function drawMissing(
+  ask: Ask,
+  eyes: Eyes,
+  story: StageWriterInput,
+  { staging, wanted }: WrittenStaging,
+  known: Made,
+  name: string,
+): Promise<{ readonly kind: 'drawn'; readonly staging: Staging; readonly made: Made } | Unfinished> {
+  const things = await drawThings(ask, eyes, { staging, wanted }, known.things);
+  if (things.kind === 'failed') return things;
+  const withThings = { ...staging, drawings: things.made.map(({ drawing }) => drawing) };
+  const sketches = await drawSketches(ask, eyes, story, withThings, known.sketches, name);
+  return { kind: 'drawn', staging: sketches.staging, made: { things: things.made, sketches: sketches.made } };
+}
+
+async function drawThings(
   ask: Ask,
   eyes: Eyes,
   { staging, wanted }: WrittenStaging,
   known: readonly MadeThing[],
-): Promise<{ readonly kind: 'drawn'; readonly staging: Staging; readonly made: readonly MadeThing[] } | Unfinished> {
+): Promise<{ readonly kind: 'drawn'; readonly made: readonly MadeThing[] } | Unfinished> {
   const made: MadeThing[] = [];
   for (const [name, thing] of Object.entries(wanted)) {
     const id = `${name}.v1`;
@@ -96,20 +124,23 @@ export async function drawMissing(
     if (now.kind === 'failed') return now;
     made.push({ drawing: now.drawing, takenFor: now.takenFor });
   }
-  return { kind: 'drawn', staging: { ...staging, drawings: made.map(({ drawing }) => drawing) }, made };
+  return { kind: 'drawn', made };
 }
 
 /** A thing that nobody recognises after three drawings has to leave the story: it would spoil every picture it stands in. */
-export const unrecognised = (made: readonly MadeThing[]): Fault[] =>
-  made.flatMap(({ drawing, takenFor }) =>
+const unrecognised = (things: readonly MadeThing[]): Fault[] =>
+  things.flatMap(({ drawing, takenFor }) =>
     takenFor === null
       ? []
       : [
           {
             at: `make.${drawing.id.replace(/\.v1$/u, '')}`,
-            problem: `it was drawn three times, and people still take it for: "${takenFor}". Take it out of every picture. Show the same moments with things from the list, or, when the text tells how it works, build it on a bench from ready pieces`,
+            problem: `it was drawn three times, and people still take it for: "${takenFor}". Take it out of every picture. Show the same moments with things from the list, or, when the text tells how it works, in a sketch`,
           },
         ],
   );
+/** What has to leave the story, or change, before anybody looks at the whole of it. */
+export const notUsable = ({ things, sketches }: Made): Fault[] => [...unrecognised(things), ...undrawn(sketches)];
+export const isWholeDrawn = ({ sketches }: Made): boolean => undrawn(sketches).length === 0;
 const isDrawn = (thing: object | undefined, id: string): boolean =>
   thing !== undefined && 'drawn' in thing && thing.drawn === id;

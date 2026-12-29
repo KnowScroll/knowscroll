@@ -1,4 +1,5 @@
 import { STAGE_LANGUAGE_VERSION, type Stage, type Staging } from '../stage/language.js';
+import type { SketchDrawing } from '../stage/sketch.js';
 import type { Paragraph, Scroll } from './document.js';
 
 /**
@@ -21,6 +22,12 @@ export function coverOf({ staging }: Pick<Scroll, 'staging'>): Staging {
   };
 }
 
+/** Only the marks that are there at first, where they lie at first. */
+const firstPictureOf = ({ marks, names }: SketchDrawing): SketchDrawing => ({
+  marks: marks.flatMap((mark) => (Array.isArray(mark.courses[0]) ? [{ ...mark, courses: [mark.courses[0]] }] : [])),
+  names: names.slice(0, 1),
+});
+
 /** Spelled out for each kind because a spread of the union would lose which beats belong to which stage. */
 function withFirstBeat(stage: Stage): Stage {
   switch (stage.kind) {
@@ -30,6 +37,8 @@ function withFirstBeat(stage: Stage): Stage {
       return { ...stage, beats: stage.beats.slice(0, 1) };
     case 'bench':
       return { ...stage, beats: stage.beats.slice(0, 1) };
+    case 'sketch':
+      return { ...stage, beats: stage.beats.slice(0, 1), drawing: firstPictureOf(stage.drawing) };
   }
 }
 

@@ -7,6 +7,7 @@ import { drawGround } from '../places/ground.js';
 import { drawBench, drawBenchLabel } from './draw-bench.js';
 import { drawMap } from './draw-map.js';
 import { drawScene, drawSceneGround } from './draw-scene.js';
+import { drawSketch } from './draw-sketch.js';
 import type { FrameView } from './view.js';
 
 function drawStage(pen: Pen, frame: StageFrame, view: FrameView): void {
@@ -17,6 +18,8 @@ function drawStage(pen: Pen, frame: StageFrame, view: FrameView): void {
       return drawMap(pen, frame, view);
     case 'bench':
       return drawBench(pen, frame, view);
+    case 'sketch':
+      return drawSketch(pen, frame, view);
   }
 }
 
@@ -29,6 +32,8 @@ function drawStageGround(pen: Pen, frame: StageFrame, view: FrameView): void {
     case 'bench':
       drawGround(pen, 'bare', '#3A3F45', 40);
       return drawBenchLabel(pen, frame);
+    case 'sketch':
+      return drawGround(pen, 'bare', '#3A3F45', 40);
   }
 }
 

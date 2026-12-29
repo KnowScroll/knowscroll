@@ -15,7 +15,7 @@ import { drawGround } from '../places/ground.js';
 import { PLACE_ART } from '../places/index.js';
 import { PALETTES, SMOKE_SKY, type Palette } from '../places/palette.js';
 import type { PlaceArt, PlaceView } from '../places/place.js';
-import { drawSky } from '../places/sky.js';
+import { drawBands } from '../places/sky.js';
 import { drawPassersBy, standsBehindPassersBy } from './draw-passers-by.js';
 import { drawShare } from './share/draw-share.js';
 import { drawSupport } from './draw-support.js';
@@ -79,7 +79,7 @@ function drawBackdrop(pen: Pen, frame: SceneFrame, view: FrameView, placeView: (
   if (smoke > 0.01 && art.ground !== 'none') {
     pen.save();
     pen.fade(smoke);
-    drawSky(pen, 'smoke', SMOKE_SKY);
+    drawBands(pen, 'smoke', SMOKE_SKY);
     pen.restore();
   }
   drawWeatherBehind(pen, frame.weather, view, paletteOf(frame));
@@ -93,6 +93,7 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   const placeView = (light: Light): PlaceView => ({
     light,
     palette: PALETTES[light],
+    sky: frame.sky,
     pan: panOf(frame, view),
     time: view.time,
     above: view.above,

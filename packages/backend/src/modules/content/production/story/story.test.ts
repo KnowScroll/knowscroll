@@ -3,7 +3,7 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
 import type { EvidencePassage } from '../evidence.js';
 import { factFaults, readFacts, withoutWrong } from './fact-check.js';
-import { EXAMPLE_BENCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
+import { EXAMPLE_SKETCHES, EXAMPLE_STAGING, EXAMPLE_TEXT } from './stage-examples.js';
 import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { readStory } from './story-plan.js';
@@ -42,18 +42,20 @@ describe('the examples the model is shown', () => {
     expect(checked.ok ? [] : checked.faults).toEqual([]);
   });
 
-  it.each([
-    [0, 'plunger'],
-    [1, 'red'],
-  ] as const)('hold benches that pass it too (%i)', (index, thread) => {
-    const { bench } = EXAMPLE_BENCHES[index];
-    const story = bench.beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false }));
-    const checked = checkStaging(
-      { language: STAGE_LANGUAGE_VERSION, thread, drawings: [], stages: [bench] },
-      'How it works',
-      story,
+  it('hold sketches that a stage writer may ask for', () => {
+    const sketches = EXAMPLE_SKETCHES.map(({ sketch }) => sketch);
+    const input: StageWriterInput = {
+      title: 'How it works',
+      paragraphs: sketches.flatMap(({ beats }) =>
+        beats.map(({ p }) => ({ id: p, text: 'Something moves.', quote: false })),
+      ),
+      thread: { object: '', opens: '', closes: '' },
+    };
+    const read = readPictures(
+      JSON.stringify({ thread: 'air', stages: sketches.map((each) => ({ ...each, thread: true })) }),
+      input,
     );
-    expect(checked.ok ? [] : checked.faults).toEqual([]);
+    expect(problems(read)).toBe('');
   });
 });
 
@@ -65,14 +67,14 @@ describe('the story step', () => {
       value: { kind: 'none', why: 'Nobody is named.' },
     });
   });
-  const planned = (cite: string): string => {
+  const planned = (cite: string, inside: unknown = null): string => {
     const beat = { link: 'but', what: 'The lamp went dark', see: 'a dark lamp', cites: [cite] };
     return JSON.stringify({
       follow: 'the keepers',
       wants: 'to keep the light',
       stake: 'three lives',
       beats: [{ ...beat, link: 'open' }, beat, beat, beat, beat],
-      inside: null,
+      inside,
       thread: { object: 'the lamp', opens: 'dark', closes: 'lit', cites: ['e1'] },
       lastLine: 'The lamp was lit again.',
     });
@@ -84,6 +86,10 @@ describe('the story step', () => {
     expect(problems(readStory(planned('e1'), input))).toBe('');
     const asked = { ...input, brief: 'Three keepers. Show how the lamp turns.' };
     expect(problems(readStory(planned('e1'), asked))).toContain('the subject asks to show how it works');
+    const step = { text: 'the lamp turns', cites: ['e1'] };
+    // Wrapped in a list, or as the bare steps: it is the same answer.
+    for (const inside of [{ beat: 2, steps: [step, step] }, [{ beat: 2, steps: [step, step] }], [step, step]])
+      expect(problems(readStory(planned('e1', inside), asked))).toBe('');
   });
 });
 
@@ -285,11 +291,23 @@ describe('the pictures step', () => {
     const read = readPictures(reply(stage, { make }), input);
     expect(read).toMatchObject({ ok: true, value: { wanted: make } });
   });
+  it('puts a mended stage where its paragraphs are, whatever number it was sent under', () => {
+    const stage = (light: string, ...ps: string[]) => ({ kind: 'scene', light, beats: ps.map((p) => ({ p })) });
+    const before = JSON.stringify({ stages: [stage('day', 'p1'), stage('day', 'p2', 'p3'), stage('day', 'p4')] });
+    const lay = (stages: object) =>
+      (JSON.parse(layPictures(before, JSON.stringify({ stages }))) as { stages: { light: string }[] }).stages.map(
+        ({ light }) => light,
+      );
+    expect(lay({ 1: stage('night', 'p4') })).toEqual(['day', 'day', 'night']);
+    expect(lay({ 1: stage('night', 'p2') })).toEqual(['day', 'night', 'day']);
+    expect(lay({ 0: { light: 'dusk' } })).toEqual(['dusk', 'day', 'day']);
+  });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'plunger', '- piston:'])
+    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'bicycle pump', 'SKETCHES:'])
       expect(system).toContain(word);
-    expect(system.length).toBeLessThan(40_000);
+    // A role holds this much (`reasoning`), and a rule that is cut off is lost.
+    expect(system.length).toBeLessThan(32_768);
   });
 });
 

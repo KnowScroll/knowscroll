@@ -1,0 +1,32 @@
+import { STAGE_WIDTH, type BenchFrame } from '@knowscroll/scroll-model/stage';
+import { cuts } from '../pen/marks.js';
+import { chance } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
+import type { Pen } from '../pen/pen.js';
+import type { FrameView } from './view.js';
+
+export interface SheetColours {
+  readonly wash: string;
+  readonly cut: string;
+  readonly number: string;
+}
+/** The four backgrounds a cut-open thing can lie on. */
+export const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
+  paper: { wash: '#E6D9B8', cut: '#CDBE9A', number: '#A08A56' },
+  water: { wash: '#8FA3A8', cut: '#71868C', number: '#33404F' },
+  flesh: { wash: '#D9A48C', cut: '#C98F78', number: '#8A4E3F' },
+  night: { wash: '#212B39', cut: '#33404F', number: '#B9C2C4' },
+};
+
+export function drawSheet(pen: Pen, { wash, cut }: SheetColours, { above }: FrameView): void {
+  paintAcross(pen, wash, -above - 2, above + 4);
+  cuts(
+    pen,
+    cut,
+    Array.from({ length: 70 }, (_, index) => {
+      const x = chance(index) * STAGE_WIDTH - 20;
+      const y = -above + chance(index + 90) * above;
+      return [x, y, 14 + chance(index + 30) * 40, 0.9, (chance(index + 60) - 0.5) * 0.08] as const;
+    }),
+  );
+}

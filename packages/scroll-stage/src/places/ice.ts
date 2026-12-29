@@ -86,7 +86,7 @@ function floe(sheet: Pen, { light, palette }: PlaceView): void {
 
 /** The ice: white to the edge of sight, with the broken wall of a glacier behind. */
 export const ice: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawStrip(pen, { key: `ice glacier ${light}`, top: -130 }, pan * 0.08, (sheet) => glacier(sheet, view));

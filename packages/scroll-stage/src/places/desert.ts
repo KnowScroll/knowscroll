@@ -143,7 +143,7 @@ function sand(sheet: Pen, { palette }: PlaceView): void {
 
 /** A desert: rock far off, dune behind dune, and a cactus or two. */
 export const desert: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawStrip(pen, { key: `desert rock ${light}`, top: -112 }, pan * 0.07, (sheet) => mesas(sheet, view));

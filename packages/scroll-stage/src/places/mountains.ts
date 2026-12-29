@@ -113,7 +113,7 @@ function spur(sheet: Pen, { palette }: PlaceView): void {
 
 /** High country: a snowy range, a wooded spur and the green foot of it all. */
 export const mountains: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, palette, pan } = view;
     drawStrip(pen, { key: `mountains range ${light}`, top: -218 }, pan * 0.05, (sheet) => peaks(sheet, view));

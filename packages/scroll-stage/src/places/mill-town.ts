@@ -141,7 +141,7 @@ function plumes(pen: Pen, { palette, pan, time }: PlaceView): void {
 
 /** A town of mills: a wood of chimneys, and nearer, the mills and weaving sheds themselves. */
 export const millTown: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     plumes(pen, view);

@@ -8,6 +8,7 @@ import { checkMap } from './map.js';
 import { saysNumber, saysWords } from './said.js';
 import { checkScene, THREAD_THINGS, visibleIn } from './scene.js';
 import { shapeFaults } from './shape.js';
+import { checkSketch } from './sketch.js';
 
 export type { Fault, StagedParagraph } from './fault.js';
 export { shapeFaults } from './shape.js';
@@ -50,6 +51,9 @@ function checkStage(stage: Stage, drawings: readonly Drawing[], { byId, whole }:
       break;
     case 'bench':
       checkBench(stage, faults);
+      break;
+    case 'sketch':
+      checkSketch(stage, whole, faults);
   }
   checkWords(stage, byId, whole, faults);
   checkChanges(stage, faults);
@@ -90,6 +94,8 @@ function shownIn(stage: Stage, beat: number): readonly string[] {
       return stage.beats[beat]?.show ?? [];
     case 'bench':
       return stage.parts.map((part) => part.id);
+    case 'sketch':
+      return [];
   }
 }
 
@@ -106,7 +112,7 @@ function checkWords(
       const said = saysNumber(text, beat.number) && saysWords(text, beat.number);
       where.at('number').need(said, `the paragraph does not say ${beat.number}`);
     }
-    if (beat.label === undefined) return;
+    if (!('label' in beat) || beat.label === undefined) return;
     const shown = shownIn(stage, index);
     where.at('label', 'on').need(shown.includes(beat.label.on), `"${beat.label.on}" is not in this picture`, shown);
     where
@@ -181,6 +187,7 @@ function checkThread(staging: Staging, faults: Faults): void {
 }
 
 function threadIn(stage: Stage, beat: number, thread: string): boolean {
+  if (stage.kind === 'sketch') return stage.thread;
   const shot: SceneBeat['shot'] | null = stage.kind === 'scene' ? (stage.beats[beat]?.shot ?? null) : null;
   return shot !== 'share' && shownIn(stage, beat).includes(thread);
 }

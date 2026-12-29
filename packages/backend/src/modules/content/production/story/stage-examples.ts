@@ -78,49 +78,32 @@ export const EXAMPLE_STAGING = {
   ],
 } as const;
 
-/** Two benches alone: a bicycle pump, and how air gets from a lung into the blood. */
-export const EXAMPLE_BENCHES = [
+/** Two sketches alone: a bicycle pump, and how air gets from a lung into the blood. */
+export const EXAMPLE_SKETCHES = [
   {
     text: `p4: Push the handle down, and the air under the plate has nowhere to go. It is squeezed.
 p5: Then it pushes the flap at the foot open and rushes into the tyre.
 p6: Pull the handle up. The flap shuts, and nothing comes back.`,
-    bench: {
-      kind: 'bench',
+    sketch: {
+      kind: 'sketch',
       sheet: 'paper',
-      words: 'a bicycle pump, cut open, with a flap at its foot',
-      parts: [
-        { id: 'barrel', is: 'tube', at: [44, 56], size: [44, 72], state: 'open' },
-        { id: 'air', is: 'bits', at: [44, 66], size: [32, 44], state: 'spread' },
-        { id: 'plunger', is: 'piston', at: [44, 26], size: [34, 46] },
-        { id: 'flap', is: 'valve', at: [76, 86], size: [24, 12], state: 'shut' },
-      ],
+      words: 'a bicycle pump, cut open from top to bottom, with a flap at its foot that opens into the tyre',
+      thread: false,
       beats: [
         {
           p: 'p4',
-          moves: [
-            { do: 'slide', part: 'plunger', right: 0, down: 24 },
-            { do: 'grow', part: 'air', size: [32, 16] },
-            { do: 'slide', part: 'air', right: 0, down: 14 },
-            { do: 'become', part: 'air', state: 'crowded' },
-          ],
+          shows:
+            'The pump is a tall tube, open at the top. A plate on a rod fits inside it, and a hand on the handle pushes it half way down. Under the plate the air is crowded: many small dots close together. The flap at the foot, on the right, is shut. The thick wall of the tyre lies beyond it.',
         },
         {
           p: 'p5',
-          moves: [
-            { do: 'become', part: 'flap', state: 'open' },
-            { do: 'slide', part: 'plunger', right: 0, down: 38 },
-            { do: 'slide', part: 'air', right: 44, down: 20 },
-            { do: 'grow', part: 'air', size: [24, 10] },
-          ],
-          close: 'flap',
+          shows:
+            'The hand has pushed the plate nearly to the foot. The flap is swung open to the right, and the dots stream through it into the tyre.',
         },
         {
           p: 'p6',
-          moves: [
-            { do: 'become', part: 'flap', state: 'shut' },
-            { do: 'slide', part: 'plunger', right: 0, down: 0 },
-            { do: 'hide', part: 'air' },
-          ],
+          shows:
+            'The hand has pulled the plate up to the top. The flap is shut again. The dots are all in the tyre, and the tube under the plate is empty.',
         },
       ],
     },
@@ -128,26 +111,21 @@ p6: Pull the handle up. The flap shuts, and nothing comes back.`,
   {
     text: `p7: The air you breathe in ends in tiny bags. Their wall is thinner than paper, and blood runs along the other side.
 p8: Oxygen slips through the wall, and a red cell takes it along.`,
-    bench: {
-      kind: 'bench',
+    sketch: {
+      kind: 'sketch',
       sheet: 'flesh',
-      words: 'the thin wall between the air in a lung and the blood',
-      parts: [
-        { id: 'vessel', is: 'tunnel', at: [50, 74], size: [100, 40], state: 'open' },
-        { id: 'red', is: 'red-cell', at: [22, 74], size: [30, 20] },
-        { id: 'wall', is: 'skin', at: [50, 48], size: [100, 9], state: 'whole' },
-        { id: 'oxygen', is: 'bits', at: [50, 22], size: [60, 30], state: 'spread' },
-      ],
+      words: 'the thin wall between the air in a lung and the blood, seen very close',
+      thread: false,
       beats: [
-        { p: 'p7', moves: [{ do: 'slide', part: 'red', right: 26, down: 0 }] },
+        {
+          p: 'p7',
+          shows:
+            'A thin wall runs across the whole picture. Above it is air, with a few large dots of oxygen in it. Below it is a wide blood vessel, from edge to edge, with one big round red cell at its left end, dented in the middle.',
+        },
         {
           p: 'p8',
-          moves: [
-            { do: 'grow', part: 'oxygen', size: [20, 12] },
-            { do: 'slide', part: 'oxygen', right: 28, down: 52 },
-            { do: 'become', part: 'oxygen', state: 'crowded' },
-            { do: 'slide', part: 'red', right: 56, down: 0 },
-          ],
+          shows:
+            'The red cell has come to the middle of the vessel. Two dots are passing through the wall above it, and three already lie on the cell.',
         },
       ],
     },

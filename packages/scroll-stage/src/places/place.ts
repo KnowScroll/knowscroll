@@ -1,4 +1,4 @@
-import type { Light } from '@knowscroll/scroll-model/stage';
+import type { Light, SceneFrame } from '@knowscroll/scroll-model/stage';
 import type { Pen } from '../pen/pen.js';
 import type { GroundEdge } from './ground.js';
 import type { Palette } from './palette.js';
@@ -7,6 +7,7 @@ import type { Palette } from './palette.js';
 export interface PlaceView {
   readonly light: Light;
   readonly palette: Palette;
+  readonly sky: SceneFrame['sky'];
   /** How far the reader has moved along the ground. Far things use a small share of it. */
   readonly pan: number;
   readonly time: number;

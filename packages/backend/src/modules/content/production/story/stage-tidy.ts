@@ -1,5 +1,12 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import { isThingName, PIECE_NAMES, PIECES, STAGE_LIMITS, THINGS } from '@knowscroll/scroll-model/stage';
+import {
+  isThingName,
+  PIECE_NAMES,
+  PIECES,
+  STAGE_LIMITS,
+  THINGS,
+  type ThingEntry,
+} from '@knowscroll/scroll-model/stage';
 
 /**
  * Reads a slip that can only mean one thing as that thing: a line without a width, "left 20" for "right -20", a wide view that does not
@@ -84,7 +91,16 @@ function tidyMove(move: Json): Json {
 
 const MOST_IN_VIEW = { wide: 5, 'line-up': 6 } as const;
 
+/** Two that meet stand left and right. Whoever names one of them "main" means the side that is still free. */
+function tidyMeeting(beat: Fields): Json {
+  const others = [beat.main, beat.from, beat.small].filter((each) => typeof each === 'string');
+  const left = beat.left ?? others.shift();
+  const right = beat.right ?? others.shift();
+  return left === undefined || right === undefined ? beat : { ...without(beat, 'main', 'from', 'small'), left, right };
+}
+
 function tidySceneBeat(beat: Json, things: readonly string[]): Json {
+  if (isFields(beat) && beat.shot === 'meet') return tidyMeeting(beat);
   if (!isFields(beat) || (beat.shot !== 'wide' && beat.shot !== 'line-up') || beat.things !== undefined) return beat;
   const named = [beat.main, beat.small, beat.left, beat.right, beat.from].filter((each) => typeof each === 'string');
   const inView = named.length >= 2 ? named : things;
@@ -101,8 +117,20 @@ const hasState = (thing: Json, state: Json): boolean =>
   typeof state !== 'string' ||
   THINGS[thing.is].states.includes(state);
 
-const tidyThing = (thing: Json): Json =>
-  isFields(thing) && !hasState(thing, thing.state) ? without(thing, 'state') : thing;
+/** A crowd of "scientists" looks like a "scientist". Any other look that a thing does not have is for the writer to choose again. */
+function lookOf({ is, look }: Fields): Json {
+  if (typeof is !== 'string' || !isThingName(is) || typeof look !== 'string') return look;
+  const entry: ThingEntry = THINGS[is];
+  const looks = entry.looks ?? [];
+  return looks.find((each) => `${each}s` === look || each === `${look}s`) ?? look;
+}
+
+function tidyThing(thing: Json): Json {
+  if (!isFields(thing)) return thing;
+  const look = lookOf(thing);
+  const known = look === undefined ? thing : { ...thing, look };
+  return hasState(thing, thing.state) ? known : without(known, 'state');
+}
 
 function tidyNow(beat: Json, things: Fields): Json {
   if (!isFields(beat) || !isFields(beat.now)) return beat;
@@ -156,8 +184,22 @@ function tidyWords(told: Json, text: TextOfStory): Json {
 function kindOf(stage: Fields): Json {
   if (stage.kind !== undefined) return stage.kind;
   if (stage.things !== undefined) return 'scene';
-  return stage.places === undefined ? 'bench' : 'map';
+  if (stage.parts !== undefined) return 'bench';
+  return stage.places === undefined ? 'sketch' : 'map';
 }
+
+/** A sketch is asked for in words. What else the reply says about it belongs to whoever draws it. */
+const tidySketch = ({ sheet, words, thread }: Fields, beats: readonly Json[]): Json => ({
+  kind: 'sketch',
+  sheet,
+  words,
+  thread: thread === true,
+  beats: beats.map((beat) =>
+    isFields(beat)
+      ? { p: beat.p, shows: beat.shows, ...(beat.number === undefined ? {} : { number: beat.number }) }
+      : beat,
+  ),
+});
 
 export function tidyStage(stage: Json, text: TextOfStory): Json {
   if (!isFields(stage)) return stage;
@@ -173,6 +215,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
       beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),
     };
   }
+  if (kind === 'sketch') return tidySketch(stage, beats);
   if (kind !== 'bench') return { ...stage, kind, beats };
   return {
     ...stage,
@@ -185,7 +228,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
 }
 
 /** What a reader reads, or what names a paragraph, is never an id of a thing. */
-const NO_IDS: ReadonlySet<string> = new Set(['text', 'sign', 'name', 'words', 'number', 'when', 'p']);
+const NO_IDS: ReadonlySet<string> = new Set(['text', 'sign', 'name', 'words', 'shows', 'number', 'when', 'p']);
 const keysOf = (value: Json): readonly string[] => (isFields(value) ? Object.keys(value) : []);
 const plainId = (id: string): string =>
   id

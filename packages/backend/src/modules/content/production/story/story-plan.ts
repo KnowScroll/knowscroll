@@ -13,6 +13,14 @@ const cites = z
   .max(6);
 const cited = z.object({ text: z.string().min(3).max(400), cites });
 
+const Inside = z.object({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(4) });
+/** A list with the whole answer in it means that answer. Bare steps mean the middle of the story, where the explaining belongs. */
+const insideOf = (inside: unknown): unknown => {
+  if (!Array.isArray(inside)) return inside;
+  const whole = inside.length === 1 ? Inside.safeParse(inside[0]) : null;
+  return whole?.success === true ? whole.data : inside.length === 0 ? null : { beat: 4, steps: inside };
+};
+
 /** Only the next step reads it, so whatever else a model puts into it is dropped and not refused. */
 export const StoryPlan = z.object({
   /** A person, an object or a place. Never an idea. */
@@ -32,11 +40,7 @@ export const StoryPlan = z.object({
     .min(5)
     .max(10),
   /** How the thing works, for a story that turns on it: shown once, at the beat that needs it. */
-  inside: z.preprocess(
-    // A model that sends the bare steps means the middle of the story, where the explaining belongs.
-    (inside) => (Array.isArray(inside) ? { beat: 4, steps: inside } : inside),
-    z.object({ beat: z.number().int().min(1), steps: z.array(cited).min(2).max(4) }).nullable(),
-  ),
+  inside: z.preprocess(insideOf, Inside.nullable()),
   thread: z.object({
     object: z.string().min(2).max(100),
     opens: z.string().min(3).max(240),

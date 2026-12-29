@@ -81,7 +81,7 @@ function acres(sheet: Pen, { palette }: PlaceView): void {
 
 /** Open fields: rolling hills, a village far off, hedges and furrows. */
 export const field: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, palette, pan } = view;
     drawHills(pen, { height: 72, swing: 18, colour: palette.far, cut: palette.farCut, seed: 0.7 }, pan * 0.08);

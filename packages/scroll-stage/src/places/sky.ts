@@ -3,7 +3,8 @@ import { cuts, dot, gouge } from '../pen/marks.js';
 import { seedOf, series } from '../pen/numbers.js';
 import { PAST_EDGE, paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
-import type { Bands, Palette } from './palette.js';
+import type { Bands } from './palette.js';
+import type { PlaceView } from './place.js';
 
 /** The part of the sky with anything in it. It is one sprite, so a frame copies it; on a taller screen its own colour goes on above. */
 const TOP = 700;
@@ -27,8 +28,34 @@ function drawMoon(pen: Pen): void {
   pen.fill(DISC);
 }
 
+function drawFullMoon(pen: Pen): void {
+  dot(pen, 346, -322, 21, DISC);
+  cuts(pen, '#DCCBA0', [
+    [334, -330, 13, 1.6],
+    [342, -318, 16, 1.9],
+    [337, -309, 9, 1.2],
+  ]);
+}
+
+/** The sun is there by day; at night there are always stars, and the moon this stage asks for. */
+type Hanging = 'sun' | 'crescent' | 'full' | 'stars' | null;
+function hanging({ palette, sky }: PlaceView): Hanging {
+  if (palette.disc === 'moon') return sky.moon === 'none' ? 'stars' : sky.moon;
+  return palette.disc === 'sun' && sky.sun ? 'sun' : null;
+}
+/** What the water gives back of the sky. */
+export function mirrored(view: PlaceView): 'sun' | 'moon' | null {
+  const there = hanging(view);
+  if (there === null || there === 'stars') return null;
+  return there === 'sun' ? 'sun' : 'moon';
+}
+export function drawSky(pen: Pen, view: PlaceView): void {
+  const there = hanging(view);
+  drawBands(pen, `${view.light} ${String(there)}`, view.palette.sky, there);
+}
+
 /** Bands of wash carved into each other: each has cuts above its edge, and cuts of the band before it below. */
-export function drawSky(pen: Pen, name: string, bands: Bands, disc: Palette['disc'] = null): void {
+export function drawBands(pen: Pen, name: string, bands: Bands, there: Hanging = null): void {
   const [highest] = bands;
   if (highest !== undefined) paintAcross(pen, highest[1], -2 * TOP, TOP + 1);
   pen.sprite(
@@ -36,7 +63,7 @@ export function drawSky(pen: Pen, name: string, bands: Bands, disc: Palette['dis
     { left: -PAST_EDGE, top: -TOP, width: STAGE_WIDTH + 2 * PAST_EDGE, height: TOP + 2 },
     1,
     (sheet) => {
-      const next = series(seedOf(name));
+      const next = series(seedOf(name.split(' ')[0] ?? name));
       bands.forEach(([from, colour], index) => {
         if (index === 0) {
           paintAcross(sheet, colour, -TOP, TOP + 2);
@@ -66,12 +93,13 @@ export function drawSky(pen: Pen, name: string, bands: Bands, disc: Palette['dis
         }
         sheet.fill(bands[index - 1]?.[1] ?? colour);
       });
-      if (disc === 'sun') drawSun(sheet);
-      if (disc !== 'moon') return;
+      if (there === 'sun') drawSun(sheet);
+      if (there === 'sun' || there === null) return;
       for (let star = 0; star < 64; star += 1) {
         dot(sheet, next() * STAGE_WIDTH, -130 - next() * (TOP - 150), 0.5 + next() * next() * 1.1, '#CBD3D6');
       }
-      drawMoon(sheet);
+      if (there === 'crescent') drawMoon(sheet);
+      if (there === 'full') drawFullMoon(sheet);
     },
   );
 }

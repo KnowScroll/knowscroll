@@ -1,8 +1,8 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask.js';
-import { drawMissing, unrecognised, type MadeThing } from './draw-missing.js';
+import { drawMissing, isWholeDrawn, madeInBoth, NOTHING_MADE, notUsable, type Made } from './draw-missing.js';
 import { betterOfTwo, type Try } from './better-of-two.js';
-import { lookAt, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
+import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
 import { paragraphsOf, type ToldStory } from './make-story.js';
 import { arePublishable, badness, pictureFaults, type Verdicts } from './picture-check.js';
 import {
@@ -31,9 +31,10 @@ export async function stageStory(
   const input: StageWriterInput = { title: story.title, paragraphs: paragraphsOf(story), thread: plan.thread };
   const written = await writePictures(ask, input, 'pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
-  const drawn = await drawMissing(ask, eyes, written.result.value, []);
+  const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
   if (drawn.kind === 'failed') return drawn;
-  const first = await withoutUnrecognised(ask, eyes, input, { answer: written.answer, ...drawn });
+  const first = await withoutUseless(ask, eyes, input, { answer: written.answer, ...drawn });
+  if (!isWholeDrawn(first.made)) return failed('sketch', notUsable(first.made));
   return { kind: 'staged', ...(await lookAndMend(ask, eyes, input, first)) };
 }
 
@@ -56,17 +57,17 @@ const writePictures = (
 interface Pictures {
   readonly answer: string;
   readonly staging: Staging;
-  readonly made: readonly MadeThing[];
+  readonly made: Made;
 }
 
-/** Before anybody looks at the whole story: the pictures again, without the things that could not be drawn. */
-async function withoutUnrecognised(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<Pictures> {
-  const faults = unrecognised(first.made);
+/** Before anybody looks at the whole story: the pictures again, without what could not be drawn. */
+async function withoutUseless(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<Pictures> {
+  const faults = notUsable(first.made);
   if (faults.length === 0) return first;
   const request = askToMendWhatWasSeen(input, first.answer, faults);
   const again = await writePictures(ask, input, 'pictures-without', request, first.answer);
   if (!again.result.ok) return first;
-  const drawn = await drawMissing(ask, eyes, again.result.value, first.made);
+  const drawn = await drawMissing(ask, eyes, input, again.result.value, first.made, 'without');
   return drawn.kind === 'failed' ? first : { answer: again.answer, staging: drawn.staging, made: drawn.made };
 }
 
@@ -82,26 +83,32 @@ async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: See
   if (mixed === null) return whole;
   const read = readPictures(mixed.answer, input);
   if (!read.ok) return whole;
-  const drawn = await drawMissing(ask, eyes, read.value, [...after.made, ...before.made]);
+  const drawn = await drawMissing(ask, eyes, input, read.value, madeInBoth(after.made, before.made), 'both');
   if (drawn.kind === 'failed') return whole;
   const looked = lookedAtBoth(before.looked, after.looked, mixed.mended);
   return { answer: mixed.answer, staging: drawn.staging, made: drawn.made, looked };
 }
 
+/** A sketch was looked at while it was drawn, and nobody looks at the same picture twice. */
+const seenAlready = (made: Made): readonly Looked[] =>
+  made.sketches.flatMap(({ drawn }) => (drawn === null ? [] : [drawn.looked]));
+
 const ROUNDS = ['1', '2', '3'] as const;
 /** At most three more tries at the pictures that somebody saw wrong. A picture that was right is never lost to a repair. */
 async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedStory> {
-  let best: SeenPictures = { ...first, looked: await lookAt(ask, eyes, input, first.staging, '0', null) };
+  const looked = await lookAt(ask, eyes, input, first.staging, '0', lookedAtAll(seenAlready(first.made)));
+  let best: SeenPictures = { ...first, looked };
   for (const round of ROUNDS) {
     const { looked, staging, answer, made } = best;
     if (arePublishable(looked.verdicts)) break;
-    const faults = [...pictureFaults(staging, looked.seen, looked.verdicts), ...unrecognised(made)];
+    const faults = [...pictureFaults(staging, looked.seen, looked.verdicts), ...notUsable(made)];
     const request = askToMendWhatWasSeen(input, answer, faults);
     const next = await writePictures(ask, input, `pictures-seen-${round}`, request, answer);
     if (!next.result.ok) continue;
-    const drawn = await drawMissing(ask, eyes, next.result.value, made);
-    if (drawn.kind === 'failed') continue;
-    const again = await lookAt(ask, eyes, input, drawn.staging, round, looked);
+    const drawn = await drawMissing(ask, eyes, input, next.result.value, made, round);
+    if (drawn.kind === 'failed' || !isWholeDrawn(drawn.made)) continue;
+    const known = lookedAtAll([looked, ...seenAlready(drawn.made)]);
+    const again = await lookAt(ask, eyes, input, drawn.staging, round, known);
     best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });
   }
   return { staging: best.staging, verdicts: best.looked.verdicts };

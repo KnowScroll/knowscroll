@@ -6,7 +6,7 @@ import { readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /**
  * Whether the pictures fit the words. The things of the library are drawn by us: what stands on the stage is known, and only has to be
- * right for its paragraph. What a model built itself, a bench or a drawing of its own, is looked at by somebody who does not know the
+ * right for its paragraph. What a model built itself, a sketch or a drawing of its own, is looked at by somebody who does not know the
  * story, because nobody else can say whether it can be recognised.
  */
 export const PICTURE_CHECK_VERSION = 'picture-check.v4';
@@ -53,7 +53,9 @@ export function readSeen(reply: string, stills: readonly Still[]): Seen | null {
 /** The paragraphs whose pictures hold something that a model built itself. */
 export function builtByModel(staging: Staging): ReadonlySet<string> {
   const drawnIn = (stage: Staging['stages'][number]): boolean =>
-    stage.kind === 'bench' || (stage.kind === 'scene' && Object.values(stage.things).some((thing) => 'drawn' in thing));
+    stage.kind === 'bench' ||
+    stage.kind === 'sketch' ||
+    (stage.kind === 'scene' && Object.values(stage.things).some((thing) => 'drawn' in thing));
   return new Set(staging.stages.filter(drawnIn).flatMap((stage) => stage.beats.map(({ p }) => p)));
 }
 

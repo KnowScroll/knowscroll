@@ -1,13 +1,14 @@
 import { settingOf, type Picture, type StageFrame } from '@knowscroll/scroll-model/stage';
 import { MAP_COLOURS } from '../map/colours.js';
 import { PALETTES, SMOKE_SKY } from '../places/palette.js';
-import { SHEETS } from './draw-bench.js';
 import { smokiness } from './draw-weather.js';
+import { SHEETS } from './sheet.js';
 
 /** The colour high up in the picture, where the title of a cover stands. */
 function colourAtTop(frame: StageFrame): string {
   switch (frame.kind) {
     case 'bench':
+    case 'sketch':
       return SHEETS[frame.sheet].wash;
     case 'map':
       return MAP_COLOURS[frame.light].sky;

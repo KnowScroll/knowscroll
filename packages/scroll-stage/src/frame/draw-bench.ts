@@ -1,39 +1,13 @@
 import { STAGE_WIDTH, wordWidth, type BenchFrame, type BenchPartFrame } from '@knowscroll/scroll-model/stage';
-import { cuts, dot, line, shape, type Spot } from '../pen/marks.js';
-import { chance, clamp, seedOf } from '../pen/numbers.js';
-import { paintAcross } from '../pen/paint-across.js';
+import { dot, line, shape, type Spot } from '../pen/marks.js';
+import { clamp, seedOf } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
 import { PIECE_ART } from '../pieces/index.js';
 import { drawStroke } from '../things/drawn.js';
 import { drawWords } from './draw-words.js';
+import { drawSheet, SHEETS } from './sheet.js';
 import type { FrameView } from './view.js';
-
-interface SheetColours {
-  readonly wash: string;
-  readonly cut: string;
-  readonly number: string;
-}
-/** The four backgrounds a cut-open thing can lie on. */
-export const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
-  paper: { wash: '#E6D9B8', cut: '#CDBE9A', number: '#A08A56' },
-  water: { wash: '#8FA3A8', cut: '#71868C', number: '#33404F' },
-  flesh: { wash: '#D9A48C', cut: '#C98F78', number: '#8A4E3F' },
-  night: { wash: '#212B39', cut: '#33404F', number: '#B9C2C4' },
-};
-
-function drawSheet(pen: Pen, { wash, cut }: SheetColours, { above }: FrameView): void {
-  paintAcross(pen, wash, -above - 2, above + 4);
-  cuts(
-    pen,
-    cut,
-    Array.from({ length: 70 }, (_, index) => {
-      const x = chance(index) * STAGE_WIDTH - 20;
-      const y = -above + chance(index + 90) * above;
-      return [x, y, 14 + chance(index + 30) * 40, 0.9, (chance(index + 60) - 0.5) * 0.08] as const;
-    }),
-  );
-}
 
 function drawPart(pen: Pen, part: BenchPartFrame, unit: number, { time }: FrameView): void {
   if (part.alpha <= 0.01) return;

@@ -116,7 +116,7 @@ function paving(sheet: Pen, { palette }: PlaceView): void {
 
 /** A wide square: great houses, arcades and flagstones, and room in the middle of it all. */
 export const square: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawStrip(pen, { key: `square fronts ${light}`, top: -152 }, pan * 0.12, (sheet) => fronts(sheet, view));

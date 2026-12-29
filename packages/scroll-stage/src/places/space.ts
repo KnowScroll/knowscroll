@@ -3,7 +3,7 @@ import { cuts, dot, type Gouge } from '../pen/marks.js';
 import { chance, series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import type { PlaceArt, PlaceView } from './place.js';
-import { drawSky } from './sky.js';
+import { drawBands } from './sky.js';
 import type { Bands } from './palette.js';
 
 /** Never quite black, and palest where things hang, so that a dark thing still stands out against it. */
@@ -95,7 +95,7 @@ function world(pen: Pen, { light, time, pan }: PlaceView): void {
 /** Space: stars, the band of the galaxy, and the edge of a world underneath. */
 export const space: PlaceArt = {
   back: (pen, view) => {
-    drawSky(pen, `space ${view.light}`, DEEP[view.light]);
+    drawBands(pen, `space ${view.light}`, DEEP[view.light]);
     stars(pen, view);
   },
   scenery: world,

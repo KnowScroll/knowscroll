@@ -130,7 +130,14 @@ function thingCells(name: ThingName, light: Light, time: number): readonly Cell[
 
 function placeCell(place: PlaceName, light: Light, time: number): Cell {
   const art = PLACE_ART[place];
-  const view = { light, palette: PALETTES[light], pan: 60, time, above: 412 };
+  const view = {
+    light,
+    palette: PALETTES[light],
+    sky: { sun: true, moon: 'crescent' as const },
+    pan: 60,
+    time,
+    above: 412,
+  };
   return {
     name: `${place} ${light}`,
     width: STAGE_WIDTH,

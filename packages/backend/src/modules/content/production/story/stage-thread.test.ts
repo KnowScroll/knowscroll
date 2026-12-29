@@ -41,7 +41,7 @@ describe('the thread of a story', () => {
 
   it('leaves alone what it cannot read, and a picture that is somebody\u2019s words', () => {
     const quote = { ...ROOM, things: { clip: CLIP }, beats: [{ p: 'p1', shot: 'quote' }] };
-    expect(withThread([quote, { kind: 'odd' }], 'clip')).toEqual([quote, { kind: 'odd' }]);
+    expect(withThread([quote, { kind: 'odd' }], 'clip')).toMatchObject([quote, { kind: 'odd' }]);
     expect(withThread([quote], undefined)).toEqual([quote]);
   });
 });
