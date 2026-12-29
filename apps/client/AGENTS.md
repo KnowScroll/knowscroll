@@ -30,4 +30,3 @@ Browser tests are in `e2e/` and run in CI.
 ## Do not touch
 
 - `android/`, `ios/`: generated, never committed.
-- `public/live-frame.js`: copied byte for byte; a test holds its hash.

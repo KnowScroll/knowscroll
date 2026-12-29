@@ -1,5 +1,5 @@
 export type { ReadingObserver } from './observer';
-export { ReadingTracker, type Interval, type InteractionKind, type ReadingReport } from './reading-tracker';
+export { ReadingTracker, type Interval, type ReadingReport } from './reading-tracker';
 export {
   OUTBOX_STORAGE_KEY,
   createObservationOutbox,

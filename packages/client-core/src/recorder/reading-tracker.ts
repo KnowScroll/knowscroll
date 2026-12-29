@@ -1,9 +1,7 @@
-import { OBSERVATION_LIMITS, READING_VISIBLE_FRACTION, SCROLL_INTERACTION_KINDS } from '@knowscroll/contracts';
+import { OBSERVATION_LIMITS, READING_VISIBLE_FRACTION } from '@knowscroll/contracts';
 
 /** `[fromMs, toMs)` since the recorder started. */
 export type Interval = [from: number, to: number];
-
-export type InteractionKind = (typeof SCROLL_INTERACTION_KINDS)[number];
 
 /** What one report carries: closed time since the last report, ready to become events. */
 export interface ReadingReport {
@@ -14,7 +12,6 @@ export interface ReadingReport {
   }[];
   /** When the article was active and at least one block was visible. */
   readonly activeIntervalsMs: readonly Interval[];
-  readonly interactions: readonly { readonly blockId: string; readonly kind: InteractionKind; readonly atMs: number }[];
 }
 
 interface BlockState {
@@ -53,8 +50,6 @@ export class ReadingTracker {
   private readonly dwell: Interval[] = [];
   private dwellOpenSince: number | null = null;
   private active = true;
-  private readonly reportedInteractions = new Set<string>();
-  private readonly pendingInteractions: { blockId: string; kind: InteractionKind; atMs: number }[] = [];
 
   constructor(private readonly options: ReadingTrackerOptions) {
     this.threshold = options.visibleFraction ?? READING_VISIBLE_FRACTION;
@@ -128,18 +123,9 @@ export class ReadingTracker {
     for (const state of this.blocks.values()) state.fraction = 0;
   }
 
-  /** A deliberate interaction: kept once per block and kind for the session. Never a value. */
-  interaction(event: { readonly blockId: string; readonly kind: InteractionKind; readonly at: number }): void {
-    if (!SCROLL_INTERACTION_KINDS.includes(event.kind)) return;
-    const key = `${event.blockId}\u0000${event.kind}`;
-    if (this.reportedInteractions.has(key)) return;
-    this.reportedInteractions.add(key);
-    this.pendingInteractions.push({ blockId: event.blockId, kind: event.kind, atMs: this.offset(event.at) });
-  }
-
-  /** Whether anything is waiting to be reported (closed time, an open interval, an interaction). */
+  /** Whether anything is waiting to be reported (closed time or an open interval). */
   hasContent(): boolean {
-    if (this.pendingInteractions.length > 0 || this.dwell.length > 0 || this.dwellOpenSince !== null) return true;
+    if (this.dwell.length > 0 || this.dwellOpenSince !== null) return true;
     for (const state of this.blocks.values()) if (state.intervals.length > 0 || state.openSince !== null) return true;
     return false;
   }
@@ -169,8 +155,7 @@ export class ReadingTracker {
       if (state.intervals.length === 0) state.peak = state.fraction;
     }
     const activeIntervalsMs = this.dwell.splice(0, OBSERVATION_LIMITS.maxActiveIntervals);
-    const interactions = this.pendingInteractions.splice(0, this.pendingInteractions.length);
-    return { blocks, activeIntervalsMs, interactions };
+    return { blocks, activeIntervalsMs };
   }
 
   /** Whether closed time beyond one event's bounds is still waiting (call `report` again). */

@@ -2,7 +2,7 @@ import type { MoreRow, ReaderView } from '@knowscroll/ui';
 
 /** What the ••• sheet needs to know to say which rows can work here. */
 export interface MoreRowInput {
-  /** Opens Ask anchored to the stop on screen; absent where the screen offers no Ask. */
+  /** Opens Ask anchored to the paragraph on screen; absent where the screen offers no Ask. */
   readonly ask: (() => void) | undefined;
   readonly view: ReaderView | undefined;
   readonly act: {

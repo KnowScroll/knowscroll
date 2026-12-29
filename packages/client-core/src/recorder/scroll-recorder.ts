@@ -177,9 +177,8 @@ export function scopeOutbox(
  * - **When it reports:** every `flushIntervalMs` while there is something to say, on `flush()`
  *   (article transition, backgrounding), and on `end()`. Correctness never depends on an unload
  *   callback: the periodic flush persists what was seen so far.
- * - **What an event is:** per report, one `scroll.block_coverage` (visible intervals per block),
- *   one `scroll.active_dwell` (active and visible intervals) and one `scroll.block_interaction` per
- *   new (block, kind). The first report of a session is always sent, even when nothing was seen,
+ * - **What an event is:** per report, one `scroll.block_coverage` (visible intervals per block)
+ *   and one `scroll.active_dwell` (active and visible intervals). The first report of a session is always sent, even when nothing was seen,
  *   so "instrumented, saw nothing" is distinguishable from "no instrumentation".
  * - **Stable IDs:** every event gets its ID and sequence number once; the outbox sends the same
  *   batch unchanged until the API acknowledges it.
@@ -277,13 +276,6 @@ export function createScrollRecorder(options: ScrollRecorderOptions): ScrollReco
           payload: { activeIntervalsMs: report.activeIntervalsMs.map(([from, to]): [number, number] => [from, to]) },
         });
       }
-      for (const interaction of report.interactions) {
-        events.push({
-          ...envelope(),
-          kind: 'scroll.block_interaction',
-          payload: { blockId: interaction.blockId, kind: interaction.kind, atMs: interaction.atMs },
-        });
-      }
       first = false;
       guard += 1;
     } while (tracker.hasMore() && guard < 50);
@@ -314,9 +306,6 @@ export function createScrollRecorder(options: ScrollRecorderOptions): ScrollReco
   const observer: ReadingObserver = {
     onBlockVisibility: (event) => {
       if (accepts(event.at)) tracker.visibility(event);
-    },
-    onBlockInteraction: (event) => {
-      if (accepts(event.at)) tracker.interaction(event);
     },
     onActivity: (event) => {
       if (!accepts(event.at)) return;

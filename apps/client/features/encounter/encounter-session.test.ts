@@ -1963,7 +1963,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().phase).toBe('covers');
   });
 
-  it('returns from an essay opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
+  it('returns from a Scroll opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -1971,8 +1971,8 @@ describe('covers in Explore (#747)', () => {
     h.session.nextCover();
     h.session.openCover();
     await waitForPhase(h.session, 'active');
-    const essay = h.session.getState().entry!;
-    expect(essay.fromCover).toEqual({ handId: hand.id, index: 1 });
+    const opened = h.session.getState().entry!;
+    expect(opened.fromCover).toEqual({ handId: hand.id, index: 1 });
     expect(h.session.canBack()).toBe(true);
     const before = h.calls.length;
     expect(h.session.back()).toBe(true);
@@ -1989,7 +1989,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.calls).toHaveLength(before);
   });
 
-  it('goes back from an essay to the entry before it, not to a spent hand', async () => {
+  it('goes back from a Scroll to the entry before it, not to a spent hand', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -2099,7 +2099,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().covers).toBeUndefined();
   });
 
-  it("Back is not Explore's on covers with nothing before them, even after an essay was opened from one of them", async () => {
+  it("Back is not Explore's on covers with nothing before them, even after a Scroll was opened from one of them", async () => {
     const h = coverHarness();
     await dealt(h);
     h.session.openCover();

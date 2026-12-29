@@ -204,7 +204,7 @@ describe('a Quick answer session', () => {
     expect(session.getSnapshot().cards).toEqual({});
   });
 
-  it('lets a later ask at the same stop replace the earlier one, so a slow first answer cannot overwrite it', async () => {
+  it('lets a later ask at the same paragraph replace the earlier one, so a slow first answer cannot overwrite it', async () => {
     let first: (value: AskQuickAnswerResult) => void = () => undefined;
     const sent: AskQuickAnswer[] = [];
     const { session, dismiss } = fixture({
@@ -258,7 +258,7 @@ describe('a Quick answer session', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps one card per stop and publishes nothing once its scope has ended', async () => {
+  it('keeps one card per paragraph and publishes nothing once its scope has ended', async () => {
     const { session, end } = fixture();
     await session.ask({ stopId: 'one', passage: 'words' });
     await session.ask({ stopId: 'two', passage: 'other words' });

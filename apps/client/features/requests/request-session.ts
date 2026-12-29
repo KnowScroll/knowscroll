@@ -11,9 +11,9 @@ import { canTryAgain } from './request-copy';
 
 type Source = Extract<CreateContentRequest['intent'], { kind: 'variant' }>['source'];
 type Format = 'reel' | 'scroll' | 'either';
-/** `ask`: a question about the Scroll being read, from one of its stops (D1). The others are the E04 and E06 sheets. */
+/** `ask`: a question about the Scroll being read, from one of its paragraphs (D1). The others are the E04 and E06 sheets. */
 export type RequestMode = 'topic' | 'reel' | 'scroll' | 'ask';
-/** Where in the Scroll an ask was made: the stop on screen when the sheet opened. */
+/** Where in the Scroll an ask was made: the paragraph on screen when the sheet opened. */
 export interface AskAnchor {
   readonly stopId: string;
 }
@@ -39,7 +39,7 @@ export interface RequestState {
   readonly format: Format;
   readonly about: boolean;
   readonly topicId?: string;
-  /** For an ask: the stop it is made from. */
+  /** For an ask: the paragraph it is made from. */
   readonly anchor?: AskAnchor;
   readonly source?: Source;
   readonly receipt?: ContentRequestReceipt;
@@ -274,7 +274,7 @@ export function createRequestSession(
   });
   let building = false;
   /**
-   * An ask from here (D1): the person's words and the stop they asked from. It is tied to what they have read, so it is
+   * An ask from here (D1): the person's words and the paragraph they asked from. It is tied to what they have read, so it is
    * refused while recording is paused, on the device first and then by the server (D-083). "Something new" sends the
    * words as a free-text ask instead, with no source. The recording generation is read once, before the first send,
    * and the same command goes again only after an unknown outcome.
@@ -396,7 +396,7 @@ export function createRequestSession(
           return false;
         reset(mode, anchor);
       } else if (mode === 'ask' && state.phase === 'draft' && anchor?.stopId !== state.anchor?.stopId)
-        // The same unsent question, asked from the stop the person is on now.
+        // The same unsent question, asked from the paragraph the person is on now.
         publish({ anchor });
       return true;
     },

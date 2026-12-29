@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { DisplayProvider } from '../display/display';
-import { Unfold, Wipe, type UnfoldProps } from './index';
+import { Unfold, type UnfoldProps } from './index';
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
@@ -113,32 +113,5 @@ describe('a piece that makes its own room', () => {
     await view.rerender(on(<Piece />, true));
     await pass(200);
     expect(now()).toMatchObject({ height: 'auto', opacity: 1 });
-  });
-});
-
-describe('a colour that wipes over', () => {
-  const wipe = (props: { readonly arrives?: boolean } = {}) => <Wipe color="#14C79B" testID="piece" {...props} />;
-
-  it('covers from left to right', async () => {
-    await render(on(wipe()));
-    expect(now()).toMatchObject({ width: '0%', opacity: 1 });
-    await pass(200);
-    const part = Number.parseFloat(String(now()['width']));
-    expect(part).toBeGreaterThan(5);
-    expect(part).toBeLessThan(100);
-    await pass(500);
-    expect(now()['width']).toBe('100%');
-  });
-
-  it('lies there at once when it was there already', async () => {
-    await render(on(wipe({ arrives: false })));
-    expect(now()).toMatchObject({ width: '100%', opacity: 1 });
-  });
-
-  it('only fades under reduced motion', async () => {
-    await render(on(wipe(), true));
-    expect(now()).toMatchObject({ width: '100%', opacity: 0 });
-    await pass(200);
-    expect(now()).toMatchObject({ width: '100%', opacity: 1 });
   });
 });

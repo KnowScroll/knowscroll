@@ -11,7 +11,7 @@ import { positionIds, type OpenedScroll } from './scroll-session';
  * exposure (a direct encounter has no experience session), which the server checks like any other. The session lives as
  * long as this reader, so a question that is still being made is announced here when it is ready.
  *
- * `currentStop` names the stop on screen when Ask opens (the beat, for a v3 Scroll); the last one stands in at the end of
+ * `currentStop` names the paragraph on screen when Ask opens; the last one stands in at the end of
  * the Scroll.
  */
 export function useDirectAsk(scope: AccountScope, scroll: OpenedScroll, currentStop: () => string | undefined) {
@@ -59,10 +59,10 @@ export function useDirectAsk(scope: AccountScope, scroll: OpenedScroll, currentS
     openReady: useCallback(async () => {
       if (await session.openReady()) session.dismissNotice();
     }, [session]),
-    /** Ask from the stop on screen. */
+    /** Ask from the paragraph on screen. */
     openAsk: useCallback(() => ask(currentStop()), [ask, currentStop]),
     /**
-     * "Make it a full Scroll" under a Quick answer: Ask from here at the stop, with the answer's question (or the selected
+     * "Make it a full Scroll" under a Quick answer: Ask from here at the paragraph, with the answer's question (or the selected
      * words) as the first draft the person may change (D-244, D-253).
      */
     openAbout: useCallback(
