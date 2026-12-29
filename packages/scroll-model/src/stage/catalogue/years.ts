@@ -157,8 +157,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   'ballot-box': { from: 1850 },
   'snow-globe': { from: 1880 },
   'water-jet': { looks: { 'burst-pipe': { from: 1800 } } },
-  'steam-engine': { from: 1712 },
-  'model-engine': { from: 1712 },
+  'steam-engine': { looks: { mill: { from: 1785 }, pumping: { from: 1712, to: 1870 } } },
+  'model-engine': { looks: { boiler: { from: 1800 }, beam: { from: 1712, to: 1850 } } },
   'sewing-machine': { from: 1850 },
   press: { from: 1440 },
 };

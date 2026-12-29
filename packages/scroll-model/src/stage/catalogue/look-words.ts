@@ -92,6 +92,8 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   lift: { cage: 'a lift cage in its shaft', cabin: 'a lift in its shaft' },
   truck: { lorry: 'a lorry', box: 'a box van' },
   plane: { old: 'an old aeroplane', modern: 'a modern aeroplane' },
+  'steam-engine': { mill: 'a beam engine with a great wheel', pumping: 'a pumping engine with a great beam' },
+  'model-engine': { boiler: 'a small model steam engine', beam: 'a small model of a pumping engine' },
   clock: {
     'alarm-clock': 'an alarm clock',
     'grandfather-clock': 'a grandfather clock',

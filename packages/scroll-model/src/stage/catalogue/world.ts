@@ -171,17 +171,21 @@ export const WORLD = {
   'steam-engine': {
     size: [300, 230],
     rest: 'ground',
+    looks: ['mill', 'pumping'],
     states: ['still', 'working'],
     parts: { cylinder: [0.2, 0.3], beam: [0.5, 0.86], wheel: [0.84, 0.3] },
     canBeThread: true,
     words: 'a beam engine',
+    note: 'mill turns a great wheel and drives machines; pumping is the earlier engine of Newcomen and Watt that only lifts water out of a mine: it has no wheel, and at the part wheel stands its pump',
   },
   'model-engine': {
     size: [90, 96],
     rest: 'table',
+    looks: ['boiler', 'beam'],
     states: ['still', 'working', 'broken'],
     canBeThread: true,
     words: 'a small model steam engine',
+    note: 'boiler has a little boiler and a wheel; beam is the pumping engine made small, with a wooden beam and no wheel',
   },
   kettle: { size: [80, 66], rest: 'table', states: ['cold', 'boiling'], canBeThread: true, words: 'a kettle' },
   'sewing-machine': {
