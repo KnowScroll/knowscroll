@@ -2,8 +2,19 @@ import { blob, cuts, dot, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import type { Joints, Limb } from './skeleton.js';
-import { musket, shield, spear } from './held-arms.js';
-import { basket, flask, lampLight, lantern, parasol, phone, sceptre } from './held-finery.js';
+import { longsword, musket, pike, shield, spear, spearRaised } from './held-arms.js';
+import {
+  basket,
+  flask,
+  lampLight,
+  lantern,
+  parasol,
+  phone,
+  sceptre,
+  shopping,
+  amphora,
+  filming,
+} from './held-finery.js';
 import type { Held } from './wardrobe.js';
 
 export interface HeldThing {
@@ -12,6 +23,8 @@ export interface HeldThing {
   /** Where the thing is drawn: behind the whole person, or in the near hand. */
   readonly behind?: (pen: Pen, joints: Joints, tones: Tones) => void;
   readonly inHand?: (pen: Pen, joints: Joints, tones: Tones) => void;
+  /** A weapon is not put down to cheer: this is how it is held up then. */
+  readonly raised?: (pen: Pen, joints: Joints, tones: Tones) => void;
 }
 
 const handOf = (joints: Joints): Spot => joints.nearArm.hand;
@@ -148,7 +161,7 @@ export const HELD: Readonly<Record<Exclude<Held, 'nothing'>, HeldThing>> = {
   stick: { arm: [30, 36], inHand: stick },
   bundle: { arm: [40, 112], inHand: bundle },
   musket: { arm: [14, 98], inHand: musket },
-  spear: { arm: [32, 62], inHand: spear, behind: shield },
+  spear: { arm: [32, 62], inHand: spear, behind: shield, raised: spearRaised },
   lantern: { arm: [34, 40], inHand: lantern, behind: lampLight },
   fork: { arm: [30, 62], inHand: fork },
   ladle: { arm: [20, 66], inHand: ladle },
@@ -157,6 +170,11 @@ export const HELD: Readonly<Record<Exclude<Held, 'nothing'>, HeldThing>> = {
   parasol: { arm: [20, 34], inHand: parasol },
   phone: { arm: [18, 92], inHand: phone },
   basket: { arm: [20, 30], inHand: basket },
+  pike: { arm: [30, 66], inHand: pike, raised: spearRaised },
+  longsword: { arm: [30, 52], inHand: longsword },
+  shopping: { arm: [8, 14], inHand: shopping },
+  filming: { arm: [78, 66], inHand: filming },
+  amphora: { arm: [66, 128], inHand: amphora },
   // Hands folded into the wide sleeves.
   clasp: { arm: [24, 80] },
 };

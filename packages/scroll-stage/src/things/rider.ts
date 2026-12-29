@@ -4,6 +4,8 @@ import type { Pen } from '../pen/pen.js';
 import type { Tones } from '../pen/tones.js';
 import { drawHorse, horseLift, type Gait } from './horse.js';
 import type { DrawThing } from './look.js';
+import { caparison, cavalrySpear, HORSEMAN, KNIGHT, lance, shortCloak } from './rider-old.js';
+import { drawShield } from './person/index.js';
 import {
   blend,
   drawFigure,
@@ -23,6 +25,8 @@ interface RiderKind {
   readonly riding: Pose['nearArm'];
   /** What is in that hand. */
   readonly thing: (pen: Pen, joints: Joints, tones: Tones, running: number) => void;
+  /** Stirrups came to Europe after antiquity: a rider of that time lets his legs hang. */
+  readonly noStirrups?: true;
 }
 
 function pistol(pen: Pen, { nearArm: { hand, reach } }: Joints, tones: Tones): void {
@@ -123,14 +127,24 @@ const RIDERS: Readonly<Record<string, RiderKind>> = {
     thing: letter,
   },
   king: { wardrobe: { ...wardrobeOf('king'), held: 'nothing' }, waiting: [42, 70], riding: [70, 40], thing: sceptre },
+  'ancient-soldier': {
+    wardrobe: HORSEMAN,
+    waiting: [40, 66],
+    // Over the shoulder, ready to be thrown.
+    riding: [132, 34],
+    thing: cavalrySpear,
+    noStirrups: true,
+  },
+  knight: { wardrobe: KNIGHT, waiting: [40, 66], riding: [44, 50], thing: lance },
 };
 
 const ASTRIDE: Pose = { ...STANDING, torso: 3, nearLeg: [42, 54], farLeg: [30, 40], farArm: [38, 52] };
+const HANGING: Pick<Pose, 'nearLeg' | 'farLeg'> = { nearLeg: [26, 30], farLeg: [18, 24] };
 
 const SCALE = 1.14;
 
-/** A light down the front of the near leg, and the stirrup it rests in: black boot on black horse would vanish. */
-function drawStirrup(pen: Pen, { hip, nearLeg: { knee, ankle } }: Joints, tones: Tones): void {
+/** A light down the front of the near leg: black leg on black horse would vanish. */
+function lightLeg(pen: Pen, { hip, nearLeg: { knee, ankle } }: Joints, tones: Tones): void {
   line(
     pen,
     [
@@ -142,6 +156,10 @@ function drawStirrup(pen: Pen, { hip, nearLeg: { knee, ankle } }: Joints, tones:
     tones.cut,
     0.7,
   );
+}
+
+/** The stirrup the near foot rests in. */
+function drawStirrup(pen: Pen, { nearLeg: { ankle } }: Joints, tones: Tones): void {
   line(
     pen,
     [
@@ -167,7 +185,8 @@ export const rider: DrawThing = (pen, look) => {
   const running = look.is('running');
   const phase = look.moving > 0 ? look.travelled * 0.11 : 1.25;
   const gait: Gait = { kind: 'gallop', phase, go: running, nod: Math.sin(look.time * 0.9) * 1.1 * (1 - running) };
-  const seated = (arm: Pose['nearArm'], lean: number): Pose => ({ ...ASTRIDE, torso: lean, nearArm: arm });
+  const astride = kind.noStirrups === true ? { ...ASTRIDE, ...HANGING } : ASTRIDE;
+  const seated = (arm: Pose['nearArm'], lean: number): Pose => ({ ...astride, torso: lean, nearArm: arm });
   const pose = blend([
     [seated(kind.waiting, 0), 1 - running],
     // Low over the neck, rising and falling with the stride.
@@ -177,6 +196,13 @@ export const rider: DrawThing = (pen, look) => {
   pen.save();
   pen.scale(SCALE);
   drawHorse(pen, { gait, tones: look.tones, tack: 'saddle' });
+  if (look.look === 'knight') {
+    pen.save();
+    pen.translate(0, horseLift(gait));
+    caparison(pen, look.tones, running, look.time);
+    pen.restore();
+  }
+  if (look.look === 'ancient-soldier') shortCloak(pen, joints, look.tones, running, look.time);
   drawFigure(
     pen,
     {
@@ -191,7 +217,9 @@ export const rider: DrawThing = (pen, look) => {
     },
     { inHand: (sheet) => kind.thing(sheet, joints, look.tones, running) },
   );
-  drawStirrup(pen, joints, look.tones);
+  lightLeg(pen, joints, look.tones);
+  if (kind.noStirrups !== true) drawStirrup(pen, joints, look.tones);
+  if (look.look === 'knight') drawShield(pen, joints, 'heater', look.tones);
   // The rein, from the far hand down to the bit.
   const [x, y] = joints.farArm.hand;
   pen.beginPath();

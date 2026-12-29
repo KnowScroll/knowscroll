@@ -3,6 +3,7 @@ import { blob, box, dot, shape } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, EMBER_RGB, WARM, YELLOW, YELLOW_RGB } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
+import { boxVan } from './box-van.js';
 import { driverHead, fumes } from './road.js';
 import { tyre } from './tyre.js';
 import { segment } from '../segment.js';
@@ -89,13 +90,19 @@ function cab(pen: Pen, going: number, look: Look): void {
   segment(pen, [37, -17], [37, -10], cut, 0.7);
 }
 
-/** A lorry and its trailer. */
+/** A lorry and its trailer, or a box van. */
 export const truck: DrawThing = (pen, look) => {
   const going = look.is('driving');
   const run = look.moving > 0 ? look.travelled : look.time * 40 * going;
+  const van = look.look === 'box';
   if (going > 0.02) {
-    fumes(pen, 35, -70, going, look);
+    // A lorry's stack stands behind its cab; a van's pipe is low at the back.
+    fumes(pen, van ? -76 : 35, van ? -12 : -70, going, look);
     pen.glow(75, -30, 17, look.thread ? YELLOW_RGB : EMBER_RGB, 0.6 * going);
+  }
+  if (van) {
+    boxVan(pen, going, run, look);
+    return;
   }
   pen.save();
   pen.translate(0, Math.sin(look.time * 12) * 0.45 * going);

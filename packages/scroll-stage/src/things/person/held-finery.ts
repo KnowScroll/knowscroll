@@ -1,5 +1,5 @@
 /** What people of rank and leisure carry, and a keeper's lamp. */
-import { box, cuts, dot, line, ring, shape, type Spot } from '../../pen/marks.js';
+import { blob, box, cuts, dot, line, ring, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import { CREAM, type Tones } from '../../pen/tones.js';
 import type { Joints } from './skeleton.js';
@@ -153,4 +153,73 @@ export function basket(pen: Pen, joints: Joints, tones: Tones): void {
     [x + 3.4, y + 6.4, 2.6, 0.3, 1.75],
     [x - 2.8, y + 7.8, 7.4, 0.3],
   ]);
+}
+
+/** A paper carrier bag with cord handles: shopping as it is done today. */
+export function shopping(pen: Pen, joints: Joints, tones: Tones): void {
+  const [x, y] = handOf(joints);
+  line(
+    pen,
+    [
+      [x - 2, y + 4.4],
+      [x, y],
+      [x + 2.4, y + 4.4],
+    ],
+    tones.ink,
+    0.6,
+  );
+  const bag: readonly Spot[] = [
+    [x - 3.8, y + 4],
+    [x + 4, y + 4],
+    [x + 4.8, y + 12.4],
+    [x - 4.4, y + 12.4],
+  ];
+  shape(pen, bag, tones.paper, 0.15);
+  line(pen, [...bag, bag[0]!], tones.ink, 0.9);
+  box(pen, x - 2, y + 7, 4.4, 2.4, tones.ink, 0);
+}
+
+/** A phone held up at arm's length to take a picture: the sign of a crowd of today. */
+export function filming(pen: Pen, joints: Joints, tones: Tones): void {
+  const [x, y] = handOf(joints);
+  box(pen, x + 0.2, y - 6.6, 2.6, 7.4, tones.ink, 0);
+  box(pen, x + 0.8, y - 5.8, 1.4, 5.6, tones.paper, 0);
+}
+
+/** A clay jar with two handles, carried on the shoulder. */
+export function amphora(pen: Pen, joints: Joints, tones: Tones): void {
+  const [x, y] = [joints.shoulder[0] - 3.4, joints.shoulder[1] - 3];
+  const jar: readonly Spot[] = [
+    [x - 1.4, y - 9.6],
+    [x + 1.4, y - 9.6],
+    [x + 1.2, y - 6.6],
+    [x + 4.2, y - 3.4],
+    [x + 2.6, y + 2.4],
+    [x, y + 5],
+    [x - 2.6, y + 2.4],
+    [x - 4.2, y - 3.4],
+    [x - 1.2, y - 6.6],
+  ];
+  blob(pen, jar, tones.mid);
+  line(pen, [...jar, jar[0]!], tones.ink, 0.8);
+  for (const side of [-1, 1])
+    line(
+      pen,
+      [
+        [x + side * 1.4, y - 9],
+        [x + side * 3.6, y - 7.4],
+        [x + side * 2.6, y - 4.8],
+      ],
+      tones.ink,
+      0.9,
+    );
+  line(
+    pen,
+    [
+      [x - 3.6, y - 2.4],
+      [x + 3.6, y - 2.4],
+    ],
+    tones.ink,
+    0.9,
+  );
 }

@@ -5,6 +5,7 @@ import { WARM } from '../../pen/tones.js';
 import type { DrawThing, Look } from '../look.js';
 import { erupt, type Mouth } from './eruption.js';
 import { cliffBody, cliffLife } from './cliff.js';
+import { cliffBreaks, rockSlide, withoutLip } from './crumble.js';
 import { hatch, pines } from './rockface.js';
 
 const PEAK: readonly Spot[] = [
@@ -130,11 +131,14 @@ interface Kind {
   readonly body: (pen: Pen, look: Look) => void;
   readonly life?: (pen: Pen, look: Look) => void;
   readonly mouth: Mouth;
+  /** What it looks like when a part of it comes down, `share` of the way. */
+  readonly crumble: (pen: Pen, share: number, look: Look) => void;
 }
 
 const KINDS: Readonly<Record<'peak' | 'cliff' | 'volcano', Kind>> = {
   peak: {
     body: peakBody,
+    crumble: (pen, share, look) => rockSlide(pen, share, [28, -138], look),
     mouth: {
       at: [6, -163],
       streams: [
@@ -159,6 +163,7 @@ const KINDS: Readonly<Record<'peak' | 'cliff' | 'volcano', Kind>> = {
   },
   cliff: {
     body: cliffBody,
+    crumble: cliffBreaks,
     life: cliffLife,
     mouth: {
       at: [24, -146],
@@ -185,6 +190,7 @@ const KINDS: Readonly<Record<'peak' | 'cliff' | 'volcano', Kind>> = {
   },
   volcano: {
     body: volcanoBody,
+    crumble: (pen, share, look) => rockSlide(pen, share, [36, -112], look),
     mouth: {
       at: [0, -133],
       streams: [
@@ -216,21 +222,28 @@ const KINDS: Readonly<Record<'peak' | 'cliff' | 'volcano', Kind>> = {
   },
 };
 
-/** A mountain in three shapes: a snowy peak, a cliff with a sheer face, a volcano. Any of them may erupt. */
+/** A mountain in three shapes: a snowy peak, a cliff with a sheer face, a volcano. Any of them may erupt or crumble. */
 export const mountain: DrawThing = (pen, look) => {
   const name = look.look === 'cliff' || look.look === 'volcano' ? look.look : 'peak';
   const kind = KINDS[name];
   const erupting = look.is('erupting');
+  const crumbling = look.is('crumbling');
+  // A cliff that has begun to break stands without its lip; the piece is drawn apart, on its way down.
+  const broken = name === 'cliff' && crumbling > 0;
   pen.sprite(
-    `mountain ${name} ${look.tones.ink}`,
+    `mountain ${name} ${look.tones.ink} ${broken}`,
     { left: -152, top: -176, width: 304, height: 182 },
     look.detail,
     (sheet) => {
+      sheet.save();
+      if (broken) withoutLip(sheet);
       kind.body(sheet, look);
+      sheet.restore();
       pines(sheet, name === 'cliff' ? [-132, -118, -104, -78] : [-124, -112, -101, 92, 104, 121], look);
     },
   );
   kind.life?.(pen, look);
+  kind.crumble(pen, crumbling, look);
   // A sleeping volcano still breathes a little.
   if (name === 'volcano' && erupting < 1) {
     const wisp = { x: 2, y: -132, puffs: 7, size: 4, rise: 38, wind: 20, seed: 4, speed: 0.06 };

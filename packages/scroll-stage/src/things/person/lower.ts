@@ -3,6 +3,7 @@ import { clamp, mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { folds, onLeg, onSpine, skirt, type Hem, type Skirt } from './cloth.js';
+import { PALE_COATS } from './coats.js';
 import type { Joints } from './skeleton.js';
 import type { Coat, Wardrobe } from './wardrobe.js';
 
@@ -29,6 +30,11 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   jumper: { along: 0.08, flare: 2.7, train: 0, waist: 2.6 },
   robe: { along: 1.6, flare: 3.6, train: 0, waist: 3.2 },
   frockcoat: { along: 0.9, flare: 3, train: 0, waist: 3.4 },
+  tunic: { along: 0.78, flare: 3.1, train: 0, waist: 3.2 },
+  toga: { along: 1.8, flare: 3.8, train: 0, waist: 3.5 },
+  surcoat: { along: 0.95, flare: 3.3, train: 0, waist: 3.2 },
+  gambeson: { along: 0.72, flare: 3.3, train: 0, waist: 3.4 },
+  tee: { along: 0.04, flare: 2.6, train: 0, waist: 3.1 },
 };
 
 /** A white thing with a black edge: an apron, a coat of the laboratory. */
@@ -115,6 +121,26 @@ function sword(pen: Pen, joints: Joints, tones: Tones): void {
   dot(pen, hilt[0] + 2.8, hilt[1] - 2.4, 0.9, tones.ink);
 }
 
+/** A pale skirt has a black edge and its folds in grey; a toga has many, swinging across. */
+function paleFolds(pen: Pen, cloth: Skirt, coat: Coat, tones: Tones): void {
+  pen.stroke(tones.ink, 0.9);
+  const { waistFront, waistBack, hemFront, hemBack } = cloth;
+  const long = Math.abs(hemFront[1] - waistFront[1]);
+  cuts(pen, tones.mid, [[waistFront[0] - 1, waistFront[1], long * 0.9, 0.34, 1.5]]);
+  if (coat !== 'toga') return;
+  for (const [from, to] of [
+    [0.05, 0.6],
+    [0.45, 0.95],
+  ] as const) {
+    const start: Spot = [mix(waistBack[0], waistFront[0], from), mix(waistBack[1], waistFront[1], from)];
+    const end: Spot = [mix(hemBack[0], hemFront[0], to), mix(hemBack[1], hemFront[1], to) - 1];
+    pen.beginPath();
+    pen.moveTo(...start);
+    pen.quadraticCurveTo(start[0] + 1, mix(start[1], end[1], 0.7), ...end);
+    pen.stroke(tones.ink, 0.6);
+  }
+}
+
 /** Everything that hangs below the waist. */
 export function drawLower(pen: Pen, joints: Joints, wardrobe: Wardrobe, tones: Tones): void {
   const { coat } = wardrobe;
@@ -140,26 +166,12 @@ export function drawLower(pen: Pen, joints: Joints, wardrobe: Wardrobe, tones: T
       ]);
   }
   const hem = HEMS[coat];
-  const pale = coat === 'labcoat';
+  const pale = PALE_COATS.has(coat);
   const cloth = skirt(pen, joints, hem, pale ? tones.paper : tones.ink);
-  if (pale) {
-    pen.stroke(tones.ink, 0.9);
-    cuts(pen, tones.mid, [
-      [
-        cloth.waistFront[0] - 1,
-        cloth.waistFront[1],
-        Math.abs(cloth.hemFront[1] - cloth.waistFront[1]) * 0.9,
-        0.34,
-        1.5,
-      ],
-    ]);
-  } else if (coat === 'armour') {
-    folds(pen, cloth, [0.14, 0.34, 0.54, 0.74, 0.92], tones);
-  } else if (hem.along > 1) {
-    folds(pen, cloth, [0.24, 0.5, 0.82], tones);
-  } else {
-    folds(pen, cloth, [0.35], tones);
-  }
+  if (pale) paleFolds(pen, cloth, coat, tones);
+  else if (coat === 'armour') folds(pen, cloth, [0.14, 0.34, 0.54, 0.74, 0.92], tones);
+  else if (hem.along > 1) folds(pen, cloth, [0.24, 0.5, 0.82], tones);
+  else folds(pen, cloth, [0.35], tones);
   trim(pen, cloth, coat, tones);
   if (wardrobe.extras.includes('apron')) apron(pen, joints, tones);
   if (wardrobe.extras.includes('sword')) sword(pen, joints, tones);

@@ -5,6 +5,7 @@ import type { Wardrobe } from '../person/index.js';
 import { sweeps } from '../carve.js';
 import { linen, SHOULDERS, SLIGHT, type DrawCollar } from './cloth.js';
 import { FINE_COLLARS } from './coats-fine.js';
+import { OLD_COLLARS } from './coats-old.js';
 import { PLAIN_COLLARS } from './coats-plain.js';
 
 const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
@@ -12,7 +13,9 @@ const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'b
 const COLLARS: Readonly<Record<Wardrobe['coat'], DrawCollar>> = {
   ...PLAIN_COLLARS,
   ...FINE_COLLARS,
+  ...OLD_COLLARS,
   frockcoat: PLAIN_COLLARS.jacket,
+  tee: PLAIN_COLLARS.jumper,
 };
 
 /** The standing lace of a queen, behind the neck; it goes on before the head. */

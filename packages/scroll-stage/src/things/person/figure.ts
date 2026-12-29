@@ -5,6 +5,8 @@ import type { Tones } from '../../pen/tones.js';
 import { onSpine } from './cloth.js';
 import { drawHead, drawWornHat, type HatPlace } from './head.js';
 import { edgeLight, foot, hand, segment } from './limbs.js';
+import { drape, mail } from './old-coats.js';
+import { drawShield } from './shields.js';
 import { drawLower } from './lower.js';
 import type { Arm, Joints, Leg } from './skeleton.js';
 import { drawTrunk } from './upper.js';
@@ -32,11 +34,23 @@ export interface Layers {
   readonly inHand?: (pen: Pen) => void;
 }
 
-const SHORT_SLEEVED: ReadonlySet<Coat> = new Set(['shirt', 'armour', 'robe']);
+const mixed = (from: Spot, to: Spot, share: number): Spot => [mix(from[0], to[0], share), mix(from[1], to[1], share)];
+
+const SHORT_SLEEVED: ReadonlySet<Coat> = new Set(['shirt', 'armour', 'robe', 'tunic', 'toga', 'tee']);
 const WIDE_SLEEVED: ReadonlySet<Coat> = new Set(['habit', 'royal', 'gown']);
-const BARE_LEGGED: ReadonlySet<Coat> = new Set(['armour', 'girl-dress', 'robe']);
+const BARE_LEGGED: ReadonlySet<Coat> = new Set(['armour', 'girl-dress', 'robe', 'tunic', 'toga']);
 /** What has something hanging from the shoulders behind it. */
 const CLOAKED: ReadonlySet<Coat> = new Set(['cape', 'royal', 'robe']);
+
+/** A toga hangs over the near arm and a knight's arm is in mail: both are drawn on top of the arm. */
+function dressArm(pen: Pen, arm: Arm, { wardrobe, tones }: Figure): void {
+  if (wardrobe.coat === 'toga') drape(pen, arm.elbow, arm.hand, tones);
+  // The short sleeve of a shirt of today.
+  if (wardrobe.coat === 'tee') segment(pen, arm.root, mixed(arm.root, arm.elbow, 0.62), [4.2, 3.8, 3.4], tones.paper);
+  if (wardrobe.coat !== 'surcoat') return;
+  mail(pen, arm.root, arm.elbow, tones);
+  mail(pen, arm.elbow, arm.hand, tones);
+}
 
 function drawCloak(pen: Pen, { joints, wardrobe, tones, wind, time }: Figure): void {
   const flutter = Math.sin(time * 9) * 2 * wind;
@@ -137,6 +151,10 @@ function drawLeg(pen: Pen, leg: Leg, figure: Figure, near: boolean): void {
     edgeLight(pen, joints.hip, leg.knee, 1.9, tones.cut);
     edgeLight(pen, leg.knee, leg.ankle, 1.2, tones.cut);
   }
+  if (wardrobe.coat === 'surcoat' && near) {
+    mail(pen, joints.hip, leg.knee, tones);
+    mail(pen, leg.knee, leg.ankle, tones);
+  }
   foot(pen, leg.ankle, leg.foot, wardrobe.feet, tones);
 }
 
@@ -158,8 +176,11 @@ export function drawFigure(pen: Pen, figure: Figure, layers: Layers = {}): void 
   layers.onBody?.(pen);
   drawHead(pen, { at: joints.head, turn: joints.face, wardrobe, tones, hat: figure.hat });
   if (!figure.hat.off) drawWornHat(pen, wardrobe, figure.hat, tones);
+  for (const shield of ['scutum', 'heater'] as const)
+    if (wardrobe.extras.includes(shield)) drawShield(pen, joints, shield, tones);
   layers.inHand?.(pen);
   drawArm(pen, joints.nearArm, figure, true);
+  dressArm(pen, joints.nearArm, figure);
   // A hat that has left the head lies, flies or is held in front of everything.
   if (figure.hat.off) drawWornHat(pen, wardrobe, figure.hat, tones);
 }

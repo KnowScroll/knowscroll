@@ -1,7 +1,8 @@
 import { blob, box, cuts, line, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
-import { COAT_DETAILS } from './coats.js';
+import { COAT_DETAILS, PALE_COATS } from './coats.js';
+import { backpack } from './shields.js';
 import type { Coat, Wardrobe } from './wardrobe.js';
 
 /** The trunk, in its own frame: forward is x, the hip is 0 and the shoulders are 12 above it. */
@@ -47,10 +48,12 @@ const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown
 /** The trunk and everything that is on it. The pen is already at the hip and turned as the spine is. */
 export function drawTrunk(pen: Pen, wardrobe: Wardrobe, tones: Tones): void {
   const body = wardrobe.coat === 'royal' ? KING : WOMEN.has(wardrobe.coat) ? WOMAN : MAN;
-  blob(pen, body, wardrobe.coat === 'labcoat' ? tones.paper : tones.ink);
-  if (wardrobe.coat === 'labcoat') pen.stroke(tones.ink, 0.9);
+  const pale = PALE_COATS.has(wardrobe.coat);
+  blob(pen, body, pale ? tones.paper : tones.ink);
+  if (pale) pen.stroke(tones.ink, 0.9);
   COAT_DETAILS[wardrobe.coat](pen, tones);
   const has = (extra: Wardrobe['extras'][number]): boolean => wardrobe.extras.includes(extra);
+  if (has('backpack')) backpack(pen, tones);
   if (has('braces'))
     line(
       pen,

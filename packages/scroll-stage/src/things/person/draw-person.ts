@@ -76,6 +76,7 @@ function layersOf(
     onBody: (pen) => props(pen, 'onBody'),
     inHand: (pen) => {
       faded(pen, holding, () => item?.inHand?.(pen, scene.joints, scene.tones));
+      faded(pen, person.is('cheering'), () => item?.raised?.(pen, scene.joints, scene.tones));
       faded(pen, person.is('hammering'), () => drawHammering(pen, scene));
       props(pen, 'inHand');
     },

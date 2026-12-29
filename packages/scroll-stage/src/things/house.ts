@@ -4,10 +4,11 @@ import type { Pen } from '../pen/pen.js';
 import { type Tones, WARM } from '../pen/tones.js';
 import { halo, lightOf, type Pane, windows } from './building/lamps.js';
 import { slates } from './building/masonry.js';
+import { TIMBER_PANES, timberHouse } from './building/timber.js';
 import type { DrawThing, Look } from './look.js';
 import { drawChest } from './strongbox.js';
 
-type Kind = 'town' | 'cottage' | 'modern';
+type Kind = 'town' | 'cottage' | 'modern' | 'timber';
 
 const PANES: Readonly<Record<Kind, readonly Pane[]>> = {
   town: [
@@ -25,6 +26,7 @@ const PANES: Readonly<Record<Kind, readonly Pane[]>> = {
     { x: -28, y: -25, width: 17, height: 23, plain: true },
     { x: 14, y: -23, width: 13, height: 12, plain: true },
   ],
+  timber: TIMBER_PANES,
 };
 
 function door(pen: Pen, tones: Tones, height: number, arched: boolean): void {
@@ -167,6 +169,7 @@ const HOUSES: Readonly<Record<Kind, (pen: Pen, tones: Tones) => void>> = {
   town: townHouse,
   cottage: cottageHouse,
   modern: modernHouse,
+  timber: timberHouse,
 };
 
 /** The frames of the wide panes of a modern house: thin uprights over the glass. */
@@ -211,7 +214,8 @@ function treasureWindow(pen: Pen, look: Look): void {
   dot(pen, 23, -8.6, 0.7, cut);
 }
 
-const kindOf = (look: Look): Kind => (look.look === 'cottage' || look.look === 'modern' ? look.look : 'town');
+const kindOf = (look: Look): Kind =>
+  look.look === 'cottage' || look.look === 'modern' || look.look === 'timber' ? look.look : 'town';
 
 export const house: DrawThing = (pen, look) => {
   const kind = kindOf(look);

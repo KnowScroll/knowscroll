@@ -33,6 +33,7 @@ import { crowd } from './crowd.js';
 import { earth } from './earth.js';
 import { fire } from './fire.js';
 import { flag } from './flag.js';
+import { flare } from './flare.js';
 import { flower } from './flower.js';
 import { gate } from './gate.js';
 import { hand } from './hand/index.js';
@@ -41,12 +42,15 @@ import { house } from './house.js';
 import { hut } from './hut.js';
 import { iceberg } from './iceberg.js';
 import { island } from './island.js';
+import { lift } from './lift.js';
 import { lighthouse } from './lighthouse.js';
 import { lightning } from './lightning.js';
 import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
 import { MACHINE_ART } from './machines/index.js';
 import { moon } from './moon.js';
+import { neonSign } from './neon-sign.js';
+import { railing } from './railing.js';
 import { mountain } from './mountain/index.js';
 import { OBJECT_ART } from './objects/index.js';
 import { palace } from './palace.js';
@@ -111,6 +115,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   fire,
   fish,
   flag,
+  flare,
   flower,
   frog,
   gate,
@@ -122,6 +127,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   hut,
   iceberg,
   island,
+  lift,
   lighthouse,
   lightning,
   lungs,
@@ -129,6 +135,8 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   moon,
   mountain,
   nerve,
+  'neon-sign': neonSign,
+  railing,
   palace,
   person,
   plane,

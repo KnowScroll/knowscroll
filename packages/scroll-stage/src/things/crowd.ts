@@ -11,7 +11,15 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   soldiers: ['soldier'],
   sailors: ['sailor'],
   gentlemen: ['gentleman', 'gentleman', 'man', 'gentleman', 'old-man'],
+  // Far off only the first three of a list are drawn: they carry the look.
+  'modern-people': ['modern-walker', 'modern-shopper', 'modern-filmer', 'modern-woman', 'modern-man', 'modern-child'],
+  'ancient-people': ['ancient-elder', 'ancient-woman', 'ancient-man', 'ancient-matron', 'robed', 'ancient-child'],
+  'ancient-soldiers': ['legionary', 'legionary', 'centurion', 'legionary', 'legionary', 'legionary'],
+  'medieval-soldiers': ['pikeman', 'footman', 'pikeman', 'footman', 'knight'],
 };
+
+/** Soldiers in ranks all face the same way. */
+const FORMED: ReadonlySet<string> = new Set(['soldiers', 'ancient-soldiers', 'medieval-soldiers']);
 
 /** From the front row back: how many stand in it, how large they are, where their feet are and how pale they are. */
 const ROWS = [
@@ -86,7 +94,8 @@ function drawMember(pen: Pen, look: Look, { x, row, index }: Place, fade: number
   const mix = `${moment.is('walking')} ${moment.is('cheering')}`;
   const key = `crowd ${who} ${tones.ink} ${mix} ${moment.time} ${moment.travelled}`;
   // Some who are not walking look the other way.
-  const turned = moment.is('walking') === 0 && chance(index + 17) < 0.22 ? -1 : 1;
+  const idle = moment.is('walking') === 0 && !FORMED.has(look.look);
+  const turned = idle && chance(index + 17) < 0.22 ? -1 : 1;
   const size = row.size * (0.93 + chance(index + 13) * 0.12);
   pen.save();
   pen.fade(fade);
