@@ -85,7 +85,7 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; man-1700s wears a three-cornered hat, a long coat and stockings, woman-1700s a linen cap, a laced bodice and an apron, soldier-1700s the three-cornered hat, crossed belts and a musket; villager wears a hood and a belted tunic, villager-woman a head cloth and a long plain gown; foot-soldier has an iron hat, a shield and a pike; soldier-1900s a steel helmet and a rifle, modern-soldier the gear of today; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
+    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
   },
   crowd: {
     size: [176, 66],
@@ -95,7 +95,7 @@ export const LIVING = {
     count: [2, 100],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; villagers wear hoods and head cloths; for a jury, a parliament or a board take gentlemen; the look of a person gives a group of just those, such as three keepers or two scientists',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen; the look of a person gives a group of just those',
   },
   portrait: {
     size: [84, 100],
