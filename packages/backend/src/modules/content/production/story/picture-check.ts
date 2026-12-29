@@ -84,12 +84,13 @@ Answer with one JSON object and nothing else: {"<id of the page>": {"verdict": "
 
 /**
  * The verdicts, and what code sees better than a model: a picture that holds the same things in the same place as one before it tells the
- * reader nothing new, however well it fits its page. Only the end may be the picture of the beginning: many a story comes back to where it began.
+ * reader nothing new, however well it fits its page. Only the first picture may come again, in the second half: many a story comes back to where it began.
  */
 export function withRepeats(staging: Staging, verdicts: Verdicts): Verdicts {
   const firstWith = new Map<string, string>();
   const beats = staging.stages.flatMap((stage) => stage.beats.map(({ p }) => p));
-  const comesBack = (id: string, before: string): boolean => id === beats.at(-1) && before === beats[0];
+  const comesBack = (id: string, before: string): boolean =>
+    before === beats[0] && beats.indexOf(id) >= beats.length / 2;
   const repeats = Object.entries(castOfPictures(staging)).flatMap(([id, cast]): [string, Verdict][] => {
     const before = firstWith.get(cast);
     if (before === undefined) firstWith.set(cast, id);
