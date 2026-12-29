@@ -2,7 +2,7 @@ import { blob, cuts, dot, line, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import type { Joints, Limb } from './skeleton.js';
-import { longsword, musket, pike, shield, spear, spearRaised } from './held-arms.js';
+import { carbine, longsword, musket, rifle, pike, shield, spear, spearRaised } from './held-arms.js';
 import {
   basket,
   flask,
@@ -175,6 +175,8 @@ export const HELD: Readonly<Record<Exclude<Held, 'nothing'>, HeldThing>> = {
   shopping: { arm: [8, 14], inHand: shopping },
   filming: { arm: [78, 66], inHand: filming },
   amphora: { arm: [66, 128], inHand: amphora },
+  rifle: { arm: [14, 98], inHand: rifle },
+  carbine: { arm: [6, 84], inHand: carbine },
   // Hands folded into the wide sleeves.
   clasp: { arm: [24, 80] },
 };

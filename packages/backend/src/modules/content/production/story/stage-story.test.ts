@@ -222,6 +222,21 @@ describe('staging a story', () => {
     expect(asked).not.toContain('right-0');
   });
 
+  it('shows a sketch the program of the one before it, so that the lamp stays the same lamp', async () => {
+    const { stages, ...rest } = JSON.parse(SKETCH) as { stages: [{ beats: object[] }] };
+    const [stage] = stages;
+    const { ask, eyes, requests } = scripted({
+      pictures: JSON.stringify({ ...rest, stages: stage.beats.map((beat) => ({ ...stage, beats: [beat] })) }),
+      'sketch-first-p1': program(30),
+      'right-sketch-first-p1-0': '{"p1":{"verdict":"good"}}',
+      'sketch-first-p2': program(120),
+      'right-sketch-first-p2-0': '{"p1":{"verdict":"good"}}',
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged' });
+    expect(requests.get('sketch-first-p1')).not.toContain('THE SKETCH BEFORE');
+    expect(requests.get('sketch-first-p2')).toContain(program(30));
+  });
+
   it('tells the story without a sketch that nobody can draw', async () => {
     const { ask, eyes } = scripted({
       pictures: SKETCH,

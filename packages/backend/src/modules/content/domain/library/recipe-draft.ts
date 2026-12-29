@@ -153,9 +153,9 @@ export const BRIEF_OVERLAP_LIMIT = 0.55;
 /**
  * A reworded brief keeps its facet, its pages and some of its words, but changes enough of them to pass the limits above. So a draft is
  * also the same angle again when it teaches the same facet as a recipe, the two rest on the same pages (at least this share of the
- * smaller set) and their briefs share at least this much. Measured on the library: a brief reworded from `cardiac-cycle` shares 0.35 of
- * its words with it, and a different angle on the same facet and page shares under 0.1; the briefs of the plan's own recipes of one
- * planet never share more than 0.28.
+ * smaller set) and their briefs share at least this much. Measured on the library: a brief reworded from `cardiac-cycle` shares 0.40 of
+ * its words with it, and another story on the same facet and page shares 0.07; the briefs of the plan's own recipes of one planet never
+ * share more than 0.24.
  */
 export const SAME_ANGLE_PAGE_SHARE = 0.5;
 export const SAME_ANGLE_BRIEF_OVERLAP = 0.3;

@@ -27,7 +27,12 @@ export type Coat =
   | 'toga'
   | 'surcoat'
   | 'gambeson'
-  | 'tee';
+  | 'tee'
+  | 'skirted'
+  | 'bodice'
+  | 'hooded'
+  | 'kirtle'
+  | 'battledress';
 export type Hat =
   | 'none'
   | 'felt'
@@ -50,8 +55,14 @@ export type Hat =
   | 'galea'
   | 'helm'
   | 'veil'
-  | 'ballcap';
-export type Hair = 'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver';
+  | 'ballcap'
+  | 'mobcap'
+  | 'hood'
+  | 'headcloth'
+  | 'steel'
+  | 'combat';
+export type Hair =
+  'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver' | 'queue';
 export type Held =
   | 'nothing'
   | 'cane'
@@ -72,7 +83,9 @@ export type Held =
   | 'longsword'
   | 'shopping'
   | 'filming'
-  | 'amphora';
+  | 'amphora'
+  | 'rifle'
+  | 'carbine';
 
 export type Extra =
   | 'apron'
@@ -86,7 +99,9 @@ export type Extra =
   | 'earring'
   | 'scutum'
   | 'heater'
-  | 'backpack';
+  | 'backpack'
+  | 'crossbelts'
+  | 'webbing';
 
 export interface Wardrobe {
   readonly coat: Coat;
@@ -94,7 +109,7 @@ export interface Wardrobe {
   readonly hair: Hair;
   /** A full beard is large enough to be seen on a small figure. */
   readonly beard: 'none' | 'dark' | 'white' | 'full';
-  readonly feet: 'shoe' | 'boot' | 'sandal' | 'trainer';
+  readonly feet: 'shoe' | 'boot' | 'sandal' | 'trainer' | 'buckled';
   readonly held: Held;
   /** Small things that tell one look from another. */
   readonly extras: readonly Extra[];
@@ -129,6 +144,7 @@ export type Folk =
   | 'ancient-woman'
   | 'ancient-matron'
   | 'ancient-child'
+  | 'village-child'
   | 'legionary'
   | 'centurion'
   | 'pikeman'
@@ -181,11 +197,37 @@ export const WARDROBES: Readonly<Record<PersonLook | Folk, Wardrobe>> = {
   'roman-citizen': wears({ coat: 'toga', feet: 'sandal' }),
   knight: wears({ coat: 'surcoat', hat: 'helm', feet: 'boot', held: 'longsword', extras: ['heater'], height: 1.02 }),
 
+  // About 1650 to 1800: the three-cornered hat, the wide-skirted coat and pale stockings say it from far off.
+  'man-1700s': wears({ coat: 'skirted', hat: 'tricorn', hair: 'queue', feet: 'buckled' }),
+  'woman-1700s': wears({
+    coat: 'bodice',
+    hat: 'mobcap',
+    hair: 'bun',
+    feet: 'buckled',
+    extras: ['apron'],
+    height: 0.96,
+  }),
+  'soldier-1700s': wears({
+    coat: 'skirted',
+    hat: 'tricorn',
+    hair: 'queue',
+    feet: 'buckled',
+    held: 'musket',
+    extras: ['crossbelts'],
+  }),
+  // The Middle Ages and on: a hood, a belted tunic and wrapped shins; a head cloth and a long plain gown.
+  villager: wears({ coat: 'hooded', hat: 'hood', feet: 'shoe' }),
+  'villager-woman': wears({ coat: 'kirtle', hat: 'headcloth', height: 0.95 }),
+  'foot-soldier': wears({ coat: 'gambeson', hat: 'kettle', feet: 'boot', held: 'pike', extras: ['heater'] }),
+  'soldier-1900s': wears({ coat: 'battledress', hat: 'steel', feet: 'boot', held: 'rifle', extras: ['webbing'] }),
+  'modern-soldier': wears({ coat: 'battledress', hat: 'combat', feet: 'boot', held: 'carbine', extras: ['webbing'] }),
+
   'ancient-man': wears({ coat: 'tunic', feet: 'sandal' }),
   'ancient-elder': wears({ coat: 'toga', hair: 'silver', feet: 'sandal' }),
   'ancient-woman': wears({ coat: 'toga', hat: 'veil', feet: 'sandal', height: 0.95 }),
   'ancient-matron': wears({ coat: 'robe', hair: 'bun', feet: 'sandal', held: 'amphora', height: 0.95 }),
   'ancient-child': wears({ coat: 'tunic', feet: 'sandal', ...CHILD }),
+  'village-child': wears({ coat: 'hooded', hat: 'hood', ...CHILD }),
   legionary: wears({ coat: 'armour', hat: 'galea', feet: 'sandal', held: 'spear', extras: ['scutum'] }),
   centurion: wears({ coat: 'armour', hat: 'crest', feet: 'sandal', held: 'spear', extras: ['scutum'] }),
   pikeman: wears({ coat: 'gambeson', hat: 'kettle', feet: 'boot', held: 'pike' }),

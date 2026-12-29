@@ -2,16 +2,21 @@ import { makeWithProductionScope, type Database } from '@knowscroll/backend/infr
 import type { LookRequest } from '@knowscroll/backend/modules/content';
 import { makeRunScrollProduction, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
 import {
+  askingInPlainWords,
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
   type ModelPort,
 } from '@knowscroll/backend/reasoning/nest-providers';
 import type { ProductionReasoningHarness } from '@knowscroll/backend/reasoning';
 import type { ResearchPage } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
+import {
+  Recorded,
+  recordProgram,
+} from '../../../packages/backend/src/modules/content/production/story/sketch/record-program.js';
 import type { TestDatabase } from './database.js';
 import { fixtureModel, fixtureSettings, silent } from './fixture-model.js';
 import type { FixtureScenario } from './fixture-model-port.js';
-import { answerOfStory, seenBy, stepOf, storyResearchFor } from './story-model.js';
+import { answerOfStory, PROGRAM, seenBy, stepOf, storyResearchFor } from './story-model.js';
 
 /** The fixture model's quota observation per attempt. */
 export type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota'];
@@ -20,8 +25,8 @@ export type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota
 export type StoryAnswer = (user: string) => FixtureScenario | Promise<FixtureScenario>;
 
 /**
- * The production job that makes a story, over models of this file and real PostgreSQL (CI fixture, never provider output). Nothing is drawn: a
- * picture is the words of its beat, so a changed beat is a changed picture.
+ * The production job that makes a story, over models of this file and real PostgreSQL (CI fixture, never provider output). No browser runs: a
+ * picture is the words of its beat, so a changed beat is a changed picture, and the one program there is runs right here.
  */
 export function fixtureStoryWorker(
   database: Pick<TestDatabase<Database>, 'db'>,
@@ -79,7 +84,14 @@ export function fixtureStoryWorker(
       eyeModel: 'MiniMax-M3',
       eyeFor: (request: LookRequest) =>
         harnessOver(named('MiniMax-M3', () => ({ kind: 'success', text: seenBy(request) }))),
-      record: () => Promise.reject(new Error('the CI story asks for no drawing')),
+      programmerFor: (request) =>
+        harnessOver(
+          askingInPlainWords(
+            named('MiniMax-M3.1-Flash', () => ({ kind: 'success', text: PROGRAM })),
+            request,
+          ),
+        ),
+      record: (order) => Promise.resolve(Recorded.parse(recordProgram(order))),
       draw: ({ stages }) =>
         Promise.resolve(
           stages.flatMap(({ beats }) =>

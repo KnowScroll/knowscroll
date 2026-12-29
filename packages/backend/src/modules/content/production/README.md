@@ -42,8 +42,10 @@ product orders them, no process holds them, and they are deleted with their test
 `story/` holds the steps themselves and calls no model. `story-making/` runs them as the `story` arm of the production job:
 
 - `story-steps.ts` asks each question through the harness, as a run of its own. The run is named by the job, the step and what is asked, so
-  the ledger gives a kept answer back on a resume. A refusal of the provider is tried once more. An answer that is no JSON object reaches the
-  step as an empty one, and the step mends it in its own words. One story asks at most `STORY_REQUEST_BOUND` questions.
+  the ledger gives a kept answer back on a resume. A refusal of the provider is tried once more, and so is an answer that was lost on its way:
+  the lost run stays open and on the books, and nothing sends it again. An answer that is no JSON object reaches the step as an empty one, and
+  the step mends it in its own words. A drawing is a program, so it is asked for without the harness's frame (`reply: 'words'`). One story asks
+  at most `STORY_REQUEST_BOUND` questions.
 - `story-stage.ts` decides what a stop means: a spent budget leaves the job open, an answer that may still be on its way ends it as
   `unknown`, a story that cannot be put right rejects the take. A failure of Chrome or of the database ends nothing.
 - `story-scroll.ts` makes the document and its evidence. Only cited passages are kept.
@@ -52,8 +54,9 @@ product orders them, no process holds them, and they are deleted with their test
 A story takes about an hour, so its queue is made for that: a claim holds six hours, and the worker renews it every minute. A worker that
 died is noticed after two, and the next delivery goes on. While one delivery works it holds a lock named by the recipe, so a second one, or a
 person in a shell, gets `in_progress` and asks nothing. It would otherwise read a question that is still being answered as a lost one.
-**Weak:** a worker that is stopped in the middle of a question loses that answer. The ledger does not send it again, so the job ends as `unknown`
-and the recipe is stopped until an operator settles it.
+**Weak:** a worker that is stopped in the middle of a question loses that answer. The next delivery asks it once more. Only when the same question
+is lost twice does the job end as `unknown`, and the recipe is stopped until an operator settles it. Every lost answer counts for the daily brake
+on failures (five).
 
 The job names the run of the plan that was followed. The evidence names the last answer of every step version, and the ledger has all of them.
 

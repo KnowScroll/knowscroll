@@ -65,7 +65,7 @@ export function foot(pen: Pen, ankle: Spot, turn: number, kind: Wardrobe['feet']
       [0.8, -0.8, 2.2, 0.3, 1.1],
     ]);
   if (kind === 'trainer') cuts(pen, tones.paper, [[-1.7, 0.9, 6, 0.5]]);
-  if (kind === 'shoe') cuts(pen, tones.cut, [[1.6, 0, 1.8, 0.26, 0.3]]);
+  if (kind === 'shoe' || kind === 'buckled') cuts(pen, tones.cut, [[1.6, 0, 1.8, 0.26, 0.3]]);
   pen.restore();
 }
 

@@ -73,8 +73,8 @@ export const spaceRecipes = {
     topicId: 'space.stars',
     facetId: 'space.stars.fusion',
     brief:
-      'How a star shines and stays steady. When a cloud of gas collapses, pressure and temperature at its core rise until hydrogen fuses into helium; the energy flowing outward creates a pressure that counters gravity and holds the star in balance. Say that the more massive a star is, the shorter its life on the main sequence. Do not say the Sun burns like a fire. Make no claim about how metallicity changes a star’s main-sequence lifetime.',
-    pages: ['https://en.wikipedia.org/wiki/Main_sequence'],
+      'What makes the stars shine, and the people who first worked it out. Show what happens in the middle of a star.',
+    pages: ['https://en.wikipedia.org/wiki/Fritz_Houtermans', 'https://en.wikipedia.org/wiki/Hans_Bethe'],
   },
   'stars-lifecycle': {
     explanationUnitId: 'space-stars-lifecycle-v1',
@@ -83,8 +83,11 @@ export const spaceRecipes = {
     topicId: 'space.stars',
     facetId: 'space.stars.lifecycle',
     brief:
-      'How stars age and end. A star’s mass sets its path: a low-mass star swells into a giant and ends as a white dwarf, while a high-mass star can end in a supernova. Lay the stages out in order, without years, for a low-mass star and for a high-mass one. Do not say the Sun will become a supernova, and give no exact lifetimes.',
-    pages: ['https://science.nasa.gov/universe/stars/'],
+      'Chandrasekhar worked out on a ship to England that a star can be too heavy to end quietly, and the most famous astronomer of the time laughed at it in public. Show what happens to a star that is too heavy.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Subrahmanyan_Chandrasekhar',
+      'https://en.wikipedia.org/wiki/Chandrasekhar_limit',
+    ],
   },
   'stars-colour-brightness': {
     explanationUnitId: 'space-stars-colour-brightness-v1',
@@ -93,11 +96,8 @@ export const spaceRecipes = {
     topicId: 'space.stars',
     facetId: 'space.stars.measurement',
     brief:
-      'What colour and brightness reveal about a star. Plotting stars by temperature or colour against luminosity sorts them into groups, such as the main sequence, giants and white dwarfs, in a chart called the Hertzsprung–Russell diagram. Explain how that chart lets astronomers read a star’s likely kind and stage. Do not claim colour alone gives a star’s age or that every main-sequence star is alike.',
-    pages: [
-      'https://en.wikipedia.org/wiki/Hertzsprung%E2%80%93Russell_diagram',
-      'https://en.wikipedia.org/wiki/Main_sequence',
-    ],
+      'Cecilia Payne read the light of the stars and found what they are made of, and was told that it could not be right.',
+    pages: ['https://en.wikipedia.org/wiki/Cecilia_Payne-Gaposchkin'],
   },
   'exoplanet-transit': {
     explanationUnitId: 'space-exoplanets-transit-v1',
@@ -106,8 +106,8 @@ export const spaceRecipes = {
     topicId: 'space.exoplanets',
     facetId: 'space.exoplanets.detection',
     brief:
-      'How planets are found by their effect on starlight. When a planet passes in front of its star the starlight dips slightly and regularly, the method used by the Kepler and TESS telescopes; a planet’s pull can also make its star wobble, which shows up as shifts in the starlight’s wavelengths. Describe the dip in words only: the supplied passages give no figures for how deep it is. Say that different methods find different kinds of planets. Do not imply that most known planets were photographed directly.',
-    pages: ['https://science.nasa.gov/exoplanets/how-we-find-and-characterize/'],
+      'A star in Pegasus wobbled every four days, and two astronomers in Geneva found the first planet around a star like the Sun. Show how a planet makes its star wobble.',
+    pages: ['https://en.wikipedia.org/wiki/51_Pegasi_b', 'https://en.wikipedia.org/wiki/Didier_Queloz'],
   },
   'exoplanet-habitable-zone': {
     explanationUnitId: 'space-exoplanets-habitable-zone-v1',
@@ -115,9 +115,8 @@ export const spaceRecipes = {
     systemId: system,
     topicId: 'space.exoplanets',
     facetId: 'space.exoplanets.habitability',
-    brief:
-      'What the habitable zone is: the range of orbits around a star within which a planetary surface could potentially support liquid water. Say that the range depends on the brightness of the star, so stars of different brightness have zones at different distances, and that whether a planet is in the zone depends on the radius of its orbit and the star’s radiative flux. Describe the inner and outer edges in words and give no distances or starlight figures. Stress that being in the zone does not make a planet habitable or inhabited, and do not claim that life has been found elsewhere.',
-    pages: ['https://en.wikipedia.org/wiki/Circumstellar_habitable_zone'],
+    brief: 'Gliese 581g, a planet announced as a good place for life, and then found not to be there.',
+    pages: ['https://en.wikipedia.org/wiki/Gliese_581g', 'https://en.wikipedia.org/wiki/Gliese_581'],
   },
   'exoplanet-kinds': {
     explanationUnitId: 'space-exoplanets-kinds-v1',
@@ -125,11 +124,9 @@ export const spaceRecipes = {
     systemId: system,
     topicId: 'space.exoplanets',
     facetId: 'space.exoplanets.diversity',
-    // No kit: the subject is what the name "super-Earth" does not say (composition, temperature, orbit,
-    // habitability), and a ruler of masses would be a chart of real data, which is a later block (D-204).
     brief:
-      'A kind of world with no counterpart in the Solar System: the super-Earth, a planet more massive than Earth but well below Uranus and Neptune. Explain that the name describes mass alone and says nothing about temperature, composition, orbit or habitability. Compare it with the planets of the Solar System. Do not call any planet Earth-like without saying in what way, and do not claim that any is known to host life.',
-    pages: ['https://en.wikipedia.org/wiki/Super-Earth'],
+      'The first planets ever found outside the Solar System circle a dead star, and it was the ticking of the star that gave them away.',
+    pages: ['https://en.wikipedia.org/wiki/PSR_B1257%2B12', 'https://en.wikipedia.org/wiki/Aleksander_Wolszczan'],
   },
   'black-hole-formation': {
     explanationUnitId: 'space-black-holes-formation-v1',
@@ -138,8 +135,8 @@ export const spaceRecipes = {
     topicId: 'space.black-holes',
     facetId: 'space.black-holes.formation',
     brief:
-      'How black holes form: a star more than about eight times as massive as the Sun ends when its fuel is spent, its core collapsing and rebounding as the star blows apart in a supernova, and the star’s mass decides what is left, a neutron star near that threshold and a stellar-mass black hole from around 20 times as massive as the Sun or more. Say that nearly every stellar-mass black hole found so far sits beside a companion star, then contrast the supermassive black holes at the centres of large galaxies, whose beginnings scientists are still working out, and the puzzling gap in sizes between the two kinds. Write a mass as “times as massive as the Sun” in the text and in Suns in a grid cell (“a few to hundreds of Suns”), never as “times the Sun’s mass”, and give each kind’s range of masses only in the grid. Do not say the Sun will become a black hole.',
-    pages: ['https://science.nasa.gov/universe/black-holes/types/'],
+      'The Vela satellites watched for secret atom bomb tests and saw flashes that came from no place on Earth: the last light of stars that fall in on themselves. Show how such a star becomes a black hole.',
+    pages: ['https://en.wikipedia.org/wiki/Vela_(satellite)', 'https://en.wikipedia.org/wiki/Gamma-ray_burst'],
   },
   'black-hole-horizon': {
     explanationUnitId: 'space-black-holes-horizon-v1',
@@ -148,8 +145,8 @@ export const spaceRecipes = {
     topicId: 'space.black-holes',
     facetId: 'space.black-holes.horizon',
     brief:
-      'What the event horizon is and what lies on each side of it: in the first section only, say once that the event horizon is the black hole’s boundary, never calling it solid, and that inside it escape would need more than the speed of light, so nothing that crosses it, not even light, comes back. Then describe what can be seen from far away, a dark shadow about twice the size of the black hole edged by thin rings of bent light, and what a spacecraft going in would meet: tidal gravity stretching it like spaghetti and, at the centre, a singularity that general relativity predicts but nobody yet understands. Do not repeat the escape rule after the first section, describe the accretion disk’s look only as the pages do, and do not describe the centre as understood.',
-    pages: ['https://science.nasa.gov/universe/black-holes/anatomy/', 'https://spaceplace.nasa.gov/black-holes/en/'],
+      'Karl Schwarzschild solved Einstein’s new equations while he served in the First World War, and in his answer stood a line around a star that nothing can come back over. Show what that line is.',
+    pages: ['https://en.wikipedia.org/wiki/Karl_Schwarzschild', 'https://en.wikipedia.org/wiki/Schwarzschild_radius'],
   },
   'black-hole-evidence': {
     explanationUnitId: 'space-black-holes-evidence-v1',
@@ -158,7 +155,7 @@ export const spaceRecipes = {
     topicId: 'space.black-holes',
     facetId: 'space.black-holes.evidence',
     brief:
-      'How astronomers know black holes exist when they emit no light of their own. Cover the gas and dust that glow in X-rays as they swirl in, stars whose orbits reveal an unseen heavy object at a galaxy’s centre, ripples in spacetime called gravitational waves, and the way a black hole bends light from objects behind it. Do not suggest that any one line of evidence alone settles the matter.',
-    pages: ['https://science.nasa.gov/universe/black-holes/'],
+      'Stephen Hawking bet Kip Thorne that Cygnus X-1 was no black hole, and lost. Show what gave the black hole away.',
+    pages: ['https://en.wikipedia.org/wiki/Cygnus_X-1'],
   },
 } as const satisfies SystemRecipes<typeof spaceSystem>;

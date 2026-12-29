@@ -82,12 +82,36 @@ const verdicts = Object.fromEntries(
   ),
 );
 
+/** What the model that programs answers: JavaScript, as it stands. */
+export const PROGRAM = `const INK = '#14120D';
+function draw(ctx, u) {
+  ctx.fillStyle = INK; ctx.fillRect(110, 40, 16, 270); ctx.fillRect(286, 40, 16, 270); ctx.fillRect(128, 80 + 20 * u, 156, 34);
+}`;
+
+/** The same pictures, but for one stage that is a sketch of a machine. */
+export function answerWithSketch(user: string): FixtureScenario {
+  if (stepOf(user) !== 'pictures') return answerOfStory(user);
+  const stages = staging.stages.map((stage, index) =>
+    index === 1
+      ? {
+          kind: 'sketch',
+          sheet: 'paper',
+          words: 'a press, cut open',
+          thread: false,
+          beats: stage.beats.map(({ p }) => ({ p, shows: `The plate stands at ${p}.` })),
+        }
+      : stage,
+  );
+  return { kind: 'success', text: JSON.stringify({ thread: staging.thread, stages }) };
+}
+
 const REPLIES: readonly (readonly [begins: string, reply: unknown])[] = [
   ['plan', plan],
   ['draft', story],
   ['edit', story],
   ['mended', { paragraphs: {} }],
   ['facts', facts],
+  ['expert-', { times: [], who: [], claims: [], wrong: [] }],
   ['pictures', pictures],
   ['right-', verdicts],
 ];

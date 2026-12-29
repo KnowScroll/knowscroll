@@ -129,10 +129,10 @@ describe('library plan (code-owned data; fetching is checked by scripts/check-li
     }
   });
 
-  it('writes short briefs and names one to three allowlisted research pages', () => {
+  it('says what a Scroll is about in one to four sentences, and names one to three allowlisted research pages', () => {
     for (const recipe of recipes) {
       const sentences = recipe.brief.split(/(?<=[.?!])\s+/u);
-      expect(sentences.length, recipe.key).toBeGreaterThanOrEqual(2);
+      expect(sentences.length, recipe.key).toBeLessThanOrEqual(4);
       expect(recipe.pages.length, recipe.key).toBeGreaterThanOrEqual(1);
       expect(recipe.pages.length, recipe.key).toBeLessThanOrEqual(3);
       expect(new Set(recipe.pages).size, recipe.key).toBe(recipe.pages.length);
@@ -208,34 +208,16 @@ describe('what a recipe says (D-526)', () => {
       ).toEqual([]);
   });
 
-  it('draws "Seasons elsewhere" from pages about Mars and Uranus, and keeps its brief to what they state', () => {
-    const { brief, pages } = RECIPES['seasons-elsewhere'];
-    expect(pages).toEqual(['https://science.nasa.gov/mars/facts/', 'https://science.nasa.gov/uranus/facts/']);
-    expect(brief).toContain('Mars');
-    expect(brief).toContain('Uranus');
-    // No passage of these pages is about a world without a tilt, so the brief does not ask for one.
-    expect(brief).not.toMatch(/no tilt|without a tilt|upright/iu);
-  });
-
-  it('asks in no brief for made-up numbers or for a thing to operate, which no page states', () => {
-    // The brief rule: a brief asks only for what its pages state (README). Three briefs still ask for something to step through.
-    const stepped = ['greenhouse-radiation', 'greenhouse-balance', 'action-potential'];
-    for (const recipe of recipes)
-      expect(recipe.brief, recipe.key).not.toMatch(
-        stepped.includes(recipe.key)
-          ? /illustrative|made-up numbers labelled|let the reader (?:move|change)/iu
-          : /illustrative|made-up numbers labelled|let the reader|step the reader|interactive|disclosure|canonical/iu,
+  it('names somebody, some place or some thing in every brief, and asks for nothing to operate (D-526)', () => {
+    for (const { brief, key } of recipes) {
+      expect(brief.replace(/^(?:A|An|The|How|What|When|In|On|Two|Three|Every|Eight|Somebody)\b/u, ''), key).toMatch(
+        /\p{Lu}|\d{3}/u,
       );
-  });
-
-  it('gives a second page to those whose brief needed a statement its first page did not offer (#790, D-451)', () => {
-    expect(RECIPES['dns-lookup'].pages).toContain('https://en.wikipedia.org/wiki/Root_name_server');
-    expect(RECIPES['attention-limits'].pages).toContain('https://en.wikipedia.org/wiki/Transformer_(deep_learning)');
-    // D-451: the Seq2seq page made every take describe an encoder–decoder translator; the GPT page (decoder only) and the Attention page (causal masking) replace it.
-    expect(RECIPES['next-token-generation'].pages).toEqual([
-      'https://en.wikipedia.org/wiki/Generative_pre-trained_transformer',
-      'https://en.wikipedia.org/wiki/Attention_(machine_learning)',
-    ]);
+      expect(brief, key).not.toMatch(
+        /illustrative|let the reader|step the reader|interactive|disclosure|canonical|explain/iu,
+      );
+      expect(brief.length, key).toBeLessThanOrEqual(420);
+    }
   });
 });
 

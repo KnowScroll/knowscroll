@@ -16,61 +16,60 @@ export interface LibrarySeries {
 export interface LibraryRelatedLink {
   readonly from: RecipeKey;
   readonly to: RecipeKey;
-  /** The move in a few words, as the person would name it. */
+  /** What waits there, in a few words of its story. Never the name of a lesson. */
   readonly label: string;
 }
 
 /**
- * The series of the library. Each comment names what in the briefs supports the order.
+ * The series of the library. Every part is a whole story of its own; the comment says what one shows that the next goes on from.
  */
 export const LIBRARY_SERIES: readonly LibrarySeries[] = [
-  // The tilt comes first, then why the hemispheres take turns, then the same idea on other worlds
-  // ("Seasons elsewhere", D-125). seasons-limits keeps its facet and is reached as a related move.
+  // The tilt comes first, then the end of the Earth that is turned away, then a planet that lies on its side (D-125).
+  // seasons-limits keeps its facet and is reached as a related move.
   { id: 'library.earth.seasons', parts: ['seasons', 'seasons-hemispheres', 'seasons-elsewhere'] },
-  // Forcing first; alignment and coastlines each change what the same forcing does.
+  // What pulls on the sea first; then the Moon and the Sun in one line, and a bay that makes the same pull higher.
   { id: 'library.earth.tides', parts: ['tides', 'tides-spring-neap', 'tides-coasts'] },
-  // The briefs say it themselves: balance keeps radiation paths "to brief context", and the analogy
-  // audit is "not a retelling of the radiation path or a second balance tutorial".
+  // Which gases hold heat back, then the air measured year after year, then the box that the idea came from.
   {
     id: 'library.earth.greenhouse-effect',
     parts: ['greenhouse-radiation', 'greenhouse-balance', 'greenhouse-limits'],
   },
-  // Fusion holds a star steady; the lifecycle is what happens when that fuel runs out.
+  // What makes a star shine, then what becomes of a heavy one when that is over.
   { id: 'library.space.stars', parts: ['stars-fusion', 'stars-lifecycle'] },
-  // The mechanism, a worked case of it, then what its weights do not show.
+  // How a word looks at the others, one sentence in which that decides, then a talk that is too long for it.
   {
     id: 'library.machine-learning.attention',
     parts: ['attention-mechanism', 'attention-example', 'attention-limits'],
   },
-  // Learning from examples, how the numbers are adjusted, then why fitting the examples is not enough.
+  // Learning from examples, one small step of it, then a machine that had learned its examples too well.
   {
     id: 'library.machine-learning.training',
     parts: ['training-by-example', 'gradient-descent', 'overfitting'],
   },
-  // How a service chooses what to suggest, then how similar users and hidden factors find it. Cold start is a related move, not a part.
+  // People who describe every song, then people with the same taste, then the race for the best guess. Cold start is a related move, not a part.
   {
     id: 'library.machine-learning.recommender-systems',
     parts: ['filtering-approaches', 'similar-users', 'latent-factors'],
   },
-  // A reward that scores a good move badly now, then what goes wrong when the reward is only a stand-in.
+  // A move that only pays much later, then a program that wins the score and misses the point.
   { id: 'library.machine-learning.reinforcement-learning', parts: ['discounted-reward', 'reward-hacking'] },
-  // Count the mistakes by kind, then the two rates built on them, then why one score (accuracy) can mislead.
+  // A false alarm, then what it costs to miss nothing, then a horse that was right for the wrong reason.
   {
     id: 'library.machine-learning.model-evaluation',
     parts: ['confusion-matrix', 'precision-recall', 'accuracy-paradox'],
   },
-  // A neuron's signal, then the step from one neuron to the next.
+  // The signal along one nerve, then the gap it has to cross.
   { id: 'library.human-body.nervous-system', parts: ['action-potential', 'synapse-signalling'] },
-  // The first response, the learned response, then the memory that makes a second exposure faster.
+  // The cells that eat, the medicine that only knows one enemy, then what the body remembers.
   {
     id: 'library.human-body.immune-system',
     parts: ['innate-immunity', 'adaptive-immunity', 'immune-memory'],
   },
   // A browser looks the name up before it opens the private connection.
   { id: 'library.computing.web-requests', parts: ['dns-lookup', 'https-handshake'] },
-  // How work grows comes first; the hash table brief leans on "constant time".
+  // How work grows with its size, then a way to find a thing in which it does not grow.
   { id: 'library.computing.algorithms', parts: ['big-o-growth', 'hash-tables'] },
-  // Farm workers freed by productivity (causes), the factory they went to, the towns they moved into.
+  // Iron without wood, the mill that was built with it, then the town of mills.
   {
     id: 'library.history.industrial-revolution',
     parts: ['industrial-causes', 'factory-system', 'industrial-towns'],
@@ -82,33 +81,33 @@ export const LIBRARY_SERIES: readonly LibrarySeries[] = [
  * The model has one related slot per source revision, so a recipe appears as `from` at most once.
  */
 export const LIBRARY_RELATED: readonly LibraryRelatedLink[] = [
-  { from: 'seasons-elsewhere', to: 'seasons-limits', label: 'Where the simple tilt picture breaks down' },
-  { from: 'greenhouse', to: 'greenhouse-limits', label: 'Where the blanket picture breaks down' },
-  { from: 'stars-colour-brightness', to: 'stars-lifecycle', label: 'How stars age and end' },
-  { from: 'stars-lifecycle', to: 'black-hole-formation', label: 'How the heaviest stars end' },
-  { from: 'black-hole-formation', to: 'stars-lifecycle', label: 'How stars age and end' },
-  { from: 'black-hole-horizon', to: 'black-hole-evidence', label: 'How we know they exist' },
-  { from: 'black-hole-evidence', to: 'black-hole-horizon', label: 'What the edge of a black hole is' },
-  { from: 'exoplanet-transit', to: 'exoplanet-habitable-zone', label: 'Where liquid water could exist' },
-  { from: 'exoplanet-habitable-zone', to: 'exoplanet-transit', label: 'How such planets are found' },
-  { from: 'exoplanet-kinds', to: 'exoplanet-habitable-zone', label: 'What habitable does and does not mean' },
-  { from: 'attention-limits', to: 'long-input-cost', label: 'Why long inputs cost so much' },
-  { from: 'long-input-cost', to: 'attention-mechanism', label: 'How attention scores are made' },
-  { from: 'transformer-architecture', to: 'attention-mechanism', label: 'The attention step inside it' },
-  { from: 'mixture-of-experts', to: 'long-input-cost', label: 'Another way to keep models affordable' },
-  { from: 'token-embeddings', to: 'subword-tokens', label: 'How text is cut into tokens' },
-  { from: 'subword-tokens', to: 'token-embeddings', label: 'How tokens become numbers' },
-  { from: 'cold-start', to: 'filtering-approaches', label: 'The two ways a service picks what to suggest' },
-  { from: 'reinforcement-loop', to: 'discounted-reward', label: 'Why a good move can score badly at first' },
-  { from: 'roc-threshold', to: 'precision-recall', label: 'Two rates that pull against each other' },
-  { from: 'cardiac-cycle', to: 'blood-pressure', label: 'What sets the pressure in the vessels' },
-  { from: 'blood-pressure', to: 'cardiac-cycle', label: 'How each beat pushes blood' },
-  { from: 'oxygen-transport', to: 'cardiac-cycle', label: 'The pump that moves it' },
-  { from: 'reflex-arc', to: 'action-potential', label: 'The signal along a nerve' },
-  { from: 'rendering-pipeline', to: 'event-loop', label: 'How a page takes one message at a time' },
-  { from: 'event-loop', to: 'rendering-pipeline', label: 'From text to pixels' },
-  { from: 'hybrid-sorting', to: 'big-o-growth', label: 'How algorithms are compared' },
-  { from: 'steam-power', to: 'factory-system', label: 'How factories changed the way goods were made' },
-  { from: 'industrial-causes', to: 'industrial-debate', label: 'Why Europe pulled ahead' },
-  { from: 'industrial-debate', to: 'industrial-causes', label: 'Why industrialisation began where it did' },
+  { from: 'seasons-elsewhere', to: 'seasons-limits', label: 'The year the summer did not come' },
+  { from: 'greenhouse', to: 'greenhouse-limits', label: 'A box with glass lids, up on a mountain' },
+  { from: 'stars-colour-brightness', to: 'stars-lifecycle', label: 'The star that is too heavy' },
+  { from: 'stars-lifecycle', to: 'black-hole-formation', label: 'The flashes nobody could place' },
+  { from: 'black-hole-formation', to: 'stars-lifecycle', label: 'What a student worked out on a ship' },
+  { from: 'black-hole-horizon', to: 'black-hole-evidence', label: 'A bet about a black hole' },
+  { from: 'black-hole-evidence', to: 'black-hole-horizon', label: 'The line nothing comes back over' },
+  { from: 'exoplanet-transit', to: 'exoplanet-habitable-zone', label: 'The planet that was not there' },
+  { from: 'exoplanet-habitable-zone', to: 'exoplanet-transit', label: 'The star that wobbled' },
+  { from: 'exoplanet-kinds', to: 'exoplanet-habitable-zone', label: 'The planet that was not there' },
+  { from: 'attention-limits', to: 'long-input-cost', label: 'The man who sold network cards' },
+  { from: 'long-input-cost', to: 'attention-mechanism', label: 'The paper named after a Beatles song' },
+  { from: 'transformer-architecture', to: 'attention-mechanism', label: 'The paper named after a Beatles song' },
+  { from: 'mixture-of-experts', to: 'long-input-cost', label: 'The man who sold network cards' },
+  { from: 'token-embeddings', to: 'subword-tokens', label: 'The word it could not repeat' },
+  { from: 'subword-tokens', to: 'token-embeddings', label: 'Words and the company they keep' },
+  { from: 'cold-start', to: 'filtering-approaches', label: 'Paid to listen to every song' },
+  { from: 'reinforcement-loop', to: 'discounted-reward', label: 'A stone where nobody would put it' },
+  { from: 'roc-threshold', to: 'precision-recall', label: 'The librarian nobody wanted to hear' },
+  { from: 'cardiac-cycle', to: 'blood-pressure', label: 'A horse and a glass tube' },
+  { from: 'blood-pressure', to: 'cardiac-cycle', label: 'A tube into his own heart' },
+  { from: 'oxygen-transport', to: 'cardiac-cycle', label: 'A tube into his own heart' },
+  { from: 'reflex-arc', to: 'action-potential', label: 'A wire inside the nerve of a squid' },
+  { from: 'rendering-pipeline', to: 'event-loop', label: 'A language made in ten days' },
+  { from: 'event-loop', to: 'rendering-pipeline', label: 'The smile no browser could draw' },
+  { from: 'hybrid-sorting', to: 'big-o-growth', label: 'What a student showed within a week' },
+  { from: 'steam-power', to: 'factory-system', label: 'The mill in a man’s head' },
+  { from: 'industrial-causes', to: 'industrial-debate', label: 'The Emperor who had no need of machines' },
+  { from: 'industrial-debate', to: 'industrial-causes', label: 'Iron for cooking pots' },
 ];

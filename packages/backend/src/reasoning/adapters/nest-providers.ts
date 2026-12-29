@@ -88,7 +88,7 @@ export { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-mo
 export { makeAnthropicModelPort, type AnthropicSettings } from './anthropic/anthropic-model.js';
 export { configuredLivePictureWriterPort, configuredStoryPort, dispatchStaleAfterSeconds } from './streamed-call.js';
 export { type PictureAttachment, type PictureMediaType } from './anthropic/pictures.js';
-export { type PlainQuestion } from './plain-words.js';
+export { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 

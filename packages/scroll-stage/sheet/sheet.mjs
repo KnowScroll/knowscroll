@@ -1,5 +1,6 @@
 // Draws a sheet of things, places or a whole staging into a picture, so that a person can look at them.
 //   node sheet/sheet.mjs things person,coach out.png [--light night] [--unit 1.6] [--across 6]
+//   (person:monk draws that one look in every state, person:monk:1 only the first of them)
 //   node sheet/sheet.mjs places road,sea out.png
 //   node sheet/sheet.mjs staging story.json out.png [--at 0,1,20:0.5] [--above 412]   (20:0.5 is the 20th beat with its slider half way)
 import { readFileSync } from 'node:fs';

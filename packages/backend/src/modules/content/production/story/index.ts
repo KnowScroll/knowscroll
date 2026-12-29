@@ -1,5 +1,6 @@
 /** How a Scroll is made from its research: find the story, write it, prove it, stage it, and draw what the library lacks. Pure: no model is called here. */
 export type { StepRequest } from './step.js';
+export { EXPERT_READ_VERSION } from './expert-read.js';
 export { FACT_CHECK_VERSION } from './fact-check.js';
 export { SKETCH_CHECK_VERSION } from './sketch/sketch-check.js';
 export { SKETCH_WRITER_VERSION } from './sketch/sketch-writer.js';
