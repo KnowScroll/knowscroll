@@ -77,9 +77,9 @@ const L = STAGE_LIMITS;
 
 const SCENES = `SCENES: people and things in a place.
 {"kind": "scene", "place": "road", "year": 1750, "light": "dusk", "weather": "clear", "things": {"money": {"is": "coach", "state": "loaded"}, "riders": {"is": "rider", "look": "robber"}}, "beats": [...]}
-- "things" names everything the stage uses, once, with the state it starts in. The key is your own short word for it. At most ${String(L.thingsPerStage)}.
+- "things" names everything the stage uses, once, with the state it starts in, which is what it does on its first page. The key is your own short word for it. At most ${String(L.thingsPerStage)}.
 - Each beat: {"p": "p2", "shot": "approach", "main": "money", "from": "riders", "now": {"riders": "running"}}
-- The shot decides where things stand. You never give a position or a size.
+- The shot decides position and size: you give neither.
   alone (main): one thing, large.
   meet (left, right): two things face each other.
   approach (main, from): "from" comes up behind "main": it follows, chases, arrives.
@@ -87,15 +87,15 @@ const SCENES = `SCENES: people and things in a place.
   wide (things: 2 to 5): the place with all of them in it, all small: for arriving somewhere, not for what happens. At most one page in four.
   line-up (things: 2 to 6, no crowd): a row, read from left to right.
   many (main): a great number of one thing. Give the number in "now". Only for things with a count.
-  close (main, part): a detail. The picture moves close to one part.
+  close (main, part): the picture moves close to one part.
   in-hand (main): a small thing in an open hand.
   share (part, when, then): some of a hundred people inside the light: {"shot": "share", "part": 17, "when": "1801", "then": {"part": 54, "when": "1891"}}. Only for a percentage in the text. "inside": "town" puts them inside a town wall.
   quote: only for a paragraph that is a quotation. The words fill the screen and the place goes dark behind them.
-- "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often. What a thing does on its first page stands in its "state" under "things".
+- "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
 - The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
 - Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
-- "year" is the year this stage plays in, as a number (-490 for 490 BC, your best guess when the text only says "long ago"). Leave it out when the story has no time, such as how the tides work. Things, looks and places with years beside them are refused in any other year: 1846 has no office of today and no man in modern clothes.
+- "year" is the year this stage plays in, as a number (-490 for 490 BC, your best guess when the text only says "long ago"). Leave it out when the story has no time, such as how the tides work. Things, looks and places with years beside them are refused in any other year.
 - Places, with what always stands behind them:
 ${placeLines()}`;
 
@@ -118,7 +118,7 @@ const SKETCHES = `SKETCHES: pictures drawn for this story alone. Take one for ho
 - Show only what the text says about how it works. A sketch that shows it wrong is worse than none.`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
-- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is. At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label on one page of four at most. A sketch has no label: whoever draws it names its parts.
+- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is or why. At most ${String(L.labelLetters)} letters, and it must stand in the text. Use a label on one page of four at most. A sketch has no label: whoever draws it names its parts.
 - "number": "108" is a big number in the picture. Only a number of the first paragraph of this page that makes the reader stop, written as it is written there, with its unit when it needs one: "5 seconds", "£20,000". At most three times in a story.
 - "sign" letters a building, a ship or a page, with a word from the text.`;
 

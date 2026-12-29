@@ -537,7 +537,7 @@
         "things": {
           "gould": {
             "is": "person",
-            "look": "officer",
+            "look": "man",
             "state": "working"
           },
           "h1": {
@@ -595,6 +595,6 @@
   "questions": ["What happened to the people afterwards?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "794ca3ba2d2728c03fe23088dc5cb4fcdb437eef0aed4e7e78bb419190e139e1"
+    "sha256": "72c61dde5eb24acbd44ef7e8d1b2275df8b2cb7cdbe5820370a8dc1023f6de92"
   }
 }

@@ -16,6 +16,7 @@ export type Coat =
   | 'dress'
   | 'girl-dress'
   | 'bustle'
+  | 'crinoline'
   | 'gown'
   | 'habit'
   | 'royal'
@@ -51,6 +52,7 @@ export type Hat =
   | 'diadem'
   | 'scarf'
   | 'plumed'
+  | 'bonnet'
   | 'sailor'
   | 'kettle'
   | 'galea'
@@ -161,6 +163,8 @@ export const WARDROBES: Readonly<Record<PersonLook | Folk, Wardrobe>> = {
   woman: wears({ coat: 'dress', hair: 'bun', held: 'basket', extras: ['apron'], height: 0.96 }),
   gentleman: wears({ coat: 'tails', hat: 'top', held: 'cane' }),
   lady: wears({ coat: 'bustle', hat: 'plumed', hair: 'bun', held: 'parasol', extras: ['earring'], height: 0.97 }),
+  // A bonnet, a narrow waist and a skirt as wide as a bell; nothing in her hands but each other.
+  'lady-1800s': wears({ coat: 'crinoline', hat: 'bonnet', hair: 'bun', held: 'clasp', height: 0.97 }),
   worker: wears({ coat: 'shirt', hat: 'cap', feet: 'boot', extras: ['braces'] }),
   cook: wears({ coat: 'shirt', hat: 'chef', held: 'ladle', extras: ['apron'] }),
   boy: wears({ hat: 'cap', ...CHILD }),

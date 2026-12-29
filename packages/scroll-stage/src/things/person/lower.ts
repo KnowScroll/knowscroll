@@ -23,6 +23,7 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   dress: { along: 1.86, flare: 4.8, train: 0, waist: 2.3 },
   'girl-dress': { along: 1.15, flare: 4.4, train: 0, waist: 2.4 },
   bustle: { along: 1.92, flare: 5.2, train: 2.4, waist: 1.9 },
+  crinoline: { along: 1.9, flare: 8.6, train: 0.6, waist: 1.5, swell: 4.4 },
   gown: { along: 1.95, flare: 6.4, train: 5.5, waist: 1.9 },
   habit: { along: 1.82, flare: 3.4, train: 0, waist: 3.4 },
   royal: { along: 0.7, flare: 4, train: 0, waist: 3.8 },
@@ -69,6 +70,10 @@ function trim(pen: Pen, { hemFront, hemBack }: Skirt, coat: Coat, tones: Tones):
     line(pen, [at(0.08, 1.8), at(0.5, 1.8), at(0.92, 1.8)], tones.paper, 1.9);
     for (const share of [0.18, 0.34, 0.5, 0.66, 0.82]) dot(pen, ...at(share, 1.8), 0.36, tones.ink);
   }
+  // Two flounces round the bell of the skirt.
+  if (coat === 'crinoline')
+    for (const rise of [2.4, 6])
+      line(pen, [at(0.07, rise), at(0.5, rise), at(0.93, rise)], tones.cut, 0.55, [2.2, 0.7]);
   if (coat === 'gown') {
     line(pen, [at(0.06, 2.2), at(0.5, 2.2), at(0.94, 2.2)], tones.paper, 0.8);
     line(pen, [at(0.08, 4), at(0.5, 4), at(0.92, 4)], tones.cut, 0.45, [1.2, 1.4]);

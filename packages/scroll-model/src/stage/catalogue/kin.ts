@@ -13,7 +13,7 @@ const PEOPLE: Kin = [
   ['worker', 'modern-man', 'man-1700s', 'villager'],
   ['farmer', 'modern-man', 'villager'],
   ['woman', 'modern-woman', 'woman-1700s', 'villager-woman'],
-  ['lady', 'modern-woman', 'woman', 'woman-1700s', 'villager-woman'],
+  ['lady', 'lady-1800s', 'modern-woman', 'woman', 'woman-1700s', 'villager-woman'],
   ['soldier', 'soldier-1800s', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
   ['officer', 'soldier-1800s', 'soldier-1900s', 'modern-soldier', 'soldier-1700s', 'foot-soldier', 'roman'],
   ['scientist', 'man', 'man-1700s', 'robed'],

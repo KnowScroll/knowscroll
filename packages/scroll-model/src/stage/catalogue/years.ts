@@ -28,6 +28,8 @@ const PEOPLE: Partial<Record<PersonLook, Years>> = {
   gentleman: { from: 1790, to: 1930 },
   // The bustle and the hat with a plume.
   lady: { from: 1865, to: 1915 },
+  // The bonnet and the bell of a skirt before it.
+  'lady-1800s': { from: 1815, to: 1865 },
   worker: OLD_DRESS,
   farmer: { from: 1700, to: 1950 },
   cook: { from: 1820 },

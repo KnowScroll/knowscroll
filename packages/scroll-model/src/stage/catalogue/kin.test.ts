@@ -8,7 +8,7 @@ describe('a look in its year', () => {
     expect(lookInYear('person', 'lady', 2005)).toBe('modern-woman');
     expect(lookInYear('crowd', 'people', 1066)).toBe('villagers');
     expect(lookInYear('lamp', 'electric', 1850)).toBe('oil');
-    expect(lookInYear('person', 'lady', 1840)).toBe('woman');
+    expect(lookInYear('person', 'lady', 1840)).toBe('lady-1800s');
     expect(lookInYear('person', 'soldier', 1882)).toBe('soldier-1800s');
     expect(lookInYear('crowd', 'soldiers', 1882)).toBe('soldiers-1800s');
     expect(lookInYear('rider', 'soldier', 1882)).toBe('soldier-1800s');
