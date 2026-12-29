@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MANCHESTER_PARAGRAPHS, MANCHESTER_STAGING, MANCHESTER_TITLE } from '../test-support/manchester.js';
-import { checkStaging, type StagedParagraph } from './index.js';
+import { checkStaging, endsOnThread, type StagedParagraph } from './index.js';
 import { numbersIn, saysNumber, saysWords } from './said.js';
 
 const check = (staging: unknown, paragraphs: readonly StagedParagraph[]) =>
@@ -95,10 +95,19 @@ describe('checking a staging', () => {
     expect(faults(staging({ ...lamp, beats: lamp.beats.slice(0, 1) })).join()).toContain('no picture: p2');
   });
 
-  it('wants the thread in the first and in the last picture, and yellow', () => {
+  it('wants the thread in the first picture, and yellow', () => {
     const without = beats({ shot: 'alone', main: 'keeper', small: undefined });
     expect(faults(JSON.parse(JSON.stringify(staging(without)))).join()).toContain('first picture does not show "lamp"');
     expect(faults(staging(lamp, 'keeper')).join()).toContain('has nothing yellow on it');
+  });
+
+  it('knows whether the last picture shows the thread again, and refuses neither', () => {
+    const ends = (last: object): unknown => {
+      const read = check(JSON.parse(JSON.stringify(staging(beats({}, last)))), TEXT);
+      return read.ok && endsOnThread(read.staging);
+    };
+    expect(ends({})).toBe(true);
+    expect(ends({ shot: 'alone', main: 'keeper', small: undefined })).toBe(false);
   });
 
   it('lets nothing stand in a year in which it was not there, and says what was', () => {

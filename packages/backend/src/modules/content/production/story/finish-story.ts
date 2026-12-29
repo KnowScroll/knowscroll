@@ -1,28 +1,20 @@
 import { describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, type Ask } from './ask.js';
+import { askOnce, NoVerdict, type Ask } from './ask.js';
+import { retold, type Book } from './book.js';
 import { comparePictures } from './compare-pictures.js';
-import { followWords } from './follow-words.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
 import { pagesOf, paragraphIds, type Page } from './pages.js';
-import { arePublishable, badness, withRepeats, type Seen, type Verdict, type Verdicts } from './picture-check.js';
+import { arePublishable, badness, withRepeats, type Verdict, type Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
-import { cutToProven, mendUntilProven, type Proven } from './prove-story.js';
-import { checkSketches, type SketchedPages } from './sketch/sketch-check.js';
+import { cutToProven, mendUntilProven } from './prove-story.js';
+import { doubtsAbout, doubtsOf, isInFrame, withOldWords } from './safe-words.js';
+import { checkSketches } from './sketch/sketch-check.js';
 import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
-import { joined, STORY_LIMITS, type WrittenStory } from './story-writer.js';
-import { paragraphOfFault, wordFaults } from './word-faults.js';
+import { joined, STORY_LIMITS } from './story-writer.js';
+import { wordFaults } from './word-faults.js';
 import { askForFit, askToMendFit, readFit, type DrawnPage, type FitRound } from './words-to-pictures.js';
 
-/** A story with its pictures, page by page. */
-interface Book {
-  readonly story: WrittenStory;
-  readonly pages: readonly Page[];
-  readonly staging: Staging;
-  readonly seen: Seen;
-  readonly verdicts: Verdicts;
-  readonly sketched: SketchedPages;
-}
 export interface FinishedStory {
   readonly told: ToldStory;
   /** A picture for every paragraph. */
@@ -31,45 +23,23 @@ export interface FinishedStory {
   readonly verdicts: Verdicts;
 }
 
-/** The same book in other words. `left` names the pages it still has by their old ids. Null when its pictures cannot follow. */
-function retold(book: Book, story: WrittenStory, left: readonly string[]): Book | null {
-  const pages = pagesOf(story);
-  const staging = pages.length === left.length ? followWords(book.staging, left, { title: story.title, pages }) : null;
-  if (staging === null) return null;
-  const moved = <Value>(all: Readonly<Record<string, Value>>): Readonly<Record<string, Value>> =>
-    Object.fromEntries(
-      left.flatMap((id, index) => {
-        const [value, now] = [all[id], pages[index]?.id];
-        return value === undefined || now === undefined ? [] : [[now, value]];
-      }),
-    );
-  return {
-    story,
-    pages,
-    staging,
-    seen: moved(book.seen),
-    verdicts: moved(book.verdicts),
-    sketched: moved(book.sketched),
-  };
-}
-
-/** Where a new sentence could not be proven, or code found something wrong, the page gets back the words it had: they were proven before. */
-function withOldWords(old: WrittenStory, left: readonly string[], { story, unproven, truth }: Proven): WrittenStory {
-  const before = new Map(paragraphIds(old).map((id, at) => [id, old.paragraphs[at]]));
-  const wrong = new Set([...unproven.map(({ sentence }) => sentence.at), ...truth.map(paragraphOfFault)]);
-  const inFrame = (part: 'title' | 'dek'): string =>
-    wrong.has(part) || truth.some(({ at }) => at === part) ? old[part] : story[part];
-  const paragraphs = story.paragraphs.map((paragraph, at) =>
-    wrong.has(at) ? (before.get(left[at] ?? '') ?? paragraph) : paragraph,
-  );
-  return { ...story, title: inFrame('title'), dek: inFrame('dek'), paragraphs };
-}
-
 const wrongIn = (verdict: Verdict | undefined): string =>
   verdict === undefined || verdict.verdict === 'good' ? '' : `${verdict.verdict}: ${verdict.why}`;
 
-/** Each page told as the moment its picture shows, and every sentence proven again; or the book as it was when that does not work out. */
-async function fitted(ask: Ask, research: StoryResearch, plan: StoryPlan, book: Book, round: FitRound): Promise<Book> {
+/** The book in its new words, and the book as it was with what the checks have found out about its own words since. */
+interface Fitted {
+  readonly before: Book;
+  readonly after: Book;
+}
+
+/** Each page told as the moment its picture shows, and every sentence proven again; or twice the book as it was when that does not work out. */
+async function fitted(
+  ask: Ask,
+  research: StoryResearch,
+  plan: StoryPlan,
+  book: Book,
+  round: FitRound,
+): Promise<Fitted> {
   const { story, pages, staging, seen, verdicts } = book;
   const shown = describeStaging(staging);
   const drawn = pages.map((page): DrawnPage => {
@@ -87,45 +57,78 @@ async function fitted(ask: Ask, research: StoryResearch, plan: StoryPlan, book: 
     mend: (reply, faults) => askToMendFit(input, round, reply, faults),
   });
   const fit = result.ok ? result : readFit(answer, story, { strictly: false, may });
-  if (!fit.ok) return book;
+  if (!fit.ok) return { before: book, after: book };
+  const { left } = fit.value;
   const proven = await mendUntilProven(ask, fit.value.story, chosen, research.passages, `${round}ted`);
-  const safe = withOldWords(story, fit.value.left, proven);
-  // Old words beside new ones: what code can check is checked once more. No model has to say again that they are true.
-  const { truth } = wordFaults(safe, { ...chosen, passages: research.passages });
-  const cut = cutToProven({ story: safe, unproven: [], truth });
-  const now = retold(book, safe, fit.value.left);
-  if (!cut.ok || now === null) return book;
-  const ids = paragraphIds(safe);
-  return (
-    retold(
-      now,
-      cut.value.story,
-      cut.value.kept.map((at) => ids[at] ?? ''),
-    ) ?? book
-  );
+  const safe = withOldWords(story, left, proven);
+  // Old words beside new ones: what code can check is checked once more.
+  const { truth } = wordFaults(safe.story, { ...chosen, passages: research.passages });
+  const cut = cutToProven({ story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth });
+  const ids = paragraphIds(safe.story);
+  const whole = cut.ok ? retold(book, safe.story, left) : null;
+  const kept = cut.ok ? cut.value.kept.map((at) => ids[at] ?? '') : [];
+  const now = cut.ok && whole !== null ? retold(whole, cut.value.story, kept) : null;
+  // The check read the old words too, wherever they had not changed. What it found there does not go away when the new ones are dropped.
+  const before = { ...book, doubts: { ...book.doubts, ...doubtsAbout(story, left, proven.refused) } };
+  if (now === null) return { before, after: before };
+  return { before, after: { ...now, doubts: doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story)) } };
 }
 
 /** The words are new, so every picture is compared with them again: what a program drew by its program, everything else by what stands in it. */
-async function comparedAgain(ask: Ask, plan: StoryPlan, book: Book, round: 'fitted' | 'refitted'): Promise<Book> {
+async function comparedAgain(
+  ask: Ask,
+  plan: StoryPlan,
+  book: Book,
+  round: 'fitted' | 'refitted' | 'joined',
+  isNew: (page: Page) => boolean = () => true,
+): Promise<Book> {
   // What was asked of a picture is past. Only what the words say now counts.
   const pages = book.pages.map((page) => ({ ...page, see: '' }));
   const input = { title: book.story.title, pages, thread: plan.thread };
-  const asked = pages.filter(({ id, quote }) => !quote && !(id in book.sketched)).map(({ id }) => id);
+  const fresh = pages.filter((page) => !page.quote && isNew(page)).map(({ id }) => id);
+  const asked = fresh.filter((id) => !(id in book.sketched));
+  const sketched = Object.fromEntries(Object.entries(book.sketched).filter(([id]) => fresh.includes(id)));
   const [compared, checked] = await Promise.all([
     comparePictures(ask, `right-${round}`, { input, staging: book.staging, asked, seen: book.seen }, READERS),
-    checkSketches(ask, `right-sketch-${round}`, input, book.sketched),
+    checkSketches(ask, `right-sketch-${round}`, input, sketched),
   ]);
-  return { ...book, verdicts: withRepeats(book.staging, { ...compared, ...checked }) };
+  const known = Object.fromEntries(Object.entries(book.verdicts).filter(([id]) => !fresh.includes(id)));
+  const all: Verdicts = { ...known, ...compared, ...checked };
+  // In the order of the pages: they go to a person who reads them beside the story.
+  const inOrder = Object.fromEntries(
+    pages.flatMap(({ id }) => (all[id] === undefined ? [] : [[id, all[id]] as const])),
+  );
+  return { ...book, verdicts: withRepeats(book.staging, inOrder) };
+}
+
+/** The verdicts with the doubts among them: whoever reviews the story, and the rule it is released by, hear of both in the same way. */
+const verdictsOf = ({ verdicts, doubts }: Book): Verdicts => ({
+  ...verdicts,
+  ...Object.fromEntries(Object.entries(doubts).map(([id, why]) => [id, { verdict: 'false' as const, why, do: '' }])),
+});
+
+/** The book before this step was proven and has its verdicts. A check that nobody can read is no reason to lose it. */
+async function orAsBefore(book: Book, step: () => Promise<Book>): Promise<Book> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof NoVerdict) return book;
+    throw error;
+  }
 }
 
 /** At most twice: a page that does not fit after the first time is worth one more try, or goes. */
 async function fittedAndCompared(ask: Ask, research: StoryResearch, plan: StoryPlan, drawn: Book): Promise<Book> {
-  const once = await comparedAgain(ask, plan, await fitted(ask, research, plan, drawn, 'fit'), 'fitted');
-  if (arePublishable(once.verdicts)) return once;
-  const again = await fitted(ask, research, plan, once, 'refit');
-  if (again === once) return once;
-  const twice = await comparedAgain(ask, plan, again, 'refitted');
-  return badness(twice.verdicts) <= badness(once.verdicts) ? twice : once;
+  const once = await orAsBefore(drawn, async () => {
+    const { after } = await fitted(ask, research, plan, drawn, 'fit');
+    return comparedAgain(ask, plan, after, 'fitted');
+  });
+  if (arePublishable(verdictsOf(once))) return once;
+  return orAsBefore(once, async () => {
+    const { before, after } = await fitted(ask, research, plan, once, 'refit');
+    const twice = await comparedAgain(ask, plan, after, 'refitted');
+    return badness(verdictsOf(twice)) <= badness(verdictsOf(before)) ? twice : before;
+  });
 }
 
 const isWrong = ({ verdict }: Verdict): boolean => verdict === 'false' || verdict === 'unreadable';
@@ -145,6 +148,8 @@ function withoutBadPictures(book: Book): Book {
     const at = left.pages.findIndex((page) => page.id === id);
     const [before, own] = [left.story.paragraphs[at - 1], left.story.paragraphs[at]];
     if (before === undefined || own === undefined) return left;
+    // Words in doubt stay where the doubt is told.
+    if (id in left.doubts) return left;
     const both = joined(before, own, isWrong(verdict) ? MOST_WORDS_OF_TWO : STORY_LIMITS.paragraphWords);
     if (both === null) return left;
     const paragraphs = [...left.story.paragraphs.slice(0, at - 1), both, ...left.story.paragraphs.slice(at + 1)];
@@ -160,11 +165,17 @@ export async function finishStory(
   told: ToldStory,
   staged: StagedPages,
 ): Promise<FinishedStory> {
-  const drawn: Book = { story: told.story, pages: pagesOf(told.story), ...staged };
-  const book = withoutBadPictures(await fittedAndCompared(ask, research, told.plan, drawn));
+  const drawn: Book = { story: told.story, pages: pagesOf(told.story), ...staged, doubts: {} };
+  const whole = await fittedAndCompared(ask, research, told.plan, drawn);
+  const shorter = withoutBadPictures(whole);
+  // A page that took in the words of another one was never compared with them.
+  const before = new Set(whole.pages.map(({ text }) => text));
+  const book = await orAsBefore(whole, () =>
+    comparedAgain(ask, told.plan, shorter, 'joined', ({ text }) => !before.has(text)),
+  );
   return {
     told: { plan: told.plan, story: book.story },
     staging: book.staging,
-    verdicts: book.verdicts,
+    verdicts: verdictsOf(book),
   };
 }

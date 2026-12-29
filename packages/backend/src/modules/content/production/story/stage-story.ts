@@ -50,15 +50,21 @@ const writePictures = (
   name: string,
   request: StepRequest,
   over?: string,
-): Promise<Answered<WrittenStaging>> =>
-  askOnce(ask, {
+): Promise<Answered<WrittenStaging>> => {
+  let slips: 'told' | 'let-pass' = 'told';
+  return askOnce(ask, {
     name,
     request,
-    read: (answer) => readPictures(answer, input),
+    read: (answer) => {
+      const read = readPictures(answer, input, slips);
+      slips = 'let-pass';
+      return read;
+    },
     mend: (answer, faults) => askToMendPictures(input, answer, faults),
     lay: layPictures,
     ...(over === undefined ? {} : { over }),
   });
+};
 
 interface Pictures {
   readonly answer: string;
@@ -92,7 +98,7 @@ async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: See
   const whole = badness(verdictsOf(after)) < badness(verdictsOf(before)) ? after : before;
   const mixed = betterOfTwo(asTry(before), asTry(after));
   if (mixed === null) return whole;
-  const read = readPictures(mixed.answer, input);
+  const read = readPictures(mixed.answer, input, 'let-pass');
   if (!read.ok) return whole;
   const drawn = await drawMissing(ask, eyes, input, read.value, madeInBoth(after.made, before.made), 'both');
   const looked = lookedAtBoth(before.looked, after.looked, mixed.mended);

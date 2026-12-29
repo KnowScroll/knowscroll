@@ -1,5 +1,5 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
-import { askOnce, type Ask } from '../ask.js';
+import { askOnce, NoVerdict, type Ask } from '../ask.js';
 import { readVerdicts, type Verdicts } from '../picture-check.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import type { StepRequest, StepResult } from '../step.js';
@@ -95,7 +95,7 @@ export async function checkSketches(
         read: (reply) => readSketchVerdicts(reply, drawn),
         mend: () => request,
       });
-      if (!result.ok) throw new Error(`the model that checks the sketches gave no verdict (${step})`);
+      if (!result.ok) throw new NoVerdict(`the model that checks the sketches gave no verdict (${step})`);
       return result.value;
     }),
   );

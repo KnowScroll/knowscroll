@@ -25,7 +25,8 @@ export const STORY_LIMITS = {
   copyRun: 12,
 } as const;
 
-const MOST_CITES = 6;
+/** As many as the document takes. */
+const MOST_CITES = 8;
 const cites = z.array(z.string().regex(/^e\d{1,3}$/u)).max(MOST_CITES);
 /** What somebody standing there has before their eyes: whoever draws the paragraph works from it, and no reader gets it. */
 const see = z.string().min(4).max(240);
@@ -187,15 +188,16 @@ function shaped(story: unknown): StepResult<WrittenStory> {
   return { ok: true, value: { ...parsed.data, paragraphs: withoutHeld(paragraphs) } };
 }
 
-/** Both as one paragraph under the picture of the first. Null for a quotation, which stands alone, and when it gets longer than `most` words. */
+/** Both as one paragraph under the picture of the first. Null for a quotation, which stands alone, and when it gets too long or rests on too much. */
 export function joined(one: Paragraph, other: Paragraph, most: number): Paragraph | null {
   if ('quote' in one || 'quote' in other) return null;
   const text = `${one.text} ${other.text}`;
-  if (countWords(text) > most || text.length > SCROLL_SIZE.paragraphLetters) return null;
+  const cites = [...new Set([...one.cites, ...other.cites])];
+  if (countWords(text) > most || text.length > SCROLL_SIZE.paragraphLetters || cites.length > MOST_CITES) return null;
   return {
     text,
     strong: strongIn(text, [...one.strong, ...other.strong]),
-    cites: [...new Set([...one.cites, ...other.cites])].slice(0, MOST_CITES),
+    cites,
     see: one.see,
   };
 }

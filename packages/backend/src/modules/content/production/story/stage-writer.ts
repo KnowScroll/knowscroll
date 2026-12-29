@@ -1,4 +1,4 @@
-import { checkStaging, shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
+import { checkStaging, endsOnThread, shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
 import {
   STAGE_LANGUAGE_VERSION,
   STAGE_LIMITS,
@@ -196,7 +196,7 @@ const withoutYear = (stages: readonly unknown[], text: string): readonly Fault[]
       })
     : [];
 
-function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenStaging> {
+function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepResult<WrittenStaging> {
   const wanted = Object.fromEntries(Object.entries(reply.make ?? {}).filter(([name]) => shows(reply.stages, name)));
   const names = Object.keys(wanted);
   if (names.length > MOST_WANTED)
@@ -222,17 +222,36 @@ function judge(reply: StageReply, input: StageWriterInput): StepResult<WrittenSt
     text.whole,
     input.pages,
   );
-  const undated = withoutYear(reply.stages, text.whole);
-  if (checked.ok && undated.length === 0) return { ok: true, value: { staging: checked.staging, wanted } };
-  return { ok: false, faults: [...(checked.ok ? [] : checked.faults), ...undated] };
+  const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
+  if (checked.ok && slips === 'told' && !endsOnThread(checked.staging))
+    faults.push({ at: 'thread', problem: `the last picture does not show "${thread}"; the story ends with it` });
+  return checked.ok && faults.length === 0
+    ? { ok: true, value: { staging: checked.staging, wanted } }
+    : { ok: false, faults };
 }
 
-export function readPictures(reply: string, input: StageWriterInput): StepResult<WrittenStaging> {
+/** What is worth telling once, and no reason to lose a story when it stays. */
+type Slips = 'told' | 'let-pass';
+
+export function readPictures(
+  reply: string,
+  input: StageWriterInput,
+  slips: Slips = 'told',
+): StepResult<WrittenStaging> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
   const shape = StageReplyShape.safeParse(withPlainIds(json.value));
   if (!shape.success) return { ok: false, faults: shapeFaults(shape.error.issues) };
-  return judge(shape.data, input);
+  return judge(shape.data, input, slips);
+}
+
+/** One thing sent alone is that thing put right. What the beats still show, and were not sent again, is still there. */
+function thingsOfBoth(before: Readonly<Record<string, unknown>>, after: Readonly<Record<string, unknown>>): object {
+  const [had, sent] = [Fields.safeParse(before.things), Fields.safeParse(after.things)];
+  if (!had.success || !sent.success || after.beats !== undefined) return {};
+  const beats = JSON.stringify(before.beats);
+  const shown = Object.entries(had.data).filter(([id]) => beats.includes(`"${id}"`));
+  return { things: { ...Object.fromEntries(shown), ...sent.data } };
 }
 
 /** A repair names what it changes: a whole stage or thing, or single fields of one. */
@@ -240,7 +259,8 @@ function laidOver(old: unknown, mend: unknown): unknown {
   if (mend === undefined) return old;
   const [before, after] = [Fields.safeParse(old), Fields.safeParse(mend)];
   // A stage that says of what kind it is comes whole: what it leaves out is gone.
-  return before.success && after.success && after.data.kind === undefined ? { ...before.data, ...after.data } : mend;
+  if (!before.success || !after.success || after.data.kind !== undefined) return mend;
+  return { ...before.data, ...after.data, ...thingsOfBoth(before.data, after.data) };
 }
 
 const Named = z.looseObject({ beats: z.array(z.looseObject({ p: z.string() })) });

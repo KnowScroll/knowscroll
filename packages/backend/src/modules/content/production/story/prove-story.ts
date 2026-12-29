@@ -1,12 +1,13 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { EvidencePassage } from '../evidence.js';
-import { askOnce, type Answered, type Ask } from './ask.js';
+import { askOnce, NoVerdict, type Answered, type Ask } from './ask.js';
 import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
 import {
   askForFacts,
   askToMendFacts,
   factFaults,
   readFacts,
+  sentencesOf,
   withoutWrong,
   type Shorter,
   type Unproven,
@@ -24,7 +25,7 @@ interface Examined {
 /** An unreadable check proves nothing. */
 function verdictOf(name: string, { result }: Answered<readonly Unproven[]>): readonly Unproven[] {
   if (result.ok) return result.value;
-  throw new Error(`the ${name} check gave no verdict: ${result.faults.map(({ problem }) => problem).join('; ')}`);
+  throw new NoVerdict(`the ${name} check gave no verdict: ${result.faults.map(({ problem }) => problem).join('; ')}`);
 }
 
 /** Two readings of an expert find what one of them misses. */
@@ -98,11 +99,16 @@ const ROUNDS = {
   refitted: FITTED('refitted'),
 } as const;
 
-/** The words after their repairs, and what is still wrong with them. */
-export interface Proven {
+/** A story, and what is still wrong with it. */
+export interface Judged {
   readonly story: WrittenStory;
   readonly unproven: readonly Unproven[];
   readonly truth: readonly Fault[];
+}
+/** The words after their repairs. */
+export interface Proven extends Judged {
+  /** Every sentence that a check refused on the way and that did not pass the last one: also those that a repair took out. */
+  readonly refused: readonly Unproven[];
 }
 
 /**
@@ -119,6 +125,7 @@ export async function mendUntilProven(
   const whole = { ...input, passages: research };
   let story = written;
   let found = await examine(ask, check, story, whole);
+  let refused = found.unproven;
   for (const { mend, check } of repairs) {
     const wrong = [...found.truth, ...factFaults(found.unproven), ...(mend === styleToo ? found.style : [])];
     if (wrong.length === 0) break;
@@ -126,27 +133,38 @@ export async function mendUntilProven(
     const mended = readWords(layWords(before, await ask(mend, askToMendWords(input, before, wrong))));
     if (!mended.ok) continue;
     const after = onlyMended(story, mended.value, wrong);
-    if (!mayCutAnew && !standsAsBefore(story, after)) continue;
-    story = after;
+    const next = mayCutAnew ? after : underItsPictures(story, after);
+    if (next === null) continue;
+    story = next;
     found = await examine(ask, check, story, whole);
+    refused = [...stillGone(refused, story), ...found.unproven];
   }
-  return { story, unproven: found.unproven, truth: found.truth };
+  return { story, unproven: found.unproven, truth: found.truth, refused };
 }
 
-/** The same paragraphs under the same pictures, whatever they say. */
-const standsAsBefore = (before: WrittenStory, after: WrittenStory): boolean =>
-  before.paragraphs.length === after.paragraphs.length &&
-  before.paragraphs.every(({ see }, index) => see === after.paragraphs[index]?.see);
+/** The refused sentences that this story does not have any more. What stands in it was checked again. */
+function stillGone(refused: readonly Unproven[], story: WrittenStory): readonly Unproven[] {
+  const texts = new Set(sentencesOf(story).map(({ text }) => text));
+  return refused.filter(({ sentence }) => !texts.has(sentence.text));
+}
+
+/** The pictures are finished, so a paragraph keeps what it lets us see, whatever the repair says of it. Null when paragraphs came or went. */
+function underItsPictures(before: WrittenStory, after: WrittenStory): WrittenStory | null {
+  if (before.paragraphs.length !== after.paragraphs.length) return null;
+  const paragraphs = after.paragraphs.map((paragraph, index) => ({
+    ...paragraph,
+    see: before.paragraphs[index]?.see ?? paragraph.see,
+  }));
+  return { ...after, paragraphs };
+}
 
 /**
  * What is still untrue is cut out. It leaves a gap in the telling and is therefore the last thing to do. It fails when too little is left,
  * or when the title is wrong.
  */
-export function cutToProven({ story, unproven, truth }: Proven): StepResult<Shorter> {
-  if (unproven.length + truth.length === 0)
-    return { ok: true, value: { story, kept: story.paragraphs.map((_, index) => index) } };
+export function cutToProven({ story, unproven, truth }: Judged): StepResult<Shorter> {
   const cut = withoutWrong(story, unproven, truth);
-  return cut !== null && isWhole(cut.story)
-    ? { ok: true, value: cut }
-    : { ok: false, faults: [...truth, ...factFaults(unproven)] };
+  if (cut !== null && isWhole(cut.story)) return { ok: true, value: cut };
+  const tooShort: Fault = { at: 'paragraphs', problem: 'too little of the story is left' };
+  return { ok: false, faults: [...truth, ...factFaults(unproven), tooShort] };
 }

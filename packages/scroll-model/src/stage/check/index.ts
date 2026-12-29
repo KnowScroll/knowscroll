@@ -136,18 +136,13 @@ function checkChanges(stage: Stage, faults: Faults): void {
   });
 }
 
-/** The yellow thing is in the first and the last picture, and nothing else is yellow. */
+/** The yellow thing is in the first picture, and nothing else is yellow. */
 function checkThread(staging: Staging, faults: Faults): void {
   const { thread, stages } = staging;
   const where = faults.at('thread');
   const first = stages[0];
-  const last = stages.at(-1);
-  if (first === undefined || last === undefined) return;
+  if (first === undefined) return;
   where.need(threadIn(first, 0, thread), `the first picture does not show "${thread}"; the story begins with it`);
-  where.need(
-    threadIn(last, last.beats.length - 1, thread),
-    `the last picture does not show "${thread}"; the story ends with it`,
-  );
   stages.forEach((stage, index) => {
     if (stage.kind !== 'scene') return;
     const thing = stage.things[thread];
@@ -163,6 +158,12 @@ function checkThread(staging: Staging, faults: Faults): void {
         );
     }
   });
+}
+
+/** A story is best when its last picture shows the yellow thing again. That is craft: a story that ends on something else is not wrong. */
+export function endsOnThread({ thread, stages }: Staging): boolean {
+  const last = stages.at(-1);
+  return last !== undefined && threadIn(last, last.beats.length - 1, thread);
 }
 
 function threadIn(stage: Stage, beat: number, thread: string): boolean {

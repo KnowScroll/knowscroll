@@ -342,6 +342,21 @@ describe('the pictures step', () => {
         ok: true,
       });
   });
+  it('puts one thing right that was sent alone, and keeps the others', () => {
+    const things = { lamp: { is: 'lighthouse-of-stone', state: 'lit' }, boat: { is: 'boat' } };
+    const beats = [{ p: 'p1', shot: 'beside', main: 'lamp', small: 'boat' }, scene.beats[1]];
+    const wrong = reply({ ...scene, things, beats });
+    expect(readPictures(wrong, input).ok).toBe(false);
+    const mend = JSON.stringify({ stages: { 0: { things: { lamp: { is: 'lighthouse', state: 'lit' } } } } });
+    expect(problems(readPictures(layPictures(wrong, mend), input))).toBe('');
+  });
+  it('is told once that the story does not end on its yellow thing', () => {
+    const row = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((id) => [id, { is: 'boat' }]));
+    const last = { ...scene, things: row, beats: [{ p: 'p2', shot: 'line-up', things: Object.keys(row) }] };
+    const answer = JSON.stringify({ thread: 'lamp', stages: [{ ...scene, beats: [scene.beats[0]] }, last] });
+    expect(problems(readPictures(answer, input))).toBe('the last picture does not show "lamp"; the story ends with it');
+    expect(readPictures(answer, input, 'let-pass')).toMatchObject({ ok: true });
+  });
   it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
     const thorn = { words: 'a small thorn', height: 2 };
     const stage = { ...scene, things: { ...scene.things, thorn: { drawn: 'thorn' } } };

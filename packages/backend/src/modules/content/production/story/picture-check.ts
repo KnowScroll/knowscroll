@@ -141,9 +141,15 @@ export function askWhetherRight(
 export function readVerdicts(reply: string, asked: readonly string[]): StepResult<Verdicts> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
-  const verdicts = z.record(z.string(), Verdict).safeParse(json.value);
-  const missing = asked.filter((id) => !verdicts.success || verdicts.data[id] === undefined);
-  if (verdicts.success && missing.length === 0) return { ok: true, value: verdicts.data };
+  // Whatever else the answer holds was not asked for, and must not change what is known about another picture.
+  const all = z.record(z.string(), z.unknown()).safeParse(json.value);
+  const verdicts = asked.flatMap((id) => {
+    const verdict = Verdict.safeParse(all.success ? all.data[id] : undefined);
+    return verdict.success ? [[id, verdict.data] as const] : [];
+  });
+  if (verdicts.length === asked.length) return { ok: true, value: Object.fromEntries(verdicts) };
+  const told = new Set(verdicts.map(([id]) => id));
+  const missing = asked.filter((id) => !told.has(id));
   return { ok: false, faults: [{ at: missing.join(', '), problem: 'this picture has no verdict' }] };
 }
 

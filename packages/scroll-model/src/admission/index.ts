@@ -5,4 +5,11 @@
  */
 export { checkScroll, sealScroll, stagedParagraphs } from '../scroll/check.js';
 export { numbersIn, saysNumber, saysWords } from '../stage/check/said.js';
-export { checkStaging, shapeFaults, type Checked, type Fault, type StagedParagraph } from '../stage/check/index.js';
+export {
+  checkStaging,
+  endsOnThread,
+  shapeFaults,
+  type Checked,
+  type Fault,
+  type StagedParagraph,
+} from '../stage/check/index.js';

@@ -32,6 +32,9 @@ export interface Answered<Value> {
   readonly result: StepResult<Value>;
 }
 
+/** A check that nobody could read, after its repairs. It proves nothing, so whatever was to be checked must not go on as if it were right. */
+export class NoVerdict extends Error {}
+
 /** One question with at most two repairs. */
 export async function askOnce<Value>(ask: Ask, step: Mendable<Value>): Promise<Answered<Value>> {
   const { name, request, read, mend, lay, over } = step;
