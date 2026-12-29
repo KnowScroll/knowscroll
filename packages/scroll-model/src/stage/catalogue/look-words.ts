@@ -26,7 +26,7 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   },
   snake: { cobra: 'a cobra', grass: 'a grass snake' },
   bird: { gull: 'gulls', crow: 'crows', pigeon: 'pigeons' },
-  house: { town: 'a town house', cottage: 'a cottage', modern: 'a modern house' },
+  house: { town: 'a town house', cottage: 'a cottage', modern: 'a modern house', timber: 'a wooden house' },
   palace: { palace: 'a palace', parliament: 'a parliament building', courthouse: 'a courthouse' },
   tower: { stone: 'a stone tower', radio: 'a radio mast', office: 'an office tower' },
   bridge: { stone: 'a stone bridge', iron: 'an iron bridge' },

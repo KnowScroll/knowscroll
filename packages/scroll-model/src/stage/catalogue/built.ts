@@ -5,13 +5,13 @@ export const BUILT = {
   house: {
     size: [70, 74],
     rest: 'ground',
-    looks: ['town', 'cottage', 'modern'],
+    looks: ['town', 'cottage', 'modern', 'timber'],
     states: ['dark', 'lit', 'treasure'],
     canBeThread: true,
     parts: { door: [0.5, 0.18], window: [0.3, 0.45], treasure: [0.4, 0.22] },
     outside: true,
     words: 'a house',
-    note: 'treasure is a town house at night with a strongbox in its large lit window',
+    note: 'town is a brick town house of 1700 to 1900; cottage is thatched, in old countryside; timber is a wooden town house with a porch, of about 1900; modern is a plain house of today; treasure is a town house at night with a strongbox in its large lit window',
   },
   bank: {
     size: [176, 204],
