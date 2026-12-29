@@ -37,21 +37,27 @@ function drawFullMoon(pen: Pen): void {
   ]);
 }
 
-/** The sun is there by day; at night there are always stars, and the moon this stage asks for. */
-type Hanging = 'sun' | 'crescent' | 'full' | 'stars' | null;
+/** The sun is there by day, and at night there are always stars. */
+type Hanging = 'sun' | 'stars' | null;
 function hanging({ palette, sky }: PlaceView): Hanging {
-  if (palette.disc === 'moon') return sky.moon === 'none' ? 'stars' : sky.moon;
+  if (palette.disc === 'moon') return 'stars';
   return palette.disc === 'sun' && sky.sun ? 'sun' : null;
 }
-/** What the water gives back of the sky. */
-export function mirrored(view: PlaceView): 'sun' | 'moon' | null {
-  const there = hanging(view);
-  if (there === null || there === 'stars') return null;
-  return there === 'sun' ? 'sun' : 'moon';
+/** What the water gives back of the sky, and how strongly. */
+export function mirrored({ palette, sky }: PlaceView): { readonly of: 'sun' | 'moon'; readonly alpha: number } | null {
+  if (palette.disc === 'sun') return sky.sun ? { of: 'sun', alpha: 1 } : null;
+  return palette.disc === 'moon' && sky.risen > 0 ? { of: 'moon', alpha: sky.risen } : null;
 }
 export function drawSky(pen: Pen, view: PlaceView): void {
   const there = hanging(view);
   drawBands(pen, `${view.light} ${String(there)}`, view.palette.sky, there);
+  const { moon, risen } = view.sky;
+  if (there !== 'stars' || risen === 0) return;
+  pen.save();
+  pen.fade(risen);
+  if (moon === 'full') drawFullMoon(pen);
+  else drawMoon(pen);
+  pen.restore();
 }
 
 /** Bands of wash carved into each other: each has cuts above its edge, and cuts of the band before it below. */
@@ -98,8 +104,6 @@ export function drawBands(pen: Pen, name: string, bands: Bands, there: Hanging =
       for (let star = 0; star < 64; star += 1) {
         dot(sheet, next() * STAGE_WIDTH, -130 - next() * (TOP - 150), 0.5 + next() * next() * 1.1, '#CBD3D6');
       }
-      if (there === 'crescent') drawMoon(sheet);
-      if (there === 'full') drawFullMoon(sheet);
     },
   );
 }

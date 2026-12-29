@@ -40,14 +40,17 @@ export function drawGlints(pen: Pen, view: PlaceView, top: number): void {
   const there = mirrored(view);
   if (there === null) return;
   // The broken image of the sun or the moon, under where it stands.
-  const sun = there === 'sun';
+  const sun = there.of === 'sun';
   const image: Gouge[] = [];
   for (let line = 0; line < 8; line += 1) {
     const width = (sun ? 46 - line * 4 : 22 - line * 2) + Math.sin(time * 2.2 + line * 2) * (sun ? 7 : 4);
     const x = (sun ? 292 : 345) - width / 2 + Math.sin(time + line) * 3;
     image.push([x, top + 4 + line * ((-top - 8) / 8), width, sun ? 1.3 : 0.8]);
   }
+  pen.save();
+  pen.fade(there.alpha);
   cuts(pen, sun ? GLINT : '#8C9AA2', image);
+  pen.restore();
 }
 
 /** The water nearest the reader, which a hull sits in. */

@@ -246,8 +246,13 @@ describe('where the layout puts things', () => {
         },
       ],
     });
-    expect(sceneAt(Staging.parse(night({})), 1).sky).toEqual({ sun: true, moon: 'full' });
-    expect(sceneAt(Staging.parse(night({ other: { is: 'moon' } })), 1).sky).toEqual({ sun: false, moon: 'none' });
+    expect(sceneAt(Staging.parse(night({})), 1).sky).toEqual({ sun: true, moon: 'full', risen: 1 });
+    expect(sceneAt(Staging.parse(night({})), 0).sky).toEqual({ sun: true, moon: 'full', risen: 0 });
+    expect(sceneAt(Staging.parse(night({ other: { is: 'moon' } })), 1).sky).toEqual({
+      sun: false,
+      moon: 'none',
+      risen: 0,
+    });
   });
 
   it('puts what cannot float on dry ground', () => {
@@ -274,8 +279,12 @@ describe('where the layout puts things', () => {
 describe('the reading position', () => {
   const staging = prepareStaging(Staging.parse(MANCHESTER_STAGING));
 
-  it('shows the first picture on the cover', () => {
-    expect(pictureAt(staging, 0)).toEqual(pictureAt(staging, 1));
+  it('shows the first picture on the cover, and its moon when the title has gone', () => {
+    const first = pictureAt(staging, 1);
+    if (first.under.kind !== 'scene') throw new Error('not a scene');
+    const sky = { ...first.under.sky, risen: 0 };
+    expect(pictureAt(staging, 0)).toEqual({ ...first, under: { ...first.under, sky } });
+    expect(pictureAt(staging, 0.95)).toEqual(first);
   });
   it('tears the paper only between two stages', () => {
     expect(pictureAt(staging, 1.5).over).toBeNull();

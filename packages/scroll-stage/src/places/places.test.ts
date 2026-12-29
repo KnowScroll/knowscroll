@@ -17,7 +17,7 @@ describe('the drawings of places', () => {
       ] as const)
         for (const moon of MOONS) {
           const pen = new CheckingPen(known);
-          const view = { light, palette: PALETTES[light], sky: { sun: true, moon }, pan, time, above: 412 };
+          const view = { light, palette: PALETTES[light], sky: { sun: true, moon, risen: 1 }, pan, time, above: 412 };
           art.back(pen, view);
           art.scenery?.(pen, view);
           art.front?.(pen, view);

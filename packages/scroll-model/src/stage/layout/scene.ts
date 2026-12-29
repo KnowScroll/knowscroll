@@ -73,7 +73,9 @@ export function prepareScene(stage: SceneStage, drawings: readonly Drawing[], th
 function skyOf({ moon, things }: SceneStage): SceneFrame['sky'] {
   const shows = (name: 'sun' | 'moon'): boolean =>
     Object.values(things).some((thing) => 'is' in thing && thing.is === name);
-  return shows('sun') || shows('moon') ? { sun: false, moon: 'none' } : { sun: true, moon };
+  return shows('sun') || shows('moon')
+    ? { sun: false, moon: 'none', risen: 0 }
+    : { sun: true, moon, risen: moon === 'none' ? 0 : 1 };
 }
 
 const between = <T>(from: T, to: T, share: number): Between<T> => ({ from, to, share });

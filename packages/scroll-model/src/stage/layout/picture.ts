@@ -54,15 +54,22 @@ function frameOf(stage: PreparedStage, position: number, slide: number): StageFr
 const TEAR = { from: 0.22, to: 0.8 } as const;
 
 /**
- * On the cover the title stands where a big number would, and where a sketch may reach that was drawn for the whole sheet. Both come when
- * the title has gone.
+ * On the cover the title stands where a big number would, or the moon, and where a sketch may reach that was drawn for the whole sheet.
+ * They come when the title has gone.
  */
 const TITLE_GOES = { from: 0.55, to: 0.95 } as const;
 function underTitle(frame: StageFrame, position: number): StageFrame {
   if (position >= TITLE_GOES.to) return frame;
   const here = clamp((position - TITLE_GOES.from) / (TITLE_GOES.to - TITLE_GOES.from), 0, 1);
   const number = frame.number === null || here === 0 ? null : { ...frame.number, alpha: frame.number.alpha * here };
-  return frame.kind === 'sketch' ? { ...frame, number, titled: 1 - here } : { ...frame, number };
+  switch (frame.kind) {
+    case 'scene':
+      return { ...frame, number, sky: { ...frame.sky, risen: frame.sky.risen * here } };
+    case 'map':
+      return { ...frame, number };
+    case 'sketch':
+      return { ...frame, number, titled: 1 - here };
+  }
 }
 
 /**

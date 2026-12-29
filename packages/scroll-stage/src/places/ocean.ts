@@ -41,7 +41,7 @@ export function drawCrests(pen: Pen, view: PlaceView, horizon: number): void {
   cuts(pen, palette.farCut, crests);
   const there = mirrored(view);
   if (there === null) return;
-  const sun = there === 'sun';
+  const sun = there.of === 'sun';
   const image: Gouge[] = [];
   for (let index = 0; index < 11; index += 1) {
     const share = index / 11;
@@ -49,7 +49,10 @@ export function drawCrests(pen: Pen, view: PlaceView, horizon: number): void {
     const x = (sun ? 292 : 345) - width / 2 + Math.sin(time + index) * 4;
     image.push([x, horizon + 3 + share * share * (depth - 8) + share * 4, width, 0.7 + share]);
   }
+  pen.save();
+  pen.fade(there.alpha);
   cuts(pen, sun ? '#F1E2B8' : '#8C9AA2', image);
+  pen.restore();
 }
 
 /** Gulls, far off: two strokes each, turning on the wind. */

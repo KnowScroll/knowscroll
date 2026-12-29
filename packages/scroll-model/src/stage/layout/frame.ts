@@ -70,8 +70,11 @@ export interface SceneFrame {
   readonly ofToday: boolean;
   readonly light: Between<Light>;
   readonly weather: Between<Weather>;
-  /** What hangs in the sky of the place. Neither is there when the story shows a sun or a moon of its own. */
-  readonly sky: { readonly sun: boolean; readonly moon: Moon };
+  /**
+   * What hangs in the sky of the place. Neither is there when the story shows a sun or a moon of its own. `risen` is how far the moon
+   * has come out, 0 to 1.
+   */
+  readonly sky: { readonly sun: boolean; readonly moon: Moon; readonly risen: number };
   /** How far the reader has moved along the ground, for hills that go by more slowly than fences. */
   readonly pan: number;
   /** The ground rolls by on its own while something travels, 0 to 1. */
