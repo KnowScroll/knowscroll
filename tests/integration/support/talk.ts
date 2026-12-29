@@ -14,6 +14,7 @@ import {
   readContentSequence,
   readContentSequences,
   readScrollPlayFacts,
+  readSentScrollPlayFacts,
   readShareableContent,
   resolveSnippetAnchor,
   validateSnippetAnchor,
@@ -51,6 +52,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,
     readCallFacts: readScrollPlayFacts,
+    readSentCallFacts: readSentScrollPlayFacts,
     fenceRecording: fencePersonalRecording,
   };
   return {
@@ -62,6 +64,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
       readContent: readShareableContent,
       readPublicContent: makeReadPublicContent(db),
       readCallFacts: readScrollPlayFacts,
+      readSentCallFacts: readSentScrollPlayFacts,
       fenceRecording: fencePersonalRecording,
     }),
     threads: threadUseCases(threadDeps),

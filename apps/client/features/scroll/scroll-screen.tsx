@@ -31,7 +31,7 @@ import { savedRemovalFor } from '../saved/saved-query';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { EvidencePanel } from '../diagnostics/evidence-panel';
 import { combineObservers, createAnchorKeeper } from './anchor-keeper';
-import type { OpenedScroll, OpenedScrollFolio } from './scroll-session';
+import { placeOfAnchor, type OpenedScroll, type OpenedScrollFolio } from './scroll-session';
 import { RequestNotice } from '../encounter/encounter-notices';
 import { EncounterOverlay } from '../encounter/encounter-overlay';
 import { RequestPanel } from '../requests/request-panel';
@@ -318,7 +318,10 @@ function ReadyScrollFolio({ scope, scroll }: { readonly scope: AccountScope; rea
     recorder.start();
     return () => recorder.end();
   }, [recorder]);
-  const initialStopId = firstOf(params.anchor) ?? (resume?.kind === 'scroll' ? resume.value.blockId : undefined);
+  const anchor = firstOf(params.anchor);
+  const anchored = anchor === undefined ? undefined : placeOfAnchor(scroll, anchor);
+  const resumed = resume?.kind === 'scroll' ? resume.value.blockId : undefined;
+  const initialStopId = anchor === undefined ? resumed : anchored;
   const moves = useAddressMoves(scope, scroll.exposureId);
   // The count is the server's; the Scroll's own Part number stands in until the context arrives.
   const ownPart = scroll.document.series?.part;
@@ -347,6 +350,7 @@ function ReadyScrollFolio({ scope, scroll }: { readonly scope: AccountScope; rea
         observer={recorder.observer}
         paused={!focused || sharing || ask.open}
         initialStopId={initialStopId}
+        placeGone={anchor !== undefined && anchored === undefined}
         handleRef={reader}
         onStopChange={(stopId) => {
           if (stopId !== undefined) remember(stopId);

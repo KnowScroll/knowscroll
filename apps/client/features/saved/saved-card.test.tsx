@@ -46,6 +46,15 @@ describe('Saved immutable revision choices', () => {
     expect(open.mock.calls).toEqual([[2], [3]]);
     expect(item.assetRevision).toBe(2);
   });
+  it('a Scroll that was written again is one thing to open, not two', async () => {
+    const open = jest.fn();
+    await card({ ...item, kind: 'scroll', metadata: { ...item.metadata, kind: 'scroll' } }, open);
+    expect(screen.queryByRole('button', { name: 'Open updated version' })).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Corrected CI fixture. Scroll. Revised since you kept it' }),
+    );
+    expect(open).toHaveBeenCalledTimes(1);
+  });
   it('a withdrawn encounter can be removed but never opened', async () => {
     const open = jest.fn();
     const remove = jest.fn();

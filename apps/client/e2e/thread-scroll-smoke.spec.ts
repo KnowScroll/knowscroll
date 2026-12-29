@@ -154,6 +154,7 @@ test('a drawn story in a thread ends with the thread’s own finish, and Back go
   const world = partyWorld({ scrolls: true, scrollDocument: manchester });
   const asha = await person(browser, world, 'asha');
   const { page } = asha;
+  await page.setViewportSize({ width: 360, height: 692 });
   await readPart(page, 1);
   await expect(page.getByTestId('story-reader')).toBeVisible();
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'on' });
@@ -161,12 +162,36 @@ test('a drawn story in a thread ends with the thread’s own finish, and Back go
   await expect(page.getByTestId('story-next')).toHaveCount(0);
   const finish = page.getByRole('button', { name: 'I’ve finished this part' });
   await expect(finish).toBeInViewport({ ratio: 1 });
-  await shot(page, 'thread-story-390-end');
+  // The bar comes in as the last words are read; its colours are what they are once it is there.
+  await expect(page.getByTestId('story-actions')).toHaveCSS('opacity', '1');
+  await shot(page, 'thread-story-360-end');
   expect(await seriousViolations(page)).toEqual([]);
   await finish.click();
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 1, state: 'finished' });
+  // The card grew under the finger. What the thread offers next is on the screen, and nobody has to look for it.
+  const card = page.getByTestId('part-end');
+  await expect(card.getByRole('link', { name: 'Read Part 2' })).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('button', { name: 'Back to the thread' })).toBeInViewport({ ratio: 1 });
+  await shot(page, 'thread-story-360-finished');
   await page.getByRole('button', { name: 'Back to thread' }).click();
   await expect(page.getByTestId('chat-face')).toBeVisible();
+  await closeAll(asha.context);
+});
+
+test('the end of the last drawn part, which offers only the way back, stays on the screen', async ({ browser }) => {
+  const world = partyWorld({ scrolls: true, scrollDocument: manchester });
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  await page.setViewportSize({ width: 360, height: 692 });
+  await readPart(page, 3);
+  // Not quite to the end, as a thumb does it: the button can be pressed, and the foot of the card is still below the screen.
+  await page.getByRole('group', { name: 'Scroll reader' }).press('End');
+  await expect(page.getByRole('button', { name: 'Back to the thread' })).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('story-page').evaluate((scroller) => scroller.scrollBy(0, -50));
+  await page.getByRole('button', { name: 'I’ve finished this part' }).click();
+  const card = page.getByTestId('part-end');
+  await expect(card.getByText(/That was the last part/)).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('button', { name: 'Back to the thread' })).toBeInViewport({ ratio: 1 });
   await closeAll(asha.context);
 });
 

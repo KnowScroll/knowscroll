@@ -79,6 +79,7 @@ export function fixtureStoryWorker(
               .map((beat) => ({ paragraph: beat.p, jpeg: Buffer.from(JSON.stringify(beat)).toString('base64') })),
           ),
         ),
+      photographForLinks: ({ title }) => Promise.resolve(Buffer.from(title)),
       budget: options.budget ?? { requestsPerDay: 1_000, tokensPerDay: 100_000_000 },
     },
   });

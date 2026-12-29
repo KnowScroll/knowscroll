@@ -152,7 +152,9 @@ describe('Share a moment on a document v3 Scroll', () => {
 
   it('says there is no stop to share when no beat is on screen', async () => {
     await show({ scroll: scroll3, stopId: undefined });
-    expect(await screen.findByTestId('moment-not-shareable')).toHaveTextContent(/Go to a stop to share it/);
+    expect(await screen.findByTestId('moment-not-shareable')).toHaveTextContent(
+      /one paragraph. Go to it, then share it/,
+    );
     expect(screen.queryByTestId('moment-preview')).toBeNull();
   });
 });

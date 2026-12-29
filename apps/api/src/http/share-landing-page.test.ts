@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderLanding, type LandingState } from './share-landing-page.js';
+import { renderLanding, servedRevision, type LandingState } from './share-landing-page.js';
 
 const assetId = '0199a000-0000-7000-8000-000000000001';
 const otherId = '0199a000-0000-7000-8000-000000000002';
@@ -44,6 +44,23 @@ describe('share landing page', () => {
     expect(renderLanding(corrected, { signedIn: false })).toContain('<span class="chip">Scroll</span>');
     expect(renderLanding({ kind: 'unavailable' }, { signedIn: false })).not.toContain('<div class="poster"');
     expect(reel).not.toMatch(/<(img|video|audio)\b/);
+  });
+
+  it('gives other apps the picture of a public link with its size and words for it, and no tag where there is none', () => {
+    const picture = 'https://knowscroll.test/s/token/picture';
+    const html = renderLanding(corrected, { signedIn: false, picture });
+    expect(html).toContain(`<meta property="og:image" content="${picture}">`);
+    expect(html).toContain('<meta property="og:image:width" content="1200">');
+    expect(html).toContain('<meta property="og:image:height" content="630">');
+    expect(html).toContain('<meta property="og:image:alt" content="The cover of “Why long prompts cost more”">');
+    expect(renderLanding(available, { signedIn: false })).not.toMatch(/og:image|twitter:card/);
+  });
+
+  it('serves the revision a visitor reads now', () => {
+    expect(servedRevision({ status: 'available', target, metadata })).toEqual(target);
+    expect(
+      servedRevision({ status: 'corrected', target, current: { assetId, assetRevision: 2, metadata } }),
+    ).toMatchObject({ assetId, assetRevision: 2 });
   });
 
   it('leaves out the sign-in prompts for a signed-in person', () => {

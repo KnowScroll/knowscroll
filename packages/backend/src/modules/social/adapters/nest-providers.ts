@@ -8,6 +8,7 @@ import {
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
   READ_SCROLL_PLAY_FACTS,
+  READ_SENT_SCROLL_PLAY_FACTS,
   RESOLVE_SNIPPET_ANCHOR,
   VALIDATE_SNIPPET_ANCHOR,
   type CheckAssetAudience,
@@ -166,6 +167,7 @@ export function conversationUseCases(
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
     readCallFacts: deps.readCallFacts,
+    readSentCallFacts: deps.readSentCallFacts,
     fenceRecording: deps.fenceRecording,
     shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
@@ -247,6 +249,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
 /** What the call commands read beyond a thread's own ports: the Scroll's calls and the recording gate (D-083). */
 interface ThreadCallDeps {
   readCallFacts: ReadScrollPlayFacts;
+  readSentCallFacts: ReadScrollPlayFacts;
   fenceRecording: FencePersonalRecording;
 }
 
@@ -255,6 +258,7 @@ export function threadUseCases(deps: ThreadDeps & ThreadCallDeps): ThreadUseCase
   const ports: ThreadCallPorts = {
     ...threadPorts(deps),
     readCallFacts: deps.readCallFacts,
+    readSentCallFacts: deps.readSentCallFacts,
     fenceRecording: deps.fenceRecording,
   };
   return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports), ...makeThreadCalls(ports) };
@@ -306,6 +310,7 @@ const THREAD_INJECTIONS = (tokens: { readonly withPersonalScope: symbol }) => [
   RESOLVE_SNIPPET_ANCHOR,
   CHECK_ASSET_AUDIENCE,
   READ_SCROLL_PLAY_FACTS,
+  READ_SENT_SCROLL_PLAY_FACTS,
   FENCE_PERSONAL_RECORDING,
 ];
 
@@ -321,6 +326,7 @@ function threadDepsOf(
   resolveSnippet: ResolveSnippetAnchor,
   audience: CheckAssetAudience,
   readCallFacts: ReadScrollPlayFacts,
+  readSentCallFacts: ReadScrollPlayFacts,
   fenceRecording: FencePersonalRecording,
 ): ThreadDeps & ThreadCallDeps {
   return {
@@ -333,6 +339,7 @@ function threadDepsOf(
     readVisited,
     ...gateSnippetAnchors(audience, validateSnippet, resolveSnippet),
     readCallFacts,
+    readSentCallFacts,
     fenceRecording,
   };
 }
@@ -419,6 +426,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         READ_SHAREABLE_CONTENT,
         READ_PUBLIC_CONTENT,
         READ_SCROLL_PLAY_FACTS,
+        READ_SENT_SCROLL_PLAY_FACTS,
         FENCE_PERSONAL_RECORDING,
       ],
       useFactory: (
@@ -429,6 +437,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         readContent: ReadShareableContent,
         readPublicContent: ReadPublicContent,
         readCallFacts: ReadScrollPlayFacts,
+        readSentCallFacts: ReadScrollPlayFacts,
         fenceRecording: FencePersonalRecording,
       ) =>
         conversationUseCases({
@@ -439,6 +448,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           readContent,
           readPublicContent,
           readCallFacts,
+          readSentCallFacts,
           fenceRecording,
         }),
     },

@@ -4,7 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createAccountScope, memoryStore } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { KeepDetail, KeepWriteStatus } from './keep-detail';
-import type { SavedPageResponse } from '@knowscroll/contracts';
+import type { KeepPosition, SavedPageResponse } from '@knowscroll/contracts';
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => (() => void) | undefined) => {
     const React = jest.requireActual<{ useEffect: typeof useEffect }>('react');
@@ -22,7 +22,11 @@ const item: Extract<SavedPageResponse['items'][number], { availability: 'availab
   availability: 'available',
   metadata: { kind: 'reel', title: 'CI saved fixture', summary: 'Authored fixture only', language: 'en' },
 };
-function scopeFor(status: 'available' | 'saved_unavailable' | 'not_saved' = 'available', membership = id(4)) {
+function scopeFor(
+  status: 'available' | 'saved_unavailable' | 'not_saved' = 'available',
+  membership = id(4),
+  position: KeepPosition = { kind: 'reel', positionMs: 31250.5 },
+) {
   const calls: string[] = [];
   const scope = createAccountScope({
     account: { accountId: id(1), universeId: id(2), privacyEpoch: 1, email: 'detail@fixture.test' },
@@ -40,9 +44,7 @@ function scopeFor(status: 'available' | 'saved_unavailable' | 'not_saved' = 'ava
           ...(status !== 'not_saved'
             ? { entry: { assetId: item.assetId, assetRevision: 1, savedEntryId: membership } }
             : {}),
-          ...(status === 'available'
-            ? { place: { status: 'set', placeRevision: 1, position: { kind: 'reel', positionMs: 31250.5 } } }
-            : {}),
+          ...(status === 'available' ? { place: { status: 'set', placeRevision: 1, position } } : {}),
         }),
       );
     },
@@ -117,6 +119,42 @@ describe('S02 selected real Keep detail', () => {
       f.scope.end();
     }
   });
+  it.each([
+    [
+      'its place moved with it',
+      'available',
+      'Resume where you left off',
+      'resume',
+      /from where it tells the same thing/,
+    ],
+    ['no place could move', 'saved_unavailable', 'Start from the top', 'top', /It opens at the start/],
+  ] as const)(
+    'a Scroll that was written again opens as it is now, and says so: %s',
+    async (_, status, button, mode, line) => {
+      const f = scopeFor(status, id(4), { kind: 'scroll', blockId: 'p4', offsetWithinBlock: 0 });
+      const open = jest.fn((_mode: 'resume' | 'top', _snapshot?: AvailableKeep) => undefined);
+      const scroll = { ...item, kind: 'scroll', metadata: { ...item.metadata, kind: 'scroll' } } as const;
+      const screen = await render(
+        <DisplayProvider value={{ width: 360, textScale: 1 }}>
+          <KeepDetail
+            scope={f.scope}
+            item={{ ...scroll, availability: 'corrected', currentAssetRevision: 2 }}
+            onBack={jest.fn()}
+            onOpen={open}
+          />
+        </DisplayProvider>,
+      );
+      try {
+        await waitFor(() => expect(screen.getByRole('button', { name: button })).toBeEnabled());
+        expect(screen.getByText(line)).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: button }));
+        expect(open.mock.calls[0]?.[0]).toBe(mode);
+      } finally {
+        await screen.unmount();
+        f.scope.end();
+      }
+    },
+  );
   it('separates unknown exact replay, read refresh and deliberate CAS conflict choices', async () => {
     const retry = jest.fn();
     const refresh = jest.fn();

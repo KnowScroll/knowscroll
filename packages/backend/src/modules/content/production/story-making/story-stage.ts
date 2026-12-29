@@ -1,6 +1,7 @@
 import type { ResearchPage } from '../../../../infrastructure/research/public-pages.js';
 import type { ProductionAuthority, WithProductionScope } from '../../../../reasoning/public.js';
-import type { PictureCheck } from '../../adapters/picture-check-store.js';
+import type { PhotographForLinks } from '../../adapters/share-picture.js';
+import type { StoryPictures } from '../../adapters/story-pictures.js';
 import type { CompileOutcome } from '../../application/ports.js';
 import { EvidenceRefusal, evidencePassages, STORY_EVIDENCE_PASSAGES, type EvidencePassage } from '../evidence.js';
 import { withAccounting } from '../receipts.js';
@@ -25,6 +26,8 @@ import { makeStorySteps, StoryStopped, type AskedStep, type StoryModels, type St
 export interface StoryArmDependencies extends StoryModels {
   readonly model: string;
   readonly eyeModel: string;
+  /** The picture of the finished Scroll that its public link shows in other apps. */
+  readonly photographForLinks: PhotographForLinks;
 }
 
 export interface StoryStageOperations {
@@ -44,7 +47,7 @@ export interface StoryStageOperations {
     compiled: Extract<CompileOutcome, { kind: 'compiled' }>,
     writerRunId: string,
     alsoClose: readonly ClosingRun[],
-    pictures?: PictureCheck,
+    pictures?: StoryPictures,
   ) => Promise<ProduceScrollResult>;
 }
 
@@ -149,7 +152,10 @@ export function makeStoryStage(
       compiled,
       plan.runId,
       steps.opened().filter(({ runId }) => runId !== plan.runId),
-      { checker: PICTURE_CHECK_VERSION, verdicts: staged.verdicts },
+      {
+        check: { checker: PICTURE_CHECK_VERSION, verdicts: staged.verdicts },
+        share: await arm.photographForLinks({ title: told.story.title, staging: staged.staging }),
+      },
     );
   };
 }

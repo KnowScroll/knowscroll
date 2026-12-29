@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { produceScrollJob } from '@knowscroll/backend/modules/content';
-import { makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
+import { makeReviewGate, makeSharePictures } from '@knowscroll/backend/modules/content/nest-providers';
 import { STORY_PLAN_VERSION } from '../../../packages/backend/src/modules/content/production/story/index.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -73,6 +73,8 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(review.kind === 'shown' && review.text.match(/PICTURE CHECK.*/gu)).toEqual([
       'PICTURE CHECK: weak. The riders are small.',
     ]);
+    const picture = await makeSharePictures(database.db).read({ assetId, assetRevision: 1 });
+    expect(picture?.length).toBeGreaterThan(0);
     expect(await openRuns()).toBe(0);
   });
 

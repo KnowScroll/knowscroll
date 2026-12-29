@@ -17,7 +17,7 @@ import { apiClient } from '../support/api-client.js';
 import { createMigratedDatabase } from '../support/release-database.js';
 import { seedKeepSessions } from '../support/keep-fixture.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
-import { pairRevision, seedContent, seedFriends, talkCases, type Friend } from '../support/talk.js';
+import { pairRevision, seedContent, seedFriends, talkCases, withdraw, type Friend } from '../support/talk.js';
 
 const version = 'direct-conversation.v1' as const;
 const shareVersion = 'content-share.v1' as const;
@@ -379,6 +379,47 @@ describe('conversations, live hints and share links over the installed API (disp
         `href="/conversations/${bRef.conversationId}?m=${bRef.membershipId}&amp;r=${String(bRef.membershipRevision)}"`,
       );
       expect(asMember).not.toContain('Sign in to keep it');
+    });
+
+    it('shows the picture of a Scroll to whoever may see its link page, and to nobody else (D-533)', async () => {
+      const jpeg = Buffer.from('ffd8ffe000104a46', 'hex');
+      const pictured = async (title: string, audience?: object) => {
+        const made = await link(a, title, audience);
+        await db.db
+          .insertInto('content.share_pictures')
+          .values({ asset_id: made.content.assetId, revision: 1, jpeg })
+          .execute();
+        return made;
+      };
+      const picture = (token: string, headers: Record<string, string> = {}) =>
+        fetch(`${origin}/s/${token}/picture`, { headers });
+      const { token, shareId } = await pictured('A cover to see');
+      expect(await (await landing(token)).text()).toContain(
+        `<meta property="og:image" content="${origin}/s/${token}/picture">`,
+      );
+      const shown = await picture(token);
+      expect([shown.status, shown.headers.get('content-type'), shown.headers.get('cache-control')]).toEqual([
+        200,
+        'image/jpeg',
+        'private, no-store',
+      ]);
+      expect(Buffer.from(await shown.arrayBuffer())).toEqual(jpeg);
+      await clientOf(a).contentShares.revoke({ version: shareVersion, commandId: randomUUID(), shareId });
+      expect((await picture(token)).status).toBe(404);
+
+      const withdrawn = await pictured('Withdrawn later');
+      await withdraw(db.db, withdrawn.content.assetId);
+      expect((await picture(withdrawn.token)).status).toBe(404);
+
+      const ours = await pictured('For the two of us', { kind: 'conversation', conversation: aRef });
+      expect((await picture(ours.token)).status).toBe(404);
+      expect((await picture(ours.token, cookieHeaders(b))).status).toBe(200);
+
+      // Nothing to show: made before there were pictures, or no link at all.
+      const plain = await link(a, 'No picture');
+      expect(await (await landing(plain.token)).text()).not.toContain('og:image');
+      expect((await picture(plain.token)).status).toBe(404);
+      expect((await picture('not-a-token')).status).toBe(404);
     });
 
     it('escapes content text in the page', async () => {

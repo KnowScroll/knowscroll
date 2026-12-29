@@ -31,7 +31,14 @@ import { createEntryActions } from './entry-actions';
 import { createKeepCheckpoint } from './keep-checkpoint';
 import { loadEntry, type EntryOrigin, type OfferActivation } from './load-entry';
 import { regionOpening } from './region-opening';
-import { keepBridgeFor, refreshKeep, sameKeep, keepPositionFor, type AvailableKeep } from '../saved/keep-place-bridge';
+import {
+  keepBridgeFor,
+  refreshKeep,
+  sameKeep,
+  keepPositionFor,
+  opensAt,
+  type AvailableKeep,
+} from '../saved/keep-place-bridge';
 
 export type { CoverHand, CoveredOffer } from './cover-hand';
 export type EncounterPhase =
@@ -728,8 +735,8 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         mode === 'resume' &&
         (!expected ||
           expected.entry.assetId !== target.assetId ||
-          expected.entry.assetRevision !== target.assetRevision ||
-          expected.place.status !== 'set')
+          expected.place.status !== 'set' ||
+          !opensAt(expected, target.assetRevision))
       )
         return false;
       const ref = { assetId: target.assetId, assetRevision: target.assetRevision };

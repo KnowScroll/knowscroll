@@ -4,6 +4,7 @@ import type { LogEvent } from '@knowscroll/backend/infrastructure/observability'
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { LookRequest } from '@knowscroll/backend/modules/content';
 import {
+  makePhotographForLinks,
   makeProgramRecorder,
   makeStoryStills,
   type produceScrollUseCase,
@@ -61,6 +62,7 @@ export function storyArmOf(deps: {
     eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),
     draw: makeStoryStills(stills),
     record: makeProgramRecorder(stills),
+    photographForLinks: makePhotographForLinks(stills),
     budget: reasoning.story.cap,
   };
 }

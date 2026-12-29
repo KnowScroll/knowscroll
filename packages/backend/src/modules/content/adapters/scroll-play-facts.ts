@@ -1,10 +1,11 @@
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import { callsOf, SCROLL_DOCUMENT_V2_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { notRetired } from './retirement-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { readStoredScroll } from './stored-scroll.js';
-import type { ReadScrollPlayFacts, ScrollCallFacts } from '../public.js';
+import type { PersonalScopeTx } from '../../identity/public.js';
+import type { ReadScrollPlayFacts, ScrollCallFacts, ScrollPlayFacts } from '../public.js';
 
 /**
  * See `ReadScrollPlayFacts`. Reads the stored consumer document of one Scroll revision (never its
@@ -16,7 +17,19 @@ import type { ReadScrollPlayFacts, ScrollCallFacts } from '../public.js';
  * network. A person locks at most four calls a Scroll, so nothing is cached: every read asks the
  * gate again.
  */
-export const readScrollPlayFacts: ReadScrollPlayFacts = async (scope, assetId, revision) => {
+export const readScrollPlayFacts: ReadScrollPlayFacts = (scope, assetId, revision) =>
+  readFacts(scope, assetId, revision, notRetired('revision.asset_id', 'revision.revision'));
+
+/** See `READ_SENT_SCROLL_PLAY_FACTS`. The review gate and a withdrawal still hide the question: those say that its words must not be shown. */
+export const readSentScrollPlayFacts: ReadScrollPlayFacts = (scope, assetId, revision) =>
+  readFacts(scope, assetId, revision, sql`true`);
+
+async function readFacts(
+  scope: PersonalScopeTx,
+  assetId: string,
+  revision: number,
+  served: RawBuilder<unknown>,
+): Promise<ScrollPlayFacts | undefined> {
   const row = await transactionOf(scope)
     .selectFrom('content.asset_revisions as revision')
     .innerJoin('content.assets as asset', 'asset.id', 'revision.asset_id')
@@ -26,7 +39,7 @@ export const readScrollPlayFacts: ReadScrollPlayFacts = async (scope, assetId, r
     .where('asset.kind', '=', 'scroll')
     .where('asset.status', '=', 'admitted')
     .where(sql<boolean>`${notUnderReview('revision.asset_id', 'revision.revision')}`)
-    .where(sql<boolean>`${notRetired('revision.asset_id', 'revision.revision')}`)
+    .where(sql<boolean>`${served}`)
     .executeTakeFirst();
   // Only a v2 ever had calls.
   const scroll = readStoredScroll(row?.document);
@@ -46,4 +59,4 @@ export const readScrollPlayFacts: ReadScrollPlayFacts = async (scope, assetId, r
         : undefined,
   }));
   return { calls, landmark: scroll.landmark };
-};
+}

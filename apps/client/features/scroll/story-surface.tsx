@@ -28,8 +28,8 @@ import type { ReaderMoves, ScrollReaderSurfaceProps } from './reader-surface-pro
 import { useReadingNow } from './reading-now';
 import { reportTargetOf } from './report-target';
 import { whyNoMomentAt } from './scroll-moment';
-import { placeIn, type OpenedStory } from './scroll-session';
-import { arrivalFoot, storyFoot } from './story-foot';
+import type { OpenedStory } from './scroll-session';
+import { arrivalFoot, PLACE_GONE, storyFoot } from './story-foot';
 import { useQuickAnswers } from './use-quick-answers';
 
 type Sheet = 'more' | 'moment' | 'share';
@@ -145,10 +145,14 @@ export function StorySurface(props: ScrollReaderSurfaceProps & { readonly scroll
     <View style={styles.page}>
       <StoryReader
         scroll={document}
-        foot={arrival === undefined ? storyFoot(minutes, partLabel) : arrivalFoot(arrival)}
+        foot={
+          arrival === undefined
+            ? storyFoot(minutes, props.placeGone === true ? PLACE_GONE : partLabel)
+            : arrivalFoot(arrival)
+        }
         observer={props.observer}
         paused={props.paused === true || sheet !== undefined || reporting !== undefined}
-        initialStopId={placeIn(scroll, props.initialStopId)}
+        initialStopId={props.initialStopId}
         fromCover={props.fromCover}
         handleRef={readerRef}
         onStopChange={paragraphChanged}

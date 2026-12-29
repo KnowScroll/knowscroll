@@ -20,6 +20,17 @@ export const READ_SHAREABLE_CONTENT = Symbol('content.readShareableContent');
 /** The same read for a visitor with no account: shared content only, outside any transaction. */
 export type ReadPublicContent = (refs: readonly ContentRef[]) => Promise<readonly ShareableContent[]>;
 export const READ_PUBLIC_CONTENT = Symbol('content.readPublicContent');
+/** The size every other app expects of a link's picture. */
+export const SHARE_PICTURE_SIZE = { width: 1200, height: 630 } as const;
+/**
+ * Port: the picture of an exact revision that its public link shows in other apps (D-533), a JPEG of `SHARE_PICTURE_SIZE`. Only a made
+ * `scroll-document.v4` has one. It decides nothing about who may see it: ask only for a revision the link itself just gave.
+ */
+export interface SharePictures {
+  has(ref: ContentRef): Promise<boolean>;
+  read(ref: ContentRef): Promise<Buffer | null>;
+}
+export const SHARE_PICTURES = Symbol('content.sharePictures');
 /** What a sender asks to anchor in an exact revision: untrusted input, checked by `ValidateSnippetAnchor`. */
 export type SnippetAnchorInput =
   | { readonly kind: 'reel_range'; readonly startMs: number; readonly endMs: number }

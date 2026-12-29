@@ -153,13 +153,14 @@ describe('Challenge a friend (real PostgreSQL)', () => {
       expect(await messagesOf(b, bRef)).toHaveLength(1);
     });
 
-    it('refuses a challenge on a story, even at one of its paragraphs; the Scroll itself still shares as a card', async () => {
+    it('refuses a challenge on a story, at every one of its paragraphs; the Scroll itself still shares as a card', async () => {
       const { a, b, aRef, bRef } = await pair();
       const { assetId, document } = await storeStory(database.db);
-      expect(await challenge(a, aRef, { assetId, call: TIDES_CALL }, document.paragraphs[0]!.id)).toEqual({
-        kind: 'refused',
-        code: 'invalid_input',
-      });
+      for (const { id } of document.paragraphs)
+        expect(await challenge(a, aRef, { assetId, call: TIDES_CALL }, id)).toEqual({
+          kind: 'refused',
+          code: 'invalid_input',
+        });
       expect(await messagesOf(a, aRef)).toEqual([]);
       unwrap(
         await talk().send(a.authority, {
@@ -170,6 +171,30 @@ describe('Challenge a friend (real PostgreSQL)', () => {
         }),
       );
       expect(await messagesOf(b, bRef)).toHaveLength(1);
+    });
+
+    it('keeps a challenge sent before the Scroll was drawn: both still read it, call it and see the answer', async () => {
+      const { a, b, aRef, bRef, scroll, stopId } = await pair();
+      const sent = unwrap(await challenge(a, aRef, scroll, stopId));
+      unwrap(await lock(a, aRef, sent.messageId, 1));
+      await storeStory(database.db, { replaces: { assetId: scroll.assetId, revision: 1, unit: randomUUID() } });
+      expect(await cardOf(b, bRef, sent.messageId)).toEqual({
+        stage: 'open',
+        stopId,
+        prompt: TIDES_CALL.prompt,
+        options: TIDES_CALL.options,
+      });
+      unwrap(await lock(b, bRef, sent.messageId, 0));
+      for (const [person, ref] of [
+        [a, aRef],
+        [b, bRef],
+      ] as const)
+        expect(await cardOf(person, ref, sent.messageId)).toMatchObject({
+          stage: 'revealed',
+          prompt: TIDES_CALL.prompt,
+          answer: TIDES_CALL.answer,
+          explain: TIDES_CALL.explain,
+        });
     });
 
     it('refuses a stop that is not a call of the revision, and a card for content that is not there', async () => {

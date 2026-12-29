@@ -18,9 +18,9 @@ function noMomentWords(reason: NoMoment): string {
     case 'call':
       return 'A call would give its answer away, so it can’t be shared as a moment. Challenge a friend sends it without one.';
     case 'too_long':
-      return 'This stop is too long to share as a moment.';
+      return 'These words are too many to share as a moment.';
     case 'no_stop':
-      return 'A moment is one stop. Go to a stop to share it.';
+      return 'A moment is one paragraph. Go to it, then share it.';
   }
 }
 
@@ -223,7 +223,7 @@ function MomentPreview({ scroll, stopId }: { readonly scroll: OpenedScrollFolio;
   return (
     <View style={styles.preview} testID="moment-preview">
       <Text variant="monoXs" color={content.ink2}>
-        This stop · {document.title}
+        {document.title}
       </Text>
       <Text variant="bodyS" style={styles.quote} testID="moment-quote">
         “{moment.quote}”

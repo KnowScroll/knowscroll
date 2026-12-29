@@ -101,7 +101,8 @@ export function StoryReader(props: StoryReaderProps) {
   const footed = useMemo(() => new Set(footedKey.split(',').filter(Boolean).map(Number)), [footedKey]);
   const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek }, footed);
   const [start] = useState(() => scroll.paragraphs.findIndex(({ id }) => id === props.initialStopId) + 1);
-  const pageScroll = usePageScroll(motion, laid, { still, start, footed });
+  const endCard = { height: slot, below: slot - slotPeek };
+  const pageScroll = usePageScroll(motion, laid, { still, start, footed, endCard });
   const { scroller, paragraph, ended, shown, setShown, goTo } = pageScroll;
   useClock(motion, scroller, !paused && !still);
 
@@ -234,6 +235,10 @@ export function StoryReader(props: StoryReaderProps) {
               {next === undefined && something ? (
                 <View
                   onLayout={({ nativeEvent }) => setSlot(Math.ceil(nativeEvent.layout.height))}
+                  onStartShouldSetResponderCapture={() => {
+                    pageScroll.touchCard();
+                    return false;
+                  }}
                   style={[styles.end, { minHeight: story.next.peek + insets.bottom, paddingBottom: insets.bottom }]}
                 >
                   {endSlot}

@@ -16,7 +16,7 @@ import type {
   WithProductionScope,
 } from '../../../reasoning/public.js';
 import { inAdmissionTransaction, makeAdmissionStore } from '../adapters/postgres-store.js';
-import { savePictureCheck, type PictureCheck } from '../adapters/picture-check-store.js';
+import { saveStoryPictures, type StoryPictures } from '../adapters/story-pictures.js';
 import { readRetiredTopics } from '../adapters/retired-topics.js';
 import type { CompileOutcome } from '../application/ports.js';
 import { completeWriterPublication } from './publication-topic.js';
@@ -227,7 +227,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     compiled: Extract<CompileOutcome, { kind: 'compiled' }>,
     writerRunId: string,
     alsoClose: readonly ClosingRun[],
-    pictures?: PictureCheck,
+    pictures?: StoryPictures,
   ): Promise<ProduceScrollResult> {
     const applied = await deps.withScope(deps.authority, async (scope) => {
       const tx = productionTransactionOf(scope);
@@ -270,7 +270,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
               ...(held ? { held } : {}),
             });
             if (pictures !== undefined)
-              await savePictureCheck(
+              await saveStoryPictures(
                 tx,
                 { assetId: subject.identity.assetId, revision: row.target_revision },
                 pictures,

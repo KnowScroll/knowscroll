@@ -108,6 +108,11 @@ export type ReadScrollPlayFacts = (
   revision: number,
 ) => Promise<ScrollPlayFacts | undefined>;
 export const READ_SCROLL_PLAY_FACTS = Symbol('content.readScrollPlayFacts');
+/**
+ * Port: the same facts for a question people have already put to each other. It also reads a revision that a newer format retired (D-435):
+ * nobody is given that Scroll any more, but the question was sent, and stays readable where it was sent (D-535). Never for a new question.
+ */
+export const READ_SENT_SCROLL_PLAY_FACTS = Symbol('content.readSentScrollPlayFacts');
 /** What "Ask from here" needs of one stop of a Scroll revision: where it is and what the Scroll itself suggests asking. */
 export interface ScrollAskFacts {
   /** The Scroll's own title: public, shown to the writer as the subject. */

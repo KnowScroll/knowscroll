@@ -6,7 +6,7 @@ import {
 } from '@knowscroll/client-core';
 import type { KeepAssetRef, KeepEntrySnapshot, KeepPosition } from '@knowscroll/contracts';
 import type { EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
-import { placeIn, positionIds } from '../scroll/scroll-session';
+import { positionIds } from '../scroll/scroll-session';
 import { newCommandId } from '../../platform/command-id';
 
 export type AvailableKeep = Extract<KeepEntrySnapshot, { status: 'available' }>;
@@ -185,6 +185,12 @@ export function sameKeep(a: AvailableKeep, b: AvailableKeep): boolean {
     JSON.stringify(a.place) === JSON.stringify(b.place)
   );
 }
+/**
+ * Whether a kept place holds in this revision. The server gives a Scroll's place as it stands in the Scroll served now, also when it was kept
+ * in an earlier revision (D-527). A Reel's place is a time of the one Reel it was kept in.
+ */
+export const opensAt = ({ entry, place }: AvailableKeep, assetRevision: number): boolean =>
+  entry.assetRevision === assetRevision || (place.status === 'set' && place.position.kind === 'scroll');
 export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep): PrivatePosition | undefined {
   if (!snapshot) {
     if (entry.kind === 'reel') return { kind: 'reel', positionMs: 0, playing: false, muted: false };
@@ -203,8 +209,8 @@ export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep)
   }
   if (
     snapshot.entry.assetId !== entry.offer.assetId ||
-    snapshot.entry.assetRevision !== entry.offer.assetRevision ||
-    snapshot.place.status !== 'set'
+    snapshot.place.status !== 'set' ||
+    !opensAt(snapshot, entry.offer.assetRevision)
   )
     return undefined;
   const p = snapshot.place.position;
@@ -215,15 +221,13 @@ export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep)
       playing: false,
       muted: false,
     };
-  // A place kept in an earlier revision may have another name now.
-  const place = entry.kind === 'scroll' && p.kind === 'scroll' ? placeIn(entry.scroll, p.blockId) : undefined;
-  if (p.kind === 'scroll' && place !== undefined)
+  if (entry.kind === 'scroll' && p.kind === 'scroll' && positionIds(entry.scroll).includes(p.blockId))
     return {
       kind: 'scroll',
       value: {
         assetId: entry.offer.assetId,
         revision: entry.offer.assetRevision,
-        blockId: place,
+        blockId: p.blockId,
         offsetWithinBlock: p.offsetWithinBlock,
       },
     };

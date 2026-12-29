@@ -326,6 +326,8 @@ export interface ConversationPorts extends SocialPorts {
   shares: ShareStore;
   /** The question, options, answer and reveal words of a Scroll revision (content's public read). */
   readCallFacts: ReadScrollPlayFacts;
+  /** The same for a question already sent or picked on, which stays readable when the Scroll is told in a new format (D-535). */
+  readSentCallFacts: ReadScrollPlayFacts;
   /** A pick is a play result, so it is stored only while recording is on (D-083). */
   fenceRecording: FencePersonalRecording;
   /** A new share-link token (`kssh_` plus 43 random characters). */

@@ -29,6 +29,7 @@ import { conversationUseCases, socialUseCases } from '@knowscroll/backend/module
 import {
   makeReadPublicContent,
   readScrollPlayFacts,
+  readSentScrollPlayFacts,
   readShareableContent,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { buildFromProviders } from './providers.js';
@@ -174,6 +175,7 @@ export function visitCases(db: Kysely<Database>, clock: { now: Date } = { now: n
       readContent: readShareableContent,
       readPublicContent: makeReadPublicContent(db),
       readCallFacts: readScrollPlayFacts,
+      readSentCallFacts: readSentScrollPlayFacts,
       fenceRecording: fencePersonalRecording,
     }),
   };
