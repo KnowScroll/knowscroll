@@ -222,6 +222,8 @@ export const diagnosticCatalogue = {
     module: 'content',
     fields: ['outcome', 'count', 'reasonCode'],
   },
+  // Stories that had stopped on their way and were sent again (D-526), and how many. Logged only when there was one.
+  'content.open_takes_resent': { severity: 'info', module: 'content', fields: ['count'] },
   // An operator's change to the release policy (#674, D-418): the topic (`context`, none for a withdrawal of a Scroll with no topic) and what happened
   // (`outcome`: approved, already_approved, revoked, already_revoked, withdrawn, already_withdrawn or refused with its code). Never the Scroll.
   'content.release_policy_changed': {

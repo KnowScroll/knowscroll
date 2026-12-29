@@ -8,8 +8,14 @@ import {
   produceScrollQueue,
   type ProduceScrollJob,
 } from '@knowscroll/backend/modules/content';
-import { makeEnqueueScrollProduction, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
+import {
+  makeEnqueueScrollProduction,
+  makeResendOpenTakes,
+  readLibraryStatus,
+} from '@knowscroll/backend/modules/content/nest-providers';
 import type { ProductionReasoningHarness } from '@knowscroll/backend/reasoning';
+import { makeProductionHasRoom } from '@knowscroll/backend/reasoning/nest-providers';
+import { makeWithProductionScope } from '@knowscroll/backend/infrastructure/postgres';
 import {
   extractResearch,
   ResearchRefusal,
@@ -279,5 +285,63 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
       await producerBoss.stop({ graceful: false });
       await consumerBoss.stop({ graceful: false });
     }
+  });
+
+  describe('a story that stopped on its way (D-526)', () => {
+    const authority = { scopeId: 'scroll-supply', generation: 1 } as const;
+    const ample = { requestsPerDay: 1_000, tokensPerDay: 100_000_000 };
+    /** One pass of the sweep, over a queue that only writes down what it was sent. */
+    const sweep = async (role = ample) => {
+      const sent: (readonly [string, number])[] = [];
+      const resend = makeResendOpenTakes({
+        db: database.db,
+        generation: authority.generation,
+        hasRoom: makeProductionHasRoom({
+          db: database.db,
+          withScope: makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5_000 }),
+          authority,
+          caps: { global: ample, scope: ample, role },
+        }),
+        enqueue: (recipe, take) => {
+          sent.push([recipe, take]);
+          return Promise.resolve('queued');
+        },
+      });
+      expect(await resend()).toBe(sent.length);
+      return sent;
+    };
+    const interrupted = async () => {
+      const stopped = setup({ harness: crashing });
+      await expect(stopped.run(produceScrollJob(RECIPE), delivery())).rejects.toThrow('CI_CRASH_BEFORE_WRITER');
+      expect(await runRow()).toMatchObject({ state: 'writer' });
+    };
+
+    it('is sent again by the sweep, and never again once it has ended', async () => {
+      expect(await sweep()).toEqual([]);
+      await interrupted();
+      expect(await sweep()).toEqual([[RECIPE, 1]]);
+      expect(await setup().run(produceScrollJob(RECIPE), delivery())).toMatchObject({
+        result: { outcome: 'published' },
+      });
+      expect(await sweep()).toEqual([]);
+    });
+
+    it('waits while the day has no room for a question', async () => {
+      await interrupted();
+      expect(await sweep({ requestsPerDay: 0, tokensPerDay: 100_000_000 })).toEqual([]);
+      expect(await sweep({ requestsPerDay: 1_000, tokensPerDay: 31_999 })).toEqual([]);
+    });
+
+    it('is left to a person after a week, and so is one of another version or generation', async () => {
+      await interrupted();
+      const change = (set: Record<string, unknown>) =>
+        database.db.updateTable('content.scroll_production_runs').set(set).where('topic', '=', RECIPE).execute();
+      await change({ policy_version: 'scroll-production-v3.v1' });
+      expect(await sweep()).toEqual([]);
+      await change({ policy_version: produceScrollJob(RECIPE).policyVersion, scope_generation: 2 });
+      expect(await sweep()).toEqual([]);
+      await change({ scope_generation: 1, created_at: sql`now() - interval '8 days'` });
+      expect(await sweep()).toEqual([]);
+    });
   });
 });

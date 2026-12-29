@@ -87,6 +87,7 @@ export { type PictureAttachment, type PictureMediaType } from './pictures.js';
 export { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
+export { makeProductionHasRoom } from './production-room.js';
 
 /** Fifteen minutes between opportunistic purges of expired protected requests. */
 const PURGE_INTERVAL_MS = 15 * 60 * 1000;

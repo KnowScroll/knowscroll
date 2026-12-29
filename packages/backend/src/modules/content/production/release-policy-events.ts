@@ -9,11 +9,13 @@ export const SweepReleasePolicyJobSchema = z.strictObject({ v: z.literal(1) });
  * day's cap. Shared content only; no model and no network. Switched off in every world until the owner sets `KS_CONTENT_AUTO_RELEASE_ENABLED=1`:
  * a worker with the switch off takes the job and finishes it having read nothing. Safe to run late or twice: every release is one transaction
  * under the asset's lock and the cap is counted under a lock of its own.
+ *
+ * The same pass sends the stories that stopped on their way again, on a worker that makes stories (`adapters/resend-open-takes.ts`).
  */
 export const sweepReleasePolicyQueue = defineQueue({
   name: 'content.sweep-release-policy',
   purpose:
-    'Release held library Scrolls the release policy allows (an approved topic, a passed support check, nothing sensitive, within the daily cap); off until switched on.',
+    'Release held library Scrolls the release policy allows (off until switched on), and send stories that stopped on their way again.',
   payload: SweepReleasePolicyJobSchema,
   policy: {
     expireInSeconds: 300,

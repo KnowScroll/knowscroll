@@ -334,6 +334,7 @@ export { listStoredRecipes, retireStoredRecipe, RETIRE_REASON_MAX } from './reci
 /** The job one `content.produce-scroll` delivery runs, and the operator's enqueue and status reads. */
 export { makeRunScrollProduction } from '../production/job.js';
 export { makeEnqueueScrollProduction } from './enqueue-production.js';
+export { makeResendOpenTakes } from './resend-open-takes.js';
 export { readLibraryStatus } from './production-state.js';
 /** The stored recipes `content regenerate --only all-published` names. */
 export { readProducedStoredRecipeKeys } from './produced-recipes.js';

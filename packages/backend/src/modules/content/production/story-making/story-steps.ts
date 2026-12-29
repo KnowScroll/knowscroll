@@ -82,9 +82,9 @@ export interface StorySteps {
   readonly opened: () => readonly ClosingRun[];
 }
 
-const ROLE_ID = 'content.story';
-/** Thinking counts against this. */
-const MOST_TOKENS = 32_000;
+export const STORY_ROLE_ID = 'content.story';
+/** The most a model may write for one question. Thinking counts against this. */
+export const STORY_ANSWER_TOKENS = 32_000;
 const MOST_SEEING_TOKENS = 4_000;
 /** A context item holds this many letters, and no more. */
 const ITEM_LETTERS = 32_000;
@@ -175,7 +175,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
             policyVersion: STORY_PRODUCTION_VERSION,
           },
           role: {
-            id: ROLE_ID,
+            id: STORY_ROLE_ID,
             version: versionOfStep(step),
             instructions: request.system,
             effort: 'medium',
@@ -216,13 +216,13 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       if (request.reply === 'words') {
         const said = await through(models.programmerFor(request), step, request, '', {
           outputSchema: Said,
-          maxOutputTokens: MOST_TOKENS,
+          maxOutputTokens: STORY_ANSWER_TOKENS,
         });
         return said?.text ?? '';
       }
       const output = await through(models.harness, step, request, '', {
         outputSchema: Written,
-        maxOutputTokens: MOST_TOKENS,
+        maxOutputTokens: STORY_ANSWER_TOKENS,
       });
       // The chain reads an empty answer as a wrong one, and asks for it once more in its own words.
       return output === null ? '' : JSON.stringify(output);
