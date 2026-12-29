@@ -33,6 +33,13 @@ describe('a picture in words', () => {
     );
   });
 
+  it('says what is seen where the name of a state would not', () => {
+    const things = { one: { is: 'table', state: 'laid' }, two: { is: 'person', look: 'man', state: 'carrying' } };
+    expect(describeStaging(staged(things, { shot: 'meet', left: 'two', right: 'one' })).p1).toBe(
+      'In a room full of books by day: a man (bent under a big sack) faces a table (laid for a meal).',
+    );
+  });
+
   it('says where the places of a map lie', () => {
     const staging = Staging.parse({
       language: 'stage-language.v1',

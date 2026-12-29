@@ -1,4 +1,4 @@
-import { cuts, dot, line } from '../../pen/marks.js';
+import { cuts, dot, line, type Spot } from '../../pen/marks.js';
 import { ease } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER } from '../../pen/tones.js';
@@ -37,39 +37,57 @@ function drawHammer(pen: Pen, stuff: Stuff): void {
       0.7,
     );
   cuts(pen, cut, [[-27, -0.6, 21, 0.45]]);
-  // The steel head: the claw above, curving back, and the face below.
-  piece(
-    pen,
+  // The steel head, unlike any blade: a long claw hooked back over the handle above, a narrow neck and a round, flat face below.
+  const steel: readonly (readonly Spot[])[] = [
     [
-      [-6, -6],
-      [2, -8.6],
-      [6, -13],
-      [3.4, -17.6],
-      [9.4, -15],
-      [11, -8],
-      [7.6, -2],
-      [7, 4],
-      [8.6, 7],
-      [8.6, 12],
-      [-3.4, 12],
-      [-3.4, 7],
-      [-2, 4],
-      [-6, 3],
+      [-4, -7],
+      [-3.4, -11],
+      [-7, -12.8],
+      [-12.6, -11.4],
+      [-10.4, -15.6],
+      [-4, -17.6],
+      [2.4, -15.6],
+      [5.6, -10.6],
+      [5.4, -5],
     ],
-    stuff,
-    0.1,
-  );
+    [
+      [-4, -7],
+      [5.4, -7],
+      [5.4, 3.6],
+      [3.4, 5.4],
+      [3.4, 7.6],
+      [6.4, 8],
+      [6.4, 13],
+      [-4.4, 13],
+      [-4.4, 8],
+      [-1.4, 7.6],
+      [-1.4, 5.4],
+      [-4, 3.6],
+    ],
+  ];
+  for (const part of steel) piece(pen, part, stuff, 0.1);
   line(
     pen,
     [
-      [-3, 7.6],
-      [8.2, 7.6],
+      [-4, 9.6],
+      [6, 9.6],
     ],
     cut,
     0.8,
   );
-  dot(pen, 1, -1.6, 1.4, stuff.thread ? INK : PAPER);
-  sweeps(pen, stuff.thread ? PAPER : cut, [[[6.6, -13.4], [9, -8], [6, -3], 0.8]]);
+  // The split of the claw, and the wedge that holds the head on the handle.
+  line(
+    pen,
+    [
+      [-12, -11.8],
+      [-6, -15],
+      [-1, -14],
+    ],
+    cut,
+    0.9,
+  );
+  dot(pen, 0.8, -1.6, 1.4, stuff.thread ? INK : PAPER);
+  sweeps(pen, stuff.thread ? PAPER : cut, [[[3.8, -11], [4, -6], [3.6, 0], 0.8]]);
 }
 
 /** A hammer lying ready, or driving a nail: it rises slowly and comes down fast. */

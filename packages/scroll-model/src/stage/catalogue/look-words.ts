@@ -11,6 +11,21 @@ export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
   'villager-woman': 'a village woman',
   'soldier-1900s': 'a soldier in a steel helmet',
   'modern-soldier': 'a soldier of today',
+  traveller: 'a wanderer with a bundle on a stick',
+};
+
+/** A state whose name does not say what is seen. */
+export const STATE_WORDS: Partial<Record<ThingName, Readonly<Record<string, string>>>> = {
+  person: { carrying: 'bent under a big sack', bringing: 'bringing a box and papers' },
+  table: { laid: 'laid for a meal' },
+  board: { refusing: 'arms crossed, saying no', agreeing: 'hands raised, saying yes' },
+  rope: {
+    taut: 'stretched between two posts',
+    broken: 'parted between two posts',
+    hanging: 'hanging from above with a hook',
+    fraying: 'hanging from above, its strands parting',
+    cut: 'cut through, the hook fallen',
+  },
 };
 
 /** More than one of a kind of figure, where an `s` at the end would not say it. */
@@ -48,21 +63,26 @@ const groupsOfOneKind = Object.fromEntries(
  */
 export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, string>>>> = {
   crowd: {
-    people: 'a crowd of people',
-    women: 'a crowd of women',
-    workers: 'a crowd of workers',
+    people: 'a crowd of townspeople, women with baskets among them',
+    women: 'a crowd of women in aprons and long dresses',
+    workers: 'a crowd of working people in caps',
     soldiers: 'a crowd of soldiers',
     'soldiers-1800s': 'ranks of soldiers in low flat caps',
     sailors: 'a crowd of sailors',
-    gentlemen: 'a crowd of gentlemen',
+    gentlemen: 'a group of gentlemen',
     'modern-people': 'a crowd of people of today',
     'ancient-people': 'a crowd of people in robes and tunics',
     'ancient-soldiers': 'ranks of soldiers with tall shields and spears',
     'medieval-soldiers': 'ranks of soldiers with pikes',
-    'people-1700s': 'a crowd of people in three-cornered hats and linen caps',
+    'people-1700s': 'a street crowd, men in three-cornered hats and women in wide skirts',
     villagers: 'a crowd of villagers',
     'soldiers-1900s': 'ranks of soldiers in steel helmets',
     ...groupsOfOneKind,
+  },
+  board: {
+    wigs: 'five men in wigs and three-cornered hats at a long table',
+    beards: 'five bearded men in dark coats at a long table',
+    suits: 'five men and women in suits at a long table',
   },
   rider: {
     robber: 'a robber on a horse',

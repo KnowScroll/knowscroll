@@ -1,37 +1,11 @@
-import { dot, line, type Spot } from '../../pen/marks.js';
+import { line, type Spot } from '../../pen/marks.js';
 import { ramp } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, WARM } from '../../pen/tones.js';
-import { cord, faded, stuffOf, threadGlow, type Stuff } from '../kit.js';
+import { faded, stuffOf, threadGlow, type Stuff } from '../kit.js';
 import type { DrawThing } from '../look.js';
-
-const THICK = 6;
-
-/** A length of laid rope along `spots`: a dark edge, its body, and the twist of its strands. */
-function length(pen: Pen, spots: readonly Spot[], stuff: Stuff, thick = THICK): void {
-  cord(pen, spots, INK, thick + 2.2);
-  cord(pen, spots, stuff.thread ? stuff.body : INK, thick);
-  // The strands: short pale slashes across it at even steps.
-  const mark = stuff.thread ? INK : WARM[1];
-  for (let index = 1; index < spots.length; index += 1) {
-    const [ax, ay] = spots[index - 1]!;
-    const [bx, by] = spots[index]!;
-    const run = Math.hypot(bx - ax, by - ay);
-    const [dx, dy] = [(bx - ax) / run, (by - ay) / run];
-    for (let step = 2; step < run; step += 4.2) {
-      const [x, y] = [ax + dx * step, ay + dy * step];
-      line(
-        pen,
-        [
-          [x - dx * 1.4 + dy * thick * 0.34, y - dy * 1.4 - dx * thick * 0.34],
-          [x + dx * 1.4 - dy * thick * 0.34, y + dy * 1.4 + dx * thick * 0.34],
-        ],
-        mark,
-        0.9,
-      );
-    }
-  }
-}
+import { hung } from './rope-hung.js';
+import { length, whip } from './rope-lay.js';
 
 /** A ring of rope seen from a little above. */
 function loop(y: number, wide: number, high: number): readonly Spot[] {
@@ -63,37 +37,6 @@ function coiled(pen: Pen, stuff: Stuff): void {
     stuff,
   );
   whip(pen, [43, -5], -0.3, stuff);
-}
-
-/** The bound end of a rope, with a few fibres coming out of it. */
-function whip(pen: Pen, [x, y]: Spot, angle: number, stuff: Stuff, frayed = false): void {
-  const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-  if (frayed) {
-    for (const spread of [-0.7, -0.3, 0.05, 0.4, 0.8]) {
-      const reach = 8 + Math.abs(spread) * 3;
-      cord(
-        pen,
-        [
-          [x, y],
-          [x + Math.cos(angle + spread * 0.6) * reach * 0.6, y + Math.sin(angle + spread * 0.6) * reach * 0.6],
-          [x + Math.cos(angle + spread) * reach, y + Math.sin(angle + spread) * reach],
-        ],
-        stuff.thread ? stuff.mid : INK,
-        1.2,
-      );
-    }
-    return;
-  }
-  line(
-    pen,
-    [
-      [x - dx * 3 - dy * 4, y - dy * 3 + dx * 4],
-      [x - dx * 3 + dy * 4, y - dy * 3 - dx * 4],
-    ],
-    stuff.thread ? INK : PAPER,
-    1.6,
-  );
-  dot(pen, x + dx * 1.4, y + dy * 1.4, 2, stuff.thread ? stuff.body : INK);
 }
 
 /** An iron ring on a stake, which holds one end. The pull of the rope drags its head inward by `bend`. */
@@ -191,13 +134,17 @@ function strung(pen: Pen, stuff: Stuff, snapped: number, time: number): void {
   }
 }
 
-/** A rope: coiled on the ground, drawn taut between two stakes, or parted in the middle. */
+/** A rope: coiled on the ground, drawn taut between two stakes or parted there, or let down from above with a hook. */
 export const rope: DrawThing = (pen, look) => {
   const stuff = stuffOf(look);
   const taut = look.is('taut');
   const broken = look.is('broken');
+  const fraying = look.is('fraying');
+  const cut = look.is('cut');
   const strungShare = Math.min(1, taut + broken);
+  const hungShare = Math.min(1, look.is('hanging') + fraying + cut);
   threadGlow(pen, stuff, 0, -22, 54);
-  faded(pen, 1 - ramp(0.3, 0.7, strungShare), () => coiled(pen, stuff));
+  faded(pen, 1 - ramp(0.3, 0.7, strungShare + hungShare), () => coiled(pen, stuff));
   faded(pen, ramp(0.3, 0.7, strungShare), () => strung(pen, stuff, ramp(0, 1, broken), look.time));
+  faded(pen, ramp(0.3, 0.7, hungShare), () => hung(pen, stuff, { fraying, cut: ramp(0, 1, cut), time: look.time }));
 };

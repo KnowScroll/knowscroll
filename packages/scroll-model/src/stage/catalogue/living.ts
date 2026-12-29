@@ -80,6 +80,7 @@ export const LIVING = {
       'writing',
       'reading',
       'carrying',
+      'bringing',
       'climbing',
       'looking-up',
       'bowing',
@@ -88,7 +89,7 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: 'worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword, soldier-1800s in a low flat cap; roman is a soldier of Rome, roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; king and queen wear a crown, which a man only has after he became king; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
+    note: 'soldier and officer wear tall hats, soldier-1800s a low cap, roman-citizen a toga, villager a hood; foot-soldier has a pike; king only for a man who is king already; keeper in oilskins, scientist in a white coat; traveller is a tramp with a bundle, no inventor; carrying is a big sack, bringing a box and papers',
   },
   crowd: {
     size: [176, 66],
@@ -100,7 +101,15 @@ export const LIVING = {
     few: [46, 14],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen, before 1800 man-1700s',
+    note: 'people, workers and villagers are a street, never officials or experts: take board, or 3 to 6 gentlemen (men of any time)',
+  },
+  board: {
+    size: [156, 56],
+    rest: 'ground',
+    looks: ['beards', 'wigs', 'suits'],
+    states: ['listening', 'writing', 'refusing', 'agreeing'],
+    words: 'a board at a long table',
+    note: 'five with papers: a committee, jury, court, parliament or directors; suits has women too',
   },
   portrait: {
     size: [84, 100],
@@ -110,7 +119,7 @@ export const LIVING = {
     parts: { eyes: [0.66, 0.62], mouth: [0.7, 0.42] },
     faces: true,
     words: 'a face from the side',
-    note: 'head and shoulders, large; only a shape, never a likeness',
+    note: 'large head and shoulders, never a likeness',
   },
   hand: {
     size: [96, 110],
@@ -118,7 +127,7 @@ export const LIVING = {
     states: ['open', 'holding', 'pointing', 'shaking'],
     faces: true,
     words: 'a hand',
-    note: 'large; shaking is two hands shaking',
+    note: 'shaking is two hands',
   },
   rider: {
     size: [96, 96],

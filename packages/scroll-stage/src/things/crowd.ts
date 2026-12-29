@@ -13,7 +13,6 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   soldiers: ['soldier'],
   'soldiers-1800s': ['soldier-1800s'],
   sailors: ['sailor'],
-  gentlemen: ['gentleman', 'gentleman', 'man', 'gentleman', 'old-man'],
   // Far off only the first three of a list are drawn: they carry the look.
   'modern-people': ['modern-walker', 'modern-shopper', 'modern-filmer', 'modern-woman', 'modern-man', 'modern-child'],
   'ancient-people': ['ancient-elder', 'ancient-woman', 'ancient-man', 'ancient-matron', 'robed', 'ancient-child'],
@@ -23,6 +22,22 @@ const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   villagers: ['villager', 'villager-woman', 'villager', 'villager-woman', 'village-child', 'villager'],
   'soldiers-1900s': ['soldier-1900s'],
 };
+
+/**
+ * Men of one standing, as each time dressed them: a party, a society, learned men. It is never a draw from the street, so that
+ * three of them are not taken for passers-by. Each comes until the year beside him.
+ */
+const GENTLEMEN: readonly (readonly [until: number, who: string])[] = [
+  [600, 'roman-citizen'],
+  [1650, 'robed'],
+  [1790, 'man-1700s'],
+  [1930, 'gentleman'],
+  [1970, 'man'],
+  [Infinity, 'modern-man'],
+];
+const gentlemenOf = (year = 1850): readonly string[] => [GENTLEMEN.find(([until]) => year < until)?.[1] ?? 'gentleman'];
+/** So few of them stand as a knot and confer, each half facing the other. */
+const CONFERRING = 8;
 
 /** Soldiers in ranks all face the same way. */
 const FORMED: ReadonlySet<string> = new Set([
@@ -108,6 +123,7 @@ function momentOf(look: Look, index: number, frames: typeof NEAR): Parameters<ty
 
 /** A mix keeps those of the year the scene plays in; one that the year would leave empty stays whole. */
 function membersOf({ look, year }: Look): readonly string[] {
+  if (look === 'gentlemen') return gentlemenOf(year);
   // A look that is not a mixed crowd is a person's: a group of just those.
   const all = MEMBERS[look] ?? (look === '' ? MEMBERS.people! : [look]);
   if (year === undefined) return all;
@@ -115,16 +131,31 @@ function membersOf({ look, year }: Look): readonly string[] {
   return there.length > 0 ? there : all;
 }
 
-function drawMember(pen: Pen, look: Look, members: readonly string[], { x, row, index }: Place, fade: number): void {
+/**
+ * The first to arrive are one of each, in the order of the list, so that a few of a mix are what its words say (two people are a
+ * man and a woman, never by chance two of one). Those who come after them are drawn by lot.
+ */
+function whoIs(members: readonly string[], turn: number, index: number, kinds: number): string {
+  const among = Math.min(members.length, kinds);
+  return members[turn < among ? turn : Math.floor(chance(index + 11) * among)] ?? 'man';
+}
+
+/** Which way somebody looks who is not walking. */
+function facing(look: Look, { x, index }: Place): 1 | -1 {
+  if (FORMED.has(look.look)) return 1;
+  if (look.look === 'gentlemen' && look.count <= CONFERRING) return x > 0 ? -1 : 1;
+  return chance(index + 17) < 0.22 ? -1 : 1;
+}
+
+function drawMember(pen: Pen, look: Look, members: readonly string[], place: Place, turn: number, fade: number): void {
+  const { x, row, index } = place;
   const detail = row.shade > 1 ? FAR : NEAR;
-  const who = members[Math.floor(chance(index + 11) * Math.min(members.length, detail.kinds))] ?? 'man';
+  const who = whoIs(members, turn, index, detail.kinds);
   const moment = momentOf(look, index, detail);
   const tones = tonesOf(row.shade, look.tones);
   const mix = `${moment.is('walking')} ${moment.is('cheering')}`;
   const key = `crowd ${who} ${tones.ink} ${mix} ${moment.time} ${moment.travelled}`;
-  // Some who are not walking look the other way.
-  const idle = moment.is('walking') === 0 && !FORMED.has(look.look);
-  const turned = idle && chance(index + 17) < 0.22 ? -1 : 1;
+  const turned = moment.is('walking') === 0 ? facing(look, place) : 1;
   const size = row.size * (0.93 + chance(index + 13) * 0.12);
   pen.save();
   pen.fade(fade);
@@ -143,5 +174,5 @@ export const crowd: DrawThing = (pen, look) => {
   const members = membersOf(look);
   // The far rows are drawn first, so that the near ones stand in front of them.
   for (const place of [...present].sort((a, b) => a.row.foot - b.row.foot))
-    drawMember(pen, look, members, place, place === last ? count - Math.floor(count) || 1 : 1);
+    drawMember(pen, look, members, place, present.indexOf(place), place === last ? count - Math.floor(count) || 1 : 1);
 };

@@ -130,6 +130,16 @@ export const POSES: Readonly<Record<string, (clock: Clock) => Pose>> = {
     pose({ torso: 0, head: 17 + wave(clock, 0.5) * 3, nearArm: [24, 92], farArm: [40, 76], shift: -2 }),
   carrying: () =>
     pose({ torso: 24, head: -12, nearArm: [52, 118], farArm: [34, 128], nearLeg: [20, 22], farLeg: [-18, 8] }),
+  // Upright, one foot forward as somebody who has just come in, a box held against him and papers on it.
+  bringing: (clock) =>
+    pose({
+      torso: 3,
+      head: wave(clock, 0.7) * 2,
+      nearArm: [16, 76],
+      farArm: [30, 66],
+      nearLeg: [16, 4],
+      farLeg: [-14, 8],
+    }),
   climbing: (clock) => {
     const reach = wave(clock, 2.2) * 0.5 + 0.5;
     return pose({

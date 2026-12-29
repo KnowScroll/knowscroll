@@ -188,7 +188,40 @@ function book(pen: Pen, { joints, tones }: Scene): void {
   pen.restore();
 }
 
+/** A small box under the arm with a sheaf of papers on it: what somebody brings who is not bent under a load. */
+function parcel(pen: Pen, { joints, tones }: Scene): void {
+  const [x, y] = joints.nearArm.hand;
+  const left = x - 7.4;
+  const sheets = [
+    [left - 0.6, y - 7.6],
+    [left + 10.6, y - 10.4],
+    [left + 12, y - 5.8],
+    [left + 1, y - 3.6],
+  ] as const;
+  shape(pen, sheets, tones.paper, 0);
+  line(pen, [...sheets, sheets[0]], tones.ink, 0.6);
+  cuts(pen, tones.ink, [
+    [left + 1.6, y - 6.6, 8, 0.22, -0.25],
+    [left + 2.2, y - 5, 8, 0.22, -0.25],
+  ]);
+  box(pen, left, y - 3.8, 11.4, 6.6, tones.ink, 0);
+  line(
+    pen,
+    [
+      [left + 0.6, y - 3.2],
+      [left + 10.8, y - 3.2],
+      [left + 10.8, y + 2.2],
+      [left + 0.6, y + 2.2],
+      [left + 0.6, y - 3.2],
+    ],
+    tones.cut,
+    0.6,
+  );
+  cuts(pen, tones.cut, [[left + 1.6, y - 1, 8.4, 0.34]]);
+}
+
 export const PROPS: Readonly<Record<string, Prop>> = {
+  bringing: { inHand: parcel },
   sitting: { behind: stool },
   writing: { behind: stool, inHand: (pen, scene) => (desk(pen, scene), quill(pen, scene)) },
   reading: { inHand: book },

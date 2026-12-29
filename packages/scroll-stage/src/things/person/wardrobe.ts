@@ -66,7 +66,7 @@ export type Hat =
   | 'steel'
   | 'combat';
 export type Hair =
-  'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver' | 'queue';
+  'short' | 'bun' | 'long' | 'plaits' | 'tonsure' | 'bald' | 'tousled' | 'ponytail' | 'silver' | 'queue' | 'wig';
 export type Held =
   | 'nothing'
   | 'cane'
@@ -136,7 +136,7 @@ const GROWN: Wardrobe = {
   stoop: 0,
 };
 
-const wears = (changes: Partial<Wardrobe>): Wardrobe => ({ ...GROWN, ...changes });
+export const wears = (changes: Partial<Wardrobe>): Wardrobe => ({ ...GROWN, ...changes });
 const CHILD = { height: 0.68, head: 1.22 };
 
 export type PersonLook = (typeof PERSON_LOOKS)[number];

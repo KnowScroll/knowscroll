@@ -16,14 +16,22 @@ function paper(pen: Pen, spots: readonly Spot[], colour: string): void {
 }
 
 /** Lines of handwriting: a run of small joined strokes, each line a little different. */
-export function handwriting(pen: Pen, x: number, y: number, width: number, colour: string, seed: number): void {
+export function handwriting(
+  pen: Pen,
+  x: number,
+  y: number,
+  width: number,
+  colour: string,
+  seed: number,
+  thick = 0.55,
+): void {
   const spots: Spot[] = [];
   const steps = Math.floor(width / 2.2);
   for (let step = 0; step <= steps; step += 1) {
     const up = (step * 7 + seed * 3) % 5 === 0 ? -2 : step % 2 === 0 ? 0.2 : -0.9;
     spots.push([x + (step / steps) * width, y + up]);
   }
-  cord(pen, spots, colour, 0.55);
+  cord(pen, spots, colour, thick);
 }
 
 /** The wax that seals it, pressed with a star; it breaks in two as the letter is opened. */

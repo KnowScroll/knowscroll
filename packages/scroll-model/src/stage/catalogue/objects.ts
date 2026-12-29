@@ -2,7 +2,14 @@ import type { Catalogue } from './entry.js';
 
 /** Things people use, hold and open. */
 export const OBJECTS = {
-  table: { size: [150, 56], inCompany: 0.5, rest: 'ground', states: ['bare', 'laid'], words: 'a table' },
+  table: {
+    size: [150, 56],
+    inCompany: 0.5,
+    rest: 'ground',
+    states: ['bare', 'laid'],
+    words: 'a table',
+    note: 'laid is set for a meal, not for work',
+  },
   chair: {
     size: [36, 66],
     inCompany: 0.45,
@@ -29,7 +36,7 @@ export const OBJECTS = {
     states: ['running', 'stopped', 'broken'],
     canBeThread: true,
     words: 'a clock or a watch',
-    note: "pocket-watch is also any small timekeeper that travels, such as a ship's chronometer",
+    note: "pocket-watch is also a ship's chronometer",
   },
   lamp: {
     size: [40, 78],
@@ -73,7 +80,7 @@ export const OBJECTS = {
     lettering: 12,
     canBeThread: true,
     words: 'a sheet of paper',
-    note: 'page is any paper: a deed, a patent, a law; ticket is a printed ticket to a show, never a vote; chart has a line that rises, only for a number that grew',
+    note: 'page is any paper: a deed, a patent, a law; ticket is to a show, never a vote; chart only for a number that grew',
   },
   pen: {
     size: [80, 18],
@@ -123,7 +130,7 @@ export const OBJECTS = {
     looks: ['plain', 'heart', 'beans'],
     canBeThread: true,
     words: 'a glass jar',
-    note: 'the look says what is in it; heart is a small beating heart in liquid',
+    note: 'heart is a small beating heart in liquid',
   },
   cup: { size: [44, 40], rest: 'table', states: ['full', 'empty', 'spilled'], canBeThread: true, words: 'a cup' },
   hat: {
@@ -152,7 +159,14 @@ export const OBJECTS = {
     faces: true,
     words: 'a gun',
   },
-  rope: { size: [90, 60], rest: 'ground', states: ['coiled', 'taut', 'broken'], canBeThread: true, words: 'a rope' },
+  rope: {
+    size: [90, 60],
+    rest: 'ground',
+    states: ['coiled', 'taut', 'broken', 'hanging', 'fraying', 'cut'],
+    canBeThread: true,
+    words: 'a rope',
+    note: 'hanging, fraying and cut come from above with a hook, to hold a lift or a weight; taut and broken are between posts',
+  },
   ladder: { size: [40, 150], rest: 'ground', states: ['standing', 'fallen'], words: 'a ladder' },
   anchor: { size: [70, 90], rest: 'ground', states: ['still'], canBeThread: true, words: 'an anchor' },
   spyglass: {
@@ -192,7 +206,7 @@ export const OBJECTS = {
     lettering: 12,
     canBeThread: true,
     words: 'a large screen',
-    note: 'on shows a web page; empty is a page of empty small squares, few has some of them filled, half every second one, full all; chart shows a rising line; broken is a page that does not load',
+    note: 'on shows a web page; empty, few, half and full say how many of its small squares are filled; chart rises; broken does not load',
   },
   servers: {
     size: [150, 130],
@@ -253,7 +267,7 @@ export const OBJECTS = {
     lettering: 6,
     canBeThread: true,
     words: 'a ballot box',
-    note: 'the box for votes and elections, not a ticket or a paper; voting is a hand putting a folded paper into the slot, full is a box heaped with votes',
+    note: 'for votes only, not tickets; voting is a hand putting a paper in, full is heaped with votes',
   },
   gravestone: {
     size: [46, 54],
@@ -264,7 +278,7 @@ export const OBJECTS = {
     canBeThread: true,
     outside: true,
     words: 'a gravestone',
-    note: 'for somebody dead and buried; the sign is a name or a year',
+    note: 'the sign is a name or a year',
   },
   bust: {
     size: [44, 78],
@@ -274,7 +288,7 @@ export const OBJECTS = {
     lettering: 8,
     canBeThread: true,
     words: 'a stone head on a pedestal',
-    note: 'a bust: a statue of head and shoulders, for a famous person of the past or an honour; never a likeness',
+    note: 'a statue of head and shoulders, for somebody famous; never a likeness',
   },
   flare: {
     size: [58, 150],
@@ -283,7 +297,7 @@ export const OBJECTS = {
     canBeThread: true,
     outside: true,
     words: 'a signal rocket',
-    note: 'a distress flare at sea or a signal in war; waiting it stands ready to be lit, burning it has gone up and hangs high as a bright light',
+    note: 'a distress flare or war signal; burning, it hangs high as a bright light',
   },
   'snow-globe': {
     size: [60, 70],

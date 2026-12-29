@@ -2,6 +2,7 @@ import { blob, cuts, dot, ring, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { drawHat } from './hats.js';
+import { drawWig } from './wig.js';
 import type { Wardrobe } from './wardrobe.js';
 
 /** The profile: brow, nose, lip and chin. A head is a shape with a nose; it has no face drawn on it. */
@@ -97,7 +98,12 @@ function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones): void
     }
 }
 
-function drawHairOver(pen: Pen, { hair }: Wardrobe, bare: boolean, { ink, cut, paper }: Tones): void {
+function drawHairOver(pen: Pen, { hair }: Wardrobe, bare: boolean, tones: Tones): void {
+  const { ink, cut, paper } = tones;
+  if (hair === 'wig') {
+    drawWig(pen, tones);
+    return;
+  }
   if (hair === 'bald') {
     cuts(pen, cut, [[-2, -2.6, 3.6, 0.45, -0.3]]);
     return;

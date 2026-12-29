@@ -1,5 +1,5 @@
 import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
-import { FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
+import { FIGURE_WORDS, LOOK_WORDS, STATE_WORDS } from './catalogue/look-words.js';
 import type { PersonLook } from './catalogue/living.js';
 import type { MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
 import { PLACES } from './places.js';
@@ -74,7 +74,7 @@ function nameThing(id: string, thing: Thing | undefined, staging: Staging, known
   const kind = kindOf(thing.is, thing.look);
   const many = count === undefined || count < 2 ? kind : `${kind}, ${count} of them`;
   const sign = thing.sign === undefined ? '' : ` marked ${thing.sign}`;
-  return `${many}${sign}${state === undefined ? '' : ` (${spoken(state)})`}`;
+  return `${many}${sign}${state === undefined ? '' : ` (${STATE_WORDS[thing.is]?.[state] ?? spoken(state)})`}`;
 }
 
 function describeSceneBeat(
@@ -159,7 +159,7 @@ export function describeStaging(staging: Staging): Readonly<Record<string, strin
   );
 }
 
-const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'portrait'];
+const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'portrait', 'board'];
 
 /**
  * What stands in each picture of a scene, and where. Two pictures with the same cast are the same picture to a reader, also when a person sat
