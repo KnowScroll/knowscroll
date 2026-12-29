@@ -59,5 +59,5 @@ never the value).
 | `serper.env` (`SERPER_API_KEY`) | a drop-in of the worker unit of the worlds in `ks_v2_research_search_worlds` | only when that list is not empty |
 
 A switch that is on with a missing or malformed key would make the worker exit with `config.invalid` and take its other consumers down, so the
-role refuses first. The production scope's caps for dev (400 requests, 6,000,000 tokens) are already variables there
+role refuses first. The production scope's caps for dev (600 requests, 6,000,000 tokens) are already variables there
 (`ks_v2_reasoning_production_*`), so a deploy keeps them.
