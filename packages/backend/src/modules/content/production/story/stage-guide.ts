@@ -114,7 +114,7 @@ const SKETCHES = `SKETCHES: how one thing works. A machine cut open, a wall insi
 - What makes it move must be seen: the hand, the flame, the wheel that drives it, or the push of air, water or a weight.
 - Choose the one moment of the paragraph that matters. When steam fills a tube and then turns to water, one beat has steam in it and the next one water.
 - "sheet": ${either(SHEETS)} is what lies behind it.
-- "thread": true when the yellow thing of the story is in it, as a part of it.
+- "thread": true only when these paragraphs tell of the yellow thing itself. Never put it where the text speaks of another thing.
 - Show only what the text says about how it works. A sketch that shows it wrong is worse than none.`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.

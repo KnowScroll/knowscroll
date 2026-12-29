@@ -8,7 +8,7 @@ import { replay, type DrawnPicture } from './replay.js';
 import { asWritten, toDrawing } from './to-drawing.js';
 
 /** Draws how one thing works, as a small program. The program is run once, and only what it draws is kept. */
-export const SKETCH_WRITER_VERSION = 'sketch-writer.v2';
+export const SKETCH_WRITER_VERSION = 'sketch-writer.v3';
 
 /** Fewer marks than this is an empty sheet with something forgotten on it. */
 const LEAST_MARKS = 3;

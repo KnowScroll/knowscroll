@@ -16,7 +16,7 @@ import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The third step: what stands on the stage while each paragraph is read. The words are finished and do not change any more. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v7';
+export const STAGE_WRITER_VERSION = 'stage-writer.v8';
 
 /** A thing the library lacks, asked for by name. Another step draws it. */
 const WantedThing = z.strictObject({
