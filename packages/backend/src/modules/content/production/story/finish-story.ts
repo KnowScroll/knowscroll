@@ -8,6 +8,7 @@ import {
   askWhetherRight,
   badness,
   readVerdicts,
+  withRepeats,
   type Seen,
   type Verdict,
   type Verdicts,
@@ -114,7 +115,7 @@ async function comparedAgain(ask: Ask, plan: StoryPlan, book: Book, step: string
     mend: () => request,
   });
   if (!result.ok) throw new Error('the model that compares pictures with the text gave no last verdict');
-  return { ...book, verdicts: result.value };
+  return { ...book, verdicts: withRepeats(book.staging, result.value) };
 }
 
 /** At most twice: a page that does not fit after the first time is worth one more try, or goes. */

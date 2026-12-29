@@ -34,7 +34,8 @@ const TOLD: ToldStory = {
   story: STORY,
 };
 const IDS = pagesOf(STORY).map(({ id }) => id);
-const LOOKS = ['alone', 'in-hand', 'close'] as const;
+/** Somebody else beside the lamp on every page, so that no picture is the one before. */
+const LOOKS = ['king', 'queen', 'monk', 'cook', 'boy', 'sailor', 'scientist', 'gentleman', 'lady'] as const;
 const STAGED: StagedPages = {
   staging: {
     language: STAGE_LANGUAGE_VERSION,
@@ -47,8 +48,11 @@ const STAGED: StagedPages = {
       light: 'night',
       weather: 'clear',
       moon: 'none',
-      things: { lamp: { is: 'lamp', state: 'lit' } },
-      beats: ids.map((p, index) => ({ p, shot: LOOKS[index % 3], main: 'lamp' })),
+      things: {
+        lamp: { is: 'lamp', state: 'lit' },
+        ...Object.fromEntries(ids.map((p) => [p, { is: 'person', look: LOOKS[IDS.indexOf(p)] }])),
+      },
+      beats: ids.map((p) => ({ p, shot: 'meet', left: 'lamp', right: p })),
     })) as unknown as Staging['stages'],
   },
   seen: { p4: { see: 'a lamp', unclear: '' } },

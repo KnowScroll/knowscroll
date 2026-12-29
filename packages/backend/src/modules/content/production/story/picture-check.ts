@@ -1,5 +1,5 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
-import { describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
+import { castOfPictures, describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { wordsOfPage } from './pages.js';
 import type { StageWriterInput } from './stage-writer.js';
@@ -81,6 +81,31 @@ What is never a fault:
 - something the page tells that a picture cannot hold too: one picture shows one thing.
 For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence: things, people, places and what they do, never words, labels or symbols.
 Answer with one JSON object and nothing else: {"<id of the page>": {"verdict": "good"}, "<id of the next>": {"verdict": "false", "why": "...", "do": "..."}}`;
+
+/**
+ * The verdicts, and what code sees better than a model: a picture that holds the same things in the same place as one before it tells the
+ * reader nothing new, however well it fits its page.
+ */
+export function withRepeats(staging: Staging, verdicts: Verdicts): Verdicts {
+  const firstWith = new Map<string, string>();
+  const repeats = Object.entries(castOfPictures(staging)).flatMap(([id, cast]): [string, Verdict][] => {
+    const before = firstWith.get(cast);
+    if (before === undefined) firstWith.set(cast, id);
+    return before === undefined || verdicts[id]?.verdict !== 'good'
+      ? []
+      : [
+          [
+            id,
+            {
+              verdict: 'weak',
+              why: `It is the picture of ${before} again: ${cast}.`,
+              do: 'Show the one thing that this page tells of and no page before it, or let the thing change its state.',
+            },
+          ],
+        ];
+  });
+  return { ...verdicts, ...Object.fromEntries(repeats) };
+}
 
 /** Compares the pictures of these pages with their words. `seen` holds what a stranger saw in the ones a model built. */
 export function askWhetherRight(
