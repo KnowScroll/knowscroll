@@ -1,6 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { LibraryFindSource, ReadLibraryFinds } from '../public.js';
+import { isReadable } from './readable-sql.js';
 import { notUnderReview } from './review-gate-sql.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import { topicIdsOf } from './library-passages.js';
@@ -36,13 +37,12 @@ export const makeReadLibraryFinds =
         ${format === undefined ? sql`` : sql`and a.kind = ${format}`}
         ${
           format === 'reel'
-            ? sql`and r.document_version = 'reel-document.v1'
-              and coalesce((r.document ->> 'fixture')::boolean, false) = false
+            ? sql`and coalesce((r.document ->> 'fixture')::boolean, false) = false
               and (r.document ->> 'durationMs') ~ '^[0-9]{4,7}$'`
             : sql``
         }
         and not exists (select 1 from content.made_to_order_scrolls o where o.asset_id = r.asset_id)
-        and ${notUnderReview('r.asset_id', 'r.revision')}
+        and ${isReadable('r.document_version')} and ${notUnderReview('r.asset_id', 'r.revision')}
         ${only === undefined ? sql`` : sql`and a.id = ${only.assetId}::uuid and a.revision = ${only.assetRevision}`}
         and exists (select 1 from content.encounter_topics t where t.asset_id = r.asset_id
           and t.asset_revision = r.revision and t.role = 'primary' and t.topic_id = any(${topicIds}::text[]))

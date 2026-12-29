@@ -193,7 +193,7 @@ describe('experience open, activate and the document read (real database)', () =
     expect(read.degradedEssential).toEqual([]);
     expect(read.document.title).toBe(MANCHESTER.title);
     const serialised = JSON.stringify(read);
-    for (const internal of ['authored-editorial', 'ci-story', 'scroll-provenance', 'claimIds'])
+    for (const internal of ['authored-editorial', 'scroll-provenance', 'claimIds', 'claim-p1'])
       expect(serialised).not.toContain(internal);
   });
 

@@ -65,7 +65,7 @@ export type ReadExactEncounter = (
 ) => Promise<EncounterSnapshot | undefined>;
 /**
  * The exact read of an offer about to be made: the same single row as {@link ReadExactEncounter}, with the
- * cover a client draws before it opens a Scroll (`offer-cover.v1`). The cover is returned beside the snapshot
+ * cover a client draws before it opens a Scroll (`offer-cover.v3`). The cover is returned beside the snapshot
  * and never inside it, because snapshots are frozen into Composer decisions under a strict schema. A Reel, or
  * a Scroll whose stored document gives no valid cover, comes back with none.
  */

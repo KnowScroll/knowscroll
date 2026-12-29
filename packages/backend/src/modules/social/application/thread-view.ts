@@ -46,7 +46,7 @@ export function snippetCard(anchor: StoredSnippetAnchor, content: Card): Snippet
             : {
                 included: true,
                 ...(shown && anchor.settings.description !== '' ? { description: anchor.settings.description } : {}),
-                personalIncluded: anchor.settings.snapshot.personalIncluded,
+                personalIncluded: anchor.settings.personalIncluded,
               },
         content,
       };

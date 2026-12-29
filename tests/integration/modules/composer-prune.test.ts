@@ -106,7 +106,7 @@ describe('the scheduled decision prune (real PostgreSQL, labelled CI fixtures)',
   it('never deletes a decision an offer holds, and deletes it from the others of the same universe', async () => {
     const cases = await scrollUseCases(database);
     try {
-      const imported = await storeStory(database.db, { unit: `ci-prune-${randomUUID()}` });
+      await storeStory(database.db, { unit: `ci-prune-${randomUUID()}` });
       const person = await seedPerson(database.db);
       const navigation = await cases.navigate(person.authority, {
         commandId: randomUUID(),
@@ -165,7 +165,7 @@ describe('the scheduled decision prune (real PostgreSQL, labelled CI fixtures)',
     it('reclaims the old unheld decisions the scheduled pass looks past, and every guard still holds', async () => {
       const cases = await scrollUseCases(database);
       try {
-        const imported = await storeStory(database.db, { unit: `ci-backfill-${randomUUID()}` });
+        await storeStory(database.db, { unit: `ci-backfill-${randomUUID()}` });
 
         const idle = await seedPerson(database.db);
         const active = await seedPerson(database.db);

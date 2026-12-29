@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SCROLL_QUALIFICATION_POLICIES, SCROLL_QUALIFICATION_POLICY_V0, readOnSharedClock } from './policy.js';
+import { SCROLL_QUALIFICATION_POLICIES } from './policy.js';
 import { intervalsLength, intersectIntervals, mergeIntervals, type Interval } from './intervals.js';
 import {
   REEL_QUALIFICATION_POLICY_V0,
@@ -103,7 +103,8 @@ export const ReadingCoverageSummarySchema = z.strictObject({
   seenWeight: z.number().nonnegative(),
   totalWeight: z.number().positive(),
   dwellRatio: z.number().min(0).max(1),
-  interactions: z.array(z.strictObject({ blockId: Ref, interaction: Ref })).max(480),
+  /** Empty since no Scroll has anything to use (D-536); what older rows say here is not read. */
+  interactions: z.array(z.unknown()).max(480),
   coverageEvents: z.number().int().nonnegative(),
   dwellEvents: z.number().int().nonnegative(),
   instrumentationVersion: z.number().int().nonnegative(),
@@ -125,12 +126,10 @@ export interface CoverageEvidence {
 }
 /** Stored positive observations, never understanding or a replacement qualification algorithm. */
 interface CoverageFacts {
-  readonly v: number;
   readonly reelDurationMs?: number;
   readonly totalWeight: number;
   readonly estimatedReadingMs: number;
-  readonly blocks: readonly { readonly id: string; readonly type: string }[];
-  readonly nested: readonly { readonly id: string }[];
+  readonly blocks: readonly { readonly id: string }[];
 }
 interface CoverageHeadInput {
   readonly mapping: {
@@ -144,17 +143,7 @@ interface CoverageHeadInput {
     }[];
   };
 }
-/**
- * The unit kinds a coverage locator may name, by reading-facts version: prose blocks of a v1 document,
- * read stops of a v2 document, beats of a document v3, paragraphs of a `scroll-document.v4`. Content's `coverageLocatorTypes` is the rule; a
- * test keeps the two equal.
- */
-export const ELIGIBLE_BY_FACTS_VERSION: Readonly<Record<number, readonly string[]>> = {
-  2: ['paragraph', 'quote', 'callout'],
-  3: ['stop'],
-  4: ['beat'],
-  5: ['story-paragraph'],
-};
+/** The bindings of a Scroll's mapping whose every required paragraph was read. What a mapping may name was proved when it was admitted. */
 export function observedBindings(
   evidence: CoverageEvidence,
   facts: CoverageFacts,
@@ -162,12 +151,10 @@ export function observedBindings(
   hash: (value: unknown) => string,
 ) {
   const summary = ReadingCoverageSummarySchema.safeParse(evidence.summary);
-  const policy =
-    SCROLL_QUALIFICATION_POLICIES.find((known) => known.version === evidence.policyVersion) ??
-    SCROLL_QUALIFICATION_POLICY_V0;
+  const policy = SCROLL_QUALIFICATION_POLICIES.find((known) => known.version === evidence.policyVersion);
   if (
     !summary.success ||
-    evidence.policyVersion !== policy.version ||
+    policy === undefined ||
     evidence.qualification !== 'qualified' ||
     evidence.q < policy.minQ ||
     evidence.coverage < policy.minCoverage ||
@@ -179,25 +166,12 @@ export function observedBindings(
     summary.data.seenBlocks.some((id) => !facts.blocks.some((b) => b.id === id)) ||
     summary.data.totalWeight !== facts.totalWeight ||
     evidence.estimatedReadingMs !== facts.estimatedReadingMs ||
-    ELIGIBLE_BY_FACTS_VERSION[facts.v] === undefined ||
-    // Beats and paragraphs count only on the shared clock, and nothing else is read on it (#761).
-    readOnSharedClock(facts.v) !== (policy.clock === 'shared') ||
     facts.reelDurationMs !== undefined ||
     hash(facts) !== head.mapping.readingFactsSha256
   )
     return undefined;
   const seen = new Set(summary.data.seenBlocks);
-  return head.mapping.bindings.filter((binding) =>
-    binding.requiredBlockIds.every((id) => {
-      const block = facts.blocks.find((b) => b.id === id);
-      return (
-        seen.has(id) &&
-        block !== undefined &&
-        ELIGIBLE_BY_FACTS_VERSION[facts.v]?.includes(block.type) === true &&
-        !facts.nested.some((b) => b.id === id)
-      );
-    }),
-  );
+  return head.mapping.bindings.filter((binding) => binding.requiredBlockIds.every((id) => seen.has(id)));
 }
 
 export const ReelCoverageSummarySchema = z.strictObject({

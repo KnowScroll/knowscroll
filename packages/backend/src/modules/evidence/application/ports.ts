@@ -85,7 +85,7 @@ export interface NewObservation {
   readonly seq: number;
   readonly assetId: string;
   readonly assetRevision: number;
-  readonly kind: 'scroll.block_coverage' | 'scroll.active_dwell' | 'scroll.block_interaction' | 'reel.playback';
+  readonly kind: 'scroll.block_coverage' | 'scroll.active_dwell' | 'reel.playback';
   readonly instrumentationVersion: number;
   readonly occurredAt: Date;
   readonly receivedAt: Date;
@@ -197,7 +197,7 @@ export interface NewEvidenceRevision {
   readonly estimatedReadingMs: number;
   readonly assetId: string;
   readonly assetRevision: number;
-  /** Bounded, versioned: seen blocks, interactions, reason codes. */
+  /** Bounded, versioned: seen blocks, reason codes. */
   readonly summary: { readonly [key: string]: unknown };
 }
 

@@ -53,7 +53,7 @@ export function certificate(
       id: '50000000-0000-4000-8000-000000000001',
       revision: 1,
       inputWatermark: 1,
-      policyVersion: 'scroll-qualification.v0',
+      policyVersion: 'scroll-qualification.shared.v1',
       summarySha256: hash('6'),
     },
     factsSha256: patch.factsSha256 ?? identity.readingFactsSha256,

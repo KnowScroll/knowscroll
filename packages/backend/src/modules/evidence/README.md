@@ -141,7 +141,7 @@ pre-recording slice and retained compatibility interfaces; this section governs 
 | Operation | Trigger | Authority, effects, redelivery |
 |---|---|---|
 | `applyActionEvidence(payload)` | queue `evidence.apply-action` (worker) | `system` actor for the payload's universe at the payload's epoch, rechecked under the personal lock. One transaction: read the action (experience's `READ_ACTION_FOR_EVIDENCE` port) → insert the event keyed `(universe_id, action_id)`. Evidence changes nothing a client reads, so the job advances no revision and sends no hint. A redelivery finds the key and does nothing (`already_applied`); work from an older epoch is skipped (`epoch_changed`). |
-| `ingestObservations(authority, {instrumentationVersion, events})` | `POST /v1/observations/batch` | Durable intake of the recorder's `interaction.v1` events. Caller's authority under the personal lock; **idempotent per `(universe, event ID)`** (exact original-wire retry only: unchanged retries count nothing twice; changed-wire reuse refuses). Per event, in order: the exposure exists in this universe and epoch (`exposure_unknown`; foreign and unknown are indistinguishable), the event names the exposure's asset and revision (`lineage_mismatch`), the exposure is activated (`exposure_not_active`), every block ID exists in that immutable revision (`block_unknown`), interaction kinds must be declared by scroll-model `INTERACTION_KINDS` for the stored block type (`interaction_kind_invalid`), the event is not older than a week (`too_old`) and the exposure's intake limit (1,000) is not reached (`exposure_event_limit`). **Client claims are bounded, not trusted** (`observation-bounds.v1`): a future `occurredAt` is clamped to receipt time, and intervals and offsets are clipped to the wall time elapsed since activation plus 2 s; the stored payload is the bounded one (`bounded` is recorded). Each accepted event gets the exposure's next `seq`, so the highest `seq` is its input watermark. The person's root is locked once for the whole batch, so evidence's own tables are read and written with one statement each, however many events it holds; the exposure, its reading facts and its recording segment are read once per exposure. In the **same transaction** one `evidence.project-scroll-reading` job is enqueued per exposure that gained an observation (pg-boss is the only outbox). A batch over 48 KiB is refused (`PAYLOAD_TOO_LARGE`); an older epoch is refused (`PRIVACY_EPOCH_CHANGED`). Acknowledgement means **stored**, never projected. No receipt (observations are not commands), no revision bump, no hint. |
+| `ingestObservations(authority, {instrumentationVersion, events})` | `POST /v1/observations/batch` | Durable intake of the recorder's `interaction.v1` events. Caller's authority under the personal lock; **idempotent per `(universe, event ID)`** (exact original-wire retry only: unchanged retries count nothing twice; changed-wire reuse refuses). Per event, in order: the exposure exists in this universe and epoch (`exposure_unknown`; foreign and unknown are indistinguishable), the event names the exposure's asset and revision (`lineage_mismatch`), the exposure is activated (`exposure_not_active`), every block ID exists in that immutable revision (`block_unknown`), the use of a block is refused (`interaction_kind_invalid`: a Scroll has none, D-536), the event is not older than a week (`too_old`) and the exposure's intake limit (1,000) is not reached (`exposure_event_limit`). **Client claims are bounded, not trusted** (`observation-bounds.v1`): a future `occurredAt` is clamped to receipt time, and intervals and offsets are clipped to the wall time elapsed since activation plus 2 s; the stored payload is the bounded one (`bounded` is recorded). Each accepted event gets the exposure's next `seq`, so the highest `seq` is its input watermark. The person's root is locked once for the whole batch, so evidence's own tables are read and written with one statement each, however many events it holds; the exposure, its reading facts and its recording segment are read once per exposure. In the **same transaction** one `evidence.project-scroll-reading` job is enqueued per exposure that gained an observation (pg-boss is the only outbox). A batch over 48 KiB is refused (`PAYLOAD_TOO_LARGE`); an older epoch is refused (`PRIVACY_EPOCH_CHANGED`). Acknowledgement means **stored**, never projected. No receipt (observations are not commands), no revision bump, no hint. |
 | `projectScrollReading(payload)` | queue `evidence.project-scroll-reading` (worker) | `system` actor at the payload's epoch, rechecked under the lock. One transaction: read the exposure (must be activated), its revision's reading facts and its observations in `seq` order → stop if the latest revision already covers this watermark under this policy → summarise and qualify (below) → insert the revision keyed `(exposure, input watermark, policy version)` (a conflict is a redelivery: no-op) → advance the universe revision and `pg_notify` it (the disposable hint, `eventId` = the evidence ID) → commit. Always projects the exposure's **current** watermark, so a late or duplicate job reflects everything committed before it. |
 | `readEvidenceDiagnostics(authority, exposureId)` | `GET /v1/diagnostics/exposures/{id}/evidence` | **Dev-only operator surface.** Authority rechecked without a lock; reads the caller's own intake count, latest evidence revision and the universe revision. The route exists only in `OPERATOR_WORLDS` (`dev`, `stage`, `ci`, `local`) and answers `NOT_FOUND` anywhere else; the consumer UI never shows scores. |
 
@@ -151,49 +151,25 @@ pre-recording slice and retained compatibility interfaces; this section governs 
 the estimate from the document's code-set measures (`content`'s reading facts).
 
 - **Unique time**: intervals are merged, so duplicates, overlaps and retries add nothing.
-- **Seen block**: unique visible time **while the article was active** (visible ∩ active) of at least
-  500 ms and a peak visible fraction of at least 0.5; a nested block counts for its disclosure.
+- **Shared clock** (#761, D-431): several paragraphs are on screen at once, so each moment of active visible time is divided between them in
+  proportion to their words (`sharedVisibleMs`). A skimmer with four paragraphs a screen therefore does not qualify the whole screen at once.
+- **Seen paragraph**: its share of the time on screen **while the article was active** (visible ∩ active) reaches 40 % of the time its words
+  take, and at least 500 ms, and its peak visible fraction was at least 0.5.
   Background, hidden-tab and overlay time never becomes coverage.
-- **qualified**: valid lineage (checked at intake), at least one block seen, `q ≥ 0.6`, coverage `≥ 0.5`.
+- **qualified**: valid lineage (checked at intake), at least one paragraph seen, `q ≥ 0.6`, coverage `≥ 0.5`.
   A qualified result stands even with lost events (they could only have added).
 - **unknown**: below the thresholds but the instrumentation is missing (no coverage report, no dwell
   report, a recorder build below the policy minimum) or events were lost (device sequence gaps): neither
   consumption nor a negative example.
 - **not_qualified**: fully instrumented and short.
 
-All parameters live in the versioned policy record `scroll-qualification.v0` (`domain/policy.ts`:
-**bench values for testing, not empirical claims**); the revision stores the policy version, and a new
-version is a new revision over the same input. Interactions are counted once per block and kind. The contract kind union comes from scroll-model `INTERACTION_KINDS`; intake validates the kind against the immutable revision’s block type (including nested blocks).
+All parameters live in the versioned policy record `scroll-qualification.shared.v1` (`domain/policy.ts`:
+**bench values for testing, not empirical claims**); a recorded session writes the same rule under
+`scroll-qualification.shared.recording.v1`, so a stored label says which clock domain wrote the row. The revision stores the policy version, and a new
+version is a new revision over the same input. `observedBindings` accepts only rows of these two.
 
-### Reading a v2 Scroll (D-128)
-
-Status: **implemented**, runtime-verified with labelled fixtures on real PostgreSQL.
-
-`summariseReading` takes each unit's rule from the reading facts: a block with `seen: {kind: 'visible',
-minVisibleMs}` counts after that much active visible time (never under the policy's minimum), a block
-with `seen: {kind: 'interaction', interactions}` (a call) counts when one of those value-free interactions
-was reported. Calls weigh 0 in the facts, so a seen call is stored as engagement and adds nothing to coverage. A block without a rule counts as before. The policy, q and its thresholds are unchanged.
-Tapping through the spine does not qualify (a property test); the option a call picked is not an
-interaction kind and never reaches this module (D-063). `observedBindings` accepts facts v2 and v3 and
-checks eligibility by version (`ELIGIBLE_BY_FACTS_VERSION`, kept equal to content's rule by a test).
-
-### Reading a document v3: the shared clock (#761, D-431)
-
-Status: **implemented**, runtime-verified with the labelled fixtures on real PostgreSQL.
-
-Folio shows several beats at once, and under the per-unit clock each of them earns every moment it is on screen, so a
-skimmer qualifies a whole screen at once (Folio README 7.2). A reading of a document v3 (reading facts v4, whose units
-are beats) is qualified under `scroll-qualification.shared.v1` in the legacy clock domain and
-`scroll-qualification.shared.recording.v1` in a recorded session (`policy.clock: 'shared'`; one label per domain, as
-for v0 and `recording.v1`): each
-moment of active visible time is divided between the beats on screen in proportion to their weight (their words), and a
-beat counts once its **share** reaches its own minimum (40 % of its words' time) and the 500 ms floor, and its peak
-visible fraction reached 0.5 (`sharedVisibleMs`). The thresholds, q and its weights are unchanged. Folio README 7.2's
-table holds: a skimmer (four beats a screen, six seconds a screen) qualifies under the per-unit clock and not under the
-shared one; a fast and a careful reader qualify under both. v1 and v2 readings keep their policies and their numbers.
-A `scroll-document.v4` is read by the same rule on its paragraphs (reading facts v5, unit `story-paragraph`, D-526). Version 4 means a
-document v3 and stays so.
-`observedBindings` accepts facts v4 and v5 only from a shared-clock row, and a shared-clock row only for those two.
+What was read in a Scroll in a format of the past was judged by the same rule on its own parts, and it still counts: its reading facts and its
+mapping stay stored beside the revision, and `observedBindings` compares ids and hashes, not formats (D-536).
 
 ## Tables, jobs, lock order, erasure
 
@@ -201,7 +177,7 @@ document v3 and stays so.
 |---|---|
 | `evidence.action_events` | One row per applied Save/Unsave, keyed `(universe_id, action_id)` |
 | `evidence.observations` | Accepted observations: `event_id` (unique per universe), recorder session and device sequence, `exposure_id`, per-exposure `seq`, kind, bounded payload, `occurred_at`/`received_at`, `bounded`, epoch |
-| `evidence.encounter_evidence` | Evidence revisions: `revision`, `input_watermark`, `policy_version`, `qualification`, `q`, `coverage`, dwell, reading estimate, a bounded summary (seen block IDs, interactions, reason codes), epoch |
+| `evidence.encounter_evidence` | Evidence revisions: `revision`, `input_watermark`, `policy_version`, `qualification`, `q`, `coverage`, dwell, reading estimate, a bounded summary (seen paragraph IDs, reason codes), epoch |
 
 Queues (`events.ts`): `evidence.apply-action` and `evidence.project-scroll-reading`, each expiry 60 s, 8
 retries with backoff from 2 s, dead letter `<name>.dead`, retained 7 days queued / 2 days completed.

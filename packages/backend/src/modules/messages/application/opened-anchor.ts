@@ -10,13 +10,5 @@ export function openedAnchor(
 ) {
   if (resolved.kind === 'scroll_passage' && stored.kind === 'scroll_passage')
     return { ...resolved, quote: stored.quote };
-  if (resolved.kind === 'scroll_block' && stored.kind === 'scroll_block') {
-    const settings = resolved.snapshot === undefined ? undefined : stored.settings;
-    return {
-      ...resolved,
-      ...(stored.label === '' ? {} : { label: stored.label }),
-      ...(settings === undefined || settings.description === '' ? {} : { description: settings.description }),
-    };
-  }
   return resolved;
 }

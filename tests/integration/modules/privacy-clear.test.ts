@@ -715,7 +715,7 @@ describe('durable selective Clear', () => {
     const applyEvidence = evidenceUseCase(database);
     const withPersonalScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
     const ledger = makeAttemptLedger(database.db);
-    /** A person's reading of the starter Scroll: exposure, observations and a projected evidence revision. */
+    /** A person's reading of a story: exposure, observations and a projected evidence revision. */
     const seedReading = async (person: FixturePerson) => {
       const exposure = await openActive(scroll, person, starter);
       await activatedAgo(database.db, exposure.exposureId, 30);

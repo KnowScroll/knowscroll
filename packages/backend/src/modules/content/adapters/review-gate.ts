@@ -118,8 +118,7 @@ function listingOf(row: ListingRow): ReviewListing | undefined {
 
 /** The Scroll of a revision at the gate, or `undefined` when it cannot be read. */
 export function readReviewedScroll(row: Pick<ListingRow, 'document'>): Scroll | undefined {
-  const scroll = readStoredScroll(row.document);
-  return scroll?.schemaVersion === SCROLL_SCHEMA ? scroll : undefined;
+  return readStoredScroll(row.document);
 }
 
 /** The review rows of one asset or of every asset, with what the operator's list needs. A Scroll of an older format waits for nobody. */

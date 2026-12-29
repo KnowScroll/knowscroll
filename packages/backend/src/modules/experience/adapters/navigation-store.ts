@@ -62,8 +62,19 @@ type OfferRow = {
   expires_at: Date | string;
   constraint_payload?: unknown;
 };
+/** An offer stored with the cover of a Scroll in a format of the past (D-536). */
+const OfferWithPastCover = z.looseObject({
+  cover: z.object({ version: z.enum(['offer-cover.v1', 'offer-cover.v2']) }),
+});
+/** Such an offer is read back as one without a cover, so a repeated command still gets its answer. */
+function withoutPastCover(descriptor: unknown): unknown {
+  const stored = OfferWithPastCover.safeParse(descriptor);
+  if (!stored.success) return descriptor;
+  const { cover: _cover, ...offer } = stored.data;
+  return offer;
+}
 function offerOf(r: OfferRow): StoredOffer {
-  const descriptor = EncounterOfferSchema.parse(r.descriptor);
+  const descriptor = EncounterOfferSchema.parse(withoutPastCover(r.descriptor));
   const regionConstraint =
     r.constraint_payload === null || r.constraint_payload === undefined
       ? undefined

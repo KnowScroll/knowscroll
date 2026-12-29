@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgres';
 import {
-  importEditorialScrollUseCase,
   readDiscoveryCandidates,
   readEncounterTopics,
   readExactEncounter,

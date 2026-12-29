@@ -54,7 +54,7 @@ describe('creating a thread', () => {
 });
 
 describe('snippet anchors', () => {
-  it('accept the three kinds, and nothing that is not part of them', () => {
+  it('accept the two kinds, and nothing that is not part of them', () => {
     expect(SnippetAnchorSchema.safeParse({ kind: 'reel_range', startMs: 18_000, endMs: 31_000 }).success).toBe(true);
     expect(
       SnippetAnchorSchema.safeParse({
@@ -72,7 +72,7 @@ describe('snippet anchors', () => {
         blockType: 'simulation',
         blockVersion: 1,
       }).success,
-    ).toBe(true);
+    ).toBe(false);
     expect(SnippetAnchorSchema.safeParse({ kind: 'reel_range', startMs: 1, endMs: 2, url: 'https://x' }).success).toBe(
       false,
     );
@@ -80,17 +80,6 @@ describe('snippet anchors', () => {
       false,
     );
     expect(SnippetAnchorSchema.safeParse({ kind: 'script', code: 'alert(1)' }).success).toBe(false);
-  });
-  it('carry block settings only as a snapshot with an explicit confirmation flag', () => {
-    const settings = { snapshot: { state: { type: 'simulation', params: { len: 4096 } }, personalIncluded: false } };
-    const anchor = { kind: 'scroll_block', blockId: 'length-sim', blockType: 'simulation', blockVersion: 1 };
-    expect(SnippetAnchorSchema.safeParse({ ...anchor, settings }).success).toBe(true);
-    expect(SnippetAnchorSchema.safeParse({ ...anchor, settings: { ...settings, confirmPersonal: true } }).success).toBe(
-      true,
-    );
-    expect(SnippetAnchorSchema.safeParse({ ...anchor, settings: { ...settings, html: '<b>x</b>' } }).success).toBe(
-      false,
-    );
   });
   it('send as a snippet message with an exact revision and an optional note', () => {
     const body = {

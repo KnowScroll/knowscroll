@@ -420,7 +420,7 @@ export function makeDiscussionReads(p: RoomPorts) {
                 content: { ...resolution.content, title },
                 anchor: openedAnchor(resolution.anchor, stored.anchor),
                 mapped: resolution.mapped,
-                settingsReset: resolution.settingsReset,
+                settingsReset: false,
               });
         },
       );

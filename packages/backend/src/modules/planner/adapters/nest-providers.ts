@@ -17,7 +17,6 @@ import {
 import {
   READ_DISCOVERY_CANDIDATES,
   READ_EXACT_ENCOUNTER,
-  SCROLL_FORMATS,
   type ReadDiscoveryCandidates,
   type ReadExactEncounter,
 } from '../../content/public.js';
@@ -26,7 +25,7 @@ import {
   CHECK_PLANNER_RECORDING_RUN,
   type RecordingReasoningHarness,
 } from '../../../reasoning/public.js';
-import { canonicalSha256, FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
+import { canonicalSha256 } from '@knowscroll/scroll-model';
 import type { EnqueueJob } from '../../../infrastructure/jobs/enqueue.js';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import {
@@ -63,11 +62,9 @@ import { makePlannerDryRun, type PlannerDryRun, type PlannerDryRunPorts } from '
 const REQUEST_PORTS = Symbol('planner.request-ports');
 const PLANNER_PORTS = Symbol('planner.ports');
 const hash = (value: unknown) => requestHash('personal-planner.v0', value as Parameters<typeof requestHash>[1]);
-// No `pictureKinds`: the planner counts on the six picture kinds every app draws, so it never plans on a Scroll that an
-// app which has not learned the newer kinds (#895) could not open.
 const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: [...SCROLL_FORMATS, 'reel-document.v1'],
+  documentSchemas: ['scroll-document.v4', 'reel-document.v1'],
+  blocks: {},
 };
 const now = () => new Date();
 const key = (commandId: string, requestHash: string) => ({

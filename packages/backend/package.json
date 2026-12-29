@@ -250,11 +250,6 @@
       "@knowscroll/source": "./src/modules/social/adapters/nest-providers.ts",
       "types": "./dist/modules/social/adapters/nest-providers.d.ts",
       "default": "./dist/modules/social/adapters/nest-providers.js"
-    },
-    "./modules/scenarios/nest-providers": {
-      "@knowscroll/source": "./src/modules/scenarios/adapters/nest-providers.ts",
-      "types": "./dist/modules/scenarios/adapters/nest-providers.d.ts",
-      "default": "./dist/modules/scenarios/adapters/nest-providers.js"
     }
   },
   "files": [

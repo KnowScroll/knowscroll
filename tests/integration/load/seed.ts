@@ -7,22 +7,22 @@ import { SYSTEM_SIZE, type LoadSize } from './config.js';
 /**
  * Bulk seeding by SQL (`insert … select … from generate_series`), so a hundred thousand assets cost seconds, not hours. Every row
  * here is a labelled load fixture: ids are derived from `md5('l…' || n)`, titles say `Load unit`, nothing is content a person or a
- * model wrote, and nothing is evidence of anyone. The documents are the real compiled starter Scroll (`scroll-document`) and a valid
- * Reel document, so the real retrieval parses and negotiates what it reads.
+ * model wrote, and nothing is evidence of anyone. The documents are a stored test story and a valid Reel
+ * document, so the real retrieval reads what it reads on dev.
  */
 
 /** SQL for the id of topic index `expr`, the same string as `topicId(index)` in config.ts. */
 const topicSql = (expr: string) =>
   `('load.s' || lpad(((${expr}) / ${String(SYSTEM_SIZE)})::text, 3, '0') || '.t' || lpad((${expr})::text, 5, '0'))`;
 
-export interface StarterRow {
+export interface TemplateRow {
   readonly document: unknown;
   readonly documentVersion: string;
   readonly readingFacts: unknown;
 }
 
-/** Template Scroll: the real compiled starter Scroll's stored document and reading facts, read back from the database. */
-export async function readStarter(db: Kysely<Database>, assetId: string): Promise<StarterRow> {
+/** The Scroll that every seeded unit copies: the stored document and reading facts of a test story, read back from the database. */
+export async function readTemplate(db: Kysely<Database>, assetId: string): Promise<TemplateRow> {
   const row = await db
     .selectFrom('content.asset_revisions')
     .select(['document', 'document_version', 'reading_facts'])
@@ -49,12 +49,12 @@ export interface LibraryCounts {
 export async function seedLibrary(
   db: Kysely<Database>,
   size: LoadSize,
-  starter: StarterRow,
+  template: TemplateRow,
   log: (line: string) => void,
 ): Promise<LibraryCounts> {
   const chunk = 10_000;
-  const doc = JSON.stringify(starter.document);
-  const facts = JSON.stringify(starter.readingFacts);
+  const doc = JSON.stringify(template.document);
+  const facts = JSON.stringify(template.readingFacts);
   const reelFacts = JSON.stringify({
     v: 2,
     measuresVersion: 'reel-duration.v1',
@@ -81,7 +81,7 @@ export async function seedLibrary(
         select load_uuid('lr' || n), 1, 'reel', 'admitted' from ${range} where ${sql.raw(twin('n'))}`.execute(db);
       await sql`insert into content.asset_revisions(asset_id, revision, provenance_kind, document_version, document, document_sha256,
           explanation_unit_id, language, title, reading_facts)
-        select load_uuid('ls' || n), 1, 'authored_editorial', ${starter.documentVersion}, ${doc}::jsonb, md5('d' || n) || md5('e' || n),
+        select load_uuid('ls' || n), 1, 'authored_editorial', ${template.documentVersion}, ${doc}::jsonb, md5('d' || n) || md5('e' || n),
           'lu-' || n, 'en', 'Load unit ' || n, ${facts}::jsonb from ${range}`.execute(db);
       await sql`insert into content.asset_revisions(asset_id, revision, provenance_kind, document_version, document, document_sha256,
           explanation_unit_id, language, title, reading_facts)

@@ -156,7 +156,7 @@ describe.each(upgradePaths)(
       const cases = await scrollUseCases(database, { recording: true, buffers: true });
       try {
         for (const title of ['First explanation', 'Second explanation']) {
-          const stored = await storeStory(database.db, { unit: `migration-0051-${randomUUID()}`, parts: { title } });
+          await storeStory(database.db, { unit: `migration-0051-${randomUUID()}`, parts: { title } });
         }
         /** Open, activate and navigate on the upgraded schema. */
         const encounterWorks = async (person: FixturePerson) => {

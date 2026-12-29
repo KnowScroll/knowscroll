@@ -310,7 +310,7 @@ async function selectStillEligible(
 /** A Part the person hid is not on the cover of another; one they marked "Not interested" is, because they turn to it themselves. */
 async function withoutHiddenParts(p: NavigationPorts, scope: PersonalScopeTx, selected: Selected): Promise<Selected> {
   const { cover } = selected;
-  if (cover?.version !== 'offer-cover.v3' || cover.parts === undefined) return selected;
+  if (cover?.parts === undefined) return selected;
   const { parts, ...alone } = cover;
   const hidden = await p.readHidden(
     scope,

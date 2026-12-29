@@ -14,7 +14,7 @@ import {
   readmitRecipeCoverage,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { observedBindings } from '../../../packages/backend/src/modules/evidence/domain/coverage.js';
-import { SCROLL_SHARED_QUALIFICATION_POLICY } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
+import { SCROLL_QUALIFICATION_POLICY } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
@@ -140,7 +140,7 @@ describe('Generated Scroll coverage at publication (CI fixture transport, real P
         id: '00000000-0000-4000-8000-000000000001',
         revision: 1,
         inputWatermark: 1,
-        policyVersion: SCROLL_SHARED_QUALIFICATION_POLICY.version,
+        policyVersion: SCROLL_QUALIFICATION_POLICY.version,
         assetId: recipe.assetId,
         assetRevision: 1,
         qualification: 'qualified',

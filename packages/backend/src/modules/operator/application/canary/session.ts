@@ -85,12 +85,6 @@ function scrollSource(plan: ReadingPlan): PlaySource {
           kind: 'scroll.active_dwell',
           payload: { activeIntervalsMs: window.dwell.map(([from, to]): [number, number] => [from, to]) },
         });
-      for (const interaction of window.interactions)
-        events.push({
-          ...envelope(),
-          kind: 'scroll.block_interaction',
-          payload: { blockId: interaction.unitId, kind: interaction.kind, atMs: interaction.atMs },
-        });
       return events;
     },
   };

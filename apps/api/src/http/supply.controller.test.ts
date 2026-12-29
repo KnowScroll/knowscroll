@@ -25,7 +25,7 @@ const createInput: CreateContentRequest = {
   commandId: id,
   intent: { kind: 'topic', subject: { kind: 'text', text: 'Authored fixture topic' }, format: 'either' },
   language: 'en',
-  capabilities: { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } },
+  capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
 };
 const cancelInput = { version: 'content-request-cancel.v1' as const, commandId: id, requestId: id };
 const retryInput = { version: 'content-request-retry.v1' as const, commandId: id, requestId: id };

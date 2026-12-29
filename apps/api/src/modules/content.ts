@@ -52,9 +52,3 @@ export const contentWiring: Provider[] = [
       makeOperatorReelOrders({ db, isOperator, world: config.world }),
   },
 ];
-
-/**
- * The operator command's use case (`dist/operator.js content import-editorial`), over its own
- * database handle. Re-exported here because only composition roots choose concrete implementations.
- */
-export { importEditorialScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';

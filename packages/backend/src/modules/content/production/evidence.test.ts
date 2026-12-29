@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractResearch } from '../../../infrastructure/research/public-pages.js';
-import {
-  authoringEvidence,
-  EvidenceRefusal,
-  evidencePassages,
-  evidenceText,
-  MAX_EVIDENCE_PASSAGES,
-} from './evidence.js';
+import { EvidenceRefusal, evidencePassages, evidenceText, MAX_EVIDENCE_PASSAGES } from './evidence.js';
 
 // Authored CI evidence only. No source fetch, provider call or generated product content.
 const sentence = (n: number) =>
@@ -34,13 +28,9 @@ describe('evidence passages', () => {
     expect(evidencePassages([structuredClone(page)])).toEqual(passages);
   });
 
-  it('reads as one line per passage and maps handles back to claim IDs and source text', () => {
+  it('reads as one line per passage', () => {
     const passages = evidencePassages([pageOf(paragraphs)]);
     expect(evidenceText(passages).split('\n')[2]).toBe(`[e3] ${passages[2]?.text}`);
-    const evidence = authoringEvidence(passages);
-    expect(evidence.claimIdOf.get('e4')).toBe(passages[3]?.claimId);
-    expect(evidence.quoteOf.get(passages[3]?.claimId ?? '')).toBe(passages[3]?.text);
-    expect(evidence.minDistinctCitations).toBe(4);
   });
 
   it('splits a long paragraph only at sentence ends, keeping every word and a short closing caveat', () => {

@@ -1,7 +1,7 @@
 import type { ContentThreadRef } from '@knowscroll/contracts';
 import type { AccountAccess, PersonalScopeTx } from '../../identity/public.js';
 import { canAnswerInvitation, canTakePart } from '../domain/threads.js';
-import type { LoadedThread, ThreadLock, ThreadMember, ThreadPorts } from './thread-ports.js';
+import type { LoadedThread, ThreadLock, ThreadPorts } from './thread-ports.js';
 
 /** A thread the caller may act in: gates passed and its rows loaded under the thread's lock. */
 export interface EnteredThread extends LoadedThread {

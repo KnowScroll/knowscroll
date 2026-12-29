@@ -712,24 +712,14 @@ export const discussionStore: DiscussionStore = {
     const values =
       anchor.kind === 'reel_range'
         ? { ...common, start_ms: anchor.startMs, end_ms: anchor.endMs }
-        : anchor.kind === 'scroll_passage'
-          ? {
-              ...common,
-              block_id: anchor.blockId,
-              range_start: anchor.start,
-              range_end: anchor.end,
-              quote: anchor.quote,
-              quote_hash: anchor.quoteHash,
-            }
-          : {
-              ...common,
-              block_id: anchor.blockId,
-              block_type: anchor.blockType,
-              block_version: anchor.blockVersion,
-              block_label: anchor.label === '' ? null : anchor.label,
-              settings: anchor.settings === undefined ? null : JSON.stringify(anchor.settings.snapshot),
-              settings_description: anchor.settings?.description === '' ? null : (anchor.settings?.description ?? null),
-            };
+        : {
+            ...common,
+            block_id: anchor.blockId,
+            range_start: anchor.start,
+            range_end: anchor.end,
+            quote: anchor.quote,
+            quote_hash: anchor.quoteHash,
+          };
     await trxOf(lock).insertInto('rooms.message_snippets').values(values).execute();
   },
 

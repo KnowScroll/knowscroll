@@ -250,7 +250,7 @@ module.exports = {
     {
       name: 'contracts-are-wire-only',
       comment:
-        "packages/contracts holds JSON-native wire schemas: Zod and oRPC contract definitions, and re-exports of the canonical scroll-model/scene-core schemas (blueprint §22) — never scroll-model's internal provenance or producer contract.",
+        "packages/contracts holds JSON-native wire schemas: Zod and oRPC contract definitions, and re-exports of the canonical scroll-model/scene-core schemas (blueprint §22) — never scroll-model's internal or producer entries.",
       severity: 'error',
       from: { path: '^packages/contracts/src/', pathNot: testFile },
       to: {
@@ -265,7 +265,7 @@ module.exports = {
     {
       name: 'clients-never-import-scroll-internals',
       comment:
-        "Scroll provenance (claims, sources, checks) and the producer contract are backend-only: the client app and client packages never import scroll-model's internal or producer entries, resolved or not.",
+        "What a Scroll rests on (claims, sources, checks) and the checks of its words are backend-only: the client app and client packages never import scroll-model's internal or producer entries, resolved or not.",
       severity: 'error',
       from: { path: '^(?:apps/client|packages/(?:client-core|ui|design-tokens|scene-core))/' },
       to: {
@@ -278,20 +278,12 @@ module.exports = {
     {
       name: 'clients-never-import-scroll-admission',
       comment:
-        "Admission proves every simulation over its whole grid (milliseconds on a JIT, tens to hundreds on Hermes): the client app and client packages never import scroll-model's admission entry, resolved or not. Their entry point is `parseDocument` / `parseBlock` on the public entry.",
+        "Admission checks a Scroll and its pictures before they are stored: the client app and client packages never import scroll-model's admission entry, resolved or not. Their entry point is `readScroll` on the public entry.",
       severity: 'error',
       from: { path: '^(?:apps/client|packages/(?:client-core|ui|design-tokens|scene-core))/' },
       to: {
         path: ['^packages/scroll-model/src/admission/', '^@knowscroll/scroll-model/admission(?:/|$)'],
       },
-    },
-    {
-      name: 'clients-never-import-scroll-producer-fixtures',
-      comment:
-        'Only consumer-document fixtures are client-reachable: drafts, compile inputs and internal provenance fixtures (claims, sources) stay with the backend and tests.',
-      severity: 'error',
-      from: { path: '^(?:apps/client|packages/(?:client-core|ui|design-tokens|scene-core))/' },
-      to: { path: '^packages/scroll-model/fixtures/producer/' },
     },
     {
       name: 'scroll-model-public-entry-is-self-contained',

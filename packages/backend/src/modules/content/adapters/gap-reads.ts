@@ -7,13 +7,14 @@ import { takeToSend, type CatalogueBrief, type ProductionRecipeKey } from '../do
 import { parseProductionRecipe } from '../production/topics.js';
 import { readCatalogueIn } from './catalogue-store.js';
 import { readLibraryStatus } from './production-state.js';
+import { isReadable } from './readable-sql.js';
 import { recipeBookOf } from './stored-recipes.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
 /**
  * The released Scrolls of the library by planet and facet, for the gap loop's scan and for making topics servable (#674, D-414, D-419).
- * A Scroll is released when its asset is `admitted` and the revision the asset points at has admitted coverage: a Scroll held for an
+ * A Scroll is released when its asset is `admitted` and the revision the asset points at can be read and has admitted coverage: a Scroll held for an
  * operator's read has no `admitted` asset yet, and a withdrawn one is no longer. Read from the derived region lookup, which the
  * coverage head's trigger keeps in step with admission, correction and retraction.
  *
@@ -27,7 +28,7 @@ export async function readReleasedCoverage(db: Queryable, catalogue?: CatalogueS
     select distinct b.topic_id, b.facet_id, bind->>'meaningSha256' as meaning_sha256, r.explanation_unit_id as unit
     from content.region_bindings b
     join content.assets a on a.id = b.asset_id and a.revision = b.asset_revision and a.status = 'admitted' and a.kind = 'scroll'
-    join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision
+    join content.asset_revisions r on r.asset_id = a.id and r.revision = a.revision and ${isReadable('r.document_version')}
     join content.coverage_revisions c on c.asset_id = b.asset_id and c.asset_revision = b.asset_revision and c.revision = b.head_revision
     cross join lateral jsonb_array_elements(c.mapping->'bindings') bind
     where bind->>'topicId' = b.topic_id and bind->>'facetId' = b.facet_id`.execute(db);

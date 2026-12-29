@@ -64,7 +64,6 @@ const reel = (over: Partial<StoredReelRevision> = {}): StoredReelRevision => ({
 });
 const twin = (claims: { claimId: string; truthState: string }[] = [], over: Partial<StoredTwinRevision> = {}) => ({
   explanation_unit_id: unit,
-  framing_kind: 'factual',
   provenance: { schemaVersion: 'scroll-provenance.v1', claims },
   ...over,
 });
@@ -103,8 +102,6 @@ describe('the claims a Reel’s twin makes decide whether a Reel’s segments ar
 
   it('has no target when the twin is not served as a factual Scroll of the Reel’s unit, or the Reel is a fixture', () => {
     expect(coverageTargetOfReel(reel(), undefined, ref)).toBeUndefined();
-    expect(coverageTargetOfReel(reel(), twin([], { framing_kind: 'hypothetical' }), ref)).toBeUndefined();
-    expect(coverageTargetOfReel(reel(), twin([], { framing_kind: null }), ref)).toBeUndefined();
     expect(coverageTargetOfReel(reel(), twin([], { explanation_unit_id: 'another-unit' }), ref)).toBeUndefined();
     const fixture = reel();
     expect(

@@ -251,26 +251,6 @@ Composer policy v3 reads long-term interest roll-ups that migration 0121 creates
 After any rollback to a binary that does not write roll-ups, run step 2 again before v3 is read. Switching the setting back to `v2` strands nothing
 (a stored decision replays under its own label).
 
-### Admitting the starter Scroll on dev or stage (D-005)
-
-Related: #229.
-
-The thin journey needs one admitted Scroll. The authored starter ships in the release tree and is admitted
-by the same operator program (no sign-in settings are needed; it touches no person's data). As root, with
-the world's environment, as the world's v2 user:
-
-```sh
-sudo sh -c 'set -a; . /etc/knowscroll/dev.v2.env; . /etc/knowscroll/secrets/v2-dev/database.env; set +a;
-  cd /srv/knowscroll/dev/current/api && exec runuser -u ks2-dev -- /usr/bin/node dist/operator.js content import-editorial \
-    --file node_modules/@knowscroll/backend/dist/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json'
-```
-
-It prints one JSON line (`outcome`, `assetId`, `revision`, `documentSha256`, `path`): `created` the first
-time, `unchanged` when run again, `revised` when the shipped file changed, `facts_refreshed` when only its derived reading-facts view needed refreshing. The Scroll is then at
-`https://app.dev.knowscroll.space/scroll/<assetId>`. Refused outside dev, stage, ci and local.
-
-The starter is a `scroll-document.v1` Scroll, hand-written (`authored_editorial`), never model-written. It and the v1 editorial compile that admits it **stay** when the v1 Scroll writer is deleted (#818, D-443): they are the editorial path, and 45 integration files and the release tests use it as the world's Scroll, until those move to a v3 editorial fixture (the `content import-editorial` of a document v3 source, #759, is unchanged). This step is manual: no deploy and no start-up admits it. Do not run it on dev after the cleanup of the v1 and v2 Scrolls ([scroll-cleanup.md](scroll-cleanup.md)), which removes it with them.
-
 The v2 API must answer `GET /health` on `PORT` with
 `{"status", "world", "commit", "artifact", "migration"}`: `world` = `KS_WORLD`, `commit` =
 `KS_COMMIT`, `artifact` = `KS_ARTIFACT_SHA256`, `migration` = the latest applied migration name.

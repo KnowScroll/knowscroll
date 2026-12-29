@@ -161,31 +161,27 @@ const probes = [
       [`${B}/modules/zz-probe-geography/adapters/nest-providers.ts`, 'nest-providers-only-in-composition-roots'],
     ],
   },
-  // S2.1: Scroll provenance and the producer contract stay backend-only; scroll-model stays portable.
+  // S2.1: what a Scroll rests on and the checks of its words stay backend-only; scroll-model stays portable.
   {
     file: 'apps/client/theme/zz-probe-scroll.ts',
     source:
-      "import { ScrollProvenance } from '../../../packages/scroll-model/src/internal/index.js';\nexport const p = ScrollProvenance;\n",
+      "import { ScrollEvidence } from '../../../packages/scroll-model/src/internal/index.js';\nexport const p = ScrollEvidence;\n",
     expect: [['packages/scroll-model/src/internal/index.ts', 'clients-never-import-scroll-internals']],
   },
   {
     file: 'apps/client/theme/zz-probe-scroll-name.ts',
     source:
-      "import { compileDraft } from '@knowscroll/scroll-model/producer';\nimport { honestyIssues } from '@knowscroll/scroll-model/internal';\nimport internal from '../../../packages/scroll-model/fixtures/producer/weight-other-worlds.internal.json';\nexport const p = [compileDraft, honestyIssues, internal];\n",
+      "import { copiedRuns } from '@knowscroll/scroll-model/producer';\nimport { ScrollEvidence } from '@knowscroll/scroll-model/internal';\nexport const p = [copiedRuns, ScrollEvidence];\n",
     // `apps/client` declares scroll-model (S1.6), so the specifiers resolve to its sources.
     expect: [
       ['packages/scroll-model/src/producer/index.ts', 'clients-never-import-scroll-internals'],
       ['packages/scroll-model/src/internal/index.ts', 'clients-never-import-scroll-internals'],
-      [
-        'packages/scroll-model/fixtures/producer/weight-other-worlds.internal.json',
-        'clients-never-import-scroll-producer-fixtures',
-      ],
     ],
   },
   {
     file: 'packages/ui/src/zz-probe.ts',
     source:
-      "import { ScrollProvenance } from '@knowscroll/scroll-model/internal';\nimport { compileDraft } from '@knowscroll/scroll-model/producer';\nexport const p = [ScrollProvenance, compileDraft];\n",
+      "import { ScrollEvidence } from '@knowscroll/scroll-model/internal';\nimport { copiedRuns } from '@knowscroll/scroll-model/producer';\nexport const p = [ScrollEvidence, copiedRuns];\n",
     // `packages/ui` declares scroll-model (S2.1 part 2), so the specifiers resolve to its sources.
     expect: [
       ['packages/scroll-model/src/internal/index.ts', 'clients-never-import-scroll-internals'],
@@ -194,7 +190,7 @@ const probes = [
   },
   {
     file: 'apps/client/theme/zz-probe-scroll-admission.ts',
-    source: "import { admitDocument } from '@knowscroll/scroll-model/admission';\nexport const p = admitDocument;\n",
+    source: "import { checkScroll } from '@knowscroll/scroll-model/admission';\nexport const p = checkScroll;\n",
     // The app declares scroll-model now; package and relative imports both resolve to the source.
     // Separate probe files prove each form independently instead of expecting duplicate graph edges.
     expect: [['packages/scroll-model/src/admission/index.ts', 'clients-never-import-scroll-admission']],
@@ -202,31 +198,30 @@ const probes = [
   {
     file: 'apps/client/theme/zz-probe-scroll-admission-relative.ts',
     source:
-      "import { admitBlock } from '../../../packages/scroll-model/src/admission/index.js';\nexport const p = admitBlock;\n",
+      "import { sealScroll } from '../../../packages/scroll-model/src/admission/index.js';\nexport const p = sealScroll;\n",
     expect: [['packages/scroll-model/src/admission/index.ts', 'clients-never-import-scroll-admission']],
   },
   {
     file: 'packages/ui/src/zz-probe-admission.ts',
-    source:
-      "import { validateDocument } from '@knowscroll/scroll-model/admission';\nexport const p = validateDocument;\n",
+    source: "import { checkStaging } from '@knowscroll/scroll-model/admission';\nexport const p = checkStaging;\n",
     // `packages/ui` and `packages/client-core` declare scroll-model (S2.1 part 2), so the specifier
     // resolves to its sources, as the producer and internal probes above do.
     expect: [['packages/scroll-model/src/admission/index.ts', 'clients-never-import-scroll-admission']],
   },
   {
     file: 'packages/client-core/src/zz-probe-admission.ts',
-    source: "import { admitDocument } from '@knowscroll/scroll-model/admission';\nexport const p = admitDocument;\n",
+    source: "import { checkScroll } from '@knowscroll/scroll-model/admission';\nexport const p = checkScroll;\n",
     expect: [['packages/scroll-model/src/admission/index.ts', 'clients-never-import-scroll-admission']],
   },
   {
     file: 'packages/contracts/src/zz-probe.ts',
-    source: "import { honestyIssues } from '@knowscroll/scroll-model/internal';\nexport const p = honestyIssues;\n",
+    source: "import { ScrollEvidence } from '@knowscroll/scroll-model/internal';\nexport const p = ScrollEvidence;\n",
     expect: [['packages/scroll-model/src/internal/index.ts', 'contracts-are-wire-only']],
   },
   {
     file: 'packages/scroll-model/src/zz-probe.ts',
     source:
-      "import { readFileSync } from 'node:fs';\nimport fc from 'fast-check';\nimport { compileDraft } from './producer/index.js';\nimport { admitDocument } from './admission/index.js';\nexport const p = [readFileSync, fc, compileDraft, admitDocument];\n",
+      "import { readFileSync } from 'node:fs';\nimport fc from 'fast-check';\nimport { copiedRuns } from './producer/index.js';\nimport { checkScroll } from './admission/index.js';\nexport const p = [readFileSync, fc, copiedRuns, checkScroll];\n",
     expect: [
       ['node:fs', 'scroll-model-is-portable'],
       ['fast-check', 'scroll-model-depends-on-zod-only'],

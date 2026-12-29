@@ -17,28 +17,18 @@ it('cold-imports every Scroll entry and parses without even probing dynamic code
   try {
     const publicEntry = await import('./index.js');
     const admission = await import('./admission/index.js');
-    const producer = await import('./producer/index.js');
+    await import('./stage/index.js');
+    await import('./producer/index.js');
     await import('./internal/index.js');
     expect(z.config().jitless).toBe(true);
-    for (const name of ['weight-other-worlds', 'attention-slowly', 'spring-neap-tides']) {
-      const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-      const document = read(`../fixtures/documents/${name}.json`);
-      const parsed = publicEntry.parseDocument(document, { verify: true });
-      expect(parsed.kind).toBe('valid');
-      if (parsed.kind !== 'valid') throw new Error('fixture refused');
-      for (const { block } of publicEntry.walkBlocks(parsed.document.sections)) {
-        expect(publicEntry.parseBlock(block).kind).toBe('block');
-        expect(publicEntry.readEnvelope(block).id).toBe(block.id);
-      }
-      expect(publicEntry.negotiate(parsed.document, publicEntry.FULL_V1_CAPABILITIES).kind).toBe('negotiated');
-      expect(admission.admitDocument(document).kind).toBe('valid');
-      expect(
-        producer.compileDraft(
-          read(`../fixtures/producer/${name}.draft.json`),
-          producer.DraftProvenance.parse(read(`../fixtures/producer/${name}.provenance.json`)),
-        ).kind,
-      ).toBe('compiled');
+    for (const name of ['manchester', 'homepage', 'longest', 'shortest']) {
+      const file = new URL(`../fixtures/documents/${name}.json`, import.meta.url);
+      const document: unknown = JSON.parse(readFileSync(file, 'utf8'));
+      expect(publicEntry.readScroll(document).kind, name).toBe('valid');
     }
+    const { MANCHESTER } = await import('./scroll/test-support/manchester.js');
+    expect(admission.checkScroll(MANCHESTER).kind).toBe('valid');
+    expect(publicEntry.parseCapabilities({ documentSchemas: ['scroll-document.v4'], blocks: {} })).toBeDefined();
     // Catching the exception in Zod is insufficient: a blocked probe itself violates CSP.
     expect(attempts).toBe(0);
   } finally {

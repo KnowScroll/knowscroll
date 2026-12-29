@@ -23,7 +23,7 @@ import {
 
 // Synthetic wire fixtures only; no current recording policy, authority, action or encounter.
 const id = (n: number) => `0199f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const capabilities = { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } };
+const capabilities = { documentSchemas: ['scroll-document.v4'], blocks: {} };
 const action = { commandId: id(1), kind: 'save', target: { assetId: id(2), assetRevision: 1 }, exposureId: id(3) };
 const directActivation = { commandId: id(1), exposureId: id(3) };
 const keepRemoval = {

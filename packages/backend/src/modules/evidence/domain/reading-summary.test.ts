@@ -1,12 +1,7 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 import { mergeIntervals, type Interval } from './intervals.js';
-import {
-  SCROLL_QUALIFICATION_POLICY_V0,
-  SCROLL_RECORDING_QUALIFICATION_POLICY,
-  SCROLL_SHARED_QUALIFICATION_POLICY,
-  type ScrollQualificationPolicy,
-} from './policy.js';
+import { SCROLL_QUALIFICATION_POLICY } from './policy.js';
 import { qualifyScrollReading } from './qualification.js';
 import { sharedVisibleMs, summariseReading, type ObservationRecord, type ReadingFacts } from './reading-summary.js';
 
@@ -171,9 +166,8 @@ const essay: ReadingFacts = {
   blocks: beatIds.map((id) => ({
     id,
     weight: BEAT_WORDS,
-    seen: { kind: 'visible', minVisibleMs: BEAT_MIN_VISIBLE_MS },
+    seen: { minVisibleMs: BEAT_MIN_VISIBLE_MS },
   })),
-  nested: [],
 };
 
 /** One stretch of reading: which beats were on screen (by index), from when to when. */
@@ -226,9 +220,9 @@ const fourToAScreen = (msPerScreen: number): Screen[] => [
 const oneAtATime = (msPerBeat: number): Screen[] =>
   beatIds.map((_, index) => ({ beats: [index], from: index * msPerBeat, to: (index + 1) * msPerBeat }));
 
-const judge = (records: readonly ObservationRecord[], policy: ScrollQualificationPolicy) => {
-  const summary = summariseReading(records, essay, policy);
-  return { summary, result: qualifyScrollReading(summary, policy) };
+const judge = (records: readonly ObservationRecord[]) => {
+  const summary = summariseReading(records, essay, SCROLL_QUALIFICATION_POLICY);
+  return { summary, result: qualifyScrollReading(summary, SCROLL_QUALIFICATION_POLICY) };
 };
 
 describe('the worked example of the design (Folio README 7.2): 13 beats of 35 words, estimated reading 119 s', () => {
@@ -236,21 +230,11 @@ describe('the worked example of the design (Folio README 7.2): 13 beats of 35 wo
     expect(BEAT_MIN_VISIBLE_MS).toBe(3_652);
   });
 
-  it('skimmer, four beats a screen at six seconds a screen: the per-unit clock credits every beat and qualifies it, the shared clock credits none', () => {
+  it('skimmer, four beats a screen at six seconds a screen: the clock credits none', () => {
     const records = readingOf(fourToAScreen(6_000));
 
-    const perUnit = judge(records, SCROLL_RECORDING_QUALIFICATION_POLICY);
-    expect(perUnit.summary.seenBlocks).toEqual(beatIds);
-    expect(perUnit.result).toMatchObject({
-      qualification: 'qualified',
-      coverage: 1,
-      activeDwellMs: 24_000,
-    });
-    expect(perUnit.result.dwellRatio).toBeCloseTo(0.2, 2);
-    expect(perUnit.result.q).toBeCloseTo(0.6, 2);
-
     // Each beat earns about 1.5 s of every six, so even the three that stay for two screens (3 s) fall short of 3.65 s.
-    const shared = judge(records, SCROLL_SHARED_QUALIFICATION_POLICY);
+    const shared = judge(records);
     expect(shared.summary.seenBlocks).toEqual([]);
     expect(shared.result).toMatchObject({
       qualification: 'not_qualified',
@@ -262,39 +246,23 @@ describe('the worked example of the design (Folio README 7.2): 13 beats of 35 wo
   it('fast reader, 48 s in all with each beat alone on screen for 3.7 s: the shared clock gives each beat its 40 % and qualifies the reading', () => {
     const records = readingOf(oneAtATime(3_700));
 
-    const shared = judge(records, SCROLL_SHARED_QUALIFICATION_POLICY);
+    const shared = judge(records);
     expect(shared.summary.seenBlocks).toEqual(beatIds);
     expect(shared.result).toMatchObject({ qualification: 'qualified', coverage: 1, activeDwellMs: 48_100 });
     expect(shared.result.q).toBeCloseTo(0.7, 2);
-
-    // Alone on screen a beat earns the same on either clock, so this reading qualifies on both.
-    expect(judge(records, SCROLL_RECORDING_QUALIFICATION_POLICY).result).toMatchObject({
-      qualification: 'qualified',
-      coverage: 1,
-      q: shared.result.q,
-    });
   });
 
   it('fast reader, the same 48 s with four beats a screen: the shared clock does not qualify it', () => {
     // 12 s a screen is 3 s a beat. The speed is the same as above; what changed is how much is on screen at once.
-    const shared = judge(readingOf(fourToAScreen(12_000)), SCROLL_SHARED_QUALIFICATION_POLICY);
+    const shared = judge(readingOf(fourToAScreen(12_000)));
     expect(shared.result.qualification).toBe('not_qualified');
     expect(shared.result.activeDwellMs).toBe(48_000);
   });
 
-  it('careful reader at 230 words a minute, 119 s over four screens: qualified on both clocks with coverage and q of 1', () => {
-    const records = readingOf(fourToAScreen(29_750));
-    for (const policy of [SCROLL_RECORDING_QUALIFICATION_POLICY, SCROLL_SHARED_QUALIFICATION_POLICY]) {
-      const { summary, result } = judge(records, policy);
-      expect(summary.seenBlocks, policy.version).toEqual(beatIds);
-      expect(result, policy.version).toMatchObject({
-        qualification: 'qualified',
-        coverage: 1,
-        dwellRatio: 1,
-        q: 1,
-        reasons: [],
-      });
-    }
+  it('careful reader at 230 words a minute, 119 s over four screens: qualified with coverage and q of 1', () => {
+    const { summary, result } = judge(readingOf(fourToAScreen(29_750)));
+    expect(summary.seenBlocks).toEqual(beatIds);
+    expect(result).toMatchObject({ qualification: 'qualified', coverage: 1, dwellRatio: 1, q: 1, reasons: [] });
   });
 });
 
@@ -306,7 +274,6 @@ describe('the rules of seeing a unit still apply on the shared clock', () => {
       { id: 'a', weight: 5 },
       { id: 'b', weight: 5 },
     ],
-    nested: [],
   };
   const reading = (
     blocks: readonly { blockId: string; intervalsMs: Interval[]; peakFraction: number }[],
@@ -327,21 +294,18 @@ describe('the rules of seeing a unit still apply on the shared clock', () => {
       body: { kind: 'scroll.active_dwell', activeIntervalsMs: active },
     },
   ];
-  const seen = (
-    records: readonly ObservationRecord[],
-    policy: ScrollQualificationPolicy,
-    facts: ReadingFacts = two,
-  ): readonly string[] => summariseReading(records, facts, policy).seenBlocks;
+  const seen = (records: readonly ObservationRecord[], facts: ReadingFacts = two): readonly string[] =>
+    summariseReading(records, facts, SCROLL_QUALIFICATION_POLICY).seenBlocks;
 
   it('needs the peak fraction of the policy: a unit that was never half visible is not seen however long it stayed', () => {
     const faint = reading([{ blockId: 'a', intervalsMs: [[0, 20_000]], peakFraction: 0.4 }], [[0, 20_000]]);
-    expect(seen(faint, SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual([]);
+    expect(seen(faint)).toEqual([]);
     const enough = reading([{ blockId: 'a', intervalsMs: [[0, 20_000]], peakFraction: 0.5 }], [[0, 20_000]]);
-    expect(seen(enough, SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual(['a']);
+    expect(seen(enough)).toEqual(['a']);
   });
 
   it("applies the 500 ms floor to the unit's share of the screen, not to the time it was on screen", () => {
-    // Two units on screen together for 900 ms: 450 ms each on the shared clock, 900 ms each on the per-unit clock.
+    // Two units on screen together for 900 ms: 450 ms each.
     const together = (ms: number) =>
       reading(
         [
@@ -350,79 +314,26 @@ describe('the rules of seeing a unit still apply on the shared clock', () => {
         ],
         [[0, ms]],
       );
-    expect(seen(together(900), SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual([]);
-    expect(seen(together(900), SCROLL_RECORDING_QUALIFICATION_POLICY)).toEqual(['a', 'b']);
-    expect(seen(together(999), SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual([]);
-    expect(seen(together(1_000), SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual(['a', 'b']);
+    expect(seen(together(900))).toEqual([]);
+    expect(seen(together(999))).toEqual([]);
+    expect(seen(together(1_000))).toEqual(['a', 'b']);
   });
 
   it("lets a unit's own minimum raise the share it needs, and never lower the floor", () => {
     const own = (minVisibleMs: number): ReadingFacts => ({
       ...two,
-      blocks: [{ id: 'a', weight: 5, seen: { kind: 'visible', minVisibleMs } }, two.blocks[1]!],
+      blocks: [{ id: 'a', weight: 5, seen: { minVisibleMs } }, two.blocks[1]!],
     });
     const alone = (ms: number) => reading([{ blockId: 'a', intervalsMs: [[0, ms]], peakFraction: 1 }], [[0, ms]]);
-    expect(seen(alone(3_651), SCROLL_SHARED_QUALIFICATION_POLICY, own(3_652))).toEqual([]);
-    expect(seen(alone(3_652), SCROLL_SHARED_QUALIFICATION_POLICY, own(3_652))).toEqual(['a']);
+    expect(seen(alone(3_651), own(3_652))).toEqual([]);
+    expect(seen(alone(3_652), own(3_652))).toEqual(['a']);
     // A minimum of 100 ms is under the floor of 500 ms, so 400 ms is still not enough.
-    expect(seen(alone(400), SCROLL_SHARED_QUALIFICATION_POLICY, own(100))).toEqual([]);
-    expect(seen(alone(500), SCROLL_SHARED_QUALIFICATION_POLICY, own(100))).toEqual(['a']);
+    expect(seen(alone(400), own(100))).toEqual([]);
+    expect(seen(alone(500), own(100))).toEqual(['a']);
   });
 
   it('counts only active time: a unit on screen while the article was in the background earns no share', () => {
     const background = reading([{ blockId: 'a', intervalsMs: [[0, 20_000]], peakFraction: 1 }], [[30_000, 40_000]]);
-    expect(seen(background, SCROLL_SHARED_QUALIFICATION_POLICY)).toEqual([]);
-  });
-});
-
-describe('a per-unit policy is the clock it always was', () => {
-  it('gives the old numbers under the v0 and the recording policy, which differ from the shared policy only in clock and label', () => {
-    // Four units on screen together for 3 s: each is credited all 3 s on a per-unit clock.
-    const facts: ReadingFacts = {
-      totalWeight: 40,
-      estimatedReadingMs: 10_000,
-      blocks: ['a', 'b', 'c', 'd'].map((id) => ({ id, weight: 10 })),
-      nested: [],
-    };
-    const records: ObservationRecord[] = [
-      {
-        seq: 1,
-        sessionId: 's',
-        deviceSequence: 1,
-        instrumentationVersion: 1,
-        body: {
-          kind: 'scroll.block_coverage',
-          blocks: ['a', 'b', 'c', 'd'].map((blockId) => ({ blockId, intervalsMs: [[0, 3_000]], peakFraction: 1 })),
-        },
-      },
-      {
-        seq: 2,
-        sessionId: 's',
-        deviceSequence: 2,
-        instrumentationVersion: 1,
-        body: { kind: 'scroll.active_dwell', activeIntervalsMs: [[0, 3_000]] },
-      },
-    ];
-    const results = [SCROLL_QUALIFICATION_POLICY_V0, SCROLL_RECORDING_QUALIFICATION_POLICY].map((policy) => {
-      const summary = summariseReading(records, facts, policy);
-      return { summary, result: qualifyScrollReading(summary, policy) };
-    });
-    for (const { summary, result } of results) {
-      expect(summary.seenBlocks).toEqual(['a', 'b', 'c', 'd']);
-      expect(result).toMatchObject({ coverage: 1, dwellRatio: 0.3, q: 0.65, qualification: 'qualified' });
-    }
-    expect(results[0]?.summary).toEqual(results[1]?.summary);
-    // The same reading on the shared clock gives each unit 750 ms: above the 500 ms floor, so each is still seen.
-    expect(summariseReading(records, facts, SCROLL_SHARED_QUALIFICATION_POLICY).seenBlocks).toEqual([
-      'a',
-      'b',
-      'c',
-      'd',
-    ]);
-    expect(SCROLL_SHARED_QUALIFICATION_POLICY).toMatchObject({
-      ...SCROLL_QUALIFICATION_POLICY_V0,
-      version: 'scroll-qualification.shared.v1',
-      clock: 'shared',
-    });
+    expect(seen(background)).toEqual([]);
   });
 });

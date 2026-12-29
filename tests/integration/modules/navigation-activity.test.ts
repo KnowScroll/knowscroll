@@ -504,7 +504,7 @@ describe('Experience navigation and actual routing activity (real PostgreSQL CI 
         recent: expect.arrayContaining([
           expect.objectContaining({ explanationUnitId: source.unit, topicIds: [topic] }),
         ]) as unknown,
-        topics: [{ topicId: topic, cells: [{ kind: 'scroll', level: 'plain', measured: 1, qualified: 1 }] }],
+        topics: [{ topicId: topic, cells: [{ kind: 'scroll', level: 'stage', measured: 1, qualified: 1 }] }],
       },
     });
   });

@@ -1,5 +1,5 @@
 import { oc } from '@orpc/contract';
-import { PICTURE_STYLE_IDS, PictureFrame, SCROLL_SIZE, StageFrame } from '@knowscroll/scroll-model';
+import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import { Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { ClientCapabilities } from './content.js';
@@ -55,52 +55,10 @@ export const FormatVariantSchema = z.discriminatedUnion('status', [
 ]);
 
 /**
- * The capability a client declares in `capabilities.documentSchemas` when it can draw a Scroll offer as
- * a cover. A session that does not declare it is sent offers without one, exactly as before.
+ * What a client declares in `capabilities.documentSchemas` when it can draw a Scroll offer as a cover. It also declares
+ * `scroll-document.v4`, or it could not open what it covers. A session that does not declare it is sent offers without one.
  */
-export const OFFER_COVER_SCHEMA = 'offer-cover.v1';
-
-/**
- * The cover a client declares when it can also draw the figure of a document v3 Scroll, a picture in one state.
- * It is `offer-cover.v1` whose `figure` may be a {@link PictureFrame} as well as a stage frame. A session that
- * declares both is sent v2; a session that declares only v1 is sent v1, which never carries a picture.
- */
-export const OFFER_COVER_V2_SCHEMA = 'offer-cover.v2';
-
-/** The cover of a `scroll-document.v4` Scroll. A client that declares it also declares that document, or it could not open what it covers. */
 export const OFFER_COVER_V3_SCHEMA = 'offer-cover.v3';
-
-/**
- * The cover of a Scroll written before `scroll-document.v4`, taken from the offered revision's own document. The
- * title is the offer's `metadata.title` and the dek its `metadata.summary` (for a Scroll, discovery
- * stores the document's dek as the summary), so neither is repeated here. `readStops` (the paragraphs
- * of a v2 essay, the beats of a v3 one) and `figure` (a v2's first stage state, or a v3's first picture) exist only
- * for a Scroll that has them. Consumer-facing words and numbers only, like the rest of the offer.
- *
- * `version` names what the client declared: under `offer-cover.v1` the figure is a stage frame; under
- * `offer-cover.v2` it may also be a {@link PictureFrame}. The schema is one object and the figure's union is flat,
- * so a response that holds an offer stays as shallow as it can for its OpenAPI description.
- *
- * `pictureStyle` is the style the Scroll's pictures are drawn in (D-455: its primary topic's), sent only with a picture
- * frame, so the cover draws its picture as the opened Scroll does (#895). An older client ignores it.
- */
-export const OlderOfferCoverSchema = z
-  .strictObject({
-    version: z.enum([OFFER_COVER_SCHEMA, OFFER_COVER_V2_SCHEMA]),
-    kicker: z.string().min(1).max(40),
-    readingMinutes: z.number().min(0.1).max(240),
-    readStops: z.number().int().min(1).max(64).optional(),
-    figure: z.union([StageFrame, PictureFrame]).optional(),
-    pictureStyle: z.enum(PICTURE_STYLE_IDS).optional(),
-  })
-  .refine((cover) => cover.version === OFFER_COVER_V2_SCHEMA || cover.figure === undefined || 'kit' in cover.figure, {
-    message: 'A picture frame needs offer-cover.v2.',
-    path: ['figure'],
-  })
-  .refine((cover) => cover.pictureStyle === undefined || (cover.figure !== undefined && !('kit' in cover.figure)), {
-    message: 'A picture style needs a picture frame.',
-    path: ['pictureStyle'],
-  });
 
 /**
  * The cover of a `scroll-document.v4` Scroll: its first picture, how long it takes to read and how many paragraphs it has. The title is
@@ -133,35 +91,19 @@ export type PartCover = z.infer<typeof PartCoverSchema>;
  * covers of the others in their order. A Part the person cannot be given (hidden, or in a format the app does not read) is left out, so
  * the numbers may have a gap; the reader goes to the nearest one there is.
  */
-export const ScrollCoverSchema = z.strictObject({
+export const OfferCoverSchema = z.strictObject({
   version: z.literal(OFFER_COVER_V3_SCHEMA),
   ...scrollCoverFields,
   parts: z
     .strictObject({ part: PartNumber, total: PartNumber, others: z.array(PartCoverSchema).min(1).max(8) })
     .optional(),
 });
-export type ScrollCover = z.infer<typeof ScrollCoverSchema>;
-
-/** What a Scroll offer shows before it is opened. Its `version` says which of the two it is. */
-export const OfferCoverSchema = z.union([ScrollCoverSchema, OlderOfferCoverSchema]);
-
-/** Every cover version, the newest first. */
-const OFFER_COVER_SCHEMAS = [OFFER_COVER_V3_SCHEMA, OFFER_COVER_V2_SCHEMA, OFFER_COVER_SCHEMA] as const;
-export type OfferCoverVersion = (typeof OFFER_COVER_SCHEMAS)[number];
-
-/**
- * The cover versions a client's declared `documentSchemas` name, the newest first; empty when it names none (then its offers carry no
- * cover). Which one an offer carries depends on its document: a v4 Scroll has only `offer-cover.v3`, an older one never has it.
- */
-export function declaredCoverSchemas(documentSchemas: readonly string[]): readonly OfferCoverVersion[] {
-  return OFFER_COVER_SCHEMAS.filter((version) => documentSchemas.includes(version));
-}
 
 /**
  * A prepared offer is not an exposure and grants no rendering/evidence authority. Activation must
  * recheck its owner/epoch, session intent, expiry, immutable revision and current asset eligibility
  * independently. Buffered offers are not observations. Decision IDs are opaque ops correlation.
- * A Scroll offer carries a `cover` only for a session that declared a cover version its document can make.
+ * A Scroll offer carries a `cover` only for a session that declared `offer-cover.v3`, and only when its document can make one.
  */
 export const EncounterOfferSchema = z.strictObject({
   offerId: UuidSchema,

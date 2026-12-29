@@ -49,7 +49,7 @@ describe('operator routes in the installed release', () => {
     stranger = await personWithAddress('someone@ci.invalid');
     nameless = await seedPerson(handle.db);
     // One admitted Scroll, so the operator can ask for it and have a request to inspect.
-    const { assetId } = await storeStory(handle.db, { topicId: 'earth.greenhouse-effect' });
+    await storeStory(handle.db, { topicId: 'earth.greenhouse-effect' });
     const port = await freePort();
     origin = `http://127.0.0.1:${port}`;
     api = startReleaseProcess('api', 'main', {

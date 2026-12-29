@@ -98,14 +98,14 @@ describe('Explore wire dispatch and legacy compatibility', () => {
       call(controller.openExposureRoute(request), {
         commandId: id,
         target: { kind: 'discover' },
-        capabilities: { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } },
+        capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
       }),
     ).rejects.toMatchObject(unavailable);
     await expect(
       call(controller.openExposureRoute(request), {
         commandId: id,
         target: { kind: 'return', assetId: id, assetRevision: 2 },
-        capabilities: { documentSchemas: ['scroll-document.v1'], blocks: { fallback: [1] } },
+        capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
       }),
     ).rejects.toMatchObject(unavailable);
     await expect(

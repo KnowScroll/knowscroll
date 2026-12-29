@@ -18,12 +18,18 @@ const empty = {
 };
 
 describe('a stored snippet row', () => {
-  it('reads back the anchor, keeping only settings that still parse', () => {
+  it('reads back a block of an old Scroll with the words that were sent', () => {
     const row = { ...empty, kind: 'scroll_block', block_id: 'b', block_type: 'disclosure', block_version: 1 };
     const block = { kind: 'scroll_block', blockId: 'b', blockType: 'disclosure', blockVersion: 1, label: '' };
-    const snapshot = { state: { type: 'disclosure', expanded: true }, personalIncluded: false };
-    expect(snippetOf({ ...row, settings: snapshot })).toEqual({ ...block, settings: { snapshot, description: '' } });
-    expect(snippetOf({ ...row, settings: { broken: true } })).toStrictEqual(block);
+    const settings = { state: { type: 'disclosure', expanded: true }, personalIncluded: false };
+    expect(snippetOf({ ...row, settings, settings_description: 'Opened' })).toEqual({
+      ...block,
+      settings: { description: 'Opened', personalIncluded: false },
+    });
+    expect(snippetOf({ ...row, settings: { broken: true }, block_label: 'More' })).toStrictEqual({
+      ...block,
+      label: 'More',
+    });
   });
 
   it('reads a row the schema forbids as none', () => {

@@ -3,7 +3,6 @@ import { sql } from 'kysely';
 import { ClientCapabilities } from '@knowscroll/contracts';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import {
-  readsSomeScroll,
   validateUnseenFirst,
   type ReadRegionEncounterCandidates,
   type LockRegionEncounterCandidates,
@@ -15,6 +14,8 @@ import { CoverageAuthoritySchema, CoverageRefSchema } from '../domain/coverage.j
 import { readExactEncounters } from './discovery-store.js';
 import { lockCurrentEncounters } from './current-encounters.js';
 import { readCatalogueIn } from './catalogue-store.js';
+import { isReadable } from './readable-sql.js';
+import { canReadScroll } from './render-scroll.js';
 import {
   coverageCatalogueOf,
   lockCurrentCoverageAuthorities,
@@ -32,7 +33,7 @@ const Query = z.strictObject({
 const supported = (
   q: RegionEncounterQuery & { readonly capabilities: z.infer<typeof ClientCapabilities> },
   catalogue: CatalogueSnapshot,
-) => catalogue.meaning(q.topicId, q.facetId) !== undefined && readsSomeScroll(q.capabilities.documentSchemas);
+) => catalogue.meaning(q.topicId, q.facetId) !== undefined && canReadScroll(q.capabilities);
 
 /**
  * Whether `reel` is the current admitted Reel twin of the exact covering Scroll revision: the same explanation unit, the
@@ -87,7 +88,7 @@ export const readRegionEncounterCandidates: ReadRegionEncounterCandidates = asyn
     from content.region_bindings b join content.assets a on a.id=b.asset_id
     join content.asset_revisions r on r.asset_id=b.asset_id and r.revision=b.asset_revision
     where b.topic_id=${q.topicId} and b.facet_id=${q.facetId}
-      and a.status='admitted' and a.kind='scroll' and a.revision=b.asset_revision ${expected}
+      and a.status='admitted' and a.kind='scroll' and a.revision=b.asset_revision and ${isReadable('r.document_version')} ${expected}
     order by ${unseenFirstOrder}b.asset_id,b.asset_revision limit 101`.execute(tx)
   ).rows;
   const places = keys.slice(0, 100).map((key) => ({

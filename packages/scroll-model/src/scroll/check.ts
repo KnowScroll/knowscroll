@@ -1,7 +1,6 @@
 import { canonicalSha256, canonicalSize } from '../canonical.js';
-import { INTEGRITY_METHOD } from '../document.js';
 import { checkStaging, type StagedParagraph } from '../stage/check/index.js';
-import { SCROLL_SIZE, type Paragraph, type Scroll, type ScrollParts } from './document.js';
+import { INTEGRITY_METHOD, SCROLL_SIZE, type Paragraph, type Scroll, type ScrollParts } from './document.js';
 import { readScroll, type ScrollOutcome } from './read.js';
 
 const invalid = (at: string, problem: string): ScrollOutcome => ({ kind: 'invalid', faults: [{ at, problem }] });

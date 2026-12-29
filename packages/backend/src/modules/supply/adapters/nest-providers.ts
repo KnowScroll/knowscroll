@@ -83,8 +83,6 @@ import { catalogueTopics, makeRecordGapSignals } from '../application/gap-signal
 import { gapMarkStore } from './postgres-gaps.js';
 import { bestEffort } from '../../../infrastructure/postgres/best-effort.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
-import type { Kysely } from 'kysely';
-import type { Database } from '../../../infrastructure/postgres/database.js';
 export const SUPPLY_PORTS = Symbol('supply.ports');
 
 /**

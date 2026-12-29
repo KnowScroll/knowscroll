@@ -3,6 +3,7 @@ import type {
   ReadContentSequence,
   ReadContentSequences,
   ResolveSnippetAnchor,
+  SentSnippetAnchor,
   StoredSnippetAnchor,
   ValidateSnippetAnchor,
 } from '../../content/public.js';
@@ -134,7 +135,7 @@ export interface ThreadStore {
   respond(lock: ThreadLock, accountId: string, response: 'join' | 'decline', now: Date): Promise<void>;
   /** Ends the caller's place. Members the leaver invited then stand on their own membership. */
   leave(lock: ThreadLock, accountId: string, now: Date): Promise<void>;
-  saveSnippet(lock: ThreadLock, messageId: string, anchor: StoredSnippetAnchor): Promise<void>;
+  saveSnippet(lock: ThreadLock, messageId: string, anchor: SentSnippetAnchor): Promise<void>;
   snippetsOf(
     reader: ThreadLock | PersonalScopeTx,
     messageIds: readonly string[],

@@ -1,7 +1,42 @@
 import { z } from '../zod.js';
 import { LocalId, OpaqueId, Revision, Sha256Hex } from '../primitives.js';
 import { SCROLL_SIZE } from '../scroll/document.js';
-import { CheckRecord, Claim, Source } from './provenance.js';
+
+const Claim = z.strictObject({
+  claimId: OpaqueId,
+  statement: z.string().min(1).max(600),
+  /** Verbatim passage of the source snapshot the claim rests on (checked by the research stage). */
+  quote: z.string().min(1).max(1_200),
+  sourceId: OpaqueId,
+  truthState: z.enum([
+    'documented',
+    'synthesis',
+    'interpretation',
+    'disputed',
+    'modelled',
+    'counterfactual',
+    'fictional',
+  ]),
+});
+
+const Source = z.strictObject({
+  sourceId: OpaqueId,
+  title: z.string().min(1).max(300),
+  url: z
+    .string()
+    .max(2_048)
+    .regex(/^https:\/\/\S+$/u),
+  snapshotSha256: Sha256Hex,
+  retrievedAt: z.iso.datetime(),
+});
+
+/** One check that ran on the revision, and what it said. */
+const CheckRecord = z.strictObject({
+  name: z.string().regex(/^[a-z][a-z0-9.-]{1,63}$/u),
+  version: z.string().regex(/^[a-z][a-z0-9.-]{1,63}$/u),
+  verdict: z.enum(['pass', 'fail', 'not-applicable']),
+  reasonCodes: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,63}$/u)).max(64),
+});
 
 /** What one stored Scroll rests on: the passages, where they come from, which paragraph cites which, and how it was made. Never served. */
 export const SCROLL_EVIDENCE_SCHEMA = 'scroll-provenance.v4';
