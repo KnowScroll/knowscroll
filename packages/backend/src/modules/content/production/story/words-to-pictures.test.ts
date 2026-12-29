@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pagesOf } from './pages.js';
 import type { WrittenStory } from './story-writer.js';
-import { readFit } from './words-to-pictures.js';
+import { readFit, type FitTask } from './words-to-pictures.js';
 
 const told = (text: string, see: string) => ({ text, strong: [], cites: ['e1'], see });
 const story: WrittenStory = {
@@ -16,8 +16,9 @@ const story: WrittenStory = {
   ],
 };
 const ALL = new Set(pagesOf(story).map(({ id }) => id));
-const read = (pages: object, more: object = {}, strictly = true, may: ReadonlySet<string> = ALL) =>
-  readFit(JSON.stringify({ pages, ...more }), story, { strictly, may });
+const FIT: FitTask = { round: 'fit', may: ALL, mayGo: ALL, mustGo: 0 };
+const read = (pages: object, more: object = {}, strictly = true, task: Partial<FitTask> = {}) =>
+  readFit(JSON.stringify({ pages, ...more }), story, { ...FIT, ...task }, strictly);
 const problems = (result: ReturnType<typeof read>): string =>
   result.ok ? '' : result.faults.map(({ problem }) => problem).join(' | ');
 
@@ -67,12 +68,23 @@ describe('the last hand on the words', () => {
   });
   it('changes no page that it was not asked to change', () => {
     const right = { text: 'It is dark.' };
-    const result = read({ p4: right, p5: right }, {}, true, new Set(['p5']));
+    const result = read({ p4: right, p5: right }, {}, true, { may: new Set(['p5']) });
     expect(result.ok ? result.value.story.paragraphs.slice(3, 5) : []).toMatchObject([{ text: 'Page 0.' }, right]);
+  });
+  it('takes out as many pages as have to go, and only the ones that may', () => {
+    const task = { mayGo: new Set(['p4', 'p6', 'p7']), mustGo: 2 };
+    expect(problems(read({ p4: null }, {}, true, task))).toContain('1 pages went; at least 2 have to');
+    expect(problems(read({ p4: null, p5: null, p6: null }, {}, true, task))).toBe('this page stays');
+    expect(read({ p4: null, p6: null }, {}, true, task)).toMatchObject({
+      ok: true,
+      value: { left: ['p1', 'p2', 'p3', 'p5', 'p7', 'p8', 'p9', 'p10'] },
+    });
+    // At last one page fewer is better than none.
+    expect(read({ p4: null, p5: null }, {}, false, task)).toMatchObject({ value: { left: { length: 9 } } });
   });
   it('understands an answer whose last bracket is missing, and a title that stands in the wrong place', () => {
     const reply = '{"pages": {"p4": {"text": "It is dark."}, "dek": "A steamer passed in the night."}';
-    expect(readFit(reply, story, { strictly: true, may: ALL })).toMatchObject({
+    expect(readFit(reply, story, FIT, true)).toMatchObject({
       ok: true,
       value: { story: { dek: 'A steamer passed in the night.' } },
     });

@@ -13,6 +13,7 @@ describe('the steps of a story', () => {
     expect(versionOfStep('edit')).toBe(STORY_EDITOR_VERSION);
     expect(versionOfStep('edit-mended')).toBe(STORY_WRITER_VERSION);
     expect(versionOfStep('fit-mended')).toBe(WORDS_TO_PICTURES_VERSION);
+    expect(versionOfStep('shorten')).toBe(WORDS_TO_PICTURES_VERSION);
     expect(versionOfStep('mended-fitted')).toBe(STORY_WRITER_VERSION);
     expect(versionOfStep('thing-boat-seen-1-mended')).toBe(THING_MAKER_VERSION);
     expect(versionOfStep('right-sketch-first-p4-0')).toBe(SKETCH_CHECK_VERSION);

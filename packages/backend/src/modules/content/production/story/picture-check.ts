@@ -160,8 +160,10 @@ const countOf = (verdicts: Verdicts, ...kinds: readonly Verdict['verdict'][]): n
 
 /** The rule a Scroll is shown by: nothing false, nothing unreadable, and at most two weak pictures. */
 const WEAK_ALLOWED = 2;
-export const arePublishable = (verdicts: Verdicts): boolean =>
-  countOf(verdicts, 'false', 'unreadable') === 0 && countOf(verdicts, 'weak') <= WEAK_ALLOWED;
+/** How many pictures would have to be gone or right before a story is publishable. */
+export const tooManyBy = (verdicts: Verdicts): number =>
+  countOf(verdicts, 'false', 'unreadable') + Math.max(0, countOf(verdicts, 'weak') - WEAK_ALLOWED);
+export const arePublishable = (verdicts: Verdicts): boolean => tooManyBy(verdicts) === 0;
 /** Smaller is better: of two stagings the one with fewer false pictures is kept, whatever else changed. */
 export const badness = (verdicts: Verdicts): number =>
   countOf(verdicts, 'false', 'unreadable') * 10 + countOf(verdicts, 'weak');

@@ -105,7 +105,7 @@ const tryName = (number: number): string => (number === 1 ? '' : number === 2 ? 
 export function versionOfStep(step: string): string {
   if (step.startsWith('plan')) return STORY_PLAN_VERSION;
   if (step === 'edit') return STORY_EDITOR_VERSION;
-  if (/^(?:re)?fit(?:-|$)/u.test(step)) return WORDS_TO_PICTURES_VERSION;
+  if (/^(?:fit|refit|shorten)(?:-|$)/u.test(step)) return WORDS_TO_PICTURES_VERSION;
   if (step === 'draft' || step.startsWith('edit-') || step.startsWith('mended')) return STORY_WRITER_VERSION;
   if (step.startsWith('facts')) return FACT_CHECK_VERSION;
   if (step.startsWith('expert-')) return EXPERT_READ_VERSION;

@@ -74,6 +74,7 @@ function scripted(
   last: (ids: readonly string[], step: string) => object,
   refit: object = { pages: {} },
   mended: object = { paragraphs: {} },
+  shorten: object = { pages: {} },
 ) {
   const asked: string[] = [];
   const requests = new Map<string, string>();
@@ -84,6 +85,7 @@ function scripted(
     requests.set(step, user);
     if (step === 'fit') return Promise.resolve(JSON.stringify(fit));
     if (step === 'refit') return Promise.resolve(JSON.stringify(refit));
+    if (step.startsWith('shorten')) return Promise.resolve(JSON.stringify(shorten));
     if (step.startsWith('expert-')) return Promise.resolve(NOTHING_WRONG);
     if (step.startsWith('mended')) return Promise.resolve(JSON.stringify(mended));
     if (step.startsWith('right-')) {
@@ -202,6 +204,31 @@ describe('the last hand on a story', () => {
     expect(now.story.paragraphs[2]).toMatchObject({ text: `${filler(2)} Nobody came.` });
     // The other one has too many words of its own, so its picture stays, and so does what is said about it.
     expect(Object.entries(verdicts).flatMap(([id, { verdict }]) => (verdict === 'weak' ? [id] : []))).toEqual(['p7']);
+  });
+
+  it('gets shorter when too many pictures stay weak: the page that is needed least goes, and the next one is put right', async () => {
+    const weak = { verdict: 'weak', why: 'Beside the point.' };
+    const anew = `The lamp was dark. ${filler(6)}`;
+    const { ask, asked, requests } = scripted(
+      { pages: {} },
+      (ids, step) => (step === 'right-shortened' ? allGood(ids) : { ...allGood(ids), p4: weak, p6: weak, p8: weak }),
+      undefined,
+      undefined,
+      { pages: { p6: null, p7: { text: anew, cites: ['e1'] } } },
+    );
+    const { told: now, verdicts } = await finishStory(ask, research, TOLD, STAGED, MANY);
+    expect(requests.get('shorten')).toContain('At least 1 of these pages go: p4, p6, p8.');
+    expect(asked).toContain('facts-shortened');
+    // Only the page with new words is compared with its picture again.
+    expect(requests.get('right-shortened')).toContain('One verdict for each of: p6.');
+    const texts = now.story.paragraphs.map((each) => ('text' in each ? each.text : ''));
+    expect(texts).toHaveLength(8);
+    expect(texts).not.toContain(filler(5));
+    expect(texts[5]).toBe(anew);
+    expect(Object.entries(verdicts).flatMap(([id, { verdict }]) => (verdict === 'weak' ? [id] : []))).toEqual([
+      'p4',
+      'p7',
+    ]);
   });
 
   /** The same story with a sentence on its third page that no check lets through. */

@@ -101,6 +101,8 @@ const ROUNDS = {
   fitted: FITTED('fitted'),
   /** The same once more, for the pages that did not fit yet. */
   refitted: FITTED('refitted'),
+  /** And when some of these went, for the ones around them. */
+  shortened: FITTED('shortened'),
 } as const;
 
 /** A story, and what is still wrong with it. */

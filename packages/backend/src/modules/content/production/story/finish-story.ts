@@ -4,7 +4,7 @@ import { retold, type Book } from './book.js';
 import { comparePictures } from './compare-pictures.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
 import { pagesOf, paragraphIds, type Page } from './pages.js';
-import { arePublishable, badness, withRepeats, type Verdict, type Verdicts } from './picture-check.js';
+import { arePublishable, badness, tooManyBy, withRepeats, type Verdict, type Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
 import { cutAndReadAgain, mendUntilProven } from './prove-story.js';
 import { doubtsAbout, doubtsOf, isInFrame, withOldWords } from './safe-words.js';
@@ -13,7 +13,7 @@ import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
 import { joined, STORY_LIMITS, type WrittenStory } from './story-writer.js';
 import { wordFaults } from './word-faults.js';
-import { askForFit, askToMendFit, readFit, type DrawnPage, type FitRound } from './words-to-pictures.js';
+import { askForFit, askToMendFit, readFit, type DrawnPage, type FitRound, type FitTask } from './words-to-pictures.js';
 
 export interface FinishedStory {
   readonly told: ToldStory;
@@ -32,6 +32,33 @@ interface Fitted {
   readonly after: Book;
 }
 
+/** The pages that a story with too many bad pictures may lose, and how many of them have to go. Its first and its last page stay. */
+function mayGoFrom(book: Book): Pick<FitTask, 'mayGo' | 'mustGo'> {
+  const verdicts = verdictsOf(book);
+  const between = book.pages.slice(1, -1).filter(({ id }) => wrongIn(verdicts[id]) !== '');
+  const spare = book.pages.length - STORY_LIMITS.paragraphs.least;
+  return {
+    mayGo: new Set(between.map(({ id }) => id)),
+    mustGo: Math.max(0, Math.min(tooManyBy(verdicts), between.length, spare)),
+  };
+}
+
+/** What each round may change. */
+function taskOf(round: FitRound, book: Book, wrong: ReadonlySet<string>): FitTask {
+  const all = new Set(book.pages.map(({ id }) => id));
+  switch (round) {
+    case 'fit':
+      return { round, may: all, mayGo: all, mustGo: 0 };
+    case 'refit':
+      return { round, may: wrong, mayGo: wrong, mustGo: 0 };
+    case 'shorten':
+      return { round, may: all, ...mayGoFrom(book) };
+  }
+}
+
+/** The words of each round are proven under a name of their own. */
+const PROVEN = { fit: 'fitted', refit: 'refitted', shorten: 'shortened' } as const;
+
 /** Each page told as the moment its picture shows, and every sentence proven again; or twice the book as it was when that does not work out. */
 async function fitted(
   ask: Ask,
@@ -40,31 +67,32 @@ async function fitted(
   book: Book,
   round: FitRound,
 ): Promise<Fitted> {
-  const { story, pages, staging, seen, verdicts } = book;
+  const { story, pages, staging, seen } = book;
+  const verdicts = verdictsOf(book);
   const shown = describeStaging(staging);
   const drawn = pages.map((page): DrawnPage => {
     const saw = seen[page.id];
     const built = saw === undefined ? '' : ` Somebody who does not know the story sees: ${saw.see}`;
     return { page, picture: `${shown[page.id] ?? ''}${built}`, wrong: wrongIn(verdicts[page.id]) };
   });
-  const may = new Set(drawn.flatMap(({ page, wrong }) => (round === 'fit' || wrong !== '' ? [page.id] : [])));
+  const task = taskOf(round, book, new Set(drawn.flatMap(({ page, wrong }) => (wrong === '' ? [] : [page.id]))));
   const chosen = chosenFor(plan, research);
   const input = { ...chosen, story, drawn };
   const { answer, result } = await askOnce(ask, {
     name: round,
-    request: askForFit(input, round),
-    read: (reply) => readFit(reply, story, { strictly: true, may }),
-    mend: (reply, faults) => askToMendFit(input, round, reply, faults),
+    request: askForFit(input, task),
+    read: (reply) => readFit(reply, story, task, true),
+    mend: (reply, faults) => askToMendFit(input, task, reply, faults),
   });
-  const fit = result.ok ? result : readFit(answer, story, { strictly: false, may });
+  const fit = result.ok ? result : readFit(answer, story, task, false);
   if (!fit.ok) return { before: book, after: book };
   const { left } = fit.value;
-  const proven = await mendUntilProven(ask, fit.value.story, chosen, research.passages, `${round}ted`);
+  const proven = await mendUntilProven(ask, fit.value.story, chosen, research.passages, PROVEN[round]);
   const safe = withOldWords(story, left, proven);
   // Old words beside new ones: what code can check is checked once more.
   const { truth } = wordFaults(safe.story, { ...chosen, passages: research.passages });
   const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth };
-  const cut = await cutAndReadAgain(ask, judged, chosen, research.passages, `${round}ted`);
+  const cut = await cutAndReadAgain(ask, judged, chosen, research.passages, PROVEN[round]);
   const ids = paragraphIds(safe.story);
   const whole = cut.ok ? retold(book, safe.story, left) : null;
   const kept = cut.ok ? cut.value.kept.map((at) => ids[at] ?? '') : [];
@@ -80,7 +108,7 @@ async function comparedAgain(
   ask: Ask,
   plan: StoryPlan,
   book: Book,
-  round: 'fitted' | 'refitted' | 'joined',
+  round: (typeof PROVEN)[FitRound] | 'joined',
   isNew: (page: Page) => boolean = () => true,
 ): Promise<Book> {
   // What was asked of a picture is past. Only what the words say now counts.
@@ -100,6 +128,12 @@ async function comparedAgain(
     pages.flatMap(({ id }) => (all[id] === undefined ? [] : [[id, all[id]] as const])),
   );
   return { ...book, verdicts: withRepeats(book.staging, inOrder) };
+}
+
+/** A page whose words are not in the other book was never compared with its picture. */
+function isNewIn({ pages }: Book): (page: Page) => boolean {
+  const known = new Set(pages.map(({ text }) => text));
+  return ({ text }) => !known.has(text);
 }
 
 /** The verdicts with the doubts among them: whoever reviews the story, and the rule it is released by, hear of both in the same way. */
@@ -136,6 +170,22 @@ async function fittedAndCompared(
     const { before, after } = await fitted(ask, research, plan, once, 'refit');
     const twice = await comparedAgain(ask, plan, after, 'refitted');
     return badness(verdictsOf(twice)) <= badness(verdictsOf(before)) ? twice : before;
+  });
+}
+
+/** Eight pages that are right are a better story than eleven of which three are not: the ones it needs least go, and their neighbours are put right. */
+async function shortened(
+  ask: Ask,
+  research: StoryResearch,
+  plan: StoryPlan,
+  book: Book,
+  left: QuestionsLeft,
+): Promise<Book> {
+  if (mayGoFrom(book).mustGo === 0 || left() < ROOM.lastHand) return book;
+  return orAsBefore(book, async () => {
+    const { before, after } = await fitted(ask, research, plan, book, 'shorten');
+    const fewer = await comparedAgain(ask, plan, after, 'shortened', isNewIn(before));
+    return badness(verdictsOf(fewer)) < badness(verdictsOf(before)) ? fewer : before;
   });
 }
 
@@ -176,15 +226,12 @@ export async function finishStory(
   left: QuestionsLeft,
 ): Promise<FinishedStory> {
   const drawn: Book = { story: told.story, pages: pagesOf(told.story), ...staged, doubts: {} };
-  const whole = await fittedAndCompared(ask, research, told.plan, drawn, left);
+  const fits = await fittedAndCompared(ask, research, told.plan, drawn, left);
+  const whole = await shortened(ask, research, told.plan, fits, left);
   const input = { ...chosenFor(told.plan, research), passages: research.passages };
   const shorter =
     left() < ROOM.joined ? whole : withoutBadPictures(whole, (story) => wordFaults(story, input).truth.length === 0);
-  // A page that took in the words of another one was never compared with them.
-  const before = new Set(whole.pages.map(({ text }) => text));
-  const book = await orAsBefore(whole, () =>
-    comparedAgain(ask, told.plan, shorter, 'joined', ({ text }) => !before.has(text)),
-  );
+  const book = await orAsBefore(whole, () => comparedAgain(ask, told.plan, shorter, 'joined', isNewIn(whole)));
   return {
     told: { plan: told.plan, story: book.story },
     staging: book.staging,
