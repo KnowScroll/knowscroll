@@ -217,6 +217,8 @@ export const BUILT = {
       'man-of-war',
       'square-sail',
       'container-ship',
+      'steamship',
+      'liner',
     ],
     states: ['afloat', 'sinking', 'burning', 'wrecked'],
     lettering: 10,

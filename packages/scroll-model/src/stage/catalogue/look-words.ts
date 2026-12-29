@@ -115,6 +115,8 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
     'man-of-war': 'a sailing ship with guns',
     'square-sail': 'a wooden ship with one square sail',
     'container-ship': 'a container ship',
+    steamship: 'a cargo steamship with one funnel and two masts',
+    liner: 'an ocean liner with four funnels',
   },
   train: { steam: 'a steam train', modern: 'a modern train' },
   car: { old: 'an open car of the 1920s', modern: 'a small modern car' },

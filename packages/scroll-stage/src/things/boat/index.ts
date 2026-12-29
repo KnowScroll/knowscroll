@@ -7,6 +7,7 @@ import type { DrawThing, Look } from '../look.js';
 import { barge } from './barge.js';
 import { containerShip } from './container-ship.js';
 import { galley } from './galley.js';
+import { liner } from './liner.js';
 import { manOfWar } from './man-of-war.js';
 import { rowing } from './rowing.js';
 import { sail } from './sail.js';
@@ -14,6 +15,7 @@ import type { Ship, Voyage } from './ship.js';
 import { speedboat } from './speedboat.js';
 import { squareSail } from './square-sail.js';
 import { steamer } from './steamer.js';
+import { steamship } from './steamship.js';
 import { warship } from './warship.js';
 
 const SHIPS: Readonly<Record<string, Ship>> = {
@@ -27,6 +29,8 @@ const SHIPS: Readonly<Record<string, Ship>> = {
   'man-of-war': manOfWar,
   'square-sail': squareSail,
   'container-ship': containerShip,
+  steamship,
+  liner,
 };
 
 /** The ragged edge where the hull parts, from over the mast to under the keel; `side` closes it round one half. */

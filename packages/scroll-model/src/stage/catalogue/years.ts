@@ -126,6 +126,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       steamer: { from: 1810, to: 1960 },
       barge: { from: 1780, to: 1970 },
       'container-ship': { from: 1960 },
+      steamship: { from: 1860, to: 1970 },
+      liner: { from: 1897, to: 1970 },
       galley: { from: -1500, to: 1750 },
       'man-of-war': { from: 1550, to: 1870 },
       warship: { from: 1880 },
