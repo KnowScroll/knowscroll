@@ -5,7 +5,6 @@ import { experienceBufferSourceProviders } from '@knowscroll/backend/modules/exp
 import { FENCE_OWN_ACCOUNT } from '@knowscroll/backend/modules/identity';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import { roomsRecordingOwnerProviders } from '@knowscroll/backend/modules/rooms/nest-providers';
-import { scenariosRecordingOwnerProviders } from '@knowscroll/backend/modules/scenarios/nest-providers';
 import { supplyRecordingOwnerProviders } from '@knowscroll/backend/modules/supply/nest-providers';
 import type { CheckPersonalRecordingRun } from '@knowscroll/backend/reasoning';
 import {
@@ -28,7 +27,7 @@ function realComposerCheck(): CheckPersonalRecordingRun {
 }
 
 /**
- * The recording-aware personal harness over the test database, with the real owner checks of Supply, Scenarios, Rooms and the
+ * The recording-aware personal harness over the test database, with the real owner checks of Supply, Rooms and the
  * Composer and a labelled fixture model (D-264, D-270). `fenceOwn` is what a worker's providers take from the Identity module.
  * `beforeApply` runs just before a worker enters its transaction to store a result, so a test can pause recording or clear in
  * the gap after the last model step.
@@ -46,7 +45,6 @@ export function fixtureRecordingHarness(
 ) {
   const accounts = accountAccessUseCases({ db, lockTimeoutMs: 5000 });
   const [supply] = supplyRecordingOwnerProviders();
-  const [scenarios] = scenariosRecordingOwnerProviders();
   const [rooms] = roomsRecordingOwnerProviders();
   const real = personalRecordingReasoningHarnessFor({
     db,
@@ -58,7 +56,6 @@ export function fixtureRecordingHarness(
     checkPlanner: options.checkPlanner ?? deny,
     checkGeography: options.checkGeography ?? deny,
     checkSupply: supply!.useFactory(),
-    checkScenarios: scenarios!.useFactory(),
     checkRooms: rooms!.useFactory(),
     checkComposer: realComposerCheck(),
   });

@@ -1,10 +1,8 @@
 import { sql } from 'kysely';
 import { declareErasure } from '../../../infrastructure/erasure/declaration.js';
 import { EXPORT_LIST_LIMIT, boundedSection, exportReading } from '../../../infrastructure/erasure/registry.js';
-import { deleteClearJobPayloads, deleteJobPayloads } from '../../../infrastructure/jobs/erasure.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { clearCoreTransactionOf } from '../../../infrastructure/postgres/privacy-scope.js';
-import { suggestDraftQueue, writeAnswerQueue } from '../events.js';
 
 /**
  * What the scenarios module keeps about a person (D-049). Both stores are keyed by account.
@@ -30,17 +28,7 @@ export const scenariosErasure = declareErasure({
     { schema: 'scenarios', table: 'drafts', column: 'requester_universe_id' },
     { schema: 'scenarios', table: 'nodes', column: 'started_by_account_id' },
   ],
-  nonRowStores: [
-    {
-      name: `pgboss/${suggestDraftQueue.name}`,
-      description: 'Queued, active, retained and dead-lettered draft IDs.',
-    },
-    {
-      name: `pgboss/${writeAnswerQueue.name}`,
-      description:
-        'Queued, active, retained and dead-lettered branch IDs of short answers, with the starter’s universe.',
-    },
-  ],
+  nonRowStores: [],
   async erase(scope) {
     const removed = await transactionOf(scope)
       .deleteFrom('scenarios.drafts')
@@ -49,9 +37,7 @@ export const scenariosErasure = declareErasure({
     return {
       module: 'scenarios',
       status: 'completed',
-      removed:
-        Number(removed.numDeletedRows) +
-        (await deleteJobPayloads(scope, [suggestDraftQueue.name, writeAnswerQueue.name])),
+      removed: Number(removed.numDeletedRows),
     };
   },
   async eraseAccount(scope) {
@@ -82,68 +68,61 @@ export const scenariosErasure = declareErasure({
       return {
         module: 'scenarios',
         status: 'completed',
-        removed:
-          Number(removed.numDeletedRows) +
-          (await deleteClearJobPayloads(scope, [suggestDraftQueue.name, writeAnswerQueue.name])),
+        removed: Number(removed.numDeletedRows),
       };
     },
   },
   /** The person's own requests and the branches they started, with their premises, and what became of them. No IDs, no other person's request. */
   export: (declaration) =>
-    exportReading(
-      declaration,
-      ['scenarios.drafts', 'scenarios.nodes'],
-      'Queue jobs are delivery bookkeeping for the drafts listed.',
-      async (scope, person) => {
-        const trx = transactionOf(scope);
-        const drafts = await sql<{ created_at: Date; kind: string; request_text: string; state: string }>`
+    exportReading(declaration, ['scenarios.drafts', 'scenarios.nodes'], 'No other store.', async (scope, person) => {
+      const trx = transactionOf(scope);
+      const drafts = await sql<{ created_at: Date; kind: string; request_text: string; state: string }>`
           select created_at, kind, request_text, state from scenarios.drafts
           where requester_account_id = ${person.accountId}::uuid
           order by created_at desc, draft_id limit ${EXPORT_LIST_LIMIT + 1}`.execute(trx);
-        const branches = await sql<{
-          created_at: Date;
-          kind: string;
-          title: string;
-          lens: string | null;
-          changes: { statement: string }[];
-          kept: { statement: string }[];
-          status: string;
-          answer: { claims: { text: string }[]; assumption: string } | null;
-        }>`
+      const branches = await sql<{
+        created_at: Date;
+        kind: string;
+        title: string;
+        lens: string | null;
+        changes: { statement: string }[];
+        kept: { statement: string }[];
+        status: string;
+        answer: { claims: { text: string }[]; assumption: string } | null;
+      }>`
           select created_at, kind, title, lens, changes, kept, status, answer from scenarios.nodes
           where started_by_account_id = ${person.accountId}::uuid
           order by created_at desc, node_id limit ${EXPORT_LIST_LIMIT + 1}`.execute(trx);
-        // A person who never used What if has no section: the file never names the module.
-        if (drafts.rows.length === 0 && branches.rows.length === 0) return {};
-        return {
-          drafts: boundedSection(
-            drafts.rows.map((row) => ({
-              askedAt: row.created_at.toISOString(),
-              kind: row.kind,
-              words: row.request_text,
-              state: row.state,
-            })),
-          ),
-          branches: boundedSection(
-            branches.rows.map((row) => ({
-              startedAt: row.created_at.toISOString(),
-              kind: row.kind,
-              title: row.title,
-              ...(row.lens === null ? {} : { lens: row.lens }),
-              changes: row.changes.map((change) => change.statement),
-              kept: row.kept.map((kept) => kept.statement),
-              ...(row.answer === null
-                ? {}
-                : {
-                    shortAnswer: {
-                      assumption: row.answer.assumption,
-                      text: row.answer.claims.map((claim) => claim.text).join(' '),
-                    },
-                  }),
-              state: row.status,
-            })),
-          ),
-        };
-      },
-    ),
+      // A person who never used What if has no section: the file never names the module.
+      if (drafts.rows.length === 0 && branches.rows.length === 0) return {};
+      return {
+        drafts: boundedSection(
+          drafts.rows.map((row) => ({
+            askedAt: row.created_at.toISOString(),
+            kind: row.kind,
+            words: row.request_text,
+            state: row.state,
+          })),
+        ),
+        branches: boundedSection(
+          branches.rows.map((row) => ({
+            startedAt: row.created_at.toISOString(),
+            kind: row.kind,
+            title: row.title,
+            ...(row.lens === null ? {} : { lens: row.lens }),
+            changes: row.changes.map((change) => change.statement),
+            kept: row.kept.map((kept) => kept.statement),
+            ...(row.answer === null
+              ? {}
+              : {
+                  shortAnswer: {
+                    assumption: row.answer.assumption,
+                    text: row.answer.claims.map((claim) => claim.text).join(' '),
+                  },
+                }),
+            state: row.status,
+          })),
+        ),
+      };
+    }),
 });

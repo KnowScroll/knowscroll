@@ -56,14 +56,14 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 | `src/router.ts` | `apiContract`: every HTTP route the API serves |
 | `src/content.ts` | Re-export of the canonical `ScrollDocument` (`scroll-document.v1`) and `ClientCapabilities` from `@knowscroll/scroll-model`; never copied, and never its internal provenance or producer entries |
 | `src/saved-page.ts` | Versioned live Saved keyset pages, exact membership/format/availability rows and closed private list problems |
-| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` (its response carries an optional `pictureStyle`, one of scroll-model's `PICTURE_STYLE_IDS`, chosen by the Scroll's primary topic; absent for a Scroll with no topic, ignored by an older client) |
+| `src/experience.ts` | `POST /v1/actions`, `GET /v1/saved`, and the exposure routes: `POST /v1/experience/open`, `POST /v1/experience/activate`, `GET /v1/experience/exposures/{id}/document` |
 | `src/navigation.ts` | Composer session discovery, `POST /v1/experience/navigate`, semantic intents, prepared public offers, ready/pending/exhausted receipt outcomes and offer activation |
 | `src/region-encounter.ts` | U04 side-effect-free preview, exact displayed-target Open expectation, scoped Composer outcome and closed problems |
 | `src/formation-presentation.ts` | U05 read, cross-device claim/current eligibility and shown/skipped terminal acknowledgement |
 | `src/supply.ts` | topic/format-variant requests, immutable acceptance/cancel receipts and current private request status; topic/variant HTTP declarations in `apiContract.supply` (HTTP adapters are registered in `apps/api/src/routes.ts`) |
 | `src/geography.ts` | Established geography pages, retained routes/aliases, typed applied universe deltas and the unlabelled dust cues (`geography.read`, `.deltas`, `.emerging`), the planets' topics (`.placeConcepts`), the person's own superclusters and clusters (`.placeGroups`, #871; asked with `version: 'universe-place-groups.v2'` it also lists the subjects that became their galaxies, `galaxies: [{ systemId, formedAt }]`, #975, and a read that names no version still gets the v1 answer, because a client built before galaxies parses it strictly) and the Scrolls they read under one of their regions' facet, at most 24 in the order first read, with a yes or no for more and no count or name of an unread Scroll (`.facetScrolls`, `universe-facet-scrolls.v1`, #977, D-491) |
 | `src/interactions.ts` | `interaction.v1`: the observation envelope, three `scroll.*` payloads and bounded paired `reel.playback` intervals; `observation-limits.v1` (shared with the recorder), `POST /v1/observations/batch` and the dev-only `GET /v1/diagnostics/exposures/{id}/evidence` |
-| `src/play.ts` | `play.v1` (D-180): `POST /v1/play/calls/lock` (`call.lock`: commandId, asset, revision, stop, option 0 to 2, recording generation; answers the stored lock with `correct`, `newlyLocked` and the Scroll's results, or `recorded: false` with a reason and nothing about the call) and `POST /v1/play/results/read` (the caller's calls in the order locked, sparks, combo and the landmark the Final call awarded, for one revision), and `POST /v1/play/landmarks/read` (the caller's own landmarks, newest first). The Final call is locked like any call; the landmark is `{key, name, tier: gold | plain}` (D-187, D-188). Correctness is never in a request; sparks (at most five) belong to one Scroll and there is no total, level or rank in any schema (D-064) |
+| `src/play.ts` | `play.v1` (D-180, D-536): `POST /v1/play/landmarks/read` (the person's own landmarks, each with its topic) and `POST /v1/play/orbit/read` (the days of this week they played). Reads only: nothing adds to them any more. |
 | `src/media.ts` | `reel-document.v1` and `POST /v1/media/grants`: a session-scoped short-lived playback grant for an existing exposure |
 
 Reel targets and playback payloads use the media adapters (#233); declaring either creates no
@@ -104,9 +104,7 @@ minutes and, for an essay, `readStops` (a v2's paragraphs, a document v3's beats
 the first picture of a document v3, drawn whole: every item reached, nothing lit, D-482). With a picture frame, an optional `pictureStyle`
 is the Scroll's picture style (its primary topic's, D-455), so the cover draws its picture as the opened Scroll does; a
 cover with no picture frame never carries one (#895). The title and dek stay in `metadata`.
-`ExposureDocumentResponse` has an optional `livePictures` (`[{ pictureId, program, kitVersion, title?, controls? }]`, at most 24, each program at most
-16 000 characters): the live code programs of the served revision, sent only to a client that declared `livePictures: 1` in
-`ClientCapabilities` and only in a world with the switch on (#895, D-480); an older client ignores it. The
+The
 server sends the newest version the document can make of those a session declared in `capabilities.documentSchemas` (`declaredCoverSchemas`); a
 session that declared only v1 never meets a picture frame, and other sessions and every Reel get offers without the
 key. An offer stored without a cover still parses. `ClientCapabilities` (scroll-model's, re-exported here) has an optional
@@ -222,7 +220,7 @@ private evidence/scores, provider outputs/errors, balances or other waiter ident
 epoch are derived from authenticated AccountScope rather than accepted from request bodies.
 Freeform text and source context remain private: the backend must construct and admit a public
 canonical brief before any shareable key, with rights, current authority and budget checks.
-No private thread/scenario inputs are declared here. Strictness applies to these new owned objects;
+No private thread inputs are declared here. Strictness applies to these new owned objects;
 canonical capabilities, session and metadata schemas are reused with their existing semantics,
 without changing legacy navigation/experience parsing or reserved discriminators.
 
@@ -467,7 +465,7 @@ friends/requests/blocks, explicit pair commands, own invite-link lifecycle,
 visibility/presence preferences and a separate permission-filtered visitor read.
 These are declarations only. No Social endpoint, database table, account lifecycle,
 server filter, presence heartbeat, projection, consumer or deployed journey is
-implemented by this package. Messaging, threads, scenarios, rooms, transport and
+implemented by this package. Messaging, threads, rooms, transport and
 provider work need separate contracts. AI is not accepted in these real-account
 person references; future participant unions must explicitly label AI.
 
@@ -1050,8 +1048,7 @@ Related: #370, #241, #242.
 `send`, caller-only `mark-read`, `mute` and `leave`. A current accepted friend may start
 one direct two-human conversation. Existing Friends/profile/invite/visibility/presence/visitor
 contracts and their partial unmounted backend remain unchanged. These declarations mount
-nothing. Group/thread invitations, content threads, snippets/anchors/block settings, scenarios (a what-if's card carries an optional
-`answer`: `making`, `unavailable` or `ready` with the assumption, the answer, up to three figures and a fixed `madeBy: 'knowscroll'`, D-211),
+nothing. Group/thread invitations, content threads, snippets/anchors/block settings, 
 rooms, typing, AI participants and Social sockets are separate phases. Never display authored
 contacts, messages or availability as real activity. Missing features stay explicitly unavailable.
 
@@ -1438,9 +1435,9 @@ The declarations above are now served. Changes made with that slice:
 
 ## Content threads and snippets (#243, D-046)
 
-`threads.ts` declares `content-thread.v1`: `apiContract.threads` has seventeen private JSON POSTs under `/v1/social/threads/`
+`threads.ts` declares `content-thread.v1`: `apiContract.threads` has fifteen private JSON POSTs under `/v1/social/threads/`
 (`create`, `read`, `history`, `changes`, `send`, `react`, `respond`, `mark-read`, `mute`, `leave`, `inbox`, `snippets/open`, and for party
-places `places/read`, `places/set`, `places/hide`, and for Call it together `calls/read`, `calls/lock`).
+places `places/read`, `places/set`, `places/hide`).
 
 - A thread is named by `ContentThreadRef` (thread ID, membership ID, membership revision), like a conversation.
 - `CreateContentThread` takes one to eight distinct friend person IDs, the exact root revision and an optional plain name.
@@ -1459,16 +1456,6 @@ places `places/read`, `places/set`, `places/hide`, and for Call it together `cal
   idempotent by their state, so they have no command ID, keep no receipt and answer with the scope and what they did,
   never a time (`threads.test.ts` refuses a command ID, a replay flag or a time). The thread view and list stay free of
   places. _Implemented._
-- **Challenge a friend (v3 S-9, D-245).** `SendConversationBody`'s content card may carry `challenge: { stopId }` (`ChallengeRequest`). A direct conversation's content message may carry `challenge`, a `ChallengeCard` in the stage the reader may see it: `open` (the question and options), `locked` (plus the reader's own `option`) or `revealed` (plus the friend's `theirs`, the right `answer`, `explain`, a `twist` only after a miss, `right` and `theirsRight`); a stage cannot carry what it must not. `LockChallengePick` is the conversation, the message, an option and the recording generation (no command ID, no stop, no correctness: the first lock stands); its acceptance is `recorded: true` with `locked` or `stands`, or `recorded: false` with `recording_paused` or `recording_generation_stale`. Route `/v1/social/conversations/challenge/lock`.
-- **Call it together (v3 T-E, D-155 to D-157).** `ThreadCall` is one call of a series part in the stage the caller may see it, a
-  discriminated union so that a stage cannot carry what it must not: `open` (the question, the options, `called` and `of`),
-  `locked` (plus the caller's own `option`), `closed` (counts and a reason) and `revealed` (the caller's `option`, the right
-  `answer`, `explain`, a `twist` only when the caller missed, `right`, every `pick` the caller may see, `rightCount` and, when the caller's pick
-  was the Scroll's authored common guess, its reviewed `guessSource`; nothing numeric about other threads). `ReadThreadCalls` -> `ThreadCalls` (`unavailable`, or `ready` with at most one call
-  for each part). A call may carry `updated` (`held` or `restarted`) when the part's Scroll has a newer revision than its question (D-233). `LockThreadCall` is a part, the `assetRevision` of the card, an option and the recording generation: no stop, no correctness, no command ID
-  (the first lock stands, so there is no receipt), and its answer is `locked`, `stands`, `closed` or `changed`, or `recorded: false` with
-  `recording_paused` or `recording_generation_stale` (D-083). Nothing carries who is waiting, a time, a position or a score
-  (`threads.test.ts` tries each). _Implemented._
 - A snippet message carries a card: the exact target, the anchor in words (range, quote, label, settings description) and the
   content status (`available`, `corrected`, `unavailable`). Quote and settings are omitted when the content is unavailable.
 

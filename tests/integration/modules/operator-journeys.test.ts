@@ -3,10 +3,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readJourneyFor } from '@knowscroll/backend/modules/operator/nest-providers';
 import type { Journey } from '@knowscroll/backend/modules/operator';
-import {
-  SCROLL_PRODUCTION_V4_VERSION,
-  TOPICS,
-} from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { supplyWorld, type SupplyWorld } from '../support/supply-world.js';
 import { lendRecipesToCreate } from '../support/commissioned-story.js';
@@ -55,8 +53,8 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
     await world.runProduction('transformer-architecture');
     await world.resolveRequest(asker, requestId);
     await world.resolveRequest(joiner, joinerRequestId);
-    askerExposureId = await world.meet(asker, TOPICS['transformer-architecture'].assetId);
-    joinerExposureId = await world.meet(joiner, TOPICS['transformer-architecture'].assetId);
+    askerExposureId = await world.meet(asker, RECIPES['transformer-architecture'].assetId);
+    joinerExposureId = await world.meet(joiner, RECIPES['transformer-architecture'].assetId);
 
     // A recipe whose writer's answer is refused by the validator.
     world.answerWriterWith(() => ({ kind: 'success', text: 'not a Scroll document at all' }));
@@ -117,7 +115,7 @@ describe('journeys across modules (real PostgreSQL, CI fixture models)', () => {
   });
 
   it('answers an asset ID with its shared steps only, never what people did with it', async () => {
-    const journey = await journeyOf(TOPICS['transformer-architecture'].assetId);
+    const journey = await journeyOf(RECIPES['transformer-architecture'].assetId);
     expect(journey.subject).toBe('asset');
     expect(stages(journey)).toContain('content.asset_admitted');
     expect(stages(journey).filter((stage) => stage.startsWith('experience.'))).toEqual([]);

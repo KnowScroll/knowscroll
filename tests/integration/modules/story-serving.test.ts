@@ -8,67 +8,74 @@ import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infras
 import {
   lockKeepPositionTarget,
   makeReadLibraryPassages,
-  makeReviewGate,
   readDiscoveryCandidates,
   readExactEncounter,
   readScrollAskFacts,
-  readScrollPlayFacts,
   readScrollQuickAnswerFacts,
   resolveSnippetAnchor,
   validateSnippetAnchor,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { ExposureDocumentResponseSchema, type EncounterOffer } from '@knowscroll/contracts';
-import {
-  beatsOfV3,
-  coverOf,
-  momentAnchorOf,
-  momentOfBeat,
-  readingMinutesOf,
-  readScroll,
-} from '@knowscroll/scroll-model';
+import { coverOf, momentAnchorOf, readingMinutesOf, readScroll } from '@knowscroll/scroll-model';
 import { storyEvidence } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { reportCases } from '../support/feedback.js';
 import { seedPerson } from '../support/fixtures.js';
-import { holdV3, type HeldV3 } from '../support/held-v3.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { seedDocumentV2, v3Client } from '../support/scroll-v3.js';
-import { storeStory, storyClient, type StoredStory } from '../support/story.js';
+import { capabilitiesOf, storyClient } from '../support/capabilities.js';
+import { storeOldRow } from '../support/stored-old-row.js';
+import { storeStory, type StoredStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 
 const RETOLD = 'Every January Earth stands nearest the Sun, about 147.1 million kilometres away.';
+
+/** An installed app from before `scroll-document.v4`. */
+const olderClient = capabilitiesOf('scroll-document.v1', 'scroll-document.v2', 'scroll-document.v3');
+/** What two beats of the old Scroll said: the first is told again from the same passage, the second by nobody. */
+const OLD_WORDS = {
+  b2: 'Every January the Earth passes nearest the Sun, 147.1 million kilometres from it.',
+  b9: 'The ice road over Lake Baikal carries lorries in winter.',
+} as const;
 
 describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled CI fixtures)', () => {
   let database: TestDatabase<Database>;
   let c: Cases;
   /** A story that replaced nothing. */
   let story: StoredStory;
-  /** A document v3 and the story that replaced it: `p4` tells what the beat `b2` told, from the same passage, and nothing tells `b9`. */
-  let old: HeldV3;
+  /** A stored Scroll of an old format and the story that replaced it: `p4` tells what the beat `b2` told, from the same passage, and nothing tells `b9`. */
+  let old: { readonly assetId: string; readonly revision: number };
   let retold: StoredStory;
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('story_serving');
     c = await scrollUseCases(database, { recording: true });
     story = await storeStory(database.db, { topicId: 'earth.seasons' });
-    old = await holdV3(database.db, 'seasons');
-    const gate = makeReviewGate(database.db);
-    expect(await gate.release({ assetId: old.assetId, revision: 1, decidedBy: 'cli:ci' })).toMatchObject({
-      kind: 'released',
+    old = await storeOldRow(database.db, {
+      unit: 'ci-old-seasons',
+      document: {
+        schemaVersion: 'scroll-document.v3',
+        title: 'Why it is cold in January',
+        sections: [{ id: 's1', beats: Object.entries(OLD_WORDS).map(([id, text]) => ({ id, kind: 'plain', text })) }],
+      },
+      provenance: {
+        claims: [{ claimId: 'c1', statement: OLD_WORDS.b2, quote: OLD_WORDS.b2, sourceId: 's' }],
+        citations: [{ partId: 'b2', claimIds: ['c1'] }],
+      },
     });
     const paragraphs = story.document.paragraphs.map((paragraph) =>
       paragraph.id === 'p4' ? { kind: 'told' as const, id: 'p4', text: RETOLD, strong: [] } : paragraph,
     );
     const evidence = storyEvidence(paragraphs);
-    const passage = beatsOfV3(old.document).find((beat) => beat.id === 'b2')!.text;
     retold = await storeStory(database.db, {
-      replaces: { assetId: old.assetId, revision: 1, unit: await unitOf(old.assetId) },
+      replaces: { assetId: old.assetId, revision: 1, unit: 'ci-old-seasons' },
       parts: { paragraphs },
       evidence: {
         ...evidence,
-        claims: evidence.claims.map((claim) => (claim.claimId === 'claim-p4' ? { ...claim, quote: passage } : claim)),
+        claims: evidence.claims.map((claim) =>
+          claim.claimId === 'claim-p4' ? { ...claim, quote: OLD_WORDS.b2 } : claim,
+        ),
       },
     });
   });
@@ -77,14 +84,6 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
     await database.drop();
   });
 
-  const unitOf = async (assetId: string) =>
-    (
-      await database.db
-        .selectFrom('content.asset_revisions')
-        .select('explanation_unit_id')
-        .where('asset_id', '=', assetId)
-        .executeTakeFirstOrThrow()
-    ).explanation_unit_id;
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
   async function inScope<T>(run: (scope: Parameters<Parameters<ReturnType<typeof withScope>>[1]>[0]) => Promise<T>) {
     const person = await recordingPerson(database);
@@ -102,7 +101,10 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
     );
   const now = () => ({ assetId: retold.assetId, assetRevision: retold.revision });
   const before = () => ({ assetId: old.assetId, assetRevision: 1 });
-  const anchorOfBeat = (id: string) => momentAnchorOf(momentOfBeat(old.document, id)!);
+  const sharedBeat = (id: keyof typeof OLD_WORDS) => ({
+    ...momentAnchorOf({ stopId: id, quote: OLD_WORDS[id] }),
+    quote: OLD_WORDS[id],
+  });
 
   describe('who is given one', () => {
     it('serves the document whole to an app that declares it, and the wire contract accepts it', async () => {
@@ -127,24 +129,19 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
           [retold.assetId, 2],
         ]),
       );
-      expect(await offered(v3Client)).toEqual(new Map());
-      expect(await c.renderScroll({ assetId: story.assetId, revision: 1, capabilities: v3Client })).toEqual({
+      expect(await offered(olderClient)).toEqual(new Map());
+      expect(await c.renderScroll({ assetId: story.assetId, revision: 1, capabilities: olderClient })).toEqual({
         kind: 'cannot_render',
         reason: 'unsupported_document',
       });
     });
   });
 
-  it('retires the v2 and the v3 of its asset, for every app', async () => {
-    const first = await seedDocumentV2(database.db, 'scale-chart-blocks-ci');
-    await storeStory(database.db, { replaces: { assetId: first.assetId, revision: 1, unit: 'ci-retire-v2' } });
-    for (const ref of [before(), { assetId: first.assetId, assetRevision: 1 }])
-      for (const capabilities of [storyClient, v3Client]) {
-        expect(await inScope((scope) => readExactEncounter(scope, { ...ref, capabilities }))).toBeUndefined();
-        expect(await c.renderScroll({ assetId: ref.assetId, revision: 1, capabilities })).toEqual({
-          kind: 'not_found',
-        });
-      }
+  it('retires the older Scroll of its asset, for every app', async () => {
+    for (const capabilities of [storyClient, olderClient]) {
+      expect(await inScope((scope) => readExactEncounter(scope, { ...before(), capabilities }))).toBeUndefined();
+      expect(await c.renderScroll({ assetId: old.assetId, revision: 1, capabilities })).toEqual({ kind: 'not_found' });
+    }
   });
 
   it('gives its cover the first stage, the minutes counted from its words and the number of its paragraphs', async () => {
@@ -180,8 +177,6 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
       expect(quick?.passages).toEqual(
         story.document.paragraphs.slice(0, at + 1).map(({ id, text }) => ({ stopId: id, text })),
       );
-      expect(quick).not.toHaveProperty('anchorSimple');
-      expect(await inScope((scope) => readScrollPlayFacts(scope, story.assetId, 1))).toBeUndefined();
     });
 
     it('can be shared whole and never in part, and be named in a report', async () => {
@@ -223,7 +218,7 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
     });
 
     it('opens a shared moment at the paragraph that tells it now, and says it is told another way', async () => {
-      const stored = { ...anchorOfBeat('b2'), quote: momentOfBeat(old.document, 'b2')!.quote };
+      const stored = sharedBeat('b2');
       expect(await inScope((scope) => resolveSnippetAnchor(scope, before(), stored))).toEqual({
         status: 'ready',
         content: { kind: 'scroll', ...now() },
@@ -234,7 +229,7 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
     });
 
     it('says a moment nothing tells any more has changed, and where the Scroll is', async () => {
-      const stored = { ...anchorOfBeat('b9'), quote: momentOfBeat(old.document, 'b9')!.quote };
+      const stored = sharedBeat('b9');
       expect(await inScope((scope) => resolveSnippetAnchor(scope, before(), stored))).toEqual({
         status: 'changed',
         current: { kind: 'scroll', ...now() },

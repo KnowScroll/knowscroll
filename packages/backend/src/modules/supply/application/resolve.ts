@@ -1,4 +1,3 @@
-import { advanceAskOrder } from './ask-resolve.js';
 import { WAIT_LIMIT_MS, commissionSupply, isComing, nextPoll, waitStartOf } from './commission.js';
 import { checkedRevision, inventory, snapshot, sourceOf, type SkipExplanations } from './inventory.js';
 import type { MatchStep } from './matching.js';
@@ -54,6 +53,25 @@ function skipFor(p: SupplyPorts, scope: PersonalScopeTx, d: Demand): SkipExplana
 }
 
 /**
+ * Closes a question asked from a Scroll that was still waiting when Scrolls made for one person ended (D-436, D-536): with the words a
+ * new question gets, `budget_unavailable` and the limit `off`.
+ */
+async function closeSwitchedOff(p: SupplyPorts, scope: PersonalScopeTx, d: Demand): Promise<void> {
+  const current = await snapshot(p, scope, d);
+  const revision = await p.advance(scope);
+  await p.store.finish(scope, {
+    ...d,
+    revision,
+    requestRevision: checkedRevision(current.requestRevision + 1),
+    updatedAt: p.now().toISOString(),
+    status: 'unavailable',
+    reason: 'budget_unavailable',
+    askLimit: 'off',
+  });
+  await p.notify(scope, revision, d.id);
+}
+
+/**
  * Advances one waiter and tells the caller whether a free-text match is still due. One recipient per
  * transaction: no shared-work lock is held while acquiring any other root, and the owner, epoch,
  * source and the content's current admission are all rechecked here, never trusted from the job.
@@ -66,13 +84,12 @@ async function advanceWaiter(
   const entered = await p.withScope(authority, async (scope) => {
     if (!(await p.ownerActive(scope))) return 'done';
     const d = await p.store.read(scope, requestId);
-    if (d?.status === 'matching') return 'needs_match';
-    if (!d || (d.status !== 'requested' && d.status !== 'deferred')) return 'done';
-    // A question asked from a Scroll waits on its own order, not on shared work (D-218).
-    if (d.askOrder) {
-      await advanceAskOrder(p, scope, { ...d, askOrder: d.askOrder });
+    if (!d || (d.status !== 'matching' && d.status !== 'requested' && d.status !== 'deferred')) return 'done';
+    if (d.command.intent.kind === 'ask') {
+      await closeSwitchedOff(p, scope, d);
       return 'done';
     }
+    if (d.status === 'matching') return 'needs_match';
     if (!d.brief) return 'done';
     const inventoryNow = await inventory(p, scope, d.command, d.brief, skipFor(p, scope, d));
     const current = await snapshot(p, scope, d);

@@ -13,8 +13,10 @@ import type { CoverPass, EncounterOffer, NavigationOutcome } from '@knowscroll/c
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { buildFromProviders } from '../support/providers.js';
 import { pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import type { FixturePerson } from '../support/fixtures.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * Cover outcomes (#748, `experience.cover_outcomes`) on real PostgreSQL: what a pass or an opened cover stores, when it is
@@ -44,14 +46,10 @@ const passOf = (
   way,
 });
 
-async function seedScrolls(c: Cases, count: number): Promise<string[]> {
+async function seedScrolls(database: TestDatabase<Database>, count: number): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `fixture-cover-outcomes-${randomUUID()}`;
-    const imported = await c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
+    const imported = await storeStory(database.db, { unit: `fixture-cover-outcomes-${randomUUID()}` });
     ids.push(imported.assetId);
   }
   return ids;
@@ -82,7 +80,7 @@ function world(database: TestDatabase<Database>, c: Cases) {
         await c.navigate(person.authority, {
           commandId: randomUUID(),
           target: { kind: 'discover' as const },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
           ...extra,
         }),
       ),
@@ -96,7 +94,7 @@ function world(database: TestDatabase<Database>, c: Cases) {
         commandId: randomUUID(),
         target: { kind: 'discover' as const },
         session: { sessionId: hand.sessionId, expectedIntentRevision: extra.revision ?? hand.intentRevision },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         after: { decisionId: extra.decisionId ?? hand.decisionId, format: 'scroll' as const },
         ...(extra.passes ? { passes: extra.passes } : {}),
         ...(extra.recordingGeneration === undefined ? {} : { recordingGeneration: extra.recordingGeneration }),
@@ -159,7 +157,7 @@ describe('cover outcomes (real PostgreSQL, labelled CI fixtures)', () => {
   beforeAll(async () => {
     database = await createTestDatabase<Database>('cover_outcomes');
     c = await scrollUseCases(database, { recording: true });
-    await seedScrolls(c, 9);
+    await seedScrolls(database, 9);
     w = world(database, c);
   });
   afterAll(async () => {
@@ -414,7 +412,7 @@ describe('cover outcomes (real PostgreSQL, labelled CI fixtures)', () => {
         commandId: randomUUID(),
         target: { kind: 'discover' as const },
         session: { sessionId: first.sessionId, expectedIntentRevision: first.intentRevision },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         after: { decisionId: first.decisionId, format: 'scroll' as const },
         passes: [passOf(first.offer)],
       };
@@ -433,7 +431,7 @@ describe('more covers over a small catalogue (real PostgreSQL, labelled CI fixtu
   beforeAll(async () => {
     database = await createTestDatabase<Database>('cover_outcomes_small');
     c = await scrollUseCases(database, { recording: true });
-    await seedScrolls(c, 3);
+    await seedScrolls(database, 3);
     w = world(database, c);
   });
   afterAll(async () => {
@@ -467,7 +465,7 @@ describe('the scheduled cover-outcome sweep (real PostgreSQL, labelled CI fixtur
   beforeAll(async () => {
     database = await createTestDatabase<Database>('cover_outcomes_prune');
     c = await scrollUseCases(database, { recording: true });
-    await seedScrolls(c, 6);
+    await seedScrolls(database, 6);
     w = world(database, c);
     prune = buildFromProviders(
       coverOutcomesPruneProviders({ database: DATABASE, withPersonalScope: SCOPE }),

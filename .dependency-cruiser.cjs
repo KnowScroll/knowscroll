@@ -49,16 +49,9 @@ const compositionRoots = [
   '^apps/worker/src/topic-growth-jobs\\.ts$',
   // The page-finding commands compose the web search, the research fetch and the search ledger (#895).
   '^apps/worker/src/research-search-operator\\.ts$',
-  // The live code picture commands store, list and retire the programs of a revision's pictures (#895, D-480).
-  '^apps/worker/src/live-picture-operator\\.ts$',
-  // The live picture generator composes the production harness (the MiniMax writer, the Sonnet judge), Chrome and the store (#895, D-483).
-  '^apps/worker/src/live-picture-make-operator\\.ts$',
   // The story command composes the production harness (the writer and the model that sees), Chrome and the production use case (#1130, D-526).
   '^apps/worker/src/story-operator\\.ts$',
   '^apps/worker/src/story-arm\\.ts$',
-  // The cleanup of the v1 and v2 Scrolls composes every module's part of it and selective Clear for every account (#791).
-  '^apps/worker/src/old-scroll-cleanup\\.ts$',
-  '^apps/worker/src/old-scroll-cleanup-clear\\.ts$',
   // The topic commands compose the production harness and the candidate reads (#674, D-422).
   '^apps/worker/src/topic-operator\\.ts$',
   // The journey inspector composes the read-only operator views (#248).
@@ -72,11 +65,6 @@ const compositionRoots = [
   '^apps/worker/src/rooms-feed-operator\\.ts$',
   // The scenes operator sends the look backfill jobs (U-1, D-102).
   '^apps/worker/src/scenes-operator\\.ts$',
-  // The v3 writer spike composes the production harness and the document v3 writer for one operator command; its blind-read page reads the accepted documents it wrote (#771).
-  '^apps/worker/src/writer-spike-v3-operator\\.ts$',
-  '^apps/worker/src/writer-spike-v3-blind\\.ts$',
-  // The support-check replay composes the production harness and measures the library support check against the operator's decisions (#674, D-415).
-  '^apps/worker/src/support-check-operator\\.ts$',
   // The review gate commands compose the shared-content review gate, one operator command each (S-1e, D-138).
   '^apps/worker/src/review-operator\\.ts$',
   // The release policy's sweep and the operator's policy commands compose the shared-content release policy over the review gate (#674, D-418).
@@ -180,7 +168,7 @@ module.exports = {
     {
       name: 'play-wall-only-roots-import-play',
       comment:
-        "The wall of D-063, an allow-list. Which option was picked, whether it was right, sparks and combo are play results, so no module may import `play`, whatever it is called today or tomorrow: only play itself, the apps' composition roots, tests, and the erasure registry (which lists its stores) may. Naming the modules that rank, plan, remember or form places (composer with Jev, planner, evidence, personal-context, geography, scenes) and the reasoning engine would miss every other module, and a path through one that is not on the list (planner imports supply, so planner to supply to play) would go unseen. Only that a call was played counts as engagement, and the client reports it value-free as `revealed` through evidence.",
+        "The wall of D-063, an allow-list. Which option was picked, whether it was right, sparks and combo are play results, so no module may import `play`, whatever it is called today or tomorrow: only play itself, the apps' composition roots, tests, and the erasure registry (which lists its stores) may. Naming the modules that rank, plan, remember or form places (composer with Jev, planner, evidence, personal-context, geography, scenes) and the reasoning engine would miss every other module, and a path through one that is not on the list (planner imports supply, so planner to supply to play) would go unseen.",
       severity: 'error',
       from: {
         path: '^packages/',
@@ -191,12 +179,12 @@ module.exports = {
     {
       name: 'thread-pick-wall-only-listed-modules-import-social',
       comment:
-        "The same wall around a pick on a thread's call (D-063, D-156), an allow-list. Social stores it (`social.thread_calls`) because it needs the thread's lock, its members, their places and the blocks between them, so the wall that `play` has cannot surround it. Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms, scenarios: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), notices (which uses only Social's people and block reads and the port that bumps an inbox revision: no pick is in any of them), matchmaker (which uses only Social's people, friend and block reads: no pick is in any of them) and the erasure registry may import it; a later module must be added here on purpose.",
+        "The same wall around a stored pick on a thread's call (D-063, D-156), an allow-list. Social has it (`social.thread_calls`), so the wall that `play` has cannot surround it; no new one is made (D-536). Which option a member picked is a play result: no module that ranks, plans, remembers or forms places may import Social, whatever it is called today or tomorrow, and a path through a module that is not on the list (planner imports supply, so planner to supply to social) would go unseen if the rule named the modules to fear. Only Social itself, the modules that already use its people, friends and thread reads (feedback, rooms: none of those reads carries a pick, and the table is not named outside Social: see `social/wall.test.ts`), notices (which uses only Social's people and block reads and the port that bumps an inbox revision: no pick is in any of them), matchmaker (which uses only Social's people, friend and block reads: no pick is in any of them) and the erasure registry may import it; a later module must be added here on purpose.",
       severity: 'error',
       from: {
         path: '^packages/',
         pathNot: [
-          '^packages/backend/src/modules/(?:social|feedback|rooms|scenarios|notices|matchmaker)/',
+          '^packages/backend/src/modules/(?:social|feedback|rooms|notices|matchmaker)/',
           '^packages/backend/src/erasure-registry\\.ts$',
         ],
       },
@@ -217,16 +205,16 @@ module.exports = {
       to: { path: '^packages/backend/src/modules/rooms/' },
     },
     {
-      name: 'play-wall-play-imports-three-public-surfaces',
+      name: 'play-wall-play-imports-two-public-surfaces',
       comment:
-        "The other side of the wall, also an allow-list: play imports only the public surfaces of identity (the personal scope and the recording gate), content (the immutable revision's calls) and experience (the activated exposure), plus infrastructure and contracts. It imports none of the modules that derive from behaviour, the reasoning engine, or any module added later, so it cannot write to them or read their state to decide what a pick is worth.",
+        'The other side of the wall, also an allow-list: play imports only the public surfaces of identity (the personal scope) and content (the topics of a Scroll), plus infrastructure and contracts. It imports none of the modules that derive from behaviour, the reasoning engine, or any module added later, so it cannot write to them or read their state to decide what a pick is worth.',
       severity: 'error',
       from: { path: '^packages/backend/src/modules/play/' },
       to: {
         path: '^packages/backend/src/(?:modules|reasoning)/',
         pathNot: [
           '^packages/backend/src/modules/play/',
-          '^packages/backend/src/modules/(?:identity|content|experience)/public\\.ts$',
+          '^packages/backend/src/modules/(?:identity|content)/public\\.ts$',
         ],
       },
     },

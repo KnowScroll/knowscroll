@@ -7,12 +7,9 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { planSnapshot } from '@knowscroll/backend/modules/content';
-import {
-  importEditorialScrollUseCase,
-  makeReadLibraryPassages,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { makeReadLibraryPassages } from '@knowscroll/backend/modules/content/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import { starterSource } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
 const CONCEPTS = planSnapshot().all();
@@ -29,18 +26,9 @@ describe('the library’s prose for a room (real PostgreSQL)', () => {
     await database.drop();
   });
 
-  /** An authored CI Scroll admitted through the real import, with a primary topic. */
+  /** An authored CI Scroll stored as admission stores it, with a primary topic. */
   async function scroll(topic: string, title: string, role: 'primary' | 'supporting' = 'primary'): Promise<string> {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    const assetId = randomUUID();
-    source.assetId = assetId;
-    source.publication.explanationUnitId = `ci-library-${assetId.slice(0, 8)}`;
-    source.draft.title = title;
-    expect((await importEditorialScrollUseCase(database.db)(source)).kind).toBe('imported');
+    const { assetId } = await storeStory(database.db, { parts: { title } });
     await database.db
       .insertInto('content.encounter_topics')
       .values({ asset_id: assetId, asset_revision: 1, topic_id: topic, role, weight: 0.8 })

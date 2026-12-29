@@ -15,7 +15,9 @@ import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { recordingPerson, setRecording } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * What a person opens while recording is paused stays out of their History (D-284), on real PostgreSQL. The exposure is
@@ -43,12 +45,8 @@ describe('History while recording is paused (real PostgreSQL)', () => {
     await database.drop();
   });
 
-  async function importScroll(): Promise<{ assetId: string }> {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `history-paused-${randomUUID()}`;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
+  async function storeScroll(): Promise<{ assetId: string }> {
+    const imported = await storeStory(database.db, { unit: `history-paused-${randomUUID()}` });
     return { assetId: imported.assetId };
   }
 
@@ -63,7 +61,7 @@ describe('History while recording is paused (real PostgreSQL)', () => {
       await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         recordingGeneration,
       }),
     );
@@ -87,12 +85,12 @@ describe('History while recording is paused (real PostgreSQL)', () => {
     recordingGeneration: number,
     beforeActivation?: () => Promise<void>,
   ) {
-    const { assetId } = await importScroll();
+    const { assetId } = await storeScroll();
     const opened = await cases.openExposure(person.authority, {
       commandId: randomUUID(),
       target: { kind: 'scroll', assetId },
       origin: { kind: 'direct' },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     if (opened.kind !== 'opened') throw new Error('open refused');
     await beforeActivation?.();
@@ -145,7 +143,7 @@ describe('History while recording is paused (real PostgreSQL)', () => {
 
   it('adds nothing to the export while paused, and one entry for the next item after a resume', async () => {
     const person = await recordingPerson(database);
-    for (let index = 0; index < 5; index++) await importScroll();
+    for (let index = 0; index < 5; index++) await storeScroll();
 
     const first = await exploreOpen(person, 1);
     const before = await encountersInExport(person);
@@ -199,7 +197,7 @@ describe('History while recording is paused (real PostgreSQL)', () => {
 
   it('keeps an item opened while recording was on in History through a pause and a resume', async () => {
     const person = await recordingPerson(database);
-    await importScroll();
+    await storeScroll();
     const opened = await exploreOpen(person, 1);
     await setRecording(database, person, 1, false);
     await setRecording(database, person, 2, true);
@@ -212,7 +210,7 @@ describe('History while recording is paused (real PostgreSQL)', () => {
 
   it('leaves the routing history the Composer reads empty for what was opened while paused, and fills it after a resume', async () => {
     const person = await recordingPerson(database);
-    for (let index = 0; index < 4; index++) await importScroll();
+    for (let index = 0; index < 4; index++) await storeScroll();
     const provider = experienceEvidenceReadProviders().find((candidate) => candidate.provide === READ_ROUTING_HISTORY);
     if (provider === undefined || !('useValue' in provider)) throw new Error('CI expected the routing history reader');
     const routing = provider.useValue as ReadRoutingHistory;

@@ -14,14 +14,7 @@ import {
   resolveSupplyQueue,
   scanGapsQueue,
 } from './modules/supply/public.js';
-import {
-  checkLibrarySupportQueue,
-  produceAnswerQueue,
-  produceScrollQueue,
-  sweepLibrarySupportQueue,
-  sweepReleasePolicyQueue,
-  growTopicsQueue,
-} from './modules/content/public.js';
+import { produceScrollQueue, sweepReleasePolicyQueue, growTopicsQueue } from './modules/content/public.js';
 import { plannerQueue } from './modules/planner/public.js';
 import {
   forceRoomQueue,
@@ -47,7 +40,6 @@ import {
 } from './modules/rooms/public.js';
 import { prepareBufferQueue, pruneDecisionsQueue } from './modules/composer/public.js';
 import { pruneCoverOutcomesQueue } from './modules/experience/public.js';
-import { resolveBranchesQueue, suggestDraftQueue, writeAnswerQueue } from './modules/scenarios/public.js';
 import { queueRegistry } from './infrastructure/jobs/queues.js';
 import {
   applyActionEvidenceQueue,
@@ -93,14 +85,8 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     scanGapsQueue,
     briefGapQueueFor(options.pageSearch),
     produceScrollQueue,
-    produceAnswerQueue,
-    checkLibrarySupportQueue,
-    sweepLibrarySupportQueue,
     sweepReleasePolicyQueue,
     growTopicsQueue,
-    suggestDraftQueue,
-    writeAnswerQueue,
-    resolveBranchesQueue,
     plannerQueue,
     prepareBufferQueue,
     pruneDecisionsQueue,

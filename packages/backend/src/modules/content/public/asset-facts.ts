@@ -61,58 +61,6 @@ export type ReadScrollReadingFacts = (
   revision: number,
 ) => Promise<ReadingFacts | undefined>;
 export const READ_SCROLL_READING_FACTS = Symbol('content.readScrollReadingFacts');
-/**
- * One call of a `scroll-document.v2`: the stop, what it asks and offers, which option is right and what the reveal
- * says. The server judges a locked pick from it, and a thread shows the question to everyone and the rest at the reveal.
- */
-export interface ScrollCallFacts {
-  readonly stopId: string;
-  readonly kind: 'call_it' | 'final_call';
-  readonly optionCount: number;
-  /** The question, as the reader sees it. */
-  readonly prompt: string;
-  /** The options, as the reader sees them, in order; `optionCount` of them. */
-  readonly options: readonly string[];
-  /** Zero-based index of the right option. Never sent to another module's ranking or planning (D-063). */
-  readonly answer: number;
-  /** Why the answer is what it is: shown after the lock, to everyone. */
-  readonly explain: string;
-  /** The warm second look shown after a wrong pick. */
-  readonly twist: string;
-  /**
-   * The option that is the common wrong guess and the label of the source that says so, only when the source was
-   * reviewed by a person: an unreviewed label is never given (admission requires it, so this is the same rule the
-   * reader applies). Authored with the recipe, never counted from what people picked (D-157).
-   */
-  readonly commonGuess: { readonly option: number; readonly source: string } | undefined;
-}
-/** What a Scroll revision awards when its Final call is locked: the stable key and the name the reader sees (D-188). */
-export interface ScrollLandmarkFacts {
-  readonly key: string;
-  readonly name: string;
-}
-/** What play needs of one Scroll revision: its calls, and the landmark its Final call awards (none for most). */
-export interface ScrollPlayFacts {
-  readonly calls: readonly ScrollCallFacts[];
-  readonly landmark: ScrollLandmarkFacts | undefined;
-}
-/**
- * Port: the calls and the landmark of one stored Scroll revision, read from its immutable document
- * inside the caller's personal transaction. `undefined` when the revision does not exist, is not a
- * `scroll-document.v2`, is held or rejected by the review gate (D-138), or belongs to an asset that is not admitted (withdrawn, D-418);
- * no calls when it has none.
- */
-export type ReadScrollPlayFacts = (
-  scope: PersonalScopeTx,
-  assetId: string,
-  revision: number,
-) => Promise<ScrollPlayFacts | undefined>;
-export const READ_SCROLL_PLAY_FACTS = Symbol('content.readScrollPlayFacts');
-/**
- * Port: the same facts for a question people have already put to each other. It also reads a revision that a newer format retired (D-435):
- * nobody is given that Scroll any more, but the question was sent, and stays readable where it was sent (D-535). Never for a new question.
- */
-export const READ_SENT_SCROLL_PLAY_FACTS = Symbol('content.readSentScrollPlayFacts');
 /** What "Ask from here" needs of one stop of a Scroll revision: where it is and what the Scroll itself suggests asking. */
 export interface ScrollAskFacts {
   /** The Scroll's own title: public, shown to the writer as the subject. */

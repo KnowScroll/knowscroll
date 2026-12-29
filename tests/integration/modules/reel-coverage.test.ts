@@ -24,7 +24,8 @@ import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { geographyWorld, topic, facet, otherFacet, type GeographyWorld } from '../support/geography-world.js';
 import { activatedAgo } from '../support/observations.js';
 import { playbackRandom, recordPlayback } from '../support/reel-playback.js';
-import { starterSource, textCapabilities } from '../support/scroll.js';
+import { bothFormats } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * Reels count toward formation (#674, slice 5.1, D-421). A Reel's coverage is decided by code at publication from
@@ -42,7 +43,7 @@ const SENTENCES = [
   'One two three four five.',
   'One two three four five six seven eight.',
 ];
-const capabilities = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const capabilities = bothFormats;
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 describe('Reels count toward formation (real PostgreSQL CI fixtures)', () => {
@@ -481,30 +482,15 @@ describe('Reels count toward formation (real PostgreSQL CI fixtures)', () => {
   });
 
   describe('the twin Scroll after the Reel is published', () => {
-    /** A twin Scroll whose source is kept, so it can be corrected: another revision of the same asset. */
+    /** A twin Scroll that a test may correct: another revision of the same asset. */
     async function correctableTwin() {
       const unit = `ci-reel-twin-${randomUUID()}`;
-      const source = starterSource() as {
-        assetId: string;
-        reference: string;
-        publication: { explanationUnitId: string };
-        draft: { title: string };
-      };
-      source.assetId = randomUUID();
-      source.reference = 'ci-reel-twin';
-      source.publication.explanationUnitId = unit;
-      source.draft.title = 'Authored CI twin';
-      const imported = await world.c.importScroll(source);
-      if (imported.kind !== 'imported') throw new Error('CI twin import refused');
-      return { twin: { assetId: source.assetId, revision: imported.revision, unit }, source };
+      const imported = await storeStory(world.database.db, { unit, parts: { title: 'Authored CI twin' } });
+      return { assetId: imported.assetId, revision: imported.revision, unit };
     }
     const changes = {
-      corrected: async (twin: TwinRef, source: Awaited<ReturnType<typeof correctableTwin>>['source']) => {
-        const imported = await world.c.importScroll({
-          ...source,
-          draft: { ...source.draft, title: 'Authored CI twin, corrected' },
-        });
-        expect(imported).toMatchObject({ kind: 'imported', revision: twin.revision + 1 });
+      corrected: async (twin: TwinRef) => {
+        await storeStory(world.database.db, { replaces: twin, parts: { title: 'Authored CI twin, corrected' } });
       },
       withdrawn: async (twin: TwinRef) => {
         await world.database.db
@@ -518,7 +504,7 @@ describe('Reels count toward formation (real PostgreSQL CI fixtures)', () => {
     it.each(['corrected', 'withdrawn'] as const)(
       'stops crediting a Reel once its twin Scroll is %s, for earlier readers and for new ones, and readmit does not restore it',
       async (change) => {
-        const { twin, source } = await correctableTwin();
+        const twin = await correctableTwin();
         const reel = await publishReel(twin, { facetId: facet });
         expect(reel.coverage).toBe('admitted');
         const p = await seedPerson(world.database.db);
@@ -526,7 +512,7 @@ describe('Reels count toward formation (real PostgreSQL CI fixtures)', () => {
         expect(await references(p)).toHaveLength(1);
         expect((await trusted(p, reel)).witnesses).toHaveLength(1);
 
-        await changes[change](twin, source);
+        await changes[change](twin);
 
         // What the earlier reader watched is no longer proved: the Reel rests on a Scroll that is not served as it was.
         expect(await trusted(p, reel)).toMatchObject({ availability: 'unavailable', reason: 'not_observed' });

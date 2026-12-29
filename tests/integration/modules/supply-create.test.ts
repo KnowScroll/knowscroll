@@ -3,7 +3,6 @@ import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
@@ -16,9 +15,9 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import { FENCE_PERSONAL_RECORDING } from '@knowscroll/backend/modules/identity';
 import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identity/nest-providers';
-import { contentProviders, makeReadLibraryPassages } from '@knowscroll/backend/modules/content/nest-providers';
+import { contentProviders } from '@knowscroll/backend/modules/content/nest-providers';
+import { produceScrollJob, produceScrollQueue } from '@knowscroll/backend/modules/content';
 import { experienceEvidenceReadProviders } from '@knowscroll/backend/modules/experience/nest-providers';
-import { READ_LIBRARY_PASSAGES, produceScrollJob, produceScrollQueue } from '@knowscroll/backend/modules/content';
 import { READ_EXPLORATION_SNAPSHOT } from '@knowscroll/backend/modules/personal-context';
 import {
   CANCEL_CONTENT_REQUEST,
@@ -39,25 +38,23 @@ import {
   type ResolveRequest,
 } from '@knowscroll/backend/modules/supply';
 import { SUPPLY_PORTS, recoverOpenDemand, supplyProviders } from '@knowscroll/backend/modules/supply/nest-providers';
-import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { buildFromProviders } from '../support/providers.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, receiptClassesOf } from '../support/fixture-model.js';
 import { recordingEntries } from '../support/recording-harness.js';
 import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
-import type { QuotaScript } from '../support/production-worker.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { plannedIntent } from '../support/planned-demand.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { lendRecipesToCreate, runCommissionedJob, takeRecipeBack } from '../support/commissioned-story.js';
 import { answerOfStory } from '../support/story-model.js';
-import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
+import { fixtureStoryWorker, type QuotaScript, type StoryAnswer } from '../support/story-worker.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
-const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v4', 'reel-document.v1'],
-};
+const capabilities = bothFormats;
 const matchAnswer = (topicId: string | null, facetId: string | null = null): FixtureScenario => ({
   kind: 'success',
   text: JSON.stringify({ topicId, facetId }),
@@ -118,15 +115,11 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
         {
           supplyCreateDailyCap: options.cap ?? 10,
           supplyPlannerCreateDailyCap: options.plannerCap ?? options.cap ?? 10,
-          supplyAskDailyCap: 20,
-          supplyAskPersonDailyCap: 5,
-          madeToOrderEnabled: true,
         },
       ],
       [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
       [READ_EXPLORATION_SNAPSHOT, content.readExploration],
       ...recordingEntries(database.db, matchModel, RECORDING, () => beforeApply()),
-      [READ_LIBRARY_PASSAGES, makeReadLibraryPassages(database.db)],
       ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
       ...experienceEvidenceReadProviders().map((p) => [p.provide, p.useValue] as const),
@@ -213,16 +206,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
 
   /** An admitted Scroll of the library for a topic, as authored CI content (not produced). */
   async function admit(topicId: string, title = 'Authored CI Supply fixture') {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.draft.title = title;
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-supply-${randomUUID()}`;
-    const imported = await content.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const imported = await storeStory(database.db, { unit: `ci-supply-${randomUUID()}`, parts: { title } });
     await database.db
       .insertInto('content.encounter_topics')
       .values({
@@ -233,7 +217,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
         weight: 1,
       })
       .execute();
-    return { assetId: imported.assetId, assetRevision: imported.revision, unit: source.publication.explanationUnitId };
+    return { assetId: imported.assetId, assetRevision: imported.revision, unit: imported.unit };
   }
   /** The person opens and activates a Scroll, which is how an explanation becomes one they have met. */
   async function meet(person: FixturePerson, asset: { assetId: string }) {
@@ -273,7 +257,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       }>`select data from pgboss.job where name=${produceScrollQueue.name} and state='created'`.execute(database.db)
     ).rows.map((row) => row.data);
   /** Runs the commissioned job and, when it published, has the operator release the held Scroll (`runCommissionedJob`). */
-  const publish = (recipe: ScrollTopic, take = 1) => runCommissionedJob(database.db, production, recipe, take);
+  const publish = (recipe: RecipeKey, take = 1) => runCommissionedJob(database.db, production, recipe, take);
 
   it('commits the demand and the production job together, publishes through the worker, and resolves the waiter', async () => {
     await build();
@@ -306,7 +290,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     await resolve(job(person, requestId));
     expect(await status(person, requestId)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
       requestRevision: 2,
     });
     expect((await workOf(requestId)).active).toBe(false);
@@ -347,11 +331,11 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, id));
     expect(await status(first, a)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
     });
     expect(await status(second, b)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
     });
     expect((await status(third, c)).status).toBe('cancelled');
   });
@@ -388,7 +372,8 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     expect(await status(person, requestId)).toMatchObject({ status: 'unavailable', reason: 'could_not_prepare' });
     expect((await workOf(requestId)).active).toBe(false);
     expect(await publish('tides')).toMatchObject({ kind: 'finished', result: { outcome: 'unknown' } });
-    expect(production.asked).toEqual(['plan']);
+    // The lost question went out once more as a run of its own, and never again.
+    expect(production.asked).toEqual(['plan', 'plan']);
 
     // The recipe is stopped at this version: the only recipe that teaches this facet is not run again,
     // so a new request for it closes at once instead of starting anything.
@@ -444,7 +429,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       expect(await status(person, requestId)).toMatchObject({
         status: 'ready',
         requestId,
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
     });
 
@@ -668,7 +653,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     writerWorks = true;
     expect(await publish('tides', 2)).toMatchObject({ result: { outcome: 'published', take: 2 } });
     await resolve(job(second, b));
-    expect(await status(second, b)).toMatchObject({ status: 'ready', content: { assetId: TOPICS.tides.assetId } });
+    expect(await status(second, b)).toMatchObject({ status: 'ready', content: { assetId: RECIPES.tides.assetId } });
   });
 
   it('validates the enqueue options it is given, and treats a duplicate as a no-op only when asked', async () => {
@@ -895,7 +880,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, outcome.requestId));
       expect(await status(person, outcome.requestId)).toMatchObject({
         status: 'ready',
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
 
       // Their own explicit ask for the same topic is not demand for something new, and still gets the read Scroll first.
@@ -1208,7 +1193,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await database.db
         .selectFrom('content.assets')
         .select('status')
-        .where('id', '=', TOPICS['transformer-architecture'].assetId)
+        .where('id', '=', RECIPES['transformer-architecture'].assetId)
         .execute(),
     ).toEqual([{ status: 'admitted' }]);
     expect(await produceJobs()).toHaveLength(1);
@@ -1260,7 +1245,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, requestId));
       expect(await status(person, requestId)).toMatchObject({
         status: 'ready',
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
     });
 

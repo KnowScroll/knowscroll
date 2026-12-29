@@ -18,7 +18,9 @@ import { fixtureComposerSnapshot, seedComposerBuffer } from '../support/composer
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const DATABASE = Symbol('test.database');
 const SCOPE = Symbol('test.withPersonalScope');
@@ -104,16 +106,12 @@ describe('the scheduled decision prune (real PostgreSQL, labelled CI fixtures)',
   it('never deletes a decision an offer holds, and deletes it from the others of the same universe', async () => {
     const cases = await scrollUseCases(database);
     try {
-      const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      source.assetId = randomUUID();
-      source.publication.explanationUnitId = `ci-prune-${randomUUID()}`;
-      const imported = await cases.importScroll(source);
-      if (imported.kind !== 'imported') throw new Error('CI fixture refused');
+      const imported = await storeStory(database.db, { unit: `ci-prune-${randomUUID()}` });
       const person = await seedPerson(database.db);
       const navigation = await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       });
       if (navigation.kind !== 'accepted' || navigation.outcome.status !== 'ready')
         throw new Error('CI expected a ready offer');
@@ -167,11 +165,7 @@ describe('the scheduled decision prune (real PostgreSQL, labelled CI fixtures)',
     it('reclaims the old unheld decisions the scheduled pass looks past, and every guard still holds', async () => {
       const cases = await scrollUseCases(database);
       try {
-        const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-        source.assetId = randomUUID();
-        source.publication.explanationUnitId = `ci-backfill-${randomUUID()}`;
-        const imported = await cases.importScroll(source);
-        if (imported.kind !== 'imported') throw new Error('CI fixture refused');
+        const imported = await storeStory(database.db, { unit: `ci-backfill-${randomUUID()}` });
 
         const idle = await seedPerson(database.db);
         const active = await seedPerson(database.db);
@@ -182,7 +176,7 @@ describe('the scheduled decision prune (real PostgreSQL, labelled CI fixtures)',
         const navigation = await cases.navigate(active.authority, {
           commandId: randomUUID(),
           target: { kind: 'discover' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         });
         if (navigation.kind !== 'accepted' || navigation.outcome.status !== 'ready')
           throw new Error('CI expected a ready offer');

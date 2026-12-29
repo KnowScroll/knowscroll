@@ -14,4 +14,3 @@ export { reelFeedStore } from './postgres-reels.js';
 export { readNoticeSubjects } from './notice-subjects.js';
 export { readEngineStanding } from './engine-standing.js';
 export { composeFeedHeartbeat, roomsFeedProviders } from './feed-providers.js';
-export { roomsOldScrollRemoval } from './old-scroll-removal.js';

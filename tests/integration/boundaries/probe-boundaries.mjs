@@ -46,11 +46,11 @@ const socialForbidden = [
  * short list may import Rooms. One forbidden import from every walled module, the reasoning engine and the modules a deny-list
  * would forget.
  */
-const roomsForbidden = [...socialForbidden, 'modules/social', 'modules/scenarios'];
+const roomsForbidden = [...socialForbidden, 'modules/social'];
 const importsSocial = 'thread-pick-wall-only-listed-modules-import-social';
 const importsRooms = 'only-listed-modules-import-rooms';
 const importsPlay = 'play-wall-only-roots-import-play';
-const playImports = 'play-wall-play-imports-three-public-surfaces';
+const playImports = 'play-wall-play-imports-two-public-surfaces';
 
 /** Each probe file and the edges it must produce, with the rule that must reject each edge. */
 const probes = [
@@ -263,7 +263,7 @@ const probes = [
     source: `import * as play from '${posix.relative(`${B}/${folder}/application`, `${B}/modules/play/public.js`)}';\nexport const probe = play;\n`,
     expect: [[`${B}/modules/play/public.ts`, importsPlay]],
   })),
-  // ... and play may import only the public surfaces of identity, content and experience: one forbidden
+  // ... and play may import only the public surfaces of identity and content: one forbidden
   // import of every other public surface, the reasoning engine's included. `jev` has no folder yet, so
   // the probe makes the public surface it would have.
   {
@@ -276,7 +276,7 @@ const probes = [
     source: `import * as surface from '${posix.relative(`${B}/modules/play/application`, `${B}/${folder}/public.js`)}';\nexport const probe = surface;\n`,
     expect: [[`${B}/${folder}/public.ts`, playImports]],
   })),
-  // D-156: only Social and the three modules that already use its reads (feedback, rooms, scenarios) import Social ...
+  // D-156: only Social and the two modules that already use its reads (feedback, rooms) import Social ...
   ...socialForbidden.map((folder) => ({
     file: `${B}/${folder}/application/zz-probe-social.ts`,
     source: `import * as social from '${posix.relative(`${B}/${folder}/application`, `${B}/modules/social/public.js`)}';

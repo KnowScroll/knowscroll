@@ -35,8 +35,8 @@ import {
   unwrap,
   type RoomWorld,
 } from '../support/rooms.js';
-import { starterSource } from '../support/scroll.js';
 import type { Friend } from '../support/talk.js';
+import { storeStory } from '../support/story.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
 const CONCEPTS = planSnapshot().all();
@@ -723,26 +723,10 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
     });
 
     it('reads the admitted Scrolls under the room’s topic and offers the passage that fits the question', async () => {
-      // An authored CI Scroll (the shipped starter under another identity), admitted through the real import and filed under a
-      // planet of the room's system.
-      const assetId = randomUUID();
-      const source = starterSource() as unknown as {
-        assetId: string;
-        publication: { explanationUnitId: string };
-      };
-      source.assetId = assetId;
-      source.publication.explanationUnitId = `ci-answer-${assetId.slice(0, 8)}`;
-      expect((await importEditorialScrollUseCase(database.db)(source as never)).kind).toBe('imported');
-      await database.db
-        .insertInto('content.encounter_topics')
-        .values({
-          asset_id: assetId,
-          asset_revision: 1,
-          topic_id: CONCEPTS.find((concept) => concept.parent === 'machine-learning')!.id,
-          role: 'primary',
-          weight: 0.8,
-        })
-        .execute();
+      // The labelled CI story, filed under a planet of the room's system.
+      const { assetId } = await storeStory(database.db, {
+        topicId: CONCEPTS.find((concept) => concept.parent === 'machine-learning')!.id,
+      });
 
       const real = await roomWorld(
         database,
@@ -752,23 +736,20 @@ describe('a resident’s answer passes the support check (real PostgreSQL, CI fi
       try {
         const { roomId } = await seedRoom(real);
         const [asha] = (await joined(real, roomId, 1)) as [Friend];
-        const discussionId = await startTopic(real, asha, roomId, 'Colours of the sky');
-        unwrap(
-          await say(real, asha, roomId, discussionId, 'Why does air scatter the short colours of sunlight so much?'),
-        );
+        const discussionId = await startTopic(real, asha, roomId, 'Why Manchester grew');
+        unwrap(await say(real, asha, roomId, discussionId, 'How many cotton mills did the city have by 1853?'));
         unwrap(await ask(real, asha, roomId, discussionId, 'explainer'));
-        const answerText =
-          'Sunlight holds every colour, and air scatters the short colours far more than the long ones.';
+        const answerText = 'By 1853 the city had 108 cotton mills.';
         const model = playbook({ writer: [writes(answerText)] }, 'real-library');
         const { harness } = fixtureRecordingHarness(database.db, { model });
         await real.contribute(harness)(real.queued.at(-1)!);
 
-        expect(itemOf(model.calls[0]!, 'passage:e1')).toContain('air scatters the short colours');
+        expect(itemOf(model.calls[0]!, 'passage:e1')).toContain('the city had 108 cotton mills');
         expect((await textsOf(asha, roomId, discussionId)).at(-1)).toMatchObject({ ai: true, text: answerText });
         const turn = await turnOf(real.queued.at(-1)!.requestId);
         expect(turn.answer_support).toMatchObject({
           result: 'cleared',
-          cited: [{ assetId, assetRevision: 1, blockId: 'intro-short-version' }],
+          cited: [{ assetId, assetRevision: 1, blockId: 'p8' }],
         });
       } finally {
         await real.close();

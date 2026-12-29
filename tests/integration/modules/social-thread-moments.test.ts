@@ -1,18 +1,11 @@
-/** Share a moment: a whole read stop of a v2 Scroll shared into a content thread, over real PostgreSQL (D-292). */
+/** Share a moment: a whole paragraph of a Scroll shared into a content thread, over real PostgreSQL (D-292). */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  anchorIsMoment,
-  computeIntegrityV2,
-  momentAnchorOf,
-  momentOf,
-  quoteHash,
-  type ScrollDocumentV2,
-} from '@knowscroll/scroll-model';
+import { momentAnchorOf, quoteHash, type Scroll } from '@knowscroll/scroll-model';
 import type { ContentThreadRef, SnippetAnchor } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { orrinDocumentV2 } from '../../../packages/scroll-model/src/test-support/v2-fixtures.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
+import { storeStory } from '../support/story.js';
 import { befriend, seedFriend, talkCases, withdraw, type Friend } from '../support/talk.js';
 
 const version = 'content-thread.v1' as const;
@@ -22,7 +15,7 @@ function unwrap<T>(result: { kind: 'ok'; value: T } | { kind: 'refused'; code: s
   return result.value;
 }
 
-describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixtures)', () => {
+describe('a moment of a Scroll in a thread (real PostgreSQL, labelled CI fixtures)', () => {
   let database: TestDatabase<Database>;
   let cases: ReturnType<typeof talkCases>;
 
@@ -34,39 +27,11 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
     await database.drop();
   });
 
-  /** The labelled stored v2 fixture, admitted under a fresh asset with its integrity hash made right. */
-  async function seedStageScroll(): Promise<{ assetId: string; document: ScrollDocumentV2 }> {
-    const assetId = randomUUID();
-    const document = orrinDocumentV2('plain');
-    Object.assign(document, { assetId, revision: 1 });
-    document.integrity.sha256 = computeIntegrityV2(document);
-    await database.db
-      .insertInto('content.assets')
-      .values({ id: assetId, revision: 1, kind: 'scroll', status: 'admitted' })
-      .execute();
-    await database.db
-      .insertInto('content.asset_revisions')
-      .values({
-        asset_id: assetId,
-        revision: 1,
-        provenance_kind: 'authored_editorial',
-        document_version: 'scroll-document.v2',
-        document: JSON.stringify(document),
-        document_sha256: document.integrity.sha256,
-        explanation_unit_id: `ci-moment-${assetId.slice(0, 8)}`,
-        language: 'en',
-        title: document.title,
-        reading_facts: '{}',
-      })
-      .execute();
-    return { assetId, document };
-  }
-
   async function momentThread() {
     const a = await seedFriend(database.db, cases.friends);
     const b = await seedFriend(database.db, cases.friends);
     await befriend(cases.friends, a, b);
-    const scroll = await seedStageScroll();
+    const scroll = await storeStory(database.db);
     const created = unwrap(
       await cases.threads.create(a.authority, {
         version,
@@ -105,19 +70,16 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
     return found;
   };
   const refused = (code: string) => ({ kind: 'refused', code });
-  const readStop = (document: ScrollDocumentV2) => {
-    const stop = document.stops.find((candidate) => candidate.kind === 'read');
-    if (stop === undefined) throw new Error('CI fixture has no read stop');
-    const moment = momentOf(document, stop.id);
-    if (moment === undefined) throw new Error('CI fixture stop is not a moment');
-    return moment;
+  const paragraphOf = (document: Scroll) => {
+    const { id, text } = document.paragraphs[3]!;
+    return { stopId: id, quote: text };
   };
 
-  it('shares a read stop: the message carries the exact revision and an anchor with a hash, and the card quotes the stop', async () => {
+  it('shares a paragraph: the message carries the exact revision and an anchor with a hash, and the card quotes the paragraph', async () => {
     const { a, b, aRef, bRef, scroll } = await momentThread();
-    const moment = readStop(scroll.document);
+    const moment = paragraphOf(scroll.document);
     const anchor = momentAnchorOf(moment);
-    // What the sender sends holds no words of the stop.
+    // What the sender sends holds no words of the paragraph.
     expect(JSON.stringify(anchor)).not.toContain(moment.quote.slice(0, 12));
     const sent = unwrap(await send(a, aRef, scroll.assetId, anchor));
     expect(sent).toMatchObject({ sent: { kind: 'snippet', anchor: 'scroll_passage' } });
@@ -147,22 +109,17 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
     });
   });
 
-  it('refuses what is not exactly one whole read stop, and writes nothing', async () => {
+  it('refuses what is not exactly one whole paragraph, and writes nothing', async () => {
     const { a, aRef, scroll } = await momentThread();
-    const moment = readStop(scroll.document);
+    const moment = paragraphOf(scroll.document);
     const anchor = momentAnchorOf(moment);
-    const call = scroll.document.stops.find((stop) => stop.kind !== 'read');
-    if (call === undefined) throw new Error('CI fixture has no call');
-    // Part of a stop, a changed hash, a stop that is not there, a call (it would give its answer away) and a block anchor.
+    // Part of a paragraph, a changed hash, a paragraph that is not there and a block anchor.
     expect(await send(a, aRef, scroll.assetId, { ...anchor, end: anchor.end - 1 })).toEqual(refused('invalid_input'));
     expect(await send(a, aRef, scroll.assetId, { ...anchor, start: 1 })).toEqual(refused('invalid_input'));
     expect(await send(a, aRef, scroll.assetId, { ...anchor, quoteHash: quoteHash('something else') })).toEqual(
       refused('invalid_input'),
     );
-    expect(await send(a, aRef, scroll.assetId, { ...anchor, blockId: 'no-such-stop' })).toEqual(
-      refused('invalid_input'),
-    );
-    expect(await send(a, aRef, scroll.assetId, { ...anchor, blockId: call.id })).toEqual(refused('invalid_input'));
+    expect(await send(a, aRef, scroll.assetId, { ...anchor, blockId: 'no-such' })).toEqual(refused('invalid_input'));
     expect(
       await send(a, aRef, scroll.assetId, {
         kind: 'scroll_block',
@@ -172,12 +129,11 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
       }),
     ).toEqual(refused('invalid_input'));
     expect((await ready(a, aRef)).latestMessageSequence).toBe(0);
-    expect(anchorIsMoment(moment, anchor)).toBe(true);
   });
 
   it('is refused by a thread whose series does not hold the Scroll, which the thread view says by its episodes', async () => {
     const { a, b, aRef, scroll } = await momentThread();
-    const elsewhere = await seedStageScroll();
+    const elsewhere = await storeStory(database.db);
     const other = unwrap(
       await cases.threads.create(a.authority, {
         version,
@@ -186,7 +142,7 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
         friendPersonIds: [b.person.personId],
       }),
     );
-    const anchor = momentAnchorOf(readStop(scroll.document));
+    const anchor = momentAnchorOf(paragraphOf(scroll.document));
     // The anchor is a valid moment of this Scroll, yet a thread about another Scroll is not a place to post it.
     expect(await send(a, other.thread, scroll.assetId, anchor)).toEqual(refused('invalid_input'));
     expect((await ready(a, other.thread)).latestMessageSequence).toBe(0);
@@ -198,7 +154,7 @@ describe('a moment of a v2 Scroll in a thread (real PostgreSQL, labelled CI fixt
 
   it('stops showing the quote when the Scroll is withdrawn, while the card stays', async () => {
     const { a, b, aRef, bRef, scroll } = await momentThread();
-    const moment = readStop(scroll.document);
+    const moment = paragraphOf(scroll.document);
     unwrap(await send(a, aRef, scroll.assetId, momentAnchorOf(moment)));
     await withdraw(database.db, scroll.assetId);
     const card = (await ready(b, bRef)).messages[0];

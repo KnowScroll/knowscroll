@@ -4,7 +4,8 @@ import type { InteractionEvent } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { TestDatabase } from './database.js';
 import type { FixturePerson } from './fixtures.js';
-import { textCapabilities, type scrollUseCases } from './scroll.js';
+import { type scrollUseCases } from './scroll.js';
+import { scrollCapabilities } from './capabilities.js';
 
 export interface OpenedFixture {
   readonly exposureId: string;
@@ -23,7 +24,7 @@ export async function openActive(
     commandId: randomUUID(),
     target: { kind: 'scroll', assetId: starter.assetId },
     origin: { kind: 'direct' },
-    capabilities: textCapabilities,
+    capabilities: scrollCapabilities,
   });
   if (opened.kind !== 'opened') throw new Error('fixture open refused');
   if (options.activate !== false) {

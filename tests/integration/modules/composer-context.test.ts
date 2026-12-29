@@ -9,9 +9,11 @@ import { navigationProviders, NAVIGATION_PORTS } from '@knowscroll/backend/modul
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { recordingPerson, clearRecordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
 import { buildFromProviders } from '../support/providers.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixtures)', () => {
   let database: TestDatabase<Database>, c: Awaited<ReturnType<typeof scrollUseCases>>;
@@ -20,13 +22,8 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
     database = await createTestDatabase<Database>('composer_context');
     c = await scrollUseCases(database, { recording: true, composerPolicy: 'v1' });
     for (const name of ['positive', 'zero', 'missing']) {
-      const src = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      src.assetId = randomUUID();
-      src.publication.explanationUnitId = `ci-context-${name}-${randomUUID()}`;
-      const imported = await c.importScroll(src);
-      if (imported.kind !== 'imported') throw new Error(`CI authored fixture refused: ${imported.reason}`);
+      const imported = await storeStory(database.db, { unit: `ci-context-${name}-${randomUUID()}` });
       const topic = `ci.context.${name}.${randomUUID()}`;
-      await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', imported.assetId).execute();
       await database.db
         .insertInto('content.encounter_topics')
         .values({
@@ -40,7 +37,7 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
       fixtures.push({
         assetId: imported.assetId,
         revision: imported.revision,
-        unit: src.publication.explanationUnitId,
+        unit: imported.unit,
         topic,
       });
     }
@@ -58,7 +55,7 @@ describe('navigation consumes the PC snapshot (real PostgreSQL, authored CI fixt
   const discovery = () => ({
     commandId: randomUUID(),
     target: { kind: 'discover' as const },
-    capabilities: textCapabilities,
+    capabilities: scrollCapabilities,
   });
   async function seedActualContext(p: FixturePerson) {
     const positive = fixtures[0]!,

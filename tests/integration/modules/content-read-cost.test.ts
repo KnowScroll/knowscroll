@@ -1,7 +1,7 @@
 /**
  * The feed's retrieval and a place's read, on real PostgreSQL: how many statements they send does not grow with what they read
  * (#1069), and what they remember of a document never answers for whether it may still be read. Labelled CI fixtures: the
- * hand-written document v3 under fresh ids, and Reel rows with no media. Nothing here is product data.
+ * CI story under fresh ids, and Reel rows with no media. Nothing here is product data.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -15,17 +15,16 @@ import {
   readDiscoveryCandidates,
   readRegionEncounterCandidates,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import { compileEditorialSourceV3 } from '../../../packages/backend/src/modules/content/adapters/scroll-compiler-v3.js';
 import { admitRecipeCoverage } from '../../../packages/backend/src/modules/content/application/admit-recipe-coverage.js';
 import { capturing } from '../load/measure.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { documentV3Source } from '../support/scroll.js';
-import { capabilitiesOf } from '../support/scroll-v3.js';
+import { capabilitiesOf } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 import { seedReel } from '../support/thread-fixtures.js';
 
 const topicId = 'earth.seasons';
-const capabilities = capabilitiesOf('scroll-document.v3', 'reel-document.v1');
+const capabilities = capabilitiesOf('scroll-document.v4', 'reel-document.v1');
 
 describe('what reading many Scrolls costs, and what is remembered of them (real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
@@ -45,21 +44,14 @@ describe('what reading many Scrolls costs, and what is remembered of them (real 
 
   /** Stores a revision of a fixture Scroll with its topic and its coverage of `facetId`, as an import does. */
   async function admit(scroll: Scroll, facetId: string, revision = 1, held = false): Promise<void> {
-    const source = { ...documentV3Source('seasons'), assetId: scroll.assetId, explanationUnitId: scroll.unit };
-    const compiled = compileEditorialSourceV3(source, revision);
-    if (compiled.kind !== 'compiled') throw new Error('CI fixture did not compile');
+    await storeStory(database.db, {
+      ...(revision === 1
+        ? { assetId: scroll.assetId, unit: scroll.unit }
+        : { replaces: { ...scroll, revision: revision - 1 } }),
+      held,
+    });
     const store = makeAdmissionStore(database.db);
     const ref = { assetId: scroll.assetId, assetRevision: revision };
-    await store.inAdmission((tx) =>
-      store.storeRevision(tx, {
-        assetId: scroll.assetId,
-        revision,
-        provenanceKind: 'authored_editorial',
-        compiled,
-        createsAsset: revision === 1,
-        held,
-      }),
-    );
     const recipe = { explanationUnitId: scroll.unit, topicId, facetId };
     const covered = await store.inAdmission((tx) => admitRecipeCoverage(coverageHeadPorts, tx, recipe, ref));
     if (covered.kind !== 'admitted') throw new Error('CI fixture has no coverage');

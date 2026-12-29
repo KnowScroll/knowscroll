@@ -57,9 +57,7 @@ never the value).
 | --- | --- | --- |
 | `minimax.env` (`MINIMAX_API_KEY`, `sk-cp-…`) | the worker unit, in every world (`EnvironmentFile=`) | always |
 | `serper.env` (`SERPER_API_KEY`) | a drop-in of the worker unit of the worlds in `ks_v2_research_search_worlds` | only when that list is not empty |
-| `anthropic.env` (`ANTHROPIC_API_KEY`, `sk-ant-…`, never an admin key; #895, D-477) | only the worker of a world in `ks_v2_scroll_writer_anthropic_worlds` (dev; stage and live stay off), through a drop-in of its own unit (`ks2-worker@<world>.service.d/anthropic.conf`), as the Serper key; the API unit never; the role also writes `KS_SCROLL_WRITER_ANTHROPIC_ENABLED=1` into that world's v2.env | only when that list is not empty: copy the file first, or the role refuses to run |
 
 A switch that is on with a missing or malformed key would make the worker exit with `config.invalid` and take its other consumers down, so the
-role refuses first. The same list sets the Sonnet writer's and the picture judge's own daily caps (`ks_v2_reasoning_anthropic_writer_*`,
-`ks_v2_reasoning_picture_judge_*`). The production scope's caps for dev (400 requests, 6,000,000 tokens) are already variables there
+role refuses first. The production scope's caps for dev (400 requests, 6,000,000 tokens) are already variables there
 (`ks_v2_reasoning_production_*`), so a deploy keeps them.

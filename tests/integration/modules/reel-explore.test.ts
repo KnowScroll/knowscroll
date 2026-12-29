@@ -9,13 +9,14 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { seedPerson } from '../support/fixtures.js';
 import { createReelWorld, type ReelWorld } from '../support/reel-world.js';
-import { starterSource, textCapabilities } from '../support/scroll.js';
+import { bothFormats, scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const scrollId = '637df7a3-e65d-4c94-8205-36e95818e7f8';
 const reelId = '53fcdbab-2ae5-4f40-a008-6f80fa4d0c61';
 const unit = 'space-stars-fusion-v1';
 /** A client that renders both formats: the text family and Reels. */
-const capabilities = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const capabilities = bothFormats;
 
 let world: ReelWorld;
 beforeEach(async () => {
@@ -29,10 +30,7 @@ describe('a Reel made from a script, as Explore sees it', () => {
   it('is offered beside its Scroll as one explanation unit in two formats, each ready to switch to', async () => {
     const { db, operator } = await world.join('dev');
     // A real, admitted Scroll document at the recipe's identity, as the writer's output would be.
-    const twin = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    twin.assetId = scrollId;
-    twin.publication.explanationUnitId = unit;
-    expect(await importEditorialScrollUseCase(db.db)(twin)).toMatchObject({ kind: 'imported' });
+    await storeStory(db.db, { assetId: scrollId, unit });
 
     await world.rehearse(operator, 'stars-fusion');
     await operator.order({ scriptName: 'stars-fusion', until: 'video', ceilingCents: 75, retake: false });
@@ -79,7 +77,7 @@ describe('a Reel made from a script, as Explore sees it', () => {
       readDiscoveryCandidates(scope, {
         languages: ['en'],
         formats: ['reel', 'scroll'],
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         limit: 100,
       }),
     );

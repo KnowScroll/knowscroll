@@ -52,13 +52,15 @@ import {
 import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource, baselineCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { buildFromProviders, buildRecursively } from '../support/providers.js';
 import { seedReel } from '../support/thread-fixtures.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const topic = 'earth.seasons',
   facet = 'earth.seasons.axial-tilt';
-const capabilities = baselineCapabilities;
+const capabilities = scrollCapabilities;
 /** A client that also plays Reels, as the app's encounter controller does. */
 const withReels = { ...capabilities, documentSchemas: [...capabilities.documentSchemas, 'reel-document.v1'] };
 describe('current canonical Region navigation (real PostgreSQL, Actions only)', () => {
@@ -130,30 +132,23 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
       review(command),
     );
   async function asset(mappedFacet = facet) {
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-only-region-source';
-    source.publication.explanationUnitId = 'ci-region-' + randomUUID();
-    source.draft.title = 'Authored CI Region card';
-    expect((await c.importScroll(source)).kind).toBe('imported');
+    const stored = await storeStory(database.db, {
+      unit: 'ci-region-' + randomUUID(),
+      parts: { title: 'Authored CI Region card' },
+    });
     const row = await database.db
       .selectFrom('content.asset_revisions')
       .select(['document_sha256', 'reading_facts'])
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', stored.assetId)
       .executeTakeFirstOrThrow();
     const provenance = await database.db
       .selectFrom('content.asset_provenance')
       .select('provenance')
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', stored.assetId)
       .executeTakeFirstOrThrow();
     const command: CoverageCommand = {
       version: 'content-coverage-command.v1',
-      assetId: source.assetId,
+      assetId: stored.assetId,
       assetRevision: 1,
       expectedHeadRevision: 0,
       semanticReviewReference: 'ci-only-region-review',
@@ -163,10 +158,10 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
           version: COVERAGE_POLICY,
           documentSha256: row.document_sha256,
           provenanceSha256: canonicalSha256(provenance.provenance),
-          explanationUnitId: source.publication.explanationUnitId,
+          explanationUnitId: stored.unit,
           framing: 'factual',
           framingSha256: canonicalSha256({ kind: 'factual' }),
-          readingFactsVersion: 2,
+          readingFactsVersion: 5,
           readingFactsSha256: canonicalSha256(row.reading_facts),
           catalogueVersion: CONCEPT_CATALOGUE_VERSION,
           catalogueSha256: planCoverageCatalogue().sha256,
@@ -175,14 +170,14 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
               topicId: topic,
               facetId: mappedFacet,
               meaningSha256: planCoverageCatalogue().meaningSha256(topic, mappedFacet)!,
-              requiredBlockIds: ['intro-look-up'],
+              requiredBlockIds: ['p1'],
             },
           ],
         },
       },
     };
     await admit(command);
-    return { assetId: source.assetId, assetRevision: 1, command };
+    return { assetId: stored.assetId, assetRevision: 1, command };
   }
   async function place(person: FixturePerson, mappedFacet = facet): Promise<RegionEncounterTarget> {
     const objects = [
@@ -744,7 +739,7 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
         universe_id: person.universeId,
         saved_entry_id: saved.saved_entry_id,
         place_revision: '1',
-        position: JSON.stringify({ kind: 'scroll', blockId: 'intro-look-up', offsetWithinBlock: 12.5 }),
+        position: JSON.stringify({ kind: 'scroll', blockId: 'p1', offsetWithinBlock: 12.5 }),
       })
       .execute();
     const places = await database.db

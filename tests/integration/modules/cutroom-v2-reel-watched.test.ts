@@ -5,8 +5,8 @@ import { geographyWorld, topic, facet, otherFacet, type GeographyWorld } from '.
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo } from '../support/observations.js';
 import { playbackRandom, recordPlayback } from '../support/reel-playback.js';
-import { textCapabilities } from '../support/scroll.js';
 import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /**
  * Watching a cutroom-v2 Reel counts toward formation (#912, #906, #674; evidence `reel-segment-seen.v1`, D-471). The Reel's coverage
@@ -22,7 +22,7 @@ const SHOTS: readonly V2Shot[] = [
   { start_s: 24, end_s: 29.98, facts: ['f6'] },
 ];
 const documented = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((claimId) => ({ claimId, truthState: 'documented' }));
-const capabilities = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+const capabilities = bothFormats;
 
 describe('watching a cutroom-v2 Reel (real PostgreSQL CI fixtures)', () => {
   let world: GeographyWorld;

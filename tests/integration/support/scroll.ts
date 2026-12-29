@@ -17,7 +17,6 @@ import {
 import { geographyProviders } from '@knowscroll/backend/modules/geography/nest-providers';
 import { GEOGRAPHY_MATERIAL_CHANGE, type MaterialGeographyChange } from '@knowscroll/backend/modules/geography';
 import { sceneAppliedProviders } from '@knowscroll/backend/modules/scenes/nest-providers';
-import { readFileSync } from 'node:fs';
 import type { PgBoss } from 'pg-boss';
 import { createBoss, makeEnqueueJob, type EnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import {
@@ -25,20 +24,11 @@ import {
   makeWithPersonalScope,
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
+import { CATALOGUE, CHECK_ASSET_AUDIENCE, RENDER_SCROLL, type RenderScroll } from '@knowscroll/backend/modules/content';
 import {
-  CATALOGUE,
-  CHECK_ASSET_AUDIENCE,
-  RENDER_SCROLL,
-  READ_REVISION_TOPICS,
-  type ImportEditorialScroll,
-  type ReadOrderAudience,
-  type RenderScroll,
-} from '@knowscroll/backend/modules/content';
-import {
+  assetAudienceProviders,
   contentProviders,
   contentRenderProviders,
-  importEditorialScrollUseCase,
-  madeToOrderProviders,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   READ_PREPARED_ACTIVITY,
@@ -127,42 +117,6 @@ const SCOPE = Symbol('test.withPersonalScope');
 const ENQUEUE = Symbol('test.enqueueJob');
 const MATERIAL_CHANGE = Symbol('test.actualPersonalMaterialChange');
 
-/** The shipped starter Scroll's source file (an `editorial-scroll.v1` JSON), as the operator command reads it. */
-export function starterSource(): { [key: string]: unknown } {
-  const path = new URL(
-    '../../../packages/backend/src/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json',
-    import.meta.url,
-  );
-  return JSON.parse(readFileSync(path, 'utf8')) as { [key: string]: unknown };
-}
-
-/**
- * A hand-written document v3 fixture's source file (an `editorial-scroll-v3.v1` JSON): `fence`
- * (recipe `industrial-debate`), `seasons` (`seasons`) or `broad-street` (`industrial-towns`). A fresh copy each call,
- * so a test can change it.
- */
-export function documentV3Source(name: 'fence' | 'seasons' | 'broad-street'): { [key: string]: unknown } {
-  const path = new URL(
-    `../../../packages/backend/src/modules/content/fixtures/document-v3/${name}.editorial-scroll-v3.json`,
-    import.meta.url,
-  );
-  return JSON.parse(readFileSync(path, 'utf8')) as { [key: string]: unknown };
-}
-
-/** What the thin journey's capabilities declare: the text family and the fallback, nothing else. */
-export const textCapabilities = {
-  documentSchemas: ['scroll-document.v1'],
-  blocks: Object.fromEntries(
-    ['fallback', 'paragraph', 'subheading', 'list', 'quote', 'callout', 'disclosure'].map((type) => [type, [1]]),
-  ),
-};
-
-/** Only the baseline every client must render. */
-export const baselineCapabilities = {
-  documentSchemas: ['scroll-document.v1'],
-  blocks: Object.fromEntries(['fallback', 'paragraph', 'subheading'].map((type) => [type, [1]])),
-};
-
 /**
  * Builds the thin journey's real use cases from the real providers the API's and worker's composition
  * roots use (content, experience, evidence), without Nest. `wrapEnqueue` lets a test inject a failure
@@ -183,8 +137,6 @@ export async function scrollUseCases(
     /** The Composer policy new decisions are made under (`KS_COMPOSER_POLICY`); `v0`, the default, unless a test says. */
     readonly composerPolicy?: 'v0' | 'v1' | 'v2' | 'v3';
     readonly activityDerived?: ActivityDerivedEffect;
-    /** Who may open a Scroll ordered from code, as the module that orders it decides. */
-    readonly orderAudience?: ReadOrderAudience;
     readonly activityMaterialChange?: (
       scope: RecordingScopeTx,
       input: { readonly sourceRevision: number; readonly recordingGeneration: number },
@@ -215,7 +167,6 @@ export async function scrollUseCases(
   readonly readTrustedCoverage: ReadTrustedCoverage;
   readonly checkCoverageEvidence: CheckCoverageEvidence;
   readonly readRecentTopics: ReadRecentContextTopics;
-  readonly importScroll: ImportEditorialScroll;
   readonly openExposure: OpenExposure;
   readonly activateExposure: ActivateExposure;
   readonly readExposureDocument: ReadExposureDocument;
@@ -253,19 +204,8 @@ export async function scrollUseCases(
   ]);
   values.set(RENDER_SCROLL, buildFromProviders(contentRenderProviders({ database: DATABASE }), RENDER_SCROLL, values));
   values.set(
-    READ_REVISION_TOPICS,
-    buildFromProviders(contentRenderProviders({ database: DATABASE }), READ_REVISION_TOPICS, values),
-  );
-  // A Scroll ordered from code opens for no one unless a test names the audience that ordered it.
-  const ORDER_AUDIENCE = Symbol('test.orderAudience');
-  values.set(ORDER_AUDIENCE, options.orderAudience ?? (() => Promise.resolve(new Set<string>())));
-  values.set(
     CHECK_ASSET_AUDIENCE,
-    buildFromProviders(
-      madeToOrderProviders({ database: DATABASE, orderAudiences: [ORDER_AUDIENCE] }),
-      CHECK_ASSET_AUDIENCE,
-      values,
-    ),
+    buildFromProviders(assetAudienceProviders({ database: DATABASE }), CHECK_ASSET_AUDIENCE, values),
   );
   const composer = composerProviders({ isOperator: () => false }, options.composerPolicy);
   for (const p of composer) values.set(p.provide, p.useValue);
@@ -369,7 +309,6 @@ export async function scrollUseCases(
     readTrustedCoverage: build(READ_TRUSTED_COVERAGE) as ReadTrustedCoverage,
     checkCoverageEvidence: build(CHECK_COVERAGE_EVIDENCE) as CheckCoverageEvidence,
     readRecentTopics: build(READ_RECENT_CONTEXT_TOPICS) as ReadRecentContextTopics,
-    importScroll: importEditorialScrollUseCase(database.db),
     openExposure: build(OPEN_EXPOSURE) as OpenExposure,
     activateExposure: build(ACTIVATE_EXPOSURE) as ActivateExposure,
     readExposureDocument: build(READ_EXPOSURE_DOCUMENT) as ReadExposureDocument,
@@ -380,13 +319,4 @@ export async function scrollUseCases(
     boss,
     close: () => boss.stop({ graceful: false }),
   };
-}
-
-/** Admits the starter Scroll through the real import use case and returns its identity. */
-export async function admitStarter(
-  importScroll: ImportEditorialScroll,
-): Promise<{ readonly assetId: string; readonly revision: number }> {
-  const result = await importScroll(starterSource());
-  if (result.kind !== 'imported') throw new Error(`starter admission refused: ${result.reason}`);
-  return { assetId: result.assetId, revision: result.revision };
 }

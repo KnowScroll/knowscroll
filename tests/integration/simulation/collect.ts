@@ -35,7 +35,7 @@ export interface DbSnapshot {
 }
 
 /** Queues whose jobs wait on model production, which the lab never runs (no provider, no spend). */
-export const PRODUCTION_QUEUES = ['supply.resolve-request', 'content.produce-scroll', 'content.produce-answer'];
+export const PRODUCTION_QUEUES = ['supply.resolve-request', 'content.produce-scroll'];
 
 export async function collect(world: SimWorld, universeId: string): Promise<DbSnapshot> {
   const db = world.geo.database.db;

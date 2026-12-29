@@ -94,7 +94,6 @@ function denied() {
   const checkPlanner = vi.fn(() => Promise.resolve('unavailable' as const)),
     checkGeography = vi.fn(() => Promise.resolve('unavailable' as const)),
     checkSupply = vi.fn(() => Promise.resolve('unavailable' as const)),
-    checkScenarios = vi.fn(() => Promise.resolve('unavailable' as const)),
     checkRooms = vi.fn(() => Promise.resolve('unavailable' as const)),
     checkComposer = vi.fn(() => Promise.resolve('unavailable' as const));
   const harness = makePersonalRecordingReasoningHarness({
@@ -102,7 +101,6 @@ function denied() {
     checkPlanner,
     checkGeography,
     checkSupply,
-    checkScenarios,
     checkRooms,
     checkComposer,
     hashContext: canonicalSha256,
@@ -118,7 +116,6 @@ function denied() {
     checkPlanner,
     checkGeography,
     checkSupply,
-    checkScenarios,
     checkRooms,
     checkComposer,
   };
@@ -191,7 +188,6 @@ describe('personal recording facade strict protocol (authored source fixtures on
         checkPlanner: undefined,
         checkGeography: undefined,
         checkSupply: undefined,
-        checkScenarios: undefined,
         checkRooms: undefined,
         checkComposer: undefined,
       } as never),
@@ -199,14 +195,12 @@ describe('personal recording facade strict protocol (authored source fixtures on
     const planner = vi.fn(() => Promise.resolve('unavailable' as const)),
       geography = vi.fn(() => Promise.resolve('unavailable' as const)),
       supply = vi.fn(() => Promise.resolve('unavailable' as const)),
-      scenarios = vi.fn(() => Promise.resolve('unavailable' as const)),
       rooms = vi.fn(() => Promise.resolve('unavailable' as const)),
       composer = vi.fn(() => Promise.resolve('unavailable' as const));
     const all = {
       checkPlanner: planner,
       checkGeography: geography,
       checkSupply: supply,
-      checkScenarios: scenarios,
       checkRooms: rooms,
       checkComposer: composer,
     };
@@ -229,14 +223,13 @@ describe('personal recording facade strict protocol (authored source fixtures on
     expect(await dispatch(scope, { ...purpose, ownerModule: 'supply', purpose: 'ask-scope' })).toBe('unavailable');
     expect(supply).toHaveBeenCalledOnce();
     // Each other owner's purposes reach that owner's check and no other.
-    expect(await dispatch(scope, { ...purpose, ownerModule: 'scenarios', purpose: 'suggest' })).toBe('unavailable');
     expect(await dispatch(scope, { ...purpose, ownerModule: 'rooms', purpose: 'inhabitant-contribution' })).toBe(
       'unavailable',
     );
     expect(await dispatch(scope, { ...purpose, ownerModule: 'composer', purpose: 'jev-assessment' })).toBe(
       'unavailable',
     );
-    for (const check of [scenarios, rooms, composer]) expect(check).toHaveBeenCalledOnce();
+    for (const check of [rooms, composer]) expect(check).toHaveBeenCalledOnce();
     expect(supply).toHaveBeenCalledOnce();
     // A pair that is not one of the closed set reaches no owner at all, though the type would not let code build one.
     const mismatched = (over: Record<string, unknown>) =>
@@ -253,7 +246,7 @@ describe('personal recording facade strict protocol (authored source fixtures on
     expect(c.harness.contextDigest(extra)).toBe(purpose.modelContextSha256);
     expect(c.harness.contextDigest({ ...extra, bundleRef: 'other:1' })).not.toBe(purpose.modelContextSha256);
   });
-  it.each(['supply', 'scenarios', 'rooms', 'composer'] as const)(
+  it.each(['supply', 'rooms', 'composer'] as const)(
     'accepts a %s step for that owner only, at an odd generation, and nothing else of its',
     (owner) => {
       for (const step of ['ask-scope', 'step-two'])

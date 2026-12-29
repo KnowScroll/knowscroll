@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createMigratedDatabase } from '../support/release-database.js';
 import { signal } from '../support/fixture-model.js';
 import { enableProductionScope } from '../support/generated-scroll.js';
@@ -17,7 +17,7 @@ import { fixtureStoryWorker } from '../support/story-worker.js';
 describe('the review gate commands from the built release', () => {
   let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
-  const recipe = TOPICS['seasons-elsewhere'];
+  const recipe = RECIPES['seasons-elsewhere'];
   const operatorName = 'ci-reviewer';
   let firstStopText = '';
 

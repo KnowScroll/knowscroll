@@ -27,11 +27,9 @@ import {
   CHECK_PLANNER_RECORDING_RUN,
   CHECK_GEOGRAPHY_RECORDING_RUN,
   CHECK_SUPPLY_RECORDING_RUN,
-  CHECK_SCENARIOS_RECORDING_RUN,
   CHECK_ROOMS_RECORDING_RUN,
   CHECK_COMPOSER_RECORDING_RUN,
   PRODUCTION_REASONING_HARNESS,
-  ANTHROPIC_PRODUCTION_REASONING_HARNESS,
   ROOM_REASONING_HARNESS,
   WITH_PRODUCTION_SCOPE,
   WITH_ROOM_SCOPE,
@@ -41,9 +39,8 @@ import {
 } from '../public.js';
 import { guardedModelPort } from './guarded-model.js';
 import { makeMiniMaxModelPort } from './minimax/minimax-model.js';
-import { makeAnthropicModelPort } from './anthropic/anthropic-model.js';
 import { dispatchStaleAfterSeconds } from './streamed-call.js';
-import { MAX_PICTURE_REQUEST_BYTES, withPictures, type PictureAttachment } from './anthropic/pictures.js';
+import { MAX_PICTURE_REQUEST_BYTES, withPictures, type PictureAttachment } from './pictures.js';
 import { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 import { makeAttemptLedger } from './postgres-ledger.js';
 import { makeProductionAttemptLedger } from './postgres-production-ledger.js';
@@ -85,9 +82,8 @@ export {
 } from '../application/ports.js';
 export { guardedModelPort } from './guarded-model.js';
 export { makeMiniMaxModelPort, type MiniMaxSettings } from './minimax/minimax-model.js';
-export { makeAnthropicModelPort, type AnthropicSettings } from './anthropic/anthropic-model.js';
-export { configuredLivePictureWriterPort, configuredStoryPort, dispatchStaleAfterSeconds } from './streamed-call.js';
-export { type PictureAttachment, type PictureMediaType } from './anthropic/pictures.js';
+export { configuredStoryPort, dispatchStaleAfterSeconds } from './streamed-call.js';
+export { type PictureAttachment, type PictureMediaType } from './pictures.js';
 export { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 export { makeAttemptLedger } from './postgres-ledger.js';
 export { makeProductionAttemptLedger } from './postgres-production-ledger.js';
@@ -143,44 +139,6 @@ export function configuredModelPort(settings: ReasoningSettings): ModelPort | un
     maxReplyBytes: 524_288,
     maxRequestBytes: settings.maxRequestBytes,
   });
-}
-
-/**
- * The Anthropic transport (Claude Sonnet) for the Scroll writer's second arm, or `undefined` when the switch is off
- * (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED`). Never the default of any harness: the arm's own harness is the only user, and
- * `postgresProductionHarnessPorts` wraps it with the transaction guard.
- */
-export function configuredAnthropicModelPort(settings: ReasoningSettings): ModelPort | undefined {
-  if (settings.anthropic === undefined) return undefined;
-  return makeAnthropicModelPort({
-    apiKey: settings.anthropic.apiKey,
-    model: settings.anthropic.model,
-    requestTimeoutMs: settings.anthropic.requestTimeoutMs,
-    maxReplyBytes: 524_288,
-    maxRequestBytes: settings.maxRequestBytes,
-  });
-}
-
-/**
- * The Anthropic transport for the picture judge, showing the model `pictures` (screenshots) with its request, or `undefined` when the
- * world's switch is off. The ledger keeps the request with each picture named by its hash; the wire request carries the pixels
- * (`withPictures`), so this port may send far more than the protected store keeps. A reply is a short judgement: its bound is small.
- */
-export function configuredPictureJudgePort(
-  settings: ReasoningSettings,
-  pictures: readonly PictureAttachment[],
-): ModelPort | undefined {
-  if (settings.anthropic === undefined) return undefined;
-  return withPictures(
-    makeAnthropicModelPort({
-      apiKey: settings.anthropic.apiKey,
-      model: settings.anthropic.model,
-      requestTimeoutMs: settings.anthropic.requestTimeoutMs,
-      maxReplyBytes: 262_144,
-      maxRequestBytes: MAX_PICTURE_REQUEST_BYTES,
-    }),
-    pictures,
-  );
 }
 
 /**
@@ -244,12 +202,12 @@ export function postgresHarnessPorts(options: {
   };
 }
 
-/** The recording boundary: all six actual role owners are required. */
+/** The recording boundary: all five actual role owners are required. */
 export function personalRecordingReasoningHarnessFor(
   options: Parameters<typeof postgresHarnessPorts>[0] &
     Pick<
       PersonalRecordingHarnessPorts,
-      'checkPlanner' | 'checkGeography' | 'checkSupply' | 'checkScenarios' | 'checkRooms' | 'checkComposer'
+      'checkPlanner' | 'checkGeography' | 'checkSupply' | 'checkRooms' | 'checkComposer'
     >,
 ) {
   const engine = postgresHarnessPorts(options);
@@ -269,7 +227,6 @@ export function personalRecordingReasoningHarnessFor(
     checkPlanner: options.checkPlanner,
     checkGeography: options.checkGeography,
     checkSupply: options.checkSupply,
-    checkScenarios: options.checkScenarios,
     checkRooms: options.checkRooms,
     checkComposer: options.checkComposer,
     hashContext: canonicalSha256,
@@ -294,7 +251,6 @@ export function personalRecordingReasoningProviders(
         CHECK_PLANNER_RECORDING_RUN,
         CHECK_GEOGRAPHY_RECORDING_RUN,
         CHECK_SUPPLY_RECORDING_RUN,
-        CHECK_SCENARIOS_RECORDING_RUN,
         CHECK_ROOMS_RECORDING_RUN,
         CHECK_COMPOSER_RECORDING_RUN,
       ],
@@ -306,7 +262,6 @@ export function personalRecordingReasoningProviders(
         checkPlanner: PersonalRecordingHarnessPorts['checkPlanner'],
         checkGeography: PersonalRecordingHarnessPorts['checkGeography'],
         checkSupply: PersonalRecordingHarnessPorts['checkSupply'],
-        checkScenarios: PersonalRecordingHarnessPorts['checkScenarios'],
         checkRooms: PersonalRecordingHarnessPorts['checkRooms'],
         checkComposer: PersonalRecordingHarnessPorts['checkComposer'],
       ) => {
@@ -323,7 +278,6 @@ export function personalRecordingReasoningProviders(
           checkPlanner,
           checkGeography,
           checkSupply,
-          checkScenarios,
           checkRooms,
           checkComposer,
           model,
@@ -494,26 +448,6 @@ export function reasoningProviders(
             settings: productionHarnessSettings(settings, `worker:${process.pid}`),
           }),
         ),
-    },
-    {
-      // The Scroll writer's Anthropic arm (#895): the same ledger, scope and caps over the Anthropic port; `null` while the world's switch is off.
-      provide: ANTHROPIC_PRODUCTION_REASONING_HARNESS,
-      inject: [tokens.database, WITH_PRODUCTION_SCOPE, tokens.logEvent],
-      useFactory: (db: Kysely<Database>, withProductionScope: WithProductionScope, logEvent: LogEvent) => {
-        const model = configuredAnthropicModelPort(settings);
-        if (model === undefined) return null;
-        logEvent('reasoning.provider_configured', { provider: model.provider, model: model.model });
-        return makeProductionReasoningHarness(
-          postgresProductionHarnessPorts({
-            db,
-            withProductionScope,
-            enabled: settings.productionEnabled,
-            model,
-            logEvent,
-            settings: productionHarnessSettings(settings, `worker:${process.pid}`),
-          }),
-        );
-      },
     },
     {
       provide: WITH_ROOM_SCOPE,

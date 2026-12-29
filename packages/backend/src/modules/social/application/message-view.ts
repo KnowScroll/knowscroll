@@ -1,22 +1,19 @@
-import type { ChallengeCard, ConversationMessage } from '@knowscroll/contracts';
+import type { ConversationMessage } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { contentKey } from '../../messages/public.js';
 import type { ContentCard, ContentRef, ConversationPorts, MessageRow } from './conversation-ports.js';
-import { readChallengeCards } from './challenge-cards.js';
 import { extrasOf, readExtras, type ExtrasContext, type MessageExtras } from './message-extras.js';
 import type { SharedLock } from './ports.js';
 
 /**
  * The wire form of one stored message. A row without an author or body is a tombstone: it keeps
  * its place and number and shows nothing else. A card whose content could not be read is shown as
- * unavailable, never as an empty card. Reactions and the quote of a reply come with `extras`, and the card of a
- * challenge with `challenges` (D-245): only a card whose content is available carries one.
+ * unavailable, never as an empty card. Reactions and the quote of a reply come with `extras`.
  */
 export function viewMessage(
   row: MessageRow,
   cards: ReadonlyMap<string, ContentCard>,
   extras?: MessageExtras,
-  challenges?: ReadonlyMap<number, ChallengeCard>,
 ): ConversationMessage {
   const identity = { messageId: row.messageId, sequence: row.sequence };
   if (row.author === null || (row.text === null && row.content === null)) return { ...identity, status: 'unavailable' };
@@ -30,14 +27,12 @@ export function viewMessage(
   if (row.text !== null) return { ...base, body: { kind: 'text', text: row.text } };
   const content = row.content!;
   const card = cards.get(contentKey(content)) ?? { status: 'unavailable' as const, target: content };
-  const challenge = card.status === 'unavailable' ? undefined : challenges?.get(row.sequence);
   return {
     ...base,
     body: {
       kind: 'content',
       content: card,
       ...(row.note === null ? {} : { note: row.note }),
-      ...(challenge === undefined ? {} : { challenge }),
     },
   };
 }
@@ -58,9 +53,5 @@ export async function viewMessages(
   const cards = refs.size === 0 ? [] : await p.conversations.cards(scope, [...refs.values()]);
   const byKey = new Map(cards.map((card) => [contentKey(card.target), card]));
   const extras = context === undefined ? undefined : await readExtras(p.conversations, scope, context, rows);
-  const challenges =
-    context === undefined
-      ? undefined
-      : await readChallengeCards(p, scope, context.conversationId, context.viewerAccountId, rows);
-  return rows.map((row) => viewMessage(row, byKey, extras, challenges));
+  return rows.map((row) => viewMessage(row, byKey, extras));
 }

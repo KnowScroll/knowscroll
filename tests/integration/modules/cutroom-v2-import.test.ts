@@ -14,6 +14,7 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { RECIPES, RECIPE_KEYS } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { databaseUrl, quoteIdentifier, withAdmin } from '../support/admin.js';
+import { seedTwin } from '../support/cutroom-v2-twin.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   makeClip,
@@ -24,7 +25,8 @@ import {
   type FakeResult,
 } from '../support/fake-cutroom-v2.js';
 import { seedPerson } from '../support/fixtures.js';
-import { scrollUseCases, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 
 /**
  * Reels from cutroom-v2 (#911, #906): follow a finished job, copy and publish an approved cut, against a fake cutroom-v2 that has the
@@ -58,8 +60,8 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
     await makeClip(clipPath, 21);
     clip = await measureMp4(clipPath, ffprobe);
     fake = await startFakeCutroomV2();
-    await seedTwin(recipe);
-    await seedTwin(fixtureRecipe);
+    await seedTwin(database.db, recipe);
+    await seedTwin(database.db, fixtureRecipe);
   });
   afterAll(async () => {
     await fake.close();
@@ -81,48 +83,6 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
       dispatchGraceMs: 0,
     });
   const ledger = () => postgresCutroomV2Ledger(db());
-
-  /** The twin Scroll of the recipe: a factual document v3 with eight documented claims. */
-  async function seedTwin(twin: typeof recipe, claims = 8) {
-    await db()
-      .insertInto('content.assets')
-      .values({ id: twin.assetId, revision: 1, kind: 'scroll', status: 'admitted' })
-      .execute();
-    await db()
-      .insertInto('content.asset_revisions')
-      .values({
-        asset_id: twin.assetId,
-        revision: 1,
-        provenance_kind: 'generated',
-        document_version: 'scroll-document.v3',
-        document: JSON.stringify({
-          title: '[CI] A twin Scroll',
-          dek: 'A promise of ten or more characters.',
-          framing: { kind: 'factual' },
-        }),
-        document_sha256: '0'.repeat(64),
-        explanation_unit_id: twin.explanationUnitId,
-        language: 'en',
-        title: '[CI] A twin Scroll',
-        reading_facts: JSON.stringify({}),
-      })
-      .execute();
-    await db()
-      .insertInto('content.asset_provenance')
-      .values({
-        asset_id: twin.assetId,
-        revision: 1,
-        provenance_version: 'scroll-provenance.v3',
-        provenance: JSON.stringify({
-          claims: Array.from({ length: claims }, (_, index) => ({
-            claimId: `c${index + 1}`,
-            statement: `Claim ${index + 1} of the twin.`,
-            truthState: 'documented',
-          })),
-        }),
-      })
-      .execute();
-  }
 
   const suppliedFacts = Array.from({ length: 8 }, (_, index) => ({
     id: `c${index + 1}`,
@@ -391,7 +351,7 @@ describe('Reels from cutroom-v2 (fake server, real PostgreSQL)', () => {
           commandId: randomUUID(),
           target: { kind: 'reel', assetId: followed.assetId },
           origin: { kind: 'direct' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         });
         expect(opened.kind).toBe('opened');
         if (opened.kind !== 'opened') return;

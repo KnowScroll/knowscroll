@@ -8,12 +8,8 @@ import {
   RetryContentRequestReceiptSchema,
 } from '@knowscroll/contracts';
 import type { CreateContentRequest } from '@knowscroll/contracts';
-import type { ScrollAskFacts } from '../../content/public.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { MAX_OPEN_REQUESTS, MAX_RETRIES, WAIT_LIMIT_MS, commissionSupply, isRetryableReason } from './commission.js';
-import { askLimitOf, commissionAskOrder } from './ask-orders.js';
-import { reopenedAskOrder } from './ask-retry.js';
-import { isSuggestedQuestion } from '../domain/ask-order.js';
 import { isLostWaiter, plannedOutcomeCounts, storablePlannedIntent } from '../domain/planned-demand.js';
 import { briefOf, checkedRevision, inventory, snapshot, sourceOf } from './inventory.js';
 import type {
@@ -36,31 +32,6 @@ function asksFreeText(c: CreateContentRequest): boolean {
     c.intent.subject.kind === 'text' &&
     c.intent.context === undefined
   );
-}
-
-type AskIntent = Extract<CreateContentRequest['intent'], { kind: 'ask' }>;
-
-/**
- * What a fresh ask from here becomes. A question the Scroll itself suggests (its exact authored words) is about that
- * Scroll by construction, so its ask order is made now with no model call. Any other question waits to be placed: a
- * worker asks the scope step whether it is about this Scroll or names another subject. While `KS_MADE_TO_ORDER_ENABLED` is off
- * (D-436) the whole feature is off: every ask, suggested or typed, closes at once as switched off (`budget_unavailable`, limit
- * `off`) before any matching job exists, so no model is asked for it.
- */
-async function askDemand(
-  p: SupplyPorts,
-  scope: PersonalScopeTx,
-  demand: Demand,
-  ask: AskIntent,
-  facts: ScrollAskFacts,
-): Promise<Demand> {
-  if (!p.madeToOrderEnabled) return { ...demand, reason: 'budget_unavailable' as const, askLimit: 'off' as const };
-  if (!isSuggestedQuestion(ask.question, facts.suggestions))
-    return { ...demand, status: 'matching', decision: 'pending', reason: undefined };
-  const commissioned = await commissionAskOrder(p, scope, { source: ask.source, facts, question: ask.question });
-  return commissioned.kind === 'commissioned'
-    ? { ...demand, status: 'requested', decision: 'create', reason: undefined, askOrder: commissioned.order }
-    : { ...demand, reason: commissioned.reason, ...askLimitOf(commissioned) };
 }
 
 export function makeCreateRequest(p: SupplyPorts): CreateRequest {
@@ -91,9 +62,9 @@ export function makeCreateRequest(p: SupplyPorts): CreateRequest {
       }
       const source = sourceOf(c);
       if (source && !(await p.checkSource(scope, source))) return { kind: 'refused', reason: 'stale_source' } as const;
-      // The anchor must be a stop of the exact revision the person is reading, whose words are the writer's context.
-      const askFacts = ask ? await p.readAskFacts(scope, ask.source, ask.anchor.stopId) : undefined;
-      if (ask && !askFacts) return { kind: 'refused', reason: 'source_unavailable' } as const;
+      // The anchor must be a paragraph of the exact revision the person is reading.
+      if (ask && !(await p.readAskFacts(scope, ask.source, ask.anchor.stopId)))
+        return { kind: 'refused', reason: 'source_unavailable' } as const;
       // This preliminary immutable read grants no authority; one sorted lock batch below
       // rechecks current admission after waiting before any receipt or private mutation.
       const preliminary = source ? await p.readExact(scope, { ...source, capabilities: c.capabilities }) : undefined;
@@ -140,7 +111,7 @@ export function makeCreateRequest(p: SupplyPorts): CreateRequest {
                 decision: commissioned.decision,
               }
             : { ...demand, brief, reason: commissioned.reason };
-      } else if (ask && askFacts) demand = await askDemand(p, scope, demand, ask, askFacts);
+      } else if (ask) demand = { ...demand, reason: 'budget_unavailable', askLimit: 'off' };
       else if (asksFreeText(c)) demand = { ...demand, status: 'matching', decision: 'pending', reason: undefined };
       // A request that waits to be matched keeps the release it was asked against, so every delivery shows the model the same shortlist.
       if (demand.status === 'matching') demand = { ...demand, catalogueRelease: catalogue.releaseId };
@@ -247,6 +218,7 @@ export function makeCancelRequest(p: SupplyPorts): CancelRequest {
  * Tries a request again that closed as "could not prepare": the same request ID and words, a new
  * wait. It re-decides the brief the way Create does (Reuse, then Join or Create), so it respects the
  * day's Create cap, the open-request limit and the recipes still left; it can resend no paid attempt.
+ * A question asked from a Scroll closes at once as switched off and is not retried: nothing is made for one person any more (D-436, D-536).
  * A free-text ask that was never matched has no brief and is not retried: its model attempt may have
  * had an outcome nobody saw, and unknown outcomes are never resent. Everything else that cannot be
  * retried (already open, cancelled, closed for another reason, retries used, nothing can start now) is
@@ -276,24 +248,14 @@ export function makeRetryRequest(p: SupplyPorts): RetryRequest {
       const current = d.brief ? await inventory(p, scope, d.command, d.brief) : undefined;
       const status = await snapshot(p, scope, d);
       const retryable =
-        (d.brief !== undefined || d.askOrder !== undefined) &&
+        d.brief !== undefined &&
         status.status === 'unavailable' &&
         isRetryableReason(status.reason) &&
         (d.retries ?? 0) < MAX_RETRIES;
       let outcome: 'retrying' | 'already_open' | 'not_retryable' =
         status.status === 'preparing' || status.status === 'ready' ? 'already_open' : 'not_retryable';
       let reopened: Demand | undefined;
-      if (retryable && d.askOrder) {
-        if ((await p.store.countOpenPersonDemands(scope)) >= MAX_OPEN_REQUESTS)
-          return { kind: 'refused', reason: 'too_many_open' } as const;
-        reopened = await reopenedAskOrder(
-          p,
-          scope,
-          { ...d, askOrder: d.askOrder },
-          checkedRevision(status.requestRevision + 1),
-        );
-        if (reopened) outcome = 'retrying';
-      } else if (retryable && current && d.brief) {
+      if (retryable && current && d.brief) {
         // The ask still counts against the person's open asks once it is open again.
         if ((await p.store.countOpenPersonDemands(scope)) >= MAX_OPEN_REQUESTS)
           return { kind: 'refused', reason: 'too_many_open' } as const;

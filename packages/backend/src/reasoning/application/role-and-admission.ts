@@ -238,8 +238,8 @@ export interface ReasoningHarness<A = PersonalAuthority, S = PersonalScopeTx> {
   ): Promise<'closed' | 'not_open'>;
 }
 
-// `<module>.<role>`, and optionally a third part that names a variant of the role with its own budget (`content.scroll-writer.anthropic`, D-477).
-const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/;
+// `<module>.<role>`.
+const roleIdPattern = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
 const versionPattern = /^[A-Za-z0-9._-]{1,32}$/;
 const codePattern = /^[a-z][a-z0-9_-]{0,63}$/;
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

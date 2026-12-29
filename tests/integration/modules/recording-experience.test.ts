@@ -37,9 +37,11 @@ import { openToEveryone } from '../support/audience.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedAsset, seedPerson } from '../support/fixtures.js';
 import { experienceUseCases } from '../support/experience.js';
-import { admitStarter, scrollUseCases, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { buildFromProviders } from '../support/providers.js';
 import { gate } from '../support/fixture-model.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /** Hosted disposable-PG producer/required-port fixtures. This is not installed Pause or
  * acceptance of an Evidence/PC consumer; a failing required effect is never replaced by a no-op. */
@@ -216,12 +218,12 @@ describe('Experience recording provenance and authority (Actions only)', () => {
     const c = await scrollUseCases(database),
       p = await seedPerson(database.db);
     try {
-      const asset = await admitStarter(c.importScroll);
+      const asset = await storeStory(database.db);
       const opened = await c.openExposure(p.authority, {
         commandId: randomUUID(),
         target: { kind: 'scroll', assetId: asset.assetId },
         origin: { kind: 'direct' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       });
       if (opened.kind !== 'opened') throw new Error('CI open');
       const id = opened.outcome.exposureId;
@@ -315,7 +317,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
     };
     const own = accountAccessUseCases({ db: database.db, lockTimeoutMs: 5000 }).fenceOwnAccount;
     try {
-      const asset = await admitStarter(c.importScroll),
+      const asset = await storeStory(database.db),
         target = { assetId: asset.assetId, assetRevision: asset.revision };
       const exposures: { id: string; activationCommandId: string }[] = [];
       for (let n = 0; n < 2; n++) {
@@ -323,7 +325,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
           commandId: randomUUID(),
           target: { kind: 'scroll', assetId: asset.assetId },
           origin: { kind: 'direct' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         });
         if (opened.kind !== 'opened') throw new Error('CI open');
         const activationCommandId = randomUUID();
@@ -513,7 +515,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
     const c = await scrollUseCases(database, { recording: true });
     try {
       if (!c.recordingEffects) throw new Error('CI actual recording graph required');
-      const asset = await admitStarter(c.importScroll),
+      const asset = await storeStory(database.db),
         target = { assetId: asset.assetId, assetRevision: asset.revision };
       for (const mode of ['absent', 'undefined', 'stale', 'paused', 'current'] as const) {
         const born = await operatorSignInUseCase({
@@ -537,7 +539,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
           commandId: randomUUID(),
           target: { kind: 'scroll', assetId: asset.assetId },
           origin: { kind: 'direct' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         });
         if (opened.kind !== 'opened') throw new Error('CI actual open');
         await c.activateExposure(p.authority, {

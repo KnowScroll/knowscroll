@@ -4,7 +4,7 @@ import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { produceScrollJob } from '@knowscroll/backend/modules/content';
 import { makeReviewGate, makeSharePictures } from '@knowscroll/backend/modules/content/nest-providers';
 import { STORY_PLAN_VERSION } from '../../../packages/backend/src/modules/content/production/story/index.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal, silent } from '../support/fixture-model.js';
 import {
@@ -68,7 +68,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
       .select('topic_id')
       .where('asset_id', '=', assetId)
       .executeTakeFirstOrThrow();
-    expect(topic_id).toBe(TOPICS[TOPIC].topicId);
+    expect(topic_id).toBe(RECIPES[TOPIC].topicId);
     const review = await makeReviewGate(database.db).show({ assetId, withSources: true });
     expect(review.kind === 'shown' && review.text.match(/PICTURE CHECK.*/gu)).toEqual([
       'PICTURE CHECK: weak. The riders are small.',

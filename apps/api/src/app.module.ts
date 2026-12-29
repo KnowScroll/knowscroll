@@ -39,7 +39,6 @@ import { recordingWiring } from './modules/recording.js';
 import { matchmakerWiring } from './modules/matchmaker.js';
 import { noticesWiring } from './modules/notices.js';
 import { roomsWiring } from './modules/rooms.js';
-import { scenarioWiring } from './modules/scenarios.js';
 import { socialWiring } from './modules/social.js';
 import { ScopeGateway } from './realtime/scope.gateway.js';
 import { apiControllers } from './routes.js';
@@ -128,7 +127,6 @@ export class AppModule {
         ...roomsWiring,
         ...feedbackWiring,
         ...playWiring,
-        ...scenarioWiring,
         ...supplyProviders({
           withPersonalScope: WITH_PERSONAL_SCOPE,
           enqueueJob: ENQUEUE_JOB,

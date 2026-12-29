@@ -39,7 +39,6 @@ import {
   type ReadContinuations,
   type ResolveContinuityLink,
   type ReadEncounterTopics,
-  type ReadRevisionTopics,
   type ReadSavedMetadata,
   type ReadSavedPageMetadata,
 } from '../public.js';
@@ -388,11 +387,6 @@ async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readon
   return result.rows;
 }
 export const readEncounterTopics: ReadEncounterTopics = (scope, ref) => topicsOf(transactionOf(scope), ref);
-/** The same read on the pool, for a lock-free read that holds no personal transaction (`ReadRevisionTopics`). */
-export const makeReadRevisionTopics =
-  (db: Kysely<Database>): ReadRevisionTopics =>
-  (ref) =>
-    topicsOf(db, ref);
 export const readContinuations: ReadContinuations = async (scope, source) => {
   const result = await linksFrom(source).execute(transactionOf(scope));
   return result.rows.map((r) => ({

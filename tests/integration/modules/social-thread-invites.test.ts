@@ -170,7 +170,7 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       expect(await consumptionRows(database.db)).toBe(evidence);
     });
 
-    it('opens nothing before the answer: no messages, places or calls, and nothing can be sent', async () => {
+    it('opens nothing before the answer: no messages or places, and nothing can be sent', async () => {
       const { asha, ravi, kenji, refs, threadId } = await begun({ parts: 2 });
       await send(asha, refs.asha, 'a secret until he joins');
       unwrap(await threads().setPlace(asha.authority, { version, thread: refs.asha, part: 2, state: 'on' }));
@@ -181,9 +181,8 @@ describe('inviting a friend into a thread that has started (real PostgreSQL)', (
       const answers = [
         await threads().changes(kenji.authority, { ...base, limit: 50, cursor: catchUpCursor }),
         await threads().places(kenji.authority, base),
-        await threads().calls(kenji.authority, base),
       ].map((result) => unwrap<{ status: string }>(result));
-      expect(answers.map((found) => found.status)).toEqual(['unavailable', 'unavailable', 'unavailable']);
+      expect(answers.map((found) => found.status)).toEqual(['unavailable', 'unavailable']);
       expect(
         await threads().send(kenji.authority, { version, commandId: randomUUID(), thread, body: text('hello') }),
       ).toEqual(unavailable);

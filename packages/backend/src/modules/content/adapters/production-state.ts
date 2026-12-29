@@ -4,7 +4,6 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { isGeneratedRecipeKey, type BookRecipe } from '../domain/library/generated.js';
-import { summariseAnswerChecks } from '../domain/answer-check.js';
 import {
   MAX_TAKES_PER_RECIPE,
   MAX_TAKE_NUMBER,
@@ -22,8 +21,7 @@ import {
   type ScrollProductionReading,
   type ScrollRecipeChoice,
 } from '../domain/library/serving.js';
-import { answerChecksOf } from '../production/answer-check.js';
-import { parseProductionRecipe, productionVersionOf, isRecipeKey, type WriterArm } from '../production/topics.js';
+import { parseProductionRecipe, SCROLL_PRODUCTION_V4_VERSION } from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
 import { readRetiredTopics } from './retired-topics.js';
@@ -46,14 +44,18 @@ interface RunRow {
   }[];
 }
 
-/** The revision of each asset that waits for an operator's decision, whichever production version made it. */
+/** The story of each asset that waits for an operator's decision, whichever production version made it. A Scroll of an older format waits for nobody. */
 async function readHeldRevisions(db: Queryable, assetIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
   const held = await db
-    .selectFrom('content.revision_reviews')
-    .select(['asset_id', 'revision'])
-    .where('asset_id', 'in', assetIds)
-    .where('state', '=', 'held')
-    .orderBy('revision')
+    .selectFrom('content.revision_reviews as review')
+    .innerJoin('content.asset_revisions as stored', (join) =>
+      join.onRef('stored.asset_id', '=', 'review.asset_id').onRef('stored.revision', '=', 'review.revision'),
+    )
+    .select(['review.asset_id', 'review.revision'])
+    .where('review.asset_id', 'in', assetIds)
+    .where('review.state', '=', 'held')
+    .where('stored.document_version', '=', SCROLL_SCHEMA)
+    .orderBy('review.revision')
     .execute();
   const lowest = new Map<string, number>();
   for (const row of held) if (!lowest.has(row.asset_id)) lowest.set(row.asset_id, row.revision);
@@ -103,25 +105,14 @@ async function readRecipeIdentities(
 }
 
 /**
- * Whether the Scroll an asset serves is the one its recipe asks for: a `scroll-document.v4`. An older one is still served, and its recipe reads as
- * one that has to be made (D-526). An order from code is satisfied by whatever was admitted. Pure.
- */
-export function satisfiesPlan(recipe: string, documentVersion: string | null): boolean {
-  return !isRecipeKey(recipe) || documentVersion === SCROLL_SCHEMA;
-}
-
-/**
  * Every named recipe's production standing: its Scroll is admitted, its jobs at the current recipe
  * version are running, rejected (and may be taken again) or ended for good, or nothing has happened.
  * A recipe is published only once its current revision is a `scroll-document.v4`: a Scroll of an older format does not satisfy it, so the recipe
- * is produced again as a new revision (D-129). Reads shared, nonpersonal tables only. `arm` says whose jobs are read: a recipe has
- * its own jobs, takes and counts per writer arm (D-477), while the Scroll that is served and the revision held for review are the
- * asset's, whichever arm wrote them.
+ * is produced again as a new revision (D-129). Reads shared, nonpersonal tables only.
  */
 export async function readLibraryStatus(
   db: Queryable,
   requested: readonly ProductionRecipeKey[],
-  arm: WriterArm = 'story',
 ): Promise<readonly LibraryRecipeStatus[]> {
   if (requested.length === 0) return [];
   const identities = await readRecipeIdentities(db, requested);
@@ -132,7 +123,7 @@ export async function readLibraryStatus(
     await sql<RunRow>`select run.topic, run.take, run.state, review.state as review, run.asset_revision as revision, run.outcomes
       from content.scroll_production_runs run
       left join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision
-      where (run.topic, run.policy_version) in (${sql.join(recipes.map((recipe) => sql`(${recipe}, ${productionVersionOf(recipe, arm)})`))})
+      where run.policy_version = ${SCROLL_PRODUCTION_V4_VERSION} and run.topic in (${sql.join(recipes)})
       order by run.topic, run.take`.execute(db)
   ).rows;
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;
@@ -153,21 +144,18 @@ export async function readLibraryStatus(
   return recipes.map((recipe) => {
     const jobs = runs.filter((run) => run.topic === recipe);
     const asset = assets.find((row) => row.id === assetOf(recipe));
-    const admitted = asset?.status === 'admitted' && satisfiesPlan(recipe, asset.document_version);
+    const admitted = asset?.status === 'admitted' && asset.document_version === SCROLL_SCHEMA;
     const latest = jobs.at(-1);
     const jobStates = jobs.map((job) => standingStateOf(job, asset?.status));
     const counted = countedTakes(jobStates);
     // A refused take keeps its number, so the next take follows the highest one, not the count.
     const latestTake = jobs.reduce((highest, job) => Math.max(highest, job.take), 0);
     const refused = jobStates.length - counted;
-    const v2 = isRecipeKey(recipe);
     const regeneration = regenerationStanding({
-      v2,
       admitted,
       jobs: jobStates,
       heldRevision: heldRevisions.has(assetOf(recipe)),
     });
-    const check = latest === undefined ? undefined : summariseAnswerChecks(answerChecksOf(latest.outcomes));
     const standing = productionStanding(jobStates, admitted);
     // A Scroll that is served, held for a read or being written is left to finish; every other standing of a recipe of a topic that was
     // turned down is a stop: no take starts, nothing is chosen, nothing is sent.
@@ -202,10 +190,7 @@ export async function readLibraryStatus(
         0,
       ),
       regeneration,
-      ...(v2
-        ? { takesLeft: Math.max(0, Math.min(MAX_TAKES_PER_RECIPE - counted, MAX_TAKE_NUMBER - jobs.length)) }
-        : {}),
-      ...(check === undefined ? {} : { check }),
+      takesLeft: Math.max(0, Math.min(MAX_TAKES_PER_RECIPE - counted, MAX_TAKE_NUMBER - jobs.length)),
     };
   });
 }

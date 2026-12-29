@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import {
-  OFFER_COVER_V2_SCHEMA,
   OFFER_COVER_V3_SCHEMA,
   type ReviewListItem,
   type ReviewReleaseResult,
   type ReviewRejectResult,
   type ReviewShow,
 } from '@knowscroll/contracts';
-import { readingMinutesOf, SCROLL_SCHEMA } from '@knowscroll/scroll-model';
+import { readingMinutesOf, type Scroll } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { OPERATOR_WORLDS } from '../../identity/public.js';
 import type {
@@ -17,29 +16,21 @@ import type {
   ReviewNotFound,
   ReviewTarget,
 } from '../application/operator-review.js';
-import type { AnswerCheckSummary } from '../domain/answer-check.js';
-import type { StoredLibraryCheck } from '../production/library-support-store.js';
 import { readPictureCheck, type PictureCheck } from './picture-check-store.js';
 import { readCitedProvenance } from './cited-provenance.js';
 import { coverOfDocument } from './offer-cover.js';
 import {
-  answerCheckOf,
   makeReviewGate,
   readListingRows,
   readReviewedScroll,
-  readSupportChecks,
-  supportCheckSummaryOf,
   type ListingRow,
   type ReleaseResult,
-  type ReviewedScroll,
   type RejectResult,
 } from './review-gate.js';
 
 /**
  * What `revision_reviews.decided_by` records for a decision made on the screen: `app:` and a short fingerprint of the account id,
- * so a decision can be tied to the account that made it without keeping an address or an account id in shared content. It never
- * starts with `cli:`, so the support check's replay (D-415) does not count it: the screen shows what the check said, and a
- * decision made with that verdict in view is no blind answer key.
+ * so a decision can be tied to the account that made it without keeping an address or an account id in shared content.
  */
 export function deciderOfAccount(accountId: string): string {
   return `app:${createHash('sha256').update(accountId.toLowerCase()).digest('hex').slice(0, 16)}`;
@@ -57,36 +48,25 @@ async function primaryTopics(db: Kysely<Database>, rows: readonly ListingRow[]):
 const keyOf = (row: { readonly asset_id: string; readonly revision: number }): string =>
   `${row.asset_id}:${String(row.revision)}`;
 
-/** The answer check's one word for the list; only a v2 has calls, so none ran for a later format. */
-function answerVerdictOf(check: AnswerCheckSummary | null): ReviewListItem['answerCheck'] {
-  return check?.outcome ?? null;
-}
-
-function supportVerdictOf(check: StoredLibraryCheck | undefined): ReviewListItem['supportCheck'] {
-  return check === undefined ? null : supportCheckSummaryOf(check).verdict;
-}
-
 function listItemOf(
   row: ListingRow,
-  document: ReviewedScroll,
+  scroll: Scroll,
   recipe: string | null,
   topic: string | undefined,
-  support: StoredLibraryCheck | undefined,
 ): ReviewListItem {
   return {
     assetId: row.asset_id,
     revision: row.revision,
     title: row.title,
-    kicker: document.schemaVersion === SCROLL_SCHEMA ? null : document.kicker,
-    documentVersion: document.schemaVersion,
+    kicker: null,
+    documentVersion: scroll.schemaVersion,
     heldAt: row.held_at.toISOString(),
     recipe,
     topic: topic ?? null,
     coverage: row.mapped ? 'mapped' : 'unmapped',
-    readingMinutes:
-      document.schemaVersion === SCROLL_SCHEMA ? readingMinutesOf(document) : document.measures.readingMinutes,
-    answerCheck: answerVerdictOf(answerCheckOf(row.outcomes)),
-    supportCheck: supportVerdictOf(support),
+    readingMinutes: readingMinutesOf(scroll),
+    answerCheck: null,
+    supportCheck: null,
   };
 }
 
@@ -104,56 +84,6 @@ async function citedParts(db: Kysely<Database>, row: ListingRow): Promise<Review
     });
     return passages.length === 0 ? [] : [{ partId: entry.partId, passages }];
   });
-}
-
-/** What the answer check said, with the ids and problems of the flagged calls and none of their text. */
-function answerFindingsOf(check: AnswerCheckSummary | null): ReviewShow['answerCheck'] {
-  if (check === null) return null;
-  const flagsOf = (flags: readonly { readonly id: string; readonly problem?: string }[]) =>
-    flags.map((flag) => ({ id: flag.id, problem: flag.problem ?? null }));
-  switch (check.outcome) {
-    case 'passed':
-      return { outcome: 'passed', calls: check.calls, code: null, flags: [] };
-    case 'repaired':
-      return { outcome: 'repaired', calls: check.calls, code: null, flags: flagsOf(check.firstDraftFlags) };
-    case 'flagged':
-      return { outcome: 'flagged', calls: null, code: null, flags: flagsOf(check.flags) };
-    case 'unchecked':
-      return { outcome: 'unchecked', calls: null, code: check.code, flags: flagsOf(check.firstDraftFlags) };
-  }
-}
-
-/** What the support check said, with the sentences to read first. `null` when it has not run for the revision. */
-function supportFindingsOf(check: StoredLibraryCheck | undefined): ReviewShow['supportCheck'] {
-  if (check === undefined) return null;
-  const summary = supportCheckSummaryOf(check);
-  return {
-    verdict: summary.verdict,
-    checker: summary.checkerVersion,
-    policy: summary.policy,
-    code: summary.code ?? null,
-    counts: {
-      sentences: summary.counts.sentences,
-      supported: summary.counts.supported,
-      unsupported: summary.counts.unsupported,
-      unclear: summary.counts.unclear,
-      noClaim: summary.counts.noClaim,
-    },
-    attention: check.sentences.flatMap((sentence) =>
-      sentence.outcome === 'unsupported' || sentence.outcome === 'unclear'
-        ? [
-            {
-              partId: sentence.part,
-              field: sentence.field,
-              n: sentence.n,
-              outcome: sentence.outcome,
-              text: sentence.text,
-              problem: sentence.problem ?? null,
-            },
-          ]
-        : [],
-    ),
-  };
 }
 
 const pictureFindingsOf = ({ checker, verdicts }: PictureCheck): ReviewShow['pictureCheck'] => ({
@@ -229,14 +159,14 @@ export function makeOperatorReview(ports: {
     async list(accountId) {
       if (!(await mayReview(accountId))) return notOperator;
       const rows = await readListingRows(db, { onlyHeld: true });
-      const [supports, topics] = await Promise.all([readSupportChecks(db, rows), primaryTopics(db, rows)]);
+      const topics = await primaryTopics(db, rows);
       const revisions: ReviewListItem[] = [];
       for (const row of rows) {
         const document = readReviewedScroll(row);
         // A revision whose document does not parse is not listed, as `content review-list` does not list it.
         if (document === undefined) continue;
         const recipe = await gate.recipeKeyOf(row.asset_id);
-        revisions.push(listItemOf(row, document, recipe, topics.get(keyOf(row)), supports.get(keyOf(row))));
+        revisions.push(listItemOf(row, document, recipe, topics.get(keyOf(row))));
       }
       return { kind: 'listed', revisions };
     },
@@ -247,14 +177,12 @@ export function makeOperatorReview(ports: {
       if (row === undefined) return notHeld;
       const document = readReviewedScroll(row);
       if (document === undefined) return { kind: 'unreadable' };
-      const [supports, topics, parts, recipe, pictures] = await Promise.all([
-        readSupportChecks(db, [row]),
+      const [topics, parts, recipe, pictures] = await Promise.all([
         primaryTopics(db, [row]),
         citedParts(db, row),
         gate.recipeKeyOf(row.asset_id),
         readPictureCheck(db, row.asset_id, row.revision),
       ]);
-      const support = supports.get(keyOf(row));
       return {
         kind: 'shown',
         review: {
@@ -265,10 +193,10 @@ export function makeOperatorReview(ports: {
           topic: topics.get(keyOf(row)) ?? null,
           coverage: row.mapped ? 'mapped' : 'unmapped',
           document,
-          cover: coverOfDocument(document, [OFFER_COVER_V3_SCHEMA, OFFER_COVER_V2_SCHEMA]) ?? null,
+          cover: coverOfDocument(document, [OFFER_COVER_V3_SCHEMA]) ?? null,
           parts,
-          answerCheck: answerFindingsOf(answerCheckOf(row.outcomes)),
-          supportCheck: supportFindingsOf(support),
+          answerCheck: null,
+          supportCheck: null,
           ...(pictures === null ? {} : { pictureCheck: pictureFindingsOf(pictures) }),
         },
       };

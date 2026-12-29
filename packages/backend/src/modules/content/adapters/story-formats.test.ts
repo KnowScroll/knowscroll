@@ -15,9 +15,9 @@ import { coverOfDocument } from './offer-cover.js';
 import { minVisibleMsOfParagraph } from './paragraph-facts.js';
 import { proseBlocksOf } from './prose-blocks.js';
 import { ReadingFactsSchema } from './reading-facts-schema.js';
-import { policyDocumentOf } from './release-policy-document.js';
+import { policyWordsOf } from './release-policy-document.js';
 import { canRenderScroll, renderOutlineOf } from './render-scroll.js';
-import { listingFactsOfScroll, reviewTextOfScroll } from './review-scroll.js';
+import { listingFactsOf, reviewTextOf } from './review-text.js';
 import { compiledStory, storyEvidence } from './story.fixture.js';
 import { traitsOfStored } from './stored-traits.js';
 
@@ -119,9 +119,9 @@ describe('admission and review of a scroll-document.v4', () => {
   });
 
   it('is read by an operator with what every picture shows and every passage says', () => {
-    expect(listingFactsOfScroll(MANCHESTER)).toMatchObject({ stops: MANCHESTER.paragraphs.length, calls: 0 });
+    expect(listingFactsOf(MANCHESTER)).toMatchObject({ paragraphs: MANCHESTER.paragraphs.length });
     const quote = 'CI fixture passage. Highwaymen attacked many of the coaches.';
-    const text = reviewTextOfScroll(MANCHESTER, { quotesByPart: new Map([['p2', [quote]]]), sources: ['A page'] });
+    const text = reviewTextOf(MANCHESTER, { quotesByPart: new Map([['p2', [quote]]]), sources: ['A page'] });
     for (const { id, text: words } of MANCHESTER.paragraphs) {
       expect(text).toContain(`[${id}]`);
       expect(text).toContain(words);
@@ -132,10 +132,11 @@ describe('admission and review of a scroll-document.v4', () => {
   });
 
   it('is judged by the release policy on all its words, the pictures included', () => {
-    const { readable, prose } = policyDocumentOf(story.document);
-    expect(readable).toBe(true);
-    for (const words of [MANCHESTER.title, MANCHESTER.dek, 'Oldham', ...MANCHESTER.questions, 'Johanna Schopenhauer'])
-      expect(prose).toContain(words);
+    const words = policyWordsOf(story.document);
+    for (const part of [MANCHESTER.title, MANCHESTER.dek, 'Oldham', ...MANCHESTER.questions, 'Johanna Schopenhauer'])
+      expect(words).toContain(part);
+    for (const id of [MANCHESTER_PARTS.assetId, SCROLL_SCHEMA]) expect(words).not.toContain(id);
+    expect(policyWordsOf({ schemaVersion: 'scroll-document.v3' })).toBeUndefined();
   });
 
   it('gives rooms and residents each paragraph under its own id', () => {

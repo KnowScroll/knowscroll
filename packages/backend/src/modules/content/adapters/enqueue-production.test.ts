@@ -1,28 +1,19 @@
 import type { PgBoss } from 'pg-boss';
 import { describe, expect, it, vi } from 'vitest';
-import { SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, SCROLL_PRODUCTION_V4_VERSION, TOPICS } from '../production/topics.js';
+import { SCROLL_PRODUCTION_V4_VERSION } from '../production/topics.js';
 import { makeEnqueueScrollProduction } from './enqueue-production.js';
 
-/** The queue payload carries the writer arm in its production version, and the two writers' takes are two jobs (D-477). */
-describe('sending a production job for a writer arm', () => {
-  const sent: { name: string; payload: unknown; options: { singletonKey?: string; priority?: number } }[] = [];
-  const boss = {
-    send: vi.fn((name: string, payload: unknown, options: { singletonKey?: string; priority?: number }) => {
-      sent.push({ name, payload, options });
-      return Promise.resolve('job-id');
-    }),
-  } as unknown as PgBoss;
-  const recipe = Object.keys(TOPICS)[0] as string;
-
-  it('orders a story unless a test names one of the older writers', async () => {
-    const enqueue = makeEnqueueScrollProduction(boss);
-    expect(await enqueue(recipe, 1)).toBe('queued');
-    expect(await enqueue(recipe, 1, 0, 'anthropic')).toBe('queued');
-    expect(sent.map((job) => (job.payload as { policyVersion: string }).policyVersion)).toEqual([
-      SCROLL_PRODUCTION_V4_VERSION,
-      SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
+describe('sending a production job', () => {
+  it('names the version that makes a Scroll, and each take is a job of its own', async () => {
+    const send = vi.fn((_name: string, _payload: unknown, _options: unknown) => Promise.resolve('job-id'));
+    const enqueue = makeEnqueueScrollProduction({ send } as unknown as PgBoss);
+    expect(await enqueue('seasons', 1)).toBe('queued');
+    expect(await enqueue('seasons', 2, 5)).toBe('queued');
+    const job = (take: number) => ({ v: 1, recipe: 'seasons', policyVersion: SCROLL_PRODUCTION_V4_VERSION, take });
+    const singletonKey = (take: number) => `seasons:${SCROLL_PRODUCTION_V4_VERSION}:${String(take)}`;
+    expect(send.mock.calls).toEqual([
+      ['content.produce-scroll', job(1), { singletonKey: singletonKey(1), priority: 0 }],
+      ['content.produce-scroll', job(2), { singletonKey: singletonKey(2), priority: 5 }],
     ]);
-    expect(sent[0]?.options.singletonKey).not.toBe(sent[1]?.options.singletonKey);
-    expect(sent.every((job) => job.name === 'content.produce-scroll' && job.options.priority === 0)).toBe(true);
   });
 });

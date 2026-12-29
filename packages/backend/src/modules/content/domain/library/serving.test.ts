@@ -36,6 +36,8 @@ const standing = (recipe: RecipeKey, state: ScrollProductionState): LibraryRecip
   takes: takesOf[state],
   latestTake: takesOf[state],
   attempts: 0,
+  regeneration: state === 'published' ? 'available' : 'not_published',
+  takesLeft: MAX_TAKES_PER_RECIPE - takesOf[state],
 });
 
 describe('which recipes serve a catalogue brief', () => {
@@ -199,7 +201,7 @@ describe('a take refused with asset_conflict does not count (#800, D-439)', () =
 
   it('applies to regeneration the same way', () => {
     const stand = (jobs: readonly ProductionJobState[]) =>
-      regenerationStanding({ v2: true, admitted: true, jobs, heldRevision: false });
+      regenerationStanding({ admitted: true, jobs, heldRevision: false });
     expect(stand(['refused', 'refused', 'refused'])).toBe('available');
     expect(regenerationTake('available', 3)).toBe(4);
     expect(stand(['refused', 'published', 'published', 'published'])).toBe('spent');
@@ -207,25 +209,16 @@ describe('a take refused with asset_conflict does not count (#800, D-439)', () =
   });
 
   it('plans the next number after the latest take, not after the count', () => {
-    const row = (state: ScrollProductionState, takes: number, latestTake: number): LibraryRecipeStatus => ({
-      recipe: 'seasons',
-      state,
-      takes,
-      latestTake,
-      attempts: 0,
-    });
-    expect(planLibraryProduction([row('retryable', 0, 3)]).queue).toEqual([{ recipe: 'seasons', take: 4 }]);
+    const refusedThrice: LibraryRecipeStatus = { ...standing('seasons', 'retryable'), takes: 0, latestTake: 3 };
+    expect(planLibraryProduction([refusedThrice]).queue).toEqual([{ recipe: 'seasons', take: 4 }]);
   });
 });
 
-describe('regenerating a served v2 Scroll (D-197)', () => {
-  const stand = (
-    jobs: readonly ProductionJobState[],
-    overrides: { v2?: boolean; admitted?: boolean; heldRevision?: boolean } = {},
-  ) => regenerationStanding({ v2: true, admitted: true, jobs, heldRevision: false, ...overrides });
+describe('regenerating a served Scroll (D-197)', () => {
+  const stand = (jobs: readonly ProductionJobState[], overrides: { admitted?: boolean; heldRevision?: boolean } = {}) =>
+    regenerationStanding({ admitted: true, jobs, heldRevision: false, ...overrides });
 
-  it('applies only to a v2 recipe whose Scroll is served, and says why otherwise', () => {
-    expect(stand([], { v2: false })).toBe('not_v2');
+  it('applies only to a recipe whose Scroll is served, and says why otherwise', () => {
     expect(stand([], { admitted: false })).toBe('not_published');
     expect(stand(['rejected'], { admitted: false })).toBe('not_published');
   });
@@ -249,9 +242,8 @@ describe('regenerating a served v2 Scroll (D-197)', () => {
   });
 
   it('names the take to send: the next after a finished one, the running one to resume, none otherwise', () => {
-    const states: RegenerationState[] = ['not_v2', 'not_published', 'available', 'running', 'held', 'spent', 'stopped'];
+    const states: RegenerationState[] = ['not_published', 'available', 'running', 'held', 'spent', 'stopped'];
     expect(states.map((state) => regenerationTake(state, 2))).toEqual([
-      undefined,
       undefined,
       3,
       2,
@@ -264,11 +256,9 @@ describe('regenerating a served v2 Scroll (D-197)', () => {
 
   it('queues the next take of the recipes that may be regenerated, resumes a running one and skips the rest with the reason', () => {
     const row = (recipe: RecipeKey, regeneration: RegenerationState, takes: number): LibraryRecipeStatus => ({
-      recipe,
-      state: 'published',
+      ...standing(recipe, 'published'),
       takes,
       latestTake: takes,
-      attempts: 0,
       regeneration,
     });
     const plan = planRegeneration([
@@ -276,7 +266,6 @@ describe('regenerating a served v2 Scroll (D-197)', () => {
       row('seasons-hemispheres', 'running', 2),
       row('seasons-limits', 'held', 2),
       row('seasons-elsewhere', 'spent', 3),
-      row('tides', 'not_v2', 0),
       row('greenhouse', 'not_published', 0),
       row('cardiac-cycle', 'stopped', 1),
       row('dns-lookup', 'available', 0),
@@ -289,16 +278,9 @@ describe('regenerating a served v2 Scroll (D-197)', () => {
     expect(plan.skipped).toEqual([
       { recipe: 'seasons-limits', reason: 'held' },
       { recipe: 'seasons-elsewhere', reason: 'spent' },
-      { recipe: 'tides', reason: 'not_v2' },
       { recipe: 'greenhouse', reason: 'not_published' },
       { recipe: 'cardiac-cycle', reason: 'stopped' },
     ]);
-  });
-
-  it('treats a status with no regeneration state as not regenerable, never as available', () => {
-    const plan = planRegeneration([{ recipe: 'seasons', state: 'published', takes: 1, latestTake: 1, attempts: 0 }]);
-    expect(plan.queue).toEqual([]);
-    expect(plan.skipped).toEqual([{ recipe: 'seasons', reason: 'not_v2' }]);
   });
 });
 
@@ -356,8 +338,8 @@ describe('which recipe to produce, with stored recipes among them', () => {
 
   it('queues a stored recipe for a library run in the order it is given', () => {
     const rows: LibraryRecipeStatus[] = [
-      { recipe: 'gen-new-11111111', state: 'not_started', takes: 0, latestTake: 0, attempts: 0 },
-      { recipe: 'tides', state: 'not_started', takes: 0, latestTake: 0, attempts: 0 },
+      { ...standing('tides', 'not_started'), recipe: 'gen-new-11111111' },
+      standing('tides', 'not_started'),
     ];
     expect(planLibraryProduction(rows).queue.map((send) => send.recipe)).toEqual(['gen-new-11111111', 'tides']);
   });

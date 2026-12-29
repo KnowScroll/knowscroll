@@ -1,52 +1,28 @@
 import type { Kysely } from 'kysely';
-import { jobConsumer, type createBoss, type JobConsumer } from '@knowscroll/backend/infrastructure/jobs';
+import { jobConsumer, type JobConsumer } from '@knowscroll/backend/infrastructure/jobs';
 import type { WorkerConfig } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import {
-  checkLibrarySupportQueue,
-  produceAnswerQueue,
-  produceScrollQueue,
-  sweepLibrarySupportQueue,
-  type ProduceScrollJob,
-} from '@knowscroll/backend/modules/content';
-import {
-  makeCheckLibrarySupport,
-  makeEnqueueLibrarySupport,
-  makeReviewGate,
-  makeRunLibrarySupportCheck,
-  makeRunScrollProduction,
-  makeSweepLibrarySupport,
-  produceScrollUseCase,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { produceScrollQueue, type ProduceScrollJob } from '@knowscroll/backend/modules/content';
+import { makeRunScrollProduction, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ProductionReasoningHarness, WithProductionScope } from '@knowscroll/backend/reasoning';
 import { storyArmOf } from './story-arm.js';
 
 /**
- * The `content.produce-scroll` and `content.produce-answer` consumers (D-037, D-267). They run the same delivery on two
- * queues. They are registered only when the worker holds the production grant (`KS_REASONING_PRODUCTION_ENABLED`), so a
- * worker without it leaves the jobs queued for one that does, instead of failing and dead-lettering them. The delivery
- * runs the same use case as the operator's `content produce-scroll` and logs only the recipe key, the outcome code and
+ * The `content.produce-scroll` consumer (D-037). It is registered only when the worker holds the production grant
+ * (`KS_REASONING_PRODUCTION_ENABLED`), so a worker without it leaves the jobs queued for one that does, instead of failing and dead-lettering
+ * them. The delivery runs the same use case as the operator's `content produce-scroll` and logs only the recipe key, the outcome code and
  * counts.
- *
- * It also runs the support check of a held library Scroll (D-415) on the same grant: `content.check-library-support` checks one
- * revision and `content.sweep-library-support` (a cron every ten minutes) hands over every held revision that has none. No check reads a story:
- * its sentences were proved while it was written (D-526). The check is background work that only informs the operator's read.
  */
 export function scrollProductionConsumers(deps: {
   readonly config: WorkerConfig;
   readonly db: Kysely<Database>;
-  readonly boss: ReturnType<typeof createBoss>;
   readonly harness: ProductionReasoningHarness;
   readonly withScope: WithProductionScope;
   readonly logEvent: LogEvent;
 }): readonly JobConsumer<unknown>[] {
   const { config, logEvent } = deps;
   if (!config.reasoning.productionEnabled) return [];
-  const gate = makeReviewGate(deps.db);
-  /** The recipe key a log line names; a failed read never fails a delivery whose result is already stored. */
-  const recipeOf = async (assetId: string): Promise<string> =>
-    (await gate.recipeKeyOf(assetId).catch(() => null)) ?? 'unknown_recipe';
   const authority = { scopeId: 'scroll-supply', generation: config.scrollProductionGeneration } as const;
   const story = storyArmOf({
     db: deps.db,
@@ -62,23 +38,16 @@ export function scrollProductionConsumers(deps: {
       authority,
       withScope: deps.withScope,
       harness: deps.harness,
-      model: config.reasoning.minimax?.model ?? 'none',
       ...(story === undefined ? {} : { story }),
     }),
-    { madeToOrderEnabled: config.madeToOrderEnabled, arms: story === undefined ? [] : ['story'] },
+    { makesStories: story !== undefined },
   );
-  const enqueueSupportCheck = makeEnqueueLibrarySupport(deps.boss);
-  const runSupportCheck = makeRunLibrarySupportCheck(
-    makeCheckLibrarySupport({ db: deps.db, authority, withScope: deps.withScope, harness: deps.harness }),
-  );
-  const sweepSupportChecks = makeSweepLibrarySupport({ db: deps.db, enqueue: enqueueSupportCheck });
   const deliver = async (
     job: ProduceScrollJob,
     delivery: Parameters<typeof run>[1],
-    madeToOrderQueue = false,
   ): Promise<void> => {
     const startedAt = performance.now();
-    const outcome = await run(job, delivery, madeToOrderQueue);
+    const outcome = await run(job, delivery);
     const durationMs = Math.round(performance.now() - startedAt);
     if (outcome.kind === 'skipped') {
       logEvent('content.scroll_production_finished', {
@@ -98,44 +67,5 @@ export function scrollProductionConsumers(deps: {
       durationMs,
     });
   };
-  return [
-    jobConsumer(produceScrollQueue, deliver),
-    // Every job of this queue is a Scroll made to order: it is held to the made-to-order switch whatever its key says (D-436).
-    jobConsumer(produceAnswerQueue, (job, delivery) => deliver(job, delivery, true)),
-    jobConsumer(checkLibrarySupportQueue, async (job, delivery) => {
-      const startedAt = performance.now();
-      const outcome = await runSupportCheck(job, delivery);
-      const durationMs = Math.round(performance.now() - startedAt);
-      if (outcome.kind === 'skipped') {
-        logEvent('content.library_support_checked', {
-          context: await recipeOf(job.assetId),
-          outcome: 'skipped',
-          reasonCode: outcome.reason,
-          revision: job.revision,
-          durationMs,
-        });
-        return;
-      }
-      const { result } = outcome;
-      const stored = result.kind === 'stored' || result.kind === 'reused' ? result.check : undefined;
-      const reason =
-        result.kind === 'not_found'
-          ? result.reason
-          : result.kind === 'paused'
-            ? result.code
-            : (stored?.code ?? undefined);
-      logEvent('content.library_support_checked', {
-        context: await recipeOf(job.assetId),
-        outcome: result.kind,
-        ...(reason === undefined ? {} : { reasonCode: reason }),
-        revision: job.revision,
-        count: result.kind === 'stored' ? result.requests : 0,
-        durationMs,
-      });
-    }),
-    jobConsumer(sweepLibrarySupportQueue, async () => {
-      const { queued } = await sweepSupportChecks();
-      if (queued > 0) logEvent('content.library_support_swept', { count: queued });
-    }),
-  ];
+  return [jobConsumer(produceScrollQueue, deliver)];
 }
