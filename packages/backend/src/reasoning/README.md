@@ -400,8 +400,7 @@ What a module hands in and gets back, and the checks of step 1, are in `applicat
    `role_invalid`) and a request that carries the first repair's kept answer (the findings alone are not a second repair), so it
    exists only for nonpersonal production: a personal ledger keeps no refused answer and sends none (`reasoning-harness.test.ts`). Its step is `repair2` (`repair2.2`, … when an attempt of it sent nothing and is replaced, as
    for `primary` and `repair`); `production_attempts.step` is free text under the unique `(scope_id, run_id, step)`, so it
-   needed no migration. The Scroll writer's three roles are the only users (`content.scroll-writer`, `content.scroll-stager`, for
-   `copied_passage`).
+   needed no migration. No role uses it today: its users were the writers of the old Scrolls (D-536).
 
 **Purge.** Before the first attempt a proposal may delete expired protected request bytes, so
 expiry does not depend on the scheduled job being on time. It is ledger-owned bookkeeping in its own

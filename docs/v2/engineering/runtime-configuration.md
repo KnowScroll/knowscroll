@@ -234,7 +234,7 @@ whatever this is set to, so switching back and forth strands nothing, and `compo
 
 `KS_CONTENT_AUTO_RELEASE_ENABLED` (worker, 0/1, default 0 in every world; any other value is refused at start): the kill switch of the release policy of held
 library Scrolls (#674, D-418). Off, `content.sweep-release-policy` finishes having read nothing. On, it releases a held Scroll of a topic a person approved when
-the answer check and the library support check of this build's checker version passed and nothing is sensitive, through the review gate as `policy:<name>`.
+the story's own fact check of this build's version passed and nothing is sensitive, through the review gate as `policy:<name>`.
 `KS_CONTENT_AUTO_RELEASE_DAILY_CAP` (worker, 1 to 500, default 5): the most Scrolls it releases per UTC day. Set the switch to `0` and restart the worker to stop it;
 `content policy withdraw` takes a released Scroll down. Neither is set by the Ansible role: a world stays off until its environment file sets the switch.
 
