@@ -14,6 +14,7 @@ import { drawSeed } from './seed.js';
 import { drawSteam } from './steam.js';
 import { drawStream } from './stream.js';
 import { drawSun } from './sun.js';
+import { drawThorn } from './thorn.js';
 import { drawWater } from './water.js';
 
 /** The pieces of nature and of the body, and who draws them. */
@@ -34,5 +35,6 @@ export const NATURE_PIECE_ART = {
   seed: drawSeed,
   leaf: drawLeaf,
   crystal: drawCrystal,
+  thorn: drawThorn,
   ...BODY_PIECE_ART,
 };

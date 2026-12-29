@@ -65,11 +65,17 @@ export const NATURE_PIECES = {
   seed: { ratio: 0.8, states: ['asleep', 'sprouting'], words: 'a seed' },
   leaf: { ratio: 1.6, states: ['whole', 'wilted'], words: 'a leaf' },
   crystal: { ratio: 1, states: ['whole', 'melting'], words: 'a crystal' },
+  thorn: {
+    ratio: 0.6,
+    states: ['whole'],
+    words: 'a thorn',
+    note: 'a thorn or a splinter of wood, its point down; turn it for another way; slide it into a wall or skin',
+  },
   cell: {
     states: ['resting', 'reaching', 'burst'],
     open: true,
     words: 'a cell',
-    note: 'soft, with a kernel at its left; reaching puts out two arms to the right; once it has closed around something it is resting again, with a pocket inside; put what is inside after it',
+    note: 'soft, with a kernel at its left; also a white blood cell that hunts and swallows: reaching puts out two arms to the right; once it has closed around something it is resting again, with that thing or a pocket inside; put what is inside after it',
   },
   'red-cell': { ratio: 1.5, states: ['whole'], words: 'a red blood cell' },
   skin: {
