@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import { encounterFixture, type EncounterFixtureOptions, readCover } from './encounter-fixture';
+import { encounterFixture, readCover } from './encounter-fixture';
 
 /**
  * The end of a v2 Scroll in the production export: the summary, the limits one tap away as "Small print", the ways
@@ -23,12 +23,12 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: join(shotsFolder, `${name}.png`) });
 }
 
-async function open(page: Page, viewport = phone, play: EncounterFixtureOptions['play'] = {}) {
+async function open(page: Page, viewport = phone, recordingPaused = false) {
   const served = await encounterFixture(page, 'scroll', {
     series: true,
     viewport,
     scrollDocument: seasons as unknown as Record<string, unknown>,
-    play,
+    recordingPaused,
   });
   await page.goto('/explore');
   await readCover(page);
@@ -114,9 +114,9 @@ test('Small print opens the limits aside on the end plate where the person is, a
 });
 
 /** Reads the opening for a while and lets the recorder's periodic report fall due, as a person who has been reading. */
-async function readForAWhile(page: Page, play: EncounterFixtureOptions['play']) {
+async function readForAWhile(page: Page, recordingPaused: boolean) {
   await page.clock.install();
-  const served = await open(page, phone, play);
+  const served = await open(page, phone, recordingPaused);
   // Real time, so the first screen is measured before the fake clock moves on.
   await page.waitForTimeout(100);
   await page.clock.fastForward(3_000);
@@ -126,14 +126,14 @@ async function readForAWhile(page: Page, play: EncounterFixtureOptions['play']) 
 }
 
 test('with recording on, a while of reading reaches the recorder', async ({ page }) => {
-  const { observed } = await readForAWhile(page, {});
+  const { observed } = await readForAWhile(page, false);
   await expect.poll(() => observed.map((event) => event.kind)).toContain('scroll.block_coverage');
 });
 
 test('with recording paused the essay still reads and the end plate still leads on, and nothing is reported', async ({
   page,
 }) => {
-  const { observed } = await readForAWhile(page, { recordingPaused: true });
+  const { observed } = await readForAWhile(page, true);
   // Nothing is sent, so there is nothing to wait for: the report above is where it would have gone (the test before
   // shows the same reading arriving when recording is on).
   await page.waitForTimeout(500);

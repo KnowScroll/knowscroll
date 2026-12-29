@@ -190,12 +190,10 @@ export function StorySurface(props: ScrollReaderSurfaceProps & { readonly scroll
           onClose={close}
           input={{
             ask,
-            canChallenge: false,
             hasPlainerWords: false,
             hasSmallPrint: false,
             view,
             act: {
-              challenge: () => undefined,
               toggleTextVersion: () => void reader.current?.toggleTextVersion(),
               toggleSimpler: () => undefined,
               smallPrint: () => undefined,

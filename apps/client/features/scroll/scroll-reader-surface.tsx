@@ -21,13 +21,11 @@ import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
 import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
-import { challengeCallOf } from '../sharing/challenge-call';
-import { ChallengeSheet } from '../sharing/challenge-sheet';
 import { ShareStopSheet } from '../threads/share-stop-sheet';
 import { MoreSheetBody } from './more-sheet';
 import { reportTargetOf } from './report-target';
 import { whyNoMomentAt } from './scroll-moment';
-import { isEssay, isScrollV2, isStory, type OpenedEssay } from './scroll-session';
+import { isEssay, isStory, type OpenedEssay } from './scroll-session';
 import { StorySurface } from './story-surface';
 import type { ScrollReaderSurfaceProps } from './reader-surface-props';
 import { assignRef } from './assign-ref';
@@ -70,7 +68,6 @@ function EssaySurface({
   const askMove = madeToOrder ? moves.ask : undefined;
   const makeScrollMove = madeToOrder ? moves.makeScroll : undefined;
   const [moreOpen, setMoreOpen] = useState(false);
-  const [challenging, setChallenging] = useState(false);
   // Share a moment (D-292): the stop on screen when the person opened More, shared as a snippet.
   const [momentStop, setMomentStop] = useState<string | undefined>();
   const [sharingMoment, setSharingMoment] = useState(false);
@@ -103,9 +100,6 @@ function EssaySurface({
   const { breakpoint } = useDisplay();
   const onHint = usePartsHint();
   const { document } = scroll;
-  // The Scroll as a v2 one, where a move needs its calls; a v3 Scroll has none.
-  const withCalls = isScrollV2(scroll) ? scroll : undefined;
-  const canChallenge = withCalls !== undefined && challengeCallOf(withCalls.document) !== undefined;
   const noMoment = whyNoMomentAt(scroll, stopNow);
   const model = useMemo(
     () =>
@@ -135,13 +129,7 @@ function EssaySurface({
           livePictures={scroll.livePictures}
           observer={observer}
           paused={
-            paused === true ||
-            moreOpen ||
-            challenging ||
-            sharingMoment ||
-            sharingScroll ||
-            smallPrintOpen ||
-            reporting !== undefined
+            paused === true || moreOpen || sharingMoment || sharingScroll || smallPrintOpen || reporting !== undefined
           }
           initialStopId={initialStopId}
           handleRef={readerRef}
@@ -160,7 +148,6 @@ function EssaySurface({
             wayOn: moves.nextPart?.onPress,
             previousPart: moves.previousPart,
             nextTopic: moves.nextTopic,
-            challenge: canChallenge ? () => setChallenging(true) : undefined,
             like: moves.like?.onPress,
             save: moves.save?.onPress,
             shareMoment: openMoment,
@@ -233,12 +220,10 @@ function EssaySurface({
           onClose={() => setMoreOpen(false)}
           input={{
             ask: askMove,
-            canChallenge,
             hasPlainerWords: true,
             hasSmallPrint: limits !== undefined,
             view: readerView,
             act: {
-              challenge: () => setChallenging(true),
               toggleTextVersion: () => void reader.current?.toggleTextVersion(),
               toggleSimpler: () => void reader.current?.toggleSimpler(),
               smallPrint: () => setSmallPrintOpen(true),
@@ -279,9 +264,6 @@ function EssaySurface({
         {reporting === undefined ? null : (
           <FeedbackSheetBody target={reporting} start="content_error" onClose={() => setReporting(undefined)} />
         )}
-      </BottomSheet>
-      <BottomSheet visible={challenging} title="Challenge a friend" onClose={() => setChallenging(false)}>
-        {withCalls === undefined ? null : <ChallengeSheet scroll={withCalls} onClose={() => setChallenging(false)} />}
       </BottomSheet>
     </View>
   );

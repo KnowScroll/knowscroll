@@ -64,11 +64,6 @@ export interface ChatHistory<M extends Placed> {
   /** Reads the messages around one that a search found, unless it is there. Says whether it is there now. */
   readonly openAt: (sequence: number, around: string) => Promise<boolean>;
   readonly between: () => Promise<void>;
-  /**
-   * Reads one held message again, with the page it came on. False when that page didn't come, and when the message came with
-   * the chat itself: then reading the chat afresh brings it.
-   */
-  readonly again: (sequence: number) => Promise<boolean>;
 }
 
 /**
@@ -83,8 +78,6 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
   let moves = 0;
   /** Counts the places that were asked for: the last one is where the person wants to be. */
   let openings = 0;
-  /** Where each page that was read by its cursor begins and ends. */
-  let pages: { readonly first: number; readonly last: number; readonly cursor: string }[] = [];
 
   function changed(next: HeldMessages<M> = held): void {
     held = next;
@@ -105,9 +98,6 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
       if (asked !== moves) return undefined;
       if (page.status === 'unavailable') options.unavailable();
       if (page.status !== 'ready') return undefined;
-      const [first, last] = [page.messages[0], page.messages.at(-1)];
-      if (first !== undefined && last !== undefined)
-        pages = [...pages, { first: first.sequence, last: last.sequence, cursor }];
       return page;
     } catch (error) {
       if (asked === moves) options.failed(error);
@@ -119,10 +109,7 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
     read(snapshot) {
       const first = held.messages[0]?.sequence;
       const next = holdNewest(held, snapshot);
-      if (first !== undefined && !holds(next, first)) {
-        moves++;
-        pages = [];
-      }
+      if (first !== undefined && !holds(next, first)) moves++;
       changed(next);
       return (
         next.messages.length > snapshot.messages.length || next.messages[0]?.sequence !== snapshot.messages[0]?.sequence
@@ -130,7 +117,6 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
     },
     startOver(snapshot) {
       moves++;
-      pages = [];
       changed(holdNewest<M>(nothingHeld, snapshot));
     },
     changes: (messages) => changed(holdChanges(held, messages)),
@@ -166,14 +152,6 @@ export function createChatHistory<M extends Placed>(options: ChatHistoryOptions<
       const page = await read(held.gap.cursor);
       loadingBetween = false;
       changed(page === undefined ? held : holdBetween(held, page));
-    },
-    async again(sequence) {
-      const from = pages.findLast((page) => page.first <= sequence && page.last >= sequence);
-      if (from === undefined) return false;
-      const page = await read(from.cursor);
-      if (page === undefined) return false;
-      changed(holdChanges(held, page.messages));
-      return true;
     },
   };
 }

@@ -48,8 +48,7 @@ export function pressKey(
       return run(commands.shareMoment);
     case 'report':
       return run(commands.report);
-    // A Scroll has no calls, no plainer words and no small print. The older readers have, until they go.
-    case 'challenge':
+    // A Scroll has no plainer words and no small print. The older readers have, until they go.
     case 'small-print':
     case 'simpler':
       return false;

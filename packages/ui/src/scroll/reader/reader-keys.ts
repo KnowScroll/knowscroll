@@ -12,7 +12,6 @@ export type ReaderKey =
   | { readonly action: 'like' }
   | { readonly action: 'save' }
   | { readonly action: 'share-moment' }
-  | { readonly action: 'challenge' }
   | { readonly action: 'simpler' }
   | { readonly action: 'small-print' }
   | { readonly action: 'report' };
@@ -37,7 +36,6 @@ const BY_KEY: Readonly<Record<string, ReaderKey>> = {
   // Like is the dock's first control (D-429).
   l: { action: 'like' },
   h: { action: 'share-moment' },
-  c: { action: 'challenge' },
   'Shift+S': { action: 'simpler' },
   p: { action: 'small-print' },
   r: { action: 'report' },

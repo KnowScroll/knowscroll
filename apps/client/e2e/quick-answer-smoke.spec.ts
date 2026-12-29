@@ -38,7 +38,7 @@ async function audit(page: Page) {
 async function open(
   page: Page,
   viewport = phone,
-  options: Pick<EncounterFixtureOptions, 'quickAnswers' | 'play'> = {},
+  options: Pick<EncounterFixtureOptions, 'quickAnswers' | 'recordingPaused'> = {},
 ) {
   const served = await encounterFixture(page, 'scroll', {
     series: true,
@@ -228,7 +228,7 @@ for (const viewport of [phone, desktop]) {
   });
 
   test(`while recording is paused nothing is sent and the card says why, at ${size}`, async ({ page }) => {
-    const served = await open(page, viewport, { play: { recordingPaused: true } });
+    const served = await open(page, viewport, { recordingPaused: true });
     const card = await ask(page);
     await expect(card.getByTestId('quick-answer-unavailable')).toContainText('off while recording is paused');
     await expect(card.getByRole('button', { name: 'Make it a full Scroll' })).toHaveCount(0);

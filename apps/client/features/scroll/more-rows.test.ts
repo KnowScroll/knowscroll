@@ -8,7 +8,6 @@ const view: ReaderView = {
   textVersionOn: false,
 };
 const act = {
-  challenge: jest.fn(),
   toggleTextVersion: jest.fn(),
   toggleSimpler: jest.fn(),
   smallPrint: jest.fn(),
@@ -16,7 +15,6 @@ const act = {
 };
 const everything: MoreRowInput = {
   ask: jest.fn(),
-  canChallenge: true,
   hasPlainerWords: true,
   hasSmallPrint: true,
   view,
@@ -25,11 +23,10 @@ const everything: MoreRowInput = {
 const idsOf = (input: MoreRowInput) => moreRowsOf(input).map((row) => row.id);
 
 describe('the rows of the ••• sheet (D-429)', () => {
-  it('are six, Ask about this first, each with a sub-line and a key', () => {
+  it('are five, Ask about this first, each with a sub-line and a key', () => {
     const rows = moreRowsOf(everything);
     expect(rows.map((row) => [row.title, row.keyName])).toEqual([
       ['Ask about this', 'A'],
-      ['Challenge a friend', 'C'],
       ['Text version', 'T'],
       ['Simpler (this screen)', '⇧S'],
       ['Small print', 'P'],
@@ -59,10 +56,9 @@ describe('the rows of the ••• sheet (D-429)', () => {
 
   it('leave out what cannot work on this Scroll or screen, and keep the rest in order', () => {
     expect(idsOf({ ...everything, ask: undefined })).not.toContain('ask');
-    expect(idsOf({ ...everything, canChallenge: false })).not.toContain('challenge');
     expect(idsOf({ ...everything, hasSmallPrint: false })).not.toContain('small-print');
     expect(idsOf({ ...everything, view: { ...view, hasTextVersion: false } })).not.toContain('text-version');
-    expect(idsOf({ ...everything, ask: undefined, canChallenge: false, hasSmallPrint: false })).toEqual([
+    expect(idsOf({ ...everything, ask: undefined, hasSmallPrint: false })).toEqual([
       'text-version',
       'simpler',
       'report',

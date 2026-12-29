@@ -1,30 +1,16 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DisplayProvider } from '@knowscroll/ui';
-import stageDocument from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import pictureDocument from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
-import { beatsOfV3, type ScrollDocumentV2, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
 import { EncounterOverlay } from '../encounter/encounter-overlay';
-import type { OpenedScrollFolio, OpenedScrollV2 } from '../scroll/scroll-session';
+import { openedSample, sampleScroll } from '../scroll/opened-scroll.fixture';
 import { RequestPanel } from './request-panel';
 import { requestHarness } from './request-session.fixture';
 
-/** The labelled CI fixture, opened as the encounter opens a v2 Scroll (never product content). */
-const scroll: OpenedScrollV2 = {
-  exposureId: 'fixture-exposure',
-  assetId: 'fixture-asset',
-  assetRevision: 2,
-  document: stageDocument as unknown as ScrollDocumentV2,
-  degradedEssential: [],
-};
-const questions = (stageDocument as unknown as ScrollDocumentV2).askSuggestions;
+const { questions } = sampleScroll;
+const paragraph = sampleScroll.paragraphs[2]!;
 
-function sheet(
-  h: ReturnType<typeof requestHarness>,
-  close: () => void = jest.fn(),
-  from: { readonly scroll: OpenedScrollFolio; readonly stopId: string } = { scroll, stopId: 'call-delhi' },
-) {
-  h.session.show('ask', { stopId: from.stopId });
+function sheet(h: ReturnType<typeof requestHarness>, close: () => void = jest.fn()) {
+  h.session.show('ask', { stopId: paragraph.id });
   return (
     <SafeAreaProvider
       initialMetrics={{
@@ -34,7 +20,7 @@ function sheet(
     >
       <DisplayProvider value={{ width: 390, textScale: 1 }}>
         <EncounterOverlay label="Ask for something" presentation="sheet" onClose={close}>
-          <RequestPanel session={h.session} onClose={close} ask={{ scroll: from.scroll }} />
+          <RequestPanel session={h.session} onClose={close} ask={{ scroll: openedSample }} />
         </EncounterOverlay>
       </DisplayProvider>
     </SafeAreaProvider>
@@ -71,6 +57,21 @@ describe('the Ask sheet (D1)', () => {
       expect(screen.queryByText(/\/280/)).toBeNull();
       await fireEvent.changeText(input, 'x'.repeat(240));
       expect(screen.getByText('240/280')).toBeTruthy();
+    } finally {
+      await screen.unmount();
+      await act(() => h.scope.end());
+    }
+  });
+
+  it('sends a question with the paragraph on screen', async () => {
+    const h = requestHarness();
+    const screen = await render(sheet(h));
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: `Ask: ${questions[0]}` }));
+      await waitFor(() => expect(posts(h)).toHaveLength(1));
+      expect(posts(h)[0]!.body).toMatchObject({
+        intent: { kind: 'ask', anchor: { kind: 'stop', stopId: paragraph.id }, question: questions[0] },
+      });
     } finally {
       await screen.unmount();
       await act(() => h.scope.end());
@@ -240,50 +241,6 @@ describe('the Ask sheet (D1)', () => {
       expect(screen.getByText('FROM WHAT YOU JUST READ')).toBeTruthy();
       await fireEvent.changeText(screen.getByLabelText('Ask a question'), '   ');
       expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    } finally {
-      await screen.unmount();
-      await act(() => h.scope.end());
-    }
-  });
-});
-
-describe('the Ask sheet on a document v3 Scroll', () => {
-  const document3 = pictureDocument as unknown as ScrollDocumentV3;
-  const scroll3: OpenedScrollFolio = {
-    exposureId: 'fixture-exposure',
-    assetId: 'fixture-asset',
-    assetRevision: 2,
-    document: document3,
-    degradedEssential: [],
-  };
-  const beat = beatsOfV3(document3)[2]!;
-
-  it('offers the Scroll own questions and sends one anchored to the beat on screen', async () => {
-    const h = requestHarness();
-    const screen = await render(sheet(h, jest.fn(), { scroll: scroll3, stopId: beat.id }));
-    try {
-      for (const question of document3.askSuggestions)
-        expect(screen.getByRole('button', { name: `Ask: ${question}` })).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: `Ask: ${document3.askSuggestions[0]!}` }));
-      await waitFor(() => expect(posts(h)).toHaveLength(1));
-      expect(posts(h)[0]!.body).toMatchObject({
-        intent: { kind: 'ask', anchor: { kind: 'stop', stopId: beat.id }, question: document3.askSuggestions[0] },
-      });
-    } finally {
-      await screen.unmount();
-      await act(() => h.scope.end());
-    }
-  });
-
-  it('makes the wait with no puzzle, because a v3 Scroll has no call to play', async () => {
-    const h = requestHarness();
-    const screen = await render(sheet(h, jest.fn(), { scroll: scroll3, stopId: beat.id }));
-    try {
-      await fireEvent.press(screen.getByRole('button', { name: `Ask: ${document3.askSuggestions[0]!}` }));
-      await waitFor(() => expect(h.session.getState().status?.status).toBe('preparing'));
-      expect(screen.getByText('Making it now')).toBeTruthy();
-      expect(screen.queryByTestId('ask-puzzle')).toBeNull();
-      expect(screen.queryByText('MEANWHILE · 20-SECOND PUZZLE')).toBeNull();
     } finally {
       await screen.unmount();
       await act(() => h.scope.end());

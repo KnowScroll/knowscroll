@@ -16,7 +16,7 @@ import { useThreadInbox } from './use-thread-inbox';
 function noMomentWords(reason: NoMoment): string {
   switch (reason) {
     case 'call':
-      return 'A call would give its answer away, so it can’t be shared as a moment. Challenge a friend sends it without one.';
+      return 'A call would give its answer away, so it can’t be shared as a moment.';
     case 'too_long':
       return 'These words are too many to share as a moment.';
     case 'no_stop':

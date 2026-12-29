@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { partLine, partTitle, placeDay, placeWords, waitingWords, type ThreadStanding } from '@knowscroll/client-core';
 import type {
   PublicPersonRef,
-  ThreadCall,
   ThreadEpisode,
   ThreadInvite,
   ThreadParticipant,
@@ -13,7 +12,6 @@ import { opacity, radius, spacing, universe, youColour } from '@knowscroll/desig
 import { CardButton, SwitchRow, Tag, Text, useFocusRing } from '@knowscroll/ui';
 import { CardLabel, cardStyles, Question, WayOut } from '../conversations/name-card-parts';
 import { PersonAvatar } from '../conversations/person-avatar';
-import { CallChip } from './call-chip';
 import type { PlayingPart } from './next-part-button';
 import { World } from './world';
 
@@ -30,7 +28,6 @@ export interface ThreadActions {
   /** Friends who were invited after the thread began, and by whom (D-510). */
   readonly invites: readonly ThreadInvite[];
   readonly places: readonly ThreadPlace[];
-  readonly calls: readonly ThreadCall[];
   readonly muted: boolean;
   /** The person's own "Hide where I am", and whether it can be changed now. Absent where nobody has a place. */
   readonly hiding:
@@ -41,8 +38,6 @@ export interface ThreadActions {
   readonly onOpen: (episode: ThreadEpisode) => void;
   /** Opens the sheet of a part. */
   readonly onPart: (episode: ThreadEpisode) => void;
-  /** Opens the call before a part. */
-  readonly onCall: (part: number) => void;
   /** Offered once the thread has several branches (X04). */
   readonly onMap: (() => void) | undefined;
   readonly onMute: (muted: boolean) => void;
@@ -65,16 +60,13 @@ function PartRow({
   episode,
   size,
   chat,
-  leaving,
 }: {
   readonly episode: ThreadEpisode;
   readonly size: number;
   readonly chat: ThreadActions;
-  readonly leaving: Leaving;
 }) {
-  const { standing, places, participants, calls, onPart, onCall } = chat;
+  const { standing, places, participants, onPart } = chat;
   const focus = useFocusRing('onLight');
-  const call = calls.find((entry) => entry.part === episode.part);
   const next = episode === standing.next;
   const line = partLine(episode, standing, places);
   const updated = episode.state === 'corrected';
@@ -126,13 +118,11 @@ function PartRow({
           </Pressable>
         )}
       </View>
-      {/* Beside the row and not in it: a press on the chip opens the call, not the part. */}
-      {call === undefined ? null : <CallChip call={call} onOpen={() => leaving(() => onCall(call.part))} />}
     </View>
   );
 }
 
-/** Every part with who is there and its call, then the person's own "Hide where I am". */
+/** Every part with who is there, then the person's own "Hide where I am". */
 export function PartList({
   size,
   leaving,
@@ -145,7 +135,7 @@ export function PartList({
       <CardLabel>{label}</CardLabel>
       <View role="list" accessibilityLabel={label}>
         {episodes.map((episode) => (
-          <PartRow key={episode.assetId} episode={episode} size={size} chat={chat} leaving={leaving} />
+          <PartRow key={episode.assetId} episode={episode} size={size} chat={chat} />
         ))}
       </View>
       {onMap === undefined ? null : (

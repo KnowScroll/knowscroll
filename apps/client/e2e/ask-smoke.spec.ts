@@ -7,7 +7,7 @@ import { encounterFixture, id, type EncounterFixtureOptions, readCover } from '.
 
 /**
  * Ask from here (D1, D-218) in the production export: the sheet over a Scroll that has stops, the questions the Scroll
- * itself suggests, the honest wait with its puzzle, the typical time only when one was measured, the ready and
+ * itself suggests, the honest wait, the typical time only when one was measured, the ready and
  * could-not-prepare states (E07), and an ask that is off while recording is paused. The document is the labelled CI
  * fixture `seasons-stage-ci` and the request routes are authored HTTP fixtures, so this proves what the screen sends
  * and shows, not what the server decides (`tests/integration/modules/supply-ask.test.ts` is the backend).
@@ -16,7 +16,11 @@ const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
 const suggestions = seasons.askSuggestions;
 
-async function open(page: Page, viewport = phone, options: Pick<EncounterFixtureOptions, 'requests' | 'play'> = {}) {
+async function open(
+  page: Page,
+  viewport = phone,
+  options: Pick<EncounterFixtureOptions, 'requests' | 'recordingPaused'> = {},
+) {
   const served = await encounterFixture(page, 'scroll', {
     series: true,
     viewport,
@@ -171,33 +175,6 @@ for (const viewport of [phone, desktop]) {
   });
 }
 
-test('the puzzle is one of the Scroll’s own calls, played in place: a right pick is a spark, a wrong pick a Plot twist', async ({
-  page,
-}) => {
-  const served = await open(page);
-  await openAsk(page);
-  await page.getByRole('button', { name: `Ask: ${suggestions[1]}` }).click();
-  const puzzle = page.getByTestId('ask-puzzle');
-  await expect(puzzle.getByText('MEANWHILE · 20-SECOND PUZZLE')).toBeVisible();
-  await expect(puzzle.getByRole('radio')).toHaveCount(3);
-  await puzzle.getByRole('radio').nth(1).click();
-  await expect(page.getByTestId('ask-puzzle-reveal')).toBeVisible();
-  // A pick is judged by the play layer from the revision, as in the reader: only the lock is sent.
-  await expect.poll(() => served.commands.filter((command) => command.path === '/v1/play/calls/lock').length).toBe(1);
-  const lock = served.commands.find((command) => command.path === '/v1/play/calls/lock')!;
-  expect(Object.keys(lock.body).sort()).toEqual([
-    'assetId',
-    'commandId',
-    'option',
-    'recordingGeneration',
-    'revision',
-    'stopId',
-  ]);
-  // The ask itself is not play and not reading: only the one lock the person made.
-  expect(served.observed.filter((event) => event.kind === 'interaction')).toEqual([]);
-  await expect(puzzle.getByRole('radio').first()).toBeDisabled();
-});
-
 test('a typical time appears only when the server measured one', async ({ page }) => {
   await open(page, phone, { requests: { typicalSeconds: 150 } });
   await openAsk(page);
@@ -307,7 +284,7 @@ for (const [outcome, name, words] of [
     });
 
 test('while recording is paused the ask is off, says why, and sends nothing', async ({ page }) => {
-  const served = await open(page, phone, { play: { recordingPaused: true } });
+  const served = await open(page, phone, { recordingPaused: true });
   await openAsk(page);
   const sheet = page.getByRole('dialog', { name: 'Ask for something' });
   await expect(sheet.getByTestId('ask-paused')).toContainText('off while recording is paused');

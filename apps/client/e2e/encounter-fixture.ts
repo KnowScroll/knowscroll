@@ -5,15 +5,12 @@ import {
   OFFER_COVER_V3_SCHEMA,
   type EncounterOffer,
   type ExposureContextResponse,
-  type ScrollResults,
 } from '@knowscroll/contracts';
 import {
   beatsOfV3,
-  callsOf,
   coverFrameOfV3,
   coverOf as firstPictureOf,
   readingMinutesOf,
-  tallyOf,
   type LivePicture,
   type PictureStyleId,
   type Scroll,
@@ -81,8 +78,8 @@ export interface EncounterFixtureOptions {
    * screen does with it, not what the API decides.
    */
   readonly madeToOrder?: boolean;
-  /** Play on the served v2 Scroll: whether recording is paused (D-083). */
-  readonly play?: { readonly recordingPaused?: boolean };
+  /** Whether recording is paused (D-083). */
+  readonly recordingPaused?: boolean;
   /**
    * The content-request routes (Ask from here, D1): what the status read answers for a request made on this page. The
    * answers are authored here, so this proves what the screen does with them, not what the server decides.
@@ -150,28 +147,12 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
   /** Every observation event the page sent, in order. */
   const observed: { kind: string; exposureId: string; payload: Record<string, unknown> }[] = [];
   const served = options.scrollDocument ?? document;
-  // Only a v2 document has stops; the v1 fixtures have no call to play. The Final call is a call like the others.
+  // Only a v2 document has stops.
   const playable = 'stops' in served ? (served as unknown as ScrollDocumentV2) : undefined;
   // A document v3 has beats and a picture instead.
   const pictured = 'sections' in served && 'pictures' in served ? (served as unknown as ScrollDocumentV3) : undefined;
   // A v4 has paragraphs and a staging. The server sends its title and line as the offer's own words.
   const story = 'staging' in served ? (served as unknown as Scroll) : undefined;
-  const callIts = playable === undefined ? [] : callsOf(playable);
-  const isFinal = (stopId: string) => callIts.find((call) => call.id === stopId)?.kind === 'final_call';
-  /** The calls the play routes hold (Ask's waiting puzzle locks them), judged as the server judges a revision. */
-  const kept: { stopId: string; option: number; correct: boolean }[] = [];
-  const resultsFor = (assetId: unknown, revision: unknown): ScrollResults => {
-    const final = kept.find((lock) => isFinal(lock.stopId));
-    return {
-      assetId: String(assetId),
-      revision: Number(revision),
-      calls: kept.map((lock) => ({ ...lock })),
-      ...tallyOf(kept.map((lock) => ({ correct: lock.correct, finalCall: isFinal(lock.stopId) }))),
-      ...(final === undefined || playable?.landmark === undefined
-        ? {}
-        : { landmark: { ...playable.landmark, tier: final.correct ? ('gold' as const) : ('plain' as const) } }),
-    };
-  };
   /** What the request routes answer, and what the page asked of them. */
   const requestState = { outcome: options.requests?.outcome ?? 'preparing', requestId: id(900), retried: false };
   const requestStatus = () => {
@@ -240,7 +221,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       covered,
     };
   };
-  const recording = options.play?.recordingPaused === true ? { on: false, generation: 2 } : { on: true, generation: 1 };
+  const recording = options.recordingPaused === true ? { on: false, generation: 2 } : { on: true, generation: 1 };
   const otherAt = (n: number) => options.covers?.others?.[n - 1] as Scroll | undefined;
   const storyAt = (n: number) => otherAt(n) ?? story;
   /**
@@ -468,40 +449,6 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       commands.push({ path, body });
       await route.fulfill({
         json: { commandId: body.commandId, reportId: id(980), receivedAt: '2026-10-20T10:00:00.000Z', replayed: false },
-      });
-      return;
-    }
-    if (path === '/v1/play/results/read') {
-      commands.push({ path, body });
-      await route.fulfill({ json: resultsFor(body.assetId, body.revision) });
-      return;
-    }
-    if (path === '/v1/play/calls/lock') {
-      commands.push({ path, body });
-      const call = callIts.find((candidate) => candidate.id === body.stopId);
-      if (call === undefined || recording.on === false) {
-        await route.fulfill({ status: 404, json: {} });
-        return;
-      }
-      let standing = kept.find((lock) => lock.stopId === body.stopId);
-      const newlyLocked = standing === undefined;
-      if (standing === undefined) {
-        standing = { stopId: call.id, option: Number(body.option), correct: Number(body.option) === call.answer };
-        kept.push(standing);
-      }
-      await route.fulfill({
-        json: {
-          recorded: true,
-          commandId: body.commandId,
-          assetId: body.assetId,
-          revision: body.revision,
-          stopId: standing.stopId,
-          option: standing.option,
-          correct: standing.correct,
-          newlyLocked,
-          results: resultsFor(body.assetId, body.revision),
-          replayed: false,
-        },
       });
       return;
     }

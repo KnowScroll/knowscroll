@@ -21,7 +21,6 @@ describe('the reader keys', () => {
     expect(readerKeyOf('h')).toEqual({ action: 'share-moment' });
     expect(readerKeyOf('l')).toEqual({ action: 'like' });
     expect(readerKeyOf('L')).toEqual({ action: 'like' });
-    expect(readerKeyOf('c')).toEqual({ action: 'challenge' });
     expect(readerKeyOf('p')).toEqual({ action: 'small-print' });
     expect(readerKeyOf('R')).toEqual({ action: 'report' });
   });

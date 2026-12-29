@@ -7,7 +7,6 @@ import { useRoom, useRoomChannels, useRoomDiscussion, useRoomFeed, useRoomMember
 import { useRoomWatch } from './rooms/use-watch';
 import { useScenarioBoard } from './scenarios/use-scenarios';
 import { useContentThread } from './threads/use-content-thread';
-import { useThreadCalls } from './threads/use-thread-calls';
 import { useThreadPlaces } from './threads/use-thread-places';
 
 /**
@@ -45,7 +44,6 @@ jest.mock('@knowscroll/client-core', () => {
     createConversationThread: create,
     createContentThread: create,
     createThreadPlaces: create,
-    createThreadCalls: create,
     createScenarioBoard: create,
     createRoom: create,
     createRoomChannels: create,
@@ -65,7 +63,6 @@ const hooks: [name: string, everyMs: number, hook: (scope: AccountScope) => unkn
   ['a chat', 20_000, (scope) => useConversationThread(scope, conversation)],
   ['a thread', 20_000, (scope) => useContentThread(scope, thread)],
   ['a thread’s places', 20_000, (scope) => useThreadPlaces(scope, thread)],
-  ['a thread’s calls', 20_000, (scope) => useThreadCalls(scope, thread, true)],
   ['a thread’s branches', 20_000, (scope) => useScenarioBoard(scope, thread, true)],
   ['a room', 20_000, (scope) => useRoom(scope, 'r')],
   ['a room’s discussion', 20_000, (scope) => useRoomDiscussion(scope, 'r', 'd')],
