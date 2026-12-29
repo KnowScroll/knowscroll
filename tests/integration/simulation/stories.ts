@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { SCROLL_SCHEMA, type ScrollParts } from '@knowscroll/scroll-model';
+import { checkStaging, stagedParagraphs } from '@knowscroll/scroll-model/admission';
 import {
   compileScroll,
   type EvidenceParts,
@@ -35,7 +36,12 @@ export function compileFixtureStory(
   story: FixtureStory,
   identity: Pick<ScrollParts, 'assetId' | 'explanationUnitId' | 'title'>,
 ) {
-  const { dek, paragraphs, staging, questions } = story;
+  const { dek, paragraphs, questions } = story;
+  // The staging as the check reads it, with every default written out: the hash is counted over the bytes as they will be read.
+  const staged = checkStaging(story.staging, identity.title, stagedParagraphs(paragraphs));
+  if (!staged.ok)
+    throw new Error(`SIM_FIXTURE_STAGING_REFUSED ${story.key} ${JSON.stringify(staged.faults.slice(0, 3))}`);
+  const { staging } = staged;
   const compiled = compileScroll(
     { schemaVersion: SCROLL_SCHEMA, revision: 1, language: 'en', dek, paragraphs, staging, questions, ...identity },
     evidenceOf(story),
