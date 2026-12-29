@@ -22,6 +22,20 @@ describe('what code puts right in a stage', () => {
   it('leaves it to the writer when the picture is about the palace', () => {
     expect(fitStage(hall({ shot: 'beside', main: 'palace', small: 'king' }), 'watch')).toHaveProperty('things.palace');
   });
+  it('takes a ship to the open sea, and leaves a coach on the land', () => {
+    const map = (by: string) => ({
+      kind: 'map',
+      land: 'coast-east',
+      light: 'day',
+      places: {
+        here: { name: 'Hull', where: 'west', as: 'port' },
+        there: { name: 'Bergen', where: 'east', as: 'port' },
+      },
+      beats: [{ p: 'p1', show: ['here', 'there'], travel: { by, from: 'here', to: 'there' } }],
+    });
+    expect(fitStage(map('ship'), 'here')).toMatchObject({ land: 'open-sea' });
+    expect(fitStage(map('coach'), 'here')).toMatchObject({ land: 'coast-east' });
+  });
   it('does not touch what has no right shape', () => {
     expect(fitStage({ kind: 'scene' }, 'watch')).toEqual({ kind: 'scene' });
   });

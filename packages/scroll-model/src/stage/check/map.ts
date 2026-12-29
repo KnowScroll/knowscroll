@@ -28,6 +28,10 @@ export function checkMap(
     if (beat.travel !== undefined) {
       shown(beat.travel.from, 'travel.from');
       shown(beat.travel.to, 'travel.to');
+      const wet = stage.land === 'open-sea' || stage.land === 'island';
+      where
+        .at('travel', 'by')
+        .need(beat.travel.by !== 'ship' || wet, 'a ship would cross dry land here: take the land "open-sea"');
       where.at('travel').need(beat.travel.from !== beat.travel.to, 'a journey needs two places');
     }
     beat.joins?.forEach(([from, to], join) => {

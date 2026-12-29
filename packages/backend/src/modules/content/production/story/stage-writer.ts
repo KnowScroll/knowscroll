@@ -73,7 +73,7 @@ WHAT MAKES IT GOOD
 - The cover is the first picture. It has to make somebody stop.
 - "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a sketch, or a place on a map. When the text itself says of what colour it is, add "colour": "red", "blue", "green" or "white" beside "thread", and it is that instead of yellow.
 - The thing itself, never one that is a bit like it. A kettle is not a geyser, a torch is not a volcano. A thing the story is about and the list lacks is asked for under "make", or shown in a sketch.
-- Never show what the text does not say. A person whose looks we do not know is simply a person.
+- Never show what the text does not say, or what it says was not there: no coins when nobody paid. A person whose looks we do not know is simply a person.
 - A state means what it says: "broken" is broken, not old, stopped or unwanted. Two things of one kind in the text are the same kind in the picture: a second pocket watch is a pocket watch.
 - One picture, one thought. Two or three things are plenty.
 

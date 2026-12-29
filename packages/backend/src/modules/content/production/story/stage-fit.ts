@@ -1,4 +1,4 @@
-import { PLACES, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
+import { MapStage, PLACES, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
 
 /** A ship or a palace: something no room can hold. */
 const isTooLargeForRooms = (thing: Thing): boolean =>
@@ -58,8 +58,16 @@ function withoutStrays(stage: SceneStage, thread: unknown): SceneStage {
   );
 }
 
+/** On the open sea every place has its own shore, so no ship has to cross dry land. */
+const withSeaForShips = (stage: MapStage): MapStage =>
+  stage.land !== 'island' && stage.beats.some(({ travel }) => travel?.by === 'ship')
+    ? { ...stage, land: 'open-sea' }
+    : stage;
+
 /** What code can put right by itself in a stage that has the right shape. Any other stage stays as it came. */
 export function fitStage(stage: unknown, thread: unknown): unknown {
   const scene = SceneStage.safeParse(stage);
-  return scene.success ? withoutStrays(scene.data, thread) : stage;
+  if (scene.success) return withoutStrays(scene.data, thread);
+  const map = MapStage.safeParse(stage);
+  return map.success ? withSeaForShips(map.data) : stage;
 }

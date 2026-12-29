@@ -90,7 +90,8 @@ ${placeLines()}`;
 const MAPS = `MAPS: places seen from above, for journeys and for things that spread. Use one when where it happened matters.
 {"kind": "map", "land": "inland", "light": "night", "places": {"home": {"name": "Manchester", "where": "middle", "as": "mills"}, "bury": {"name": "Bury", "where": "north", "as": "town"}}, "beats": [...]}
 - "land": ${either(LANDS)}. "where": ${either(DIRECTIONS)}, with "far": true for further out. "as": ${either(MAP_LOOKS)}. Places can be ${either(MAP_STATES)}.
-- Each beat: {"p": "p7", "show": ["home", "bury"], "now": {"bury": "smoking"}}, and one of these when the text says so: "travel": {"by": "ship", "from": "home", "to": "bury"} (${either(TRAVELLERS)}); "joins": [["bury", "home"]]; "ring": {"around": "home", "text": "12 miles"}; "villages": 280.
+- Each beat: {"p": "p7", "show": ["home", "bury"], "now": {"bury": "smoking"}}, and one of these when the text says so: "travel": {"by": "coach", "from": "home", "to": "bury"} (${either(TRAVELLERS)}); "joins": [["bury", "home"]]; "ring": {"around": "home", "text": "12 miles"}; "villages": 280.
+- A journey by ship needs the land "open-sea": there every place has its own shore.
 - At most ${String(L.mapPlaces)} places. Directions must be true.`;
 
 const SKETCHES = `SKETCHES: how one thing works. A machine cut open, a wall inside a body, the sea and the moon from the side: one object whose parts move. Use a sketch for the two to six paragraphs that tell what happens inside, never for a whole story, and none when the text does not say how it works.
