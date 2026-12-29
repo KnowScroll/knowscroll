@@ -1,22 +1,12 @@
 import { expect, type Page } from '@playwright/test';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import {
   declaredCoverSchemas,
   OFFER_COVER_V3_SCHEMA,
   type EncounterOffer,
   type ExposureContextResponse,
 } from '@knowscroll/contracts';
-import {
-  beatsOfV3,
-  coverFrameOfV3,
-  coverOf as firstPictureOf,
-  readingMinutesOf,
-  type LivePicture,
-  type PictureStyleId,
-  type Scroll,
-  type ScrollDocumentV2,
-  type ScrollDocumentV3,
-} from '@knowscroll/scroll-model';
+import { coverOf as firstPictureOf, readingMinutesOf, type Scroll } from '@knowscroll/scroll-model';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -26,8 +16,8 @@ export interface EncounterFixtureOptions {
   readonly viewport?: { readonly width: number; readonly height: number };
   /** Makes the current encounter Part 1 of a series, with Part 2 next and the other format ready. */
   readonly series?: boolean;
-  /** A different Scroll document to serve for every Scroll offer (the labelled v2 fixture); the default is the v1 fixture. */
-  readonly scrollDocument?: Record<string, unknown>;
+  /** A different Scroll to serve for every Scroll offer; the first offer takes its title. The default is the sample story `manchester`. */
+  readonly scrollDocument?: object;
   /** The title of the first offer, which the served Scroll document takes too (a short one and a long one lay the reader's bar out differently). */
   readonly firstTitle?: string;
   /**
@@ -47,26 +37,13 @@ export interface EncounterFixtureOptions {
    */
   readonly direct?: { readonly parts: number };
   /**
-   * Covers, as the server sends them: a Scroll offer carries one to a client that declared `offer-cover.v1` or
-   * `offer-cover.v2` (the newest it named), and none to a client that did not (the server also sends none when a document
-   * cannot make one). A v2 document's cover has its first stage frame; a document v3's, only under `offer-cover.v2`, its
-   * first picture in the state its first beat shows. Alone, an offer is dealt as a hand of one cover. With `hand`, every
-   * open of discovery (and every move to a new subject) deals a new hand: that many distinct Scrolls, the first as the
-   * offer and the rest as buffered offers; each Scroll activates and serves its own document. `absent` sends Scroll
-   * offers with no cover, as a server that predates covers does, so the page's fallback (a Scroll with no cover opens
-   * at once) can be proven. `others` are the stories whose covers follow the first one; each needs its own drawings.
+   * Covers, as the server sends them: a Scroll offer carries one to a client that declared `offer-cover.v3`, with the first picture of the
+   * Scroll. Alone, an offer is dealt as a hand of one cover. With `hand`, every open of discovery (and every move to a new subject) deals
+   * a new hand: that many distinct Scrolls, the first as the offer and the rest as buffered offers; each Scroll activates and serves its
+   * own document. `absent` sends Scroll offers with no cover, as the server does for a Scroll it can make none for, so the page's fallback
+   * (it opens at once) can be proven. `others` are the stories whose covers follow the first one; each needs its own drawings.
    */
   readonly covers?: { readonly hand?: number; readonly absent?: true; readonly others?: readonly object[] };
-  /**
-   * The picture style the server sends with each Scroll (D-455) and with a cover that carries a picture (#895), as it does
-   * for a Scroll with a topic. Absent, as for a Scroll with none: the pictures are drawn as they always were.
-   */
-  readonly pictureStyle?: PictureStyleId;
-  /**
-   * The live code programs the server sends with each Scroll's document (#895, D-480), as it does in a world whose switch is on to a
-   * client that declared `livePictures: 1`. Absent, as in every other world: the pictures are drawn as they always were.
-   */
-  readonly livePictures?: readonly LivePicture[];
   /**
    * What this device has chosen in Account, written before the page loads and only where nothing is stored yet, so
    * the app's own later writes survive a reload (`{ textSize: 'largest' }`, for instance).
@@ -112,7 +89,7 @@ export interface EncounterFixtureOptions {
  * offers every Scroll as a cover, so a spec that wants the reader arrives on a cover first.
  */
 export async function readCover(page: Page) {
-  const read = page.getByTestId('essay-cover-read').or(page.getByTestId('story-cover-read'));
+  const read = page.getByTestId('story-cover-read');
   await expect(read).toBeVisible();
   await read.click();
 }
@@ -131,7 +108,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
   const other = kind === 'scroll' ? 'reel' : 'scroll';
   const variantsOf = (n: number): EncounterOffer['variants'] =>
     series
-      ? [{ kind: other, status: 'ready', assetId: id(500 + n), assetRevision: document.revision }]
+      ? [{ kind: other, status: 'ready', assetId: id(500 + n), assetRevision: served.revision }]
       : [{ kind: other, status: 'unavailable' }];
   let current = 0;
   let intentRevision = 1;
@@ -146,13 +123,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
   const commands: { path: string; body: Record<string, unknown> }[] = [];
   /** Every observation event the page sent, in order. */
   const observed: { kind: string; exposureId: string; payload: Record<string, unknown> }[] = [];
-  const served = options.scrollDocument ?? document;
-  // Only a v2 document has stops.
-  const playable = 'stops' in served ? (served as unknown as ScrollDocumentV2) : undefined;
-  // A document v3 has beats and a picture instead.
-  const pictured = 'sections' in served && 'pictures' in served ? (served as unknown as ScrollDocumentV3) : undefined;
-  // A v4 has paragraphs and a staging. The server sends its title and line as the offer's own words.
-  const story = 'staging' in served ? (served as unknown as Scroll) : undefined;
+  const served = (options.scrollDocument ?? manchester) as Scroll;
   /** What the request routes answer, and what the page asked of them. */
   const requestState = { outcome: options.requests?.outcome ?? 'preparing', requestId: id(900), retried: false };
   const requestStatus = () => {
@@ -171,7 +142,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
         status: 'ready',
         content: {
           assetId: id(950),
-          assetRevision: document.revision,
+          assetRevision: served.revision,
           explanationUnitId: 'ci-ask-order',
           metadata: { kind: 'scroll', title: 'Why the far side stays cold', summary: 'CI ask order', language: 'en' },
         },
@@ -222,56 +193,35 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     };
   };
   const recording = options.recordingPaused === true ? { on: false, generation: 2 } : { on: true, generation: 1 };
-  const otherAt = (n: number) => options.covers?.others?.[n - 1] as Scroll | undefined;
-  const storyAt = (n: number) => otherAt(n) ?? story;
-  /**
-   * What a Scroll offer shows before it opens, from the document served for it and the cover the session declared: a v2
-   * essay has its read-stop count and no figure (its stage is not drawn, #835); a document v3's picture is sent only under
-   * `offer-cover.v2`, as the server does.
-   */
-  const coverOf = (n: number): NonNullable<EncounterOffer['cover']> => {
-    const told = storyAt(n);
-    if (told !== undefined)
-      return {
-        version: OFFER_COVER_V3_SCHEMA,
-        readingMinutes: readingMinutesOf(told),
-        paragraphs: told.paragraphs.length,
-        picture: firstPictureOf(told),
-      };
-    const declaredCover = declaredCovers.find((version) => version !== OFFER_COVER_V3_SCHEMA);
-    const figure =
-      playable === undefined && declaredCover === 'offer-cover.v2' && pictured !== undefined
-        ? coverFrameOfV3(pictured)
-        : undefined;
-    const readStops = playable?.stops.length ?? (pictured === undefined ? undefined : beatsOfV3(pictured).length);
-    return {
-      version: declaredCover ?? 'offer-cover.v1',
-      kicker: `CI cover kicker ${String(n + 1)}`,
-      readingMinutes: 4 + n,
-      ...(readStops === undefined ? {} : { readStops }),
-      ...(figure === undefined ? {} : { figure }),
-      ...(figure === undefined || options.pictureStyle === undefined ? {} : { pictureStyle: options.pictureStyle }),
-    };
+  const storyAt = (n: number) => (options.covers?.others?.[n - 1] ?? served) as Scroll;
+  /** The title of an offer, which its Scroll has too: its own where the spec chose the Scroll, a numbered one where it did not. */
+  const titleOf = (n: number): string => {
+    const numbered = `CI encounter fixture ${String(n + 1)}`;
+    if (n === 0) return options.firstTitle ?? (options.scrollDocument === undefined ? numbered : served.title);
+    return options.covers?.others?.[n - 1] === undefined ? numbered : storyAt(n).title;
   };
-  /** A v4 Scroll has one kind of cover, and an older one never has that kind. */
-  const coverIsDeclared = () =>
-    declaredCovers.some((version) => (version === OFFER_COVER_V3_SCHEMA) === (story !== undefined));
+  /** What a Scroll offer shows before it opens: the first picture of the Scroll that is served for it. */
+  const coverOf = (n: number): NonNullable<EncounterOffer['cover']> => ({
+    version: OFFER_COVER_V3_SCHEMA,
+    readingMinutes: readingMinutesOf(storyAt(n)),
+    paragraphs: storyAt(n).paragraphs.length,
+    picture: firstPictureOf(storyAt(n)),
+  });
   const offer = (n: number): EncounterOffer => ({
     offerId: id(100 + n),
     decisionId: id(200 + n),
     assetId: id(300 + n),
-    assetRevision: document.revision,
+    assetRevision: served.revision,
     explanationUnitId: `ci-fixture-${String(n)}`,
     metadata: {
       kind,
-      title:
-        n === 0 && (options.firstTitle ?? story?.title) !== undefined
-          ? (options.firstTitle ?? story?.title ?? '')
-          : (otherAt(n)?.title ?? `CI encounter fixture ${String(n + 1)}`),
-      summary: storyAt(n)?.dek ?? 'HTTP fixture only',
+      title: titleOf(n),
+      summary: storyAt(n).dek,
       language: 'en',
     },
-    ...(options.covers?.absent !== true && coverIsDeclared() && kind === 'scroll' ? { cover: coverOf(n) } : {}),
+    ...(options.covers?.absent !== true && declaredCovers.includes(OFFER_COVER_V3_SCHEMA) && kind === 'scroll'
+      ? { cover: coverOf(n) }
+      : {}),
     relation:
       partAt(n) > 1
         ? { kind: 'series_step', seriesId: 'ci-series', seriesRevision: 1, part: partAt(n) }
@@ -288,7 +238,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     const link = (target: number, base: number) => ({
       status: 'ready' as const,
       linkId: id(base + target),
-      target: { assetId: id(300 + target), assetRevision: document.revision },
+      target: { assetId: id(300 + target), assetRevision: served.revision },
       metadata: {
         kind,
         title: `CI encounter fixture ${String(target + 1)}`,
@@ -301,7 +251,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     return {
       exposureId: id(400 + n),
       assetId: id(300 + n),
-      assetRevision: document.revision,
+      assetRevision: served.revision,
       revision: 1,
       actions: { ...(options.actions ?? { saved: false, liked: false, hidden: false }) },
       ...(direct.parts > 1 ? { series: { seriesId, seriesRevision: 1, part: n + 1, total: direct.parts } } : {}),
@@ -462,7 +412,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           commandId: body.commandId,
           exposureId: id(400 + n),
           assetId: id(300 + n),
-          assetRevision: document.revision,
+          assetRevision: served.revision,
           kind,
           openedAt: '2026-10-20T10:00:00.000Z',
           replayed: false,
@@ -536,7 +486,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           offerId: offer(opened).offerId,
           exposureId: id(400 + opened),
           assetId: offer(opened).assetId,
-          assetRevision: document.revision,
+          assetRevision: served.revision,
           kind,
           activatedAt: '2026-10-20T10:00:00.000Z',
           revision: intentRevision,
@@ -554,7 +504,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       const context: ExposureContextResponse = {
         exposureId: id(400 + n),
         assetId: offer(n).assetId,
-        assetRevision: document.revision,
+        assetRevision: served.revision,
         revision: intentRevision,
         session: { sessionId: id(3), intentRevision },
         actions: { ...(options.actions ?? { saved: false, liked: false, hidden: false }) },
@@ -566,7 +516,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
               ? {
                   status: 'ready',
                   linkId: id(600 + n),
-                  target: { assetId: id(299 + n), assetRevision: document.revision },
+                  target: { assetId: id(299 + n), assetRevision: served.revision },
                   metadata: { kind, title: 'CI series part 1', summary: 'CI series link', language: 'en' },
                   relation: { kind: 'series_step', seriesId: 'ci-series', seriesRevision: 1, part: partAt(n) - 1 },
                 }
@@ -575,7 +525,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
             ? {
                 status: 'ready',
                 linkId: id(700 + n),
-                target: { assetId: id(301 + n), assetRevision: document.revision },
+                target: { assetId: id(301 + n), assetRevision: served.revision },
                 metadata: { kind, title: 'CI series part 2', summary: 'CI series link', language: 'en' },
                 relation: { kind: 'series_step', seriesId: 'ci-series', seriesRevision: 1, part: 2 },
               }
@@ -585,7 +535,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
               ? {
                   status: 'ready',
                   linkId: id(800 + n),
-                  target: { assetId: id(301 + n), assetRevision: document.revision },
+                  target: { assetId: id(301 + n), assetRevision: served.revision },
                   metadata: {
                     kind: 'reel',
                     title: `CI encounter fixture ${String(n + 2)}`,
@@ -606,7 +556,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           document: {
             schemaVersion: 'reel-document.v1',
             assetId: offer(current).assetId,
-            revision: document.revision,
+            revision: served.revision,
             title: offer(current).metadata.title,
             summary: 'CI gesture fixture; no decoded playback claimed',
             language: 'en',
@@ -630,11 +580,9 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
         json: {
           exposureId: id(400 + n),
           assetId: offer(n).assetId,
-          assetRevision: document.revision,
+          assetRevision: served.revision,
           document: { ...served, assetId: offer(n).assetId, title: offer(n).metadata.title },
           degradedEssential: [],
-          ...(options.pictureStyle === undefined ? {} : { pictureStyle: options.pictureStyle }),
-          ...(options.livePictures === undefined ? {} : { livePictures: options.livePictures }),
         },
       });
       return;

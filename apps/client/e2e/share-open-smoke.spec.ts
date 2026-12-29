@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { id } from './encounter-fixture';
 import { talkFixture } from './talk-fixture';
+import { act, paragraph, title, topOf } from './story-page';
 import { nextPart } from './thread-screen-page';
 
 /**
@@ -19,7 +20,7 @@ const conversation = { conversationId: id(20), membershipId: id(21), membershipR
 const thread = { threadId: id(60), membershipId: id(61), membershipRevision: 1 };
 const scrollId = id(301);
 
-/** Opens the Scroll's own address; `anchor` is the stop a shared moment's link names. */
+/** Opens the Scroll's own address; `anchor` is the paragraph a shared moment's link names. */
 async function openScrollWithFriend(page: Page, anchor?: string) {
   await page.setViewportSize(phone);
   await page.route('**/auth/session', (route) =>
@@ -88,10 +89,6 @@ async function openScrollWithFriend(page: Page, anchor?: string) {
           },
         });
       }
-      case '/v1/play/results/read':
-        return route.fulfill({
-          json: { assetId: body['assetId'], revision: body['revision'], calls: [], sparks: 0, combo: 0 },
-        });
       // The people the person can share with: Ravi, a friend they already talk to.
       case '/v1/social/conversations/inbox':
         return route.fulfill({
@@ -157,7 +154,7 @@ async function openScrollWithFriend(page: Page, anchor?: string) {
               exposureId: path.split('/').at(-2),
               assetId: scrollId,
               assetRevision: 1,
-              document: { ...seasons, assetId: scrollId, title: 'CI part 1' },
+              document: { ...manchester, assetId: scrollId, title: 'CI part 1' },
               degradedEssential: [],
             },
           });
@@ -165,34 +162,26 @@ async function openScrollWithFriend(page: Page, anchor?: string) {
     }
   });
   await page.goto(anchor === undefined ? `/scroll/${scrollId}` : `/scroll/${scrollId}?anchor=${anchor}`);
-  await expect(page.getByTestId('folio-scroller')).toBeVisible();
+  await expect(page.getByTestId('story-reader')).toBeVisible();
 }
 
 async function openShareSheet(page: Page) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await act(page, 'More');
   await page.getByRole('button', { name: 'Share this Scroll', exact: true }).click();
   // The More sheet has stepped aside: only the Share sheet is open, so a tap lands on it.
   await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
 }
 
-test('a Scroll address that names a stop opens Folio at that beat, and one that names no stop opens at the start', async ({
+test('a Scroll address that names a paragraph opens there, and one that names no paragraph opens at the start', async ({
   page,
 }) => {
-  const stop = 'closest-in-january';
-  const beatTop = () =>
-    page.getByTestId('folio-scroller').evaluate((node, id) => {
-      const beat = node.querySelector(`[data-testid="beat-${id}"]`);
-      return beat === null ? Number.NaN : beat.getBoundingClientRect().top - node.getBoundingClientRect().top;
-    }, stop);
-  await openScrollWithFriend(page, stop);
-  const height = await page.getByTestId('folio-scroller').evaluate((node) => node.clientHeight);
-  // The beat lands in the reading band, in the upper part of the screen, once the page has settled around it.
-  await expect.poll(() => page.getByTestId('folio-scroller').evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-  await expect.poll(beatTop).toBeGreaterThanOrEqual(0);
-  await expect.poll(beatTop).toBeLessThanOrEqual(height * 0.6);
-  await page.goto(`/scroll/${scrollId}?anchor=no-such-stop`);
-  await expect(page.getByTestId('folio-scroller')).toBeVisible();
-  await expect.poll(() => page.getByTestId('folio-scroller').evaluate((node) => node.scrollTop)).toBe(0);
+  const named = manchester.paragraphs[4]!.id;
+  await openScrollWithFriend(page, named);
+  await expect(paragraph(page, named)).toBeInViewport({ ratio: 1 });
+  expect(await topOf(page)).toBeGreaterThan(0);
+  await page.goto(`/scroll/${scrollId}?anchor=no-such-paragraph`);
+  await expect(title(page)).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => topOf(page)).toBe(0);
 });
 
 test('Open thread, after Explore with friends on a Scroll’s own address, reaches the thread', async ({ page }) => {
