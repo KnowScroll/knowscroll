@@ -71,6 +71,7 @@ export function askForFacts({ story, passages }: FactCheckInput): StepRequest {
   const lines = sentencesOf(story).map(({ number, cites, text }) => JSON.stringify({ n: number, cites, text }));
   return {
     system: RULES,
+    reply: 'json',
     user: `THE PASSAGES\n${evidenceText(passages)}\n\nTHE SENTENCES\n${lines.join('\n')}`,
   };
 }
@@ -79,6 +80,7 @@ export function askToMendFacts(input: FactCheckInput, before: string, faults: re
   const first = askForFacts(input);
   return {
     system: first.system,
+    reply: 'json',
     user: `${first.user}\n\nYOUR ANSWER\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nSend the whole object again, with one verdict for every sentence.`,
   };
 }

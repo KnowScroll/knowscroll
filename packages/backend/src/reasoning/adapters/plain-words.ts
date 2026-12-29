@@ -8,11 +8,12 @@ export interface PlainQuestion {
 
 /**
  * A `ModelPort` for one question whose answer is plain words. The harness frames every request for a JSON object and keeps only a JSON
- * object, but the model that looks at pictures loses its brackets when it has to write one. So the question goes out as it stands, without
- * the harness's frame, and the reply comes back wrapped as `{"text": …}`.
+ * object, but the model that looks at pictures loses its brackets when it has to write one, and a drawing is a program. So the question goes
+ * out as it stands, without the harness's frame, and the reply comes back wrapped as `{"text": …}`.
  *
- * The frame is also what tells a model that research is not an instruction. Only a question that code wrote whole, with nobody else's words
- * in it, may go without.
+ * The frame is also what tells a model that research is not an instruction. So a question may go without it only when it holds nobody else's
+ * words, or when its own rules say that they are data and its answer can do no harm: a program runs in a closed browser, and only its marks
+ * are kept.
  */
 export function askingInPlainWords(inner: ModelPort, question: PlainQuestion): ModelPort {
   return {

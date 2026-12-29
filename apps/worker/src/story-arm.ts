@@ -11,6 +11,7 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import type { WithProductionScope } from '@knowscroll/backend/reasoning';
 import {
+  askingInPlainWords,
   configuredStoryEyePort,
   configuredStoryPort,
   makeProductionReasoningHarness,
@@ -57,6 +58,7 @@ export function storyArmOf(deps: {
     );
   return {
     harness: harnessOver(model),
+    programmerFor: (request) => harnessOver(askingInPlainWords(model, request)),
     model: model.model,
     eyeModel: 'MiniMax-M3',
     eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),

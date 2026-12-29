@@ -30,8 +30,10 @@ import type { ClosingRun } from '../types.js';
  * is asked. A job that broke off asks everything again, and the ledger gives the kept answers back for nothing: so it goes on where it stopped.
  */
 export interface StoryModels {
-  /** Over the streamed port: the model thinks for minutes. */
+  /** Over the streamed port: the model thinks for minutes. It keeps only an answer that is one JSON object. */
   readonly harness: ProductionReasoningHarness;
+  /** The same model, for this one question whose answer is a program. */
+  readonly programmerFor: (request: StepRequest) => ProductionReasoningHarness;
   /** Over the model that sees, for this one question and its pictures. */
   readonly eyeFor: (request: LookRequest) => ProductionReasoningHarness;
   readonly draw: Eyes['draw'];
@@ -63,7 +65,7 @@ export interface StorySteps {
   readonly look: Eyes['look'];
   /** Every answer that was used, in the order it came. */
   readonly answered: () => readonly AskedStep[];
-  /** Every run that was opened and has to be closed with the job. */
+  /** Every run that has to be closed with the job. One whose answer was lost stays open, so that nothing sends it again. */
   readonly opened: () => readonly ClosingRun[];
 }
 
@@ -112,8 +114,12 @@ export function makeStorySteps(
 ): StorySteps {
   const answered: AskedStep[] = [];
   const opened = new Map<string, ClosingRun>();
+  const lost = new Set<string>();
 
-  /** One question. A refusal of the provider is worth one more try, as a run of its own; an answer nobody can read is an empty one. */
+  /**
+   * One question. A refusal of the provider is worth one more try, as a run of its own, and so is an answer that was lost on its way: a story
+   * is some eighty questions, and one lost answer must not throw the others away. An answer nobody can read is an empty one.
+   */
   async function through<Output>(
     harness: ProductionReasoningHarness,
     step: string,
@@ -123,10 +129,11 @@ export function makeStorySteps(
   ): Promise<Output | null> {
     const asked = createHash('sha256').update(`${request.system}\n${request.user}\n${shows}`).digest('hex');
     const items = itemsOf(request.user);
-    let refusal = '';
+    let stop = new StoryStopped('failed', 'not_asked');
     for (const again of TRIES) {
       const runId = step === 'plan' && again === '' ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${again}`);
-      if (!opened.has(runId) && opened.size >= STORY_REQUEST_BOUND) throw new StoryStopped('failed', 'request_bound');
+      if (!opened.has(runId) && !lost.has(runId) && opened.size + lost.size >= STORY_REQUEST_BOUND)
+        throw new StoryStopped('failed', 'request_bound');
       opened.set(runId, { runId, state: 'completed' });
       const outcome = await harness.proposeProduction(
         {
@@ -163,14 +170,24 @@ export function makeStorySteps(
       }
       opened.set(runId, { runId, state: 'failed' });
       if (outcome.kind === 'invalid_output') return null;
-      if (outcome.kind !== 'failed') throw stopOf(outcome);
-      refusal = outcome.code;
+      stop = stopOf(outcome);
+      if (outcome.kind === 'unknown') {
+        opened.delete(runId);
+        lost.add(runId);
+      } else if (outcome.kind !== 'failed') throw stop;
     }
-    throw new StoryStopped('failed', refusal);
+    throw stop;
   }
 
   return {
     ask: async (step, request) => {
+      if (request.reply === 'words') {
+        const said = await through(models.programmerFor(request), step, request, '', {
+          outputSchema: Said,
+          maxOutputTokens: MOST_TOKENS,
+        });
+        return said?.text ?? '';
+      }
       const output = await through(models.harness, step, request, '', {
         outputSchema: Written,
         maxOutputTokens: MOST_TOKENS,
@@ -191,9 +208,11 @@ export function makeStorySteps(
   };
 }
 
-type Stop = Exclude<ProposeOutcome<unknown>, { readonly kind: 'proposed' | 'invalid_output' | 'failed' }>;
+type Stop = Exclude<ProposeOutcome<unknown>, { readonly kind: 'proposed' | 'invalid_output' }>;
 function stopOf(outcome: Stop): StoryStopped {
   switch (outcome.kind) {
+    case 'failed':
+      return new StoryStopped('failed', outcome.code);
     case 'unknown':
       return new StoryStopped('unknown', 'unknown');
     case 'budget_exhausted':

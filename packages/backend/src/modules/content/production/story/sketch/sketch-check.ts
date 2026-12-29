@@ -27,7 +27,7 @@ const counted = (u: number): string => `p${String(u + 1)}`;
 export function askWhetherSketchIsRight({ stage, story }: SketchToDraw, program: string): StepRequest {
   const text = new Map(story.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
   const lines = stage.beats.map(({ p }, u) => `${counted(u)} (u = ${String(u)}): ${text.get(p) ?? ''}`);
-  return { system: RULES, user: `${story.title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
+  return { system: RULES, reply: 'json', user: `${story.title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
 }
 
 /** Its verdicts, each under the name of its paragraph. */

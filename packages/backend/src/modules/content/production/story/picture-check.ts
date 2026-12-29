@@ -24,6 +24,7 @@ export interface LookRequest extends StepRequest {
 export type Seen = Readonly<Record<string, { readonly see: string; readonly unclear: string }>>;
 
 export const askWhatIsSeen = (stills: readonly Still[]): LookRequest => ({
+  reply: 'words',
   system: `You see pictures from a phone app, one for each moment of a story you do not know. They are linocuts: black shapes with cut lines, few colours, one yellow thing.
 For each picture say what an ordinary person sees at first glance, before thinking:
 - What you see: one plain sentence: which things and people, and what is happening. Name the kind of thing exactly as it looks (a sailing ship, a steam ship of 1900, an alarm clock, a pocket watch), and whether it is whole, broken, lit, open.
@@ -97,6 +98,7 @@ export function askWhetherRight(
   });
   return {
     system: COMPARE,
+    reply: 'json',
     user: `${input.title}\n\n${lines.join('\n')}\n\nOne verdict for each of: ${asked.join(', ')}.`,
   };
 }

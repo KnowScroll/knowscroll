@@ -101,6 +101,7 @@ export function askForPictures(input: StageWriterInput): StepRequest {
   const { object, opens, closes } = input.thread;
   return {
     system: RULES(),
+    reply: 'json',
     user: `THE STORY\n${input.title}\n${paragraphLines(input.paragraphs)}\n\nTHE THREAD\n${object}. First: ${opens} Last: ${closes}`,
   };
 }
@@ -110,6 +111,7 @@ export function askToMendPictures(input: StageWriterInput, before: string, fault
   const first = askForPictures(input);
   return {
     system: first.system,
+    reply: 'json',
     user: `${first.user}
 
 YOUR ANSWER
@@ -125,9 +127,9 @@ Send back only what you change, as one JSON object: {"stages": {"2": {the whole 
 
 /** The way back for what somebody saw wrong. The writer has to change the picture, and cannot argue with the eye. */
 export function askToMendWhatWasSeen(input: StageWriterInput, before: string, faults: readonly Fault[]): StepRequest {
-  const { system, user } = askToMendPictures(input, before, faults);
+  const { user, ...rules } = askToMendPictures(input, before, faults);
   return {
-    system,
+    ...rules,
     user: `${user}
 
 Somebody looked at the drawn pictures and saw this. Change every picture that is false or unreadable, and the weak ones where you can. What a stranger does not recognise must become simpler: another shot, a thing of the list that everybody knows, the person or the place itself. A sketch that was seen wrong has been drawn several times already: say in "shows" with fewer and larger parts what is to be seen, or tell the moment in a scene. Use only what the list offers, and leave the good pictures as they are.`,

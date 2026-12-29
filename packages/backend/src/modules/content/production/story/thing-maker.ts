@@ -52,6 +52,7 @@ const STANDS = {
 
 export const askForThing = ({ thing, thread }: ThingToMake): StepRequest => ({
   system: RULES,
+  reply: 'words',
   user: `Draw ${thing.words}. It ${STANDS[thing.rest]}; draw the thing alone. ${threadRule(thread)}\n\nAnswer with the JavaScript only.`,
 });
 
@@ -59,6 +60,7 @@ export function askToMendThing(wanted: ThingToMake, before: string, faults: read
   const first = askForThing(wanted);
   return {
     system: first.system,
+    reply: 'words',
     user: `${first.user}\n\nYOUR PROGRAM\n${programOf(before)}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nPut it right, and answer with the whole program again, JavaScript only.`,
   };
 }

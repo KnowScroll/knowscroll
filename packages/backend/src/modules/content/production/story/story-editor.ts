@@ -58,6 +58,7 @@ export function askForEdit(input: StoryEditorInput): StepRequest {
     input.faults.length === 0 ? '' : `\n\nWHAT IS WRONG WITH THE DRAFT, BESIDES\n${faultLines(input.faults)}`;
   return {
     system: RULES,
+    reply: 'json',
     user: `THE SUBJECT\n${input.brief}\n\nTHE PLAN\n${JSON.stringify(input.plan, null, 1)}\n\nTHE PASSAGES\n${evidenceText(input.passages)}\n\nTHE DRAFT\n${input.draft}${wrong}`,
   };
 }

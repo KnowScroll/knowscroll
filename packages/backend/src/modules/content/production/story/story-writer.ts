@@ -124,6 +124,7 @@ export interface StoryWriterInput {
 export function askForWords(input: StoryWriterInput): StepRequest {
   return {
     system: RULES,
+    reply: 'json',
     user: `THE SUBJECT\n${input.brief}\n\nTHE PLAN\n${JSON.stringify(input.plan, null, 1)}\n\nTHE PASSAGES\n${evidenceText(input.passages)}`,
   };
 }
@@ -133,6 +134,7 @@ export function askToMendWords(input: StoryWriterInput, reply: string, faults: r
   const first = askForWords(input);
   return {
     system: first.system,
+    reply: 'json',
     user: `${first.user}
 
 YOUR ANSWER

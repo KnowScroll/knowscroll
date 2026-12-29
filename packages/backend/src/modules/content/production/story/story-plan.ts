@@ -106,6 +106,7 @@ export interface StoryPlanInput {
 export function askForStory(input: StoryPlanInput): StepRequest {
   return {
     system: RULES,
+    reply: 'json',
     user: `THE SUBJECT\n${input.brief}\n\nTHE PASSAGES\n${evidenceText(input.passages)}`,
   };
 }
@@ -114,6 +115,7 @@ export function askToMendStory(input: StoryPlanInput, reply: string, faults: rea
   const first = askForStory(input);
   return {
     system: first.system,
+    reply: 'json',
     user: `${first.user}\n\nYOUR ANSWER\n${reply}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nSend the whole object again, put right.`,
   };
 }

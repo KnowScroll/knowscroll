@@ -46,7 +46,7 @@ export const CANVAS = {
     'lineJoin',
   ],
   /** A program that gives more is stuck, or draws dots where a shape would do. */
-  most: 20_000,
+  most: 20_000 as number,
 } as const;
 
 export interface RecordingOrder {

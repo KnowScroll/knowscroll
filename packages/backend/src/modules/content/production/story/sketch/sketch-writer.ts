@@ -70,6 +70,7 @@ export function askForSketch({ stage, story, before }: SketchToDraw): StepReques
     : 'Nothing in these pictures is yellow.';
   return {
     system: RULES,
+    reply: 'words',
     user: `THE STORY\n${story.title}\n${lines.join('\n')}\n\nDRAW ${String(stage.beats.length)} PICTURES of ${stage.words}, on a sheet of ${stage.sheet}:\n${stage.beats.map(({ shows }, u) => `u = ${String(u)}: ${shows}`).join('\n')}\n${yellow}${before === null ? '' : goOnFrom(before)}\n\nAnswer with the JavaScript only.`,
   };
 }
@@ -78,6 +79,7 @@ export function askToMendSketch(wanted: SketchToDraw, before: string, faults: re
   const first = askForSketch(wanted);
   return {
     system: first.system,
+    reply: 'words',
     user: `${first.user}\n\nYOUR PROGRAM\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nPut it right, and answer with the whole program again, JavaScript only.`,
   };
 }
