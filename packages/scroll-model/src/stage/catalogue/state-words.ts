@@ -60,9 +60,9 @@ export const STATE_WORDS: { readonly [Name in ThingName]?: Readonly<Record<State
   },
   computer: { off: 'with a dark screen', on: 'with its screen lit' },
   clock: {
-    running: 'with its second hand going round',
-    stopped: 'with its hands standing still',
-    broken: 'with a cracked glass',
+    running: 'ticking, with small marks of sound beside it',
+    stopped: 'standing still',
+    broken: 'with a crack across its glass',
   },
   paper: {
     blank: {

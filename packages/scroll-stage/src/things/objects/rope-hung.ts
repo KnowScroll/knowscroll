@@ -102,24 +102,23 @@ function parting(pen: Pen, x: number, share: number, stuff: Stuff, time: number)
   });
 }
 
-/** The long straight fall of it, out of sight down to `end`. It is a piece of its own, so that no curve below bends it. */
-function fromAbove(pen: Pen, stuff: Stuff, end: number): void {
-  length(
-    pen,
-    [
-      [0, ABOVE],
-      [0, end],
-    ],
-    stuff,
-  );
+/**
+ * The long straight fall of it, from out of sight down to `end`, bending to `sway` at the bottom. Its points are evenly spaced: a
+ * curve through one far point and several near ones would loop where they meet.
+ */
+function fall(end: number, sway: number): readonly Spot[] {
+  const steps = Math.ceil((end - ABOVE) / 24);
+  return Array.from({ length: steps + 1 }, (_, step): Spot => {
+    const y = mix(ABOVE, end, step / steps);
+    return [sway * Math.max(0, 1 - (end - y) / 60), y];
+  });
 }
 
 /** The end that is still held from above: it swings a little, free of its weight. */
 function upperEnd(pen: Pen, stuff: Stuff, cut: number, time: number): void {
   const swing = Math.sin(time * 1.6) * 3 * cut;
   const end: Spot = [swing + 4 * cut, WEAK - 6 * cut];
-  fromAbove(pen, stuff, WEAK - 30);
-  length(pen, [[0, WEAK - 30], [swing * 0.4, WEAK - 18], end], stuff);
+  length(pen, [...fall(WEAK - 30, 0), [swing * 0.4, WEAK - 18], end], stuff);
   whip(pen, end, Math.PI / 2 - swing * 0.03, stuff, true);
 }
 
@@ -146,24 +145,19 @@ export function hung(pen: Pen, stuff: Stuff, { fraying, cut, time }: Hung): void
   }
   const sway = Math.sin(time * 1.3) * 0.8;
   const parted = Math.min(1, fraying);
-  fromAbove(pen, stuff, WEAK - 24);
-  length(
-    pen,
-    [
-      [0, WEAK - 24],
-      [sway * 0.6, WEAK - 8],
-    ],
-    stuff,
-  );
-  parting(pen, sway * 0.6, parted, stuff, time);
-  length(
-    pen,
-    [
-      [sway * 0.6, WEAK + 8],
-      [sway, KNOT],
-    ],
-    stuff,
-  );
+  if (parted <= 0.02) length(pen, fall(KNOT, sway), stuff);
+  else {
+    length(pen, fall(WEAK - 8, sway * 0.6), stuff);
+    parting(pen, sway * 0.6, parted, stuff, time);
+    length(
+      pen,
+      [
+        [sway * 0.6, WEAK + 8],
+        [sway, KNOT],
+      ],
+      stuff,
+    );
+  }
   turned(pen, sway, KNOT, 0, () => {
     hook(pen, stuff);
     binding(pen, 0, stuff);
