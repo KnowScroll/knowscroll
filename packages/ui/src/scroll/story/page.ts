@@ -79,15 +79,16 @@ function groundOf({ kind, card }: Pick<PageRow, 'kind' | 'card'>, shape: PageSha
   return Math.min(usual, Math.max(ground.least * height, under));
 }
 
-/** Where the words of a paragraph can be read. */
-export function bandOf(row: Pick<PageRow, 'kind' | 'shares' | 'card'>, shape: PageShape): Band {
+/** Where the words of a paragraph can be read. The controls stay at the end, so what is read there ends above them, a quotation too. */
+export function bandOf(row: Pick<PageRow, 'kind' | 'shares' | 'card'>, shape: PageShape, isLast: boolean): Band {
   const { kind, shares } = row;
   const { height, unit, beside, safeBottom, peek } = shape;
   const { middle, ground } = story.page;
   const controls = story.controls.inset + story.controls.height + story.breath;
-  const to = height - (kind === 'last' ? Math.max(peek, safeBottom) + controls : safeBottom + story.breath);
+  const to = height - (isLast ? Math.max(peek, safeBottom) + controls : safeBottom + story.breath);
   if (beside) return { from: controls, to, middle: middle.beside * height };
-  if (kind === 'quote') return { from: controls, to: ground.quote * height, middle: middle.quote * height };
+  if (kind === 'quote')
+    return { from: controls, to: Math.min(ground.quote * height, to), middle: middle.quote * height };
   const slider = shares ? story.share.gap + story.share.height : story.edge * unit;
   const from = groundOf(row, shape) + slider + story.breath / 2;
   return { from, to, middle: kind === 'last' ? (from + to) / 2 : middle.reading * height };
@@ -112,12 +113,13 @@ function restOf(wordsTop: number, tall: number, band: Band): Pick<PlacedRow, 're
 export function pageOf(rows: readonly PageRow[], shape: PageShape): Page {
   let top = coverRoom(shape.height);
   const placed: PlacedRow[] = [];
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const { least, around } = roomOf(row.kind, shape);
     const room = Math.max(least, row.height + 2 * around);
     const wordsTop = top + (room - row.height) / 2;
     const ground = groundOf(row, shape);
-    const placedRow = { kind: row.kind, top, wordsTop, ground, ...restOf(wordsTop, row.height, bandOf(row, shape)) };
+    const band = bandOf(row, shape, index === rows.length - 1);
+    const placedRow = { kind: row.kind, top, wordsTop, ground, ...restOf(wordsTop, row.height, band) };
     top = row.kind === 'last' ? placedRow.leave + shape.height - shape.peek : top + room;
     placed.push({ ...placedRow, room: top - placedRow.top });
   }
@@ -165,6 +167,18 @@ export const paragraphAt = (position: number): number | null =>
 export function isAtEnd(page: Page, scrolled: number): boolean {
   const last = page.rows.at(-1);
   return last !== undefined && scrolled >= last.leave - story.breath;
+}
+
+/** Where a place to read from is once the page has been laid again: the same stand of the same paragraph. */
+export function sameStop(before: Page, scrolled: number, after: Page): number {
+  const near = (stop: number) => Math.abs(stop - scrolled) < 1;
+  const index = before.rows.findIndex(({ stands }) => stands.some(near));
+  const stood = before.rows[index]?.stands;
+  const stands = after.rows[index]?.stands;
+  if (stood === undefined || stands === undefined) return scrolled;
+  // The end of tall words stays their end, however many steps lead there now.
+  const at = stood.findIndex(near);
+  return (at === stood.length - 1 && at > 0 ? stands.at(-1) : stands[Math.min(at, stands.length - 1)]) ?? scrolled;
 }
 
 /** Where the arrow keys and the space bar go: the next place to read from, or the one before. */

@@ -6,7 +6,7 @@ Draws a `scroll-document.v4`: one picture stays on the screen, and the words go 
 
 ## How a story becomes a page
 
-1. `frame.ts`: how large the picture is and where the column of words stands. From 900 px the words stand beside the picture.
+1. `frame.ts`: how large the picture is and where the column of words stands. From 900 px the words stand beside the picture, and on a phone on its side too.
 2. `story.ts`: what each paragraph is on the page: told, short, a quotation, the last one.
 3. `type-size.ts`, `row-sizes.ts`: how large its words are set, from their length and the reader's text size. No word stands alone on the last line of a title.
 4. `page.ts`: how high each row is, and where its words rest. The browser and the phone lay the rows out by themselves; `pageOf` is the same sum, so that the picture and the controls know where everything is.

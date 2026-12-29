@@ -39,7 +39,7 @@ import { useFormatSiblings } from '../encounter/use-format-siblings';
 import { ReelPage, useReelPageStage } from './reel-page';
 import { ActivatedReelView } from './activated-reel-view';
 import { useReelAddressMoves } from './reel-address-moves';
-import { ReelPartTabs } from './reel-part-tabs';
+import { ReelPartTabs, roomForTabs } from './reel-part-tabs';
 import { ReelStage } from './reel-stage';
 import { ReelSwipe } from './reel-swipe';
 
@@ -223,6 +223,7 @@ function ReadyReel({
       if (scope.active) setSaving(false);
     }
   };
+  const tabs = roomForTabs(moves.continuations);
   return (
     <ReelSwipe
       itemKey={exposureId}
@@ -294,7 +295,15 @@ function ReadyReel({
               onGo={moves.go}
             />
             <View
-              style={[styles.title, { bottom: metrics.bottom + 64, left: spacing[5], right: spacing[5] }]}
+              testID="reel-title"
+              style={[
+                styles.title,
+                {
+                  bottom: metrics.bottom + 64,
+                  left: spacing[5] + tabs.start,
+                  right: spacing[5] + tabs.end,
+                },
+              ]}
               pointerEvents="none"
             >
               <Text variant="heading" heading={1} color={content.paper}>
@@ -302,7 +311,14 @@ function ReadyReel({
               </Text>
             </View>
             <View
-              style={[styles.progress, { bottom: metrics.bottom + spacing[2], left: spacing[5], right: spacing[3] }]}
+              style={[
+                styles.progress,
+                {
+                  bottom: metrics.bottom + spacing[2],
+                  left: spacing[5] + (metrics.short ? tabs.start : 0),
+                  right: spacing[3] + (metrics.short ? tabs.end : 0),
+                },
+              ]}
             >
               <ReelProgress
                 positionMs={playback.positionMs}

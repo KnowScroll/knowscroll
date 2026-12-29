@@ -340,6 +340,7 @@ describe('Explore prerequisite wire contracts', () => {
         { ...cover, readingMinutes: 0 },
         { ...cover, paragraphs: 1.5 },
         { ...cover, price: 1 },
+        { ...cover, parts: { part: 1, total: 2, others: [] } },
       ])
         expect(EncounterOfferSchema.safeParse({ ...offer, cover: invalid }).success).toBe(false);
     });

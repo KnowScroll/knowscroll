@@ -1,14 +1,13 @@
 /**
- * Turning to another Part of a series (#1126, D-528) on real PostgreSQL with labelled CI fixtures: a cover shows the covers of the other Parts,
- * the one the person stops at is opened as itself, and a Reel has the Parts of the Scroll it was made from (#1107).
+ * Turning to another Part of a series (#1126, D-528) on real PostgreSQL with labelled CI fixtures: the Part that is asked for from the cover of
+ * another is opened as itself, and a Reel has the Parts of the Scroll it was made from (#1107).
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { admitLibraryContinuityUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import type { EncounterOffer, NavigationOutcome, OpenPartRequest, OfferCover } from '@knowscroll/contracts';
-import { coverOf, readingMinutesOf } from '@knowscroll/scroll-model';
+import type { NavigationOutcome, OpenPartRequest } from '@knowscroll/contracts';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
@@ -71,10 +70,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
         capabilities: client,
       }),
     );
-  const coverOfOffer = (offer: EncounterOffer): OfferCover => {
-    if (offer.cover?.version !== 'offer-cover.v3') throw new Error('CI expected the cover of a story');
-    return offer.cover;
-  };
   const turnTo = (hand: Ready, story: { assetId: string; assetRevision: number }): OpenPartRequest => ({
     commandId: randomUUID(),
     target: { kind: 'part', offerId: hand.offer.offerId, ...story },
@@ -98,33 +93,6 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
       where a.universe_id = ${person.universeId}::uuid`.execute(database.db);
     return rows.map((row) => row.asset_id);
   };
-
-  it('are on the cover of each of them, in order, with only the first picture of each', async () => {
-    const person = await recordingPerson(database);
-    const cover = coverOfOffer((await before(person, refOf(parts[1]!))).offer);
-    expect(cover.parts).toEqual({
-      part: 2,
-      total: 3,
-      others: [0, 2].map((index) => ({
-        part: index + 1,
-        ...refOf(parts[index]!),
-        title: parts[index]!.document.title,
-        dek: parts[index]!.document.dek,
-        readingMinutes: readingMinutesOf(parts[index]!.document),
-        paragraphs: parts[index]!.document.paragraphs.length,
-        picture: coverOf(parts[index]!.document),
-      })),
-    });
-    expect(cover.parts?.others.every((other) => other.picture.stages.length === 1)).toBe(true);
-    expect(coverOfOffer((await before(person, refOf(alone))).offer)).not.toHaveProperty('parts');
-  });
-
-  it('leave out one the person hid', async () => {
-    const person = await recordingPerson(database);
-    await c.applyEncounterAction(person.authority, { commandId: randomUUID(), kind: 'hide', target: refOf(parts[0]!) });
-    const cover = coverOfOffer((await before(person, refOf(parts[1]!))).offer);
-    expect(cover.parts?.others.map((other) => other.part)).toEqual([3]);
-  });
 
   it('are opened as themselves: the Part turned to is met, and the one that was offered is only a cover that was seen', async () => {
     const person = await recordingPerson(database);
@@ -152,6 +120,18 @@ describe('the Parts of a series (real PostgreSQL, labelled CI fixtures)', () => 
       source: refOf(parts[0]!),
       intent: { exactTarget: refOf(parts[2]!) },
     });
+  });
+
+  it('can be opened from an offer that was stored while its cover still held them', async () => {
+    const person = await recordingPerson(database);
+    const hand = await before(person, refOf(parts[0]!));
+    await database.db.transaction().execute(async (tx) => {
+      // A stored offer is never rewritten, so its guard is off for this one row of the past.
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await sql`update experience.offers set descriptor = jsonb_set(descriptor, '{cover,parts}', '{"part":1,"total":3,"others":[]}')
+        where universe_id = ${person.universeId}::uuid and id = ${hand.offer.offerId}::uuid`.execute(tx);
+    });
+    expect(await activate(person, hand)).toMatchObject({ kind: 'accepted', outcome: refOf(parts[0]!) });
   });
 
   it('are the only thing that can be opened this way, from a cover that is still in front of the person', async () => {

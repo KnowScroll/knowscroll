@@ -24,6 +24,9 @@ test.each([
   [1280, 820],
   [1192, 820],
   [844, 390],
+  // The same phone with the rail and the side column, and a small phone on its side with the rail.
+  [556, 390],
+  [492, 320],
   [2560, 1300],
 ])('at %i by %i the picture stands beside the words and nothing overlaps', (width, height) => {
   const { beside, picture, words } = frameOf(width, height);

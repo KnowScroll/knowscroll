@@ -76,7 +76,7 @@ export interface Prepared {
   readonly reason: ExhaustedReason;
   readonly decisionId: string;
   readonly now: Date;
-  /** The Part of a series that was opened from the cover of another (`cover.parts`). */
+  /** The Part of a series that was opened from the cover of another. */
   readonly part?: SeriesPosition;
   readonly region?: {
     readonly constraint: GeographyRegionConstraint;

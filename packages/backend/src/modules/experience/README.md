@@ -124,14 +124,14 @@ Transaction 2 is `commitNavigation`: `recheckPreparation`, `lockRegionSelection`
 `readVerticalCandidates` and `assembleSnapshot`, shared with the buffer worker. The input is serialised
 once, and again only if it must be trimmed to its durable budget.
 
-A Scroll offer carries a cover when the session's stored capabilities declare `offer-cover.v1`, `offer-cover.v2` or
-`offer-cover.v3` (`declaresCover`; the version sent is Content's choice, the newest declared). `selectStillEligible` then rereads each selected candidate with `readOfferEncounter`: the
+A Scroll offer carries a cover when the session's stored capabilities declare `offer-cover.v3`
+(`declaresCover`). `selectStillEligible` then rereads each selected candidate with `readOfferEncounter`: the
 cover comes from the same exact row as the recheck, so the offer shows the revision it will open. It is
 frozen in the stored offer descriptor, so a replay returns it unchanged. Other sessions and Reels get offers
 without the key. The Composer snapshot and buffers never hold a cover. Implemented, CI-tested against real
 PostgreSQL; not runtime-verified.
 
-The cover of a Part also shows the other Parts of its series (D-528). Turning to one stores nothing. Opening one is an exact open with
+Another Part of a series can be opened from the cover of one (D-528; the cover itself does not show the others, D-537). It is an exact open with
 `target: { kind: 'part' }`: `navigation-prepare.ts` checks that the offer is an unopened cover of the session's latest hand and that both are
 Parts of one series as it is served now, and the Part gets a decision and an offer of its own.
 

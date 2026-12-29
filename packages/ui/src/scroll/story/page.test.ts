@@ -6,6 +6,7 @@ import {
   pageOf,
   paragraphAt,
   positionAt,
+  sameStop,
   scrolledAt,
   stepFrom,
   type PageRow,
@@ -95,7 +96,7 @@ test('steps go from paragraph to paragraph, and through a tall one without jumpi
   expect(down).toEqual(page.rows.flatMap((placed) => placed.stands));
   expect([stands[0], stands.at(-1)]).toEqual([rest, leave]);
   // No line is jumped over: every step is shorter than what is seen of the words at one time.
-  const { from, to } = bandOf(rows[2]!, phone);
+  const { from, to } = bandOf(rows[2]!, phone, false);
   stands.slice(1).forEach((stand, at) => expect(stand - stands[at]!).toBeLessThan(to - from));
   expect(stands.length).toBeGreaterThan(2);
   expect(stepFrom(page, down[0]!, -1)).toBe(0);
@@ -108,12 +109,31 @@ test('the Scroll has ended when the last of its words has been read, not when th
   expect([isAtEnd(page, 0), isAtEnd(page, rest), isAtEnd(page, leave)]).toEqual([false, false, true]);
 });
 
+test.each(['last', 'quote'] as const)('the last words end above the controls that stay there: %s', (kind) => {
+  for (const [, shape] of shapes)
+    for (const height of [96, 300, 700]) {
+      const { wordsTop, leave } = pageOf([row(114), row(height, kind)], shape).rows[1]!;
+      const controls = Math.max(shape.peek, shape.safeBottom) + story.controls.inset + story.controls.height;
+      expect(wordsTop + height - leave).toBeLessThanOrEqual(shape.height - controls);
+    }
+});
+
+test('a place to read from is found again when the page is laid for another room', () => {
+  const before = pageOf(rows, phone);
+  const after = pageOf(rows, { height: 390, unit: 0.7, beside: true, safeBottom: 0, peek: 92 });
+  before.rows.forEach(({ rest, leave }, index) => {
+    expect(sameStop(before, rest, after)).toBe(after.rows[index]!.rest);
+    if (leave > rest) expect(sameStop(before, leave, after)).toBe(after.rows[index]!.leave);
+  });
+  expect(sameStop(before, 0, after)).toBe(0);
+});
+
 test('the picture makes room for a card, so that the whole of it is seen, and never goes away', () => {
   const card = { ...row(114 + 300), card: 300 };
   const page = pageOf([row(114), card, { ...row(114 + 900), card: 900 }], phone);
   const [plain, carded, long] = page.rows;
   expect(carded!.ground).toBeLessThan(plain!.ground);
-  const { from, to } = bandOf(card, phone);
+  const { from, to } = bandOf(card, phone, false);
   expect(to - from).toBeGreaterThanOrEqual(300);
   expect(long!.ground).toBeCloseTo(story.page.ground.least * phone.height);
 });

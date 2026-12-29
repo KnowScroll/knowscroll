@@ -21,8 +21,11 @@ export interface StoryFrame {
 const TALLNESS = 0.75;
 
 export function frameOf(width: number, height: number): StoryFrame {
-  const { from, leastWidth, leastShape, picture, words } = story.wide;
-  const beside = width >= from || (width >= leastWidth && width > height * leastShape);
+  const { from, leastWidth, leastShape, low, picture, words, leastWords } = story.wide;
+  const beside =
+    width >= from ||
+    (width >= leastWidth && width > height * leastShape) ||
+    (width >= low.leastWidth && height <= low.height);
   const most = height * TALLNESS;
   if (!beside) {
     const drawn = Math.min(width, most);
@@ -35,7 +38,7 @@ export function frameOf(width: number, height: number): StoryFrame {
       words: { left: (width - column) / 2, width: column },
     };
   }
-  const drawn = Math.min(most, width * picture);
+  const drawn = Math.min(most, width * picture, width - leastWords);
   const column = Math.min(width - drawn, words + story.side.left + story.side.right);
   return {
     width,

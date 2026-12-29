@@ -106,7 +106,18 @@ export const story = {
     showAfter: 26,
   },
   share: { height: 48, gap: 14, knob: 28, labelRoom: 64, track: 3 },
-  /** From this width the picture stands beside the words. A lower page that is much wider than it is high does the same. */
-  wide: { from: 900, leastWidth: 600, leastShape: 0.85, picture: 0.52, words: 460 },
+  /**
+   * From this width the picture stands beside the words. A lower page that is much wider than it is high does the same, and so does a phone
+   * on its side: under a picture it has no room for a paragraph. The words keep their least width, in which the row of actions fits, whatever is left for the picture.
+   */
+  wide: {
+    from: 900,
+    leastWidth: 600,
+    leastShape: 0.85,
+    low: { height: 480, leastWidth: 480 },
+    picture: 0.52,
+    words: 460,
+    leastWords: 360,
+  },
   progress: 2,
 } as const;

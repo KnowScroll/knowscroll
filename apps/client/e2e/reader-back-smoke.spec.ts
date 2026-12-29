@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { encounterFixture, id } from './encounter-fixture';
+import { encounterFixture, id, readCover } from './encounter-fixture';
+import { press, reader as openReader } from './story-page';
 import { openChannel, roomFixture } from './rooms-fixture';
 import { feedRoutes, feedRow, feedWorld, secondFindId } from './rooms-feed-fixture';
 import { conversation, talkFixture } from './talk-fixture';
@@ -91,6 +92,35 @@ for (const viewport of [phone, desktop]) {
     await expect(page).toHaveURL(/\/explore$/);
   });
 }
+
+for (const way of ['the Back button', 'the browser'] as const)
+  test(`on a phone Back from the first Scroll leads to a cover with the tab bar, also after a new subject, with ${way}`, async ({
+    page,
+  }) => {
+    await encounterFixture(page, 'scroll', { viewport: phone });
+    await page.goto('/explore');
+    await readCover(page);
+    await expect(openReader(page)).toBeVisible();
+    await press(page, 'n');
+    await readCover(page);
+    await expect(openReader(page)).toBeVisible();
+    const tabBar = page.getByRole('navigation').getByRole('link', { name: 'Universe' });
+    const button = page.getByRole('button', { name: 'Back', exact: true });
+    const back = () => (way === 'the browser' ? page.goBack() : button.click());
+    const title = () => page.getByTestId('story-title').last().textContent();
+    // Scroll 2, its cover, Scroll 1, and then the covers again.
+    await back();
+    await expect(tabBar).toBeVisible();
+    await page.goBack();
+    await expect(openReader(page)).toBeVisible();
+    await expect.poll(title).toMatch(/fixture.1$/);
+    await expect(tabBar).toHaveCount(0);
+    await back();
+    await expect(openReader(page)).toHaveCount(0);
+    await expect(page.getByTestId('story-cover')).toBeVisible();
+    await expect(tabBar).toBeVisible();
+    await expect(page).toHaveURL(/\/explore$/);
+  });
 
 const paused = (page: Page) => page.locator('video').evaluate((node) => (node as HTMLVideoElement).paused);
 

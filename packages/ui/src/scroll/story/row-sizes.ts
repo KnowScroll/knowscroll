@@ -27,22 +27,24 @@ export function rowSizesOf(
   frame: StoryFrame,
   shape: PageShape,
   textScale: number,
+  isLast: boolean,
 ): RowSizes {
   const width = textWidth(frame);
   const by = sizeAt('by', textScale);
+  const band = bandOf({ kind, shares: false, card: 0 }, shape, isLast);
   if (paragraph.kind === 'quote') {
     const { size, at200 } = story.type.quote;
     const wide = Math.min(size, Math.max(QUOTE_LEAST_LARGE, QUOTE_WIDTH_SHARE * frame.width));
     const most = wide * (sizeAt('quote', textScale) / size);
-    const room = { width, height: QUOTE_ROOM * frame.height };
+    const byLines = linesOf(paragraph.by, 'by', by, width);
+    const byHeight = BY_GAP + byLines * by * story.type.by.line;
+    const room = { width, height: Math.min(QUOTE_ROOM * frame.height, band.to - band.from - byHeight) };
     const words = fittingSize(`“${paragraph.text}”`, 'quote', room, QUOTE_LEAST, Math.min(at200, most));
     const lines = linesOf(paragraph.text, 'quote', words, width);
-    const byLines = linesOf(paragraph.by, 'by', by, width);
-    return { words, by, height: lines * words * story.type.quote.line + BY_GAP + byLines * by * story.type.by.line };
+    return { words, by, height: lines * words * story.type.quote.line + byHeight };
   }
   const type = kind === 'quote' ? 'told' : kind;
   const most = sizeAt(type, textScale);
-  const band = bandOf({ kind, shares: false, card: 0 }, shape);
   const words =
     type === 'last'
       ? fittingSize(

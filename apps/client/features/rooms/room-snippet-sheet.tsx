@@ -84,9 +84,7 @@ export function RoomSnippetSheet({
           <Text variant="bodyS" color={content.ink2}>
             {opening.anchor.kind === 'reel_range'
               ? `A moment, ${formatRange(opening.anchor.startMs, opening.anchor.endMs)}. Watching starts from there.`
-              : opening.anchor.kind === 'scroll_passage'
-                ? `A passage: “${opening.anchor.quote}”`
-                : 'A part of the Scroll.'}
+              : `A passage: “${opening.anchor.quote}”`}
           </Text>
           {opening.mapped ? (
             <Banner
@@ -100,14 +98,18 @@ export function RoomSnippetSheet({
             variant="primary"
             onPress={() => {
               const { anchor, content: opened } = opening;
-              if (anchor.kind !== 'reel_range') return go(`/scroll/${opened.assetId}?anchor=${anchor.blockId}`);
-              writeResume(scope, opened.assetId, opened.assetRevision, {
-                kind: 'reel',
-                positionMs: anchor.startMs,
-                playing: false,
-                muted: false,
-              });
-              go(`/reel/${opened.assetId}`);
+              const { assetId, assetRevision: revision } = opened;
+              // The server has said where the moment is in this very revision, so it is left as the place to open at. An address with an
+              // anchor is for a place of an unknown revision, and would be looked up once more.
+              writeResume(
+                scope,
+                assetId,
+                revision,
+                anchor.kind === 'reel_range'
+                  ? { kind: 'reel', positionMs: anchor.startMs, playing: false, muted: false }
+                  : { kind: 'scroll', value: { assetId, revision, blockId: anchor.blockId, offsetWithinBlock: 0 } },
+              );
+              go(`/${opened.kind}/${assetId}`);
             }}
           />
           <Button label="Not now" variant="ghost" onPress={onClose} />

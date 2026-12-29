@@ -129,4 +129,40 @@ describe('actual request sheet and radio keyboard ownership (web DOM)', () => {
       rects.mockRestore();
     }
   });
+
+  it('closes on Escape also when the text box has the focus and keeps its keys to itself, but not from a dialog over it', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const close = jest.fn();
+    const press = (target: Element, values: KeyboardEventInit = {}) =>
+      act(() => {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...values }),
+        );
+      });
+    try {
+      act(() =>
+        root.render(
+          <EncounterOverlay label="Ask" presentation="sheet" onClose={close}>
+            {/* As the text box of React Native Web does. */}
+            <textarea aria-label="Ask a question" onKeyDown={(event) => event.stopPropagation()} />
+            <EncounterOverlay label="Over it" presentation="sheet" onClose={() => undefined}>
+              <button type="button">Above</button>
+            </EncounterOverlay>
+          </EncounterOverlay>,
+        ),
+      );
+      press(document.querySelector('[aria-label="Over it"] button')!);
+      expect(close).not.toHaveBeenCalled();
+      const box = document.querySelector('textarea')!;
+      press(box, { isComposing: true });
+      expect(close).not.toHaveBeenCalled();
+      press(box);
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
 });

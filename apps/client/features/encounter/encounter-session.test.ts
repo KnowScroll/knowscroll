@@ -1963,6 +1963,47 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().phase).toBe('covers');
   });
 
+  /** Reads Scroll 1 from a cover, asks for something new, reads Scroll 2 from the new covers, and goes back until Scroll 1 is there again. */
+  async function backOnFirstScroll() {
+    const h = coverHarness();
+    await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const first = h.session.getState().entry!;
+    h.session.navigate({ mode: 'vertical', direction: 'next' });
+    await waitForPhase(h.session, 'covers');
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    for (let steps = 0; h.session.getState().entry !== first || h.session.getState().phase !== 'active'; steps += 1) {
+      expect(steps).toBeLessThan(5);
+      expect(h.session.back()).toBe(true);
+    }
+    return { h, first };
+  }
+
+  it('goes on from the first Scroll to the covers when its own hand is gone, and never back into that Scroll', async () => {
+    const { h } = await backOnFirstScroll();
+    const before = h.calls.length;
+    expect(h.session.canBack()).toBe(true);
+    expect(h.session.back()).toBe(true);
+    expect(h.session.getState().phase).toBe('covers');
+    expect(h.calls).toHaveLength(before);
+    // They are the first page there is: from here Back leaves Explore.
+    expect(h.session.canBack()).toBe(false);
+    expect(h.session.back()).toBe(false);
+  });
+
+  it('asks for fresh covers when the last hand is spent too', async () => {
+    const { h } = await backOnFirstScroll();
+    const opens = commands(h, '/open').length;
+    fifteenMinutesLater();
+    expect(h.session.back()).toBe(true);
+    await waitForPhase(h.session, 'covers');
+    expect(commands(h, '/open')).toHaveLength(opens + 1);
+    expect(h.session.getState().covers!.origin).toBeUndefined();
+    expect(h.session.canBack()).toBe(false);
+  });
+
   it('returns from a Scroll opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
