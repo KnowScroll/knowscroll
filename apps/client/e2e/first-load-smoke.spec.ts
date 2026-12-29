@@ -97,6 +97,37 @@ test('a page without a Scroll never fetches what draws one, and a cover does', a
   await expect.poll(() => code.text()).toContain(DRAWINGS);
 });
 
+test('a Scroll whose drawings do not arrive can be read, says so, and has them when the page is loaded again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  let lost = true;
+  let asked = 0;
+  await encounterFixture(page, 'scroll');
+  await page.route('**/_expo/**', async (route) => {
+    const response = await route.fetch();
+    if (!(await response.text()).includes(DRAWINGS)) return route.fulfill({ response });
+    asked += 1;
+    return lost ? route.fulfill({ status: 404 }) : route.fulfill({ response });
+  });
+  await page.goto('/explore');
+  const missing = page.getByText("The picture didn't load.");
+  await expect(async () => {
+    await page.clock.runFor(1_000);
+    await expect(missing).toBeVisible({ timeout: 200 });
+  }).toPass();
+  expect(asked).toBe(3);
+  await expect(page.getByTestId('story-title')).toBeVisible();
+  // It was given up: nothing goes on asking.
+  await page.clock.runFor(60_000);
+  expect(asked).toBe(3);
+
+  lost = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('story-picture').first()).toHaveAttribute('data-ready', 'true');
+  await expect(missing).toHaveCount(0);
+});
+
 test('a screen whose code does not arrive says so, and opens when tried again', async ({ page, context }) => {
   await savingData(page);
   await signedInAccount(page);

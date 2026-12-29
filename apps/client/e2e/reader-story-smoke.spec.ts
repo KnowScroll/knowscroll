@@ -243,6 +243,20 @@ test('an address with an anchor, and the place left, open at their paragraph', a
   await expect(page.getByTestId('story-title')).toBeInViewport({ ratio: 1 });
 });
 
+test('the same address with another anchor, in the same tab, goes to that paragraph', async ({ page }) => {
+  await serve(page, { direct: { parts: 3 } });
+  const tenth = paragraphs[9]!;
+  await page.goto(`/scroll/${id(300)}?anchor=${third.id}`);
+  await expect(paragraph(page, third.id)).toBeInViewport({ ratio: 1 });
+  // A link that the app itself follows: the page is not loaded again.
+  await page.evaluate((anchor) => {
+    history.pushState(null, '', `?anchor=${anchor}`);
+    dispatchEvent(new PopStateEvent('popstate', { state: null }));
+  }, tenth.id);
+  await expect(paragraph(page, tenth.id).last()).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveURL(new RegExp(`anchor=${tenth.id}$`));
+});
+
 test('the Parts of a series: the cover says which one it is, the end leads on, and the keys too', async ({ page }) => {
   await serve(page, { direct: { parts: 3 } });
   await page.goto(`/scroll/${id(300)}`);

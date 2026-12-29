@@ -32,7 +32,12 @@ type Handler = (event: object) => unknown;
 type Handlers = Readonly<Record<string, Handler>>;
 
 async function setup() {
-  const share = { holdShare: jest.fn(), moveShare: jest.fn(), dropShare: jest.fn(), sendShare: jest.fn() };
+  const share = {
+    holdShare: jest.fn(),
+    moveShare: jest.fn<void, [by: number]>(),
+    dropShare: jest.fn(),
+    sendShare: jest.fn(),
+  };
   await render(
     <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
       <ShareSlider
@@ -81,5 +86,5 @@ it('takes the finger only when it goes sideways, and then keeps it from the page
     pull.onResponderRelease?.(touch(152, 303, 48));
   });
   expect([share.holdShare, share.dropShare, share.sendShare].map((each) => each.mock.calls.length)).toEqual([1, 1, 0]);
-  expect(share.moveShare.mock.lastCall?.[0]).toBeGreaterThan(0);
+  expect(share.moveShare.mock.calls.at(-1)?.[0]).toBeGreaterThan(0);
 });
