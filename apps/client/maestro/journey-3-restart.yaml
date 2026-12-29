@@ -42,7 +42,7 @@ tags:
 - tapOn:
     id: destination-saved
 - extendedWaitUntil:
-    visible: Why the sky is blue
+    visible: The Million-Dollar Grid
     timeout: 60000
 - tapOn:
     id: account-button
