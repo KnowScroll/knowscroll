@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import document from '@knowscroll/scroll-model/fixtures/manchester.json';
-import { coverOf, readingMinutesOf, type Scroll } from '@knowscroll/scroll-model';
+import { coverOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
 import { signedInAccount } from './account-fixture';
 import { id } from './encounter-fixture';
 
@@ -90,9 +90,9 @@ const show = {
   document,
   cover: {
     version: 'offer-cover.v3',
-    readingMinutes: readingMinutesOf(document as unknown as Scroll),
+    readingMinutes: readingMinutesOf(Scroll.parse(document)),
     paragraphs: document.paragraphs.length,
-    picture: coverOf(document as unknown as Scroll),
+    picture: coverOf(Scroll.parse(document)),
   },
   parts: [
     { partId: FIRST_PARAGRAPH, passages: [{ quote: FIRST_QUOTE, source: 'A labelled fixture page' }] },

@@ -1,10 +1,10 @@
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
-import { coverOf, type Scroll } from '@knowscroll/scroll-model';
+import { coverOf, Scroll } from '@knowscroll/scroll-model';
 import type { ScrollCover } from '@knowscroll/contracts';
 import type { OpenedScroll } from './scroll-session';
 
 /** A labelled sample Scroll (never product content), the same Scroll as the server opens it, and its cover. */
-export const sampleScroll = manchester as unknown as Scroll;
+export const sampleScroll = Scroll.parse(manchester);
 export const openedSample: OpenedScroll = {
   exposureId: 'fixture-exposure',
   assetId: 'fixture-asset',

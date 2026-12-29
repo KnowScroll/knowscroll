@@ -18,8 +18,11 @@ const elsewhere = {
   friends: '@their.handle',
   'account deletion': 'I understand this cannot be undone',
 } as const;
-/** What draws the picture of a Scroll (`packages/scroll-stage`), known in the same way. It is large, and no other screen needs it. */
-const DRAWINGS = 'drawHairspring';
+/**
+ * What draws the picture of a Scroll (`packages/scroll-stage`), known in the same way: by the dark side of a red thread, a colour of
+ * `pen/tinted.ts` that nothing else has. It is large, and no other screen needs it.
+ */
+const DRAWINGS = '#8C2718';
 
 /** The scripts the page has asked for, as text; `names()` says which of the screens above they hold. */
 function downloads(page: Page) {
