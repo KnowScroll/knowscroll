@@ -47,12 +47,14 @@
   "staging": {
     "language": "stage-language.v1",
     "thread": "tower",
+    "colour": "yellow",
     "stages": [
       {
         "kind": "scene",
         "place": "cliff",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "tower": {
             "is": "lighthouse"
@@ -64,34 +66,34 @@
         },
         "beats": [
           {
-            "p": "p1",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p1"
           },
           {
-            "p": "p2",
             "shot": "close",
-            "main": "keeper"
+            "main": "keeper",
+            "p": "p2"
           },
           {
-            "p": "p3",
             "shot": "alone",
-            "main": "keeper"
+            "main": "keeper",
+            "p": "p3"
           },
           {
-            "p": "p4",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p4"
           },
           {
-            "p": "p5",
             "shot": "alone",
-            "main": "tower"
+            "main": "tower",
+            "p": "p5"
           },
           {
-            "p": "p6",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p6"
           }
         ]
       }
@@ -101,6 +103,6 @@
   "questions": ["Who came to ask him about it?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "c7e6e23f6751c30ca53879602f27a31bef821a9d4d7c2afc2253c16dd0663056"
+    "sha256": "8dbad33b760b805ebcac8813d57df6aa8cb8aa4c4a3d586659bd91fe67557c59"
   }
 }

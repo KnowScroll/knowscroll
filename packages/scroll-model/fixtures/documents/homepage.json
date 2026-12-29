@@ -119,12 +119,14 @@
   "staging": {
     "language": "stage-language.v1",
     "thread": "grid",
+    "colour": "yellow",
     "stages": [
       {
         "kind": "scene",
         "place": "study",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -194,6 +196,7 @@
         "place": "study",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -237,6 +240,7 @@
         "place": "study",
         "light": "night",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -283,6 +287,7 @@
         "place": "office",
         "light": "night",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -359,6 +364,7 @@
         "place": "office",
         "light": "night",
         "weather": "storm",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -397,6 +403,7 @@
         "place": "study",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "degree": {
             "is": "book",
@@ -425,6 +432,7 @@
         "place": "study",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "grid": {
             "is": "screen",
@@ -460,6 +468,6 @@
   "questions": ["What happened to the people afterwards?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "89b5821282057b64534a15fa57d5bce47f9968c67f0c8b9018759c2390919fc1"
+    "sha256": "5b8a22209d3927b8c930a283654059508ef47f281e37a3e5e975f05febac7994"
   }
 }

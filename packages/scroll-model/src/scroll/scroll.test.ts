@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkStaging } from '../stage/check/index.js';
 import { pictureAt, prepareStaging } from '../stage/layout/picture.js';
@@ -18,6 +19,15 @@ describe('a Scroll', () => {
     expect(faults(MANCHESTER_PARTS)).toBe('');
     expect(readScroll(JSON.parse(JSON.stringify(MANCHESTER)))).toEqual({ kind: 'valid', scroll: MANCHESTER });
   });
+
+  it.each(['manchester', 'homepage', 'watch', 'longest', 'shortest'])(
+    'checks the sample "%s" as it would a new one',
+    (name) => {
+      const file = new URL(`../../fixtures/documents/${name}.json`, import.meta.url);
+      const checked = checkScroll(JSON.parse(readFileSync(file, 'utf8')));
+      expect(checked.kind === 'valid' ? [] : checked.faults).toEqual([]);
+    },
+  );
 
   it('refuses two paragraphs with one id, a picture that does not fit the words, and a changed text', () => {
     const [first, ...rest] = MANCHESTER_PARTS.paragraphs;

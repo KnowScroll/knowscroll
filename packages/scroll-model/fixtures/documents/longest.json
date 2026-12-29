@@ -53,12 +53,14 @@
   "staging": {
     "language": "stage-language.v1",
     "thread": "tower",
+    "colour": "yellow",
     "stages": [
       {
         "kind": "scene",
         "place": "cliff",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "tower": {
             "is": "lighthouse"
@@ -70,19 +72,19 @@
         },
         "beats": [
           {
-            "p": "p1",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p1"
           },
           {
-            "p": "p2",
             "shot": "close",
-            "main": "keeper"
+            "main": "keeper",
+            "p": "p2"
           },
           {
-            "p": "p3",
             "shot": "alone",
-            "main": "keeper"
+            "main": "keeper",
+            "p": "p3"
           }
         ]
       },
@@ -91,6 +93,7 @@
         "place": "beach",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "tower": {
             "is": "lighthouse"
@@ -102,23 +105,23 @@
         },
         "beats": [
           {
-            "p": "p4",
-            "shot": "quote"
+            "shot": "quote",
+            "p": "p4"
           },
           {
-            "p": "p5",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p5"
           },
           {
-            "p": "p6",
             "shot": "alone",
-            "main": "tower"
+            "main": "tower",
+            "p": "p6"
           },
           {
-            "p": "p7",
             "shot": "wide",
-            "things": ["tower", "keeper"]
+            "things": ["tower", "keeper"],
+            "p": "p7"
           }
         ]
       }
@@ -128,6 +131,6 @@
   "questions": ["Who came to ask him about it?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "5c066ce0f7e433bbb69709b71a5f6667c3ef61b9f0e3392b26c951166fcfb9e7"
+    "sha256": "53850e3d5b7a9aba77790ae6583f74061fd35e962e492dbf799103244e6ee76e"
   }
 }

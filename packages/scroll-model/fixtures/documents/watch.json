@@ -131,22 +131,25 @@
   "staging": {
     "language": "stage-language.v1",
     "thread": "watch",
+    "colour": "yellow",
     "stages": [
       {
         "kind": "scene",
         "place": "harbour",
+        "year": 1761,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "ship": {
             "is": "boat",
-            "look": "warship",
+            "look": "man-of-war",
             "state": "afloat",
             "sign": "DEPTFORD"
           },
           "watch": {
             "is": "clock",
-            "look": "pocket",
+            "look": "pocket-watch",
             "state": "running"
           }
         },
@@ -162,17 +165,19 @@
       {
         "kind": "scene",
         "place": "workshop",
+        "year": 1761,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "father": {
             "is": "person",
             "look": "old-man",
-            "state": "working"
+            "state": "sitting"
           },
           "watch": {
             "is": "clock",
-            "look": "pocket",
+            "look": "pocket-watch",
             "state": "stopped"
           }
         },
@@ -219,12 +224,14 @@
       {
         "kind": "scene",
         "place": "study",
+        "year": 1714,
         "light": "night",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "newton": {
             "is": "person",
-            "look": "scientist",
+            "look": "man-1700s",
             "state": "standing"
           }
         },
@@ -246,12 +253,14 @@
       {
         "kind": "scene",
         "place": "sea",
+        "year": 1761,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "watch": {
             "is": "clock",
-            "look": "pocket",
+            "look": "pocket-watch",
             "state": "running"
           },
           "sun": {
@@ -395,18 +404,20 @@
       {
         "kind": "scene",
         "place": "harbour",
+        "year": 1762,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "ship": {
             "is": "boat",
-            "look": "warship",
+            "look": "man-of-war",
             "state": "afloat",
             "sign": "DEPTFORD"
           },
           "watch": {
             "is": "clock",
-            "look": "pocket",
+            "look": "pocket-watch",
             "state": "running"
           }
         },
@@ -464,8 +475,10 @@
       {
         "kind": "scene",
         "place": "hall",
+        "year": 1763,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "letter": {
             "is": "letter",
@@ -498,18 +511,20 @@
       {
         "kind": "scene",
         "place": "harbour",
+        "year": 1764,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "tartar": {
             "is": "boat",
-            "look": "warship",
+            "look": "man-of-war",
             "state": "afloat",
             "sign": "TARTAR"
           },
           "maskelyne": {
             "is": "person",
-            "look": "scientist",
+            "look": "man-1700s",
             "state": "standing"
           }
         },
@@ -526,12 +541,14 @@
       {
         "kind": "scene",
         "place": "hall",
+        "year": 1767,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "maskelyne": {
             "is": "person",
-            "look": "scientist",
+            "look": "man-1700s",
             "state": "standing"
           }
         },
@@ -549,32 +566,34 @@
       {
         "kind": "scene",
         "place": "laboratory",
+        "year": 1920,
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "gould": {
             "is": "person",
             "look": "man",
-            "state": "working"
+            "state": "writing"
           },
           "h1": {
             "is": "clock",
-            "look": "round",
+            "look": "grandfather-clock",
             "state": "stopped"
           },
           "h2": {
             "is": "clock",
-            "look": "round",
+            "look": "grandfather-clock",
             "state": "stopped"
           },
           "h3": {
             "is": "clock",
-            "look": "round",
+            "look": "grandfather-clock",
             "state": "stopped"
           },
           "watch": {
             "is": "clock",
-            "look": "pocket",
+            "look": "pocket-watch",
             "state": "stopped"
           }
         },
@@ -612,6 +631,6 @@
   "questions": ["What happened to the people afterwards?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "72c61dde5eb24acbd44ef7e8d1b2275df8b2cb7cdbe5820370a8dc1023f6de92"
+    "sha256": "0cad8021ea98563a3a4743a49a087a7603b9c3438404ac1213d2e776aa86c693"
   }
 }

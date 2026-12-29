@@ -149,12 +149,14 @@
   "staging": {
     "language": "stage-language.v1",
     "thread": "money",
+    "colour": "yellow",
     "stages": [
       {
         "kind": "scene",
         "place": "road",
         "light": "dusk",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "money": {
             "is": "coach",
@@ -189,6 +191,7 @@
         "place": "street",
         "light": "dusk",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "heywood": {
             "is": "bank",
@@ -230,11 +233,12 @@
         "place": "field",
         "light": "dusk",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "hands": {
             "is": "person",
             "look": "farmer",
-            "state": "working",
+            "state": "hammering",
             "count": 7
           },
           "corn": {
@@ -263,6 +267,7 @@
         "place": "mill-town",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "mill": {
             "is": "mill",
@@ -298,6 +303,7 @@
         "place": "river",
         "light": "day",
         "weather": "smoke",
+        "moon": "crescent",
         "things": {
           "cotton": {
             "is": "boat",
@@ -332,6 +338,7 @@
         "place": "mill-town",
         "light": "day",
         "weather": "smoke",
+        "moon": "crescent",
         "things": {
           "mill": {
             "is": "mill",
@@ -414,6 +421,7 @@
         "place": "street",
         "light": "dusk",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "money": {
             "is": "warehouse"
@@ -513,6 +521,7 @@
         "place": "square",
         "light": "day",
         "weather": "clear",
+        "moon": "crescent",
         "things": {},
         "beats": [
           {
@@ -533,6 +542,7 @@
         "place": "road",
         "light": "night",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "money": {
             "is": "coach",
@@ -552,6 +562,7 @@
         "place": "street",
         "light": "night",
         "weather": "clear",
+        "moon": "crescent",
         "things": {
           "money": {
             "is": "house",
@@ -578,6 +589,6 @@
   "questions": ["Who robbed the coaches?", "What happened to the mills after 1853?"],
   "integrity": {
     "method": "canonical-json-sha256.v1",
-    "sha256": "0f55a88c1ec0c4055c469bba3fae1ca51efa02ccae5065339f52c18d3bbe7fd4"
+    "sha256": "38e4c454635d77fb637aabb553627f25687426686e4621d27a47761647ef0dfd"
   }
 }
