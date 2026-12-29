@@ -176,6 +176,20 @@ test('a drawn story in a thread ends with the thread’s own finish, and Back go
   await closeAll(asha.context);
 });
 
+test('the end of the last drawn part, which offers only the way back, stays on the screen', async ({ browser }) => {
+  const world = partyWorld({ scrolls: true, scrollDocument: manchester });
+  const asha = await person(browser, world, 'asha');
+  const { page } = asha;
+  await page.setViewportSize({ width: 360, height: 692 });
+  await readPart(page, 3);
+  await page.getByRole('group', { name: 'Scroll reader' }).press('End');
+  await page.getByRole('button', { name: 'I’ve finished this part' }).click();
+  const card = page.getByTestId('part-end');
+  await expect(card.getByText(/That was the last part/)).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('button', { name: 'Back to the thread' })).toBeInViewport({ ratio: 1 });
+  await closeAll(asha.context);
+});
+
 test('a Read that does not open the Scroll tells the thread nothing', async ({ browser }) => {
   const world = partyWorld({ scrolls: true });
   const ravi = await person(browser, world, 'ravi');

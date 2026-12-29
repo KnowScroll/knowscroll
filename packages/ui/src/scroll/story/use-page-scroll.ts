@@ -18,7 +18,7 @@ import {
 import { stopScrolling, usePersonInput } from '../folio/person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
-import { paragraphAt, scrolledAt, stepFrom } from './page';
+import { isAtEnd, paragraphAt, scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
 import type { StoryPage } from './use-story-page';
 
@@ -91,7 +91,9 @@ export function usePageScroll(
   useLayoutEffect(() => {
     const position = here.kept() ?? motion.position();
     // The reader pressed something in the card at the end: what it says now is brought to them, down to its last button.
-    const answered = seenCard.current > 0 && height !== seenCard.current && motion.ended();
+    // When it got shorter the browser has moved the page up already, so they are at the end of the page as it was, or as it is now.
+    const atEnd = motion.ended() || isAtEnd(page, here.top());
+    const answered = seenCard.current > 0 && height !== seenCard.current && atEnd;
     seenCard.current = height;
     motion.lay(page, shape, new Set(shares.keys()));
     if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
