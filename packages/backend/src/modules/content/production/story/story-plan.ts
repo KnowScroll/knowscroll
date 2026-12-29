@@ -7,7 +7,7 @@ import { boxOfDrawings } from './stage-guide.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
-export const STORY_PLAN_VERSION = 'story-plan.v9';
+export const STORY_PLAN_VERSION = 'story-plan.v10';
 
 const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))
@@ -81,6 +81,8 @@ Give this:
 - "wants": what they want, in plain words.
 - "stake": what is lost if it goes wrong, in plain words.
 - "beats": 6 to 9 beats, a chain. Each is one page of a picture book: one moment, one picture, and one short paragraph under it. The first has the link "open". Every other one follows from the one before with "but" (something gets in the way) or "so" (this made that happen); use "meanwhile" at most once. If all you could say between two beats is "and then", one of them does not belong here. "what" is what happens, in one or two sentences. "see" is the picture, as THE PICTURES below says. Only the moment itself: no births, no studies, no offices held, no measurements, no prizes for their own sake. How the thing works is never a beat, because nobody does anything in it: that goes into "inside". A beat is out in the world, where a passer-by could stand and look, and in most of them somebody does something.
+  When nobody knew at first what had happened, the reader does not know it either: what was found or concluded later is a beat at the end, where it was found, never at its place in time.
+  When the same thing happens again and again, swap after swap or try after try, take the four or five that were the hardest or the strangest and leave the others out.
   The first beat is a moment with something already happening. Around the sixth, it goes another way than you expect.
 - "inside": when the story turns on how something works, the two or three steps of what happens inside it, each something that moves, in words a child would know, and the number of the beat (counted from 1) where the reader needs it: {"beat": 5, "steps": [{"text": "the key slides in under the pins", "cites": ["e9"]}, {"text": "...", "cites": ["e9"]}]}. When the subject asks to show how, why or what happens inside, it is never null: the people are the way in, and this is what the reader came to see. When a passage tells how such things work in general, the steps are about such things in general, "a cell" and "a germ", and never about the very one of this story. Otherwise null.
 - "thread": one object that can be drawn, that is there in the first beat and there again, changed, in the last: a strongbox, a lamp, a paper clip, a bell. It has an outline: never water, steam, light or air. "opens" and "closes" say what it is doing then, and "cites" names the passages that tell its end. Do not give the object an end that nobody reports.

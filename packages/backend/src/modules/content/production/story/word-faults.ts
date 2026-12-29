@@ -10,6 +10,7 @@ import {
 } from './story-writer.js';
 import { INSIDE_PAGES, insideOnes } from './inside-pages.js';
 import { quotationFault } from './quotation.js';
+import { datesIn, listedByDate, MOST_DATES } from './story-dates.js';
 import { copiedFrom, wrongFigures } from './words-check.js';
 
 /** What code can know about the words, without asking a model. Whether a sentence is true is the question of `fact-check.ts`. */
@@ -78,6 +79,7 @@ function measureFaults({ paragraphs }: WrittenStory): readonly Fault[] {
   const total = paragraphs.reduce((sum, paragraph) => sum + countWords(wordsOfParagraph(paragraph)), 0);
   const figures = paragraphs.flatMap((paragraph) => wordsOfParagraph(paragraph).match(/\d[\d,.]*/gu) ?? []).length;
   const quotations = paragraphs.filter((paragraph) => 'quote' in paragraph).length;
+  const dates = paragraphs.flatMap((paragraph) => datesIn(wordsOfParagraph(paragraph))).length;
   const inside = insideOnes(paragraphs);
   const { words, paragraphs: pages } = STORY_LIMITS;
   const wrong = [
@@ -86,6 +88,9 @@ function measureFaults({ paragraphs }: WrittenStory): readonly Fault[] {
       : null,
     figures > STORY_LIMITS.figures
       ? `${String(figures)} numbers and dates; keep the ten that the story turns on, never more than ${String(STORY_LIMITS.figures)}`
+      : null,
+    dates > MOST_DATES
+      ? `${String(dates)} dates, and it reads like a list of them; keep the five that the story turns on, and leave out what happened on the other days`
       : null,
     quotations > 2 ? 'more than two quotations' : null,
     inside.length > INSIDE_PAGES.paragraphs
@@ -121,6 +126,9 @@ function paragraphFaults(paragraphs: WrittenStory['paragraphs'], index: number):
     school === null ? null : `"${school[0]}" sounds like school; say it another way`,
     text.includes('?') ? 'no questions to the reader' : null,
     aside === null ? null : `"${aside[0]}" talks about the telling; just tell`,
+    datesIn(text).length > 1
+      ? 'it tells of more than one day, and a page is one moment: keep the one that we see and leave the other out'
+      : null,
   ];
   // Nobody can be asked to say it better who said it long ago.
   return [...always, ...(isQuote ? [] : told)].filter((problem) => problem !== null);
@@ -133,6 +141,10 @@ const styleFaults = (story: WrittenStory): readonly Fault[] => [
     paragraphFaults(story.paragraphs, index).map((problem) => ({ at: `paragraphs.${String(index)}`, problem })),
   ),
   ...heldFaults(story),
+  ...listedByDate(story.paragraphs.map(wordsOfParagraph)).map((index) => ({
+    at: `paragraphs.${String(index)}`,
+    problem: 'the third paragraph in a row that begins with a date: begin with somebody who does something',
+  })),
   ...(TITLE_QUESTION.test(story.title) || /[:?]/u.test(story.title)
     ? [{ at: 'title', problem: 'a title is a thing or a moment: no question word, no colon, no question mark' }]
     : []),
