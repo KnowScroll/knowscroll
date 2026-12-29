@@ -81,6 +81,12 @@ export function createCoverHands(newId: () => string) {
       hand = { ...from, index };
       return hand;
     },
+    /** The same hand as the first page there is: Back leads out of Explore from it. */
+    withNothingBehind(from: CoverHand): CoverHand {
+      const { origin: _origin, ...alone } = from;
+      hand = alone;
+      return hand;
+    },
     /** Starts the clock of the cover on screen now, if one is; the one before it stops. */
     startClock(shown: CoverHand | undefined) {
       stopClock();

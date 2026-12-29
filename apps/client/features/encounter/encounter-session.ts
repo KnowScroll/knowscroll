@@ -100,6 +100,8 @@ interface Work {
   choose?: { readonly back: Pick<EncounterState, 'phase' | 'outcome'>; picked?: true };
   /** A move the system chooses: with covers on, its Scroll offers become a hand instead of opening. */
   deal?: true;
+  /** That hand is the first page there is: Back from it does not lead to the entry on screen. */
+  first?: true;
   /** Opening this cover of a hand. */
   fromCover?: { readonly handId: string; readonly index: number };
   /** What opening it reports: how long its cover was on screen, and covers passed before it. */
@@ -114,6 +116,9 @@ interface Work {
   activation?: OfferActivation;
   entry?: EncounterEntry;
 }
+
+/** Phases a Scroll keeps the screen through: read, or left while the next one opens. */
+const SCROLL_ON_SCREEN: ReadonlySet<EncounterPhase> = new Set(['active', 'opening', 'ready_offer', 'activating']);
 
 const originOf = (work: Work | undefined): EntryOrigin => ({
   fromKeep: work?.keep !== undefined,
@@ -292,7 +297,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       }
       const covered = current.deal ? coveredOffers(outcome) : undefined;
       if (covered) {
-        dealHand(outcome, covered, current.commandFields);
+        dealHand(outcome, covered, current);
         return;
       }
       // Prepared offers cannot activate while the tab/app is backgrounded.
@@ -419,10 +424,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     return apiProblem(error)?.code === 'OFFER_UNAVAILABLE';
   }
   /** Shows the Scroll offers of a system-chosen move as a hand of covers; the entry on screen is put down, not left. */
-  function dealHand(outcome: ReadyOutcome, offers: readonly CoveredOffer[], commandFields?: Work['commandFields']) {
+  function dealHand(outcome: ReadyOutcome, offers: readonly CoveredOffer[], { commandFields, first }: Work) {
     work = undefined;
     history.park();
-    const hand = hands.deal({ outcome, offers, origin: history.current()?.exposureId, commandFields });
+    const origin = first === true ? undefined : history.current()?.exposureId;
+    const hand = hands.deal({ outcome, offers, origin, commandFields });
     publish({ phase: 'covers', outcome: undefined, covers: hand });
     clockCover();
   }
@@ -472,6 +478,24 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     clockCover();
     return true;
   }
+  /** A Scroll with nothing before it. It has the whole phone, so Back must lead to a page with the tab bar. */
+  const onFirstScroll = () =>
+    history.current()?.kind === 'scroll' && SCROLL_ON_SCREEN.has(state.phase) && state.covers === undefined;
+  /**
+   * Back from the first Scroll: the covers. The hand it was opened from is often gone (a move to a new subject deals another one), so
+   * these are the last covers dealt, or fresh ones. Nothing lies behind them: Back must not lead into the Scroll that was just left.
+   */
+  function toTopicPage() {
+    if (!onFirstScroll()) return false;
+    const hand = hands.last();
+    if (!handOpen(hand)) return open({ kind: 'discover' }, undefined, undefined, undefined, true);
+    history.park();
+    checkpoint.release();
+    contextSerial += 1;
+    publish({ phase: 'covers', outcome: undefined, covers: hands.withNothingBehind(hand) });
+    clockCover();
+    return true;
+  }
   /**
    * Another hand after the one on screen, without opening any of it (#748): the request names that hand's decision, so the
    * server deals Scrolls this session has not dealt, and carries the covers passed since the last report. `way` is how
@@ -492,6 +516,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     region = false,
     choose?: Work['choose'],
     deal = false,
+    first = false,
   ) => {
     if (!valid() || work || busy || actions.running()) return;
     // A move the person names (Keep, a region, a requested Scroll) leaves the cover on screen behind, a pass, and takes the
@@ -507,6 +532,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       ...(region ? { region: true } : {}),
       ...(choose ? { choose } : {}),
       ...(deal ? { deal: true } : {}),
+      ...(first ? { first: true } : {}),
     };
     void run();
   };
@@ -515,6 +541,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     keep?: Work['keep'],
     choose?: Work['choose'],
     more?: { readonly after: { decisionId: string; format: 'reel' | 'scroll' }; readonly passes: readonly CoverPass[] },
+    first = false,
   ) => {
     if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
     target = freezeRecordingCommand(target);
@@ -545,6 +572,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       false,
       choose,
       target.kind === 'discover' && !choose && !keep,
+      first,
     );
     return true;
   };
@@ -1000,7 +1028,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       const hand = hands.last();
       if (entry?.fromCover && handOpen(hand) && entry.fromCover.handId === hand.id)
         return backToCover(entry.fromCover.index);
-      if (!history.back()) return false;
+      if (!history.back()) return toTopicPage();
       checkpoint.release();
       contextSerial += 1;
       // No read, command, activation, or new recorder on Back. Latest server intent remains independent.
@@ -1058,7 +1086,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (state.covers !== undefined) return state.covers.origin !== undefined;
       const hand = hands.last();
       if (history.current()?.fromCover?.handId === hand?.id && handOpen(hand)) return true;
-      return regionOrigin ? !regionOrigin.returned : history.canBack();
+      return (regionOrigin ? !regionOrigin.returned : history.canBack()) || onFirstScroll();
     },
     end,
   };
