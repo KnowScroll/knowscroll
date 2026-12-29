@@ -1,5 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { AccountScope } from '@knowscroll/client-core';
+import { prepareStage } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { createScrollSession, type ScrollSession, type ScrollSessionState } from './scroll-session';
 
@@ -13,6 +14,8 @@ export function useScrollSession(
   assetId: string,
 ): { readonly session: ScrollSession; readonly state: ScrollSessionState } {
   const session = useMemo(() => createScrollSession({ scope, assetId, newId: newCommandId }), [scope, assetId]);
+  // The drawings are a large file: they come while the Scroll itself is still being asked for.
+  useEffect(prepareStage, []);
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   return { session, state };
 }

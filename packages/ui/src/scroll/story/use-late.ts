@@ -12,5 +12,5 @@ export function useLate<Value>(late: Late<Value>): Value | null {
 export const useMissing = (late: Late<unknown>): boolean =>
   useSyncExternalStore(late.follow, late.missing, late.missing);
 
-/** Loads the drawings before they are needed: a cover will be shown soon. */
+/** Loads the drawings before they are needed: a Scroll is being opened. */
 export const prepareStage = (): void => lateStage.load();
