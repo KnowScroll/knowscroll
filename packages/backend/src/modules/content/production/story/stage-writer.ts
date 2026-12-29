@@ -263,13 +263,15 @@ export function layPictures(before: string, reply: string): string {
   const [old, json] = [readJsonReply(before), readJsonReply(reply)];
   const [base, mend] = [Loose.safeParse(old.ok ? old.value : null), Loose.safeParse(json.ok ? json.value : null)];
   if (!base.success || !mend.success) return reply;
-  const { stages, make, ...rest } = mend.data;
+  const { stages, make, thread, ...rest } = mend.data;
   const oldStages = Array.isArray(base.data.stages) ? base.data.stages : [];
   const things = Object.keys({ ...base.data.make, ...make });
   const mended = byPlace(oldStages, Array.isArray(stages) || stages === undefined ? {} : stages);
   return JSON.stringify({
     ...base.data,
     ...rest,
+    // Some answer "thread": true, and mean that it stays.
+    ...(typeof thread === 'string' ? { thread } : {}),
     stages: Array.isArray(stages) ? stages : oldStages.map((stage, index) => laidOver(stage, mended.get(index))),
     make: Object.fromEntries(things.map((name) => [name, laidOver(base.data.make?.[name], make?.[name])])),
   });

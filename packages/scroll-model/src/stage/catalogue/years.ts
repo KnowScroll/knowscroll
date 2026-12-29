@@ -146,8 +146,8 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   gun: { looks: { cannon: { from: 1350, to: 1900 }, rifle: { from: 1890 } } },
   spyglass: { from: 1608 },
   microscope: { from: 1650 },
-  // A dial and a cradle, or a sheet of glass.
-  telephone: { looks: { old: { from: 1920, to: 1995 }, mobile: { from: 2007 } } },
+  // A dial and a cradle, or a sheet of glass. The first stays until the second is there: many still had one at home.
+  telephone: { looks: { old: { from: 1920, to: 2007 }, mobile: { from: 2007 } } },
   camera: { from: 1880 },
   radio: { from: 1920 },
   computer: { looks: { laptop: { from: 1990 }, old: { from: 1975, to: 2005 } } },

@@ -35,6 +35,8 @@ function lookOf({ is, look }: Fields, year: Json): Json {
 
 function tidyThing(thing: Json, year: Json): Json {
   if (!isFields(thing)) return thing;
+  // What is drawn for the story is that drawing and nothing else: it has no look, no state and no number.
+  if (typeof thing.drawn === 'string') return { drawn: thing.drawn };
   const look = lookOf(thing, year);
   const known = look === undefined ? thing : { ...thing, look };
   return hasState(thing, thing.state) ? known : without(known, 'state');
@@ -166,5 +168,10 @@ export function withPlainIds(reply: Json): Json {
       ),
     );
   };
-  return write(reply);
+  const { thread } = reply;
+  const plain = write(reply);
+  // The thread is an id, also when nothing has it: "water column" is written as one, and then the story looks for what it can mean.
+  return isFields(plain) && typeof thread === 'string'
+    ? { ...plain, thread: renamed.get(thread) ?? plainId(thread) }
+    : plain;
 }

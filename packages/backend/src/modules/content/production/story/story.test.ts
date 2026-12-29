@@ -451,6 +451,19 @@ describe('slips that can only mean one thing', () => {
       ],
     });
   });
+  it('writes the thread as an id, also one that names nothing', () => {
+    expect(withPlainIds({ thread: 'Water column', stages: [] })).toEqual({ thread: 'water-column', stages: [] });
+  });
+  it('takes from a thing that was drawn for the story what only a thing of the library has', () => {
+    const things = { campus: { is: 'drawn', drawn: 'university' }, probes: { drawn: 'probe', count: 4 } };
+    expect(tidyStage({ things, beats: [] }, text)).toMatchObject({
+      things: { campus: { drawn: 'university' }, probes: { drawn: 'probe' } },
+    });
+  });
+  it('keeps the thread when a repair answers that it stays', () => {
+    const before = JSON.stringify({ thread: 'lamp', stages: [] });
+    expect(JSON.parse(layPictures(before, '{"thread": true, "stages": {}}'))).toMatchObject({ thread: 'lamp' });
+  });
   it.each([
     ['1', 'Accurate to one third of a second a day.'],
     ['23', 'On March 23, 1857, the first one was put in.'],

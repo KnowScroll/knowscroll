@@ -1,4 +1,4 @@
-import { SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
+import { MapStage, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
 
 const LONGEST_ID = 24;
 const MOST_IN_A_VIEW = 5;
@@ -117,8 +117,8 @@ function withThreadIn(stage: SceneStage, at: number, thread: string, thing: Thin
 }
 
 /**
- * The thing that is yellow. When the writer names one that has nothing yellow on it wherever it stands, such as a cloth, the story still
- * needs one: then it is the thing that can be yellow and stands on the most stages.
+ * The thing that is yellow. When the writer names one that has nothing yellow on it wherever it stands, such as a cloth, or one that stands
+ * nowhere under that name, the story still needs one: then it is the thing that can be yellow and stands on the most stages.
  */
 export function threadThatCanBe(stages: readonly unknown[], thread: string): string {
   const things = stages.flatMap((stage) => {
@@ -126,7 +126,11 @@ export function threadThatCanBe(stages: readonly unknown[], thread: string): str
     return scene.success ? Object.entries(scene.data.things) : [];
   });
   const named = things.filter(([id]) => id === thread);
-  if (named.length === 0 || named.some(([, thing]) => canBeYellow(thing))) return thread;
+  const isPlace = stages.some((stage) => {
+    const map = MapStage.safeParse(stage);
+    return map.success && thread in map.data.places;
+  });
+  if (isPlace || named.some(([, thing]) => canBeYellow(thing))) return thread;
   const others = things.filter(([, thing]) => canBeYellow(thing)).map(([id]) => id);
   const often = (id: string): number => others.filter((other) => other === id).length;
   return others.toSorted((one, other) => often(other) - often(one))[0] ?? thread;

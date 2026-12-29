@@ -45,8 +45,21 @@ describe('the thread of a story', () => {
     expect(threadThatCanBe([other, cloth, cloth], 'clip')).toBe('lamp');
     const own = { ...ROOM, things: { clip: CLIP }, beats: [{ p: 'p1', shot: 'alone', main: 'clip' }] };
     expect(threadThatCanBe([cloth, own], 'clip')).toBe('clip');
-    // One that is named and stands nowhere is a fault that the writer hears of.
-    expect(threadThatCanBe([cloth], 'moon')).toBe('moon');
+    // One that stands nowhere under its name: "the water column" of a story whose stages call it a lamp.
+    expect(threadThatCanBe([cloth], 'moon')).toBe('lamp');
+    const truck = { ...ROOM, things: { van: TRUCK }, beats: [{ p: 'p1', shot: 'alone', main: 'van' }] };
+    expect(threadThatCanBe([truck], 'moon')).toBe('moon');
+  });
+  it('may be a place on a map', () => {
+    const map = {
+      kind: 'map',
+      land: 'island',
+      light: 'night',
+      places: { rock: { name: 'Rock', where: 'middle', as: 'lighthouse' } },
+      beats: [{ p: 'p1', show: ['rock'] }],
+    };
+    const lamp = { ...ROOM, things: { lamp: CLIP }, beats: [{ p: 'p2', shot: 'alone', main: 'lamp' }] };
+    expect(threadThatCanBe([map, lamp], 'rock')).toBe('rock');
   });
 
   it('leaves alone what it cannot read, and a picture that is somebody\u2019s words', () => {
