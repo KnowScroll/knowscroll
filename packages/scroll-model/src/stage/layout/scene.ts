@@ -22,6 +22,7 @@ export interface PreparedScene {
   readonly stage: SceneStage;
   readonly kinds: Kinds;
   readonly thread: string;
+  readonly sky: SceneFrame['sky'];
   readonly moments: readonly Moment[];
 }
 
@@ -63,7 +64,14 @@ export function prepareScene(stage: SceneStage, drawings: readonly Drawing[], th
     if (before !== null) pan += stepBetween(before, composition);
     moments.push({ beat, composition, states: new Map(states), counts: new Map(counts), light, weather, pan });
   }
-  return { stage, kinds, thread, moments };
+  return { stage, kinds, thread, sky: skyOf(stage), moments };
+}
+
+/** Two moons in one sky would be false, and so would a sun in the sky beside the one the story shows. */
+function skyOf({ moon, things }: SceneStage): SceneFrame['sky'] {
+  const shows = (name: 'sun' | 'moon'): boolean =>
+    Object.values(things).some((thing) => 'is' in thing && thing.is === name);
+  return shows('sun') || shows('moon') ? { sun: false, moon: 'none' } : { sun: true, moon };
 }
 
 const between = <T>(from: T, to: T, share: number): Between<T> => ({ from, to, share });
@@ -180,6 +188,7 @@ export function sceneAt(scene: PreparedScene, position: number, slide: number): 
     place: scene.stage.place,
     light: between(before.light, after.light, share),
     weather: between(before.weather, after.weather, share),
+    sky: scene.sky,
     pan: mix(before.pan, after.pan, share),
     rolling,
     camera: mixCamera(before.composition.camera, after.composition.camera, share),

@@ -1,4 +1,4 @@
-import { STAGE_WIDTH, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
+import { LAND, STAGE_WIDTH, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
 import { cuts, curve, dot, gouge, type Spot } from '../pen/marks.js';
 import { series, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -7,7 +7,7 @@ import type { MapColours } from './colours.js';
 type Land = MapFrame['land'];
 
 /** The map is painted larger than the picture, because the picture moves over it. */
-const SHEET = { left: -80, top: -620, width: STAGE_WIDTH + 160, height: 660 };
+const SHEET = { left: LAND.left, top: LAND.top, width: LAND.right - LAND.left, height: LAND.bottom - LAND.top };
 const RIGHT = SHEET.left + SHEET.width;
 const BOTTOM = SHEET.top + SHEET.height;
 /** The coast wanders by this much around its line. */

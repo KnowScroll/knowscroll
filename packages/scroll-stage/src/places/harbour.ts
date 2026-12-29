@@ -106,7 +106,7 @@ function moorings(sheet: Pen, { palette }: PlaceView): void {
 
 /** A harbour: the town across the water, masts along its quay, still water this side. */
 export const harbour: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawStrip(pen, { key: `harbour town ${light}`, top: QUAY - 108 }, pan * 0.1, (sheet) => town(sheet, view));

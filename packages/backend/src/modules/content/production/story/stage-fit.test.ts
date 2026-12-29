@@ -92,6 +92,23 @@ describe('what code puts right in a stage', () => {
       ),
     ).toHaveLength(8);
   });
+  it('leaves the yellow to the thread of the story', () => {
+    const wire = (id: string, tone: string) => ({ id, strokes: [{ draw: 'circle', at: [50, 50], r: 40, tone }] });
+    const bench = {
+      kind: 'bench',
+      sheet: 'paper',
+      words: 'two wires',
+      parts: [wire('upper', 'thread'), wire('lower', 'thread')],
+      beats: [{ p: 'p1' }],
+    };
+    expect(fitStage(bench, 'upper')).toMatchObject({
+      parts: [{ strokes: [{ tone: 'thread' }] }, { strokes: [{ tone: 'ink' }] }],
+    });
+    const plain = { ...bench, parts: [wire('upper', 'ink'), wire('lower', 'ink')] };
+    expect(fitStage(plain, 'lower')).toMatchObject({
+      parts: [{ strokes: [{ tone: 'ink' }] }, { strokes: [{ tone: 'thread' }] }],
+    });
+  });
   it('lets what comes and goes within one paragraph be seen until the next', () => {
     const steam = { id: 'steam', is: 'steam', at: [50, 50], size: [60, 60], hidden: true };
     const bench = {

@@ -137,7 +137,7 @@ function lamps(pen: Pen, { light, palette, pan }: PlaceView): void {
 
 /** A street: roofs and a steeple behind a row of low houses, and a lamp here and there. */
 export const street: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawStrip(pen, { key: `street roofs ${light}`, top: -192 }, pan * 0.12, (sheet) => roofline(sheet, view));

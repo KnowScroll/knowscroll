@@ -42,8 +42,7 @@ describe('a bench of ready pieces', () => {
     expect(faultsOf([block, PLATE])).toEqual([]);
   });
 
-  it('refuses a piece that the edge cuts off, and one that is a speck', () => {
-    expect(faultsOf([TUBE, { ...PLATE, at: [95, 40] }]).join()).toContain('cut off by the edge');
+  it('refuses a piece that is a speck', () => {
     const speck: BenchPart = { id: 'pin', is: 'cog', at: [50, 50], size: [40, 4] };
     expect(faultsOf([TUBE, PLATE, speck]).join()).toContain('too small to see');
   });

@@ -64,7 +64,7 @@ function drifting(pen: Pen, { light, palette, time, pan, above }: PlaceView): vo
 
 /** High in the sky: the clouds are below, and nothing is overhead but more sky. */
 export const skyHigh: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, palette, pan, time } = view;
     drifting(pen, view);

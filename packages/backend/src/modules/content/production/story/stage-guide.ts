@@ -67,6 +67,7 @@ const SCENES = `SCENES: people and things in a place.
   hold: the picture stays as it is. At most ${String(L.holdsInARow)} in a row, and best never.
 - "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
+- The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
 - Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
 - Everything has to fit the year of the story. No white coat before 1880, no iron warship or electric lamp in the eighteenth century, no screen before there were any. When the right kind is not in the list, take a plain one.`;
 
@@ -96,6 +97,7 @@ const BENCHES = `BENCHES: one object, cut open, whose parts move. For how a mach
 - For a thread, a wire, a rope, or a shape no piece has, draw the part yourself with "strokes" instead of "is", "at" and "size": {"draw": "line", "points": [[x,y],...], "width": 2} can bend later, always with the same number of points; {"draw": "shape", "points": [...], "tone": "ink"} has straight edges; {"draw": "smooth", "points": [...]} round edges; {"draw": "circle", "at": [x,y], "r": 8}; {"draw": "ring", "at": [x,y], "r": 20, "width": 4}; {"draw": "bar", "from": [x,y], "to": [x,y], "width": 6}; {"draw": "cut", "from": [x,y], "to": [x,y]} is a thin pale line in black. Tones: ${either(TONES)}; "thread" only for the thread of the story. Never draw what a piece can show.
 - Each beat: {"p": "p5", "moves": [{"do": "slide", "part": "plunger", "right": 0, "down": 24}, {"do": "become", "part": "flap", "state": "open"}]}. Every beat moves what this paragraph tells. Moves: slide (right, down: how far from where you put it); turn (degrees from how you put it); grow (size: the new box: water rises, a spring is pressed); become (state); bend (points: a new course for a line or a shape you drew); show; hide. A move says where the part ends up, so going back is slide 0, 0. A part with "hidden": true waits for a show.
 - A paragraph has one picture: the state its moves end in. The reader looks at it for as long as the paragraph takes. So choose the moment that matters: when steam fills the tube and then turns to water, let this beat end with steam and drops in the tube, and the next one with the water. Nothing is shown and hidden in one beat.
+- What makes it move must be seen: the hand, the flame, the wheel that drives it, or a push where air or a weight presses.
 - What is joined moves together: when the piston goes down, its rod goes down by the same way in the same beat. A piece that hangs loose in the air is wrong.
 - A part that moves must have room to move, and must not pass through something solid. It may wait outside the sheet and slide in.
 - "close": "flap" in a beat brings the picture nearer to one part of this bench.
@@ -104,7 +106,7 @@ The pieces:
 ${pieceLines()}`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
-- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is ("EMPTY GRID" beside a full grid is a lie). At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most.
+- "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is ("EMPTY GRID" beside a full grid is a lie). At most ${String(L.labelLetters)} letters, and it must stand in the text. Never an explanation or an idea. Use a label in one paragraph of four at most. On a bench every beat may name the one part its paragraph is about, with the word of the paragraph ("cylinder", "calcium"): a stranger does not know what a cut-open thing is.
 - "number": "108" is a big number in the picture. Only a number of this paragraph that makes the reader stop, written as the paragraph writes it, with its unit when it needs one: "5 seconds", "£20,000". At most three times in a story.
 - "sign" letters a building, a ship or a page, with a word from the text.`;
 

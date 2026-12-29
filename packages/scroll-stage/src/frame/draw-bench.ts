@@ -1,6 +1,6 @@
-import { STAGE_WIDTH, type BenchFrame, type BenchPartFrame } from '@knowscroll/scroll-model/stage';
-import { cuts, dot, line } from '../pen/marks.js';
-import { chance, seedOf } from '../pen/numbers.js';
+import { STAGE_WIDTH, wordWidth, type BenchFrame, type BenchPartFrame } from '@knowscroll/scroll-model/stage';
+import { cuts, dot, line, shape, type Spot } from '../pen/marks.js';
+import { chance, clamp, seedOf } from '../pen/numbers.js';
 import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER, YELLOW, YELLOW_RGB } from '../pen/tones.js';
@@ -77,32 +77,35 @@ export function drawBench(pen: Pen, frame: BenchFrame, view: FrameView): void {
   pen.restore();
 }
 
-/** The name of a part stands on the dark ground, with a thin line up to the part. */
+/** A thin line from the part to its name. The name stands on a small sheet of paper beside the part, or on the dark ground. */
 export function drawBenchLabel(pen: Pen, { label }: BenchFrame): void {
   if (label === null) return;
   const { x, y } = label.to;
+  const onSheet = label.on === 'sheet';
+  const middle = label.y - label.size * 0.35;
+  const end: Spot = onSheet ? [label.x, middle] : [clamp(label.x, x - 40, x + 40), 12];
   pen.save();
   pen.fade(label.alpha);
-  line(
-    pen,
-    [
-      [x, y],
-      [x, 12],
-    ],
-    INK,
-    3.4,
-  );
-  line(
-    pen,
-    [
-      [x, y],
-      [x, 12],
-    ],
-    PAPER,
-    1.4,
-  );
-  dot(pen, x, y, 4.4, INK);
+  line(pen, [[x, y], end], onSheet ? PAPER : INK, 4.4);
+  line(pen, [[x, y], end], onSheet ? INK : PAPER, 1.6);
+  dot(pen, x, y, 4.6, INK);
   dot(pen, x, y, 2.8, YELLOW);
+  if (onSheet) {
+    const half = (wordWidth(label.text) * label.size) / 2 + 9;
+    const high = 13.5;
+    const paper: readonly Spot[] = [
+      [label.x - half, middle - high],
+      [label.x + half, middle - high],
+      [label.x + half, middle + high],
+      [label.x - half, middle + high],
+    ];
+    shape(pen, paper, INK, 0.5, seedOf(label.text));
+    shape(pen, inset(paper, label.x, middle, 1.8), PAPER, 0.4, seedOf(label.text) + 1);
+  }
   pen.restore();
-  drawWords(pen, label);
+  drawWords(pen, label, onSheet ? INK : PAPER);
 }
+
+/** The same shape, this much smaller on every side. */
+const inset = (spots: readonly Spot[], midX: number, midY: number, by: number): readonly Spot[] =>
+  spots.map(([x, y]): Spot => [x - Math.sign(x - midX) * by, y - Math.sign(y - midY) * by]);

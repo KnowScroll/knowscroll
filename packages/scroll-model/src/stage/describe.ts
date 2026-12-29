@@ -107,7 +107,8 @@ function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
       nameThing(id, stage.things[id], staging, known),
     );
     const { words } = PLACES[stage.place];
-    return `${words[0]?.toUpperCase() ?? ''}${words.slice(1)} ${LIGHT[light]}${WEATHER[weather]}: ${what}.`;
+    const moon = light === 'night' && stage.moon === 'full' ? ' under a full moon' : '';
+    return `${words[0]?.toUpperCase() ?? ''}${words.slice(1)} ${LIGHT[light]}${WEATHER[weather]}${moon}: ${what}.`;
   });
 }
 

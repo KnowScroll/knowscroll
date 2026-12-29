@@ -4,6 +4,7 @@ import { chance, series } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { STRIP } from './ground.js';
 import type { PlaceView } from './place.js';
+import { mirrored } from './sky.js';
 import { drawStrip } from './strip.js';
 
 /** The sea from its horizon down to the ground: the strokes on it grow as the water comes nearer. */
@@ -27,7 +28,8 @@ export function drawSea(pen: Pen, { light, palette, pan }: PlaceView, horizon: n
 }
 
 /** Crests that run across the sea, and under the sun or the moon their broken image. */
-export function drawCrests(pen: Pen, { palette, time, pan }: PlaceView, horizon: number): void {
+export function drawCrests(pen: Pen, view: PlaceView, horizon: number): void {
+  const { palette, time, pan } = view;
   const depth = -horizon;
   const crests: Gouge[] = [];
   for (let index = 0; index < 16; index += 1) {
@@ -37,8 +39,9 @@ export function drawCrests(pen: Pen, { palette, time, pan }: PlaceView, horizon:
     if (rise > 0) crests.push([x - 60, horizon + 6 + share * (depth - 8), 8 + share * 24, rise * (0.8 + share)]);
   }
   cuts(pen, palette.farCut, crests);
-  if (palette.disc === null) return;
-  const sun = palette.disc === 'sun';
+  const there = mirrored(view);
+  if (there === null) return;
+  const sun = there === 'sun';
   const image: Gouge[] = [];
   for (let index = 0; index < 11; index += 1) {
     const share = index / 11;

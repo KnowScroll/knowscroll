@@ -2,7 +2,7 @@ import { z } from '../zod.js';
 import { THING_NAMES, type ThingName } from './catalogue/index.js';
 import { Drawing, DrawingId, Point, Stroke } from './drawing.js';
 import { PIECE_NAMES, type PieceName } from './pieces/index.js';
-import { DIRECTIONS, LIGHTS, PLACE_NAMES, WEATHERS } from './places.js';
+import { DIRECTIONS, LIGHTS, MOONS, PLACE_NAMES, WEATHERS } from './places.js';
 
 /**
  * `stage-language.v1`: what the picture of a Scroll shows, paragraph by paragraph. It holds no position and no size. A beat names a
@@ -107,6 +107,7 @@ export const SceneStage = z.strictObject({
   place: z.enum(PLACE_NAMES),
   light: z.enum(LIGHTS),
   weather: z.enum(WEATHERS).default('clear'),
+  moon: z.enum(MOONS).default('crescent'),
   things: z.record(StageId, Thing),
   beats: z.array(SceneBeat).min(1).max(STAGE_LIMITS.beatsPerStage),
 });

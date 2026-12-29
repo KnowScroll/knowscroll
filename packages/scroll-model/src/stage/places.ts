@@ -49,6 +49,9 @@ export const settingOf = (place: PlaceName): Setting => PLACES[place].setting;
 
 export const LIGHTS = ['dawn', 'day', 'dusk', 'night'] as const;
 export type Light = (typeof LIGHTS)[number];
+/** What hangs in the sky at night when the story has no moon of its own. */
+export const MOONS = ['crescent', 'full', 'none'] as const;
+export type Moon = (typeof MOONS)[number];
 export const WEATHERS = ['clear', 'rain', 'storm', 'snow', 'fog', 'smoke'] as const;
 export type Weather = (typeof WEATHERS)[number];
 

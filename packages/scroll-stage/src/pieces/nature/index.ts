@@ -8,6 +8,7 @@ import { drawLeaf } from './leaf.js';
 import { drawLight } from './light.js';
 import { drawMoon } from './moon.js';
 import { drawPath } from './path.js';
+import { drawPush } from './push.js';
 import { drawRipples } from './ripples.js';
 import { drawSeed } from './seed.js';
 import { drawSteam } from './steam.js';
@@ -22,6 +23,7 @@ export const NATURE_PIECE_ART = {
   flame: drawFlame,
   bits: drawBits,
   stream: drawStream,
+  push: drawPush,
   globe: drawGlobe,
   moon: drawMoon,
   sun: drawSun,

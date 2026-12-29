@@ -5,7 +5,7 @@ import type { Pen } from '../pen/pen.js';
 import { roll, STRIP } from './ground.js';
 import type { Bands } from './palette.js';
 import type { PlaceArt, PlaceView } from './place.js';
-import { drawSky } from './sky.js';
+import { drawBands } from './sky.js';
 import { drawStrip } from './strip.js';
 
 /** The water from the bright surface down to the dark, and what grows and lies on the bed. */
@@ -149,7 +149,7 @@ function bubbles(pen: Pen, { light, time, pan, above }: PlaceView): void {
 /** Under water: the surface bright overhead, weed and rock below, bubbles going up. */
 export const underwater: PlaceArt = {
   back: (pen, view) => {
-    drawSky(pen, `underwater ${view.light}`, SEA[view.light].water);
+    drawBands(pen, `underwater ${view.light}`, SEA[view.light].water);
     surface(pen, view);
   },
   scenery: (pen, view) => {

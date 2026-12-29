@@ -1,4 +1,4 @@
-import { STAGE_WIDTH, type MapFrame } from '@knowscroll/scroll-model/stage';
+import { MIDDLE_OF_MAP, type MapFrame } from '@knowscroll/scroll-model/stage';
 import { drawIslet, drawLand, isDry } from '../map/land.js';
 import { hut } from '../map/buildings.js';
 import { MAP_COLOURS } from '../map/colours.js';
@@ -14,7 +14,7 @@ export function drawMap(pen: Pen, frame: MapFrame, { time }: FrameView): void {
   const colours = MAP_COLOURS[frame.light];
   const { x, y, zoom } = frame.camera;
   pen.save();
-  pen.translate(STAGE_WIDTH / 2, -206);
+  pen.translate(MIDDLE_OF_MAP.x, MIDDLE_OF_MAP.y);
   pen.scale(zoom);
   pen.translate(-x, -y);
   drawLand(pen, frame.land, frame.light, colours);

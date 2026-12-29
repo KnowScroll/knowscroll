@@ -51,7 +51,7 @@ function strand(sheet: Pen, { light, palette }: PlaceView): void {
 
 /** A beach: the sea, the surf running up it, and a long strip of sand. */
 export const beach: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, pan } = view;
     drawSea(pen, view, HORIZON);

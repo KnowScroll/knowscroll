@@ -50,6 +50,12 @@ describe('the camera of a bench', () => {
     expect(cameras(bench([{ ...cloth, is: 'plate' }, needle], [{ p: 'p1' }]))[0]?.zoom).toBeLessThan(1.3);
   });
 
+  it('does not step back for what still waits outside', () => {
+    const key: BenchPart = { id: 'key', is: 'key', at: [130, 50], size: [24, 10] };
+    const zoomOf = (parts: readonly BenchPart[]) => cameras(bench(parts, [{ p: 'p1' }]))[0]?.zoom;
+    expect(zoomOf([TANK, key])).toBe(zoomOf([TANK]));
+  });
+
   it('keeps everything under a big number', () => {
     const stage = bench([TANK], [{ p: 'p1', number: '40' }]);
     expect(seen(stage, 0, 30, 25).y).toBeGreaterThanOrEqual(-252.1);

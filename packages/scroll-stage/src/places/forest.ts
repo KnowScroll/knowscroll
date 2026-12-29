@@ -150,7 +150,7 @@ function shafts(pen: Pen, { pan }: PlaceView, above: number): void {
 
 /** A wood: trunks behind trunks, leaves overhead and ferns below. */
 export const forest: PlaceArt = {
-  back: (pen, { light, palette }) => drawSky(pen, light, palette.sky, palette.disc),
+  back: drawSky,
   scenery: (pen, view) => {
     const { light, palette, pan, above } = view;
     drawHills(pen, { height: 34, swing: 16, colour: palette.far, cut: palette.farCut, seed: 3.4 }, pan * 0.1);

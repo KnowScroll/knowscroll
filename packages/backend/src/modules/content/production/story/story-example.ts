@@ -1,4 +1,7 @@
-/** The approved story of December 2026, whole, for its sound: the writer learns more from it than from any rule. Its subject is not in the test. */
+/**
+ * The approved story of December 2026, for its sound: the writer learns more from it than from any rule. Its subject is not in the test.
+ * One line is told differently here: "Now look again at those 108 mills" came back in every second story.
+ */
 export const STORY_EXAMPLE = `The money left by coach
 Manchester grew rich on cotton. Then the spinning moved out, and the money didn't.
 
@@ -14,7 +17,7 @@ Follow the cotton in. It landed at Liverpool. Then it came up the Bridgewater Ca
 When civil war cut off the American supply, bales came from India.
 "Dark and smoky from the coal vapours, it resembles a huge forge or workshop."
 Johanna Schopenhauer's description was printed in 1830. She could hear the place, too.
-Now look again at those 108 mills. Manchester never had more.
+Manchester never had more mills than that.
 After 1853 the number fell, and new mills opened in the towns around it: Bury, Oldham, Rochdale, Bolton.
 What grew in the middle was everything else. Manchester had about 1,000 warehouses in 1806 and 1,819 by 1815.
 The great warehouses stood five or six storeys high. At night, he wrote, they were lit from top to bottom.

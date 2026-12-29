@@ -2,7 +2,7 @@ import type { PieceName } from '../pieces/index.js';
 import type { ThingName } from '../catalogue/index.js';
 import type { Drawing, Stroke } from '../drawing.js';
 import type { BenchStage, MapBeat, MapPlace, MapStage } from '../language.js';
-import type { Light, PlaceName, Weather } from '../places.js';
+import type { Light, Moon, PlaceName, Weather } from '../places.js';
 
 /** Something on its way from one state to the next. `share` is 0 at `from` and 1 at `to`. */
 export interface Between<T> {
@@ -66,6 +66,8 @@ export interface SceneFrame {
   readonly place: PlaceName;
   readonly light: Between<Light>;
   readonly weather: Between<Weather>;
+  /** What hangs in the sky of the place. Neither is there when the story shows a sun or a moon of its own. */
+  readonly sky: { readonly sun: boolean; readonly moon: Moon };
   /** How far the reader has moved along the ground, for hills that go by more slowly than fences. */
   readonly pan: number;
   /** The ground rolls by on its own while something travels, 0 to 1. */
@@ -161,7 +163,8 @@ export interface BenchFrame {
   readonly unit: number;
   readonly camera: Camera;
   readonly parts: readonly BenchPartFrame[];
-  readonly label: (PlacedWords & { readonly to: MapSpot }) | null;
+  /** The name of one part, beside it or on the dark ground, and where a thin line from it touches the part. */
+  readonly label: (PlacedWords & { readonly to: MapSpot; readonly on: 'sheet' | 'ground' }) | null;
   readonly number: PlacedWords | null;
 }
 

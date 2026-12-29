@@ -22,6 +22,7 @@ const alone = (drawing: Drawing): Staging => ({
       place: SHOWROOM[drawing.rest],
       light: 'day',
       weather: 'clear',
+      moon: 'none',
       things: { thing: { drawn: drawing.id } },
       beats: [{ p: 'p1', shot: 'alone', main: 'thing' }],
     },
