@@ -230,7 +230,7 @@ area), so positions are matched inside the safe area, not from the frame's top e
   `.tag` as a pill; the `Tag` component follows Components.html (`pill`) and `radius.tag` stays
   for square-cornered tags drawn elsewhere.
 - Border width: `hairline 1 · light 1.5 · regular 2 · current 3`; style by relationship: Part
-  solid, Related dashed, What-if dashed cobalt, AI dotted, Preparing dashed.
+  solid, Related dashed, AI dotted, Preparing dashed.
 - Elevation (CSS `box-shadow` strings): `press 3px 3px 0 ink` (removed when pressed or disabled;
   the button travels by `pressOffset` 3) · `hero 6px 6px 0 cobalt` · `heroInk 6px 6px 0 ink` ·
   `raised 4px 4px 0 ink` · `hint 4px 4px 0 yellow` · `current 3px 3px 0 cobalt` · `spacePanel` ·

@@ -93,9 +93,8 @@ the screen in the document, so reading and Tab order is top bar → content → 
 the phone pill floats over the bottom, and on tablets and desktops the rail is drawn over a left
 margin the screens leave free (`sceneStyle`), with the desktop avatar last in the rail.
 
-The encounter controller advertises `scroll-document.v1`, `scroll-document.v2`, `scroll-document.v3`, `reel-document.v1`, `offer-cover.v1` and `offer-cover.v2` (six of the eight the server accepts) when
-opening discovery or a Saved revisit. Its Scroll block/version declaration still comes from the
-actual renderer registry. A Scroll-only capability declaration would correctly make the backend
+The encounter controller advertises `scroll-document.v4`, `reel-document.v1` and `offer-cover.v3` when
+opening discovery or a Saved revisit, and no block types: a Scroll has none to choose from. A Scroll-only capability declaration would correctly make the backend
 exclude Reels, even though this controller has a working Reel player.
 
 ## Layout of the code

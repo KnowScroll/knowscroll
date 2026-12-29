@@ -372,7 +372,7 @@ function appearanceTextPairs(palette: AppearancePalette): [string, string, strin
     ['cream on the nav pill', overlay.onDarkMuted, palette.nav],
     ['ink-2 on a preparing stripe', palette.ink2, palette.preparingB],
     ['hypothetical text on its ground', palette.hypotheticalText, palette.hypotheticalGround],
-    ['ink on the hypothetical ground (a picked row, a What-if card)', palette.ink, palette.hypotheticalGround],
+    ['ink on the hypothetical ground (a picked row)', palette.ink, palette.hypotheticalGround],
     ['ink-2 on the hypothetical ground', palette.ink2, palette.hypotheticalGround],
     ['corrected text on its ground', palette.correctedText, palette.correctedGround],
     ['ink on the corrected ground', palette.ink, palette.correctedGround],

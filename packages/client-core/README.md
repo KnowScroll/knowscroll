@@ -293,8 +293,8 @@ immutable asset/revision to its existing encounter engine on deliberate Open/Mor
 validates the region acknowledgement before exact offer activation and retains identical command
 and activation IDs on unknown outcomes; a later auth refusal cannot resolve an earlier ambiguous
 send. Returning parks the actual renderer/recorder and restores the exact private map frame/focus,
-without serializing camera or encounter positions on the region wire. Ordinary series, related,
-variant and What-if semantics are not reclassified as region discovery.
+without serializing camera or encounter positions on the region wire. Ordinary series, related
+and variant semantics are not reclassified as region discovery.
 
 The app mounts this client consumer and the registered RegionEncounterController serves the
 preview/Open backend. Missing or unsupported services still remain unavailable; canonical
