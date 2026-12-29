@@ -39,3 +39,9 @@ export function retold(book: Book, story: WrittenStory, left: readonly string[])
     doubts: moved(book.doubts),
   };
 }
+
+/** The verdicts with the doubts among them: whoever reviews the story, and the rule it is released by, hear of both in the same way. */
+export const verdictsOf = ({ verdicts, doubts }: Book): Verdicts => ({
+  ...verdicts,
+  ...Object.fromEntries(Object.entries(doubts).map(([id, why]) => [id, { verdict: 'false' as const, why, do: '' }])),
+});

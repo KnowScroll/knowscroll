@@ -28,7 +28,7 @@ const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
 const longWords = (text: string): ReadonlySet<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
 /** How much of the shorter text stands in the longer one too, and in how many words. */
-function sharedBy(one: string, other: string): { readonly words: number; readonly share: number } {
+export function sharedBy(one: string, other: string): { readonly words: number; readonly share: number } {
   const [some, others] = [longWords(one), longWords(other)];
   const words = [...some].filter((word) => others.has(word)).length;
   return { words, share: words / Math.max(1, Math.min(some.size, others.size)) };

@@ -26,7 +26,7 @@ GO THROUGH THE PAGES, one after the other
 - What the words tell and the picture does not show goes out. When the story cannot do without it, it gets half a sentence beside what is seen, or it moves to the page whose picture shows it.
 - The room, the table, the hand, the clothes and how somebody stands are the scenery of the picture. Nobody knows whether it was so: they never come into the words. The words tell the event, and the picture gives it a place.
 - When the picture shows something else than the words say, the words follow the picture, as far as the passages allow: a page full of squares is the moment when all of it was sold, not the day it was empty.
-- When a page cannot be told truly with its picture, or tells what another page has told already, answer null for it. It goes out, with its picture. The first and the last page always stay, and at least ${String(LEAST_PAGES)} pages are left.
+- When a page with a "wrong" cannot be told truly with its picture, answer null for it. It goes out, with its picture. A page without a "wrong" stays. The first and the last page always stay, and at least ${String(LEAST_PAGES)} pages are left.
 - Under each picture stands one paragraph. What somebody said, wanted or feared at that moment, or what it would cost them, may stand in it, after what is seen.
 - A page with a quotation stays as it is, or goes.
 

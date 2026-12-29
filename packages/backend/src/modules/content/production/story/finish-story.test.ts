@@ -148,9 +148,21 @@ describe('the last hand on a story', () => {
     expect(beatsIn(staging)).toHaveLength(9);
   });
 
+  it('gives a page its old words back when its picture was right with them and is not with the new ones', async () => {
+    const better = { text: 'The lamp was dark.', cites: ['e1'] };
+    const fit = { pages: { p2: better, p5: null, p7: { text: 'The lamp was out.', cites: ['e1'] } } };
+    const { ask } = scripted(fit, (ids) => ({ ...allGood(ids), p6: { verdict: 'weak', why: 'It burns.' } }));
+    const { told: now, verdicts } = await finishStory(ask, research, TOLD, STAGED, MANY);
+    expect(now.story.paragraphs[1]).toMatchObject({ text: better.text });
+    expect(now.story.paragraphs[5]).toEqual(STORY.paragraphs[6]);
+    expect(Object.values(verdicts)).toEqual(Array.from({ length: 8 }, GOOD));
+  });
+
   it('asks once more about the pages that still do not fit, and only about these', async () => {
     const wrong = { p4: { verdict: 'false', why: 'It burns.' } };
-    const refit = { pages: { p4: null, p6: { text: 'Never told.', cites: [] } } };
+    const refit = {
+      pages: { p4: { text: 'The lamp was dark.', cites: ['e1'] }, p6: { text: 'Never told.', cites: [] } },
+    };
     const { ask, asked, requests } = scripted(
       { pages: {} },
       (ids, step) => ({ ...allGood(ids), ...(step === 'right-fitted' ? wrong : {}) }),
@@ -158,9 +170,10 @@ describe('the last hand on a story', () => {
     );
     const { told: now } = await finishStory(ask, research, TOLD, STAGED, MANY);
     expect(requests.get('refit')).toContain('wrong: false: It burns.');
-    expect(now.story.paragraphs.map((each) => each.see)).not.toContain('Room 3.');
+    expect(now.story.paragraphs[3]).toMatchObject({ text: 'The lamp was dark.' });
     expect(sentencesOf(now.story).some(({ text }) => text === 'Never told.')).toBe(false);
     expect(asked.at(-1)).toBe('right-refitted');
+    expect(requests.get('right-refitted')).toContain('One verdict for each of: p4.');
   });
 
   it('has what a program drew judged by its program again, under the name its page has now', async () => {
@@ -211,7 +224,7 @@ describe('the last hand on a story', () => {
     const anew = `The lamp was dark. ${filler(6)}`;
     const { ask, asked, requests } = scripted(
       { pages: {} },
-      (ids, step) => (step === 'right-shortened' ? allGood(ids) : { ...allGood(ids), p4: weak, p6: weak, p8: weak }),
+      (ids) => ({ ...allGood(ids), p4: weak, p6: weak, p8: weak }),
       undefined,
       undefined,
       { pages: { p6: null, p7: { text: anew, cites: ['e1'] } } },
@@ -219,8 +232,8 @@ describe('the last hand on a story', () => {
     const { told: now, verdicts } = await finishStory(ask, research, TOLD, STAGED, MANY);
     expect(requests.get('shorten')).toContain('At least 1 of these pages go: p4, p6, p8.');
     expect(asked).toContain('facts-shortened');
-    // Only the page with new words is compared with its picture again.
-    expect(requests.get('right-shortened')).toContain('One verdict for each of: p6.');
+    // Its picture was right, and still is with half a sentence more.
+    expect(asked).not.toContain('right-shortened');
     const texts = now.story.paragraphs.map((each) => ('text' in each ? each.text : ''));
     expect(texts).toHaveLength(8);
     expect(texts).not.toContain(filler(5));
