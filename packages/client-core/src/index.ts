@@ -534,7 +534,7 @@ export {
   type ReportStep,
   type ReportedPerson,
 } from './feedback-flow';
-export { parseDocumentV2, parseScrollDocument, type ParsedScrollDocument } from './scroll-document';
+export { parseScrollDocument, type ParsedScrollDocument } from './scroll-document';
 export {
   NO_QUICK_ANSWERS,
   QUICK_ANSWER_POLL_MS,

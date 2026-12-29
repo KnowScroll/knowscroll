@@ -4,11 +4,10 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
-import { content, layout } from '@knowscroll/design-tokens';
+import { content } from '@knowscroll/design-tokens';
 import { useAccountScope } from '../../providers/account-scope';
 import { useDocumentTitle } from '../../platform/document-title';
 import type { EncounterEntry } from '../encounter/encounter-history';
-import { isScrollFolio, isStory } from '../scroll/scroll-session';
 import { DirectionPicker } from '../encounter/direction-picker';
 import { EncounterEnding } from '../encounter/encounter-ending';
 import { EncounterSheets } from '../encounter/encounter-sheets';
@@ -44,34 +43,14 @@ const COVER_PHASES = new Set(['covers', 'opening', 'ready_offer', 'activating'])
 /** Phases that keep the current Reel or Scroll on screen: playing, or opening the next one over it. */
 const SURFACE_PHASES = new Set(['active', 'opening', 'ready_offer', 'activating']);
 
-const HINTS = {
-  reel: {
-    lines: [
-      { icon: 'arrowUp', text: 'Swipe up for something new' },
-      { icon: 'arrowRight', text: 'Go deeper with the tab on the right' },
-    ],
-    footnote: 'Prefer buttons? The ⋯ menu and the yellow edge tab do the same.',
-  },
-  scroll: {
-    lines: [
-      { icon: 'arrowDown', text: 'Read down the page' },
-      { icon: 'arrowRight', text: 'Go deeper at the end of the Scroll' },
-    ],
-    footnote: 'Prefer buttons? The ⋯ menu has every move.',
-  },
-  essay: {
-    lines: [
-      { icon: 'arrowDown', text: 'Read down: figures change as you read' },
-      { icon: 'arrowRight', text: 'Part 2 waits at the end' },
-    ],
-    footnote: 'Prefer buttons? Every move has one, and a key.',
-  },
+/** What the first-arrival note says. It is for a Reel: a Scroll shows by itself that the page goes on. */
+const REEL_HINT = {
+  lines: [
+    { icon: 'arrowUp', text: 'Swipe up for something new' },
+    { icon: 'arrowRight', text: 'Go deeper with the tab on the right' },
+  ],
+  footnote: 'Prefer buttons? The ⋯ menu and the yellow edge tab do the same.',
 } as const;
-
-/** What the first-arrival note says for the encounter on screen: a v2 or v3 Scroll's essay has figures and Parts, an article neither. */
-function hintsFor(entry: EncounterEntry) {
-  return entry.kind === 'scroll' && isScrollFolio(entry.scroll) ? HINTS.essay : HINTS[entry.kind];
-}
 
 export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   const { session, state } = useEncounterSession(scope);
@@ -133,8 +112,8 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
     setHintOpen(false);
   };
   const hint =
-    hintOpen && showSurface && !framedReel ? (
-      <FirstArrivalHint {...hintsFor(entry)} lines={hintsFor(entry).lines} onDismiss={dismissHint} />
+    hintOpen && onMedia && showSurface && !framedReel ? (
+      <FirstArrivalHint {...REEL_HINT} onDismiss={dismissHint} />
     ) : null;
   const ground = !showSurface
     ? state.phase === 'exhausted' && entry && !calm
@@ -191,7 +170,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
                   {openingNotice}
                 </ReelFrame>
               ) : (
-                <View style={isStory(entry.scroll) ? styles.whole : styles.readingColumn}>
+                <View style={styles.whole}>
                   {encounterView(false)}
                   {openingNotice}
                 </View>
@@ -226,7 +205,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0, minHeight: 0 },
   fill: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  readingColumn: { flex: 1, minHeight: 0, width: '100%', maxWidth: layout.measureDesktop + 2 * layout.gutter },
-  // A story has its own room for words and pictures, up to the edges.
+  // A Scroll has its own room for words and pictures, up to the edges.
   whole: { flex: 1, minHeight: 0, width: '100%' },
 });

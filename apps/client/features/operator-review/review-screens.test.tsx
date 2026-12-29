@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createAccountScope, memoryStore, type AccountScope } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
-import { FIXTURE_ASSET, OTHER_ASSET, fixtureListItem, fixtureShow } from './review-fixtures';
+import { FIXTURE_ASSET, OTHER_ASSET, fixtureDocument, fixtureListItem, fixtureShow } from './review-fixtures';
 import { ReviewList } from './review-list-screen';
 import { ReviewScroll } from './review-scroll-screen';
 
@@ -15,7 +15,7 @@ jest.mock('expo-router', () => ({
 
 /**
  * The review screens over a labelled fixture `fetch`: no network, no API. The answers are authored examples of what the contract
- * allows, built from the CI Broad Street document, not records of any system.
+ * allows, built from the sample Scroll, not records of any system.
  */
 const account = {
   accountId: '0199a000-0000-7000-8000-00000000000a',
@@ -80,13 +80,12 @@ beforeEach(() => {
 });
 
 describe('the held Scrolls list', () => {
-  it('shows each held revision with what the checks said in words, and opens one at its address', async () => {
+  it('shows each held revision with whether it can be released, and opens one at its address', async () => {
     const items = [
       fixtureListItem(),
       fixtureListItem({
         assetId: OTHER_ASSET,
         title: 'A second Scroll',
-        supportCheck: null,
         coverage: 'unmapped',
         topic: null,
       }),
@@ -95,13 +94,12 @@ describe('the held Scrolls list', () => {
       (request) => (request.path === listPath ? json(200, { revisions: items }) : notFound()),
       (scope) => <ReviewList scope={scope} />,
     );
-    expect(await screen.findByText('The pump on Broad Street')).toBeOnTheScreen();
+    expect(await screen.findByText(fixtureDocument.title)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Held Scrolls' })).toBeOnTheScreen();
-    expect(screen.getByText('Support: flagged')).toBeOnTheScreen();
-    expect(screen.getByText('Support: not run')).toBeOnTheScreen();
+    expect(screen.getByText('Coverage: mapped')).toBeOnTheScreen();
     expect(screen.getByText('Coverage: not mapped')).toBeOnTheScreen();
     expect(
-      screen.getByText(/revision 1 · 3 min · earth.cholera · broad-street · held 2026-11-21 09:30 UTC/),
+      screen.getByText(/revision 1 · 3 min · history.cotton · the-coach-road · held 2026-11-21 09:30 UTC/),
     ).toBeOnTheScreen();
     expect(screen.getByText(/no topic yet/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`review-row-${OTHER_ASSET}`));
@@ -164,36 +162,30 @@ describe('one held Scroll', () => {
     });
   };
 
-  it('draws the cover first, with the checks in words above it and its place in the hand of held Scrolls', async () => {
+  it('draws the Scroll as a reader sees it, with what to know about it above', async () => {
     await open();
     await layOut();
-    expect(await screen.findByTestId('essay-cover')).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'The pump on Broad Street' })).toBeOnTheScreen();
-    expect(screen.getByText('1 OF 2')).toBeOnTheScreen();
-    // Folded to chips on a phone, so the cover keeps its picture; unfolded they are in words.
-    expect(screen.getByText('Support: flagged')).toBeOnTheScreen();
+    expect(await screen.findByTestId('story-reader')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: fixtureDocument.title })).toBeOnTheScreen();
+    for (const { id } of fixtureDocument.paragraphs)
+      expect(screen.getByTestId(`story-paragraph-${id}`)).toBeOnTheScreen();
+    // Folded to a chip on a phone, so the cover keeps its picture; unfolded they are in words.
+    expect(screen.getByText('Coverage: mapped')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('review-findings-toggle'));
-    expect(screen.getByText(/Support check: flagged\. 40 sentences/)).toBeOnTheScreen();
-    expect(screen.getByText('Sentences to read first')).toBeOnTheScreen();
-    expect(
-      screen.getByText(/Five hundred people died in ten days\. — The passages give a smaller count\./),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(/NEXT/)).toBeOnTheScreen();
+    expect(screen.getByText(/so reading it can form a place in a Universe/)).toBeOnTheScreen();
+    expect(screen.getByText('Topic: history.cotton.')).toBeOnTheScreen();
   });
 
-  it('opens the essay on Read, folds the checks to a line and shows no sources until asked', async () => {
+  it('shows no sources until asked, then each under the paragraph that cites them', async () => {
     await open();
     await layOut();
-    await fireEvent.press(await screen.findByTestId('essay-cover-read'));
-    expect(await screen.findByTestId('folio-scroller')).toBeOnTheScreen();
-    expect(screen.queryByTestId('essay-cover')).toBeNull();
-    expect(screen.queryByText('Sentences to read first')).toBeNull();
-    expect(screen.queryByTestId('review-sources-b1')).toBeNull();
+    expect(await screen.findByTestId('story-reader')).toBeOnTheScreen();
+    expect(screen.queryByTestId('review-sources-p1')).toBeNull();
     await fireEvent.press(screen.getByTestId('review-sources-toggle'));
-    expect(await screen.findByTestId('review-sources-b1')).toBeOnTheScreen();
-    expect(screen.getByText(/The first cases came on the last night of August\./)).toBeOnTheScreen();
+    expect(await screen.findByTestId('review-sources-p1')).toBeOnTheScreen();
+    expect(screen.getByText(/The coach carried the week’s money\./)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('review-sources-toggle'));
-    await waitFor(() => expect(screen.queryByTestId('review-sources-b1')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('review-sources-p1')).toBeNull());
   });
 
   it('shows an account that is not an operator, or a revision that is not held, the unknown-page screen', async () => {
@@ -221,11 +213,10 @@ describe('one held Scroll', () => {
 
   describe('deciding', () => {
     const released = { outcome: 'released', reason: null, replacedRevision: null };
-    /** Opens the essay and finds the decision panel at its end. */
+    /** Finds the decision panel at the end of the Scroll. */
     const toDecision = async (override?: Parameters<typeof answers>[0]) => {
       const mounted = await open(override);
       await layOut();
-      await fireEvent.press(await screen.findByTestId('essay-cover-read'));
       expect(await screen.findByTestId('review-decision')).toBeOnTheScreen();
       return mounted;
     };

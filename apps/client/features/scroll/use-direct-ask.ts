@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { AccountScope } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
 import { createRequestSession } from '../requests/request-session';
-import { positionIds, type OpenedScrollFolio } from './scroll-session';
+import { positionIds, type OpenedScroll } from './scroll-session';
 
 /**
  * Ask from here on a Scroll's own address (`/scroll/<id>`), where there is no encounter. It is the same Ask as Explore's
@@ -14,7 +14,7 @@ import { positionIds, type OpenedScrollFolio } from './scroll-session';
  * `currentStop` names the stop on screen when Ask opens (the beat, for a v3 Scroll); the last one stands in at the end of
  * the Scroll.
  */
-export function useDirectAsk(scope: AccountScope, scroll: OpenedScrollFolio, currentStop: () => string | undefined) {
+export function useDirectAsk(scope: AccountScope, scroll: OpenedScroll, currentStop: () => string | undefined) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { exposureId, assetId, assetRevision } = scroll;

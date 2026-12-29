@@ -6,7 +6,7 @@ import {
   type NavigationOutcome,
   type RecordingObservationBatchRequest,
 } from '@knowscroll/contracts';
-import scrollDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import { sampleCover, sampleScroll } from '../scroll/opened-scroll.fixture';
 import { createEncounterSession } from './encounter-session';
 
 /** Labelled CI HTTP fixtures: actual typed transport, AccountScope and recorder, no live backend/media. */
@@ -14,7 +14,7 @@ export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(1
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const problem = (code: Parameters<typeof problemDetails>[0]) => json(problemDetails(code), problemDetails(code).status);
-/** What an offer is: a Reel, a Scroll without a cover, or a Scroll that carries one (`offer-cover.v1`). */
+/** What an offer is: a Reel, a Scroll without a cover, or a Scroll that carries one. */
 export type OfferSpec = 'reel' | 'scroll' | 'cover';
 export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
   const scroll = spec !== 'reel';
@@ -23,7 +23,7 @@ export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
     decisionId: id(n + 200),
     assetId: id(n + 300),
     // A Scroll's revision is its fixture document's, so the served document and the offer name the same one.
-    assetRevision: scroll ? scrollDocument.revision : 2,
+    assetRevision: scroll ? sampleScroll.revision : 2,
     explanationUnitId: `fixture-${String(n)}`,
     metadata: {
       kind: scroll ? 'scroll' : 'reel',
@@ -31,9 +31,7 @@ export function offer(n: number, spec: OfferSpec = 'reel'): EncounterOffer {
       summary: 'CI fixture only',
       language: 'en',
     },
-    ...(spec === 'cover'
-      ? { cover: { version: 'offer-cover.v1' as const, kicker: `Fixture kicker ${String(n)}`, readingMinutes: 4 } }
-      : {}),
+    ...(spec === 'cover' ? { cover: sampleCover } : {}),
     relation: { kind: 'discovery' },
     variants: [{ status: 'unavailable', kind: scroll ? 'reel' : 'scroll' }],
   };
@@ -175,9 +173,8 @@ export function harness() {
           exposureId: id(n + 400),
           assetId: servedOffer(n).assetId,
           assetRevision: servedOffer(n).assetRevision,
-          // A v1 fixture document, rebound to the offer's asset; the device does not verify the hash.
-          document: { ...scrollDocument, assetId: servedOffer(n).assetId },
-          degradedEssential: [],
+          // The sample, rebound to the offer's asset; the device does not verify the hash.
+          document: { ...sampleScroll, assetId: servedOffer(n).assetId },
         });
       }
       if (path === '/v1/media/grants')

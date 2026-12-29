@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, RequestStatusChip, Text, useTypeStyle } from '@knowscroll/ui';
-import type { OpenedScrollFolio } from '../scroll/scroll-session';
+import type { OpenedScroll } from '../scroll/scroll-session';
 import { AskSheet } from './ask-sheet';
 import { RequestChoices } from './request-choices';
 import { canTryAgain, unavailableMessage } from './request-copy';
@@ -10,8 +10,8 @@ import { suggestions, type RequestSession } from './request-session';
 import { ClosedRequest, RequestSheet, TryAgain } from './sheet-parts';
 
 /**
- * E04/E06 bounded composer inside the encounter's single accessible overlay host. A question asked from a Scroll with
- * stops or beats (`ask`, D1) is drawn by the Ask sheet instead; `ask` carries the Scroll it is asked from.
+ * E04/E06 bounded composer inside the encounter's single accessible overlay host. A question asked from a Scroll
+ * (`ask`, D1) is drawn by the Ask sheet instead; `ask` carries the Scroll it is asked from.
  */
 export function RequestPanel({
   session,
@@ -20,7 +20,7 @@ export function RequestPanel({
 }: {
   readonly session: RequestSession;
   readonly onClose: () => void;
-  readonly ask?: { readonly scroll: OpenedScrollFolio } | undefined;
+  readonly ask?: { readonly scroll: OpenedScroll } | undefined;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const type = useTypeStyle('body');

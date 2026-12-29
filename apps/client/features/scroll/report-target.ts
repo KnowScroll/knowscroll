@@ -1,5 +1,5 @@
 import type { FeedbackTarget } from '@knowscroll/client-core';
-import type { OpenedScrollFolio } from './scroll-session';
+import type { OpenedScroll } from './scroll-session';
 
 /**
  * What a report from an opened Folio Scroll is about: the exact revision and, when the reader knows where the person
@@ -7,7 +7,7 @@ import type { OpenedScrollFolio } from './scroll-session';
  * report about a Quick answer also names the answer, whose words the server keeps with the report (D-255).
  */
 export function reportTargetOf(
-  scroll: OpenedScrollFolio,
+  scroll: OpenedScroll,
   placeId: string | undefined,
   quickAnswerId?: string,
 ): FeedbackTarget {

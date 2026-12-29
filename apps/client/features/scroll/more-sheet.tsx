@@ -30,8 +30,6 @@ export function MoreSheetBody({
           ask: input.ask === undefined ? undefined : closing(input.ask),
           act: {
             toggleTextVersion: closing(act.toggleTextVersion),
-            toggleSimpler: closing(act.toggleSimpler),
-            smallPrint: closing(act.smallPrint),
             report: closing(act.report),
           },
         })}

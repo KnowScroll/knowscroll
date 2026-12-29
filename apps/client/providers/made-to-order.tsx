@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import { useAccountScopeIfPresent } from './account-scope';
 
 /**
- * Whether the Scrolls made to order ("You asked", "What if", "Another perspective") are switched on in this world (D-436).
+ * Whether the Scrolls made to order ("You asked") are switched on in this world (D-436).
  * `unknown`: the API has not answered yet. `off`: it said they are off, it failed, or nobody is signed in. `on`: it said they are
  * on. A screen shows a way into these features only on `on`, so nothing appears and then disappears while the answer is on its
  * way, and a failed answer is the same as "off".

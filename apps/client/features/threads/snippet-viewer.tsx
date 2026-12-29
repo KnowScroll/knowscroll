@@ -1,23 +1,16 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  createScopedBlockStateStore,
-  findThread,
-  formatRange,
-  overlayBlockState,
-  talkFailure,
-  type AccountScope,
-} from '@knowscroll/client-core';
+import { findThread, formatRange, talkFailure, type AccountScope } from '@knowscroll/client-core';
 import type { ContentThreadRef, ThreadSnippetOpening } from '@knowscroll/contracts';
-import { borderWidth, content, layout, radius, spacing, status } from '@knowscroll/design-tokens';
+import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Skeleton, StateBlock, Tag, Text } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
 import { writeResume } from '../encounter/encounter-history';
 import { ReelEncounter } from './reel-encounter';
-import { OpenScroll, ThreadScrollArticle, ThreadScrollV2 } from './scroll-open';
+import { OpenScroll, ThreadScroll } from './scroll-open';
 import { threadHref, threadRefFromParams } from './thread-links';
 
 type Opening = Extract<ThreadSnippetOpening, { status: 'ready' }>;
@@ -108,7 +101,6 @@ function ScrollSnippet({
 }) {
   const [reading, setReading] = useState(false);
   const insets = useSafeAreaInsets();
-  const base = useMemo(() => createScopedBlockStateStore(scope.storage), [scope]);
   const { anchor } = opening;
   if (anchor.kind === 'reel_range') return null;
   if (!reading)
@@ -143,22 +135,9 @@ function ScrollSnippet({
               message="The Scroll changed after this was shared; this is where it is now."
             />
           ) : null}
-          {opening.settingsReset ? (
-            <Banner
-              kind="info"
-              lead="Settings reset."
-              message="The block changed, so it starts from its own default settings."
-            />
-          ) : null}
           <View style={styles.actions}>
             <Button
-              label={
-                anchor.kind === 'scroll_passage'
-                  ? 'Read in context'
-                  : anchor.snapshot === undefined
-                    ? 'Open it'
-                    : 'Open as set'
-              }
+              label={anchor.kind === 'scroll_passage' ? 'Read in context' : 'Open it'}
               variant="primary"
               onPress={() => setReading(true)}
               testID="open-snippet-scroll"
@@ -169,39 +148,8 @@ function ScrollSnippet({
       </View>
     );
   return (
-    <OpenScroll
-      scope={scope}
-      assetId={opening.content.assetId}
-      onBack={onBack}
-      v2={(scroll) => (
-        // A moment of a v2 Scroll: its passage anchor names a stop, and the reader opens there (D-292).
-        <ThreadScrollV2 scope={scope} scroll={scroll} onBack={onBack} initialStopId={anchor.blockId} />
-      )}
-    >
-      {(scroll) => (
-        <ThreadScrollArticle
-          scope={scope}
-          scroll={scroll}
-          anchorBlockId={anchor.blockId}
-          store={
-            anchor.kind === 'scroll_block'
-              ? overlayBlockState(base, scroll.document, anchor.blockId, anchor.snapshot)
-              : base
-          }
-          afterHeader={
-            anchor.kind === 'scroll_passage' ? (
-              <View style={styles.passage}>
-                <Text variant="meta" color={content.ink2}>
-                  Shared passage
-                </Text>
-                <Text variant="bodyS" style={styles.quote}>
-                  “{anchor.quote}”
-                </Text>
-              </View>
-            ) : undefined
-          }
-        />
-      )}
+    <OpenScroll scope={scope} assetId={opening.content.assetId} onBack={onBack}>
+      {(scroll) => <ThreadScroll scope={scope} scroll={scroll} onBack={onBack} initialStopId={anchor.blockId} />}
     </OpenScroll>
   );
 }
@@ -353,12 +301,4 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   quote: { fontStyle: 'italic' },
-  passage: {
-    gap: spacing[1],
-    padding: spacing[3],
-    borderLeftWidth: 4,
-    borderLeftColor: status.hypothetical.edge,
-    backgroundColor: content.highlight,
-    borderRadius: radius.md,
-  },
 });

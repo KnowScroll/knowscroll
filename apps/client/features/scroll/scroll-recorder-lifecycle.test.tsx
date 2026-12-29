@@ -11,13 +11,12 @@ import {
 } from '@knowscroll/client-core';
 import type * as Core from '@knowscroll/client-core';
 import type { InteractionEvent } from '@knowscroll/contracts';
-import { parseDocument } from '@knowscroll/scroll-model';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
 import { DisplayProvider } from '@knowscroll/ui';
+import { sampleScroll } from './opened-scroll.fixture';
 import { ScrollScreen } from './scroll-screen';
 import type { OpenedScroll } from './scroll-session';
 
-// Real screen, article, activity/visibility hooks and recorder. Only opening, router, clock and
+// Real screen, reader, activity/visibility hooks and recorder. Only opening, router, clock and
 // outbox delivery are fixtures; this is effect-ordering evidence, not a native/browser journey.
 let mockScope: AccountScope;
 let mockScroll: OpenedScroll;
@@ -29,9 +28,10 @@ const mockSession = { start: jest.fn(), dispose: jest.fn() };
 
 jest.mock('../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: { status: 'signed_in', scope: mockScope } }),
+  useAccountScopeIfPresent: () => ({ state: { status: 'signed_in', scope: mockScope } }),
 }));
 jest.mock('./use-scroll-session', () => ({
-  useScrollSession: () => ({ session: mockSession, state: { status: 'ready', reader: 'article', scroll: mockScroll } }),
+  useScrollSession: () => ({ session: mockSession, state: { status: 'ready', scroll: mockScroll } }),
 }));
 jest.mock('../diagnostics/evidence-panel', () => ({ EvidencePanel: () => null }));
 jest.mock('../../platform/command-id', () => {
@@ -85,16 +85,13 @@ describe('the direct Scroll recorder lifecycle', () => {
     const previousState = appState.currentState;
     appState.currentState = 'active';
     jest.spyOn(performance, 'now').mockImplementation(() => mockNow);
-    const parsed = parseDocument(document);
-    if (parsed.kind !== 'valid') throw new Error('Labelled fixture must parse');
     mockScroll = {
       exposureId: '0199a000-0000-7000-8000-0000000000e1',
       assetId: '0199a000-0000-7000-8000-0000000000a1',
       assetRevision: 1,
       recordingGeneration: 1,
       recordingSessionId: '0199a000-0000-7000-8000-0000000000d1',
-      document: parsed.document,
-      degradedEssential: [],
+      document: sampleScroll,
     };
     mockScope = createAccountScope({
       account: {
@@ -144,11 +141,17 @@ describe('the direct Scroll recorder lifecycle', () => {
       expect(lifecycle.start).toHaveBeenCalledTimes(2);
       expect(lifecycle.end).toHaveBeenCalledTimes(1);
       expect(mockIntervals.size).toBe(1);
-      // Actual renderer visibility comes from host layout events, after commit; activity already
+      // Actual renderer visibility comes from the page being scrolled to the first paragraph, after commit; activity already
       // came from its real passive effect. Neither callback is injected directly into the recorder.
-      const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 390, height } } });
-      await fireEvent(screen.getByTestId('scroll-article'), 'layout', layout(0, 800));
-      await fireEvent(screen.getByTestId('block-pulls-p1'), 'layout', layout(150, 100));
+      const room = { x: 0, y: 0, width: 390, height: 800 };
+      await fireEvent(screen.getByTestId('story-reader'), 'layout', { nativeEvent: { layout: room } });
+      await fireEvent.scroll(screen.getByTestId('story-page'), {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 500 },
+          contentSize: { width: 390, height: 99_999 },
+          layoutMeasurement: { width: 390, height: 800 },
+        },
+      });
       mockNow += 1_000;
       recorder.flush();
       expect(
@@ -159,14 +162,13 @@ describe('the direct Scroll recorder lifecycle', () => {
       expect(
         mockEvents.filter((event) => event.kind === 'scroll.block_coverage').map((event) => event.payload),
       ).toContainEqual({
-        blocks: [{ blockId: 'pulls-p1', intervalsMs: [[0, 1_000]], peakFraction: 1 }],
+        blocks: [{ blockId: sampleScroll.paragraphs[0]!.id, intervalsMs: [[0, 1_000]], peakFraction: 1 }],
       });
       await app.unmount();
       expect(mockIntervals.size).toBe(0);
       const count = mockEvents.length;
       recorder.observer.onActivity({ active: true, at: mockNow });
       recorder.observer.onBlockVisibility({ blockId: 'late', visibleFraction: 1, at: mockNow });
-      recorder.observer.onBlockInteraction({ blockId: 'late', kind: 'expanded', at: mockNow });
       mockNow += 10_000;
       recorder.resume();
       recorder.flush();

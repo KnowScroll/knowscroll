@@ -1,12 +1,12 @@
 import { createScrollRecorder, type AccountScope, type ScrollRecorder } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
-import type { AnyOpenedScroll } from './scroll-session';
+import type { OpenedScroll } from './scroll-session';
 
 /**
  * The recorder of one opened Scroll: its observations carry the exposure's lineage and go through the scope's
  * durable outbox. Start it once the reader is on screen and end it when the reader goes (D-135).
  */
-export function recorderFor(scope: AccountScope, scroll: AnyOpenedScroll): ScrollRecorder {
+export function recorderFor(scope: AccountScope, scroll: OpenedScroll): ScrollRecorder {
   return createScrollRecorder({
     exposure: {
       exposureId: scroll.exposureId,

@@ -4,7 +4,7 @@ import { borderWidth, content, opacity, radius, space, spacing, target } from '@
 import { Button, Icon, PendingStripe, RequestStatusChip, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { useRecordingPausedIn } from '../../providers/use-recording-paused';
-import type { OpenedScrollFolio } from '../scroll/scroll-session';
+import type { OpenedScroll } from '../scroll/scroll-session';
 import { COUNTER_FROM, PAUSED_COPY, aboutTitle, usuallyPhrase } from './ask-copy';
 import { canTryAgain, unavailableMessage } from './request-copy';
 import type { RequestSession } from './request-session';
@@ -47,7 +47,7 @@ function Suggestion({
  * questions the Scroll itself suggests), leaves format and scope to be inferred (one editable line says what will be
  * made), says plainly what happens next, and makes the wait honest: a status card they can leave and a real typical time
  * only when it was measured.
- * The question is anchored to the stop on screen, or to the beat for a v3 Scroll. Nothing here is a model call: the sheet only
+ * The question is anchored to the paragraph on screen. Nothing here is a model call: the sheet only
  * sends the question; code and a worker decide what becomes of it (D-218).
  */
 export function AskSheet({
@@ -56,7 +56,7 @@ export function AskSheet({
   onClose,
 }: {
   readonly session: RequestSession;
-  readonly scroll: OpenedScrollFolio;
+  readonly scroll: OpenedScroll;
   readonly onClose: () => void;
 }) {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
@@ -66,8 +66,7 @@ export function AskSheet({
   const paused = useRecordingPausedIn(account.status === 'signed_in' ? account.scope : undefined);
   const editing = state.phase === 'draft';
   const status = state.status;
-  const { document: read } = scroll;
-  const suggestions = 'questions' in read ? read.questions : read.askSuggestions;
+  const suggestions = scroll.document.questions;
   const ask = (question: string) => {
     session.edit({ about: true, text: question });
     session.submit();

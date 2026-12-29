@@ -8,10 +8,6 @@ import type { FollowEnd } from '../conversations/use-follow-end';
 import type { OpenFound } from '../talk-search/use-open-found';
 import { ThreadMessages, type ThreadMessagesProps } from './thread-messages';
 
-/**
- * What if and Another perspective in a thread, and the branch cards they make, are drawn only while the API says the Scrolls
- * made to order are on (D-436). Off, the thread is the thread without them: the messages, in the order they were said.
- */
 const id = (n: number) => `0199a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const asha = { kind: 'person' as const, personId: id(90), handle: 'ci.asha', displayName: 'Asha' };
 const ravi = { kind: 'person' as const, personId: id(91), handle: 'ci.ravi', displayName: 'Ravi' };
