@@ -4,7 +4,7 @@ import { YELLOW } from '../pen/tones.js';
 import { CheckingPen } from '../test-support/checking-pen.js';
 import { drawPicture } from './draw-picture.js';
 
-const VIEW = { above: 380, titleEnds: 300, time: 1.3 };
+const VIEW = { above: 380, titleEnds: 300, time: 1.3, more: null };
 /** A block that goes down between two paragraphs, a dashed line, and a name. */
 const staged = (tone: SketchTone, sheet: string) =>
   prepareStaging(

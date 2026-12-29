@@ -1,9 +1,11 @@
-import type { PlacedThing } from '@knowscroll/scroll-model/stage';
+import type { PlacedThing, ThingName } from '@knowscroll/scroll-model/stage';
 import type { Pen } from '../pen/pen.js';
 import { DARK_TONES, YELLOW_RGB } from '../pen/tones.js';
 import { drawDrawing } from '../things/drawn.js';
 import { THING_ART } from '../things/index.js';
-import type { Look } from '../things/look.js';
+import type { DrawThing, Look } from '../things/look.js';
+import type { MoreArt } from '../things/more.js';
+import { isMoreThing } from '../things/more-names.js';
 import type { FrameView } from './view.js';
 
 /** Stage units a rolling thing covers in a second. */
@@ -27,15 +29,27 @@ function lookOf(thing: PlacedThing, { time }: FrameView, year: number | undefine
   };
 }
 
+const isSeen = ({ alpha }: PlacedThing): boolean => alpha > 0.01;
+
+function artOf(name: ThingName, more: MoreArt | null): DrawThing {
+  if (!isMoreThing(name)) return THING_ART[name];
+  if (more === null) throw new Error(`the drawing of a ${name} is not loaded`);
+  return more[name];
+}
+
+/** Whether the drawing of this thing is here, or the thing cannot be seen now. */
+export const canDrawThing = (thing: PlacedThing, more: MoreArt | null): boolean =>
+  more !== null || !isSeen(thing) || thing.draw.kind !== 'library' || !isMoreThing(thing.draw.name);
+
 /** Puts one thing in its place and draws it. */
 export function drawThing(pen: Pen, thing: PlacedThing, view: FrameView, year: number | undefined): void {
-  if (thing.alpha <= 0.01) return;
+  if (!isSeen(thing)) return;
   pen.save();
   pen.fade(thing.alpha);
   pen.translate(thing.x, thing.y);
   pen.scale(thing.flipped ? -thing.scale : thing.scale, thing.scale);
   if (thing.draw.kind === 'library') {
-    THING_ART[thing.draw.name](pen, lookOf(thing, view, year));
+    artOf(thing.draw.name, view.more)(pen, lookOf(thing, view, year));
   } else {
     const { drawing } = thing.draw;
     if (thing.thread) pen.glow(0, -drawing.height / 2, drawing.height * 0.9, YELLOW_RGB, 0.32);

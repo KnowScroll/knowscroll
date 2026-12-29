@@ -3,7 +3,7 @@ import type { Staging } from '@knowscroll/scroll-model/stage';
 import type { StoryFrame } from '../frame';
 import type { Motion } from '../motion';
 import type { CanvasStage } from './canvas-stage';
-import { useLate } from '../use-late';
+import { useLate, useMoreThings } from '../use-late';
 // Named with its ending, because only this one has a canvas; on the web both names are the same file.
 import { lateStage } from './load-stage.web';
 
@@ -31,17 +31,19 @@ export function PictureLayer({
   readonly motion: Motion;
 }) {
   const module = useLate(lateStage);
+  const more = useMoreThings(staging);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useLayoutEffect(() => {
     const element = canvas.current;
     if (element === null || module === null) return undefined;
-    const stage: CanvasStage = module.createCanvasStage(element, staging);
+    const stage: CanvasStage = module.createCanvasStage(element, staging, more);
     stage.resize(frame, titleEnds);
+    delete element.dataset['ready'];
     let ahead = 0;
     let cancel = (): void => undefined;
     const leave = motion.follow((look) => {
-      stage.draw(look);
+      if (stage.draw(look)) element.dataset['ready'] = 'true';
       const next = Math.floor(look.position) + 1;
       if (next === ahead) return;
       ahead = next;
@@ -52,14 +54,13 @@ export function PictureLayer({
       leave();
       cancel();
     };
-  }, [module, staging, frame, titleEnds, motion]);
+  }, [module, more, staging, frame, titleEnds, motion]);
 
   return (
     <canvas
       ref={canvas}
       aria-hidden
       data-testid="story-picture"
-      data-ready={module === null ? undefined : 'true'}
       style={{
         position: 'absolute',
         left: 0,

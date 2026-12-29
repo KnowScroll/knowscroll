@@ -11,6 +11,16 @@
       "@knowscroll/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./more-names": {
+      "@knowscroll/source": "./src/things/more-names.ts",
+      "types": "./dist/things/more-names.d.ts",
+      "default": "./dist/things/more-names.js"
+    },
+    "./more-things": {
+      "@knowscroll/source": "./src/things/more.ts",
+      "types": "./dist/things/more.d.ts",
+      "default": "./dist/things/more.js"
     }
   },
   "files": [

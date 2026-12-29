@@ -1,16 +1,25 @@
 import { fontFamily, story } from '@knowscroll/design-tokens';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
-import { CanvasPen, drawPicture, isPaleBehindTitle, SpriteCache, type Sheet } from '@knowscroll/scroll-stage';
+import {
+  canDrawPicture,
+  CanvasPen,
+  drawPicture,
+  isPaleBehindTitle,
+  SpriteCache,
+  type Sheet,
+} from '@knowscroll/scroll-stage';
+import type { MoreArt } from '@knowscroll/scroll-stage/more-things';
 import type { StoryFrame } from '../frame';
 import type { PictureView } from './view';
 
 /**
  * Draws the picture of a Scroll on a canvas. It is loaded when the first Scroll or cover is shown, never before: this file brings all
- * the drawings with it.
+ * the drawings with it but those of the objects and machines.
  */
 export interface CanvasStage {
   readonly resize: (frame: StoryFrame, titleEnds: number | null) => void;
-  readonly draw: (view: PictureView) => void;
+  /** False when the picture shows a thing whose drawing is not here yet. Then nothing is touched: what was last drawn stays. */
+  readonly draw: (view: PictureView) => boolean;
   /** Draws what a later position needs, out of sight, so that no picture is late when the reader gets there. */
   readonly prepare: (position: number) => void;
 }
@@ -46,7 +55,7 @@ function cacheFor({ drawings }: Staging, pixels: number): SpriteCache {
 /** Sharp enough for the eye, and never more than twice: a third pixel costs time and nobody sees it. */
 const density = (): number => Math.min(2, Math.max(1.5, window.devicePixelRatio));
 
-export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): CanvasStage {
+export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging, more: MoreArt | null): CanvasStage {
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('this browser has no canvas');
   const prepared = prepareStaging(staging);
@@ -65,7 +74,8 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): 
       size = { frame, titleEnds, pixels, cache: cacheFor(staging, pixels * frame.picture.unit) };
     },
     draw({ position, share, ground, time }) {
-      if (size === null) return;
+      const picture = pictureAt(prepared, position, share);
+      if (size === null || !canDrawPicture(picture, more)) return false;
       const { frame, titleEnds, pixels, cache } = size;
       const { unit, inset } = frame.picture;
       // Beside the words the ground goes on to the foot of the page; above them it ends at its carved edge, and the words slide under it.
@@ -83,18 +93,16 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): 
       context.rect(-past, -ground / unit, STAGE_WIDTH + 2 * past, foot / unit);
       context.clip();
       const pen = new CanvasPen(context, cache, fonts);
-      drawPicture(pen, pictureAt(prepared, position, share), { above: ground / unit, titleEnds, time });
+      drawPicture(pen, picture, { above: ground / unit, titleEnds, time, more });
       context.restore();
+      return true;
     },
     prepare(position) {
-      if (size === null) return;
+      const picture = pictureAt(prepared, position);
+      if (size === null || !canDrawPicture(picture, more)) return;
       const { context: hidden } = sheet(4, 4);
       const above = (story.page.ground.quote * size.frame.height) / size.frame.picture.unit;
-      drawPicture(new CanvasPen(hidden, size.cache, fonts), pictureAt(prepared, position), {
-        above,
-        titleEnds: null,
-        time: 0,
-      });
+      drawPicture(new CanvasPen(hidden, size.cache, fonts), picture, { above, titleEnds: null, time: 0, more });
     },
   };
 }

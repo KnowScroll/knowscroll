@@ -11,7 +11,9 @@ import { StoryReader, type StoryReaderProps } from './story-reader';
 jest.mock('./stage/load-stage', () => {
   const { createLate } = jest.requireActual<{ createLate: typeof createLateType }>('./late');
   const svgStage = jest.requireActual<object>('./stage/svg-stage');
-  return { lateStage: createLate(() => Promise.resolve(svgStage), { isOn: () => true, whenBack: () => undefined }) };
+  const late = (value: object) =>
+    createLate(() => Promise.resolve(value), { isOn: () => true, whenBack: () => undefined });
+  return { lateStage: late(svgStage), lateMoreThings: late({}) };
 });
 
 /** The reader and the cover as a phone draws them: React Native views, and the picture as one SVG. */

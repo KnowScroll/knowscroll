@@ -48,12 +48,11 @@ import { lighthouse } from './lighthouse.js';
 import { lightning } from './lightning.js';
 import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
-import { MACHINE_ART } from './machines/index.js';
 import { moon } from './moon.js';
+import type { MoreThing } from './more-names.js';
 import { neonSign } from './neon-sign.js';
 import { railing } from './railing.js';
 import { mountain } from './mountain/index.js';
-import { OBJECT_ART } from './objects/index.js';
 import { palace } from './palace.js';
 import { person } from './person/index.js';
 import { planet } from './planet/index.js';
@@ -85,9 +84,8 @@ import { wave } from './wave.js';
 import { windmill } from './windmill.js';
 import type { ThingName } from '@knowscroll/scroll-model/stage';
 
-export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
-  ...MACHINE_ART,
-  ...OBJECT_ART,
+/** Every drawing but those of the objects and machines (`more.ts`). Nothing here may import them, or they are fetched with every cover. */
+export const THING_ART: Readonly<Record<Exclude<ThingName, MoreThing>, DrawThing>> = {
   balloon,
   bank,
   bear,

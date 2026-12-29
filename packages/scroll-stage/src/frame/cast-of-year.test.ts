@@ -16,7 +16,7 @@ const drawnAs = (marks: readonly string[], before: string): ReadonlySet<string> 
 function hundred(year?: number): ReadonlySet<string> {
   const pen = new CheckingPen();
   const share = { part: { from: 40, to: 40, share: 0 }, inside: 'light' as const, alpha: 1 };
-  drawShare(pen, share, { above: 364, titleEnds: null, time: 0 }, { year, ofToday: false });
+  drawShare(pen, share, { above: 364, titleEnds: null, time: 0, more: null }, { year, ofToday: false });
   expect(pen.finish()).toEqual([]);
   return drawnAs(pen.marks, 'one of a hundred');
 }

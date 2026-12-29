@@ -15,6 +15,8 @@ const shared = {
     '^@knowscroll/scroll-model$': '<rootDir>/../scroll-model/src/index.ts',
     '^@knowscroll/scroll-model/stage$': '<rootDir>/../scroll-model/src/stage/index.ts',
     '^@knowscroll/scroll-stage$': '<rootDir>/../scroll-stage/src/index.ts',
+    '^@knowscroll/scroll-stage/more-names$': '<rootDir>/../scroll-stage/src/things/more-names.ts',
+    '^@knowscroll/scroll-stage/more-things$': '<rootDir>/../scroll-stage/src/things/more.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
 };

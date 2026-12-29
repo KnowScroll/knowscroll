@@ -49,6 +49,8 @@ const shared = {
     '^@knowscroll/scroll-model$': '<rootDir>/../../packages/scroll-model/src/index.ts',
     '^@knowscroll/scroll-model/stage$': '<rootDir>/../../packages/scroll-model/src/stage/index.ts',
     '^@knowscroll/scroll-stage$': '<rootDir>/../../packages/scroll-stage/src/index.ts',
+    '^@knowscroll/scroll-stage/more-names$': '<rootDir>/../../packages/scroll-stage/src/things/more-names.ts',
+    '^@knowscroll/scroll-stage/more-things$': '<rootDir>/../../packages/scroll-stage/src/things/more.ts',
     '^@knowscroll/scene-core$': '<rootDir>/../../packages/scene-core/src/index.ts',
     '^three$': threeModule,
     '^(\\.{1,2}/.*)\\.js$': '$1',

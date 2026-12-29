@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
 import { drawPicture, SvgPen } from '@knowscroll/scroll-stage';
+import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import type { Eyes, Still } from '../production/story/index.js';
 import { photograph, PICTURE_FONTS, type StillSettings } from './photographer.js';
 
@@ -21,7 +22,7 @@ export function drawingsOf(staging: Staging): readonly { readonly paragraph: str
       if (quotes) return [];
       const pen = new SvgPen(PICTURE_FONTS);
       // Position 0 is the cover, so the first beat is at 1. No motion, and a slider where it starts.
-      drawPicture(pen, pictureAt(prepared, index + 1), { above: ABOVE, titleEnds: null, time: 0 });
+      drawPicture(pen, pictureAt(prepared, index + 1), { above: ABOVE, titleEnds: null, time: 0, more: MORE_ART });
       return [{ paragraph, svg: pen.toString(STAGE_WIDTH, HEIGHT, ABOVE) }];
     });
 }

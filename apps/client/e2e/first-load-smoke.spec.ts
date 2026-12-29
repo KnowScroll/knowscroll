@@ -1,4 +1,6 @@
+import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
+import homepage from '@knowscroll/scroll-model/fixtures/homepage.json';
 import { signedInAccount } from './account-fixture';
 import { encounterFixture, id } from './encounter-fixture';
 
@@ -23,6 +25,16 @@ const elsewhere = {
  * `pen/tinted.ts` that nothing else has. It is large, and no other screen needs it.
  */
 const DRAWINGS = '#8C2718';
+/** The second file of drawings, by the name of its list. */
+const OBJECTS = 'OBJECT_ART';
+/** Zod's error texts in another language than English: here the Dutch ones. */
+const OTHER_LANGUAGES = 'Ongeldige invoer';
+
+/**
+ * How much code Explore may bring, packed, when its first picture shows no object. It was 1,074 KB before the Scrolls were drawn and 1,068 KB
+ * when this was written (30 December 2026). The limit lies under what it would be with the objects (53 KB) or with Zod's languages (40 KB).
+ */
+const MOST_EXPLORE_KB = 1_100;
 
 /** The scripts the page has asked for, as text; `names()` says which of the screens above they hold. */
 function downloads(page: Page) {
@@ -33,6 +45,8 @@ function downloads(page: Page) {
   const text = async () => (await Promise.all(scripts)).join('\n');
   return {
     text,
+    packedKB: async () =>
+      (await Promise.all(scripts)).reduce((sum, script) => sum + gzipSync(script).length, 0) / 1_024,
     async names(): Promise<string[]> {
       const code = await text();
       return Object.entries(elsewhere)
@@ -72,6 +86,20 @@ for (const first of firstPages) {
   });
 }
 
+test('the first download of Explore stays small', async ({ page }) => {
+  const code = downloads(page);
+  await savingData(page);
+  await encounterFixture(page, 'scroll');
+  await page.goto('/explore');
+  await expect(page.getByTestId('story-picture').first()).toHaveAttribute('data-ready', 'true');
+  await page.waitForLoadState('networkidle');
+  const text = await code.text();
+  expect(text).toContain('Invalid input');
+  expect(text).not.toContain(OTHER_LANGUAGES);
+  expect(text).not.toContain(OBJECTS);
+  expect(await code.packedKB()).toBeLessThan(MOST_EXPLORE_KB);
+});
+
 test('the other screens are fetched once the first one is drawn', async ({ page }) => {
   const code = downloads(page);
   await signedOut(page);
@@ -95,6 +123,60 @@ test('a page without a Scroll never fetches what draws one, and a cover does', a
   await page.goto('/explore');
   await expect(page.getByTestId('story-cover-read')).toBeVisible();
   await expect.poll(() => code.text()).toContain(DRAWINGS);
+  expect(await code.text()).not.toContain(OBJECTS);
+});
+
+/** Answers for the file with the objects as the test says, and for every other file as the server does. */
+async function objectsFile(page: Page, answer: () => 'lost' | Promise<void>) {
+  await page.route('**/_expo/**', async (route) => {
+    const response = await route.fetch();
+    if (!(await response.text()).includes(OBJECTS)) return route.fulfill({ response });
+    const said = answer();
+    if (said === 'lost') return route.fulfill({ status: 404 });
+    await said;
+    return route.fulfill({ response });
+  });
+}
+
+test('a picture that shows an object waits for its drawing, and the words do not', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let asked = 0;
+  const code = downloads(page);
+  await encounterFixture(page, 'scroll', { scrollDocument: homepage });
+  await objectsFile(page, () => {
+    asked += 1;
+    return held;
+  });
+  await page.goto('/explore');
+  await expect(page.getByTestId('story-title')).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  await expect.poll(() => code.text()).toContain(DRAWINGS);
+  const picture = page.getByTestId('story-picture').first();
+  await expect(picture).not.toHaveAttribute('data-ready');
+  arrive();
+  await expect(picture).toHaveAttribute('data-ready', 'true');
+});
+
+test('objects whose drawings do not arrive end as the other drawings do: it says so and loads the page again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  let lost = true;
+  await encounterFixture(page, 'scroll', { scrollDocument: homepage });
+  await objectsFile(page, () => (lost ? 'lost' : Promise.resolve()));
+  await page.goto('/explore');
+  const missing = page.getByText("The picture didn't load.");
+  await expect(async () => {
+    await page.clock.runFor(1_000);
+    await expect(missing).toBeVisible({ timeout: 200 });
+  }).toPass();
+  const picture = page.getByTestId('story-picture').first();
+  await expect(picture).not.toHaveAttribute('data-ready');
+  lost = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(picture).toHaveAttribute('data-ready', 'true');
+  await expect(missing).toHaveCount(0);
 });
 
 test('what draws a Scroll comes while the Scroll itself is still on its way', async ({ page }) => {

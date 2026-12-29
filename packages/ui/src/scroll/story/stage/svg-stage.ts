@@ -1,6 +1,7 @@
 import { fontFamily } from '@knowscroll/design-tokens';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
 import { drawPicture, isPaleBehindTitle, SvgPen } from '@knowscroll/scroll-stage';
+import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import type { PictureView } from './view';
 
 interface SvgSize {
@@ -22,7 +23,7 @@ export function createSvgStage(staging: Staging): SvgStage {
     write({ position, share, ground, time }, { unit, height, titleEnds }) {
       const pen = new SvgPen(fonts);
       const above = ground / unit;
-      drawPicture(pen, pictureAt(prepared, position, share), { above, titleEnds, time });
+      drawPicture(pen, pictureAt(prepared, position, share), { above, titleEnds, time, more: MORE_ART });
       return pen.toString(STAGE_WIDTH, height / unit, above);
     },
   };

@@ -18,11 +18,13 @@ import { drawGround } from '../src/places/ground.js';
 import { PLACE_ART } from '../src/places/index.js';
 import { PALETTES } from '../src/places/palette.js';
 import { THING_ART } from '../src/things/index.js';
+import { MORE_ART } from '../src/things/more.js';
 import { blindSheet } from './blind.js';
 import type { Cell } from './cells.js';
 
 /** The browser side of the sheet tool: it draws many small pictures on one canvas, to be looked at together. */
 const PIXELS = 2;
+const ALL_ART = { ...THING_ART, ...MORE_ART };
 const fonts = { display: 'Bricolage Grotesque', text: 'Instrument Sans' };
 const sheetTool = (width: number, height: number) => {
   const image = document.createElement('canvas');
@@ -110,7 +112,7 @@ function thingCells(name: ThingName, light: Light, time: number, only?: string, 
       pen.stroke('rgba(200,60,40,.5)', 0.5, [3, 3]);
       pen.save();
       pen.translate(margin.x + width / 2, -margin.below);
-      THING_ART[name](pen, {
+      ALL_ART[name](pen, {
         time,
         is: (state) =>
           variant.half ? (state === first || state === variant.state ? 0.5 : 0) : state === variant.state ? 1 : 0,
@@ -183,7 +185,7 @@ function stagingCells(staging: Staging, positions: readonly Position[], time: nu
       pen.fill('#14120D');
       pen.translate(0, -60);
       // As under a title of three lines and a dek of three.
-      drawPicture(pen, pictureAt(prepared, at, slide), { above, titleEnds: THINGS_HEIGHT, time });
+      drawPicture(pen, pictureAt(prepared, at, slide), { above, titleEnds: THINGS_HEIGHT, time, more: MORE_ART });
     },
   }));
 }

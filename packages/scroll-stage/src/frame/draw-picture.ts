@@ -4,10 +4,12 @@ import { PAST_EDGE } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { tinted } from '../pen/tinted.js';
 import { PAPER } from '../pen/tones.js';
+import type { MoreArt } from '../things/more.js';
 import { drawGround } from '../places/ground.js';
 import { drawMap } from './draw-map.js';
 import { drawScene, drawSceneGround } from './draw-scene.js';
 import { drawSketch } from './draw-sketch.js';
+import { canDrawThing } from './draw-thing.js';
 import type { FrameView } from './view.js';
 
 function drawStage(pen: Pen, frame: StageFrame, view: FrameView): void {
@@ -44,6 +46,12 @@ function tearPath(pen: Pen, torn: number, above: number, ahead: number): void {
   pen.lineTo(STAGE_WIDTH + 28, 1);
   pen.closePath();
 }
+
+/** Whether every drawing this picture shows is here. Without the objects and machines (`more`) some pictures have to wait. */
+export const canDrawPicture = ({ under, over }: Picture, more: MoreArt | null): boolean =>
+  [under, ...(over === null ? [] : [over.frame])].every(
+    (frame) => frame.kind !== 'scene' || frame.things.every((thing) => canDrawThing(thing, more)),
+  );
 
 /**
  * Draws what the reader sees now. The pen stands with the ground at y 0 and the left edge of the picture at x 0, one unit to a unit;

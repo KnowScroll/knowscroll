@@ -33,7 +33,7 @@ describe('a hundred people', () => {
         drawShare(
           pen,
           { part: { from, to, share }, inside, alpha: 1 },
-          { above: 364, titleEnds: null, time: 2 },
+          { above: 364, titleEnds: null, time: 2, more: null },
           UNDATED,
         );
         expect(pen.finish()).toEqual([]);
@@ -45,7 +45,7 @@ describe('a hundred people', () => {
       drawShare(
         pen,
         { part: { from: 17, to: 54, share }, inside: 'town', alpha: 1 },
-        { above: 364, titleEnds: null, time: 0 },
+        { above: 364, titleEnds: null, time: 0, more: null },
         UNDATED,
       );
       return pen.marks.filter((mark) => mark.startsWith('text')).map((mark) => mark.split(' ')[1] ?? '');

@@ -4,8 +4,10 @@ import { DARK_TONES, PALE_TONES } from '../pen/tones.js';
 import { CheckingPen, type KnownSprites } from '../test-support/checking-pen.js';
 import { THING_ART } from './index.js';
 import type { Look } from './look.js';
+import { MORE_ART } from './more.js';
 
-const drawn = Object.keys(THING_ART)
+const ALL_ART = { ...THING_ART, ...MORE_ART };
+const drawn = Object.keys(ALL_ART)
   .filter(isThingName)
   .flatMap((name) => (THINGS[name].looks ?? ['']).map((look) => [name, look] as const));
 const TIMES = [0, 0.7, 3.3, 41.9];
@@ -49,7 +51,7 @@ describe('the drawings of things', () => {
   it.each(drawn)('draws %s %s in every state', (name, look) => {
     for (const asking of asked(name, look)) {
       const pen = new CheckingPen(known);
-      THING_ART[name](pen, asking);
+      ALL_ART[name](pen, asking);
       expect(pen.finish()).toEqual([]);
       expect(pen.marks.length).toBeGreaterThan(0);
     }

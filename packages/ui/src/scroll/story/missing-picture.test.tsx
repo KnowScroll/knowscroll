@@ -6,9 +6,9 @@ import { lateStage } from './stage/load-stage';
 
 jest.mock('./stage/load-stage', () => {
   const { createLate } = jest.requireActual<{ createLate: typeof createLateType }>('./late');
-  return {
-    lateStage: createLate(() => Promise.reject(new Error('lost')), { isOn: () => true, whenBack: () => undefined }),
-  };
+  const lost = () =>
+    createLate(() => Promise.reject(new Error('lost')), { isOn: () => true, whenBack: () => undefined });
+  return { lateStage: lost(), lateMoreThings: lost() };
 });
 
 beforeEach(() => jest.useFakeTimers());

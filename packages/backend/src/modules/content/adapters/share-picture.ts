@@ -1,5 +1,6 @@
 import { pictureAt, prepareStaging, STAGE_WIDTH, type StageFrame, type Staging } from '@knowscroll/scroll-model/stage';
 import { drawPicture, SvgPen } from '@knowscroll/scroll-stage';
+import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import { SHARE_PICTURE_SIZE } from '../public/sharing.js';
 import { photograph, PICTURE_FONTS, type StillSettings } from './photographer.js';
 
@@ -66,7 +67,7 @@ export function sharePageOf({ title, staging }: PicturedScroll): { readonly styl
   drawPicture(
     pen,
     { ...cover, under: withoutWords(cover.under), over: null },
-    { above: DRAWN.above, titleEnds: null, time: 0 },
+    { above: DRAWN.above, titleEnds: null, time: 0, more: MORE_ART },
   );
   const style = [
     'body{margin:0;background:#14120D}',

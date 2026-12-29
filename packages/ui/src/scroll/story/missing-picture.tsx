@@ -5,8 +5,7 @@ import { Banner } from '../../status/banner';
 import { loadPageAgain } from '../../status/load-page-again';
 import type { Look, Motion } from './motion';
 import { Moving } from './moving';
-import { lateStage } from './stage/load-stage';
-import { useMissing } from './use-late';
+import { useMissingDrawings } from './use-late';
 
 const ABOVE_GROUND = 100;
 
@@ -15,7 +14,7 @@ const ABOVE_GROUND = 100;
  * screen that did not arrive offers. The words can still be read.
  */
 export function MissingPicture({ motion }: { readonly motion: Motion }) {
-  const missing = useMissing(lateStage);
+  const missing = useMissingDrawings();
   const placeAt = useCallback(({ ground }: Look) => ({ opacity: 1, y: ground - ABOVE_GROUND }), []);
   if (!missing) return null;
   return (
