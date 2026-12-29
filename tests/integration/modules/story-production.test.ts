@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { LookRequest } from '@knowscroll/backend/modules/content';
-import { makeReviewGate, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import {
+  makeReviewGate,
+  makeSharePictures,
+  produceScrollUseCase,
+} from '@knowscroll/backend/modules/content/nest-providers';
 import {
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
@@ -76,6 +80,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
                 .map((beat) => ({ paragraph: beat.p, jpeg: Buffer.from(JSON.stringify(beat)).toString('base64') })),
             ),
           ),
+        photographForLinks: ({ title }) => Promise.resolve(Buffer.from(title)),
         budget,
       },
     });
@@ -119,6 +124,8 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(review.kind === 'shown' && review.text.match(/PICTURE CHECK.*/gu)).toEqual([
       'PICTURE CHECK: weak. The riders are small.',
     ]);
+    const picture = await makeSharePictures(database.db).read({ assetId, assetRevision: 1 });
+    expect(picture?.length).toBeGreaterThan(0);
     expect(await openRuns()).toBe(0);
   });
 

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { SHARE_PICTURE_SIZE } from '@knowscroll/backend/modules/content';
 import type { DirectConversationRef, ShareableContentProjectionSchema } from '@knowscroll/contracts';
 
 type Content = z.infer<typeof ShareableContentProjectionSchema>;
@@ -12,7 +13,12 @@ export type LandingState =
 
 export interface LandingOptions {
   readonly signedIn: boolean;
+  /** The absolute address of the picture other apps show beside the link; a Scroll made before D-533 and a Reel have none. */
+  readonly picture?: string;
 }
+
+/** The exact revision a visitor of the link gets: after a correction the current one, never the one that was shared. */
+export const servedRevision = (content: Content) => (content.status === 'available' ? content.target : content.current);
 
 const escapeMap: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -113,6 +119,16 @@ ${corrected}${poster(word)}${kicker ? `<p class="kicker">${escape(kicker)}</p>\n
 <div class="actions">${extra.actions}</div>${extra.note ? `\n<p class="note">${extra.note}</p>` : ''}`;
 }
 
+/** A messenger draws the preview at once when it knows the size, and a screen reader gets the title in place of the picture. */
+const pictureTags = (address: string, title: string): readonly string[] => [
+  `<meta property="og:image" content="${escape(address)}">`,
+  `<meta property="og:image:type" content="image/jpeg">`,
+  `<meta property="og:image:width" content="${String(SHARE_PICTURE_SIZE.width)}">`,
+  `<meta property="og:image:height" content="${String(SHARE_PICTURE_SIZE.height)}">`,
+  `<meta property="og:image:alt" content="${escape(`The cover of “${title}”`)}">`,
+  `<meta name="twitter:card" content="summary_large_image">`,
+];
+
 /**
  * The share landing as a small server-rendered page: it works without scripts and without the
  * app, and never contains a person's name. Only public metadata appears; an unavailable link
@@ -159,6 +175,7 @@ export function renderLanding(state: LandingState, options: LandingOptions): str
     `<meta property="og:type" content="website">`,
     `<meta property="og:title" content="${escape(current.title)}">`,
     `<meta property="og:description" content="${escape(current.summary.slice(0, 200))}">`,
+    ...(options.picture === undefined ? [] : pictureTags(options.picture, current.title)),
   ].join('\n');
   return page({
     title: `${current.title} · KnowScroll`,

@@ -24,6 +24,8 @@ import {
   READ_SAVED_METADATA,
   READ_SAVED_PAGE_METADATA,
   READ_PUBLIC_CONTENT,
+  SHARE_PICTURES,
+  type SharePictures,
   READ_SHAREABLE_CONTENT,
   READ_CONTENT_SEQUENCE,
   READ_CONTENT_SEQUENCES,
@@ -104,6 +106,7 @@ import {
 } from './made-to-order.js';
 import { readAdmittedCoverageMapping, lockCurrentCoverageAuthorities } from './coverage-store.js';
 import { readContentSequence, readContentSequences, readSeriesTotal } from './content-sequence.js';
+import { makeSharePictures } from './share-picture-store.js';
 import { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.js';
 import { chooseScrollRecipe, chooseScrollRecipeIn, readScrollProduction } from './production-state.js';
 import { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
@@ -306,6 +309,11 @@ export function contentRenderProviders(tokens: { readonly database: symbol }) {
       inject: [tokens.database],
       useFactory: (db: Kysely<Database>) => makeReadPublicContent(db),
     },
+    {
+      provide: SHARE_PICTURES,
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>): SharePictures => makeSharePictures(db),
+    },
   ];
 }
 
@@ -409,6 +417,8 @@ export { makeMediaAccess } from './media-access.js';
 /** Composition-only factory for the worker's bounded, nonpersonal Scroll operator. */
 export { makeProduceScroll as produceScrollUseCase } from '../production/produce.js';
 export { makeStoryStills } from './story-stills.js';
+export { makeSharePictures } from './share-picture-store.js';
+export { makePhotographForLinks } from './share-picture.js';
 /** The operator's `content propose-recipes` and `content recipes`: stored recipes for the planets that exist (#674, D-412). */
 export { makeProposeRecipes, previewRecipeProposal, type ProposeRecipesResult } from '../production/propose-recipes.js';
 export { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';

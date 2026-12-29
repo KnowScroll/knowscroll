@@ -2,7 +2,11 @@ import { ConfigurationError, readStoryMakeConfig } from '@knowscroll/backend/inf
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { STORY_REQUEST_BOUND, type LookRequest, type ProductionRecipeKey } from '@knowscroll/backend/modules/content';
-import { makeStoryStills, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import {
+  makePhotographForLinks,
+  makeStoryStills,
+  produceScrollUseCase,
+} from '@knowscroll/backend/modules/content/nest-providers';
 import {
   configuredStoryEyePort,
   configuredStoryPort,
@@ -73,6 +77,7 @@ export async function produceStoryCommand(
         eyeModel: 'MiniMax-M3',
         eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),
         draw: makeStoryStills(stills),
+        photographForLinks: makePhotographForLinks(stills),
         budget: reasoning.story.cap,
       },
     });

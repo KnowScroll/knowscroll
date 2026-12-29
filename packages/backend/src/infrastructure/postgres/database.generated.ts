@@ -516,6 +516,12 @@ export interface ContentSeriesUnits {
   series_revision: number;
 }
 
+export interface ContentSharePictures {
+  asset_id: string;
+  jpeg: Buffer;
+  revision: number;
+}
+
 export interface ContentSystemCloseness {
   created_at: Generated<Timestamp>;
   introduced_in: number;
@@ -2860,6 +2866,7 @@ export interface DB {
   "content.revision_reviews": ContentRevisionReviews;
   "content.scroll_production_runs": ContentScrollProductionRuns;
   "content.series_units": ContentSeriesUnits;
+  "content.share_pictures": ContentSharePictures;
   "content.system_closeness": ContentSystemCloseness;
   "content.topic_candidates": ContentTopicCandidates;
   "content.topic_proposals": ContentTopicProposals;

@@ -380,7 +380,7 @@ call of `CONVERSATION_USE_CASES` that maps a refusal to the closed Social proble
 membership, friendship lineage and blocks are decided in the use cases, never here. No handler waits for a
 model or a network call. Sending, receiving and opening a card create no consumption evidence.
 
-`ShareLandingController` serves the two public routes (no session needed; D-008 already sends `/s/*` here):
+`ShareLandingController` serves the three public routes (no session needed; D-008 already sends `/s/*` here):
 
 - `POST /s/preview` returns the public metadata of a public link through the anonymous contract.
 - `GET /s/:token` returns an HTML page (`share-landing-page.ts`). It has no script. Headers:
@@ -388,6 +388,7 @@ model or a network call. Sending, receiving and opening a card create no consump
   `Content-Security-Policy`. Content text is escaped. A signed-in caller (cookie read, never required) of a
   conversation link sees "Shared in your conversation" and "Reply in Talk", which opens
   `/conversations/<id>?m=<membership>&r=<revision>`.
+- `GET /s/:token/picture` returns the JPEG that `og:image` of a public page names (D-533), to exactly those who may see the page. Everything else is 404.
 
 Unknown, malformed, revoked, expired, withdrawn and private links all render the same "This link is no longer
 available" page with status 200, naming nobody. A read failure renders a "try again" page with 503 and

@@ -29,6 +29,8 @@ switches on the format whole, so the compiler names a place that forgets one.
   each earlier revision are told now (`domain/paragraph-map.ts`, `content.paragraph_maps`), or that they are told nowhere.
 - **Serve.** Only an app that declares the format gets the document (`public/rendering.ts`). `offer-cover.ts` makes the cover, and
   `part-covers.ts` adds the other Parts of its series that can be opened.
+- **Pictures of a made story** (`adapters/story-pictures.ts`). Beside the document, what the making said about its own pictures (for the review), and the
+  picture its public link shows in other apps (D-533; `share-picture.ts` takes it, port `SHARE_PICTURES` reads it). `photographer.ts` is the one Chrome of both.
 - **Release.** `adapters/finish-release.ts` gives the new revision its coverage and what comes before and after it, in the transaction of the
   release. The operator commands `admit-continuity` and `readmit-coverage` stay, for Scrolls released before.
 
