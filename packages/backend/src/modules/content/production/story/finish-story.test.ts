@@ -60,6 +60,7 @@ const STAGED: StagedPages = {
     ...Object.fromEntries(IDS.map((id) => [id, GOOD()])),
     p5: { verdict: 'false', why: 'It is lit.', do: '' },
   },
+  sketched: {},
 };
 function GOOD() {
   return { verdict: 'good' as const, why: '', do: '' };
@@ -70,8 +71,10 @@ const NOTHING_WRONG = '{"times": [], "who": [], "claims": [], "wrong": []}';
 function scripted(fit: object, last: (ids: readonly string[], step: string) => object, refit: object = { pages: {} }) {
   const asked: string[] = [];
   const requests = new Map<string, string>();
-  const ask: Ask = (step, { user }) => {
-    asked.push(step);
+  const ask: Ask = (asking, { user }) => {
+    // Both readers of the pictures say the same here.
+    const step = asking.replace(/-strict$/u, '');
+    if (step === asking) asked.push(step);
     requests.set(step, user);
     if (step === 'fit') return Promise.resolve(JSON.stringify(fit));
     if (step === 'refit') return Promise.resolve(JSON.stringify(refit));
@@ -152,6 +155,22 @@ describe('the last hand on a story', () => {
     expect(now.story.paragraphs.map((each) => each.see)).not.toContain('Room 3.');
     expect(sentencesOf(now.story).some(({ text }) => text === 'Never told.')).toBe(false);
     expect(asked.at(-1)).toBe('right-refitted');
+  });
+
+  it('has what a program drew judged by its program again, under the name its page has now', async () => {
+    const fit = { pages: { p5: null } };
+    const bad = { p2: { verdict: 'unreadable', why: 'A tangle.' } };
+    const { ask, asked, requests } = scripted(fit, (ids, step) =>
+      step.startsWith('right-sketch-') ? bad : allGood(ids),
+    );
+    const sketched = { p7: { program: 'function draw() {}', picture: 1 } };
+    const { told: now, verdicts } = await finishStory(ask, research, TOLD, { ...STAGED, sketched });
+    expect(requests.get('right-sketch-fitted')).toContain('THE PROGRAM\nfunction draw() {}');
+    expect(requests.get('right-fitted')).toContain('One verdict for each of: p1, p2, p4, p5, p7, p8, p9.');
+    // It was the seventh paragraph, and is the sixth since one page went. What stands before it stays in its place.
+    expect(asked).toContain('refit');
+    expect(verdicts).not.toHaveProperty('p6');
+    expect(now.story.paragraphs[5]?.see).toBe('the same');
   });
 
   it('shows no picture that is wrong to the end: the one before it stays', async () => {

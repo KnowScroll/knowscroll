@@ -5,7 +5,7 @@ import type { Eyes, Looked } from '../look-at-pictures.js';
 import { badness, pictureFaults } from '../picture-check.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import { CANVAS } from './record-program.js';
-import { askWhetherSketchIsRight, readSketchVerdicts } from './sketch-check.js';
+import { checkSketches, type SketchedPage, type SketchedPages } from './sketch-check.js';
 import { askForSketch, askToMendSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
 
 /** A sketch that was drawn for this story, and what the check made of it. */
@@ -23,6 +23,8 @@ const GOOD_ENOUGH = 1;
 
 const askedOf = ({ sheet, words, thread, beats }: SketchToDraw['stage']): string =>
   JSON.stringify([sheet, words, thread, beats.map(({ p, shows }) => [p, shows])]);
+const pagesOf = ({ beats }: SketchToDraw['stage'], program: string): SketchedPages =>
+  Object.fromEntries(beats.map(({ p }, picture): [string, SketchedPage] => [p, { program, picture }]));
 const withDrawing = (stage: SketchStage, drawing: SketchDrawing): SketchStage => ({ ...stage, drawing });
 
 /** Draws one sketch and has it checked, until it is right. A repair that makes it worse is thrown away. */
@@ -54,15 +56,12 @@ async function drawSketch(
     });
   };
   const check = async (answer: string, drawing: SketchDrawing, step: string): Promise<Looked> => {
-    const request = askWhetherSketchIsRight(wanted, programOf(answer));
-    const read = (reply: string) => readSketchVerdicts(reply, wanted);
-    const { result } = await askOnce(ask, { name: `right-${step}`, request, read, mend: () => request });
-    if (!result.ok) throw new Error('the model that checks the sketches gave no verdict');
+    const verdicts = await checkSketches(ask, `right-${step}`, wanted.story, pagesOf(stage, programOf(answer)));
     const stills = await eyes.draw(alone(drawing));
     return {
       stills: new Map(stills.map(({ paragraph, jpeg }) => [paragraph, jpeg])),
       seen: {},
-      verdicts: result.value,
+      verdicts,
     };
   };
   const asked = askedOf(stage);
@@ -115,6 +114,16 @@ export async function drawSketches(
     stages.push(sketch.drawn === null ? stage : withDrawing(stage, sketch.drawn.drawing));
   }
   return { staging: { ...staging, stages }, made };
+}
+
+/** Which program drew which page of this staging. */
+export function sketchedPages(staging: Staging, made: readonly MadeSketch[]): SketchedPages {
+  const sketches = staging.stages.filter((stage) => stage.kind === 'sketch');
+  return sketches.reduce<SketchedPages>((all, stage) => {
+    const asked = askedOf(stage);
+    const program = made.find((each) => each.asked === asked)?.drawn?.program;
+    return program === undefined ? all : { ...all, ...pagesOf(stage, program) };
+  }, {});
 }
 
 /** A sketch that could not be drawn has to leave the story. */

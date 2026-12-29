@@ -1,16 +1,16 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, type Ask } from './ask.js';
+import type { Ask } from './ask.js';
+import { comparePictures } from './compare-pictures.js';
 import {
   askWhatIsSeen,
-  askWhetherRight,
   builtByModel,
   readSeen,
-  readVerdicts,
   type LookRequest,
   type Seen,
   type Still,
   type Verdicts,
 } from './picture-check.js';
+import type { Reader } from './picture-readers.js';
 import type { Recorded, RecordingOrder } from './sketch/record-program.js';
 import type { StageWriterInput } from './stage-writer.js';
 
@@ -42,7 +42,7 @@ async function seeOnce(eyes: Eyes, step: string, stills: readonly Still[]): Prom
   throw new Error(`the model that looks did not say what is in the pictures of ${step}`);
 }
 
-/** Looks at every picture that is new, and keeps what was said about the others. */
+/** Looks at every picture that is new, has the readers compare it with its words, and keeps what was said about the others. */
 export async function lookAt(
   ask: Ask,
   eyes: Eyes,
@@ -50,6 +50,7 @@ export async function lookAt(
   staging: Staging,
   name: string,
   before: Looked | null,
+  readers: readonly Reader[],
 ): Promise<Looked> {
   const all = await eyes.draw(staging);
   const fresh = all.filter(({ paragraph, jpeg }) => before?.stills.get(paragraph) !== jpeg);
@@ -63,16 +64,10 @@ export async function lookAt(
   const parts = await Promise.all(batches.map((batch, index) => seeOnce(eyes, `seen-${name}-${String(index)}`, batch)));
   const seen: Seen = parts.reduce((all, each) => ({ ...all, ...each }), {});
   const asked = fresh.map(({ paragraph }) => paragraph);
-  const { result } = await askOnce(ask, {
-    name: `right-${name}`,
-    request: askWhetherRight(input, staging, asked, seen),
-    read: (reply) => readVerdicts(reply, asked),
-    mend: () => askWhetherRight(input, staging, asked, seen),
-  });
-  if (!result.ok) throw new Error('the model that compares pictures with the text gave no verdict');
+  const verdicts = await comparePictures(ask, `right-${name}`, { input, staging, asked, seen }, readers);
   const gone = new Set(asked);
   const kept = Object.fromEntries(Object.entries(before?.seen ?? {}).filter(([id]) => !gone.has(id)));
-  return { stills, seen: { ...kept, ...seen }, verdicts: { ...before?.verdicts, ...result.value } };
+  return { stills, seen: { ...kept, ...seen }, verdicts: { ...before?.verdicts, ...verdicts } };
 }
 
 /** What several looks found, the later ones over the earlier. */

@@ -3,7 +3,7 @@ import { colourOf } from './colour.js';
 import { withFewCorners } from './few-corners.js';
 import { CANVAS, Recorded, recordProgram } from './record-program.js';
 import { replay, type Path } from './replay.js';
-import { askWhetherSketchIsRight, readSketchVerdicts } from './sketch-check.js';
+import { checkSketches } from './sketch-check.js';
 import { askForSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
 import { readThing } from '../thing-maker.js';
 import { toDrawing } from './to-drawing.js';
@@ -188,13 +188,38 @@ describe('reading a sketch', () => {
 });
 
 describe('the verdicts about a sketch', () => {
-  it('counts its pictures from 1 for the model, and gives them back under their paragraphs', () => {
-    const { user } = askWhetherSketchIsRight(wanted(), PUMP);
-    expect(user).toContain('p1 (u = 0): The plate stands high.');
+  const { story } = wanted();
+  const asking = (replies: Readonly<Record<string, string>>) => {
+    const requests = new Map<string, string>();
+    const ask = (step: string, { user }: { readonly user: string }) => {
+      requests.set(step, user);
+      return Promise.resolve(replies[step] ?? '');
+    };
+    return { ask, requests };
+  };
+
+  it('counts its pictures from 1 for the model, and gives them back under their paragraphs', async () => {
+    const pages = { p2: { program: PUMP, picture: 0 }, p3: { program: PUMP, picture: 1 } };
     const reply = '{"p1":{"verdict":"good"},"p2":{"verdict":"weak","why":"It stands still.","do":"Lower it."}}';
-    const read = readSketchVerdicts(reply, wanted());
-    expect(read).toMatchObject({ ok: true, value: { p2: { verdict: 'good' }, p3: { verdict: 'weak' } } });
-    expect(readSketchVerdicts('{"p1":{"verdict":"good"}}', wanted())).toMatchObject({ ok: false });
+    const { ask, requests } = asking({ right: reply });
+    const verdicts = await checkSketches(ask, 'right', story, pages);
+    expect(requests.get('right')).toContain('p1 (u = 0): The plate stands high.');
+    expect(verdicts).toMatchObject({ p2: { verdict: 'good' }, p3: { verdict: 'weak' } });
+    const { ask: half } = asking({ right: '{"p1":{"verdict":"good"}}' });
+    await expect(checkSketches(half, 'right', story, pages)).rejects.toThrow('gave no verdict');
+  });
+
+  it('asks about each program alone, and only about the pictures that are left of it', async () => {
+    const pages = { p1: { program: 'one', picture: 2 }, p3: { program: 'other', picture: 0 } };
+    const { ask, requests } = asking({
+      'right-1': '{"p3":{"verdict":"good"}}',
+      'right-2': '{"p1":{"verdict":"unreadable","why":"A dark shape.","do":""}}',
+    });
+    expect(await checkSketches(ask, 'right', story, pages)).toMatchObject({
+      p1: { verdict: 'good' },
+      p3: { verdict: 'unreadable' },
+    });
+    expect(requests.get('right-1')).toBe('The pump\np3 (u = 2): A man had a pump.\n\nTHE PROGRAM\none');
   });
 });
 

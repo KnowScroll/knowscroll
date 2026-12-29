@@ -80,9 +80,11 @@ function scripted(replies: Readonly<Record<string, string>>) {
   const asked: string[] = [];
   const requests = new Map<string, string>();
   const ask: Ask = (step, { user }) => {
-    asked.push(step);
+    // The strict reader agrees with the other one where the script does not give it a verdict of its own.
+    const agreed = step.endsWith('-strict') ? replies[step.slice(0, -'-strict'.length)] : undefined;
+    if (agreed === undefined) asked.push(step);
     requests.set(step, user);
-    const reply = replies[step];
+    const reply = replies[step] ?? agreed;
     return reply === undefined ? Promise.reject(new Error(`nobody expected ${step}`)) : Promise.resolve(reply);
   };
   const eyes: Eyes = {
@@ -134,6 +136,24 @@ describe('staging a story', () => {
     expect(asked).toEqual(['pictures', 'right-0']);
   });
 
+  it('has two readers compare the pictures, and the harder verdict counts', async () => {
+    const strict = '{"p1":{"verdict":"weak","why":"Nobody is there.","do":"The keeper."},"p2":{"verdict":"good"}}';
+    const { ask, eyes, requests } = scripted({
+      pictures: staging('lamp', 'dark'),
+      'right-0': FALSE,
+      'right-0-strict': strict,
+      'pictures-seen-1': '{}',
+      'pictures-seen-2': '{}',
+      'pictures-seen-3': '{}',
+      'pictures-seen-4': '{}',
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({
+      verdicts: { p1: { verdict: 'weak', why: 'Nobody is there.' }, p2: { verdict: 'false', why: 'The lamp burns.' } },
+    });
+    expect(requests.get('pictures-seen-1')).toContain('Nobody is there.');
+    expect(requests.get('pictures-seen-1')).toContain('The lamp burns.');
+  });
+
   it('sends back what is wrong, and compares again only what changed', async () => {
     const mend = JSON.stringify({
       stages: {
@@ -181,6 +201,7 @@ describe('staging a story', () => {
       'right-1': bad,
       'pictures-seen-2': '{}',
       'pictures-seen-3': '{}',
+      'pictures-seen-4': '{}',
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ staging: { stages: [{ light: 'night' }] } });
   });

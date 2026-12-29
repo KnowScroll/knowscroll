@@ -68,7 +68,7 @@ async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake)
   let drawing = made.result.value;
   let takenFor = '';
   for (const round of ['1', '2', '3']) {
-    const { seen, verdicts } = await lookAt(ask, eyes, what, alone(drawing), `${name}-${round}`, null);
+    const { seen, verdicts } = await lookAt(ask, eyes, what, alone(drawing), `${name}-${round}`, null, ['fair']);
     if (arePublishable(verdicts)) return { id, words, drawing, problem: null };
     takenFor = seen.p1?.see ?? '';
     if (round === '3') break;

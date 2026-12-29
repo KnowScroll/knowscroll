@@ -6,6 +6,9 @@ import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './loo
 import type { ToldStory } from './make-story.js';
 import { pagesOf } from './pages.js';
 import { arePublishable, badness, pictureFaults, withRepeats, type Seen, type Verdicts } from './picture-check.js';
+import { READERS } from './picture-readers.js';
+import { sketchedPages } from './sketch/draw-sketches.js';
+import type { SketchedPages } from './sketch/sketch-check.js';
 import {
   askForPictures,
   askToMendPictures,
@@ -22,6 +25,8 @@ export interface StagedPages {
   readonly staging: Staging;
   readonly seen: Seen;
   readonly verdicts: Verdicts;
+  /** The pages that a program drew. When their words change, the program is read again. */
+  readonly sketched: SketchedPages;
 }
 
 /** The pictures: one for each page, a drawing for each thing the library does not have, and an eye on all of it. */
@@ -98,10 +103,10 @@ async function bestOf(ask: Ask, eyes: Eyes, input: StageWriterInput, before: See
 const seenAlready = (made: Made): readonly Looked[] =>
   made.sketches.flatMap(({ drawn }) => (drawn === null ? [] : [drawn.looked]));
 
-const ROUNDS = ['1', '2'] as const;
-/** At most two more tries at the pictures that somebody saw wrong. A picture that was right is never lost to a repair. */
+const ROUNDS = ['1', '2', '3', '4'] as const;
+/** At most four more tries at the pictures that one of the readers found wrong. A picture that was right is never lost to a repair. */
 async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first: Pictures): Promise<StagedPages> {
-  const looked = await lookAt(ask, eyes, input, first.staging, '0', lookedAtAll(seenAlready(first.made)));
+  const looked = await lookAt(ask, eyes, input, first.staging, '0', lookedAtAll(seenAlready(first.made)), READERS);
   let best: SeenPictures = { ...first, looked };
   for (const round of ROUNDS) {
     const { looked, staging, answer, made } = best;
@@ -114,8 +119,13 @@ async function lookAndMend(ask: Ask, eyes: Eyes, input: StageWriterInput, first:
     const drawn = await drawMissing(ask, eyes, input, next.result.value, made, round);
     if (!isWholeDrawn(drawn.made)) continue;
     const known = lookedAtAll([looked, ...seenAlready(drawn.made)]);
-    const again = await lookAt(ask, eyes, input, drawn.staging, round, known);
+    const again = await lookAt(ask, eyes, input, drawn.staging, round, known, READERS);
     best = await bestOf(ask, eyes, input, best, { answer: next.answer, ...drawn, looked: again });
   }
-  return { staging: best.staging, seen: best.looked.seen, verdicts: verdictsOf(best) };
+  return {
+    staging: best.staging,
+    seen: best.looked.seen,
+    verdicts: verdictsOf(best),
+    sketched: sketchedPages(best.staging, best.made.sketches),
+  };
 }

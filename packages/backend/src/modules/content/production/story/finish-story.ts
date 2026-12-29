@@ -1,19 +1,13 @@
 import { describeStaging, STAGE_LIMITS, type Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, type Ask } from './ask.js';
+import { comparePictures } from './compare-pictures.js';
 import { followWords } from './follow-words.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
 import { pagesLeft, pagesOf, paragraphIds, paragraphsOf, underEveryParagraph, type Page } from './pages.js';
-import {
-  arePublishable,
-  askWhetherRight,
-  badness,
-  readVerdicts,
-  withRepeats,
-  type Seen,
-  type Verdict,
-  type Verdicts,
-} from './picture-check.js';
+import { arePublishable, badness, withRepeats, type Seen, type Verdict, type Verdicts } from './picture-check.js';
+import { READERS } from './picture-readers.js';
 import { cutToProven, mendUntilProven, type Proven } from './prove-story.js';
+import { checkSketches, type SketchedPages } from './sketch/sketch-check.js';
 import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
 import type { WrittenStory } from './story-writer.js';
@@ -27,6 +21,7 @@ interface Book {
   readonly staging: Staging;
   readonly seen: Seen;
   readonly verdicts: Verdicts;
+  readonly sketched: SketchedPages;
 }
 export interface FinishedStory {
   readonly told: ToldStory;
@@ -48,7 +43,14 @@ function retold(book: Book, story: WrittenStory, left: readonly string[]): Book 
         return value === undefined || now === undefined ? [] : [[now, value]];
       }),
     );
-  return { story, pages, staging, seen: moved(book.seen), verdicts: moved(book.verdicts) };
+  return {
+    story,
+    pages,
+    staging,
+    seen: moved(book.seen),
+    verdicts: moved(book.verdicts),
+    sketched: moved(book.sketched),
+  };
 }
 
 /** Where a new sentence could not be proven, or code found something wrong, the page gets back the words it had: they were proven before. */
@@ -101,30 +103,26 @@ async function fitted(ask: Ask, research: StoryResearch, plan: StoryPlan, book: 
   return retold(now, cut.value.story, pagesLeft(safe, cut.value.kept)) ?? book;
 }
 
-/** The words are new, so every picture is compared with them again. */
-async function comparedAgain(ask: Ask, plan: StoryPlan, book: Book, step: string): Promise<Book> {
+/** The words are new, so every picture is compared with them again: what a program drew by its program, everything else by what stands in it. */
+async function comparedAgain(ask: Ask, plan: StoryPlan, book: Book, round: 'fitted' | 'refitted'): Promise<Book> {
   // What was asked of a picture is past. Only what the words say now counts.
   const pages = book.pages.map((page) => ({ ...page, see: '' }));
   const input = { title: book.story.title, pages, thread: plan.thread };
-  const asked = pages.filter(({ quote }) => !quote).map(({ id }) => id);
-  const request = askWhetherRight(input, book.staging, asked, book.seen);
-  const { result } = await askOnce(ask, {
-    name: step,
-    request,
-    read: (reply) => readVerdicts(reply, asked),
-    mend: () => request,
-  });
-  if (!result.ok) throw new Error('the model that compares pictures with the text gave no last verdict');
-  return { ...book, verdicts: withRepeats(book.staging, result.value) };
+  const asked = pages.filter(({ id, quote }) => !quote && !(id in book.sketched)).map(({ id }) => id);
+  const [compared, checked] = await Promise.all([
+    comparePictures(ask, `right-${round}`, { input, staging: book.staging, asked, seen: book.seen }, READERS),
+    checkSketches(ask, `right-sketch-${round}`, input, book.sketched),
+  ]);
+  return { ...book, verdicts: withRepeats(book.staging, { ...compared, ...checked }) };
 }
 
 /** At most twice: a page that does not fit after the first time is worth one more try, or goes. */
 async function fittedAndCompared(ask: Ask, research: StoryResearch, plan: StoryPlan, drawn: Book): Promise<Book> {
-  const once = await comparedAgain(ask, plan, await fitted(ask, research, plan, drawn, 'fit'), 'right-fitted');
+  const once = await comparedAgain(ask, plan, await fitted(ask, research, plan, drawn, 'fit'), 'fitted');
   if (arePublishable(once.verdicts)) return once;
   const again = await fitted(ask, research, plan, once, 'refit');
   if (again === once) return once;
-  const twice = await comparedAgain(ask, plan, again, 'right-refitted');
+  const twice = await comparedAgain(ask, plan, again, 'refitted');
   return badness(twice.verdicts) <= badness(once.verdicts) ? twice : once;
 }
 

@@ -2,6 +2,7 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 import { castOfPictures, describeStaging, PLACES, type PlaceEntry, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { wordsOfPage } from './pages.js';
+import { READER_RULES, type Reader } from './picture-readers.js';
 import type { StageWriterInput } from './stage-writer.js';
 import { readJsonReply, type StepRequest, type StepResult } from './step.js';
 
@@ -10,7 +11,7 @@ import { readJsonReply, type StepRequest, type StepResult } from './step.js';
  * right for its paragraph. What a model built itself, a sketch or a drawing of its own, is looked at by somebody who does not know the
  * story, because nobody else can say whether it can be recognised.
  */
-export const PICTURE_CHECK_VERSION = 'picture-check.v5';
+export const PICTURE_CHECK_VERSION = 'picture-check.v6';
 
 /** The picture of one paragraph as a reader sees it, without a word of the text. */
 export interface Still {
@@ -60,27 +61,19 @@ export function builtByModel(staging: Staging): ReadonlySet<string> {
   return new Set(staging.stages.filter(drawnIn).flatMap((stage) => stage.beats.map(({ p }) => p)));
 }
 
+/** From the best to the worst. */
 export const VERDICTS = ['good', 'weak', 'false', 'unreadable'] as const;
 export const Verdict = z.object({ verdict: z.enum(VERDICTS), why: z.string().default(''), do: z.string().default('') });
 export type Verdict = z.infer<typeof Verdict>;
 export type Verdicts = Readonly<Record<string, Verdict>>;
 
-const COMPARE = `You check the pictures of a short true story on a phone, a picture book with one picture for each page. For each page you get its "words", what was "asked" of its picture when that is known, and what the picture shows.
-- "shown" comes from a library of good drawings: it is exactly that, and nobody mistakes it. Ask only whether it is the right thing to show here.
-- "meant" and "seen" stand together when the picture was built for this story. "meant" is what it should be. "seen" is what a stranger made of it who does not know the story. They often have the wrong name for a thing, so go by the form they describe. "A box that hangs from a wheel in a tall frame" has the form of a lift: good. "A board with a block, a coil and two bars" has the form of nothing: unreadable, however well it was meant.
-Give each picture one verdict:
-- "good": it shows what was asked, or the same moment in another way that is as plain: the people it needs are there, they do what they do, and the thing they do it with is there.
-- "weak": true, but beside the point; or what was asked for is missing and something general stands in its place, such as a person who only stands there; or the thing that counts is one of many small ones; or it is the same as the picture before.
-- "false": who believes the picture believes something wrong: a thing of the wrong century or of the wrong kind, a thing that is only a bit like the one the text tells of (a kettle for a geyser, a small sailing boat for a ship of the navy, a blood vessel for the body of a starfish), things that go the wrong way, a broken thing that was not broken, a wrong number, somebody doing what they did not do, a mechanism that works another way, people of the street for experts, judges or explorers, a thing that is broken, full or gone before the page says so, a label or a sign that says what the picture or the page does not, a village behind something that lay in the wild, a thing that is back in the state it had before although nothing on the pages undid it; on a map, a place that lies in the wrong direction from another one: compare it with the real world.
-- "unreadable": only for a picture with "seen": nobody could tell what the main thing is.
-What is never a fault:
-- the style: people are plain black figures without faces, sizes may be told large;
-- the setting: a hall, a court house or a plain room can be any building, office or committee;
-- how many people or things there are, unless the page itself says a number and the picture shows clearly another;
-- another word for the same thing;
-- something the page tells that a picture cannot hold too: one picture shows one thing.
-For all but "good" say in "why" what is wrong, in one short sentence, and in "do" what to show instead, in one short sentence: things, people, places and what they do, never words, labels or symbols.
-Answer with one JSON object and nothing else: {"<id of the page>": {"verdict": "good"}, "<id of the next>": {"verdict": "false", "why": "...", "do": "..."}}`;
+const hardness = (verdict: Verdict | undefined): number =>
+  verdict === undefined ? -1 : VERDICTS.indexOf(verdict.verdict);
+/** Picture by picture the harder of two verdicts. */
+export const worseOf = (one: Verdicts, other: Verdicts): Verdicts => ({
+  ...one,
+  ...Object.fromEntries(Object.entries(other).filter(([id, verdict]) => hardness(verdict) > hardness(one[id]))),
+});
 
 /**
  * The verdicts, and what code sees better than a model: a picture that holds the same things in the same place as one before it tells the
@@ -120,12 +113,13 @@ const behindIn = (staging: Staging): Readonly<Record<string, string>> =>
     }),
   );
 
-/** Compares the pictures of these pages with their words. `seen` holds what a stranger saw in the ones a model built. */
+/** Asks one reader whether the pictures of these pages go with their words. `seen` holds what a stranger saw in the ones a model built. */
 export function askWhetherRight(
   input: StageWriterInput,
   staging: Staging,
   asked: readonly string[],
   seen: Seen,
+  reader: Reader,
 ): StepRequest {
   const told = describeStaging(staging);
   const behind = behindIn(staging);
@@ -139,7 +133,7 @@ export function askWhetherRight(
     return [`${wanted}\n  meant: ${told[id] ?? ''}\n  seen: ${saw.see}${unclear}`];
   });
   return {
-    system: COMPARE,
+    system: READER_RULES[reader],
     reply: 'json',
     user: `${input.title}\n\n${lines.join('\n')}\n\nOne verdict for each of: ${asked.join(', ')}.`,
   };
