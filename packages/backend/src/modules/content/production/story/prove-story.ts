@@ -2,19 +2,10 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { EvidencePassage } from '../evidence.js';
 import { askOnce, NoVerdict, type Answered, type Ask } from './ask.js';
 import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
-import {
-  askForFacts,
-  askToMendFacts,
-  factFaults,
-  questionOfFault,
-  readFacts,
-  sentencesOf,
-  withoutWrong,
-  type Shorter,
-  type Unproven,
-} from './fact-check.js';
+import { askForFacts, askToMendFacts, factFaults, readFacts, sentencesOf, type Unproven } from './fact-check.js';
 import type { StepResult } from './step.js';
 import { askToMendWords, layWords, readWords, type StoryWriterInput, type WrittenStory } from './story-writer.js';
+import { questionOfFault, withoutWrong, type Shorter } from './without-wrong.js';
 import { isWhole, paragraphOfFault, wordFaults } from './word-faults.js';
 
 interface Examined {

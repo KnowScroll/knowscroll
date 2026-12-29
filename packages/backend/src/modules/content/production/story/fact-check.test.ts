@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { factFaults, readFacts, sentencesOf, withoutWrong } from './fact-check.js';
+import { factFaults, readFacts, sentencesOf } from './fact-check.js';
 import { readExpert } from './expert-read.js';
 import { passages, problems } from './passages.fixture.js';
+import { withoutWrong } from './without-wrong.js';
 
 describe('the fact check', () => {
   const story = {
@@ -43,6 +44,29 @@ describe('the fact check', () => {
     expect(sentencesOf(two).filter(({ at }) => at === 'dek')).toHaveLength(2);
     expect(withoutWrong(two, unproven('Its crew was afraid.'), [])?.story.dek).toBe('A steamer passed a rock.');
     expect(withoutWrong(story, unproven('A steamer passed a rock.'), [])).toBeNull();
+  });
+  it('puts a line of the story under the title when nothing is left of the one that stood there', () => {
+    const told = (text: string) => ({ text, strong: [], cites: ['e1'], see: 'A dark lamp.' });
+    const longer = {
+      ...story,
+      paragraphs: [
+        told('The lamp was dark that night in December. Then he saw a light on the rock. His men were cold.'),
+        told('But nobody came to the landing that day. The steamer Archtor passed the rock in poor weather. Rain.'),
+        told('The three keepers of the lighthouse had gone.'),
+        told('Nobody has ever found one of the three men.'),
+      ],
+    };
+    const wrong = {
+      sentence: { number: 2, at: 'dek' as const, text: 'A steamer passed a rock.', cites: [] },
+      words: '',
+      problem: '',
+    };
+    const line = 'The steamer Archtor passed the rock in poor weather.';
+    expect(withoutWrong(longer, [wrong], [])?.story.dek).toBe(line);
+    const figure = { at: 'dek', problem: 'the cited passages do not write these figures so: 1901' };
+    expect(withoutWrong(longer, [], [figure])?.story.dek).toBe(line);
+    // Only the end of the story has such a line, and that would give it away.
+    expect(withoutWrong({ ...longer, paragraphs: longer.paragraphs.slice(2) }, [wrong], [])).toBeNull();
   });
   it('takes a proof in pieces, and none that stands in no passage', () => {
     const numbers = (third: string, fourth: string) => {

@@ -3,8 +3,7 @@ import { z } from 'zod';
 import { quoteIsIn, splitSentences, statesFigure } from '../../domain/ask-support.js';
 import { evidenceText, type EvidencePassage } from '../evidence.js';
 import { askedAgain, readJsonReply, type StepRequest, type StepResult } from './step.js';
-import { strongIn, wordsOfParagraph, type WrittenStory } from './story-writer.js';
-import { paragraphOfFault } from './word-faults.js';
+import { wordsOfParagraph, type WrittenStory } from './story-writer.js';
 
 /**
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
@@ -184,60 +183,3 @@ export const factFaults = (unproven: readonly Unproven[]): readonly Fault[] =>
     at: typeof sentence.at === 'number' ? `paragraphs.${String(sentence.at)}` : sentence.at,
     problem: `the passages do not say "${words}": ${problem}. Say only what they say, cite the passage that says it, or leave it out`,
   }));
-
-/** It points at somebody or something that was named before: when that is cut, it points at the wrong one. */
-const POINTS_BACK = /\b(?:he|she|they|it|him|her|them|his|its|their|this|that|these|those|there|so)\b/iu;
-
-/** What is left of a paragraph: also without the sentences that lean on one that is gone. */
-function withoutSentences(text: string, wrong: ReadonlySet<string>): string {
-  let cut = false;
-  const kept = splitSentences(text).filter((sentence) => {
-    const goes = wrong.has(sentence) || (cut && POINTS_BACK.test(sentence));
-    cut ||= goes;
-    return !goes;
-  });
-  return kept.join(' ');
-}
-
-const QUESTION = /^questions\.(\d+)$/u;
-/** The question a fault lies in, or null when it lies somewhere else. */
-export const questionOfFault = ({ at }: Fault): number | null => {
-  const found = QUESTION.exec(at)?.[1];
-  return found === undefined ? null : Number(found);
-};
-
-/** A story of which only some paragraphs are left, and the places these had before. */
-export interface Shorter {
-  readonly story: WrittenStory;
-  readonly kept: readonly number[];
-}
-
-/**
- * The last resort: takes out the unproven sentences and the paragraphs and questions that code found wrong. Null when the title is wrong, all
- * of the line under it, or every question, because a story cannot do without them.
- */
-export function withoutWrong(
-  story: WrittenStory,
-  unproven: readonly Unproven[],
-  faults: readonly Fault[],
-): Shorter | null {
-  const asked = new Set(faults.map(questionOfFault));
-  const questions = story.questions.filter((_, index) => !asked.has(index));
-  const places = faults.filter((fault) => questionOfFault(fault) === null).map(paragraphOfFault);
-  const wrongAt = (at: number | 'title' | 'dek'): ReadonlySet<string> =>
-    new Set(unproven.filter(({ sentence }) => sentence.at === at).map(({ sentence }) => sentence.text));
-  const dek = withoutSentences(story.dek, wrongAt('dek'));
-  if (places.includes(null) || wrongAt('title').size > 0 || dek === '' || questions.length === 0) return null;
-  const left = story.paragraphs.map((paragraph, at) => {
-    if (places.includes(at)) return null;
-    const wrong = wrongAt(at);
-    if (wrong.size === 0) return paragraph;
-    if ('quote' in paragraph) return null;
-    const text = withoutSentences(paragraph.text, wrong);
-    return text === '' ? null : { ...paragraph, text, strong: strongIn(text, paragraph.strong) };
-  });
-  return {
-    story: { ...story, dek, questions, paragraphs: left.flatMap((paragraph) => paragraph ?? []) },
-    kept: left.flatMap((paragraph, at) => (paragraph === null ? [] : [at])),
-  };
-}
