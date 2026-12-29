@@ -1,8 +1,8 @@
-import type { CoverPass, EncounterOffer, NavigationOutcome, ScrollCover } from '@knowscroll/contracts';
+import type { CoverPass, EncounterOffer, NavigationOutcome, OfferCover } from '@knowscroll/contracts';
 
 export type ReadyOutcome = Extract<NavigationOutcome, { status: 'ready' }>;
 /** A Scroll offer the server sent with its cover. */
-export type CoveredOffer = EncounterOffer & { readonly cover: ScrollCover };
+export type CoveredOffer = EncounterOffer & { readonly cover: OfferCover };
 /**
  * Covers in Explore (#745): the Scroll offers of one outcome, shown one at a time and opened only on a tap. A hand is
  * dealt by the moves the system chooses (a first open, a move to a new subject, more covers); a move the person names

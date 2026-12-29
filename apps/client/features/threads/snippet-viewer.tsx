@@ -89,7 +89,7 @@ function ReelMoment({
   );
 }
 
-/** A passage or a block of a Scroll: an introduction first (opening it is not reading it), then the Scroll at that place. */
+/** A passage of a Scroll: an introduction first (opening it is not reading it), then the Scroll at that place. */
 function ScrollSnippet({
   scope,
   opening,
@@ -108,26 +108,11 @@ function ScrollSnippet({
       <View style={[styles.screen, { paddingTop: insets.top + spacing[4] }]}>
         <View style={styles.card}>
           <Text variant="monoXs" color={content.ink2}>
-            {anchor.kind === 'scroll_passage' ? 'Passage' : 'Shared part'} · {opening.content.title}
+            Passage · {opening.content.title}
           </Text>
-          {anchor.kind === 'scroll_passage' ? (
-            <Text variant="body" style={styles.quote}>
-              “{anchor.quote}”
-            </Text>
-          ) : (
-            <>
-              <Text variant="title" heading={1}>
-                {anchor.label ?? opening.content.title}
-              </Text>
-              <Text variant="bodyS" color={content.ink2}>
-                {anchor.snapshot === undefined
-                  ? 'The settings were not included.'
-                  : anchor.description === undefined || anchor.description === ''
-                    ? 'Shared as the sender set it.'
-                    : `Set as: ${anchor.description}`}
-              </Text>
-            </>
-          )}
+          <Text variant="body" style={styles.quote}>
+            “{anchor.quote}”
+          </Text>
           {opening.mapped ? (
             <Banner
               kind="corrected"
@@ -137,7 +122,7 @@ function ScrollSnippet({
           ) : null}
           <View style={styles.actions}>
             <Button
-              label={anchor.kind === 'scroll_passage' ? 'Read in context' : 'Open it'}
+              label="Read in context"
               variant="primary"
               onPress={() => setReading(true)}
               testID="open-snippet-scroll"
