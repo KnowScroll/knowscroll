@@ -62,7 +62,6 @@ const screens: readonly (() => void)[] = [
   () => __prefetchImport('../app/conversations/new'),
   () => __prefetchImport('../app/conversations/search'),
   () => __prefetchImport('../app/threads/[threadId]/index'),
-  () => __prefetchImport('../app/threads/[threadId]/b/[nodeId]'),
   () => __prefetchImport('../app/threads/[threadId]/read/[assetId]'),
   () => __prefetchImport('../app/threads/[threadId]/snippet/[messageId]'),
   () => __prefetchImport('../app/rooms/[roomId]/_layout'),
