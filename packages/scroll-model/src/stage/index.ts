@@ -3,6 +3,7 @@
  * the work of `@knowscroll/scroll-stage`; checking it is done before a Scroll is stored, by `@knowscroll/scroll-model/admission`.
  */
 export {
+  isOfYear,
   isThingName,
   lookInYear,
   PERSON_LOOKS,

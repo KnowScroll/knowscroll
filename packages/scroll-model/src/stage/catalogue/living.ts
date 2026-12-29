@@ -14,6 +14,7 @@ export const PERSON_LOOKS = [
   'traveller',
   'sailor',
   'soldier',
+  'soldier-1800s',
   'officer',
   'roman',
   'keeper',
@@ -45,6 +46,7 @@ export const CROWD_MIXES = [
   'women',
   'workers',
   'soldiers',
+  'soldiers-1800s',
   'sailors',
   'gentlemen',
   'modern-people',
@@ -85,7 +87,7 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
+    note: 'one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword, soldier-1800s in a low flat cap; roman is a soldier of Rome, roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; king and queen wear a crown, which a man only has after he became king; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
   },
   crowd: {
     size: [176, 66],
@@ -97,7 +99,7 @@ export const LIVING = {
     few: [46, 14],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen, before 1800 man-1700s; the look of a person gives a group of just those',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen, before 1800 man-1700s',
   },
   portrait: {
     size: [84, 100],
@@ -120,7 +122,7 @@ export const LIVING = {
   rider: {
     size: [96, 96],
     rest: 'ground',
-    looks: ['robber', 'soldier', 'messenger', 'king', 'ancient-soldier', 'knight'],
+    looks: ['robber', 'soldier', 'soldier-1800s', 'messenger', 'king', 'ancient-soldier', 'knight'],
     states: ['standing', 'running'],
     travels: true,
     outside: true,

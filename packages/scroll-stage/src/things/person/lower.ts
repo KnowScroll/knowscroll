@@ -34,6 +34,8 @@ const HEMS: Readonly<Record<Coat, Hem>> = {
   toga: { along: 1.8, flare: 3.8, train: 0, waist: 3.5 },
   surcoat: { along: 0.95, flare: 3.3, train: 0, waist: 3.2 },
   gambeson: { along: 0.72, flare: 3.3, train: 0, waist: 3.4 },
+  // To the hips, no further: the lighter trousers below it are half of what says this soldier.
+  fieldcoat: { along: 0.46, flare: 3.1, train: 0, waist: 3 },
   tee: { along: 0.04, flare: 2.6, train: 0, waist: 3.1 },
   // Stiff skirts that stand out behind, to the knee.
   skirted: { along: 0.95, flare: 4.6, train: 2.2, waist: 2.9 },
