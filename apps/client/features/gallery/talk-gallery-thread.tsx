@@ -127,7 +127,6 @@ function Thread({ kind, ground }: { readonly kind: keyof typeof threads; readonl
         hiding={{ on: hidden, busy: false, onChange: setHidden }}
         onOpen={nothing}
         onPart={(episode) => setSheet({ open: true, episode })}
-        onMap={undefined}
         onMute={setMuted}
         onSearch={nothing}
         onInvite={() => setInviting(true)}

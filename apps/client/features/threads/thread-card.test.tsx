@@ -43,7 +43,6 @@ const chat = (over: Partial<ThreadActions> = {}): ThreadActions => ({
   hiding: { on: false, busy: false, onChange: did.onHide },
   onOpen: did.onOpen,
   onPart: did.onPart,
-  onMap: undefined,
   onMute: did.onMute,
   onSearch: did.onSearch,
   onInvite: did.onInvite,
@@ -172,15 +171,6 @@ describe.each([
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByRole('button', { name: 'Black holes. A Scroll' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read it' })).toBeTruthy();
-  });
-
-  it('has the branch map only when it is offered', async () => {
-    const onMap = jest.fn();
-    const view = await render(show());
-    expect(screen.queryByTestId('thread-map-button')).toBeNull();
-    await view.rerender(show({ onMap }));
-    await fireEvent.press(screen.getByTestId('thread-map-button'));
-    await waitFor(() => expect(onMap).toHaveBeenCalled());
   });
 
   it('asks once before leaving, in words that say what happens', async () => {

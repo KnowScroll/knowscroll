@@ -5,7 +5,6 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { useConversationThread } from './conversations/use-conversation-thread';
 import { useRoom, useRoomChannels, useRoomDiscussion, useRoomFeed, useRoomMembers, useRoomSky } from './rooms/use-room';
 import { useRoomWatch } from './rooms/use-watch';
-import { useScenarioBoard } from './scenarios/use-scenarios';
 import { useContentThread } from './threads/use-content-thread';
 import { useThreadPlaces } from './threads/use-thread-places';
 
@@ -44,7 +43,6 @@ jest.mock('@knowscroll/client-core', () => {
     createConversationThread: create,
     createContentThread: create,
     createThreadPlaces: create,
-    createScenarioBoard: create,
     createRoom: create,
     createRoomChannels: create,
     createRoomDiscussion: create,
@@ -63,7 +61,6 @@ const hooks: [name: string, everyMs: number, hook: (scope: AccountScope) => unkn
   ['a chat', 20_000, (scope) => useConversationThread(scope, conversation)],
   ['a thread', 20_000, (scope) => useContentThread(scope, thread)],
   ['a thread’s places', 20_000, (scope) => useThreadPlaces(scope, thread)],
-  ['a thread’s branches', 20_000, (scope) => useScenarioBoard(scope, thread, true)],
   ['a room', 20_000, (scope) => useRoom(scope, 'r')],
   ['a room’s discussion', 20_000, (scope) => useRoomDiscussion(scope, 'r', 'd')],
   ['a room’s feed', 20_000, (scope) => useRoomFeed(scope, 'r')],
@@ -141,18 +138,5 @@ it.each(hooks)('%s: ten polls with nothing new draw nothing', async (_name, ever
   // What the controller says has changed still draws the screen, once.
   await act(() => mockPublish({ ...mockHeld.state }));
   expect(hooked.renders()).toBe(drawn + 1);
-  await hooked.close();
-});
-
-it('a thread’s branches are read every 5 s while one is being prepared, and every 20 s again once it is there', async () => {
-  const hooked = await open((scope) => useScenarioBoard(scope, thread, true));
-  await act(() => mockPublish({ phase: 'ready', cards: [{ status: 'preparing' }] }));
-  mockReads.mockClear();
-  await advance(21_000);
-  expect(mockReads).toHaveBeenCalledTimes(4);
-  await act(() => mockPublish({ phase: 'ready', cards: [{ status: 'ready' }] }));
-  mockReads.mockClear();
-  await advance(61_000);
-  expect(mockReads).toHaveBeenCalledTimes(3);
   await hooked.close();
 });

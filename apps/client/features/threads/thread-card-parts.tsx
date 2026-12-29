@@ -38,8 +38,6 @@ export interface ThreadActions {
   readonly onOpen: (episode: ThreadEpisode) => void;
   /** Opens the sheet of a part. */
   readonly onPart: (episode: ThreadEpisode) => void;
-  /** Offered once the thread has several branches (X04). */
-  readonly onMap: (() => void) | undefined;
   readonly onMute: (muted: boolean) => void;
   /** Looks for words in this thread. */
   readonly onSearch: () => void;
@@ -123,12 +121,8 @@ function PartRow({
 }
 
 /** Every part with who is there, then the person's own "Hide where I am". */
-export function PartList({
-  size,
-  leaving,
-  ...chat
-}: ThreadActions & { readonly size: number; readonly leaving: Leaving }) {
-  const { episodes, hiding, onMap } = chat;
+export function PartList({ size, ...chat }: ThreadActions & { readonly size: number }) {
+  const { episodes, hiding } = chat;
   const label = episodes.some(({ part }) => part !== undefined) ? 'Parts' : 'What it is about';
   return (
     <View>
@@ -138,9 +132,6 @@ export function PartList({
           <PartRow key={episode.assetId} episode={episode} size={size} chat={chat} />
         ))}
       </View>
-      {onMap === undefined ? null : (
-        <CardButton kind="quiet" label="Map" onPress={() => leaving(onMap)} testID="thread-map-button" />
-      )}
       {hiding === undefined ? null : (
         <SwitchRow
           label="Hide where I am"

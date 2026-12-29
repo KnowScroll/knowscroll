@@ -3,7 +3,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import {
   aboutThread,
-  answersKey,
   peopleInThread,
   threadStanding,
   type AccountScope,
@@ -22,7 +21,6 @@ import { layout, spacing } from '@knowscroll/design-tokens';
 import { ScreenReaderOnly, Skeleton, Text, useDisplay, type Spot } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
 import { useToldToVoiceOver } from '../../platform/told-to-voice-over';
-import { useMadeToOrder } from '../../providers/made-to-order';
 import { ChatColumn } from '../conversations/chat-column';
 import { CHAT_HEADER_ROOM, ChatHeader, type ChatHeaderProps } from '../conversations/chat-header';
 import { DraftComposer } from '../conversations/draft-composer';
@@ -31,17 +29,11 @@ import { useFollowEnd } from '../conversations/use-follow-end';
 import { useFriends } from '../conversations/use-friends';
 import { useReply } from '../conversations/use-reply';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
-import { AsksBar } from '../scenarios/asks-bar';
-import { BranchSheets } from '../scenarios/branch-sheets';
-import { useMarkHere } from '../scenarios/use-mark-here';
-import { useScenarioBoard } from '../scenarios/use-scenarios';
-import { useThreadBranches } from '../scenarios/use-thread-branches';
 import { useOpenFound } from '../talk-search/use-open-found';
 import { useStartSearch } from '../talk-search/use-start-search';
 import { InviteSheet } from './invite-sheet';
 import { LiveLine, useMovedOn } from './live-line';
 import { NextPartButton, PlayingPartButton } from './next-part-button';
-import { useOwnPlace } from './own-place';
 import { PartSheet } from './part-sheet';
 import { ShareMomentSheet } from './share-moment-sheet';
 import { ThreadCard, ThreadPanel } from './thread-card';
@@ -82,7 +74,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const router = useRouter();
   const { breakpoint, width } = useDisplay();
   const wide = breakpoint === 'desktop';
-  useMarkHere(scope, thread.threadId);
   const { episodes, participants } = state;
   const series = state.sequence === 'series';
   // Where the people of a series are (D-065). This screen's player and the thread's reader are all that tell it of this person.
@@ -105,8 +96,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
     },
     [parties.controller],
   );
-  /** The part opened last on this device, for the branch map (X04). */
-  const last = useOwnPlace(scope, thread.threadId);
   const [card, setCard] = useState(false);
   // Beside the messages the card lies open already, so a window that grew that wide closes the sheet.
   if (wide && card) setCard(false);
@@ -122,21 +111,9 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
   const [menu, setMenu] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const reply = useReply(state.messages);
   const [reporting, setReporting] = useState<FeedbackTarget>();
-  // What if and Another perspective are a way into Scrolls made to order: every part of them is drawn, and read, only while the
-  // API says those are on (D-436).
-  const madeToOrder = useMadeToOrder();
-  const board = useScenarioBoard(scope, thread, madeToOrder);
   const opening = useOpenFound({ ready: true, openAt: controller.openAt });
   const search = useStartSearch(scope, threadHasList(width));
-  const end = useFollowEnd(
-    [
-      String(opening.waits),
-      state.messages.length,
-      state.invites.length,
-      board.state.cards.length,
-      answersKey(board.state.cards),
-    ].join(':'),
-  );
+  const end = useFollowEnd([String(opening.waits), state.messages.length, state.invites.length].join(':'));
 
   const ownPersonId = participants.find((participant) => participant.you)?.person.personId;
   // A part may have been read or finished in front of this screen. Nobody should wait for a hint or the next poll to see it.
@@ -144,24 +121,9 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
     if (!series) return;
     void parties.controller.load();
   });
-  const branches = useThreadBranches({
-    scope,
-    thread,
-    title,
-    state,
-    board,
-    selectedAssetId: last.selected ?? standing?.here.assetId,
-    onBranchStarted: () => {
-      end.follow();
-      // The new card is below the fold: show it once the branches are read and laid out.
-      setTimeout(() => end.ref.current?.scrollToEnd({ animated: false }), 150);
-    },
-  });
-
   const hrefOf = (episode: ThreadEpisode) =>
     episode.kind === 'reel' ? undefined : readInThreadHref(thread, episode.assetId, series ? episode.part : undefined);
   const openPart = (episode: ThreadEpisode) => {
-    last.select(episode.assetId);
     const href = hrefOf(episode);
     if (href === undefined) player.watch(episode.assetId);
     else router.push(href);
@@ -203,7 +165,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             : undefined,
           onOpen: openPart,
           onPart: ({ assetId }) => setSheet({ open: true, assetId }),
-          onMap: madeToOrder && branches.mapOffered ? branches.map.show : undefined,
           onMute: (muted) => void controller.mute(muted),
           onSearch: () => search(thread.threadId),
           onInvite: () => {
@@ -293,19 +254,12 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             opening={opening}
             under={reel === undefined ? CHAT_HEADER_ROOM : 0}
             onOpenSnippet={(messageId) => router.push(snippetHref(thread, messageId))}
-            branches={board.state.cards}
-            openedBranches={board.state.opened}
-            onOpenBranch={branches.openBranch}
-            onContinueBranch={branches.scenarios.continueBranch}
-            onRemoveBranch={branches.scenarios.removeBranch}
-            onAsk={branches.scenarios.askFromMessage}
             onReply={reply.start}
             onReport={(message) =>
               setReporting({ kind: 'message', messageId: message.messageId, author: reported(message.author) })
             }
           />
         )}
-        {madeToOrder ? <AsksBar onAsk={branches.scenarios.askFromRoot} /> : null}
         <DraftComposer
           scope={scope}
           draftKey={draftKey(thread.threadId)}
@@ -390,18 +344,6 @@ export function ThreadView({ scope, thread, controller, state, title, back, onLe
             }}
           />
         )}
-        {madeToOrder ? (
-          <BranchSheets
-            scope={scope}
-            thread={thread}
-            scenarios={branches.scenarios}
-            map={branches.map}
-            suggestions={board.state.suggestions}
-            navigate="push"
-            onChosen={branches.scenarios.branchStarted}
-            onOpenEpisode={last.select}
-          />
-        ) : null}
         <FeedbackSheet target={reporting} onClose={() => setReporting(undefined)} />
       </ChatColumn>
       {/* After the messages, so a resize across 1024 px adds or takes away only this: a playing Reel goes on. */}

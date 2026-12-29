@@ -87,7 +87,7 @@ export function ThreadCard({
             />
             <CardTile {...mute} onPress={() => onMute(!muted)} />
           </View>
-          <PartList {...chat} size={40} leaving={leaving} onPart={(episode) => after(() => onPart(episode))} />
+          <PartList {...chat} size={40} onPart={(episode) => after(() => onPart(episode))} />
           <View style={styles.section}>
             <PeopleList
               participants={participants}
@@ -178,7 +178,7 @@ export function ThreadPanel(chat: ThreadActions) {
               />
             </View>
           </View>
-          <PartList {...chat} size={36} leaving={(then) => then()} />
+          <PartList {...chat} size={36} />
           <PeopleList
             participants={participants}
             invites={invites}

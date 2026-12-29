@@ -7,8 +7,7 @@ import { signedInAccount } from './account-fixture';
 import { encounterFixture, readCover } from './encounter-fixture';
 import { roomFixture } from './rooms-fixture';
 import { openPair, pairWorld } from './talk-pair-fixture';
-import { openParty } from './thread-party-fixture';
-import { whatIfWorld } from './thread-whatif-fixture';
+import { openParty, partyWorld } from './thread-party-fixture';
 
 /**
  * Appearance (#666) in the production export over labelled HTTP fixtures (no backend): Light or Dark is found from
@@ -232,7 +231,7 @@ for (const viewport of [phone, desktop])
 
     test(`a thread follows ${appearance} at ${size}`, async ({ page }) => {
       await kept(page, { appearance });
-      const world = whatIfWorld();
+      const world = partyWorld();
       await openParty(page, world, 'asha', viewport);
       await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
