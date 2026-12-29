@@ -295,7 +295,9 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     if (deps.story === undefined) return { outcome: 'plan_refused', requestBound, codes: ['writer_arm_unavailable'] };
     // One story of a recipe at a time, whoever started it: a second delivery, or a person in a shell, would read a question that is still being
     // answered as one whose answer was lost, and end the job.
-    const result = await withSessionLock(deps.db, storyLockOf(key), () => runJob(subject, key, signal, resume, take));
+    const result = await withSessionLock(deps.db, storyLockOf(key), (held) =>
+      runJob(subject, key, AbortSignal.any([signal, held]), resume, take),
+    );
     return { ...(result ?? { outcome: 'in_progress' }), requestBound };
   };
 }

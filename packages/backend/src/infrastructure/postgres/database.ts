@@ -19,6 +19,15 @@ export interface CreateDatabaseOptions {
   readonly onIdleClientError: (error: Error) => void;
 }
 
+const pools = new WeakMap<object, pg.Pool>();
+
+/** The pool under a database that `createDatabase` made, for the one kind of work that holds a connection itself (`session-lock.ts`). */
+export function poolOf(db: Kysely<Database>): pg.Pool {
+  const pool = pools.get(db);
+  if (pool === undefined) throw new Error('DATABASE_WITHOUT_POOL');
+  return pool;
+}
+
 /**
  * Creates the pool and Kysely instance for one process.
  *
@@ -31,13 +40,19 @@ export function createDatabase<DB>(settings: DatabaseSettings, options: CreateDa
     connectionString: settings.url,
     application_name: settings.applicationName,
     max: settings.poolMax,
+    // A lock is held on an idle connection for up to an hour: a peer that vanished without a word must be noticed.
+    keepAlive: true,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
     statement_timeout: settings.statementTimeoutMs,
     idle_in_transaction_session_timeout: Math.max(settings.statementTimeoutMs * 2, 60_000),
   });
   pool.on('error', options.onIdleClientError);
+  // The pool listens only to clients that are idle in it. One that is lent out and loses its connection between two statements would end the
+  // process with an unheard `error`; its holder learns of the loss from its next statement.
+  pool.on('connect', (client) => client.on('error', () => undefined));
   const db = new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+  pools.set(db, pool);
   let closed = false;
   return {
     db,

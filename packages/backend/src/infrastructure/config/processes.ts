@@ -1069,7 +1069,7 @@ export function readContentOperatorConfig(env: Environment): ContentOperatorConf
 }
 
 /**
- * Worker process configuration. Variables: `DATABASE_URL`, `KS_DB_POOL_MAX` (default 5),
+ * Worker process configuration. Variables: `DATABASE_URL`, `KS_DB_POOL_MAX` (default 8),
  * `KS_DB_STATEMENT_TIMEOUT_MS`, `KS_SHUTDOWN_GRACE_SECONDS` (default 20),
  * `KS_SCOPE_LOCK_TIMEOUT_MS` (default 5000, below the statement timeout), the reasoning variables
  * of `reasoningVariables` (`KS_REASONING_PROVIDER` default `none`; `MINIMAX_API_KEY` only with
@@ -1116,7 +1116,8 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_CUTROOM_V2_TOKEN: cutroomV2TokenVariable.optional(),
         KS_MEDIA_ROOT: z.string().regex(/^\//).optional(),
         KS_FFPROBE_PATH: z.string().regex(/^\//).default('/usr/bin/ffprobe'),
-        KS_DB_POOL_MAX: positiveInteger(5, 100),
+        // Two stories, the gap loop and topic growth each hold a connection for as long as they work: four are left for everything else.
+        KS_DB_POOL_MAX: positiveInteger(8, 100),
         KS_SHUTDOWN_GRACE_SECONDS: positiveInteger(20, 300),
         KS_SCOPE_LOCK_TIMEOUT_MS: positiveInteger(5_000, 60_000),
       }),

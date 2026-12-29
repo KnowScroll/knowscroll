@@ -6,9 +6,9 @@ import { TOPIC_GROWTH_POLICY, hasRoom } from '../domain/catalogue/topic-growth.j
 import type { ProposeTopicRequest, ProposeTopicResult } from './propose-topic.js';
 import type { SeedResult } from './topic-seeds.js';
 
-/** Keeps two passes from overlapping: `work` runs only while this process holds the pass's session advisory lock; `undefined` when another holds it. */
+/** Keeps two passes from overlapping: `work` runs only while this process holds the pass's session advisory lock, which `held` says; `undefined` when another holds it. */
 export interface TopicGrowthLock {
-  exclusively<T>(work: () => Promise<T>): Promise<T | undefined>;
+  exclusively<T>(work: (held: AbortSignal) => Promise<T>): Promise<T | undefined>;
 }
 
 export interface GrowTopicsPorts {
@@ -120,7 +120,7 @@ export function makeGrowTopics(p: GrowTopicsPorts): GrowTopics {
   return async (signal) => {
     if (!p.enabled || p.growthDailyCap <= 0) return { kind: 'disabled' };
     // One pass at a time: a second one (another process, a redelivery that outlived its claim) finds the lock held and does nothing.
-    return (await p.lock.exclusively(() => pass(signal))) ?? { kind: 'busy' };
+    return (await p.lock.exclusively((held) => pass(AbortSignal.any([signal, held])))) ?? { kind: 'busy' };
   };
 }
 
@@ -137,5 +137,5 @@ export async function proposeUnderLock(
   request: ProposeTopicRequest,
   signal: AbortSignal,
 ): Promise<ProposeTopicResult | { readonly kind: 'busy' }> {
-  return (await lock.exclusively(() => propose(request, signal))) ?? { kind: 'busy' };
+  return (await lock.exclusively((held) => propose(request, AbortSignal.any([signal, held])))) ?? { kind: 'busy' };
 }

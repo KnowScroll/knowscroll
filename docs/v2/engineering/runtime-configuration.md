@@ -84,7 +84,7 @@ by mail (`not_disposable`). Each issue writes an audit row in `ops.operator_sign
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | required | as above |
-| `KS_DB_POOL_MAX` | 5 | pool size (pg-boss keeps its own small pool) |
+| `KS_DB_POOL_MAX` | 8 | pool size. Two stories, the gap loop and topic growth hold a connection each while they work (pg-boss keeps its own pool, of at most 5) |
 | `KS_DB_STATEMENT_TIMEOUT_MS` | 15000 | as above |
 | `KS_SHUTDOWN_GRACE_SECONDS` | 20 | how long running handlers may finish after SIGTERM |
 | `KS_SCOPE_LOCK_TIMEOUT_MS` | 5000 | longest wait for a personal-scope lock (the job is retried); must be below `KS_DB_STATEMENT_TIMEOUT_MS` |

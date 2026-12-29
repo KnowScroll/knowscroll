@@ -173,10 +173,10 @@ export interface GrowthTx {
 
 /**
  * Keeps two passes of the brief job from overlapping: `work` runs only while this process holds the pass's session advisory lock, which a
- * crash releases with its connection. No transaction is open across the pass (a model call never holds one); `undefined` when another pass holds it.
+ * crash releases with its connection and whose loss aborts `held`. No transaction is open across the pass (a model call never holds one); `undefined` when another pass holds it.
  */
 export interface GapBriefLock {
-  exclusively<T>(work: () => Promise<T>): Promise<T | undefined>;
+  exclusively<T>(work: (held: AbortSignal) => Promise<T>): Promise<T | undefined>;
 }
 
 export interface GapBriefPorts {

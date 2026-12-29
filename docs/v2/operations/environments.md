@@ -99,7 +99,7 @@ unit. The API never reads this file. Fixing it is a change on the server (copy t
 root); nothing in Git can.
 
 Optional with defaults the server does not override: `KS_LISTEN_HOST` (127.0.0.1, which Caddy
-proxies), `KS_DB_POOL_MAX` (api 10, worker 5), `KS_DB_STATEMENT_TIMEOUT_MS` (15 s; migrate 15 min),
+proxies), `KS_DB_POOL_MAX` (api 10, worker 8), `KS_DB_STATEMENT_TIMEOUT_MS` (15 s; migrate 15 min),
 `KS_BODY_LIMIT_BYTES`, `KS_SHUTDOWN_GRACE_SECONDS`; with S1.2 also `KS_SCOPE_LOCK_TIMEOUT_MS`,
 `KS_SOCKET_AUTH_CACHE_MS` and `KS_AUTH_ADAPTER` (default `session`: identity's sessions since S1.3;
 `test-bearer` is refused outside `NODE_ENV=test`). The connection budget fits
