@@ -200,9 +200,8 @@ export async function storeAcceptedRecipes(
         explanation_unit_id: recipe.explanationUnitId,
         brief: recipe.brief,
         pages: [...recipe.pages],
-        // A proposal is a document v3 recipe: the shape and the section intents it proposed, and no v2 plan (#781).
+        // The column's default is the plan of an older form, and a recipe has none (D-526).
         scroll_v2: null,
-        scroll_v3: JSON.stringify({ shape: recipe.shape, sections: recipe.sections }),
         proposing_run_id: runId,
         check_results: JSON.stringify({ pool: recipe.checks.pool, closest: recipe.checks.closest }),
       })

@@ -20,6 +20,7 @@ import { callsOfRevision } from '../support/play.js';
 import { consumptionRows, friendCommand, pairRevision, seedFriends, talkCases, type Friend } from '../support/talk.js';
 import { TIDES_CALL, seedCallScroll, type SeededCallScroll } from '../support/thread-calls.js';
 import { seedDocumentV3 } from '../support/scroll-v3.js';
+import { storeStory } from '../support/story.js';
 
 const direct = 'direct-conversation.v1' as const;
 const socialErasure = personalStores.find((declaration) => declaration.module === 'social')!;
@@ -149,6 +150,25 @@ describe('Challenge a friend (real PostgreSQL)', () => {
         }),
       );
       expect(await cardOf(b, bRef, shared.messageId)).toBeUndefined();
+      expect(await messagesOf(b, bRef)).toHaveLength(1);
+    });
+
+    it('refuses a challenge on a story, even at one of its paragraphs; the Scroll itself still shares as a card', async () => {
+      const { a, b, aRef, bRef } = await pair();
+      const { assetId, document } = await storeStory(database.db);
+      expect(await challenge(a, aRef, { assetId, call: TIDES_CALL }, document.paragraphs[0]!.id)).toEqual({
+        kind: 'refused',
+        code: 'invalid_input',
+      });
+      expect(await messagesOf(a, aRef)).toEqual([]);
+      unwrap(
+        await talk().send(a.authority, {
+          version: direct,
+          commandId: randomUUID(),
+          conversation: aRef,
+          body: { kind: 'content', target: { assetId, assetRevision: 1 } },
+        }),
+      );
       expect(await messagesOf(b, bRef)).toHaveLength(1);
     });
 

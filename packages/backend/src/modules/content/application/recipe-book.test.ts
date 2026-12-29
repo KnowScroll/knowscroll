@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { BookRecipe } from '../domain/library/generated.js';
-import { generatedScrollV3PlanOf } from '../domain/library/generated.js';
 import { RECIPE_KEYS, RECIPES } from '../domain/library/index.js';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { seedSnapshot } from '../domain/catalogue/seed.js';
@@ -25,11 +24,8 @@ const stored = (
   systemId: systemOfTopic(topicId),
   topicId,
   facetId,
-  interactive: false,
-  interactiveKind: null,
   brief: 'A brief that explains one thing. It asks only for what the pages say.',
   pages: ['https://en.wikipedia.org/wiki/Heart'],
-  scrollV3: generatedScrollV3PlanOf({ shape: 'mechanism', sections: ['What happens', 'Why it matters'] }),
 });
 
 /** A fake database: the stored recipes it holds. */
@@ -92,18 +88,7 @@ describe('the recipe book', () => {
     }
   });
 
-  it('shows a code recipe as the plan holds it now, so a recipe marked for one test run is seen', () => {
-    const recipe = RECIPES['seasons-elsewhere'] as { scrollV3?: unknown };
-    const before = recipe.scrollV3;
-    try {
-      delete recipe.scrollV3;
-      expect(codeRecipeOf('seasons-elsewhere')?.scrollV3).toBeUndefined();
-    } finally {
-      if (before !== undefined) recipe.scrollV3 = before;
-    }
-    expect(codeRecipeOf('seasons-elsewhere')?.scrollV3).toBeDefined();
-    // A recipe planned as a document v3 Scroll shows its plan (#787, #790).
-    expect(codeRecipeOf('seasons')?.scrollV3).toBeDefined();
+  it('holds every recipe of the code, and none under a stored key', () => {
     expect(codeRecipes()).toHaveLength(RECIPE_KEYS.length);
     expect(codeRecipeOf('gen-anything-11111111')).toBeUndefined();
   });

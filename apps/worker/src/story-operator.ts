@@ -1,28 +1,14 @@
 import { ConfigurationError, readStoryMakeConfig } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import { STORY_REQUEST_BOUND, type LookRequest, type ProductionRecipeKey } from '@knowscroll/backend/modules/content';
-import { makeStoryStills, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import {
-  configuredStoryEyePort,
-  configuredStoryPort,
-  makeProductionReasoningHarness,
-  postgresProductionHarnessPorts,
-  productionHarnessSettings,
-  type ModelPort,
-} from '@knowscroll/backend/reasoning/nest-providers';
-
-/** One picture as the model that sees gets it: under the name the answer has to use. */
-const shown = ({ paragraph, jpeg }: LookRequest['stills'][number]) => ({
-  mediaType: 'image/jpeg' as const,
-  bytes: new Uint8Array(Buffer.from(jpeg, 'base64')),
-  label: `Picture ${paragraph}:`,
-});
+import { STORY_REQUEST_BOUND, type ProductionRecipeKey } from '@knowscroll/backend/modules/content';
+import { produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import { storyArmOf } from './story-arm.js';
 
 /**
- * `content produce-scroll --writer story --topic <key> [--take <n>] [--resume]`: makes one `scroll-document.v4` in this shell and stores it held
- * for review (D-526). It takes up to an hour, so no queue runs it. A run that broke off goes on with `--resume`: what was answered is not paid
- * again.
+ * `content produce-scroll --topic <key> [--take <n>] [--resume]`: makes one `scroll-document.v4` in this shell and stores it held for review
+ * (D-526), the same work a worker does for a queued job. It takes about an hour. A run that broke off goes on with `--resume`: what was answered
+ * is not paid again.
  */
 export async function produceStoryCommand(
   topic: ProductionRecipeKey,
@@ -32,11 +18,7 @@ export async function produceStoryCommand(
   print: (line: Readonly<Record<string, unknown>>) => void,
   logEvent: LogEvent,
 ): Promise<number> {
-  const config = readStoryMakeConfig(process.env);
-  const { reasoning, stills } = config;
-  const model = configuredStoryPort(reasoning);
-  if (model === undefined || reasoning.story === undefined)
-    throw new ConfigurationError(['KS_REASONING_PROVIDER: story_needs_minimax']);
+  const { reasoning, stills, ...config } = readStoryMakeConfig(process.env);
   const database = createDatabase<Database>(config.database, {
     onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
   });
@@ -49,36 +31,19 @@ export async function produceStoryCommand(
       enabled: reasoning.productionEnabled,
       lockTimeoutMs: config.scopeLockTimeoutMs,
     });
-    const harnessOver = (port: ModelPort | undefined) =>
-      makeProductionReasoningHarness(
-        postgresProductionHarnessPorts({
-          db: database.db,
-          withProductionScope: withScope,
-          enabled: reasoning.productionEnabled,
-          model: port,
-          logEvent,
-          settings: productionHarnessSettings(reasoning, source),
-        }),
-      );
-    const harness = harnessOver(model);
+    const story = storyArmOf({ db: database.db, withScope, reasoning, stills, source, logEvent });
+    if (story === undefined) throw new ConfigurationError(['KS_REASONING_PROVIDER: story_needs_minimax']);
     const produce = produceScrollUseCase({
       db: database.db,
       authority: { scopeId: 'scroll-supply', generation: config.productionGeneration },
       withScope,
-      harness,
-      model: model.model,
-      story: {
-        harness,
-        model: model.model,
-        eyeModel: 'MiniMax-M3',
-        eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),
-        draw: makeStoryStills(stills),
-        budget: reasoning.story.cap,
-      },
+      harness: story.harness,
+      model: story.model,
+      story,
     });
-    const command = { command: 'content produce-scroll', writer: 'story' };
+    const command = { command: 'content produce-scroll' };
     print({ ...command, requestBound: STORY_REQUEST_BOUND, outcome: 'starting' });
-    const result = await produce(topic, false, abort.signal, resume, take, 'story');
+    const result = await produce(topic, false, abort.signal, resume, take);
     print({ ...command, ...result });
     return result.outcome === 'published' ? 0 : 2;
   } finally {

@@ -15,7 +15,6 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   PRODUCTION_REASONING_HARNESS,
-  ANTHROPIC_PRODUCTION_REASONING_HARNESS,
   WITH_PRODUCTION_SCOPE,
   type ProductionReasoningHarness,
   type WithProductionScope,
@@ -47,18 +46,9 @@ export const contentWiring: Provider[] = [
 
 export const libraryConsumers: FactoryProvider = {
   provide: Symbol('worker.libraryConsumers'),
-  inject: [
-    PRODUCTION_REASONING_HARNESS,
-    ANTHROPIC_PRODUCTION_REASONING_HARNESS,
-    WITH_PRODUCTION_SCOPE,
-    LOG_EVENT,
-    DATABASE,
-    PG_BOSS,
-    WORKER_CONFIG,
-  ],
+  inject: [PRODUCTION_REASONING_HARNESS, WITH_PRODUCTION_SCOPE, LOG_EVENT, DATABASE, PG_BOSS, WORKER_CONFIG],
   useFactory: (
     productionHarness: ProductionReasoningHarness,
-    anthropicHarness: ProductionReasoningHarness | null,
     withProductionScope: WithProductionScope,
     logEvent: LogEvent,
     db: Kysely<Database>,
@@ -70,7 +60,6 @@ export const libraryConsumers: FactoryProvider = {
       db,
       boss,
       harness: productionHarness,
-      ...(anthropicHarness === null ? {} : { anthropicHarness }),
       withScope: withProductionScope,
       logEvent,
     }),

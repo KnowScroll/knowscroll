@@ -34,8 +34,7 @@ import {
   FIXTURE_SOURCE_V2,
   fixtureResearchPageV2,
 } from '../../../packages/backend/src/modules/content/production/orrin.fixture.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
+import { OLD_PLANS } from '../../../packages/backend/src/modules/content/production/old-plans.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -272,14 +271,12 @@ describe('the support check of a library Scroll (labelled CI fixtures, real Post
       // A writer's request is not background: the one the document v3 writer sends for a recipe (the production job that stored this
       // revision is gone, #815), then rejected so that it stays out of the held ones.
       const writtenKey = 'stars-colour-brightness';
-      const planned = RECIPES[writtenKey] as { scrollV3?: ScrollV3Plan };
-      const ownPlan = planned.scrollV3;
-      planned.scrollV3 = spikePlanV3('seasons');
+      OLD_PLANS.set(writtenKey, spikePlanV3('seasons'));
       let written: Awaited<ReturnType<ReturnType<typeof worker.producer>>>;
       try {
         written = await worker.producer()(writtenKey, false, signal());
       } finally {
-        planned.scrollV3 = ownPlan;
+        OLD_PLANS.delete(writtenKey);
       }
       expect(written).toMatchObject({ outcome: 'published', held: true });
       expect(

@@ -327,7 +327,7 @@ export function fixtureProduction(
       settings: fixtureSettings,
     }),
   );
-  const produce = makeProduceScroll({
+  const production = makeProduceScroll({
     db,
     authority: { scopeId: 'scroll-supply', generation: 1 },
     withScope,
@@ -335,6 +335,9 @@ export function fixtureProduction(
     model: model.model,
     research: (url) => Promise.resolve(research(url)),
   });
+  // The fixture answers as the writer of the document v3 does, so that is who is asked unless a test names another.
+  const produce: typeof production = (key, dryRun, signal, resume, take, arm = 'minimax') =>
+    production(key, dryRun, signal, resume, take, arm);
   return { calls: routed.writerCalls, checks: routed.checkerCalls, supports: routed.supportCalls, produce };
 }
 

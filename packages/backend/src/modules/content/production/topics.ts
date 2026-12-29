@@ -1,11 +1,6 @@
 import { RECIPES, type RecipeKey } from '../domain/library/index.js';
 import { ASK_SUPPORT_MAX_BATCHES } from '../domain/ask-support.js';
-import {
-  GENERATED_SCROLL_V3_MARKER,
-  isGeneratedRecipeKey,
-  type GeneratedRecipeKey,
-} from '../domain/library/generated.js';
-import type { ScrollV3Plan } from '../domain/library/plan.js';
+import { isGeneratedRecipeKey, type GeneratedRecipeKey } from '../domain/library/generated.js';
 
 /** The current production recipe. A topic has one job per version; a new recipe is a new version. */
 export const SCROLL_PRODUCTION_VERSION = 'scroll-production.v14';
@@ -16,7 +11,7 @@ export const SCROLL_PRODUCTION_VERSION = 'scroll-production.v14';
  */
 export const SCROLL_PRODUCTION_V2_VERSION = 'scroll-production.v22';
 /**
- * The production recipe of a recipe the plan marks `scrollV3`: the same job with the document v3 writer. Like the v2 version it
+ * The production version of the document v3 writer's jobs. Like the v2 version it
  * is a version of its own, so a recipe already served as a v2 Scroll is a new job here and its Scroll becomes a new revision of
  * the same asset. It must change whenever the v3 writer's instructions (`WRITER_V3_PROMPT_VERSION`) or the job's steps change,
  * which gives every recipe fresh takes; `versions.test.ts` pins the pair. v2 (D-438): the compile leaves out a link it cannot place
@@ -42,7 +37,7 @@ export const SCROLL_PRODUCTION_V3_VERSION = 'scroll-production-v3.v9';
  * The Sonnet writer's arm of the document v3 production version (#895, D-477): the same job, the same plan and the same writer instructions
  * (`WRITER_V3_PROMPT_VERSION`), with Claude Sonnet writing. It is a version of its own, derived from the current one, so a recipe has three
  * takes per arm (D-197), a take of one writer never spends a take of the other, and the writer is part of the job's identity: no column and
- * no migration. It moves with {@link SCROLL_PRODUCTION_V3_VERSION}. Only a recipe the plan marks `scrollV3` has an arm. The suffix is `.sonnet`
+ * no migration. It moves with {@link SCROLL_PRODUCTION_V3_VERSION}. The suffix is `.sonnet`
  * and not `.anthropic` because the harness bounds a run's policy version at 32 characters (`scroll-production-v3.v7.anthropic` is 33).
  */
 export const SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_VERSION}.sonnet`;
@@ -53,13 +48,14 @@ export const SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_VE
 export const SCROLL_PRODUCTION_V4_VERSION = 'scroll-production-v4.v1';
 /** The most questions one story may ask. A good one asks about 30, one with many repairs and drawings of its own about 80. */
 export const STORY_REQUEST_BOUND = 120;
-/** The arms a queued job may name. A story takes longer than the queue waits for a job, so a person starts it (`--writer story`). */
-export const QUEUED_ARMS = ['minimax', 'anthropic'] as const;
-/** Who writes a Scroll's take: the job's identity names it (D-477). MiniMax is every job that is not another arm's. */
-export const WRITER_ARMS = [...QUEUED_ARMS, 'story'] as const;
+/**
+ * Who makes a Scroll: the job's identity names it (D-477). Every job is a `story` now (D-526). The other two are the writers of the document v3.
+ * Nothing in the product orders one any more; their code and their tests go together.
+ */
+export const WRITER_ARMS = ['story', 'minimax', 'anthropic'] as const;
 export type WriterArm = (typeof WRITER_ARMS)[number];
 /** The role id the writer's requests are counted under, for its own daily cap and failure brake (D-477 amends D-197's "same role"). */
-export const WRITER_ROLE_IDS: Readonly<Record<(typeof QUEUED_ARMS)[number], string>> = {
+export const WRITER_ROLE_IDS: Readonly<Record<Exclude<WriterArm, 'story'>, string>> = {
   minimax: 'content.scroll-writer',
   anthropic: 'content.scroll-writer.anthropic',
 };
@@ -167,65 +163,15 @@ export function parseProductionRecipe(raw: string | undefined): ScrollTopic | Ge
   return parseScrollTopic(raw) ?? (isGeneratedRecipeKey(raw) ? raw : undefined);
 }
 
-/**
- * What the plan decides for a document v3 recipe, or `undefined` for a recipe that is not one. A stored (`gen-`) recipe is a document v3
- * recipe, always (#781, owner decision 4 on #771: dev holds no stored recipe, and stage and main do not run this code, so nothing older
- * is left). Everything that holds only a key (`productionVersionOf`, `requestBoundOf`, the job queue, the standing) decides from this
- * function, so it stays key-only and returns {@link GENERATED_SCROLL_V3_MARKER} for a stored key: a plan that says "document v3, no
- * misconception" and nothing else. The recipe's real shape and sections are in its row and reach the writer through `bookRecipeOf`, the
- * subject's `scrollV3`; a row whose plan is not a v3 one is refused as a plan problem ({@link storedPlanRefusalOf}).
- */
-export function scrollV3PlanOf(key: string): ScrollV3Plan | undefined {
-  if (isGeneratedRecipeKey(key)) return GENERATED_SCROLL_V3_MARKER;
-  const topic = parseScrollTopic(key);
-  return topic === undefined ? undefined : TOPICS[topic].scrollV3;
-}
+/** Whether a job key names a recipe, of the code or a stored one, and not a Scroll ordered from code. */
+export const isRecipeKey = (key: string): boolean => parseProductionRecipe(key) !== undefined;
 
 /**
- * Why a stored recipe cannot be produced as the document v3 its key says it is, or `undefined`. The production version, the request bound
- * and the takes of a `gen-` key are the document v3 ones, so a row that holds anything else (a v2 plan, which the database no longer
- * writes but an older row could hold) must not be written by the v3 version silently: it is refused before any job is reserved and
- * any request is sent. A code recipe and an order are never refused here.
+ * The production version of a job key: the story's for every recipe, and v14 for a Scroll ordered from code, which has no writer now (D-443).
+ * Every place that names a job by recipe and version asks here.
  */
-export function storedPlanRefusalOf(
-  key: string,
-  subject: { readonly scrollV3?: unknown },
-): 'stored_recipe_plan_not_v3' | undefined {
-  return isGeneratedRecipeKey(key) && subject.scrollV3 === undefined ? 'stored_recipe_plan_not_v3' : undefined;
-}
-
-/**
- * Why a code recipe cannot be produced because its plan holds no document v3 plan, or `undefined`. The document v3 writer is the only writer
- * (the v1 writer is deleted, #818), so a recipe without a v3 plan has no writer: it is refused before any job is reserved and any request is
- * sent, instead of failing inside the job. Every recipe the plan holds is a document v3 recipe, so this never refuses one today.
- */
-export function codeRecipeWriterRefusalOf(
-  key: string,
-  subject: { readonly scrollV3?: unknown },
-): 'recipe_plan_not_v3' | undefined {
-  return parseScrollTopic(key) !== undefined && subject.scrollV3 === undefined ? 'recipe_plan_not_v3' : undefined;
-}
-
-/**
- * Why the plan does not let a recipe be produced at all, or `undefined`. A recipe whose
- * misconception source label no person has reviewed is a plan problem: the library admits only
- * reviewed labels, so no request is spent on it until the plan says `reviewed` (D-129).
- */
-export function planRefusalOf(key: string): 'misconception_source_unreviewed' | undefined {
-  const misconception = scrollV3PlanOf(key)?.misconception;
-  return misconception?.kind === 'myth' && !misconception.source.reviewed
-    ? 'misconception_source_unreviewed'
-    : undefined;
-}
-
-/**
- * The production recipe version of a job key: the document v3 version for a recipe the plan marks `scrollV3`, v14 for every other
- * recipe and for a Scroll ordered from code. Every place that names a job by recipe and version asks here, so a v1 recipe's jobs are
- * untouched.
- */
-export function productionVersionOf(key: string, arm: WriterArm = 'minimax'): string {
-  if (scrollV3PlanOf(key) === undefined) return SCROLL_PRODUCTION_VERSION;
-  return ARM_VERSIONS[arm];
+export function productionVersionOf(key: string, arm: WriterArm = 'story'): string {
+  return isRecipeKey(key) ? ARM_VERSIONS[arm] : SCROLL_PRODUCTION_VERSION;
 }
 
 const ARM_VERSIONS: Readonly<Record<WriterArm, string>> = {
@@ -243,8 +189,8 @@ export function writerArmOfVersion(version: string): WriterArm {
  * The most paid model requests one take of this recipe, or order, may send. An order's key does not say what it
  * answers, so a caller that has read the order passes its mode: the answer to a question is checked (D-250).
  */
-export function requestBoundOf(key: string, mode?: string): number {
-  if (scrollV3PlanOf(key) !== undefined) return REQUEST_BOUND_V3_PER_TOPIC;
+export function requestBoundOf(key: string, arm: WriterArm = 'story', mode?: string): number {
+  if (isRecipeKey(key)) return arm === 'story' ? STORY_REQUEST_BOUND : REQUEST_BOUND_V3_PER_TOPIC;
   return mode === 'question' ? REQUEST_BOUND_ASK_ORDER : REQUEST_BOUND_PER_TOPIC;
 }
 

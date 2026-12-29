@@ -1,5 +1,5 @@
 import { LIMITS_V3, READING_SECONDS_V3 } from '@knowscroll/scroll-model';
-import type { ScrollV3Plan } from '../domain/library/plan.js';
+import type { ScrollV3Plan } from './old-plans.js';
 import { MIN_EVIDENCE_PASSAGES } from './evidence.js';
 import { VOICE_EXAMPLES_V3 } from './writer-v3-voice.js';
 

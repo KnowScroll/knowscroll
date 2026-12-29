@@ -30,6 +30,7 @@ import { experienceUseCases } from '../support/experience.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { documentV3Source, starterSource } from '../support/scroll.js';
 import { gate } from '../support/fixture-model.js';
+import { storeStory } from '../support/story.js';
 
 /** Synthetic real-PG protocol fixtures only, no served Keep/client/provider/privacy-completion claim. */
 describe('durable private Keep places (real PostgreSQL)', () => {
@@ -121,11 +122,14 @@ describe('durable private Keep places (real PostgreSQL)', () => {
       .execute();
     return { assetId, assetRevision: 1 };
   }
-  async function fixture(kind: 'reel' | 'scroll' | 'document-v3' = 'reel') {
+  async function fixture(kind: 'reel' | 'scroll' | 'document-v3' | 'story' = 'reel') {
     const person = await seedPerson(database.db);
     let ref: { assetId: string; assetRevision: number };
     if (kind === 'reel') ref = await reel();
-    else if (kind === 'document-v3') {
+    else if (kind === 'story') {
+      const { assetId, revision } = await storeStory(database.db);
+      ref = { assetId, assetRevision: revision };
+    } else if (kind === 'document-v3') {
       const assetId = randomUUID();
       const source = { ...documentV3Source('seasons'), assetId };
       expect(await importEditorialScrollUseCase(database.db)(source)).toMatchObject({ kind: 'imported' });
@@ -348,6 +352,21 @@ describe('durable private Keep places (real PostgreSQL)', () => {
       kind: 'ok',
       value: { place: { position: { kind: 'scroll', blockId: 'violet-eye', offsetWithinBlock: 123456.75 } } },
     });
+  });
+
+  it('keeps a place on a paragraph of a story, and refuses an id that is not one of its paragraphs', async () => {
+    const f = await fixture('story');
+    const at = (blockId: string) => ({ kind: 'scroll' as const, blockId, offsetWithinBlock: 42.5 });
+    expect(
+      await cases().setPlace(f.person.authority, { ...command(f.entry), position: at('no-such-paragraph') }),
+    ).toEqual({
+      kind: 'refused',
+      code: 'UNPROCESSABLE_REQUEST',
+    });
+    expect(await cases().setPlace(f.person.authority, { ...command(f.entry), position: at('p4') })).toMatchObject({
+      kind: 'ok',
+    });
+    expect(await read(f)).toMatchObject({ kind: 'ok', value: { place: { position: at('p4') } } });
   });
 
   it('keeps a place on a beat of a document v3, and refuses an id that is not one of its beats', async () => {

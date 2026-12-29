@@ -43,9 +43,9 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { seedPerson } from '../support/fixtures.js';
-import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
-import { orrinResearchFor } from '../support/scroll-v2.js';
-import { orrinV3, storedFormatsOf, v3Client, V3_FORMATS } from '../support/scroll-v3.js';
+import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
+import { storyClient } from '../support/story.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 import { authoredWorld, geographyReader, seedAuthoredGeography } from '../support/visit-world.js';
 
 /**
@@ -755,7 +755,7 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
   });
 
   describe('what the gap loop does with it', () => {
-    const production = () => fixtureProduction(db(), () => answerWith(orrinV3()), orrinResearchFor);
+    const production = () => fixtureStoryWorker(database);
     const TOPIC = 'earth.orrin-seas';
     const facets = [
       'earth.orrin-seas.daily-rhythm',
@@ -765,7 +765,7 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
     const BRIEFS = [
       'Explain why the two shallow seas of the invented moon Orrin rise and fall twice during each lunar day. Ask only for what the page says about the pull of the planet and the two bulges. Do not offer any prediction of the tides.',
       'Describe how the water of Orrin climbs highest in narrow bays, where the incoming sea is squeezed into a smaller space. Ask only for what the page says about bays and the height of the water. Do not give any heights or times.',
-      'Show how the sailors of Orrin read the high and low waters to keep a calendar of fishing and trade. Ask only for what the page says about the calendar and the pilots. Do not invent any dates or customs.',
+      'Tell how the sailors of Orrin read the high and low waters to keep a calendar of fishing and trade. Ask only for what the page says about the calendar and the pilots. Do not invent any dates or customs.',
     ] as const;
 
     it('sees it as a thin planet and can propose its first recipes from the page it grew from', async () => {
@@ -799,7 +799,6 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
       });
     });
 
-    // #781: a stored recipe is a document v3 recipe, so the fake model answers the production writer in the document v3 reply shape (`orrinV3`).
     it('becomes servable only when the library has released three explanations over two of its facets, in a release of its own', async () => {
       const fixture = fixtureModel(
         () =>
@@ -809,24 +808,18 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
                 title: 'Why the seas of Orrin rise twice a day',
                 facetId: facets[0],
                 brief: BRIEFS[0],
-                shape: 'mechanism',
-                sections: ['What happens first', 'What follows from it'],
                 pages: [SEAS],
               },
               {
                 title: 'How the narrow bays of Orrin lift the water',
                 facetId: facets[1],
                 brief: BRIEFS[1],
-                shape: 'mechanism',
-                sections: ['What happens first', 'What follows from it'],
                 pages: [SEAS],
               },
               {
                 title: 'How the sailors of Orrin read the water',
                 facetId: facets[2],
                 brief: BRIEFS[2],
-                shape: 'mechanism',
-                sections: ['What happens first', 'What follows from it'],
                 pages: [SEAS],
               },
             ],
@@ -870,9 +863,6 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           outcome: 'published',
           held: true,
         });
-      // Every one is a document v3 with its `scroll-provenance.v3` (a stored recipe's plan, #781).
-      for (const key of keys)
-        expect(await storedFormatsOf(db(), stableUuid(`content.recipe-asset:${key}`), 1)).toEqual(V3_FORMATS);
       // Held for a read: no supply, so the topic still waits, and discovery offers a reader none of the held Scrolls, asked for the topic or not.
       const reader = await seedPerson(db());
       const assets = new Set(keys.map((key) => stableUuid(`content.recipe-asset:${key}`)));
@@ -881,8 +871,8 @@ describe('Topic growth (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           readDiscoveryCandidates(scope, {
             languages: ['en'],
             formats: ['scroll'],
-            // A document v3 is offered only to a client that declares it (was: `v2Capabilities`), so "offers none" is about the held v3 Scrolls.
-            capabilities: v3Client,
+            // A story is offered only to a client that declares it, so "offers none" is about the held ones.
+            capabilities: storyClient,
             limit: 100,
             ...(topicIds === undefined ? {} : { topicIds }),
           }),

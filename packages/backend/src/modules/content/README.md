@@ -517,18 +517,15 @@ live in `content.recipes`, and the system can propose new ones for planets and f
   name, `readmit-coverage` and the what-if page fallback ask the book. A code recipe behaves exactly as before.
 - **A stored recipe's key** starts with `gen-`, a slug of the title and eight hash characters; its asset id is `stableUuid` of the key and its
   explanation unit is `<key>-v1` (`domain/library/generated.ts`). The prefix is how code that holds only a key (a job payload, a run row, the
-  request bound) knows it is a stored **document v3** recipe (#781): `productionVersionOf` and `requestBoundOf` need no lookup, and `parseProductionRecipe` accepts the
-  shape (`subjectOf` then asks the database, and refuses a retired or missing row). Its plan is the proposal's `shape` and section intents
-  (`content.recipes.scroll_v3`, read strictly by `bookRecipeOf` into `scrollV3`), with no misconception and no pictures: the writer picks the kinds from
-  the closed set by what its passages hold, and the statement picture is always available. A stored row that still holds the old plain v2 plan is refused
-  as a plan problem (`stored_recipe_plan_not_v3`), never written by the v3 version. The document v3 writer produces a stored recipe (#783): a held `scroll-document.v3`, as a v3 code recipe's is.
+  request bound) knows it is a stored recipe: `productionVersionOf` and `requestBoundOf` need no lookup, and `parseProductionRecipe` accepts the
+  shape (`subjectOf` then asks the database, and refuses a retired or missing row).
 - **Proposing** (`production/propose-recipes.ts`, role `production/recipe-brief.ts`): the operator's `content propose-recipes --topic <planet>
   [--facet <facet>] [--retry <1-2>] [--dry-run]` builds the frozen context (the planet, its facets and how many recipes each has, the title and one
   line of every recipe it has, and the pages code already holds for it, read from the research its recipes' jobs froze), freezes it in
   `content.recipe_proposals`, asks the role once (and repairs once), and checks each draft with `checkRecipeDraft`
-  (`domain/library/recipe-draft.ts`). A draft carries a `shape` (argument, mechanism or story) and two or three section intents (4 to 120 characters, plain text, all distinct) beside its title, facet, brief and pages; the brief and the sections may not name a quiz or anything interactive, and may name a picture. A draft is accepted only if its shape matches the library rules, neither its title, its brief nor a section carries an
+  (`domain/library/recipe-draft.ts`). A draft is a title, a facet, a brief and pages; it says nothing of the form (D-526), and its brief may not name a quiz or anything interactive. A draft is accepted only if its shape matches the library rules, neither its title nor its brief carries an
   address (`://`, `www.`, a dotted host) or markup (angle brackets, backticks, Markdown links), its facet is the planet's (and the one asked for),
-  every page is a candidate that passes the research URL rule, the pages' passage pool is 6 to 63, it is not a near-duplicate of a recipe of the
+  every page is a candidate that passes the research URL rule, the pages give at least 6 passages, it is not a near-duplicate of a recipe of the
   planet (the same words, or the same facet on the same pages in other words), and its derived identity is free. Refusals are codes.
   **The checks are made again where the recipes are stored**: one production transaction takes the planet's advisory lock
   (`lockPlanetRecipes`), reads the recipes that exist now, judges every draft against them, stores what passes, settles the proposal and closes the
@@ -647,7 +644,7 @@ No state existed between "admitted" and "served": an asset's `status` was `admit
 read follows its **current revision** (`assets.revision`). The gate uses that pointer, so it adds almost no
 machinery.
 
-- **Hold.** Production of a document v3 library recipe (`ProductionSubject.scrollV3`, however the job was sent) stores the
+- **Hold.** Production of a recipe, however the job was sent, stores the
   revision, its provenance, its topic and its coverage as usual, but does not advance the current revision. A new
   asset is created with status `held`. A `content.revision_reviews` row says `held`. The production job is
   `published` and records the code `held_for_review`. (A v1 recipe and a made-to-order Scroll once published straight away; nothing writes either now, #818.)

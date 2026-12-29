@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { productionTransactionOf } from '../../../infrastructure/postgres/index.js';
+import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import {
   fetchResearchPage,
   PAGE_CHARACTERS,
@@ -23,17 +24,9 @@ import { withAccounting } from './receipts.js';
 import { subjectOf, type ProductionKey, type ProductionSubject } from './subject.js';
 import { productionStore, type ProductionRow, type ProductionStage } from './store.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
+import { oldPlanRefusalOf } from './old-plans.js';
 import { HELD_FOR_REVIEW_CODE, isHeldForReview } from './review-hold.js';
-import {
-  codeRecipeWriterRefusalOf,
-  planRefusalOf,
-  requestBoundOf,
-  scrollV3PlanOf,
-  STORY_REQUEST_BOUND,
-  storedPlanRefusalOf,
-  writerArmOfVersion,
-  type WriterArm,
-} from './topics.js';
+import { requestBoundOf, isRecipeKey, writerArmOfVersion, type WriterArm } from './topics.js';
 import { makeStoryStage, type StoryArmDependencies, type StoryStageOperations } from './story-making/story-stage.js';
 import { makeWriterStage, type WriterArmDependencies, type WriterStageDependencies } from './writer-stage.js';
 
@@ -359,22 +352,28 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     signal: AbortSignal,
     resume = false,
     take = 1,
-    arm: WriterArm = 'minimax',
+    asked: WriterArm = 'story',
   ): Promise<ProduceScrollResult> => {
-    if (dryRun) return { outcome: 'dry_run', requestBound: requestBoundOf(key) };
+    // An order from code has no writer left (D-443): its job ends with that, whoever was asked for.
+    const arm = isRecipeKey(key) ? asked : 'minimax';
+    if (dryRun) return { outcome: 'dry_run', requestBound: requestBoundOf(key, arm) };
     const subject = await subjectOf(deps.db, key);
     if (subject === undefined) return { outcome: 'unknown_recipe', requestBound: requestBoundOf(key) };
-    // A recipe the plan does not allow costs nothing: no job is reserved and no request is sent.
-    // That includes a stored recipe whose row holds no document v3 plan: its key says v3, so the v3 version must not write it.
-    const refusal = planRefusalOf(key) ?? storedPlanRefusalOf(key, subject) ?? codeRecipeWriterRefusalOf(key, subject);
-    if (refusal !== undefined) return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: [refusal] };
+    // A recipe the older writers have no plan for costs nothing: no job is reserved and no request is sent.
+    const refusal = arm === 'story' || !isRecipeKey(key) ? undefined : oldPlanRefusalOf(key);
+    if (refusal !== undefined)
+      return { outcome: 'plan_refused', requestBound: requestBoundOf(key, arm), codes: [refusal] };
     // The bound of what an order answers is known only once the order is read (D-250).
-    // The other arms write library recipes only: their versions exist for no other key, and a take needs the arm's port.
     const armMissing =
       (arm === 'anthropic' && deps.anthropic === undefined) || (arm === 'story' && deps.story === undefined);
-    if (armMissing || (arm !== 'minimax' && scrollV3PlanOf(key) === undefined))
-      return { outcome: 'plan_refused', requestBound: requestBoundOf(key), codes: ['writer_arm_unavailable'] };
-    const result = await runJob(subject, key, signal, resume, take, arm);
-    return { ...result, requestBound: arm === 'story' ? STORY_REQUEST_BOUND : requestBoundOf(key, subject.mode) };
+    if (armMissing)
+      return { outcome: 'plan_refused', requestBound: requestBoundOf(key, arm), codes: ['writer_arm_unavailable'] };
+    const requestBound = requestBoundOf(key, arm, subject.mode);
+    const run = () => runJob(subject, key, signal, resume, take, arm);
+    if (arm !== 'story') return { ...(await run()), requestBound };
+    // One story of a recipe at a time, whoever started it: a second delivery, or a person in a shell, would read a question that is still being
+    // answered as one whose answer was lost, and end the job.
+    const result = await withSessionLock(deps.db, `content.story:${key}`, run);
+    return { ...(result ?? { outcome: 'in_progress' }), requestBound };
   };
 }

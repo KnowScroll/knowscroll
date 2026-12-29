@@ -5,13 +5,7 @@ import type { ResearchPage } from '../../../infrastructure/research/public-pages
 import type { RoleReceipt } from './types.js';
 import { isGeneratedRecipeKey } from '../domain/library/generated.js';
 import { takeIsRefused } from '../domain/library/serving.js';
-import {
-  MAX_TAKE_NUMBER,
-  MAX_TAKES_PER_RECIPE,
-  productionVersionOf,
-  scrollV3PlanOf,
-  type WriterArm,
-} from './topics.js';
+import { MAX_TAKE_NUMBER, MAX_TAKES_PER_RECIPE, productionVersionOf, isRecipeKey, type WriterArm } from './topics.js';
 
 /**
  * A job's state as far as takes and the recipe's standing are concerned. A job whose Scroll the review
@@ -69,8 +63,8 @@ export interface ProductionRow {
 /** The private production store. SQL is parameterised; source material is never logged or returned by a client port. */
 export function productionStore(db: Kysely<Database>) {
   return {
-    /** The recipe's latest take at the current version, of the writer arm's own version (MiniMax's unless named, D-477). */
-    async read(topic: string, arm: WriterArm = 'minimax'): Promise<ProductionRow | undefined> {
+    /** The recipe's latest take at the current version, of the writer arm's own version (the story's unless named, D-477). */
+    async read(topic: string, arm: WriterArm = 'story'): Promise<ProductionRow | undefined> {
       return (
         await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${productionVersionOf(topic, arm)} order by take desc limit 1`.execute(
           db,
@@ -99,7 +93,7 @@ export function productionStore(db: Kysely<Database>) {
       assetId: string,
       generation: number,
       take: number,
-      arm: WriterArm = 'minimax',
+      arm: WriterArm = 'story',
     ): Promise<CreateJobResult> {
       const version = productionVersionOf(topic, arm);
       // The table holds at most MAX_TAKE_NUMBER takes per recipe and version (a check constraint): a later one is refused here first.
@@ -113,8 +107,8 @@ export function productionStore(db: Kysely<Database>) {
       const existing = await read();
       if (existing) return { kind: 'job', row: existing, created: false };
       if (take > 1) {
-        // A document v3 recipe may be taken again after a published take: the new Scroll is held, the served one stays.
-        const regenerates = scrollV3PlanOf(topic) !== undefined;
+        // A recipe may be taken again after a published take: the new Scroll is held, the served one stays.
+        const regenerates = isRecipeKey(topic);
         const stateOfEarlier = regenerates ? jobStateForRegeneration : jobStateForTakes;
         const earlier = (
           await sql<{

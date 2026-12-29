@@ -55,6 +55,7 @@ const compositionRoots = [
   '^apps/worker/src/live-picture-make-operator\\.ts$',
   // The story command composes the production harness (the writer and the model that sees), Chrome and the production use case (#1130, D-526).
   '^apps/worker/src/story-operator\\.ts$',
+  '^apps/worker/src/story-arm\\.ts$',
   // The cleanup of the v1 and v2 Scrolls composes every module's part of it and selective Clear for every account (#791).
   '^apps/worker/src/old-scroll-cleanup\\.ts$',
   '^apps/worker/src/old-scroll-cleanup-clear\\.ts$',

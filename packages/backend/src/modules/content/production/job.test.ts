@@ -12,14 +12,14 @@ const neverProduces = () => vi.fn<ProduceScroll>(() => Promise.reject(new Error(
 describe('the production job and the made-to-order switch (D-436)', () => {
   it('ends a job for an order placed from code as skipped, without producing, while the switch is off', async () => {
     const produce = neverProduces();
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
+    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false, arms: ['story'] });
     expect(await run(produceScrollJob(orderKey), delivery)).toEqual({ kind: 'skipped', reason: 'made_to_order_off' });
     expect(produce).not.toHaveBeenCalled();
   });
 
   it('ends every job of the answer queue as skipped while the switch is off, whatever its recipe key is', async () => {
     const produce = neverProduces();
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
+    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false, arms: ['story'] });
     expect(await run(produceScrollJob('exoplanet-kinds'), delivery, true)).toEqual({
       kind: 'skipped',
       reason: 'made_to_order_off',
@@ -29,24 +29,24 @@ describe('the production job and the made-to-order switch (D-436)', () => {
 
   it('still produces a library recipe while the switch is off', async () => {
     const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false });
+    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false, arms: ['story'] });
     expect(await run(produceScrollJob('exoplanet-kinds'), delivery)).toMatchObject({ kind: 'finished' });
     expect(produce).toHaveBeenCalledTimes(1);
   });
 
   it('produces an order, and anything on the answer queue, while the switch is on', async () => {
     const produce = vi.fn<ProduceScroll>(() => Promise.resolve({ outcome: 'published' } as never));
-    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: true });
+    const run = makeRunScrollProduction(produce, { madeToOrderEnabled: true, arms: ['story'] });
     expect(await run(produceScrollJob(orderKey), delivery, true)).toMatchObject({ kind: 'finished' });
     expect(produce).toHaveBeenCalledWith(orderKey, false, delivery.signal, true, 1, 'minimax');
   });
 });
 
-it('never makes a story from the queue, which would not wait for it (D-526)', async () => {
-  const produce = neverProduces();
-  const run = makeRunScrollProduction(produce, { madeToOrderEnabled: false, anthropicWriterEnabled: true });
-  expect(await run(produceScrollJob('exoplanet-kinds', 1, 'story'), delivery)).toEqual({
-    kind: 'skipped',
-    reason: 'writer_unavailable',
-  });
+it('makes a story only where the process holds what a story needs, and the older writers nowhere (D-526)', async () => {
+  const skipped = { kind: 'skipped', reason: 'writer_unavailable' };
+  const without = makeRunScrollProduction(neverProduces(), { madeToOrderEnabled: false, arms: [] });
+  expect(await without(produceScrollJob('exoplanet-kinds'), delivery)).toEqual(skipped);
+  const holding = makeRunScrollProduction(neverProduces(), { madeToOrderEnabled: false, arms: ['story'] });
+  expect(await holding(produceScrollJob('exoplanet-kinds', 1, 'minimax'), delivery)).toEqual(skipped);
+  expect(await holding(produceScrollJob('exoplanet-kinds', 1, 'anthropic'), delivery)).toEqual(skipped);
 });

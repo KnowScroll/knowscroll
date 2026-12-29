@@ -1,24 +1,13 @@
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import { estimateRegeneration, planRegeneration } from '@knowscroll/backend/modules/content';
-import {
-  makeReviewGate,
-  readLibraryStatus,
-  readProducedStoredRecipeKeys,
-  readRegenerationFacts,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { makeReviewGate, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   guardedModelPort,
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
 } from '@knowscroll/backend/reasoning/nest-providers';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { productionStatusCommand, regenerateCommand } from '../../../apps/worker/src/library-operator.js';
-import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support-v3.js';
 import { makeProduceScroll } from '../../../packages/backend/src/modules/content/production/produce.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import {
   productionVersionOf,
   SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
@@ -27,6 +16,7 @@ import {
   WRITER_ROLE_IDS,
   type WriterArm,
 } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -42,14 +32,7 @@ import { orrinV3 } from '../support/scroll-v3.js';
 describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => {
   const key = 'seasons-hemispheres';
   const recipe = TOPICS[key];
-  const planned = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const ownPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    planned.scrollV3 = ownPlan;
-  });
+  planOldScrolls([key]);
   let database: TestDatabase<Database>;
   const operator = 'cli:ci-reviewer';
 
@@ -140,7 +123,7 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
   /** The first Scroll is MiniMax's, released: the 55 are in this state when the rewrite starts. */
   async function servedByMiniMax() {
     const run = production({});
-    expect(await run.produce(key, false, signal(), true, 1)).toMatchObject({
+    expect(await run.produce(key, false, signal(), true, 1, 'minimax')).toMatchObject({
       outcome: 'published',
       held: true,
       revision: 1,
@@ -152,9 +135,8 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
 
   it('writes a held revision beside the served MiniMax one, under its own version, role id, provider and model, and attributes it', async () => {
     await servedByMiniMax();
-    // The arm has its own takes: nothing is spent there yet, and the Scroll that is served makes it available.
-    expect(await standing('anthropic')).toMatchObject({ state: 'published', takes: 0, regeneration: 'available' });
-    expect(planRegeneration([await standing('anthropic')]).queue).toEqual([{ recipe: key, take: 1 }]);
+    // The arm has its own takes: nothing is spent there yet. (An old Scroll does not satisfy a recipe any more, D-526.)
+    expect(await standing('anthropic')).toMatchObject({ state: 'not_started', takes: 0 });
 
     const run = production({ sonnet: () => answerWith(orrinV3()) });
     const result = await run.produce(key, false, signal(), true, 1, 'anthropic');
@@ -171,10 +153,9 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
     // The served revision keeps serving; the new one waits for a person's decision.
     expect(await assetState()).toEqual({ status: 'admitted', revision: 1 });
     expect(await standing('anthropic')).toMatchObject({
-      state: 'published',
+      state: 'held',
       takes: 1,
       heldRevision: 2,
-      regeneration: 'held',
     });
     expect(await standing('minimax')).toMatchObject({ takes: 1, heldRevision: 2 });
 
@@ -275,101 +256,5 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
     });
     expect((await jobs()).map((row) => row.policy_version)).toEqual([SCROLL_PRODUCTION_V3_VERSION]);
     expect(productionVersionOf(key, 'anthropic')).toBe(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
-  });
-
-  it('reads what a rewrite would cost from the served Scroll’s own take, with no model call, and counts the support check once it exists', async () => {
-    await servedByMiniMax();
-    const facts = await readRegenerationFacts(database.db, [key, 'tides']);
-    expect(facts[0]).toMatchObject({ recipe: key, attempts: [{ inputTokens: 40, outputTokens: 12 }] });
-    expect(facts[0]?.researchChars).toBeGreaterThan(0);
-    expect(facts[0]?.checkerRequests).toBeUndefined();
-    // A recipe nobody has produced has no facts, and the estimate then says it used its default.
-    expect(facts[1]).toEqual({ recipe: 'tides' });
-    const estimate = estimateRegeneration(facts, { writerRequestsPerDay: 150, checkerRequestsPerDay: 100 });
-    expect(estimate.recipes.map((row) => [row.recipe, row.basis])).toEqual([
-      [key, 'ledger'],
-      ['tides', 'default'],
-    ]);
-    expect(estimate.days).toEqual({ writer: 1, checker: 1, least: 1 });
-    // The support check's stored requests of the served revision are used when there are some.
-    await sql`insert into content.library_support_checks (asset_id, revision, checker_version, state, code, verdict, policy_version, check_round, batch_failures, sentence_count, batches, requests, sentences, checked_at)
-      values (${recipe.assetId}::uuid, 1, ${LIBRARY_SUPPORT_V3_CHECK_VERSION}, 'unchecked', 'revision_too_long', 'unchecked', 'ci', 1, '{}'::jsonb, 0, 0, 11, '[]'::jsonb, now())`.execute(
-      database.db,
-    );
-    expect((await readRegenerationFacts(database.db, [key]))[0]?.checkerRequests).toBe(11);
-    expect(await readProducedStoredRecipeKeys(database.db)).toEqual([]);
-  });
-
-  describe('the library commands, run against this database with the operator’s environment', () => {
-    const printed: Record<string, unknown>[] = [];
-    const print = (result: Record<string, unknown>) => void printed.push(result);
-    const saved = { ...process.env };
-    beforeEach(() => {
-      printed.length = 0;
-      process.env['KS_WORLD'] = 'ci';
-      // The operator's configuration wants a password in the URL; the disposable server trusts every connection.
-      process.env['DATABASE_URL'] = database.settings.url.replace('//postgres@', '//postgres:ci@');
-      process.env['KS_SCROLL_PRODUCTION_GENERATION'] = '1';
-    });
-    afterEach(() => {
-      for (const name of ['KS_WORLD', 'DATABASE_URL', 'KS_SCROLL_PRODUCTION_GENERATION'])
-        if (saved[name] === undefined) delete process.env[name];
-        else process.env[name] = saved[name];
-    });
-
-    it('plans the Sonnet arm’s takes apart from MiniMax’s, and prints the cost estimate with no key and no model call', async () => {
-      await servedByMiniMax();
-      expect(await regenerateCommand({ only: key, writer: 'anthropic', dryRun: true }, print, silent)).toBe(0);
-      expect(printed.at(-1)).toMatchObject({
-        command: 'content regenerate',
-        writer: 'anthropic',
-        dryRun: true,
-        wouldQueue: [{ recipe: key, take: 1 }],
-      });
-      // The estimate: no ANTHROPIC_API_KEY is set in this environment, and nothing is sent.
-      expect(process.env['ANTHROPIC_API_KEY']).toBeUndefined();
-      expect(
-        await regenerateCommand(
-          { only: 'all-published', writer: 'anthropic', estimate: true, dryRun: false },
-          print,
-          silent,
-        ),
-      ).toBe(0);
-      expect(printed.at(-1)).toMatchObject({
-        command: 'content regenerate',
-        estimate: true,
-        writer: 'anthropic',
-        wouldQueue: [{ recipe: key, take: 1 }],
-        prices: { model: 'claude-sonnet-5-5', asOf: '2026-11-03' },
-        totals: { recipes: 1 },
-        basisCounts: { ledger: 1, research_size: 0, default: 0 },
-        days: { writer: 1, checker: 1 },
-      });
-      const estimate = printed.at(-1) as { recipes: { recipe: string; usd: number }[]; totals: { usd: number } };
-      expect(estimate.recipes.map((row) => row.recipe)).toEqual([key]);
-      expect(estimate.totals.usd).toBe(estimate.recipes[0]?.usd);
-      // Both flags together, an unknown writer and a missing --only are refused before anything is read.
-      expect(await regenerateCommand({ only: key, dryRun: true, estimate: true }, print, silent)).toBe(2);
-      expect(await regenerateCommand({ only: key, writer: 'gpt', dryRun: true }, print, silent)).toBe(2);
-      expect(await regenerateCommand({ writer: 'anthropic', dryRun: true }, print, silent)).toBe(2);
-      // No job row was written by any of it.
-      expect((await jobs()).map((row) => row.policy_version)).toEqual([SCROLL_PRODUCTION_V3_VERSION]);
-    });
-
-    it('reads the status of each arm apart', async () => {
-      await servedByMiniMax();
-      expect(await productionStatusCommand({ only: key, writer: 'anthropic' }, print, silent)).toBe(0);
-      expect(printed.at(-1)).toMatchObject({
-        command: 'content production-status',
-        writer: 'anthropic',
-        recipes: [{ recipe: key, takes: 0, regeneration: 'available' }],
-      });
-      expect(await productionStatusCommand({ only: key }, print, silent)).toBe(0);
-      expect(printed.at(-1)).toMatchObject({
-        writer: 'minimax',
-        recipes: [{ recipe: key, takes: 1 }],
-      });
-      expect(await productionStatusCommand({ only: key, writer: 'nobody' }, print, silent)).toBe(2);
-    });
   });
 });

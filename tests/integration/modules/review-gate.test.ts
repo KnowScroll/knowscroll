@@ -17,20 +17,18 @@ import {
   readShareableContent,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { planLibraryProduction } from '@knowscroll/backend/modules/content';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { readScrollSourcePages } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
 import { findAssetForAction } from '../../../packages/backend/src/modules/content/adapters/postgres-store.js';
 import { makeRenderScroll } from '../../../packages/backend/src/modules/content/adapters/render-scroll.js';
 import { chooseScrollRecipe } from '../../../packages/backend/src/modules/content/adapters/production-state.js';
 import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { seedPerson } from '../support/fixtures.js';
 import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
 import { scrollUseCases, textCapabilities } from '../support/scroll.js';
-import { markRecipesV1, orrinResearchFor, v2Capabilities } from '../support/scroll-v2.js';
+import { orrinResearchFor, v2Capabilities } from '../support/scroll-v2.js';
 import { storeV1 } from '../support/stored-v1.js';
 import { orrinV3, storedFormatsOf, v3Client, V3_FORMATS } from '../support/scroll-v3.js';
 import { storeV2 } from '../support/stored-v2.js';
@@ -42,20 +40,9 @@ import { storeV2 } from '../support/stored-v2.js';
  * product content. Nothing here is provider output.
  */
 describe('The review gate for library Scrolls (labelled CI fixtures, real PostgreSQL)', () => {
-  // The plan marks every recipe document v3; the one test that asks which recipe Create would commission uses `tides` as a v1 example.
-  const restoreRecipes = markRecipesV1('tides');
-  afterAll(restoreRecipes);
   // The recorded Orrin reply is written to the Seasons plan (a statement and a grid, three sections), so the recipes this file produces as
   // document v3 take that plan for the file's own process, as the v3 publication test does.
-  const SEASONS_PLAN: ScrollV3Plan = spikePlanV3('seasons');
-  const PRODUCED_AS_V3 = ['stars-colour-brightness', 'black-hole-horizon', 'seasons-elsewhere'] as const;
-  const ownPlans = new Map(PRODUCED_AS_V3.map((key) => [key, RECIPES[key].scrollV3]));
-  beforeAll(() => {
-    for (const key of PRODUCED_AS_V3) (RECIPES[key] as { scrollV3?: ScrollV3Plan }).scrollV3 = SEASONS_PLAN;
-  });
-  afterAll(() => {
-    for (const [key, plan] of ownPlans) (RECIPES[key] as { scrollV3?: ScrollV3Plan }).scrollV3 = plan;
-  });
+  planOldScrolls(['stars-colour-brightness', 'black-hole-horizon', 'seasons-elsewhere']);
   let database: TestDatabase<Database>;
   const gate = () => makeReviewGate(database.db);
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 2000 });
@@ -85,7 +72,7 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
       .where('asset_id', '=', TOPICS[key].assetId)
       .where('revision', '=', revision)
       .executeTakeFirst();
-  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key]))[0];
+  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key], 'minimax'))[0];
 
   /** What a reader's discovery, exact reads, rendering, coverage and region reads hand out for one revision. */
   async function reachable(key: ScrollTopic, revision: number, capabilities = v2Capabilities) {
@@ -174,11 +161,6 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
         const chosen = await withScope()(person.authority, (scope) => chooseScrollRecipe(scope, brief));
         expect(chosen).toMatchObject({ kind: 'entered', value: { kind: 'none' } });
       }
-      // A recipe of another planet is still chosen: the rule is about recipes the plan marks v2 or document v3, not about asking.
-      const other = await withScope()(person.authority, (scope) =>
-        chooseScrollRecipe(scope, { topicId: TOPICS.tides.topicId, facetId: TOPICS.tides.facetId }),
-      );
-      expect(other).toMatchObject({ kind: 'entered', value: { kind: 'recipe', recipe: 'tides', take: 1 } });
     });
 
     it('is stored held: with provenance and coverage, and reported as held rather than published', async () => {
@@ -234,7 +216,7 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
     it('is read as held by production-status, never as published, and Quartermaster does not pick the held recipe for an ask', async () => {
       expect(await statusOf(key)).toMatchObject({ recipe: key, state: 'held', heldRevision: 1 });
       expect(await statusOf(key)).not.toHaveProperty('revision');
-      const plan = planLibraryProduction([(await statusOf(key))!], { interactiveFirst: false });
+      const plan = planLibraryProduction([(await statusOf(key))!]);
       expect(plan.queue).toEqual([]);
       expect(plan.skipped).toEqual([{ recipe: key, reason: 'held' }]);
       const person = await seedPerson(database.db);
@@ -531,7 +513,7 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
     it('is not published as far as production-status goes, and produce-library neither sends it again nor asks for a second take', async () => {
       expect(await statusOf(key)).toMatchObject({ recipe: key, state: 'held', job: 'held', heldRevision: 1, takes: 1 });
       expect(await statusOf(key)).not.toHaveProperty('revision');
-      const plan = planLibraryProduction([(await statusOf(key))!], { interactiveFirst: false });
+      const plan = planLibraryProduction([(await statusOf(key))!]);
       expect(plan.queue).toEqual([]);
       expect(plan.skipped).toEqual([{ recipe: key, reason: 'held' }]);
       // Asking for the next take, or for the same one again, stores nothing more.
@@ -620,7 +602,7 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
 
       // Production may write it again: the rejected take is spent, the next take stores the next revision.
       expect(await statusOf(key)).toMatchObject({ state: 'retryable', job: 'rejected', takes: 1 });
-      const plan = planLibraryProduction([(await statusOf(key))!], { interactiveFirst: false });
+      const plan = planLibraryProduction([(await statusOf(key))!]);
       expect(plan.queue).toEqual([{ recipe: key, take: 2 }]);
       const second = producingV3();
       expect(await second.produce(key, false, signal(), false, 2)).toMatchObject({

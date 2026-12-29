@@ -129,17 +129,6 @@ export async function seedDocumentV2(
  */
 export const orrinV3 = (): WrittenScrollV3 => cleanDraft();
 
-/**
- * The plan columns of a stored recipe row inserted by hand: the document v3 plan the proposal carries (migration 0124) and no v2 plan, which the
- * row's check requires. A test that produces such a row through the real job inserts these with the row, as the proposing step does.
- */
-export const storedPlanColumns = (
-  plan: { readonly shape: 'argument' | 'mechanism' | 'story'; readonly sections: readonly string[] } = {
-    shape: 'mechanism',
-    sections: ['What the layers are', 'Why they build a cone'],
-  },
-) => ({ scroll_v2: null, scroll_v3: JSON.stringify(plan) }) as const;
-
 /** The formats a stored revision and its private provenance were written in, for a test that says a job wrote a document v3. */
 export async function storedFormatsOf(
   db: Kysely<Database>,

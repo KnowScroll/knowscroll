@@ -16,6 +16,7 @@ import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
 import { orrinResearchFor } from '../support/scroll-v2.js';
+import { fixtureStoryWorker } from '../support/story-worker.js';
 
 /**
  * A recipe of a topic the owner turned down is not produced, even when it was queued before (#895, D-482). A stored recipe is
@@ -51,7 +52,6 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
           'Explain how the invented moon Orrin raises two bulges in its seas and why they follow it round. Ask only for what the pages say about the bulges and their timing. Do not claim the sea is pulled flat.',
         pages: ['https://en.wikipedia.org/wiki/Tide'],
         scroll_v2: null,
-        scroll_v3: JSON.stringify({ shape: 'mechanism', sections: ['What happens', 'Why it matters'] }),
         proposing_run_id: randomUUID(),
       })
       .execute();
@@ -71,7 +71,9 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
 
   it('a recipe retired by hand is stopped, says so, is never chosen and is not produced', async () => {
     const key = await storeRecipe('by-hand', PLANET, FACET);
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
+      { state: 'not_started' },
+    ]);
     expect(await retireStoredRecipe(database.db, key, 'a copy of the Scroll about the same two bulges')).toEqual({
       kind: 'retired',
       key,
@@ -87,7 +89,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       key: 'greenhouse',
     });
 
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
       { state: 'stopped', stoppedBy: 'recipe_retired' },
     ]);
     const listed = (await listStoredRecipes(database.db, {})).find((recipe) => recipe.key === key);
@@ -122,11 +124,10 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       kind: 'appended',
     });
 
-    const run = fixtureProduction(database.db, () => answerWith(fixtureReplyV3()), orrinResearchFor);
+    const run = fixtureStoryWorker(database);
     const result = await run.produce(queued as `gen-${string}`, false, signal(), true);
     expect(result).toMatchObject({ outcome: 'rejected', codes: ['topic_retired'] });
-    expect(run.calls).toHaveLength(0);
-    expect(run.checks).toHaveLength(0);
+    expect(run.asked).toEqual([]);
     // It ended at the research stage: nothing was frozen and nothing was sent.
     expect(await runs(queued)).toMatchObject([{ state: 'rejected', research: [] }]);
     // The same delivery again reports the same end and starts nothing.
@@ -138,7 +139,9 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       { state: 'stopped', stoppedBy: 'topic_retired', job: 'rejected' },
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
-    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
+    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`], 'minimax')).toMatchObject([
+      { state: 'not_started' },
+    ]);
     const listed = await listStoredRecipes(database.db, {});
     expect(listed.find((recipe) => recipe.key === waiting)).toMatchObject({ stoppedBy: 'topic_retired' });
     expect(listed.find((recipe) => recipe.key === alive)?.stoppedBy).toBeUndefined();
@@ -159,7 +162,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
     for (const recipe of gap) expect(recipe.take).toBeUndefined();
 
     // A recipe of a topic that lives is produced as always.
-    const other = fixtureProduction(database.db, () => answerWith(fixtureReplyV3()), orrinResearchFor);
+    const other = fixtureStoryWorker(database);
     expect((await other.produce(alive as `gen-${string}`, false, signal(), true)).outcome).not.toBe('plan_refused');
     expect((await runs(alive))[0]?.outcomes).not.toContainEqual(expect.objectContaining({ code: 'topic_retired' }));
   });
@@ -182,7 +185,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
         policy_version: 'topic-growth.v1',
       })
       .execute();
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
   });

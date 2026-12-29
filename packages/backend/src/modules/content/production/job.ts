@@ -1,4 +1,10 @@
-import { parseProductionRecipe, productionVersionOf, writerArmOfVersion, type WriterArm } from './topics.js';
+import {
+  isRecipeKey,
+  parseProductionRecipe,
+  productionVersionOf,
+  writerArmOfVersion,
+  type WriterArm,
+} from './topics.js';
 import { isMadeToOrderKey } from '../domain/order-key.js';
 import type { ProductionKey } from './subject.js';
 import type { ProduceScrollJob } from './events.js';
@@ -17,11 +23,10 @@ export type ProduceScroll = (
 /** What the production job reads from the process's configuration. */
 export interface ScrollProductionSettings {
   /**
-   * Whether this process holds the Sonnet writer arm (`KS_SCROLL_WRITER_ANTHROPIC_ENABLED`, with its key). A job of that arm that
-   * reaches a process without it is skipped as `writer_unavailable` before anything is read or run: no job row, no request. The
-   * operator sends it again once a worker holds the arm. Default `false`.
+   * The writers this process holds. A recipe's job for another one is skipped as `writer_unavailable` before anything is read or run: no job
+   * row, no request. The worker holds `story` where the world gives stories a budget, and nothing else.
    */
-  readonly anthropicWriterEnabled?: boolean;
+  readonly arms: readonly WriterArm[];
   /**
    * `KS_MADE_TO_ORDER_ENABLED` (D-436). Off, a job for an order placed from code (`order-…`: an ask order or a branch) ends at once
    * without producing anything.
@@ -79,7 +84,7 @@ export function makeRunScrollProduction(produce: ProduceScroll, settings: Scroll
     const arm = writerArmOfVersion(job.policyVersion);
     if (job.policyVersion !== productionVersionOf(job.recipe, arm))
       return { kind: 'skipped', reason: 'policy_version' };
-    if (arm === 'story' || (arm === 'anthropic' && settings.anthropicWriterEnabled !== true))
+    if (isRecipeKey(job.recipe) && !settings.arms.includes(arm))
       return { kind: 'skipped', reason: 'writer_unavailable' };
     const recipe = parseProductionRecipe(job.recipe) ?? (isMadeToOrderKey(job.recipe) ? job.recipe : undefined);
     if (recipe === undefined) return { kind: 'skipped', reason: 'unknown_recipe' };

@@ -219,6 +219,8 @@ export interface ContentAutoReleaseSettings {
 }
 
 export interface WorkerConfig extends ReleaseIdentity {
+  /** Where the pictures of a story are drawn to be looked at. Always there where `reasoning.story` is (D-526). */
+  readonly storyStills?: StoryStillSettings;
   /** Planner execution gate; default off until a separately approved role allowance. */
   readonly plannerEnabled: boolean;
   readonly cartographerEnabled: boolean;
@@ -1405,7 +1407,13 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     checkEnvironment(reasoningVariables, pick(env, Object.keys(reasoningVariables.shape))),
     checkEnvironment(researchSearchVariables, pick(env, Object.keys(researchSearchVariables.shape))),
   );
+  const storyStills = storyStillsOf(env);
   crossChecks([
+    // A story needs its pictures seen, so a budget for stories without the fonts is a mistake and not a smaller setting.
+    [
+      reasoning.KS_REASONING_STORY_REQUESTS_PER_DAY !== undefined && storyStills === undefined,
+      'KS_LIVE_PICTURE_FONT_DIR: missing',
+    ],
     [
       parsed.KS_SCOPE_LOCK_TIMEOUT_MS >= parsed.KS_DB_STATEMENT_TIMEOUT_MS,
       'KS_SCOPE_LOCK_TIMEOUT_MS: must_be_below_statement_timeout',
@@ -1462,6 +1470,7 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     supplyQuickAnswerDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_QUICK_ANSWER_DAILY_CAP, release.world),
     supplyQuickAnswerPersonDailyCap: parsed.KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP,
     scrollProductionGeneration: parsed.KS_SCROLL_PRODUCTION_GENERATION,
+    ...(storyStills === undefined ? {} : { storyStills }),
     contentAutoRelease: {
       enabled: parsed.KS_CONTENT_AUTO_RELEASE_ENABLED === '1',
       dailyCap: parsed.KS_CONTENT_AUTO_RELEASE_DAILY_CAP,
@@ -1798,14 +1807,15 @@ export function readLivePictureMakeConfig(env: Environment): LivePictureMakeConf
   };
 }
 
-/** What making a story needs beside the Scroll production operator's settings: a Chrome that photographs the pictures, and the two fonts. */
-export interface StoryMakeConfig extends ScrollProductionOperatorConfig {
-  readonly stills: { readonly chromePath: string; readonly fontDir: string; readonly noSandbox: boolean };
+/** A Chrome that photographs the pictures of a story, and the folder with its two fonts. It is the Chrome of the live pictures, under the same names. */
+export interface StoryStillSettings {
+  readonly chromePath: string;
+  readonly fontDir: string;
+  readonly noSandbox: boolean;
 }
 
-/** The settings of `content produce-scroll --writer story`. It uses the Chrome of the live pictures, under the same names. */
-export function readStoryMakeConfig(env: Environment): StoryMakeConfig {
-  const production = readScrollProductionOperatorConfig(env);
+/** `undefined` without a font folder. */
+function storyStillsOf(env: Environment): StoryStillSettings | undefined {
   const [chrome] = combineChecks(
     checkEnvironment(
       z.object({
@@ -1816,17 +1826,28 @@ export function readStoryMakeConfig(env: Environment): StoryMakeConfig {
       pick(env, ['KS_LIVE_PICTURE_CHROME_PATH', 'KS_LIVE_PICTURE_FONT_DIR', 'KS_LIVE_PICTURE_CHROME_NO_SANDBOX']),
     ),
   );
-  const fontDir = chrome.KS_LIVE_PICTURE_FONT_DIR;
+  return chrome.KS_LIVE_PICTURE_FONT_DIR === undefined
+    ? undefined
+    : {
+        chromePath: chrome.KS_LIVE_PICTURE_CHROME_PATH,
+        fontDir: chrome.KS_LIVE_PICTURE_FONT_DIR,
+        noSandbox: chrome.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
+      };
+}
+
+/** What making a story needs beside the Scroll production operator's settings. */
+export interface StoryMakeConfig extends ScrollProductionOperatorConfig {
+  readonly stills: StoryStillSettings;
+}
+
+/** The settings of `content produce-scroll`. */
+export function readStoryMakeConfig(env: Environment): StoryMakeConfig {
+  const production = readScrollProductionOperatorConfig(env);
+  const stills = storyStillsOf(env);
   crossChecks([
     [production.reasoning.story === undefined, 'KS_REASONING_STORY_REQUESTS_PER_DAY: missing'],
-    [fontDir === undefined, 'KS_LIVE_PICTURE_FONT_DIR: missing'],
+    [stills === undefined, 'KS_LIVE_PICTURE_FONT_DIR: missing'],
   ]);
-  return {
-    ...production,
-    stills: {
-      chromePath: chrome.KS_LIVE_PICTURE_CHROME_PATH,
-      fontDir: fontDir ?? '',
-      noSandbox: chrome.KS_LIVE_PICTURE_CHROME_NO_SANDBOX === '1',
-    },
-  };
+  if (stills === undefined) throw new Error('STORY_STILLS_MISSING');
+  return { ...production, stills };
 }

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { canonicalSha256 } from '@knowscroll/scroll-model';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
@@ -15,9 +15,8 @@ import {
 import { observedBindings } from '../../../packages/backend/src/modules/evidence/domain/coverage.js';
 import { SCROLL_QUALIFICATION_POLICY_V0 } from '../../../packages/backend/src/modules/evidence/domain/policy.js';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -37,14 +36,7 @@ import { storeV1 } from '../support/stored-v1.js';
 describe('Generated Scroll coverage at publication (CI fixture transport, real PostgreSQL)', () => {
   // The Orrin reply the CI fixture records is written for this plan (a statement and a grid, three sections), so the v3 production runs of this file
   // use the `seasons` recipe with it, as `writer-v3-publication.test.ts` does.
-  const planned = RECIPES.seasons as { scrollV3?: ScrollV3Plan };
-  const realPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    planned.scrollV3 = realPlan;
-  });
+  planOldScrolls(['seasons']);
   let database: TestDatabase<Database>;
   beforeEach(async () => {
     database = await createTestDatabase<Database>('recipe_coverage');

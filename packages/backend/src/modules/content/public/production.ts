@@ -44,22 +44,14 @@ export {
   sweepLibrarySupportQueue,
   type CheckLibrarySupportJob,
 } from '../production/library-support-events.js';
-export { checkerVersionOfRecipe } from '../production/library-support-kinds.js';
 /**
  * The release step of the release policy (#674, D-418): a sweep every ten minutes that releases a held library Scroll the policy allows. IDs
  * only; the worker consumes it, and it is off until the owner switches the policy on.
  */
 export { sweepReleasePolicyQueue } from '../production/release-policy-events.js';
 export { libraryRecipes, planLibraryProduction, planRegeneration } from '../domain/library/serving.js';
-/** What a Sonnet rewrite of served Scrolls would cost, worked out before anything is sent (#895, D-477). */
-export {
-  estimateRegeneration,
-  SONNET_PRICES,
-  type EstimateLimits,
-  type PriceTable,
-  type RecipeFacts,
-  type RegenerationEstimate,
-} from '../domain/regeneration-estimate.js';
+/** What the picture judge costs, for the operator's output (#895). */
+export { SONNET_PRICES } from '../domain/sonnet-prices.js';
 export type {
   CatalogueBrief,
   ChooseRecipeOptions,
@@ -119,9 +111,7 @@ export {
   REQUEST_BOUND_V3_PER_TOPIC,
   requestBoundOf,
   SCROLL_PRODUCTION_VERSION,
-  QUEUED_ARMS,
   STORY_REQUEST_BOUND,
-  WRITER_ARMS,
   WRITER_ROLE_IDS,
 } from '../production/topics.js';
 export type { ScrollTopic, WriterArm } from '../production/topics.js';

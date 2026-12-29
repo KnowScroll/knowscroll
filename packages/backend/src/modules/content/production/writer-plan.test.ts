@@ -17,7 +17,7 @@ const v3Plan = spikePlanV3('seasons');
 
 /** The seasons recipe as the library plan states it, with the plan marker chosen by the test and no other. */
 function subjectWith(marker: 'none' | 'v3'): ProductionSubject {
-  const { scrollV3: _v3, ...base } = librarySubject(codeRecipeOf('seasons') as BookRecipe);
+  const base = librarySubject(codeRecipeOf('seasons') as BookRecipe);
   if (marker === 'v3') return { ...base, scrollV3: v3Plan };
   return base;
 }

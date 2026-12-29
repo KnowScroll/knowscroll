@@ -1,13 +1,7 @@
 import { z } from 'zod';
 import { defineQueue } from '../../../infrastructure/jobs/queues.js';
 import { MINIMAX_REQUEST_TIMEOUT_MAX_MS } from '../../../infrastructure/config/index.js';
-import {
-  MAX_TAKE_NUMBER,
-  productionVersionOf,
-  REQUEST_BOUND_ASK_ORDER,
-  REQUEST_BOUND_V3_PER_TOPIC,
-  type WriterArm,
-} from './topics.js';
+import { MAX_TAKE_NUMBER, productionVersionOf, REQUEST_BOUND_ASK_ORDER, type WriterArm } from './topics.js';
 
 /**
  * One request to produce the Scroll of a library recipe, or of an order placed from code (`order-…`).
@@ -43,12 +37,14 @@ export const claimSecondsFor = (requests: number): number =>
   requests * (MINIMAX_REQUEST_TIMEOUT_MAX_MS / 1000 + REQUEST_OVERHEAD_SECONDS) + TAKE_MARGIN_SECONDS;
 
 /**
- * A library recipe's worst case is sixteen requests (D-484): the writer and its two repairs (3), the support repair and its one repair (2) and
- * the two support checks (7 and 4, each with the harness's one repair of an unusable reply, `REQUEST_BOUND_V3_PER_TOPIC`): 16 x 320 s + 180 s =
- * 5,300 s. It was six (2,100 s) until the support repair. A take rarely needs a tenth of that; the claim only says how long a delivery may run
- * before pg-boss treats it as lost, so a worker that dies in the middle of a take is retried after 88 minutes, not 35.
+ * How long a delivery may take for one story. Its questions follow one another and each may think for minutes, so a story takes about an hour and
+ * one with many repairs longer. The worst case of every question (`STORY_REQUEST_BOUND`) would be more than a day, which says nothing. A story
+ * that is cut off here goes on in the next delivery with the answers it has.
  */
-export const PRODUCE_SCROLL_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC);
+export const PRODUCE_SCROLL_CLAIM_SECONDS = 6 * 3600;
+
+/** A worker that makes a story says so this often. One that died is noticed after this time, and not after the whole claim. */
+const PRODUCE_SCROLL_HEARTBEAT_SECONDS = 120;
 
 /** The answer to a question sends up to fourteen requests, its support check in batches (D-267, D-297): 14 x 320 s + 180 s = 4,660 s. */
 export const PRODUCE_ANSWER_CLAIM_SECONDS = claimSecondsFor(REQUEST_BOUND_ASK_ORDER);
@@ -65,16 +61,15 @@ export const productionPolicy = (expireInSeconds: number) =>
   }) as const;
 
 /**
- * Shared, nonpersonal work. A take of a library recipe is claimed for sixteen model requests (the document v3 writer sends three at most: the
- * writer and its two repairs, D-445, then the support repair and the support checks, D-484) and also fetches research, so a claim runs as long as the worst case
- * before pg-boss treats it as lost. Retries cover an unavailable database or a lost claim; every delivery resumes the
- * same business run, and an attempt whose outcome is unknown is never resent.
+ * Shared, nonpersonal work: one story for one recipe (D-526). Retries cover an unavailable database or a lost claim. Every delivery goes on with
+ * the same business run under a lock of its recipe, so two of them never ask at the same time, and an attempt whose outcome is unknown is never
+ * resent.
  */
 export const produceScrollQueue = defineQueue({
   name: 'content.produce-scroll',
   purpose: 'Produce the Scroll of one library recipe or order through research, the writer and publication.',
   payload: ProduceScrollJobSchema,
-  policy: productionPolicy(PRODUCE_SCROLL_CLAIM_SECONDS),
+  policy: { ...productionPolicy(PRODUCE_SCROLL_CLAIM_SECONDS), heartbeatSeconds: PRODUCE_SCROLL_HEARTBEAT_SECONDS },
   consumer: { localConcurrency: 2, pollingIntervalSeconds: 2 },
   exclusive: true,
 });
@@ -95,8 +90,8 @@ export const produceAnswerQueue = defineQueue({
   exclusive: true,
 });
 
-/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (MiniMax's unless named; D-477). */
-export function produceScrollJob(recipe: string, take = 1, arm: WriterArm = 'minimax'): ProduceScrollJob {
+/** The job a sender enqueues for `take` of `recipe` under the current recipe version, of the writer's arm (a story unless named; D-477, D-526). */
+export function produceScrollJob(recipe: string, take = 1, arm: WriterArm = 'story'): ProduceScrollJob {
   return { v: 1, recipe, policyVersion: productionVersionOf(recipe, arm), take };
 }
 

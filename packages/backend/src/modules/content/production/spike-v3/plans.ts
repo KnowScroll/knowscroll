@@ -1,4 +1,4 @@
-import type { ScrollV3Plan } from '../../domain/library/plan.js';
+import type { ScrollV3Plan } from '../old-plans.js';
 import type { ScrollTopic } from '../topics.js';
 
 /**

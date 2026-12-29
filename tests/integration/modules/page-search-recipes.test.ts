@@ -45,8 +45,6 @@ describe('Recipe proposals and pages found by search (labelled CI fixtures, real
     title,
     facetId,
     brief,
-    shape: 'mechanism' as const,
-    sections: ['What the two bulges are', 'Why they follow the moon round'],
     pages,
   });
 
@@ -208,7 +206,7 @@ describe('Recipe proposals and pages found by search (labelled CI fixtures, real
     expect(await propose({ topicId: PLANET, facetId: FACET_A, dryRun: false }, signal())).toMatchObject({
       kind: 'proposed',
       accepted: [],
-      refused: { pool_out_of_range: 1 },
+      refused: { pool_too_small: 1 },
     });
   });
 });

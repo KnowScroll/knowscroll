@@ -28,7 +28,8 @@ scheduled every ten minutes: deletes the Quick answers whose day is over, D-255)
 `operator.watchdog` (operator; scheduled hourly: evaluates the code-only health rules over `ops.watchdog` and logs a
 `watchdog.alert` warning for each that fires; reads only, names no person, repairs nothing; D-411). A job
 that calls the reasoning harness declares `expireInSeconds` above what one delivery can take (see
-`reasoning/README.md`). Consumers are non-transactional: a
+`reasoning/README.md`). Work that runs for hours declares `heartbeatSeconds` too: the worker renews its claim, so one that died is noticed
+after that time and not after the whole expiry (`content.produce-scroll`, D-526). Consumers are non-transactional: a
 handler opens its own short transactions, records its applied identity with its effects so a
 redelivery is harmless, and never holds a transaction across a network call. Queue delivery is not
 permission to repeat a paid call: paid work consults the attempt ledger (`reasoning/`).

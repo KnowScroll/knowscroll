@@ -88,16 +88,13 @@ describe('which recipe to produce', () => {
 
 describe('what a library run queues', () => {
   it('queues the first take of a recipe not started, resumes a running one, takes a rejected one again, and skips the rest with the reason', () => {
-    const plan = planLibraryProduction(
-      [
-        standing('seasons', 'published'),
-        standing('tides', 'not_started'),
-        standing('greenhouse', 'running'),
-        standing('attention-mechanism', 'stopped'),
-        standing('hash-tables', 'retryable'),
-      ],
-      { interactiveFirst: false },
-    );
+    const plan = planLibraryProduction([
+      standing('seasons', 'published'),
+      standing('tides', 'not_started'),
+      standing('greenhouse', 'running'),
+      standing('attention-mechanism', 'stopped'),
+      standing('hash-tables', 'retryable'),
+    ]);
     expect(plan.queue).toEqual([
       { recipe: 'tides', take: 1 },
       { recipe: 'greenhouse', take: 1 },
@@ -109,17 +106,9 @@ describe('what a library run queues', () => {
     ]);
   });
 
-  it('puts interactive recipes first on request and keeps plan order within each group', () => {
+  it('keeps the order of the plan', () => {
     const all = libraryRecipes().map((recipe) => standing(recipe, 'not_started'));
-    const plain = planLibraryProduction(all, { interactiveFirst: false }).queue.map((send) => send.recipe);
-    const interactiveFirst = planLibraryProduction(all, { interactiveFirst: true }).queue.map((send) => send.recipe);
-    expect(plain).toEqual(libraryRecipes());
-    expect(interactiveFirst).toHaveLength(plain.length);
-    const flags = interactiveFirst.map((recipe) => RECIPES[recipe as RecipeKey].interactive);
-    expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
-    expect(interactiveFirst.filter((recipe) => RECIPES[recipe as RecipeKey].interactive)).toEqual(
-      plain.filter((recipe) => RECIPES[recipe as RecipeKey].interactive),
-    );
+    expect(planLibraryProduction(all).queue.map((send) => send.recipe)).toEqual(libraryRecipes());
   });
 });
 
@@ -225,9 +214,7 @@ describe('a take refused with asset_conflict does not count (#800, D-439)', () =
       latestTake,
       attempts: 0,
     });
-    expect(planLibraryProduction([row('retryable', 0, 3)], { interactiveFirst: false }).queue).toEqual([
-      { recipe: 'seasons', take: 4 },
-    ]);
+    expect(planLibraryProduction([row('retryable', 0, 3)]).queue).toEqual([{ recipe: 'seasons', take: 4 }]);
   });
 });
 
@@ -367,18 +354,11 @@ describe('which recipe to produce, with stored recipes among them', () => {
     expect(pick(['seasons'])).toBeUndefined();
   });
 
-  it('queues a stored recipe for a library run and never sorts it as interactive', () => {
+  it('queues a stored recipe for a library run in the order it is given', () => {
     const rows: LibraryRecipeStatus[] = [
       { recipe: 'gen-new-11111111', state: 'not_started', takes: 0, latestTake: 0, attempts: 0 },
       { recipe: 'tides', state: 'not_started', takes: 0, latestTake: 0, attempts: 0 },
     ];
-    expect(planLibraryProduction(rows, { interactiveFirst: true }).queue).toEqual([
-      { recipe: 'tides', take: 1 },
-      { recipe: 'gen-new-11111111', take: 1 },
-    ]);
-    expect(planLibraryProduction(rows, { interactiveFirst: false }).queue.map((send) => send.recipe)).toEqual([
-      'gen-new-11111111',
-      'tides',
-    ]);
+    expect(planLibraryProduction(rows).queue.map((send) => send.recipe)).toEqual(['gen-new-11111111', 'tides']);
   });
 });

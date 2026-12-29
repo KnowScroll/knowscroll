@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
@@ -7,12 +7,9 @@ import {
   readLibraryStatus,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { makeRenderScroll } from '../../../packages/backend/src/modules/content/adapters/render-scroll.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { RELEASE_POLICY } from '../../../packages/backend/src/modules/content/domain/release-policy.js';
 import { makeCheckLibrarySupport } from '../../../packages/backend/src/modules/content/production/library-support-check.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support-v3.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import {
   productionVersionOf,
   REQUEST_BOUND_V3_PER_TOPIC,
@@ -30,6 +27,8 @@ import {
   TOPICS,
 } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { WRITER_V3_PROMPT_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v3-version.js';
+import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
@@ -44,7 +43,7 @@ import { v3Client, orrinV3 } from '../support/scroll-v3.js';
 const key = 'seasons';
 const recipe = TOPICS[key];
 // The Orrin reply the CI fixture records is written for this plan: a statement and a grid, three sections.
-const V3_PLAN: ScrollV3Plan = spikePlanV3(key);
+const V3_PLAN = spikePlanV3(key);
 const authority = { scopeId: 'scroll-supply', generation: 1 } as const;
 const person = 'cli:ci-reviewer';
 const on = { enabled: true, dailyCap: 5 } as const;
@@ -142,14 +141,7 @@ function miscitedFigureAndChartWithoutMarks(): unknown {
  */
 describe('A document v3 library recipe is written, held, attributed, covered, checked and released (real PostgreSQL; fixture model)', () => {
   // The Orrin reply is written to the spike's Seasons plan: for this file the recipe takes it, and gets its own plan back after.
-  const planned = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const ownPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = V3_PLAN;
-  });
-  afterAll(() => {
-    planned.scrollV3 = ownPlan;
-  });
+  planOldScrolls([key], V3_PLAN);
 
   let database: TestDatabase<Database>;
   beforeEach(async () => {
@@ -223,7 +215,7 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
   }
 
   it('runs the job at the v3 production version, asks the arm (a) writer once, and holds the revision it stores', async () => {
-    expect(productionVersionOf(key)).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(productionVersionOf(key, 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
     const { worker, result } = await produce();
     expect(result).toMatchObject({
       outcome: 'published',
@@ -304,20 +296,15 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
     expect(shown.text).toContain('SOURCES');
   });
 
-  it('reads the recipe as held, then as published and open to a new take only once the v3 revision is released', async () => {
+  it('reads the recipe as held, and once the v3 revision is released as one whose story has to be made', async () => {
     await produce();
-    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({ state: 'held', job: 'held' });
+    expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({ state: 'held', job: 'held' });
     // The coverage head exists, so the release guard for a document v3 lets it go.
     expect(await gate().release({ assetId: recipe.assetId, revision: 1, decidedBy: person })).toMatchObject({
       kind: 'released',
     });
-    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({
-      state: 'published',
-      assetId: recipe.assetId,
-      revision: 1,
-      regeneration: 'available',
-      takesLeft: 2,
-    });
+    // Served, and still a recipe whose story has to be made: a document v3 does not satisfy one (D-526).
+    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({ state: 'not_started', takes: 0 });
   });
 
   it.each([
@@ -332,7 +319,7 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
     ['eighth', SCROLL_PRODUCTION_V3_EIGHTH_VERSION, 'scroll-writer-v3.v6'],
     ['eighth Sonnet', SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION, 'scroll-writer-v3.v6'],
   ])(
-    'still releases, serves and reads as published a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452, D-484)',
+    'still releases and serves a revision written at the %s v3 version, after the version moved (D-438, D-441, D-444, D-445, D-450, D-452, D-484)',
     async (_which, earlier, earlierPrompt) => {
       await produce();
       // Make the stored revision what an earlier production version wrote: its job's policy version and the prompt version it named.
@@ -357,14 +344,8 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
       expect(
         await makeRenderScroll(database.db)({ assetId: recipe.assetId, revision: 1, capabilities: v3Client }),
       ).toMatchObject({ kind: 'rendition' });
-      // The recipe's served Scroll is a document v3, so it is published and `produce-library` has nothing to queue for it; the
-      // takes of the old version are not counted at the new one.
-      expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({
-        state: 'published',
-        assetId: recipe.assetId,
-        revision: 1,
-        takes: 0,
-      });
+      // The takes of the old version are not counted at the new one.
+      expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({ takes: 0 });
     },
   );
 

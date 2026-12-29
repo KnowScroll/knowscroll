@@ -4,16 +4,10 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { makeStoredRecipes } from '../adapters/stored-recipes.js';
 import { isGeneratedRecipeKey, type BookRecipe } from '../domain/library/generated.js';
-import type { ScrollV3Plan } from '../domain/library/plan.js';
 import type { ProductionRecipeKey } from '../domain/library/serving.js';
 import { isMadeToOrderKey, type MadeToOrderKey } from '../domain/order-key.js';
-import {
-  libraryIdentity,
-  writerFormatOf,
-  type PublicationIdentity,
-  type WriterFormat,
-  type WriterMode,
-} from './publication-identity.js';
+import { OLD_PLANS, type ScrollV3Plan } from './old-plans.js';
+import { libraryIdentity, type PublicationIdentity, type WriterMode } from './publication-identity.js';
 
 /** A key the production job may run: a library recipe (code or stored, D-412) or an order. */
 export type ProductionKey = ProductionRecipeKey | MadeToOrderKey;
@@ -25,7 +19,6 @@ export interface ProductionSubject {
   readonly identity: PublicationIdentity;
   readonly brief: string;
   readonly pages: readonly string[];
-  readonly format: WriterFormat;
   /**
    * `library`: published Scrolls are attributed to their planet and given coverage. `none`: an order
    * is a hypothetical or a lens on someone's content and never grows the real-world map (D-049).
@@ -33,22 +26,22 @@ export interface ProductionSubject {
   readonly attribution: 'library' | 'none';
   /** The planet a library recipe teaches; absent for an order, which belongs to no planet. */
   readonly topicId?: string;
-  /** Present when the library plan marks the recipe as a `scroll-document.v3` (#771); absent for v1 recipes and orders. */
+  /** What a writer of the document v3 is told of the form; only a test gives a recipe one (`old-plans.ts`). */
   readonly scrollV3?: ScrollV3Plan;
 }
 
 /** The subject of a library recipe, from the recipe book. */
 export function librarySubject(recipe: BookRecipe): ProductionSubject {
+  const scrollV3 = OLD_PLANS.get(recipe.key);
   return {
     key: recipe.key as ProductionRecipeKey,
     mode: 'library',
     identity: libraryIdentity(recipe),
     brief: recipe.brief,
     pages: recipe.pages,
-    format: writerFormatOf(recipe),
     attribution: 'library',
     topicId: recipe.topicId,
-    ...(recipe.scrollV3 === undefined ? {} : { scrollV3: recipe.scrollV3 }),
+    ...(scrollV3 === undefined ? {} : { scrollV3 }),
   };
 }
 
@@ -89,7 +82,6 @@ export async function madeToOrderSubject(
     },
     brief: row.brief,
     pages: row.pages,
-    format: row.mode === 'question' ? 'plain' : 'comparison',
     attribution: 'none',
   };
 }

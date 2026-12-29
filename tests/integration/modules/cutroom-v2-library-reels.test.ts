@@ -17,6 +17,7 @@ import {
   type FakeCutroomV2,
   type FakeMp4,
 } from '../support/fake-cutroom-v2.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * A Reel for every library Scroll (#1063, D-517): the worker's library ordering picks the oldest admitted factual Scroll that has no Reel,
@@ -126,6 +127,14 @@ describe('a Reel for every library Scroll (fake cutroom-v2, real PostgreSQL)', (
     // Both have their Reel: nothing is left.
     expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
     expect(posted()).toBe(2);
+  });
+
+  it('orders one for a story too, from the claims its paragraphs rest on', async () => {
+    const recipe = RECIPES[keys[0]!];
+    await storeStory(db(), { assetId: recipe.assetId, unit: recipe.explanationUnitId, topicId: recipe.topicId });
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'ordered', recipeKey: keys[0] });
+    expect(await publishNewest()).toMatchObject({ kind: 'followed', outcome: { kind: 'published' } });
+    expect(await orders().orderNextLibraryReel(limits)).toEqual({ kind: 'none' });
   });
 
   it('skips a Scroll that has a Reel, an old Cutroom one as well, and orders the next', async () => {

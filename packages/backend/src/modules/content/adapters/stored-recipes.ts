@@ -2,13 +2,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { makeRecipeBook, type RecipeBook, type StoredRecipes } from '../application/recipe-book.js';
 import { readCatalogueIn } from './catalogue-store.js';
-import {
-  generatedScrollV3PlanOf,
-  StoredScrollV3Schema,
-  type BookRecipe,
-  type RecipeOrigin,
-  type RecipeStatus,
-} from '../domain/library/generated.js';
+import type { BookRecipe, RecipeOrigin, RecipeStatus } from '../domain/library/generated.js';
 
 type Queryable = Kysely<Database> | Transaction<Database>;
 
@@ -25,31 +19,17 @@ export interface StoredRecipeRow {
   readonly explanation_unit_id: string;
   readonly brief: string;
   readonly pages: readonly string[];
-  /** The document v3 plan of a proposal (`{shape, sections}`), unparsed; null for an older row that holds only the v2 plan, which nothing reads now. */
-  readonly scroll_v3: unknown;
   readonly proposing_run_id: string | null;
   readonly check_results: unknown;
   readonly created_at: Date;
 }
 
 const COLUMNS = sql.raw(
-  'key, origin, status, title, topic_id, facet_id, supporting_facet_id, asset_id, explanation_unit_id, brief, pages, scroll_v3, proposing_run_id, check_results, created_at',
+  'key, origin, status, title, topic_id, facet_id, supporting_facet_id, asset_id, explanation_unit_id, brief, pages, proposing_run_id, check_results, created_at',
 );
 
-/**
- * A stored recipe as the library plan's own shape: never interactive, never drawn with a kit. A proposal carries a document v3 plan
- * (`scroll_v3`: the shape and the section intents; the writer picks the pictures, #781), which is read strictly: a row whose plan does
- * not parse is a defect and is refused loudly, never read as if it had none, because a recipe without a plan would be written as
- * something it was not asked to be. The v2 plan of an older row (`scroll_v2`, which migration 0111 required and 0124 made nullable) is not read since #815: such a row has no plan, and production refuses it. `systemId` is the planet's
- * system in the catalogue, empty for a planet the catalogue does not hold.
- */
+/** A stored recipe in the library's own shape. `systemId` is the planet's system in the catalogue, empty for a planet the catalogue does not hold. */
 export function bookRecipeOf(row: StoredRecipeRow, systemId: string): BookRecipe {
-  let scrollV3: BookRecipe['scrollV3'];
-  if (row.scroll_v3 !== null && row.scroll_v3 !== undefined) {
-    const plan = StoredScrollV3Schema.safeParse(row.scroll_v3);
-    if (!plan.success) throw new Error(`STORED_RECIPE_PLAN_INVALID: ${row.key}`);
-    scrollV3 = generatedScrollV3PlanOf(plan.data);
-  }
   return {
     key: row.key,
     origin: row.origin,
@@ -61,11 +41,8 @@ export function bookRecipeOf(row: StoredRecipeRow, systemId: string): BookRecipe
     topicId: row.topic_id,
     facetId: row.facet_id,
     ...(row.supporting_facet_id === null ? {} : { supportingFacetId: row.supporting_facet_id }),
-    interactive: false,
-    interactiveKind: null,
     brief: row.brief,
     pages: row.pages,
-    ...(scrollV3 === undefined ? {} : { scrollV3 }),
   };
 }
 

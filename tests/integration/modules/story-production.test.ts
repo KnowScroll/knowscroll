@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
-import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import type { LookRequest } from '@knowscroll/backend/modules/content';
-import { makeReviewGate, produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import {
-  makeProductionReasoningHarness,
-  postgresProductionHarnessPorts,
-  type ModelPort,
-} from '@knowscroll/backend/reasoning/nest-providers';
+import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { produceScrollJob } from '@knowscroll/backend/modules/content';
+import { makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
 import { STORY_PLAN_VERSION } from '../../../packages/backend/src/modules/content/production/story/index.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
-import type { FixtureScenario } from '../support/fixture-model-port.js';
-import { answerOfStory, seenBy, stepOf, storyResearchFor } from '../support/story-model.js';
+import { signal, silent } from '../support/fixture-model.js';
+import {
+  produceLibraryCommand,
+  productionStatusCommand,
+  regenerateCommand,
+} from '../../../apps/worker/src/library-operator.js';
+import { answerOfStory, stepOf } from '../support/story-model.js';
+import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
 
 const TOPIC = 'industrial-towns';
 const plenty = { requestsPerDay: 1_000, tokensPerDay: 100_000_000 };
@@ -28,58 +28,12 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     await database.drop();
   });
 
-  function maker(answer: (user: string) => FixtureScenario = answerOfStory, budget = plenty) {
-    const asked: string[] = [];
-    const planned: string[] = [];
-    const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5_000 });
-    const harnessOver = (model: ModelPort) =>
-      makeProductionReasoningHarness(
-        postgresProductionHarnessPorts({
-          db: database.db,
-          withProductionScope: withScope,
-          enabled: true,
-          model,
-          logEvent: silent,
-          settings: fixtureSettings,
-        }),
-      );
-    const named = (model: string, script: (user: string) => FixtureScenario): ModelPort => ({
-      ...fixtureModel((_sequence, call) => {
-        const step = stepOf(call.request.user);
-        asked.push(step);
-        if (step.startsWith('plan')) planned.push(call.request.user);
-        return script(call.request.user);
-      }),
-      provider: 'minimax',
-      model,
+  function maker(answer?: StoryAnswer, budget = plenty) {
+    const { asked, planned, produce, run } = fixtureStoryWorker(database, {
+      ...(answer === undefined ? {} : { answer }),
+      budget,
     });
-    const harness = harnessOver(named('MiniMax-M3.1-Flash', answer));
-    const produce = produceScrollUseCase({
-      db: database.db,
-      authority: { scopeId: 'scroll-supply', generation: 1 },
-      withScope,
-      harness,
-      model: 'MiniMax-M3.1-Flash',
-      research: (url, characters) => Promise.resolve(storyResearchFor(url, characters)),
-      story: {
-        harness,
-        model: 'MiniMax-M3.1-Flash',
-        eyeModel: 'MiniMax-M3',
-        eyeFor: (request: LookRequest) =>
-          harnessOver(named('MiniMax-M3', () => ({ kind: 'success', text: seenBy(request) }))),
-        // A changed beat is a changed picture; nothing is drawn here (`story-stills.test.ts` draws).
-        draw: ({ stages }) =>
-          Promise.resolve(
-            stages.flatMap(({ beats }) =>
-              beats
-                .filter((beat) => !('shot' in beat && beat.shot === 'quote'))
-                .map((beat) => ({ paragraph: beat.p, jpeg: Buffer.from(JSON.stringify(beat)).toString('base64') })),
-            ),
-          ),
-        budget,
-      },
-    });
-    return { asked, planned, make: (resume = false) => produce(TOPIC, false, signal(), resume, 1, 'story') };
+    return { asked, planned, run, make: (resume = false) => produce(TOPIC, false, signal(), resume) };
   }
   const openRuns = async () =>
     (
@@ -166,9 +120,72 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(await openRuns()).toBeGreaterThan(0);
   });
 
+  it('asks nothing in a second delivery while the first one works, and nothing after it', async () => {
+    let answerPlan = () => {};
+    const planAsked = new Promise<void>((asked) => {
+      answerPlan = asked;
+    });
+    let goOn = () => {};
+    const held = new Promise<void>((resolve) => {
+      goOn = resolve;
+    });
+    const first = maker(async (user) => {
+      if (stepOf(user) === 'plan') {
+        answerPlan();
+        await held;
+      }
+      return answerOfStory(user);
+    });
+    const working = first.run(produceScrollJob(TOPIC), { signal: signal() });
+    await planAsked;
+    const second = maker();
+    // The claim of the first was lost, and the queue gave the job to another worker: it says so and comes again later.
+    await expect(second.run(produceScrollJob(TOPIC), { signal: signal() })).rejects.toThrow();
+    goOn();
+    expect(await working).toMatchObject({ kind: 'finished', result: { outcome: 'published', held: true } });
+    expect(await second.run(produceScrollJob(TOPIC), { signal: signal() })).toMatchObject({
+      result: { outcome: 'published' },
+    });
+    expect(second.asked).toEqual([]);
+  });
+
   it('says why when the research holds no story', async () => {
     const { make } = maker(() => ({ kind: 'success', text: '{"noStory": "Nobody is named."}' }));
     expect(await make()).toMatchObject({ outcome: 'rejected', codes: ['story_none'] });
     expect(await openRuns()).toBe(0);
+  });
+
+  describe('the commands of the operator, over this database', () => {
+    const printed: Record<string, unknown>[] = [];
+    const print = (line: Record<string, unknown>) => void printed.push(line);
+    const names = ['KS_WORLD', 'DATABASE_URL', 'KS_SCROLL_PRODUCTION_GENERATION'];
+    const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+    beforeEach(() => {
+      printed.length = 0;
+      process.env['KS_WORLD'] = 'ci';
+      // The operator's configuration wants a password in the URL; the disposable server trusts every connection.
+      process.env['DATABASE_URL'] = database.settings.url.replace('//postgres@', '//postgres:ci@');
+      process.env['KS_SCROLL_PRODUCTION_GENERATION'] = '1';
+    });
+    afterEach(() => {
+      for (const name of names)
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+    });
+
+    it('order a story for a recipe that has none, and another take once its story is served', async () => {
+      const wanted = [{ recipe: TOPIC, take: 1 }];
+      expect(await produceLibraryCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
+      expect(printed.at(-1)).toMatchObject({ wouldQueue: wanted, skipped: [] });
+      const made = await maker().make();
+      const assetId = made.assetId ?? '';
+      await makeReviewGate(database.db).release({ assetId, revision: 1, decidedBy: 'cli:ci-reviewer' });
+      expect(await productionStatusCommand({ only: TOPIC }, print, silent)).toBe(0);
+      expect(printed.at(-1)).toMatchObject({ recipes: [{ recipe: TOPIC, state: 'published', takes: 1 }] });
+      expect(await produceLibraryCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
+      expect(printed.at(-1)).toMatchObject({ wouldQueue: [] });
+      expect(await regenerateCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
+      expect(printed.at(-1)).toMatchObject({ wouldQueue: [{ recipe: TOPIC, take: 2 }] });
+    });
   });
 });

@@ -15,7 +15,7 @@ import { emptyAnswerCheckReceipt } from './answer-check.js';
 import { EvidenceRefusal, evidencePassages, evidenceText, type EvidencePassage } from './evidence.js';
 import { isSentAttempt } from './publication-topic.js';
 import { withAccounting, writerReceipt } from './receipts.js';
-import { hasAnswerCheck } from './review-hold.js';
+import { isHeldForReview } from './review-hold.js';
 import type { ProductionRow } from './store.js';
 import type { ProductionSubject } from './subject.js';
 import {
@@ -183,7 +183,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
 
   const paused = (row: ProductionRow, code: string): ProduceScrollResult => ({
     outcome: 'paused',
-    requestBound: requestBoundOf(row.topic),
+    requestBound: requestBoundOf(row.topic, 'minimax'),
     runId: row.id,
     codes: [code],
   });
@@ -432,7 +432,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
   async function settleFirstDraft(stage: Stage, writer: Proposed): Promise<ProduceScrollResult> {
     const draft = await acceptDraft(stage, stage.row.writer_run_id, writer, 1, NO_HISTORY);
     if (isResult(draft)) return draft;
-    if (hasAnswerCheck(stage.subject)) {
+    if (isHeldForReview(stage.subject)) {
       // The off switch (D-487): held as before D-484, with a receipt that says the check did not run.
       if (deps.supportRepair === 'off') return publishUnchecked(stage, draft, NO_HISTORY, 'support_repair_off');
       return supportCheckDraft(stage, draft, NO_HISTORY);

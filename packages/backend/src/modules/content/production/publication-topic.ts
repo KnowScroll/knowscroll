@@ -47,7 +47,7 @@ import {
   SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
   SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
   SCROLL_PRODUCTION_V4_VERSION,
-  scrollV3PlanOf,
+  isRecipeKey,
 } from './topics.js';
 import { STORY_PLAN_VERSION } from './story/index.js';
 import {
@@ -237,7 +237,7 @@ function storyLineage(stored: unknown): StoredLineage['provenance'] | undefined 
 /**
  * The pairs of a job's production version and the writer prompt version its Scroll names that the lineage accepts for a recipe's
  * Scroll of this document schema. A pair is the version of the job and the instructions that ran under it, so a Scroll never
- * names a prompt its job did not run. A document v3 of a recipe the plan marks `scrollV3` also accepts the earlier pairs (D-438,
+ * names a prompt its job did not run. A document v3 of a recipe also accepts the earlier pairs (D-438,
  * D-441, D-444, D-445, D-450, D-452, D-484): the revisions `scroll-production-v3.v1` to `.v8` (and the Sonnet arm's `.v7.sonnet` and `.v8.sonnet`) wrote keep their lineage
  * after the version moved, and no new job is made at any of them. `.v5`, `.v6`, `.v7` and `.v7.sonnet` ran the same writer, so their pairs share a prompt version, and so do `.v8` and `.v8.sonnet`.
  * The current version (`.v9`, D-484 amended) and its Sonnet arm (`.v9.sonnet`, D-477) run the current writer. Pure.
@@ -247,8 +247,9 @@ export function lineagePairsOf(
   documentVersion: string,
 ): readonly (readonly [production: string, prompt: string])[] {
   if (documentVersion === SCROLL_SCHEMA) return [[SCROLL_PRODUCTION_V4_VERSION, STORY_PLAN_VERSION]];
-  const current = [productionVersionOf(key), promptVersionOf(documentVersion)] as const;
-  return documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION && scrollV3PlanOf(key) !== undefined
+  // The older formats came from the older writer, whatever a new job of the recipe would be.
+  const current = [productionVersionOf(key, 'minimax'), promptVersionOf(documentVersion)] as const;
+  return documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION && isRecipeKey(key)
     ? [
         current,
         [SCROLL_PRODUCTION_V3_FIRST_VERSION, WRITER_V3_PROMPT_VERSION_V1],

@@ -122,6 +122,7 @@ export function makeStorySteps(
     role: { readonly outputSchema: z.ZodType<Output>; readonly maxOutputTokens: number },
   ): Promise<Output | null> {
     const asked = createHash('sha256').update(`${request.system}\n${request.user}\n${shows}`).digest('hex');
+    const items = itemsOf(request.user);
     let refusal = '';
     for (const again of TRIES) {
       const runId = step === 'plan' && again === '' ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${again}`);
@@ -146,7 +147,7 @@ export function makeStorySteps(
           },
           context: {
             bundleRef: `story:${job.id}:${step}`,
-            items: itemsOf(request.user).map((text, index) => ({
+            items: items.map((text, index) => ({
               ref: `${step}:${String(index + 1)}`,
               kind: 'story_step',
               text,

@@ -11,10 +11,8 @@ import {
   postgresProductionHarnessPorts,
   productionHarnessSettings,
 } from '@knowscroll/backend/reasoning/nest-providers';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import {
   echoRole,
   fixtureContext,
@@ -50,16 +48,7 @@ const reasoning: ReasoningSettings = {
 /** CI fixture model and real PostgreSQL: which cap bounds which scope. */
 describe('the production scope has its own daily cap (D-037)', () => {
   // The recorded Orrin reply is written to the Seasons plan, so the recipes this file produces take that plan for the file's own process.
-  const planned = (['greenhouse-radiation', 'stars-fusion', 'tides'] as const).map((key) => ({
-    recipe: (TOPICS as Record<string, { scrollV3?: ScrollV3Plan }>)[key]!,
-    own: TOPICS[key].scrollV3,
-  }));
-  beforeAll(() => {
-    for (const { recipe } of planned) recipe.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    for (const { recipe, own } of planned) recipe.scrollV3 = own;
-  });
+  planOldScrolls(['greenhouse-radiation', 'stars-fusion', 'tides']);
   let database: TestDatabase<Database>;
   beforeAll(async () => {
     database = await createTestDatabase<Database>('production_caps');
@@ -96,9 +85,9 @@ describe('the production scope has its own daily cap (D-037)', () => {
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
     // The person cap is one request; the production scope gets through two writers and their support checks.
-    expect(await produce('stars-fusion', false, signal())).toMatchObject({ outcome: 'published' });
-    expect(await produce('tides', false, signal())).toMatchObject({ outcome: 'published' });
-    const third = await produce('greenhouse-radiation', false, signal());
+    expect(await produce('stars-fusion', false, signal(), false, 1, 'minimax')).toMatchObject({ outcome: 'published' });
+    expect(await produce('tides', false, signal(), false, 1, 'minimax')).toMatchObject({ outcome: 'published' });
+    const third = await produce('greenhouse-radiation', false, signal(), false, 1, 'minimax');
     expect(third).toMatchObject({ outcome: 'paused', codes: ['budget_scope_requests'] });
     expect(writerRequestsOf(fixture.calls)).toHaveLength(2);
     expect(fixture.calls).toHaveLength(8);

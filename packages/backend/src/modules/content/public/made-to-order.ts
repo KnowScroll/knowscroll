@@ -53,7 +53,7 @@ export type EnqueueScrollProduction = (
   recipe: string,
   take: number,
   priority?: number,
-  /** The writer arm whose version the job names (D-477); MiniMax's unless named. */
+  /** The writer arm whose version the job names (D-477); a story's unless named. */
   arm?: WriterArm,
 ) => Promise<'queued' | 'already_queued'>;
 export const ENQUEUE_SCROLL_PRODUCTION = Symbol('content.enqueueScrollProduction');

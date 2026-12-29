@@ -34,7 +34,7 @@ export interface WriterPlanInput {
 }
 
 /**
- * The writer plan of a job: the document v3 writer for a recipe the library plan marks `scrollV3`: the whole Scroll in one reply
+ * The writer plan of a job: the document v3 writer for a recipe that has a plan (`old-plans.ts`): the whole Scroll in one reply
  * (arm (a), `writerRoleV3One`), compiled into a stored document v3. It is the only writer (the v1 and v2 writers are deleted, #815,
  * #818), so a subject that is not a library recipe, or whose plan is not a document v3 one, is refused before any request.
  */

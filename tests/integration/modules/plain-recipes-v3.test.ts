@@ -10,12 +10,10 @@ import { storeV1 } from '../support/stored-v1.js';
 import { storeV2 } from '../support/stored-v2.js';
 
 /**
- * The 33 recipes planned as document v3 Scrolls in #790 (the 32 plain v2 recipes and the v1 recipe `exoplanet-kinds`) change nothing a
- * reader is served. A recipe whose current revision is a v1 or v2 Scroll keeps serving it while its plan is v3, reads `not_started` for a v3
- * take (so an operator's `produce-library` run offers one), and is never commissioned by supply: only code recipes with no `scrollV2` and
- * no `scrollV3` are Create's to make. The model is a labelled CI fixture and the Scrolls are the stored fixtures.
+ * A recipe whose Scroll is still in an older form changes nothing a reader is served: that Scroll stays, the recipe reads `not_started` for a story,
+ * so an operator's `produce-library` offers one, and Create never commissions it. The Scrolls are the stored fixtures.
  */
-describe('Recipes planned as document v3 keep what they serve and are never commissioned by supply (#790; CI fixtures, real PostgreSQL)', () => {
+describe('Recipes whose Scroll is of an older form keep what they serve and are not commissioned by supply (CI fixtures, real PostgreSQL)', () => {
   let database: TestDatabase<Database>;
   beforeAll(async () => {
     database = await createTestDatabase<Database>('plain_recipes_v3');
@@ -36,19 +34,18 @@ describe('Recipes planned as document v3 keep what they serve and are never comm
   const chosenFor = (key: 'exoplanet-kinds' | 'seasons-elsewhere') =>
     chooseScrollRecipeIn(database.db, { topicId: RECIPES[key].topicId, facetId: RECIPES[key].facetId });
 
-  it('keeps serving the v1 Scroll of "exoplanet-kinds", reads not_started for a v3 take, and never commissions it', async () => {
+  it('keeps serving the v1 Scroll of "exoplanet-kinds", reads not_started for a story, and never commissions it', async () => {
     const key = 'exoplanet-kinds';
-    // The Scroll the library held before the plan marked the recipe: a v1 revision, stored as the v1 production job stored it.
+    // The Scroll the library held then: a v1 revision, stored as the v1 production job stored it.
     expect(await storeV1(database.db, key)).toMatchObject({ revision: 1 });
-    expect(RECIPES[key].scrollV3).toBeDefined();
     expect(await revisionOf(key)).toMatchObject({ status: 'admitted', revision: 1 });
     expect(await standingOf(key)).toMatchObject({ state: 'not_started', takes: 0 });
     expect(await chosenFor(key)).toEqual({ kind: 'none' });
   });
 
-  it('keeps serving the v2 Scroll of "seasons-elsewhere", reads not_started for a v3 take, and never commissions it', async () => {
+  it('keeps serving the v2 Scroll of "seasons-elsewhere", reads not_started for a story, and never commissions it', async () => {
     const key = 'seasons-elsewhere';
-    // The Scroll the library held before the plan marked the recipe v3: a released v2 revision, stored as the v2 production job stored it.
+    // The Scroll the library held then: a released v2 revision, stored as the v2 production job stored it.
     expect(await storeV2(database.db, key, { variant: 'plain' })).toMatchObject({ revision: 1 });
     const released = await makeReviewGate(database.db).release({
       assetId: TOPICS[key].assetId,
@@ -56,10 +53,8 @@ describe('Recipes planned as document v3 keep what they serve and are never comm
       decidedBy: 'cli:ci-reviewer',
     });
     expect(released).toMatchObject({ kind: 'released', revision: 1 });
-    expect(RECIPES[key]).not.toHaveProperty('scrollV2');
-    expect(RECIPES[key].scrollV3).toBeDefined();
     expect(await revisionOf(key)).toMatchObject({ status: 'admitted', revision: 1 });
-    // Its served v2 Scroll is not a document v3, so the recipe is `not_started` at the v3 production version: a library run offers take 1.
+    // Its served Scroll is not a story, so the recipe is `not_started`: a library run offers take 1.
     expect(await standingOf(key)).toMatchObject({ state: 'not_started', takes: 0 });
     expect(await chosenFor(key)).toEqual({ kind: 'none' });
   });
