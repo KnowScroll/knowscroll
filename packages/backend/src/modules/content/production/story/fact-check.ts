@@ -10,7 +10,7 @@ import { paragraphOfFault } from './word-faults.js';
  * Asks of every sentence whether the passages it rests on say it. A model gives the verdict and the proof; code looks the proof up, because
  * a model that is asked "is this true?" says yes too easily, and one that must quote does not.
  */
-export const FACT_CHECK_VERSION = 'story-fact-check.v7';
+export const FACT_CHECK_VERSION = 'story-fact-check.v8';
 
 export interface StorySentence {
   readonly number: number;

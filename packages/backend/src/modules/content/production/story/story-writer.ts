@@ -8,7 +8,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v11';
+export const STORY_WRITER_VERSION = 'story-writer.v12';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */

@@ -12,7 +12,7 @@ import { toStillMarks } from './sketch/to-drawing.js';
  * Draws one thing that the library lacks, as a small program that runs once (`sketch/`). It is looked at, kept under an id and a version, and
  * used again by the next story.
  */
-export const THING_MAKER_VERSION = 'thing-maker.v2';
+export const THING_MAKER_VERSION = 'thing-maker.v3';
 
 /** A drawing that uses less than this share of its sheet, in width and in height, was drawn small in a corner. */
 const LEAST_REACH = 0.6;

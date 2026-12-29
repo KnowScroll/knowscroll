@@ -7,7 +7,7 @@ import { ANSWER_RULES, EXAMPLES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInpu
  * Reads the draft as a bored stranger would and writes it again. A model that writes from research keeps too much of it, whatever it is
  * told; the same model sees that at once when the draft is somebody else's.
  */
-export const STORY_EDITOR_VERSION = 'story-editor.v8';
+export const STORY_EDITOR_VERSION = 'story-editor.v9';
 
 const RULES = `You are the last editor of a page that people open instead of a feed. You get the draft of a short true story, its plan, and the research behind it. The draft has the facts. You make it a story that nobody puts down, and you send back the whole text.
 

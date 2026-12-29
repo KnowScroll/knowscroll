@@ -12,7 +12,7 @@ import { heavyWords } from './word-faults.js';
  * The last hand on the words. A picture is stiff: it shows what our box of drawings holds. Words are not. So when the pictures are finished,
  * each page is told again as the moment that its picture shows.
  */
-export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v1';
+export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v2';
 
 const LEAST_PAGES = STORY_LIMITS.paragraphs.least;
 

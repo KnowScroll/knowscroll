@@ -6,7 +6,7 @@ import { boxOfDrawings } from './stage-guide.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The first step: find the story in the research, before any sentence is written. */
-export const STORY_PLAN_VERSION = 'story-plan.v8';
+export const STORY_PLAN_VERSION = 'story-plan.v9';
 
 const cites = z
   .array(z.string().regex(/^e\d{1,3}$/u))

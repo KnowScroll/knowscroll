@@ -42,14 +42,14 @@ async function drawSketch(
     drawings: [],
   });
   const write = (step: string, request = askForSketch(wanted)) => {
-    let names: 'told' | 'left-out' = 'told';
+    let slips: 'told' | 'let-pass' = 'told';
     return askOnce(ask, {
       name: step,
       request,
       read: async (reply) => {
         const order = { program: programOf(reply), pictures: stage.beats.length, canvas: CANVAS };
-        const read = readSketch(await eyes.record(order), wanted, names);
-        names = 'left-out';
+        const read = readSketch(await eyes.record(order), wanted, slips);
+        slips = 'let-pass';
         return read;
       },
       mend: (reply, faults) => askToMendSketch(wanted, programOf(reply), faults),

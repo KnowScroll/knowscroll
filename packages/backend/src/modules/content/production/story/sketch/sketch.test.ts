@@ -167,9 +167,18 @@ describe('reading a sketch', () => {
     expect(problems(PUMP, true)).toContain('nothing is yellow; the plate must be');
     expect(problems(PUMP.replace("'#14120D'", "'#FFD83A'"), true)).toBe('');
   });
+  it('is told once that everything on the sheet is small, whatever runs from edge to edge', () => {
+    const small = run(`function draw(ctx, u) {
+      ctx.fillRect(0, 300, 412, 40);
+      ctx.fillRect(180, 200, 20, 100); ctx.fillRect(260, 200, 20, 100); ctx.fillRect(200, [210, 260][u], 60, 20);
+    }`);
+    const told = readSketch(small, wanted());
+    expect(told.ok ? '' : told.faults[0]?.problem).toContain('100 wide and 100 high on a sheet of 412 by 340');
+    expect(readSketch(small, wanted(), 'let-pass')).toMatchObject({ ok: true });
+  });
   it('goes without a name that stays wrong', () => {
     const wrong = run(PUMP.replace("'AIR'", "'PRESSURE'"));
-    expect(readSketch(wrong, wanted(), 'left-out')).toMatchObject({ ok: true, value: { names: [[], []] } });
+    expect(readSketch(wrong, wanted(), 'let-pass')).toMatchObject({ ok: true, value: { names: [[], []] } });
   });
   describe('a name that the program put on a slip of paper', () => {
     const slip = "ctx.fillStyle = '#F2E8D0'; ctx.fillRect(170, 246, 50, 27);";
@@ -182,7 +191,7 @@ describe('reading a sketch', () => {
       expect(read.ok && read.value.marks.map(({ ink }) => ink)).toEqual(['fill', 'fill', 'fill', 'line']);
     });
     it('takes its slip and its line along when it is left out', () => {
-      const read = readSketch(run(named('PRESSURE')), wanted(), 'left-out');
+      const read = readSketch(run(named('PRESSURE')), wanted(), 'let-pass');
       expect(read.ok && read.value.marks.map(({ ink }) => ink)).toEqual(['fill', 'fill', 'fill']);
     });
     it('leaves a large thing alone that a name stands on', () => {

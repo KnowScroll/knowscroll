@@ -7,9 +7,10 @@ import { withNames } from './labels.js';
 import type { Recorded } from './record-program.js';
 import { replay, type DrawnPicture } from './replay.js';
 import { asWritten, toDrawing } from './to-drawing.js';
+import { tooSmall } from './too-small.js';
 
 /** Draws how one thing works, as a small program. The program is run once, and only what it draws is kept. */
-export const SKETCH_WRITER_VERSION = 'sketch-writer.v3';
+export const SKETCH_WRITER_VERSION = 'sketch-writer.v4';
 
 /** Fewer marks than this is an empty sheet with something forgotten on it. */
 const LEAST_MARKS = 3;
@@ -111,6 +112,12 @@ function withoutWrongNames(picture: DrawnPicture, text: string): DrawnPicture {
   return withNames(picture, (word) => right.includes(word));
 }
 
+const sizeFaults = (pictures: readonly DrawnPicture[]): readonly Fault[] =>
+  pictures.flatMap((picture, u) => {
+    const problem = tooSmall(picture);
+    return problem === null ? [] : [{ at: `u = ${String(u)}`, problem }];
+  });
+
 function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
   return pictures.flatMap(({ marks, words }, u): Fault[] => {
     const at = `u = ${String(u)}`;
@@ -125,20 +132,24 @@ function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
 }
 
 /**
- * What a program drew, as it is kept, or what is wrong with it. A wrong name is worth telling once (`names: 'told'`); after that the picture
- * goes without it (`'left-out'`), because a story is not lost for a label.
+ * What a program drew, as it is kept, or what is wrong with it. A wrong name and a small drawing are worth telling once (`slips: 'told'`). After
+ * that the picture goes without the name, and whoever looks at it says whether it is too small, because a story is not lost for either.
  */
 export function readSketch(
   recorded: Recorded,
   { stage, story }: SketchToDraw,
-  names: 'told' | 'left-out' = 'told',
+  slips: 'told' | 'let-pass' = 'told',
 ): StepResult<SketchDrawing> {
   if (recorded.kind === 'stopped')
     return { ok: false, faults: [{ at: 'the program', problem: `it stops: ${recorded.why}` }] };
   const text = textOf(story);
   const drawn = recorded.pictures.map((commands) => withNames(replay(commands), () => true));
-  const pictures = names === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
-  const faults = [...pictureFaults(pictures), ...nameFaults(pictures, text)];
+  const pictures = slips === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
+  const faults = [
+    ...pictureFaults(pictures),
+    ...(slips === 'told' ? sizeFaults(pictures) : []),
+    ...nameFaults(pictures, text),
+  ];
   if (faults.length > 0) return { ok: false, faults };
   const drawing = withRightYellow(toDrawing(pictures, text), stage.thread);
   if (drawing === null)
