@@ -109,7 +109,22 @@ const MAPS = `MAPS: places seen from above, for journeys and for things that spr
 - A journey by ship needs the land "open-sea": there every place has its own shore.
 - At most ${String(L.mapPlaces)} places, each a town, a house or a point: never the land, the island or the country itself. Directions must be true.`;
 
-const SKETCHES = `SKETCHES: pictures drawn for this story alone. Take one for how a thing works: a machine cut open, a wall inside a body, the sea and the moon from the side. Take one too for a page that turns on something the list has not got, seen from near: the one gap in a wall of little pictures, two men who push a shirt down a hole in the ground. Most stories have a sketch on two to six pages, and none has only sketches. None for how a thing works when the text does not say it.
+/**
+ * What the one who draws the sketches draws well. Of 14 sketches with a person in them that small models made, a careful reviewer called 9
+ * false or unreadable, and 8 of 25 without one. A large model had 45 with people, and all were good.
+ */
+export type Sketches = 'of-things' | 'of-anything';
+
+const WHEN_TO_SKETCH: Readonly<Record<Sketches, string>> = {
+  'of-things':
+    'Take one too for a page that turns on one thing the list has not got, seen from near: the one gap in a wall of little pictures. Never for people: whoever stands, walks or works is in a scene, and a sketch has a hand or an arm in it at most. Most stories have a sketch on two to four pages, and a story in which nothing has to be explained has none.',
+  'of-anything':
+    'Take one too for a page that turns on something the list has not got, seen from near: the one gap in a wall of little pictures, two men who push a shirt down a hole in the ground. Most stories have a sketch on two to six pages, and none has only sketches.',
+};
+
+const sketches = (
+  of: Sketches,
+): string => `SKETCHES: pictures drawn for this story alone. Take one for how a thing works: a machine cut open, a wall inside a body, the sea and the moon from the side. ${WHEN_TO_SKETCH[of]} None for how a thing works when the text does not say it.
 {"kind": "sketch", "sheet": "paper", "words": "a pump, cut open from top to bottom", "thread": true, "beats": [{"p": "p5", "shows": "..."}, ...]}
 - You do not draw it. Somebody who knows the text draws one picture for each beat, from your words alone. "shows" says what is to be seen when the page is read: which parts, what lies in what, what is above and what on the left, and what has moved since the picture before. Two to four plain sentences.
 - The first beat names every part that is there, and how large it is beside the others. The later ones say what changed and what stayed. All beats show the same thing from the same side. The same thing on the next pages belongs in the same sketch, not in a second one.
@@ -138,12 +153,12 @@ export const boxOfDrawings = (): string =>
   ].join('\n');
 
 /** Everything a model must know to write a staging. */
-export const stageGuide = (): string =>
+export const stageGuide = (of: Sketches): string =>
   [
     SCENES,
     `THE THINGS a scene can show. One with "thread" beside it can be the yellow thing.\n${thingsWhere((entry) => entry.ofBody !== true)}`,
     `Only in the place "body":\n${thingsWhere((entry) => entry.ofBody === true)}`,
     MAPS,
-    SKETCHES,
+    sketches(of),
     WORDS_IN_PICTURES,
   ].join('\n\n');

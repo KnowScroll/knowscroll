@@ -6,7 +6,7 @@ import { arePublishable } from './picture-check.js';
 import { drawSketches, undrawn, type MadeSketch } from './sketch/draw-sketches.js';
 import { CANVAS } from './sketch/record-program.js';
 import { programOf } from './sketch/sketch-writer.js';
-import type { StageWriterInput, WrittenStaging } from './stage-writer.js';
+import type { StoryToShow, WrittenStaging } from './stage-writer.js';
 import { askForThing, askToMendThing, readThing, type ThingToMake } from './thing-maker.js';
 
 /** Where a thing is looked at alone: a place that does not say what it is. */
@@ -47,7 +47,7 @@ export interface MadeThing {
 async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake): Promise<MadeThing> {
   const { id } = asked;
   const { words } = asked.thing;
-  const what: StageWriterInput = {
+  const what: StoryToShow = {
     title: 'One thing',
     pages: [{ id: 'p1', text: `This is ${words}.`, see: words, quote: false }],
     thread: { object: '', opens: '', closes: '' },
@@ -100,7 +100,7 @@ export const madeInBoth = (one: Made, other: Made): Made => ({
 export async function drawMissing(
   ask: Ask,
   eyes: Eyes,
-  story: StageWriterInput,
+  story: StoryToShow,
   { staging, wanted }: WrittenStaging,
   known: Made,
   name: string,

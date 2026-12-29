@@ -1,7 +1,7 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
 import { askOnce, NoVerdict, type Ask } from '../ask.js';
 import { readVerdicts, type Verdicts } from '../picture-check.js';
-import type { StageWriterInput } from '../stage-writer.js';
+import type { StoryToShow } from '../stage-writer.js';
 import { askedAgain, type StepRequest, type StepResult } from '../step.js';
 
 /**
@@ -58,7 +58,7 @@ const counted = (picture: number): string => `p${String(picture + 1)}`;
 
 /** Asks about pictures of one program. */
 function askWhetherSketchIsRight(
-  { title, pages }: StageWriterInput,
+  { title, pages }: StoryToShow,
   drawn: readonly (readonly [string, SketchedPage])[],
   program: string,
 ): StepRequest {
@@ -88,7 +88,7 @@ function readSketchVerdicts(reply: string, drawn: readonly (readonly [string, Sk
 export async function checkSketches(
   ask: Ask,
   step: string,
-  story: StageWriterInput,
+  story: StoryToShow,
   sketched: SketchedPages,
 ): Promise<Verdicts> {
   const pages = Object.entries(sketched);

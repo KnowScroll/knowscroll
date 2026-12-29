@@ -11,6 +11,7 @@ describe('the approved story', () => {
       title,
       pages: paragraphs.map(({ id, text, kind }) => ({ id, text, see: text, quote: kind === 'quote' })),
       thread: { object: 'the strongbox', opens: 'It leaves.', closes: 'It stays.' },
+      sketches: 'of-things' as const,
     };
     expect(readPictures(JSON.stringify({ thread: approved.thread, stages: approved.stages }), input)).toMatchObject({
       ok: true,

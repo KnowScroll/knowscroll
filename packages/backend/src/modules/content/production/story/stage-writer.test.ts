@@ -2,7 +2,8 @@ import { STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
 import { checkStaging } from '@knowscroll/scroll-model/admission';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PAGES, EXAMPLE_SKETCHES, EXAMPLE_STAGING } from './stage-examples.js';
-import { askForPictures, layPictures, readPictures, type StageWriterInput } from './stage-writer.js';
+import { layPictures } from './lay-pictures.js';
+import { askForPictures, readPictures, type StageWriterInput } from './stage-writer.js';
 import { page, problems } from './passages.fixture.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 
@@ -22,6 +23,7 @@ describe('the examples the model is shown', () => {
       title: 'How it works',
       pages: sketches.flatMap(({ beats }) => beats.map(({ p }) => page(p, 'Something moves.'))),
       thread: { object: '', opens: '', closes: '' },
+      sketches: 'of-things',
     };
     const read = readPictures(
       JSON.stringify({ thread: 'air', stages: sketches.map((each) => ({ ...each, thread: true })) }),
@@ -36,6 +38,7 @@ describe('the pictures step', () => {
     title: 'The dark lamp',
     pages: [page('p1', 'The lamp stood on a rock.'), page('p2', 'One night it went dark.')],
     thread: { object: 'the lamp', opens: 'It burns.', closes: 'It is dark.' },
+    sketches: 'of-things',
   };
   const scene = {
     kind: 'scene',
@@ -129,6 +132,7 @@ describe('the pictures step', () => {
   });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
+    const anything = askForPictures({ ...input, sketches: 'of-anything' }).system;
     for (const word of [
       '- lighthouse (lit turns the beam). state: dark | lit; parts: lamp, door; thread; only outdoors; after 1600',
       '- gravestone: a rounded headstone with a cross on it (',
@@ -142,7 +146,10 @@ describe('the pictures step', () => {
     ])
       expect(system).toContain(word);
     // A role holds this much (`reasoning`), and a rule that is cut off is lost.
-    expect(system.length).toBeLessThan(32_768);
+    for (const rules of [system, anything]) expect(rules.length).toBeLessThan(32_768);
+    // Whoever draws people badly is not shown an example with two of them.
+    expect(system).not.toContain('two men who push');
+    expect(anything).toContain('two men who push');
   });
 });
 

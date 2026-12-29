@@ -4,7 +4,7 @@ import type { SketchDrawing, SketchStage, Staging } from '@knowscroll/scroll-mod
 import { askOnce, ROOM, type Ask } from '../ask.js';
 import type { Eyes, Looked } from '../look-at-pictures.js';
 import { badness, pictureFaults } from '../picture-check.js';
-import type { StageWriterInput } from '../stage-writer.js';
+import type { StoryToShow } from '../stage-writer.js';
 import { CANVAS } from './record-program.js';
 import { checkSketches, type SketchedPage, type SketchedPages } from './sketch-check.js';
 import { askForSketch, askToMendSketch, programOf, readSketch, weightOf, type SketchToDraw } from './sketch-writer.js';
@@ -104,7 +104,7 @@ const shareOf = ({ stages }: Staging): number =>
 export async function drawSketches(
   ask: Ask,
   eyes: Eyes,
-  story: StageWriterInput,
+  story: StoryToShow,
   staging: Staging,
   known: readonly MadeSketch[],
   name: string,

@@ -10,8 +10,9 @@ import {
 import { z } from 'zod';
 import { pageLines, type Page } from './pages.js';
 import { EXAMPLE_PAGES, EXAMPLE_SKETCHES, EXAMPLE_STAGING } from './stage-examples.js';
-import { stageGuide } from './stage-guide.js';
+import { stageGuide, type Sketches } from './stage-guide.js';
 import { fitStage } from './stage-fit.js';
+import { sketchedPeople } from './sketched-people.js';
 import { threadThatCanBe, withThread } from './stage-thread.js';
 import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
@@ -52,17 +53,16 @@ const StageReplyShape = z.strictObject({
   make: z.record(z.string().regex(/^[a-z][a-z0-9-]{1,30}$/u), WantedThing).optional(),
 });
 const Fields = z.record(z.string(), z.unknown());
-/** What can be read of an answer before it is judged, and of a repair, which sends only what it changes. */
-const Loose = z.looseObject({
-  stages: z.union([z.array(z.unknown()), Fields]).optional(),
-  make: Fields.optional(),
-});
 
-export interface StageWriterInput {
+/** A story whose words are finished, as whoever draws or checks its pictures sees it. */
+export interface StoryToShow {
   readonly title: string;
   readonly pages: readonly Page[];
   /** What the story plan said about the one yellow thing. */
   readonly thread: { readonly object: string; readonly opens: string; readonly closes: string };
+}
+export interface StageWriterInput extends StoryToShow {
+  readonly sketches: Sketches;
 }
 
 /** A staging that is right, and the things that still have to be drawn for it. */
@@ -71,8 +71,9 @@ export interface WrittenStaging {
   readonly wanted: Readonly<Record<string, WantedThing>>;
 }
 
-const RULES =
-  (): string => `You decide what a reader sees while they read a short true story on a phone. The words are finished. It is a picture book: one picture for each page fills the top of the screen. You choose what is in it. Our code draws it, in the manner of a linocut: black shapes, cut lines, a few quiet colours, and one yellow thing.
+const rulesFor = (
+  sketches: Sketches,
+): string => `You decide what a reader sees while they read a short true story on a phone. The words are finished. It is a picture book: one picture for each page fills the top of the screen. You choose what is in it. Our code draws it, in the manner of a linocut: black shapes, cut lines, a few quiet colours, and one yellow thing.
 
 WHAT MAKES IT GOOD
 - Beside each page stands [picture: ...], which says what its picture has to show. Show that, and all of it that counts: who, doing what, with what, where. When it cannot be shown so, show the same moment in another way, literally. Not an idea, not a symbol, not an instrument that stands for something.
@@ -91,7 +92,7 @@ WHAT MAKES IT GOOD
 - Experts, judges and officers are never a crowd from the street.
 - Somebody who comes back looks as they did before: in a sketch say again what they wear, their hair and their age.
 
-${stageGuide()}
+${stageGuide(sketches)}
 
 IF THE LIBRARY LACKS A THING that the story cannot do without, ask for it, at most ${String(MOST_WANTED)}: "make": {"harp": {"words": "a small wooden harp with seven strings", "height": 40, "rest": "ground"}} and use it as {"drawn": "harp"}. It is one solid object that a grown-up knows by its outline: a harp, a snail shell, a gas mask. Never a group, a place, a liquid, a cloud or a person, and never what happened to a thing ("a torn roof"). A grown-up is 46 high. "rest" is ground, water, table (small enough to lie on one) or air. It will be drawn from those words alone, and it has no states. First look whether the library has it under another name.
 
@@ -111,7 +112,7 @@ THE ANSWER is one JSON object and nothing else: {"thread": "...", "stages": [...
 export function askForPictures(input: StageWriterInput): StepRequest {
   const { object, opens, closes } = input.thread;
   return {
-    system: RULES(),
+    system: rulesFor(input.sketches),
     reply: 'json',
     user: `THE STORY\n${input.title}\n${pageLines(input.pages)}\n\nTHE THREAD\n${object}. First: ${opens} Last: ${closes}`,
   };
@@ -240,7 +241,11 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
     input.pages,
   );
   const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
-  if (checked.ok && slips === 'told') faults.push(...frameFaults(checked.staging));
+  if (checked.ok && slips === 'told')
+    faults.push(
+      ...frameFaults(checked.staging),
+      ...(input.sketches === 'of-things' ? sketchedPeople(checked.staging) : []),
+    );
   if (checked.ok) faults.push(...heldPictures(checked.staging));
   return checked.ok && faults.length === 0
     ? { ok: true, value: { staging: checked.staging, wanted } }
@@ -260,59 +265,4 @@ export function readPictures(
   const shape = StageReplyShape.safeParse(withPlainIds(json.value));
   if (!shape.success) return { ok: false, faults: shapeFaults(shape.error.issues) };
   return judge(shape.data, input, slips);
-}
-
-/** One thing sent alone is that thing put right. What the beats still show, and were not sent again, is still there. */
-function thingsOfBoth(before: Readonly<Record<string, unknown>>, after: Readonly<Record<string, unknown>>): object {
-  const [had, sent] = [Fields.safeParse(before.things), Fields.safeParse(after.things)];
-  if (!had.success || !sent.success || after.beats !== undefined) return {};
-  const beats = JSON.stringify(before.beats);
-  const shown = Object.entries(had.data).filter(([id]) => beats.includes(`"${id}"`));
-  return { things: { ...Object.fromEntries(shown), ...sent.data } };
-}
-
-/** A repair names what it changes: a whole stage or thing, or single fields of one. */
-function laidOver(old: unknown, mend: unknown): unknown {
-  if (mend === undefined) return old;
-  const [before, after] = [Fields.safeParse(old), Fields.safeParse(mend)];
-  // A stage that says of what kind it is comes whole: what it leaves out is gone.
-  if (!before.success || !after.success || after.data.kind !== undefined) return mend;
-  return { ...before.data, ...after.data, ...thingsOfBoth(before.data, after.data) };
-}
-
-const Named = z.looseObject({ beats: z.array(z.looseObject({ p: z.string() })) });
-const paragraphsIn = (stage: unknown): string => (Named.safeParse(stage).data?.beats ?? []).map(({ p }) => p).join();
-
-/**
- * The mended stages by the place of the stage each one mends. A model miscounts its stages, but not its paragraphs: a stage that has all the
- * paragraphs of another one is meant for that one.
- */
-function byPlace(old: readonly unknown[], mended: Readonly<Record<string, unknown>>): ReadonlyMap<number, unknown> {
-  const places = old.map(paragraphsIn);
-  return new Map(
-    Object.entries(mended).map(([index, stage]) => {
-      const told = paragraphsIn(stage);
-      const meant = told === '' ? -1 : places.indexOf(told);
-      return [meant < 0 ? Number(index) : meant, stage] as const;
-    }),
-  );
-}
-
-/** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
-export function layPictures(before: string, reply: string): string {
-  const [old, json] = [readJsonReply(before), readJsonReply(reply)];
-  const [base, mend] = [Loose.safeParse(old.ok ? old.value : null), Loose.safeParse(json.ok ? json.value : null)];
-  if (!base.success || !mend.success) return reply;
-  const { stages, make, thread, ...rest } = mend.data;
-  const oldStages = Array.isArray(base.data.stages) ? base.data.stages : [];
-  const things = Object.keys({ ...base.data.make, ...make });
-  const mended = byPlace(oldStages, Array.isArray(stages) || stages === undefined ? {} : stages);
-  return JSON.stringify({
-    ...base.data,
-    ...rest,
-    // Some answer "thread": true, and mean that it stays.
-    ...(typeof thread === 'string' ? { thread } : {}),
-    stages: Array.isArray(stages) ? stages : oldStages.map((stage, index) => laidOver(stage, mended.get(index))),
-    make: Object.fromEntries(things.map((name) => [name, laidOver(base.data.make?.[name], make?.[name])])),
-  });
 }

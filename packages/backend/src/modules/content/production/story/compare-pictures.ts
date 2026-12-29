@@ -3,11 +3,11 @@ import { askOnce, NoVerdict, type Ask } from './ask.js';
 import { askedAgain } from './step.js';
 import { askWhetherRight, readVerdicts, worseOf, type Seen, type Verdicts } from './picture-check.js';
 import type { Reader } from './picture-readers.js';
-import type { StageWriterInput } from './stage-writer.js';
+import type { StoryToShow } from './stage-writer.js';
 
 /** The pictures of these pages, to be held against their words. */
 export interface Comparison {
-  readonly input: StageWriterInput;
+  readonly input: StoryToShow;
   readonly staging: Staging;
   readonly asked: readonly string[];
   /** What a stranger saw in the pictures that a model built itself. */

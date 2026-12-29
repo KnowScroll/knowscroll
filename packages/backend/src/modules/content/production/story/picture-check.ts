@@ -2,7 +2,7 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 import { castOfPictures, describeStaging, PLACES, type PlaceEntry, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { READER_RULES, type Reader } from './picture-readers.js';
-import type { StageWriterInput } from './stage-writer.js';
+import type { StoryToShow } from './stage-writer.js';
 import { readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /**
@@ -116,7 +116,7 @@ const behindIn = (staging: Staging): Readonly<Record<string, string>> =>
 
 /** Asks one reader whether the pictures of these pages go with their words. `seen` holds what a stranger saw in the ones a model built. */
 export function askWhetherRight(
-  input: StageWriterInput,
+  input: StoryToShow,
   staging: Staging,
   asked: readonly string[],
   seen: Seen,

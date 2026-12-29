@@ -12,7 +12,7 @@ import {
 } from './picture-check.js';
 import type { Reader } from './picture-readers.js';
 import type { Recorded, RecordingOrder } from './sketch/record-program.js';
-import type { StageWriterInput } from './stage-writer.js';
+import type { StoryToShow } from './stage-writer.js';
 
 /** What the making needs to look at its own pictures: somebody who draws them, a model that can see, and room for its questions. */
 export interface Eyes {
@@ -48,7 +48,7 @@ async function seeOnce(eyes: Eyes, step: string, stills: readonly Still[]): Prom
 export async function lookAt(
   ask: Ask,
   eyes: Eyes,
-  input: StageWriterInput,
+  input: StoryToShow,
   staging: Staging,
   name: string,
   before: Looked | null,

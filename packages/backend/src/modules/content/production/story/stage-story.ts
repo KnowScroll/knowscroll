@@ -1,19 +1,20 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, failed, ROOM, type Answered, type Ask, type Unfinished } from './ask.js';
 import { drawMissing, isWholeDrawn, madeInBoth, NOTHING_MADE, notUsable, type Made } from './draw-missing.js';
+import { layPictures } from './lay-pictures.js';
 import { betterOfTwo, type Try } from './better-of-two.js';
 import { lookAt, lookedAtAll, lookedAtBoth, type Eyes, type Looked } from './look-at-pictures.js';
 import type { ToldStory } from './make-story.js';
 import { pagesOf } from './pages.js';
 import { arePublishable, badness, pictureFaults, withRepeats, type Seen, type Verdicts } from './picture-check.js';
 import { READERS } from './picture-readers.js';
+import type { Sketches } from './stage-guide.js';
 import { sketchedPages } from './sketch/draw-sketches.js';
 import type { SketchedPages } from './sketch/sketch-check.js';
 import {
   askForPictures,
   askToMendPictures,
   askToMendWhatWasSeen,
-  layPictures,
   readPictures,
   type StageWriterInput,
   type WrittenStaging,
@@ -34,8 +35,9 @@ export async function stageStory(
   ask: Ask,
   eyes: Eyes,
   { plan, story }: ToldStory,
+  sketches: Sketches = 'of-things',
 ): Promise<({ readonly kind: 'staged' } & StagedPages) | Unfinished> {
-  const input: StageWriterInput = { title: story.title, pages: pagesOf(story), thread: plan.thread };
+  const input: StageWriterInput = { title: story.title, pages: pagesOf(story), thread: plan.thread, sketches };
   const written = await writePictures(ask, input, 'pictures', askForPictures(input));
   if (!written.result.ok) return failed('pictures', written.result.faults);
   const drawn = await drawMissing(ask, eyes, input, written.result.value, NOTHING_MADE, 'first');
