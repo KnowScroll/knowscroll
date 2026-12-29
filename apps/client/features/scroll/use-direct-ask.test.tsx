@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import type { ContentRequestStatus } from '@knowscroll/contracts';
-import { DisplayProvider } from '@knowscroll/ui';
+import { DisplayProvider, type ReaderPlace } from '@knowscroll/ui';
 import { RequestNotice } from '../encounter/encounter-notices';
 import { id } from '../encounter/encounter-session.fixture';
 import { requestHarness } from '../requests/request-session.fixture';
@@ -28,8 +28,9 @@ const paragraphs = scroll.document.paragraphs.map((paragraph) => paragraph.id);
 
 const harness = requestHarness();
 let latest: ReturnType<typeof useDirectAsk>;
-/** The paragraph on screen the probe asks from; a test changes it before it mounts. */
-let place: string | undefined = paragraphs[1];
+const second: ReaderPlace = { kind: 'paragraph', stopId: paragraphs[1]! };
+/** Where the reader is when the probe asks; a test changes it before it mounts. */
+let place: ReaderPlace = second;
 
 function Probe() {
   const direct = useDirectAsk(harness.scope, scroll, () => place);
@@ -119,7 +120,7 @@ describe('Ask on a Scroll’s own address (D-262)', () => {
 
 describe('where a question on a Scroll’s own address is anchored', () => {
   afterEach(() => {
-    place = paragraphs[1];
+    place = second;
   });
 
   async function opened() {
@@ -139,13 +140,13 @@ describe('where a question on a Scroll’s own address is anchored', () => {
     expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs[1] });
   });
 
-  it('anchors it to the last paragraph where none is on screen', async () => {
-    place = undefined;
+  it('anchors it to the first paragraph on the cover', async () => {
+    place = { kind: 'cover' };
     await opened();
     await act(() => {
       expect(latest.openAsk()).toBe(true);
     });
-    expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs.at(-1) });
+    expect(latest.session.getState().anchor).toEqual({ stopId: paragraphs[0] });
   });
 
   it('opens “Make it a full Scroll” at the paragraph a Quick answer was asked at, with the words as the first draft', async () => {

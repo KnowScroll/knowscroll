@@ -125,8 +125,7 @@ export function StoryReader(props: StoryReaderProps) {
   useImperativeHandle(
     props.handleRef,
     () => ({
-      // On the cover the first paragraph is the nearest place that has a name.
-      capture: () => ({ stopId: stopId ?? scroll.paragraphs[0]?.id ?? '' }),
+      capture: () => (stopId === undefined ? { kind: 'cover' } : { kind: 'paragraph', stopId }),
       jumpToStop: (id) => {
         const index = scroll.paragraphs.findIndex((each) => each.id === id);
         if (index >= 0) goTo(index + 1);

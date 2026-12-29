@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { readScroll } from '@knowscroll/scroll-model';
+import { createRef } from 'react';
 import { AppState, Text } from 'react-native';
 import { DisplayProvider } from '../../display/display';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import type { createLate as createLateType } from './late';
 import { StoryCover } from './story-cover';
 import { StoryReader, type StoryReaderProps } from './story-reader';
+import type { ReaderHandle } from '../reader/reader-commands';
 
 // Jest has no `import()`, so the drawings of a phone are handed over directly.
 jest.mock('./stage/load-stage', () => {
@@ -130,6 +132,19 @@ it('opens at the paragraph it is told to, and an unknown one opens it at its cov
   await act(() => screen.unmount());
   await show({ onStopChange, initialStopId: 'nobody' });
   expect(onStopChange).toHaveBeenLastCalledWith(undefined);
+});
+
+it('says that the reader is on the cover, which is no paragraph, and otherwise which one is being read', async () => {
+  const handleRef = createRef<ReaderHandle>();
+  const page = () => screen.getByTestId('story-page');
+  await show({ handleRef });
+  expect(handleRef.current!.capture()).toEqual({ kind: 'cover' });
+  await fireEvent.scroll(page(), scrolledTo(500));
+  await waitFor(() => expect(handleRef.current!.capture()).toEqual({ kind: 'paragraph', stopId: firstId }));
+  await fireEvent.scroll(page(), scrolledTo(99_999));
+  await waitFor(() => expect(handleRef.current!.capture()).toEqual({ kind: 'paragraph', stopId: lastId }));
+  await fireEvent.scroll(page(), scrolledTo(0));
+  await waitFor(() => expect(handleRef.current!.capture()).toEqual({ kind: 'cover' }));
 });
 
 it('offers what comes next, or what the screen puts at the end instead', async () => {

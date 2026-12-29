@@ -13,6 +13,8 @@ interface ScrollLocalPosition {
 }
 
 export type PrivatePosition = { kind: 'scroll'; value: ScrollLocalPosition } | ({ kind: 'reel' } & ReelLocalPosition);
+/** What a surface says when it is asked where the person is. The cover of a Scroll is a place in it, and none to come back to later. */
+export type CapturedPlace = PrivatePosition | { readonly kind: 'cover' };
 export type EncounterEntry = {
   readonly offer: EncounterOffer;
   readonly exposureId: string;
@@ -33,7 +35,7 @@ export type EncounterEntry = {
   /** Opened from a cover of this hand (#745): Back returns to that cover while the hand can still be opened. */
   fromCover?: { readonly handId: string; readonly index: number };
   /** Bound only while the actual renderer is mounted. Capture happens before pause/unmount. */
-  surface?: { capture(): PrivatePosition | undefined; pause(): void };
+  surface?: { capture(): CapturedPlace | undefined; pause(): void };
 } & (
   | { kind: 'scroll'; scroll: OpenedScroll; recorder: ScrollRecorder }
   | {
@@ -105,12 +107,16 @@ export function createEncounterHistory(
   const capture = () => {
     const entry = current();
     if (!entry || ended) return;
-    const position = entry.surface?.capture();
-    if (scope.active && position) {
-      entry.position = position;
-      onCapture?.(entry, position);
-      if (!entry.keepOrigin) writeResume(scope, entry.offer.assetId, entry.offer.assetRevision, position);
+    const place = entry.surface?.capture();
+    if (!scope.active || !place) return;
+    if (place.kind === 'cover') {
+      // It opens at its cover again. A place from earlier reading stays on the device: seeing the cover is not reading.
+      entry.position = undefined;
+      return;
     }
+    entry.position = place;
+    onCapture?.(entry, place);
+    if (!entry.keepOrigin) writeResume(scope, entry.offer.assetId, entry.offer.assetRevision, place);
   };
   const park = () => {
     const entry = current();

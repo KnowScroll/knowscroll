@@ -9,6 +9,7 @@ import { DirectActivateExposureResponseSchema } from '@knowscroll/contracts';
 import { parseScrollDocument } from '@knowscroll/client-core';
 import type { ExposureDocumentResponse } from '@knowscroll/contracts';
 import type { Scroll } from '@knowscroll/scroll-model';
+import type { ReaderPlace } from '@knowscroll/ui';
 import { SCROLL_CAPABILITIES } from './capabilities';
 
 /** A Scroll the server opened for this person: its document, and the lineage the recorder's observations carry. */
@@ -26,6 +27,11 @@ export interface OpenedScroll {
 /** The ids a position in this Scroll can name: those of its paragraphs. */
 export function positionIds({ document }: OpenedScroll): readonly string[] {
   return document.paragraphs.map((paragraph) => paragraph.id);
+}
+
+/** The paragraph a question is about: the one being read, or on the cover the first. */
+export function stopToAsk(scroll: OpenedScroll, place: ReaderPlace | undefined): string | undefined {
+  return place?.kind === 'paragraph' ? place.stopId : positionIds(scroll)[0];
 }
 
 /**
