@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import type { NavigationOutcome } from '@knowscroll/contracts';
+import { SCROLL_SCHEMA } from '@knowscroll/scroll-model';
 import { textCapabilities } from '../support/scroll.js';
 import { setRecording } from '../support/recording-person.js';
 import { seedFriend } from '../support/talk.js';
@@ -21,8 +22,8 @@ import { activatedMsAgo, reelReading, scrollReading, type ReadingKind } from './
 import type { Rng } from './rng.js';
 import type { SimWorld } from './world.js';
 
-/** A client that renders both formats, as the app's encounter controller does. */
-const CAPABILITIES = { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+/** A client that renders both formats, as the app's encounter controller does. The library's Scrolls are all v4. */
+const CAPABILITIES = { ...textCapabilities, documentSchemas: [SCROLL_SCHEMA, 'reel-document.v1'] };
 
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
 

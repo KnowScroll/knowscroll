@@ -25,7 +25,7 @@ describe('reading a scroll-document.v4', () => {
   let world: GeographyWorld;
   let story: StoredStory;
   const recipe = RECIPES.tides;
-  const facetIds = [recipe.facetId, recipe.supportingFacetId].sort();
+  const facetIds = [recipe.facetId, recipe.supportingFacetId].filter((facet) => facet !== undefined).sort();
   beforeAll(async () => {
     world = await geographyWorld('story_reading');
     const { db } = world.database;
