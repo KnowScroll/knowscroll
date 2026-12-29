@@ -1,11 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
-import {
-  declaredCoverSchemas,
-  OFFER_COVER_V3_SCHEMA,
-  type EncounterOffer,
-  type ExposureContextResponse,
-} from '@knowscroll/contracts';
+import { OFFER_COVER_V3_SCHEMA, type EncounterOffer, type ExposureContextResponse } from '@knowscroll/contracts';
 import { coverOf as firstPictureOf, readingMinutesOf, Scroll } from '@knowscroll/scroll-model';
 
 export const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -115,7 +110,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
   /** How many hands discovery has dealt: hand `k` is the Scrolls from `k * size` on. */
   let dealt = 0;
   const handSize = options.covers?.hand;
-  let declaredCovers: ReturnType<typeof declaredCoverSchemas> = [];
+  let coversDeclared = false;
   /** The Part each entry is, once a series step has been taken to it (the first is Part 1). */
   const partOf = new Map<number, number>();
   const partAt = (n: number) => partOf.get(n) ?? 1;
@@ -222,9 +217,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
       summary: storyAt(n).dek,
       language: 'en',
     },
-    ...(options.covers?.absent !== true && declaredCovers.includes(OFFER_COVER_V3_SCHEMA) && kind === 'scroll'
-      ? { cover: coverOf(n) }
-      : {}),
+    ...(options.covers?.absent !== true && coversDeclared && kind === 'scroll' ? { cover: coverOf(n) } : {}),
     relation:
       partAt(n) > 1
         ? { kind: 'series_step', seriesId: 'ci-series', seriesRevision: 1, part: partAt(n) }
@@ -287,9 +280,10 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     // A session declares what it can draw when it opens; a move within it carries no declaration and keeps that one.
     if (path === '/v1/experience/open')
-      declaredCovers = declaredCoverSchemas(
-        (body.capabilities as { documentSchemas?: string[] } | undefined)?.documentSchemas ?? [],
-      );
+      coversDeclared =
+        (body.capabilities as { documentSchemas?: string[] } | undefined)?.documentSchemas?.includes(
+          OFFER_COVER_V3_SCHEMA,
+        ) ?? false;
     if (path === '/v1/account/features') {
       await route.fulfill({
         json: { version: 'account-features.v1', madeToOrder: options.madeToOrder !== false },
