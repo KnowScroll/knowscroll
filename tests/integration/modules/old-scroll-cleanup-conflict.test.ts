@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeReviewGate, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
 import { cleanupOldScrolls } from '../../../apps/worker/src/old-scroll-cleanup.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
@@ -29,14 +27,7 @@ const operator = 'cli:ci-reviewer';
 
 describe('the cleanup holds an asset left with a rejected v3, repairs the ones it withdrew, and refused takes do not count (real PostgreSQL)', () => {
   // The recorded Orrin reply is written to the spike's Seasons plan: for this file the recipe takes it, and gets its own plan back after.
-  const planned = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const ownPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = spikePlanV3(key);
-  });
-  afterAll(() => {
-    planned.scrollV3 = ownPlan;
-  });
+  planOldScrolls([key]);
 
   let database: TestDatabase<Database>;
   beforeEach(async () => {

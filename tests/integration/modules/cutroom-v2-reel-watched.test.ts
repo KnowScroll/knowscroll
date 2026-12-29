@@ -6,6 +6,7 @@ import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { activatedAgo } from '../support/observations.js';
 import { playbackRandom, recordPlayback } from '../support/reel-playback.js';
 import { textCapabilities } from '../support/scroll.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * Watching a cutroom-v2 Reel counts toward formation (#912, #906, #674; evidence `reel-segment-seen.v1`, D-471). The Reel's coverage
@@ -39,6 +40,25 @@ describe('watching a cutroom-v2 Reel (real PostgreSQL CI fixtures)', () => {
       world.database.db,
       { twin, shots: SHOTS },
       { explanationUnitId: twin.unit, topicId: topic, facetId: facet, supportingFacetId: otherFacet },
+    );
+    expect(reel.outcome).toMatchObject({ kind: 'admitted' });
+    return reel;
+  }
+
+  /** The same for a story: each shot cites a claim that one of its paragraphs rests on. */
+  async function reelOfStory() {
+    const { db } = world.database;
+    const story = await storeStory(db, { topicId: topic });
+    const { provenance } = await db
+      .selectFrom('content.asset_provenance')
+      .select('provenance')
+      .where('asset_id', '=', story.assetId)
+      .executeTakeFirstOrThrow();
+    const { claims } = provenance as { claims: { claimId: string }[] };
+    const reel = await insertCutroomV2Reel(
+      db,
+      { twin: story, shots: SHOTS.map((shot, at) => ({ ...shot, facts: [claims[at]!.claimId] })) },
+      { explanationUnitId: story.unit, topicId: topic, facetId: facet, supportingFacetId: otherFacet },
     );
     expect(reel.outcome).toMatchObject({ kind: 'admitted' });
     return reel;
@@ -103,6 +123,16 @@ describe('watching a cutroom-v2 Reel (real PostgreSQL CI fixtures)', () => {
     const p = await seedPerson(world.database.db);
     await watch(p, reel);
     expect(await credited(p)).toEqual([facet, otherFacet].sort());
+  });
+
+  it('credits the Reel of a story by what was watched of it', async () => {
+    const reel = await reelOfStory();
+    const p = await seedPerson(world.database.db);
+    await watch(p, reel, [
+      [0, 10_000],
+      [11_500, reel.durationMs],
+    ]);
+    expect(await credited(p)).toEqual([otherFacet]);
   });
 
   it('does not credit a segment the viewer skipped, but credits the facets whose segments they watched', async () => {

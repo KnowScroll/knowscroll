@@ -3,8 +3,8 @@
 //
 // For every recipe it fetches each page through `fetchResearchPage` (the same allowlist, redirect and
 // size rules the worker uses) and cuts the pages into the evidence passages the writer cites. A recipe
-// passes when every page is accepted and the passages number 6 to 63. The writer is offered at most 64
-// and needs at least 4; the margin keeps a page that loses or gains a paragraph usable.
+// passes when every page is accepted and they give at least 6 passages together, which leaves room for a page that
+// loses a paragraph.
 //
 // Needs the built backend (`pnpm build`) and network access. Pages are fetched one at a time with a
 // pause between requests, because Wikipedia answers bursts with rate-limit errors.
@@ -15,7 +15,6 @@
 import { parseArgs } from 'node:util';
 
 const MIN_POOL = 6;
-const MAX_POOL = 63;
 const RETRY_CODES = new Set(['http_refused', 'network_failed']);
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, 'delay-ms': { type: 'string' } } });
@@ -65,7 +64,6 @@ for (const [key, recipe] of Object.entries(RECIPES)) {
     try {
       pool = evidencePassages(pages).length;
       if (pool < MIN_POOL) failures.push(`pool_too_small ${String(pool)}`);
-      if (pool > MAX_POOL) failures.push(`pool_at_limit ${String(pool)}`);
     } catch (error) {
       failures.push(`${error?.code ?? 'pool_failed'} (${String(recipe.pages.length)} pages)`);
     }

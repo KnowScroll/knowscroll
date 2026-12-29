@@ -155,22 +155,13 @@ describe('the brief role', () => {
     expect(role.outputSchema.safeParse('prose').success).toBe(false);
   });
 
-  it('is version 2: it asks for a shape and section intents, and no longer forbids naming a picture (#781)', () => {
+  it('is version 3: it asks for a person, a thing or a place it happens to, and says nothing of the form (D-526)', () => {
     const role = recipeBriefRole();
-    expect(RECIPE_BRIEF_ROLE_VERSION).toBe('recipe-brief.v2');
-    expect(role.instructions).toContain('"shape":"argument"');
-    expect(role.instructions).toContain('"sections":[');
-    expect(role.instructions).toContain('"argument"');
-    expect(role.instructions).toContain('"mechanism"');
-    expect(role.instructions).toContain('"story"');
-    expect(role.instructions).toMatch(/sections: 2 to 3 short lines/u);
-    expect(role.instructions).toContain('4 to 120 characters');
-    // Pictures are the writer's to choose; the proposal names none and may talk of them.
-    expect(role.instructions).toContain('Do not choose pictures');
-    expect(role.instructions).not.toMatch(/never name a diagram/iu);
-    expect(role.instructions).not.toMatch(/diagram, slider|picture or stage/iu);
-    // Document v3 has no place for a quiz or anything interactive.
-    expect(role.instructions).toContain('Never name a quiz or anything interactive');
+    expect(RECIPE_BRIEF_ROLE_VERSION).toBe('recipe-brief.v3');
+    expect(role.instructions).toContain('names a person, a thing or a place');
+    expect(role.instructions).toContain('Never make one up');
+    expect(role.instructions).not.toMatch(/"shape"|"sections"/u);
+    expect(role.instructions).toContain('never name a quiz or anything interactive');
   });
 
   it('keeps the draft count and the output bound', () => {
@@ -180,9 +171,9 @@ describe('the brief role', () => {
     expect(role.maxOutputTokens).toBe(4000);
   });
 
-  it('names a v2 request differently from a v1 one, so a role change is a new run', () => {
+  it('names a request of this version differently from an earlier one, so a role change is a new run', () => {
     expect(recipeBriefRequestKey({ topicId: 'human.heart', day: '2026-11-11', retry: 0 })).toMatch(
-      /^recipe-brief\.v2\|/u,
+      /^recipe-brief\.v3\|/u,
     );
   });
 });

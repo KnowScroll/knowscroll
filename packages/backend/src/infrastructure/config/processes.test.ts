@@ -1363,6 +1363,12 @@ describe('the settings for making a story', () => {
       'KS_REASONING_STORY_REQUESTS_PER_DAY: missing',
     ]);
   });
+  it('lets a worker start with a story budget only when it can draw the pictures', () => {
+    const worker = { ...env, KS_WORLD: 'local' };
+    expect(readWorkerConfig(worker).storyStills).toMatchObject({ fontDir: '/srv/fonts' });
+    const { KS_LIVE_PICTURE_FONT_DIR: _fonts, ...blind } = worker;
+    expect(configurationError(() => readWorkerConfig(blind)).problems).toEqual(['KS_LIVE_PICTURE_FONT_DIR: missing']);
+  });
 });
 
 describe('the live code generator’s configuration (#895, D-480)', () => {

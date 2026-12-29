@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   guardedModelPort,
@@ -17,9 +17,6 @@ import {
   type ResearchPage,
 } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
 import { makeProduceScroll } from '../../../packages/backend/src/modules/content/production/produce.js';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import {
   explanationUnitFor,
   SCROLL_PRODUCTION_V3_VERSION,
@@ -27,6 +24,7 @@ import {
 } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { WRITER_V3A_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v3.js';
 import { WRITER_V3_PROMPT_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v3-version.js';
+import { asOldWriter, planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { FIXTURE_SOURCE, withSupportRepair, writerView } from '../support/generated-scroll.js';
 import { fixtureModel, fixtureSettings, gate, signal, silent } from '../support/fixture-model.js';
@@ -57,13 +55,7 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
     'stars-fusion',
     'tides',
   ] as const;
-  const ownPlans = new Map(PRODUCED.map((key) => [key, RECIPES[key].scrollV3]));
-  beforeAll(() => {
-    for (const key of PRODUCED) (RECIPES[key] as { scrollV3?: ScrollV3Plan }).scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    for (const [key, plan] of ownPlans) (RECIPES[key] as { scrollV3?: ScrollV3Plan }).scrollV3 = plan;
-  });
+  planOldScrolls(PRODUCED);
   let database: TestDatabase<Database>;
   beforeEach(async () => {
     database = await createTestDatabase<Database>('scroll_production');
@@ -101,14 +93,16 @@ describe('Scroll production (CI fixture + real PostgreSQL; no provider network)'
     const producerWith = (
       overrides: { readonly harness?: ProductionReasoningHarness; readonly research?: typeof research } = {},
     ) =>
-      makeProduceScroll({
-        db: database.db,
-        authority: { scopeId: 'scroll-supply', generation: 1 },
-        withScope,
-        harness: overrides.harness ?? harness,
-        model: model.model,
-        research: overrides.research ?? research,
-      });
+      asOldWriter(
+        makeProduceScroll({
+          db: database.db,
+          authority: { scopeId: 'scroll-supply', generation: 1 },
+          withScope,
+          harness: overrides.harness ?? harness,
+          model: model.model,
+          research: overrides.research ?? research,
+        }),
+      );
     return { model, harness, produce: producerWith(), producerWith };
   }
 

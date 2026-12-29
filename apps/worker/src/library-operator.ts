@@ -56,7 +56,7 @@ async function sendProduction(database: DatabaseSettings, sends: readonly Produc
 }
 
 /**
- * `content produce-library [--only <keys>] [--interactive-first] [--dry-run]`: seeds the library
+ * `content produce-library [--only <keys>] [--dry-run]`: seeds the library
  * through the same `content.produce-scroll` jobs Quartermaster sends. Recipes that already have a
  * Scroll, or that cannot be taken again, are listed as skipped; a rejected recipe gets its next take
  * (at most three) and is listed under `retaking`. Nothing is produced here: a worker with the
@@ -66,7 +66,6 @@ async function sendProduction(database: DatabaseSettings, sends: readonly Produc
 export async function produceLibraryCommand(
   options: {
     readonly only?: string;
-    readonly interactiveFirst: boolean;
     readonly dryRun: boolean;
   },
   print: Print,
@@ -83,9 +82,7 @@ export async function produceLibraryCommand(
       onIdleClientError: (error) => logEvent('database.idle_client_error', { error }),
     });
     try {
-      const plan = planLibraryProduction(await readLibraryStatus(database.db, recipes), {
-        interactiveFirst: options.interactiveFirst,
-      });
+      const plan = planLibraryProduction(await readLibraryStatus(database.db, recipes));
       if (options.dryRun) {
         print({
           command: 'content produce-library',

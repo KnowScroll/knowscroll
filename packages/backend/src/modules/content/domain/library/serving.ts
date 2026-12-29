@@ -305,10 +305,6 @@ export function planRegeneration(standing: readonly LibraryRecipeStatus[]): Rege
   return { queue, skipped };
 }
 
-/** Whether a recipe's Scroll is interactive: a stored recipe never is (it is a plain, explanation-first Scroll). */
-const isInteractive = (key: ProductionRecipeKey): boolean =>
-  Object.hasOwn(RECIPES, key) && RECIPES[key as RecipeKey].interactive;
-
 export interface LibraryProductionPlan {
   /** Jobs to send, in the order to send them. A take above 1 retries a rejected recipe. */
   readonly queue: readonly ProductionSend[];
@@ -323,13 +319,9 @@ export interface LibraryProductionPlan {
  * What an operator's library run sends jobs for. A recipe with an admitted Scroll needs none, and a
  * recipe that cannot be taken again is skipped with the reason. A `running` recipe is sent again on
  * purpose: its job is resumed, which recovers a run a crash or a spent budget left unfinished (a job
- * that is still queued or active is not duplicated). A rejected recipe gets its next take. Interactive
- * recipes go first on request, because they are the ones most likely to need attention.
+ * that is still queued or active is not duplicated). A rejected recipe gets its next take.
  */
-export function planLibraryProduction(
-  standing: readonly LibraryRecipeStatus[],
-  options: { readonly interactiveFirst: boolean },
-): LibraryProductionPlan {
+export function planLibraryProduction(standing: readonly LibraryRecipeStatus[]): LibraryProductionPlan {
   const skipped = standing.flatMap((row) =>
     row.state === 'published' || row.state === 'held' || row.state === 'stopped'
       ? [{ recipe: row.recipe, reason: row.state } as const]
@@ -339,6 +331,5 @@ export function planLibraryProduction(
     const take = takeToSend(row.state, row.latestTake);
     return take === undefined ? [] : [{ recipe: row.recipe, take }];
   });
-  if (options.interactiveFirst) queue.sort((a, b) => Number(isInteractive(b.recipe)) - Number(isInteractive(a.recipe)));
   return { queue, skipped };
 }

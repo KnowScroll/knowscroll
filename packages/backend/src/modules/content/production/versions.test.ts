@@ -13,10 +13,8 @@ import { MINIMAX_REQUEST_TIMEOUT_MAX_MS } from '../../../infrastructure/config/i
 import { makeRunScrollProduction } from './job.js';
 import { ASK_SUPPORT_BATCH_SENTENCES, ASK_SUPPORT_MAX_BATCHES } from '../domain/ask-support.js';
 import {
-  codeRecipeWriterRefusalOf,
   MAX_TAKES_PER_RECIPE,
   parseScrollTopic,
-  planRefusalOf,
   productionVersionOf,
   REQUEST_BOUND_ASK_ORDER,
   REQUEST_BOUND_PER_TOPIC,
@@ -44,69 +42,46 @@ import {
   SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
   SCROLL_PRODUCTION_V3_VERSION,
   SCROLL_PRODUCTION_VERSION,
-  scrollV3PlanOf,
   TOPICS,
   WRITER_ROLE_IDS,
   writerArmOfVersion,
 } from './topics.js';
-import { SCROLL_DOCUMENT_V2_SCHEMA_VERSION, SCROLL_DOCUMENT_V3_SCHEMA_VERSION } from '@knowscroll/scroll-model';
+import {
+  ORIGINAL_PICTURE_KINDS,
+  SCROLL_DOCUMENT_V2_SCHEMA_VERSION,
+  SCROLL_DOCUMENT_V3_SCHEMA_VERSION,
+  SCROLL_SHAPES,
+} from '@knowscroll/scroll-model';
+import { OLD_PLANS, oldPlanRefusalOf, PICTURE_KIND_IDS, SCROLL_SHAPE_IDS, type ScrollV3Plan } from './old-plans.js';
 import { lineagePairsOf } from './publication-topic.js';
 import { WRITER_V2_PROMPT_VERSION } from './writer-v2-version.js';
 import { WRITER_V3_PROMPT_VERSION } from './writer-v3-version.js';
 
-/**
- * Gives a recipe the plan a test asks for and nothing else, then puts its own back. The library plans every recipe as a document
- * v3 Scroll since #790, so a test of a v1 recipe takes that plan away first.
- */
-const marked: (() => void)[] = [];
-type Plans = { scrollV3?: unknown };
-function setPlans(key: 'exoplanet-kinds', plans: Plans): void {
-  const recipe = TOPICS[key] as Plans;
-  const { scrollV3 } = recipe;
-  delete recipe.scrollV3;
-  Object.assign(recipe, plans);
-  marked.push(() => {
-    delete recipe.scrollV3;
-    Object.assign(recipe, scrollV3 === undefined ? {} : { scrollV3 });
-  });
-}
-/** Makes a recipe a v1 recipe for one test. */
-function markV1(key: 'exoplanet-kinds'): void {
-  setPlans(key, {});
-}
-/** Marks a recipe as a document v3 one for one test. */
-function markV3(key: 'exoplanet-kinds'): void {
-  setPlans(key, {
-    scrollV3: { shape: 'mechanism', sections: ['What happens', 'Why it matters'], misconception: { kind: 'none' } },
-  });
-}
-afterEach(() => marked.splice(0).forEach((undo) => undo()));
+const plan: ScrollV3Plan = {
+  shape: 'mechanism',
+  sections: ['What happens', 'Why it matters'],
+  misconception: { kind: 'none' },
+};
+afterEach(() => OLD_PLANS.clear());
 
-describe('production versions: a recipe is v1 unless the plan marks it document v3', () => {
-  it('keeps a recipe the plan does not mark, and every order, at the v1 production version', () => {
-    markV1('exoplanet-kinds');
-    expect(SCROLL_PRODUCTION_VERSION).toBe('scroll-production.v14');
+describe('production versions: a recipe and an order', () => {
+  it('makes a story of every recipe, and keeps an order at the version it always had', () => {
     expect(parseScrollTopic('exoplanet-kinds')).toBe('exoplanet-kinds');
-    expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_VERSION);
+    expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V4_VERSION);
+    expect(SCROLL_PRODUCTION_VERSION).toBe('scroll-production.v14');
     expect(productionVersionOf(`order-${'a'.repeat(32)}`)).toBe(SCROLL_PRODUCTION_VERSION);
-    expect(produceScrollJob('exoplanet-kinds', 1, 'minimax').policyVersion).toBe(SCROLL_PRODUCTION_VERSION);
   });
 });
 
-describe('production versions: a recipe the plan marks document v3', () => {
-  it('has no v3 plan for a v1 recipe or an order, and a key-only v3 plan for a stored recipe', () => {
-    markV1('exoplanet-kinds');
-    expect(scrollV3PlanOf('exoplanet-kinds')).toBeUndefined();
-    expect(scrollV3PlanOf(`order-${'a'.repeat(32)}`)).toBeUndefined();
-    // A stored recipe is a document v3 recipe (#781): its key alone decides, and says v3.
-    expect(scrollV3PlanOf(`gen-${'a'.repeat(32)}`)).toMatchObject({ misconception: { kind: 'none' } });
-    expect(productionVersionOf(`gen-${'a'.repeat(32)}`, 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    expect(requestBoundOf(`gen-${'a'.repeat(32)}`, 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+describe('production versions: the writers of the document v3, which only a test names', () => {
+  it('have a version and a bound of their own for a recipe of the code and for a stored one', () => {
+    for (const key of ['exoplanet-kinds', `gen-${'a'.repeat(32)}`]) {
+      expect(productionVersionOf(key, 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
+      expect(requestBoundOf(key, 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+    }
   });
 
-  it('gives a marked recipe the v3 version, in the job it sends and the job it accepts', async () => {
-    markV3('exoplanet-kinds');
-    expect(scrollV3PlanOf('exoplanet-kinds')?.shape).toBe('mechanism');
+  it('are named in the job it sends and the job it accepts', async () => {
     expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
     expect(produceScrollJob('exoplanet-kinds', 2, 'minimax')).toMatchObject({
       policyVersion: SCROLL_PRODUCTION_V3_VERSION,
@@ -156,7 +131,6 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(SCROLL_PRODUCTION_V3_FOURTH_VERSION).toBe('scroll-production-v3.v4');
     expect(SCROLL_PRODUCTION_V3_FIFTH_VERSION).toBe('scroll-production-v3.v5');
     expect(SCROLL_PRODUCTION_V3_SIXTH_VERSION).toBe('scroll-production-v3.v6');
-    markV3('exoplanet-kinds');
     for (const earlier of [
       SCROLL_PRODUCTION_V3_FIRST_VERSION,
       SCROLL_PRODUCTION_V3_SECOND_VERSION,
@@ -176,7 +150,6 @@ describe('production versions: a recipe the plan marks document v3', () => {
   });
 
   it('keeps the lineage of a revision written at v1 to v8: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452, D-484)', () => {
-    markV3('exoplanet-kinds');
     expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)).toEqual([
       ['scroll-production-v3.v9', 'scroll-writer-v3.v7'],
       ['scroll-production-v3.v1', 'scroll-writer-v3.v1'],
@@ -213,12 +186,10 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(accepts('scroll-production-v3.v10', 'scroll-writer-v3.v10')).toBe(false);
   });
 
-  it('accepts only the current pair for a recipe the plan does not mark document v3; a stored v2 document names the v2 writer’s prompt', () => {
-    markV1('exoplanet-kinds');
+  it('accepts only the current pair for a stored v2 document, which names the v2 writer’s prompt', () => {
     expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V2_SCHEMA_VERSION).map(([, prompt]) => prompt)).toEqual([
       WRITER_V2_PROMPT_VERSION,
     ]);
-    expect(lineagePairsOf('exoplanet-kinds', SCROLL_DOCUMENT_V3_SCHEMA_VERSION)).toHaveLength(1);
   });
 
   it('is a version a job row may carry, and bounds a take like v2, inside the claim a production delivery holds', () => {
@@ -235,28 +206,32 @@ describe('production versions: a recipe the plan marks document v3', () => {
     );
     expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(16);
     expect(claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC)).toBeLessThanOrEqual(PRODUCE_SCROLL_CLAIM_SECONDS);
-    markV3('exoplanet-kinds');
     expect(requestBoundOf('exoplanet-kinds', 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
   });
 
-  it('refuses a v3 plan whose misconception source no person has reviewed, as for v2', () => {
-    markV3('exoplanet-kinds');
-    const recipe = TOPICS['exoplanet-kinds'] as { scrollV3?: { misconception: unknown } };
-    if (recipe.scrollV3 === undefined) throw new Error('CI: the recipe was just marked');
-    recipe.scrollV3.misconception = {
-      kind: 'myth',
-      claim: 'A CI fixture claim, never product content.',
-      source: { label: 'CI fixture label', reviewed: false },
-    };
-    expect(planRefusalOf('exoplanet-kinds')).toBe('misconception_source_unreviewed');
+  it('write no recipe of the product, because none has a plan for them', () => {
+    expect([...OLD_PLANS.keys()]).toEqual([]);
+    for (const key of [...Object.keys(TOPICS), `gen-${'a'.repeat(8)}`])
+      expect(oldPlanRefusalOf(key), key).toBe('recipe_plan_not_v3');
+    OLD_PLANS.set('exoplanet-kinds', plan);
+    expect(oldPlanRefusalOf('exoplanet-kinds')).toBeUndefined();
   });
 
-  it('refuses a code recipe with no document v3 plan, because the document v3 writer is the only writer (#818)', () => {
-    expect(codeRecipeWriterRefusalOf('exoplanet-kinds', {})).toBe('recipe_plan_not_v3');
-    expect(codeRecipeWriterRefusalOf('exoplanet-kinds', { scrollV3: {} })).toBeUndefined();
-    // A stored recipe has its own refusal, and an order is refused by the job, not by the plan.
-    expect(codeRecipeWriterRefusalOf(`gen-${'a'.repeat(8)}`, {})).toBeUndefined();
-    expect(codeRecipeWriterRefusalOf(`order-${'a'.repeat(32)}`, {})).toBeUndefined();
+  it('refuse a plan whose misconception source no person has reviewed (D-129)', () => {
+    OLD_PLANS.set('exoplanet-kinds', {
+      ...plan,
+      misconception: {
+        kind: 'myth',
+        claim: 'A CI fixture claim, never product content.',
+        source: { label: 'CI fixture label', reviewed: false },
+      },
+    });
+    expect(oldPlanRefusalOf('exoplanet-kinds')).toBe('misconception_source_unreviewed');
+  });
+
+  it('keep the picture kinds and the shapes of a plan in step with scroll-model', () => {
+    expect([...PICTURE_KIND_IDS]).toEqual([...ORIGINAL_PICTURE_KINDS]);
+    expect([...SCROLL_SHAPE_IDS]).toEqual([...SCROLL_SHAPES]);
   });
 });
 
@@ -296,8 +271,6 @@ describe('takes are counted per production version, so a writer bump gives new o
 
   it('reports the bound of the recipe asked about: sixteen for a library recipe, fourteen for the answer to a question, two for every other', () => {
     expect(requestBoundOf('seasons', 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
-    markV1('exoplanet-kinds');
-    expect(requestBoundOf('exoplanet-kinds', 'minimax')).toBe(REQUEST_BOUND_PER_TOPIC);
     const order = `order-${'a'.repeat(32)}` as const;
     // An order’s key does not say what it answers: the caller that read the order says so.
     expect(requestBoundOf(order)).toBe(REQUEST_BOUND_PER_TOPIC);
@@ -360,7 +333,6 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
 
 describe('the Sonnet writer arm of the production version (D-477)', () => {
   it('is the current version with its own suffix, so the writer is part of the job identity and a recipe has takes per arm', () => {
-    markV3('exoplanet-kinds');
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v9.sonnet');
     // The harness bounds a run's policy version at 32 characters and the job payload at 64.
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION.length).toBeLessThanOrEqual(32);
@@ -379,12 +351,10 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
     );
   });
 
-  it('names the arm from the job version, and has an arm for a document v3 recipe only', () => {
+  it('names the arm from the job version', () => {
     expect(writerArmOfVersion(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION)).toBe('anthropic');
     for (const version of [SCROLL_PRODUCTION_V3_VERSION, SCROLL_PRODUCTION_VERSION, SCROLL_PRODUCTION_V2_VERSION])
       expect(writerArmOfVersion(version)).toBe('minimax');
-    markV1('exoplanet-kinds');
-    expect(productionVersionOf('exoplanet-kinds', 'anthropic')).toBe(SCROLL_PRODUCTION_VERSION);
   });
 
   it('counts the Sonnet writer under a role id of its own, and keeps MiniMax’s unchanged', () => {
@@ -395,7 +365,6 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
   });
 
   it('is skipped by a worker that does not hold the arm, runs where it does, and never produces for a version that is not the recipe’s', async () => {
-    markV3('exoplanet-kinds');
     const job = produceScrollJob('exoplanet-kinds', 1, 'anthropic');
     const abort = { signal: new AbortController().signal };
     const produced: unknown[][] = [];
@@ -411,13 +380,5 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
     expect(produced).toEqual([['exoplanet-kinds', false, abort.signal, true, 1, 'anthropic']]);
     expect(await holding(produceScrollJob('exoplanet-kinds', 2, 'minimax'), abort)).toMatchObject({ kind: 'finished' });
     expect(produced.at(-1)?.at(-1)).toBe('minimax');
-    // An arm job for a recipe that is not a document v3 recipe names a version that recipe does not have.
-    markV1('exoplanet-kinds');
-    expect(
-      await holding(
-        { v: 1, recipe: 'exoplanet-kinds', policyVersion: SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION, take: 1 },
-        abort,
-      ),
-    ).toEqual({ kind: 'skipped', reason: 'policy_version' });
   });
 });

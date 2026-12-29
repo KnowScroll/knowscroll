@@ -1,17 +1,13 @@
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
-import { planRegeneration } from '@knowscroll/backend/modules/content';
 import { makeReviewGate, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   guardedModelPort,
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
 } from '@knowscroll/backend/reasoning/nest-providers';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { makeProduceScroll } from '../../../packages/backend/src/modules/content/production/produce.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import {
   productionVersionOf,
   SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION,
@@ -20,6 +16,7 @@ import {
   WRITER_ROLE_IDS,
   type WriterArm,
 } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -35,14 +32,7 @@ import { orrinV3 } from '../support/scroll-v3.js';
 describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => {
   const key = 'seasons-hemispheres';
   const recipe = TOPICS[key];
-  const planned = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const ownPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    planned.scrollV3 = ownPlan;
-  });
+  planOldScrolls([key]);
   let database: TestDatabase<Database>;
   const operator = 'cli:ci-reviewer';
 
@@ -145,9 +135,8 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
 
   it('writes a held revision beside the served MiniMax one, under its own version, role id, provider and model, and attributes it', async () => {
     await servedByMiniMax();
-    // The arm has its own takes: nothing is spent there yet, and the Scroll that is served makes it available.
-    expect(await standing('anthropic')).toMatchObject({ state: 'published', takes: 0, regeneration: 'available' });
-    expect(planRegeneration([await standing('anthropic')]).queue).toEqual([{ recipe: key, take: 1 }]);
+    // The arm has its own takes: nothing is spent there yet. (An old Scroll does not satisfy a recipe any more, D-526.)
+    expect(await standing('anthropic')).toMatchObject({ state: 'not_started', takes: 0 });
 
     const run = production({ sonnet: () => answerWith(orrinV3()) });
     const result = await run.produce(key, false, signal(), true, 1, 'anthropic');
@@ -164,10 +153,9 @@ describe('the Sonnet writer arm (labelled CI fixtures, real PostgreSQL)', () => 
     // The served revision keeps serving; the new one waits for a person's decision.
     expect(await assetState()).toEqual({ status: 'admitted', revision: 1 });
     expect(await standing('anthropic')).toMatchObject({
-      state: 'published',
+      state: 'held',
       takes: 1,
       heldRevision: 2,
-      regeneration: 'held',
     });
     expect(await standing('minimax')).toMatchObject({ takes: 1, heldRevision: 2 });
 

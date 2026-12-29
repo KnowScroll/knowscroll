@@ -51,7 +51,6 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
           'Explain how the invented moon Orrin raises two bulges in its seas and why they follow it round. Ask only for what the pages say about the bulges and their timing. Do not claim the sea is pulled flat.',
         pages: ['https://en.wikipedia.org/wiki/Tide'],
         scroll_v2: null,
-        scroll_v3: JSON.stringify({ shape: 'mechanism', sections: ['What happens', 'Why it matters'] }),
         proposing_run_id: randomUUID(),
       })
       .execute();

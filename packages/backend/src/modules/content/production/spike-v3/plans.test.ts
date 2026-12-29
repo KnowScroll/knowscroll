@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORIGINAL_PICTURE_KINDS, SCROLL_SHAPES } from '@knowscroll/scroll-model';
-import { PICTURE_KIND_IDS, SCROLL_SHAPE_IDS } from '../../domain/library/plan.js';
+import { PICTURE_KIND_IDS, SCROLL_SHAPE_IDS } from '../old-plans.js';
 import { TOPICS } from '../topics.js';
 import { parseSpikeArms, parseSpikeTopicsV3, SPIKE_TOPICS_V3, spikePlanV3 } from './plans.js';
 

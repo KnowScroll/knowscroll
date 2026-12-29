@@ -24,16 +24,9 @@ import { withAccounting } from './receipts.js';
 import { subjectOf, type ProductionKey, type ProductionSubject } from './subject.js';
 import { productionStore, type ProductionRow, type ProductionStage } from './store.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
+import { oldPlanRefusalOf } from './old-plans.js';
 import { HELD_FOR_REVIEW_CODE, isHeldForReview } from './review-hold.js';
-import {
-  codeRecipeWriterRefusalOf,
-  planRefusalOf,
-  requestBoundOf,
-  isRecipeKey,
-  storedPlanRefusalOf,
-  writerArmOfVersion,
-  type WriterArm,
-} from './topics.js';
+import { requestBoundOf, isRecipeKey, writerArmOfVersion, type WriterArm } from './topics.js';
 import { makeStoryStage, type StoryArmDependencies, type StoryStageOperations } from './story-making/story-stage.js';
 import { makeWriterStage, type WriterArmDependencies, type WriterStageDependencies } from './writer-stage.js';
 
@@ -366,12 +359,8 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     if (dryRun) return { outcome: 'dry_run', requestBound: requestBoundOf(key, arm) };
     const subject = await subjectOf(deps.db, key);
     if (subject === undefined) return { outcome: 'unknown_recipe', requestBound: requestBoundOf(key) };
-    // A recipe the plan does not allow costs nothing: no job is reserved and no request is sent.
-    // That includes a stored recipe whose row holds no document v3 plan: its key says v3, so the v3 version must not write it.
-    const refusal =
-      arm === 'story'
-        ? undefined
-        : (planRefusalOf(key) ?? storedPlanRefusalOf(key, subject) ?? codeRecipeWriterRefusalOf(key, subject));
+    // A recipe the older writers have no plan for costs nothing: no job is reserved and no request is sent.
+    const refusal = arm === 'story' || !isRecipeKey(key) ? undefined : oldPlanRefusalOf(key);
     if (refusal !== undefined)
       return { outcome: 'plan_refused', requestBound: requestBoundOf(key, arm), codes: [refusal] };
     // The bound of what an order answers is known only once the order is read (D-250).

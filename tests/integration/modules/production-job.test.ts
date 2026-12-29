@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBoss, drainConsumers, jobConsumer, startConsumers } from '@knowscroll/backend/infrastructure/jobs';
 import {
   makeWithProductionScope,
@@ -8,6 +8,7 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import {
   planLibraryProduction,
+  produceScrollJob,
   produceScrollSingletonKey,
   produceScrollQueue,
   ProduceScrollJobSchema,
@@ -21,13 +22,13 @@ import {
   readLibraryStatus,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ProductionReasoningHarness } from '@knowscroll/backend/reasoning';
+import { fixtureStoryWorker } from '../support/story-worker.js';
+import { planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureProductionWorker, oldWriterJob, type QuotaScript } from '../support/production-worker.js';
 import { answerWith } from '../support/generated-scroll.js';
 import { ResearchRefusal } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
 import { productionStore } from '../../../packages/backend/src/modules/content/production/store.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { signal, silent } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -39,16 +40,7 @@ const delivery = () => ({ signal: signal() });
 
 describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL and pg-boss; no provider network)', () => {
   // The recorded Orrin reply is written to the Seasons plan, so the recipes this file produces take that plan for the file's own process.
-  const planned = ['stars-fusion', 'tides', 'greenhouse'].map((key) => ({
-    recipe: (TOPICS as Record<string, { scrollV3?: ScrollV3Plan }>)[key]!,
-    own: TOPICS[key as 'tides'].scrollV3,
-  }));
-  beforeAll(() => {
-    for (const { recipe } of planned) recipe.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    for (const { recipe, own } of planned) recipe.scrollV3 = own;
-  });
+  planOldScrolls(['stars-fusion', 'tides', 'greenhouse']);
   /** The operator's release of the revision a take published: a document v3 library Scroll is held until then, and only then is the recipe published. */
   const release = async (recipe: 'stars-fusion' | 'tides', revision = 1) =>
     expect(
@@ -301,16 +293,12 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
           .execute()
       ).map((row) => row.writer_run_id);
       expect(new Set(writerRuns).size).toBe(2);
-      // The published revision waits at the review gate (a document v3 library Scroll is held); once the operator releases it, the recipe is published.
+      // The published revision waits at the review gate (a document v3 library Scroll is held); an operator releases it.
       expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
         state: 'held',
         takes: 2,
       });
       await release('stars-fusion');
-      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
-        state: 'published',
-        takes: 2,
-      });
       // A served document v3 recipe may be regenerated (D-197), so the third take is allowed (held beside the served revision); the revision
       // it leaves held takes no further take, and no fourth take is ever allowed. (A v1 recipe took no further take once published; no v1 recipe is produced.)
       expect(await p.run(oldWriterJob('stars-fusion', 3), delivery())).toMatchObject({
@@ -384,9 +372,6 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       await unknown.run(oldWriterJob('tides', 1), delivery());
       const plan = planLibraryProduction(
         await readLibraryStatus(database.db, ['stars-fusion', 'tides', 'greenhouse'], 'minimax'),
-        {
-          interactiveFirst: false,
-        },
       );
       expect(plan.queue).toEqual([
         { recipe: 'stars-fusion', take: 2 },
@@ -415,7 +400,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       const authority = { scopeId: 'scroll-supply', generation: 1 } as const;
       const ask = () =>
         withScope(authority, (scope) =>
-          store.create(productionTransactionOf(scope), 'stars-fusion', TOPICS['stars-fusion'].assetId, 1, 2),
+          store.create(productionTransactionOf(scope), 'stars-fusion', TOPICS['stars-fusion'].assetId, 1, 2, 'minimax'),
         );
       const results = await Promise.all([ask(), ask(), ask()]);
       const jobs = results.map((entered) => (entered.kind === 'entered' ? entered.value : undefined));
@@ -425,7 +410,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
   });
 
   it('keeps one job per recipe version in flight however many senders ask, and runs it once through a real queue consumer', async () => {
-    const p = setup(answer);
+    const p = fixtureStoryWorker(database);
     const producerBoss = createBoss(database.settings, 'producer', {
       onError: () => undefined,
       onWarning: () => undefined,
@@ -451,11 +436,13 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
         (
           await sql<{
             state: string;
-          }>`select state from pgboss.job where name=${produceScrollQueue.name} and singleton_key=${produceScrollSingletonKey(oldWriterJob('stars-fusion'))}`.execute(
+          }>`select state from pgboss.job where name=${produceScrollQueue.name} and singleton_key=${produceScrollSingletonKey(produceScrollJob('stars-fusion'))}`.execute(
             database.db,
           )
         ).rows[0]?.state;
       await expect.poll(jobState, { timeout: 30_000, interval: 250 }).toBe('completed');
+      const asked = p.asked.length;
+      expect(asked).toBeGreaterThan(0);
       // A finished job does not block a new send; the redelivery finds the finished run and sends nothing.
       expect(await enqueue('stars-fusion', 1)).toBe('queued');
       await expect
@@ -472,7 +459,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
           },
         )
         .toBe(2);
-      expect(p.fixture.calls).toHaveLength(1);
+      expect(p.asked).toHaveLength(asked);
       await drainConsumers(consumerBoss, consumers.length, 5_000, silent);
     } finally {
       await producerBoss.stop({ graceful: false });

@@ -315,7 +315,6 @@ describe('private Supply HTTP boundary in the installed release', () => {
           'A labelled CI fixture brief about an invented planet. Explain what the supplied passages state and nothing more.',
         pages: [...RECIPES['exoplanet-kinds'].pages],
         scroll_v2: null,
-        scroll_v3: JSON.stringify({ shape: 'mechanism', sections: ['What happens', 'Why it matters'] }),
         proposing_run_id: randomUUID(),
       })
       .execute();

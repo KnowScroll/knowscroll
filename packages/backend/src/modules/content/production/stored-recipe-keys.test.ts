@@ -3,31 +3,22 @@ import { RECIPE_KEYS } from '../domain/library/index.js';
 import {
   parseProductionRecipe,
   parseScrollTopic,
-  planRefusalOf,
   productionVersionOf,
   requestBoundOf,
-  scrollV3PlanOf,
   SCROLL_PRODUCTION_V4_VERSION,
   STORY_REQUEST_BOUND,
-  storedPlanRefusalOf,
 } from './topics.js';
-import { isHeldForReview } from './review-hold.js';
 import { satisfiesPlan } from '../adapters/production-state.js';
 
 const stored = 'gen-heart-valves-and-blood-flow-1a2b3c4d';
 
-/** What the job queue and the job table decide from a recipe key alone, with no database: a stored recipe is a document v3 recipe (#781). */
+/** What the job queue and the job table decide from a recipe key alone, with no database: a stored recipe becomes a story like any other (D-526). */
 describe('production keys of stored recipes (D-412, #781)', () => {
   it('makes a story of a stored recipe, with the version and the request bound of one', () => {
     expect(productionVersionOf(stored)).toBe(SCROLL_PRODUCTION_V4_VERSION);
     expect(requestBoundOf(stored)).toBe(STORY_REQUEST_BOUND);
     expect(satisfiesPlan(stored, 'scroll-document.v4')).toBe(true);
     expect(satisfiesPlan(stored, 'scroll-document.v3')).toBe(false);
-    // Its key-only v3 plan is a marker: no misconception, no pictures.
-    expect(scrollV3PlanOf(stored)).toMatchObject({ misconception: { kind: 'none' } });
-    expect(scrollV3PlanOf(stored)?.pictures).toBeUndefined();
-    // Nothing the plan refuses applies: it has no myth to review.
-    expect(planRefusalOf(stored)).toBeUndefined();
   });
 
   it('decides the same for every stored key, whatever its row holds (the key alone is enough)', () => {
@@ -35,19 +26,6 @@ describe('production keys of stored recipes (D-412, #781)', () => {
       expect(productionVersionOf(key)).toBe(SCROLL_PRODUCTION_V4_VERSION);
       expect(requestBoundOf(key, 'story', 'question')).toBe(STORY_REQUEST_BOUND);
     }
-  });
-
-  it('holds a stored recipe for review: its subject carries a document v3 plan', () => {
-    expect(isHeldForReview({ attribution: 'library', scrollV3: scrollV3PlanOf(stored)! })).toBe(true);
-  });
-
-  it('refuses, as a plan problem, a stored recipe whose row has no document v3 plan, and nothing else', () => {
-    // A row that held a v2 plan (the database no longer writes one) must not be written by the v3 version silently.
-    expect(storedPlanRefusalOf(stored, {})).toBe('stored_recipe_plan_not_v3');
-    expect(storedPlanRefusalOf(stored, { scrollV3: scrollV3PlanOf(stored) })).toBeUndefined();
-    // A code recipe and an order are never refused here, with or without a v3 plan.
-    expect(storedPlanRefusalOf('seasons', {})).toBeUndefined();
-    expect(storedPlanRefusalOf(`order-${'a'.repeat(32)}`, {})).toBeUndefined();
   });
 
   it('leaves a code recipe exactly as it was', () => {

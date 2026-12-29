@@ -14,11 +14,13 @@ const configWith = (productionEnabled: boolean, madeToOrderEnabled: boolean, wor
   }) as unknown as WorkerConfig;
 
 /** The settings of a world that makes stories: a key that opens nothing, and a budget. */
+const cap = { requestsPerDay: 1, tokensPerDay: 1 };
 const storyWorld = {
   provider: 'minimax',
   minimax: { apiKey: 'sk-cp-', model: 'MiniMax-M3.1-Flash', requestTimeoutMs: 1_000, quotaFloorPercent: 0 },
   maxRequestBytes: 1_000,
-  story: { cap: { requestsPerDay: 1, tokensPerDay: 1 }, stream: { idleTimeoutMs: 1_000, ceilingMs: 1_000 } },
+  caps: { global: cap, productionScope: cap, roleDefault: cap },
+  story: { cap, stream: { idleTimeoutMs: 1_000, ceilingMs: 1_000 } },
 };
 
 function consumers(productionEnabled: boolean, madeToOrderEnabled = true, world: object = {}) {

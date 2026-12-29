@@ -2,8 +2,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
+import { OLD_PLANS } from '../../../packages/backend/src/modules/content/production/old-plans.js';
 import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createMigratedDatabase } from '../support/release-database.js';
@@ -24,8 +23,6 @@ describe('the review gate commands from the built release', () => {
   let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
   let handle: DatabaseHandle<Database>;
   const recipe = TOPICS['seasons-elsewhere'];
-  const planned = RECIPES['seasons-elsewhere'] as { scrollV3?: ScrollV3Plan };
-  const libraryPlan = planned.scrollV3;
   const operatorName = 'ci-reviewer';
   let firstStopText = '';
 
@@ -36,7 +33,7 @@ describe('the review gate commands from the built release', () => {
       { onIdleClientError: () => undefined },
     );
     await enableProductionScope(handle.db);
-    planned.scrollV3 = spikePlanV3('seasons');
+    OLD_PLANS.set('seasons-elsewhere', spikePlanV3('seasons'));
     const produced = await fixtureProduction(handle.db, () => answerWith(orrinV3()), orrinResearchFor).produce(
       'seasons-elsewhere',
       false,
@@ -51,8 +48,7 @@ describe('the review gate commands from the built release', () => {
     firstStopText = (stored.document as { sections: { beats: { text: string }[] }[] }).sections[0]!.beats[0]!.text;
   });
   afterAll(async () => {
-    if (libraryPlan === undefined) delete planned.scrollV3;
-    else planned.scrollV3 = libraryPlan;
+    OLD_PLANS.delete('seasons-elsewhere');
     await handle.close();
     await database.drop();
   });

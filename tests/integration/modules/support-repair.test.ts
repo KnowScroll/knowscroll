@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeWithProductionScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeReviewGate, readLibraryStatus } from '@knowscroll/backend/modules/content/nest-providers';
 import {
@@ -7,10 +7,7 @@ import {
   makeProductionReasoningHarness,
   postgresProductionHarnessPorts,
 } from '@knowscroll/backend/reasoning/nest-providers';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
 import { makeProduceScroll } from '../../../packages/backend/src/modules/content/production/produce.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import {
   cleanDraft,
   MENDED,
@@ -19,6 +16,7 @@ import {
 } from '../../../packages/backend/src/modules/content/production/support-repair.fixture.js';
 import { supportRepairRunId } from '../../../packages/backend/src/modules/content/production/support-repair-step.js';
 import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { asOldWriter, planOldScrolls } from '../support/old-writer.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, signal, silent } from '../support/fixture-model.js';
 import type { FixtureCall, FixtureScenario } from '../support/fixture-model-port.js';
@@ -42,14 +40,7 @@ import { orrinResearchFor } from '../support/scroll-v2.js';
 describe('the support repair of a take (labelled CI fixtures, real PostgreSQL)', () => {
   const key = 'seasons-hemispheres';
   const recipe = TOPICS[key];
-  const planned = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const ownPlan = planned.scrollV3;
-  beforeAll(() => {
-    planned.scrollV3 = spikePlanV3('seasons');
-  });
-  afterAll(() => {
-    planned.scrollV3 = ownPlan;
-  });
+  planOldScrolls([key]);
   let database: TestDatabase<Database>;
   beforeEach(async () => {
     database = await createTestDatabase<Database>('support_repair');
@@ -99,7 +90,7 @@ describe('the support repair of a take (labelled CI fixtures, real PostgreSQL)',
       model: model.model,
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
-    return { produce, routed };
+    return { produce: asOldWriter(produce), routed };
   }
 
   const jobRow = () =>

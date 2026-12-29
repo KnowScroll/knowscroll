@@ -342,7 +342,7 @@ export interface ContentRecipes {
   proposing_run_id: string | null;
   scroll_v2: Generated<Json | null>;
   /**
-   * The document v3 plan of a proposed recipe: {shape, sections}. The writer picks the pictures from what its passages hold. Null for a recipe that holds the plain v2 plan (#781).
+   * The plan of the older form a proposal had before D-526. New rows leave it null and nothing reads it.
    */
   scroll_v3: Json | null;
   status: string;

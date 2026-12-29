@@ -234,7 +234,7 @@ pnpm build
 node scripts/check-library-sources.mjs [--only seasons,tides]
 ```
 
-The bound is **six model requests per take** for a library recipe (all of them are document v3 recipes): the writer once and at most two repairs (the second only when copies are all that is left, D-445: three requests at most, so the claim of 2,100 s is unchanged), and the answer check of a document v3 sends none (a v2 take's checks were deleted, #815). The v1 writer's two-request take is deleted with it (#818). A refusal ends the
+This is about the older writer, which only tests reach now (D-526). The bound was **six model requests per take**: the writer once and at most two repairs (the second only when copies are all that is left, D-445: three requests at most, so the claim of 2,100 s is unchanged), and the answer check of a document v3 sends none (a v2 take's checks were deleted, #815). The v1 writer's two-request take is deleted with it (#818). A refusal ends the
 take; a spent budget or quota pauses it; an unknown outcome halts the recipe, except the checker's, which leaves the Scroll
 held and marked unchecked.
 Output is one JSON line with IDs, outcome codes, attempt states and token counts; never prompts,
@@ -335,122 +335,29 @@ The raw folder, the `--out` file, the page and the key hold the model's own text
 
 Each run starts fresh and remembers nothing: reconcile every `unknown` attempt first (`reasoning unknown`), then re-run only the jobs in `notStarted` and `stoppedBy.job`. A new `--spike-id` gives a new raw folder.
 
-## Producing a document v3 Scroll (#783)
+## Producing a story (D-526)
 
-A recipe becomes a `scroll-document.v3` Scroll only when the library plan marks it: `scrollV3` on the recipe, with the kind of essay (`shape`), one intent for each section, the pictures it must have (kind and purpose, optional: without them the writer chooses one to three kinds) and its `misconception`, either `none` or a myth whose source label a person has `reviewed`. A person decides it, recipe by recipe, in a pull request; the writer and the system never do. A recipe carries `scrollV3` or `scrollV2`, never both. Status: implemented, tested with a fixture model; **not yet run on real MiniMax**. The 22 recipes that had a drawing kit are marked since #787 (next section); no other recipe is.
+Every recipe is made as a story (`scroll-document.v4`), whoever orders it: the operator, Create, the gap loop or the daily growth. A recipe says what the Scroll is
+about and nothing of its form. One whose Scroll is still in an older form keeps serving it and shows as `not_started` until a person releases the story.
 
-The writer asks the model once for the whole Scroll (arm (a) of #771) and the harness repairs a refusal (twice, when copies are all that is left), then the writer stage checks the draft's sentences against their passages (D-484, "The support repair" below). The model never sets the kicker, the theme, the framing or the misconception: the plan does. A v3 library Scroll is **held**, like a v2 one, and the commands are the same.
-
-Once a recipe is marked and the build is on dev:
-
-```sh
-node dist/operator.js content produce-library --dry-run --only <recipe key,…>   # lists the recipe as wouldQueue; a recipe that already has a document v3 is skipped
-node dist/operator.js content produce-library --only <recipe key,…>
-node dist/operator.js content production-status --only <recipe key,…>          # `held` once produced; `published` only after release
-node dist/operator.js content review-show --asset <asset id> --sources         # read it as a reader does, with the passages each part cites
-node dist/operator.js content release --asset <asset id> --revision <n>        # or reject, with a reason; or leave it to the release policy
-```
-
-A direct run of one recipe is `content produce-scroll --topic <key> [--take <n>]`. A take is refused until the earlier one was rejected, or released (a document v3 may be taken again after a release, as a v2 may: the new revision is held and the served one keeps serving). A recipe has three takes at a production version; the current one for a document v3 is `scroll-production-v3.v8` (D-484: the writer stage checks every sentence against its passages and sends the unsupported ones back once, "The support repair" below, with a SUPPORT rule in the writer's instructions; `.v7` was D-452: `industrial-towns` gained a 19th-century page, the writer did not; `.v6` was D-450, the plans of `black-hole-horizon` and `black-hole-formation`; `.v5` was D-445, a second repair when the first repair's findings are all copies and a repair that changes only the parts its notes name; `.v4` was D-444, `.v3` D-441 and `.v2` D-438). Takes made at an earlier version do not count against `.v8`, so every recipe whose served Scroll is not yet a document v3 has three new takes (the recipes stopped after three takes included), and a recipe whose served Scroll is already a document v3 is still skipped by `produce-library`. The revisions `.v1` to `.v7` wrote still read, release and are served. A take sends at most three writer requests for its first draft (the writer and two repairs); the second repair is for copies only, and every other finding keeps its one repair. Since D-484 it may send two more (the support repair) and the support checks' requests, sixteen in all at most.
-
-**D-438.** A link of a paragraph that the writer's compile cannot place (its phrase is not in the paragraph exactly once, it overlaps a link kept before it, no picture is on screen, or its label is not a part of that picture) is dropped, and the Scroll is not refused for it. The job's `outcomes` then hold a receipt `{role: 'checks', kind: 'links_dropped', dropped: n}` with the count, never the words. The validator is as strict as before. A control that lights an item (a scrub along items, a pick) also reveals it, so a reader who chooses an item the beat's `upTo` had not reached sees it; the support check reads the words of that revealed state.
-
-**D-439.** Before the research and the writer send anything, the job reads the recipe's asset once (no lock, no transaction held): if it is withdrawn or not a Scroll, the take ends at once as `rejected` with the `asset_conflict` receipt and no model request; `publish` still checks under the asset's lock. A take that ended `asset_conflict` (`{role: 'checks', kind: 'rejected', code: 'asset_conflict'}`: the Scroll passed every check and the publication step refused the asset) was refused before anything was stored and is not the writer's fault. It does not count toward the three takes while the asset is not withdrawn: `content production-status` then shows `takes` (those that count), `takesLeft`, `latestTake` (the highest take number) and `refusedTakes` (those that do not count, present only when there are some). A refused take keeps its number, because the number is part of the job's identity, so the next take follows the highest one (`content produce-library` and the status name it); a recipe never has more than three takes that count, and no take is numbered past six, so refused takes cannot loop paid production. While the asset is withdrawn, every take counts and the recipe stops at three, as before. A recipe whose only takes were refused is `retryable`, not `stopped`.
-
-What happens after the job, with no person:
-
-0. Before it was held (D-484), the writer stage checked every sentence of the draft against the passages it cites and sent the unsupported ones back to the writer once; a take that still had one was rejected (`support_unsupported`). The held Scroll's receipts say what that check found.
-1. The delivery that held the Scroll sends its **support check**, under the checker version that reads a document v3 (`support-check-v3.…`). The sweep (every ten minutes) sends any it missed. `review-list --show-check` shows the verdict, once you have decided to look at it (D-415).
-2. The **release policy** (when the owner has switched it on and approved the topic) releases the Scroll if every check passes, and holds it, with a code, if any does not. A document v3 that replaces a served v1 or v2 is released by the policy too, and its release retires the v1 or v2 (decisions 6 and 9 on #771). A v3 that would replace a served v3 (`replaces_served`) waits for a person: no decision covers releasing a served v3 again without one.
-
-A refusal of the writer's reply that the repair does not mend ends the take as `rejected` with `invalid_output`. The job's receipts and `content production-status` show the code and the attempts, never the model's text. Fix the plan or the instructions and bump the writer version, which gives every recipe new takes. A **paused** take (a spent daily cap or quota) sends nothing and resumes the same job on the next send.
-
-What to read for in a held v3 Scroll, besides what a v2 asks: the first paragraph stands alone as the cover; each picture says what its paragraph says (the support check reads the words of a picture, not what it draws); the "To sum up" is a person's plain ending, not the dek again; a negative figure is written with its sign.
-
-## The kit recipes as document v3 Scrolls, kit by kit (#787)
-
-The 22 recipes a drawing kit used to draw carry `scrollV3` and no kit. Marking them changes nothing a reader is served: each keeps serving its
-current v1 or v2 Scroll until a v3 Scroll is produced, read and released. Until then `production-status` shows the recipe `not_started` (its served
-Scroll is not a document v3), and `produce-library` queues its first take at `scroll-production-v3.v1`. Nothing was produced by the change; **an operator
-did it on dev, one kit at a time, and read each kit's rewrites before anyone deleted that kit's code. All nine kits are deleted now (the last, Earth & sky
-(`earth-sky.v1`), whose recipes were `seasons`, `seasons-hemispheres` and `seasons-limits`, with #835), so the table that listed them is gone. One recipe, the exact
-command (`seasons`; nothing is sent by the dry run):
+The world needs a story budget and the fonts of the drawings (`runtime-configuration.md`). Without them a job is skipped with `writer_unavailable`.
 
 ```sh
-# worker environment as above: KS_REASONING_PRODUCTION_ENABLED=1, KS_MINIMAX_MODEL=MiniMax-M3.1-Flash
-node dist/operator.js content produce-library --dry-run --only seasons   # wouldQueue, take 1 at scroll-production-v3.v1
-node dist/operator.js content produce-library --only seasons             # queues the job; the dev worker writes it and it ends held
-node dist/operator.js content production-status --only seasons           # held = waiting; running; retryable = refused (see "When a Scroll is refused")
-node dist/operator.js content review-list
-node dist/operator.js content review-show --asset <asset id from review-list> --sources
-node dist/operator.js content release --asset <asset id> --revision <n>             # or reject with a reason; or leave it to the release policy
+node dist/operator.js content produce-library --dry-run --only <recipe key,…>   # wouldQueue, and what is skipped with its reason
+node dist/operator.js content produce-library --only <recipe key,…>             # without --only it orders every recipe that has no story
+node dist/operator.js content production-status --only <recipe key,…>           # held = waiting for you; running; retryable = the next take may start; stopped
+node dist/operator.js content review-show --asset <asset id> --sources          # the Scroll with the passages each paragraph cites, and what the picture check said
+node dist/operator.js content release --asset <asset id> --revision <n>         # or reject, with a reason
 ```
 
-For a series with several recipes, name them all in `--only` (`seasons,seasons-hemispheres,seasons-limits`). A v3 that replaces a served v1 or v2 is released by the release policy when every
-check passes; one that replaces a served v3 waits for a person (above). When the parts of a series are released, run `content admit-continuity` and
-`content readmit-coverage` (steps 6 of "Running a library wave"): the Seasons series also holds `seasons-elsewhere`, the tides series
-`tides-coasts` and the greenhouse series `greenhouse-limits` (document v3 recipes since #790, produced by "The other 33 recipes as document v3 Scrolls, by system" below), so admit those series after every part is released.
+One recipe in this shell is `content produce-scroll --topic <key> [--take <n>] [--resume]`. A story takes about a quarter of an hour and asks 30 to 120 questions. A
+story is never released by the release policy. Releasing it retires the older Scrolls of its asset and joins it to its series and its coverage.
 
-What to read for, besides the list under the previous section: the briefs of these recipes were narrowed to what their pages state (the library README says
-how), so a Scroll that states more than its page is a finding; every figure in a picture is in a passage the writer was offered. A recipe has three takes
-at the production version; if all are rejected, the plan or the brief needs a change (a code change), so stop and say so on #787.
-
-The deletion of a kit was a later change, one kit at a time, after the owner had read that kit's rewrites. The v2 plans these recipes had were kept for the v2 spike until the v2 writer was deleted (#815); the kits' own code left with the last kit (#835).
-
-## The other 33 recipes as document v3 Scrolls, by system (#790)
-
-The other 33 recipes of the library carry `scrollV3` too, so **no library recipe is planned as v1 or v2 now**: the 32 plain v2 recipes (their v2 plans went with the v2 writer, #815) and the v1 recipe `exoplanet-kinds`. As for the kit recipes, marking
-them changes nothing a reader is served: each keeps serving its current v1 or v2 Scroll until a v3 Scroll is produced, read and released, and
-until then `production-status` shows it `not_started`. Supply never commissions a recipe the plan marks v2 or v3, so only this operator run makes
-them. One thing does change for supply: `exoplanet-kinds` was the last code recipe supply could commission (a v1 recipe, D-138), so since #790
-a reader's ask or the Planner's demand for a Scroll the library has not made yet starts production only for a stored (`gen-`) recipe, within
-the growth cap; with none, the ask closes as `no_recipe_left` and is counted as a gap. Nothing was produced by the change. **An operator does it on dev, one batch at a time**, in this order (small batches first; every series
-is inside one batch; the kit batches are all done, the last (Earth & sky) with the deletion of its kit, #835):
-
-| # | Batch | Recipes | `--only` |
-|---|---|---|---|
-| 1 | Space (v1 today) | `exoplanet-kinds` | `exoplanet-kinds` |
-| 2 | Human body, immune system | `innate-immunity`, `adaptive-immunity`, `immune-memory` | `innate-immunity,adaptive-immunity,immune-memory` |
-| 3 | History | `industrial-causes`, `steam-power`, `factory-system`, `industrial-towns`, `industrial-debate` | `industrial-causes,steam-power,factory-system,industrial-towns,industrial-debate` |
-| 4 | Computing | `dns-lookup`, `https-handshake`, `web-caching`, `rendering-pipeline`, `event-loop`, `same-origin-policy`, `big-o-growth`, `hybrid-sorting`, `hash-tables` | `dns-lookup,https-handshake,web-caching,rendering-pipeline,event-loop,same-origin-policy,big-o-growth,hybrid-sorting,hash-tables` |
-| 5 | Machine learning, attention and its neighbours | `attention-mechanism`, `attention-example`, `attention-limits`, `transformer-architecture`, `token-embeddings`, `next-token-generation` | `attention-mechanism,attention-example,attention-limits,transformer-architecture,token-embeddings,next-token-generation` |
-| 6 | Machine learning, training and cost | `training-by-example`, `gradient-descent`, `overfitting`, `long-input-cost`, `mixture-of-experts`, `subword-tokens` | `training-by-example,gradient-descent,overfitting,long-input-cost,mixture-of-experts,subword-tokens` |
-| 7 | Earth & sky, after the kit batches | `tides-coasts`, `greenhouse-limits`, `seasons-elsewhere` | `tides-coasts,greenhouse-limits,seasons-elsewhere` |
-| 8 | Machine learning, recommender systems (#895, D-481) | `filtering-approaches`, `similar-users`, `latent-factors`, `cold-start` | `filtering-approaches,similar-users,latent-factors,cold-start` |
-| 9 | Machine learning, reinforcement learning (#895, D-481) | `reinforcement-loop`, `exploration-exploitation`, `discounted-reward`, `reward-hacking` | `reinforcement-loop,exploration-exploitation,discounted-reward,reward-hacking` |
-| 10 | Machine learning, model evaluation (#895, D-481) | `confusion-matrix`, `precision-recall`, `roc-threshold`, `accuracy-paradox` | `confusion-matrix,precision-recall,roc-threshold,accuracy-paradox` |
-| 11 | How things work, everyday mechanisms (#1065, D-518) | `soap-pump`, `retractable-pen`, `lockstitch`, `pumped-storage` | `soap-pump,retractable-pen,lockstitch,pumped-storage` |
-| 12 | How things work, forces at work (#1065, D-518) | `arches`, `apparent-weight`, `floating-ice`, `angle-of-repose` | `arches,apparent-weight,floating-ice,angle-of-repose` |
-| 13 | How things work, shapes and distances (#1065, D-518) | `regular-polygons`, `longitude`, `earth-moon-distance` | `regular-polygons,longitude,earth-moon-distance` |
-| 14 | History, true stories (#1065, D-518) | `dissolution-1905`, `flannan-isles`, `red-paperclip`, `million-dollar-homepage` | `dissolution-1905,flannan-isles,red-paperclip,million-dollar-homepage` |
-
-Batches 11 to 14 (#1065, D-518) bring the library to 82 recipes, 7 systems, 24 planets and 77 facets. They are new recipes for new planets, so first run
-`content catalogue sync --dry-run` and `content catalogue sync` (see "The topic catalogue"); each of the four planets becomes servable once it has three released Scrolls over two facets.
-None is in a series, so there is nothing for `admit-continuity` to admit, but run `content readmit-coverage` after the release. Every Scroll of the four batches is held for a person by the release policy: every History topic is sensitive, and How things work is a system the owner has not decided on, so it is sensitive by default. The Flannan Isles brief keeps to what its page offers (the superintendent's conclusion given as his own view, not as a proven cause), so check that Scroll for any supernatural claim, any log book entry and any claim about bodies, which no offered passage states.
-
-One batch, the exact command (the first batch of three recipes, number 2; nothing is sent by the dry run):
-
-```sh
-# worker environment as above: KS_REASONING_PRODUCTION_ENABLED=1, KS_MINIMAX_MODEL=MiniMax-M3.1-Flash
-node dist/operator.js content produce-library --dry-run --only innate-immunity,adaptive-immunity,immune-memory   # wouldQueue, take 1 each at scroll-production-v3.v1
-node dist/operator.js content produce-library --only innate-immunity,adaptive-immunity,immune-memory             # queues the jobs; the dev worker writes them and each ends held
-node dist/operator.js content production-status --only innate-immunity,adaptive-immunity,immune-memory           # held = waiting; running; retryable = refused (see "When a Scroll is refused")
-node dist/operator.js content review-list
-node dist/operator.js content review-show --asset <asset id from review-list> --sources
-node dist/operator.js content release --asset <asset id> --revision <n>             # or reject with a reason; or leave it to the release policy
-```
-
-When a batch is released, run `content admit-continuity` and `content readmit-coverage` (steps 6 of "Running a library wave"): the immune-system, web-requests, algorithms, Industrial
-Revolution, attention and training series are each inside one batch, so each can be admitted whole.
-
-What to read for: the briefs of these recipes were narrowed to what their pages state, and three recipes got a second page because the first one did not state the brief's central point
-(`dns-lookup`, `attention-limits`, `next-token-generation`), so a Scroll that states more than its pages is a finding. Every figure in a
-picture is in a passage the writer was offered; a chart that shows `142` for the autumn of Mars (`seasons-elsewhere`) rests on a page that writes it as "142 days" beside three lengths in sols,
-which fill the Martian year, so check that Scroll's chart. A recipe has three takes at the production version; if all are rejected, the plan or the brief needs a change (a code change): stop and say so on #790.
+What to read for: whether each paragraph says what its passages say, whether the pictures show what the paragraph tells, and whether it is a true story and not a list.
 
 ## A v2 Scroll is no longer produced (#815)
 
-No recipe is planned as a `scroll-document.v2` Scroll, and the code that wrote one is deleted: the v2 writer, its stored compile, the plan fields (`scrollV2`, `stageKit`, `stagePlan`) and the spike. Every library recipe is a document v3 recipe (#787, #790): see "Producing a document v3 Scroll". What stays is the reading side, because stage and main still store and serve the v2 Scrolls the writer made: the review gate and the release policy over a stored v2 revision, its coverage, its reading facts and its serving to an older app (D-433). `content produce-library`, `produce-scroll`, `production-status` and `readmit-coverage` work as they do for document v3 recipes.
+No recipe is planned as a `scroll-document.v2` Scroll, and the code that wrote one is deleted: the v2 writer, its stored compile, the plan fields (`scrollV2`, `stageKit`, `stagePlan`) and the spike. Every library recipe is made as a story: see "Producing a story". What stays is the reading side, because stage and main still store and serve the v2 Scrolls the writer made: the review gate and the release policy over a stored v2 revision, its coverage, its reading facts and its serving to an older app (D-433). `content produce-library`, `produce-scroll`, `production-status` and `readmit-coverage` work on its recipes as on every other.
 
 A client that does not declare `scroll-document.v2` is offered the previous v1 revision of a regenerated Scroll, and a direct open of a v2 asset by such a client says it needs an app update. Explore and `/scroll/<id>` of this app declare v2 and draw it with Folio's essay (D-425).
 
@@ -527,12 +434,8 @@ undone: a node is retired by a later release, never deleted, and its id is never
 ## New recipes for planets that exist (#674, slice 2.2, D-412)
 
 Recipes can live in the database, and the system proposes new ones for the planets and facets the library already has. It makes no
-planet, facet or system. A stored recipe is a **document v3** recipe (#781, owner decision 4 on #771): the proposal carries the `shape` of the essay
-(`argument`, `mechanism` or `story`) and one intent per section (two or three), and the writer picks the picture kinds from the closed set by what its passages
-hold; the statement picture is always available. A proposal may name a picture in its brief, but never a quiz or anything interactive. Every Scroll made from a
-stored recipe is held for your read, like any document v3 library Scroll, and nobody is served it before `content release`. **The document v3 writer produces a stored recipe
-(`content produce-library --only gen-<key>` runs it like a v3 library recipe, at `scroll-production-v3.v9`), and proposing and listing work.** A stored row that still holds the old plain v2 plan is refused as a plan problem (`plan_refused`, `stored_recipe_plan_not_v3`) and no job is
-reserved. The flow:
+planet, facet or system. A stored recipe says what a Scroll is
+about (a title, a facet, a brief that names a person, a thing or a place, and pages) and nothing of its form (D-526). Its Scroll is made as every other and held for your read. The flow:
 
 1. **Propose.** `content propose-recipes --topic <planet id> [--facet <facet id>] [--retry <1-2>]` asks the model once (and repairs once) and stores the
    drafts code accepts as `checked` recipes. It sends no production job. `--dry-run` prints the counts of what it would send and calls no provider. It needs
@@ -540,9 +443,8 @@ reserved. The flow:
    same request on the same UTC day reaches the same run and pays nothing again, even after other recipes were stored in between (the first delivery froze
    its context). Another day or another facet is a new request.
    The result lists the accepted recipes (key, facet, title, passage pool) and a count of refusals by code: `title_shape`, `brief_shape`,
-   `text_has_address`, `text_has_markup`, `brief_names_block` (a quiz or something interactive named in the brief), `sections_shape` (not two or three
-   distinct plain lines of 4 to 120 characters), `sections_name_block` (a quiz or something interactive named in a section), `facet_unknown`, `facet_not_requested`, `pages_duplicate`, `page_not_candidate`,
-   `page_refused`, `pool_out_of_range`, `near_duplicate` (the same words, or the same facet on the same pages in other words), `identity_taken`. A refusal
+   `text_has_address`, `text_has_markup`, `brief_names_block` (a quiz or something interactive named in the brief), `facet_unknown`, `facet_not_requested`, `pages_duplicate`, `page_not_candidate`,
+   `page_refused`, `pool_too_small`, `near_duplicate` (the same words, or the same facet on the same pages in other words), `identity_taken`. A refusal
    is a verdict on the draft, never a reason to loosen a check. The checks run again where the recipes are stored, under a lock for the planet, so
    two operators proposing at once cannot store the same angle.
    If a run ended without recipes, the same request says `closed_failed` (the model answered nothing code accepted, or its answer was invalid, or the
@@ -652,7 +554,7 @@ The rules do not change:
    a UTC day for a planet. And not again for seven days after an answered look that stored no page, so a planet whose results are used up does not eat the day's cap. A search that failed, or whose outcome is unknown, is not a look: it never keeps a planet waiting. With search off, the pass is exactly what
    it was. It logs `content.pages_found`: the planet's id, searches sent, pages fetched, eligible, refused, and why it stopped early if it did. Counts only.
 3. **What the brief role then sees.** At most eight candidate pages. The pages found by search that no recipe uses yet come first, newest first, each marked `new`. Then the older pages, the most
-   used first. Code still refuses a draft whose page is not listed, whose pool is outside 6 to 63, or that repeats a recipe (`page_not_candidate`, `pool_out_of_range`, `near_duplicate`).
+   used first. Code still refuses a draft whose page is not listed, whose pages give fewer than 6 passages, or that repeats a recipe (`page_not_candidate`, `pool_too_small`, `near_duplicate`).
    `content propose-recipes --topic <planet> --dry-run` shows `candidatePages` and, of them, `freshPages`.
 4. **The ledger and the cap.** Every query is a row of `content.research_searches`. It is reserved in its own short transaction before the call and settled after it. The call runs outside any
    transaction. One attempt is one call, and nothing is retried. One query goes out at most once a UTC day. `KS_RESEARCH_SEARCH_DAILY_CAP` limits the day's rows: every state, the loop's and

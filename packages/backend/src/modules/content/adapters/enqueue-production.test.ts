@@ -13,9 +13,8 @@ describe('sending a production job for a writer arm', () => {
     }),
   } as unknown as PgBoss;
   const recipe = Object.keys(TOPICS)[0] as string;
-  const planned = (TOPICS as Record<string, { scrollV3?: unknown }>)[recipe]?.scrollV3 !== undefined;
 
-  it.runIf(planned)('orders a story unless a test names one of the older writers', async () => {
+  it('orders a story unless a test names one of the older writers', async () => {
     const enqueue = makeEnqueueScrollProduction(boss);
     expect(await enqueue(recipe, 1)).toBe('queued');
     expect(await enqueue(recipe, 1, 0, 'anthropic')).toBe('queued');

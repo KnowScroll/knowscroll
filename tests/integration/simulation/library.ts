@@ -203,7 +203,6 @@ async function seedStoredRecipe(db: Kysely<Database>, rng: Rng): Promise<void> {
         'A labelled CI fixture brief, not written by a model. Explain what the supplied passages state about planets beyond the solar system and nothing more.',
       pages: [...real.pages],
       scroll_v2: null,
-      scroll_v3: JSON.stringify({ shape: 'mechanism', sections: ['What it is', 'Why it matters'] }),
       proposing_run_id: rng.uuid(),
     })
     .execute();

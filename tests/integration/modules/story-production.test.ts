@@ -175,18 +175,14 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
 
     it('order a story for a recipe that has none, and another take once its story is served', async () => {
       const wanted = [{ recipe: TOPIC, take: 1 }];
-      expect(await produceLibraryCommand({ only: TOPIC, interactiveFirst: false, dryRun: true }, print, silent)).toBe(
-        0,
-      );
+      expect(await produceLibraryCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
       expect(printed.at(-1)).toMatchObject({ wouldQueue: wanted, skipped: [] });
       const made = await maker().make();
       const assetId = made.assetId ?? '';
       await makeReviewGate(database.db).release({ assetId, revision: 1, decidedBy: 'cli:ci-reviewer' });
       expect(await productionStatusCommand({ only: TOPIC }, print, silent)).toBe(0);
       expect(printed.at(-1)).toMatchObject({ recipes: [{ recipe: TOPIC, state: 'published', takes: 1 }] });
-      expect(await produceLibraryCommand({ only: TOPIC, interactiveFirst: false, dryRun: true }, print, silent)).toBe(
-        0,
-      );
+      expect(await produceLibraryCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
       expect(printed.at(-1)).toMatchObject({ wouldQueue: [] });
       expect(await regenerateCommand({ only: TOPIC, dryRun: true }, print, silent)).toBe(0);
       expect(printed.at(-1)).toMatchObject({ wouldQueue: [{ recipe: TOPIC, take: 2 }] });

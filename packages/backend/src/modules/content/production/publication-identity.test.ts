@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { libraryIdentity, writerFormatOf } from './publication-identity.js';
-
-describe('writerFormatOf', () => {
-  it('picks the format a recipe names, else a diagram for interactive recipes and a comparison otherwise', () => {
-    expect(writerFormatOf({ interactive: true })).toBe('diagram');
-    expect(writerFormatOf({ interactive: false })).toBe('comparison');
-    expect(writerFormatOf({ interactive: true, interactiveKind: 'simulation' })).toBe('simulation');
-  });
-});
+import { libraryIdentity } from './publication-identity.js';
 
 describe('libraryIdentity', () => {
   it('is factual, with the recipe’s own asset and explanation', () => {
