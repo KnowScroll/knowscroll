@@ -12,9 +12,7 @@ const root = resolve(process.argv[2] ?? 'dist');
 const port = Number(process.argv[3] ?? 4310);
 const policyFile = (name) =>
   readFileSync(new URL(`../../../ops/vps/ansible/roles/caddy/files/${name}`, import.meta.url), 'utf8').trim();
-const policy = policyFile('app-content-security-policy.txt')
-  .replace('{socket_origin}', `ws://127.0.0.1:${port}`)
-  .replace('{frame_src}', "'none'");
+const policy = policyFile('app-content-security-policy.txt').replace('{socket_origin}', `ws://127.0.0.1:${port}`);
 const headers = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
