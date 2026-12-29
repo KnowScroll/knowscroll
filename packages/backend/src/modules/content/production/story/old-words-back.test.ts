@@ -66,12 +66,12 @@ describe('a page that gets its old words back in the last hand', () => {
   });
 
   it('leaves what a check found in the old words on their page, when the round itself comes to nothing', async () => {
-    const doubted = withPages({ 4: `${filler(4)} Henry Winstanley came.`, 7: `${filler(7)} They were afraid.` });
+    const [named, afraid] = [`${filler(4)} Henry Winstanley came.`, 'They were afraid.'];
+    const doubted = withPages({ 4: named, 6: afraid, 7: afraid, 8: afraid });
+    // The fifth page comes back here too. Without the last three the story would be too short, so all of it stays as it was.
     const refit = { pages: { p5: null, p6: { text: 'Winstanley came. They were afraid.', cites: ['e1'] } } };
-    const bad = (step: string) =>
-      step === 'right-fitted' ? { p5: wrong, p6: wrong } : { p1: wrong, p2: wrong, p3: wrong, p4: wrong };
-    const { ask, asked } = scripted({ pages: {} }, (ids, step) => ({ ...allGood(ids), ...bad(step) }), refit);
-    // Only the second reading of the facts stumbles over the sentence on the eighth page.
+    const { ask, asked } = scripted({ pages: {} }, (ids) => ({ ...allGood(ids), p5: wrong, p6: wrong }), refit);
+    // Only the second reading of the facts stumbles over these sentences.
     const later: typeof ask = (step, request) =>
       ask(
         step,
@@ -80,6 +80,7 @@ describe('a page that gets its old words back in the last hand', () => {
     const left = () => (asked.includes('refit') ? 5 : MANY());
     const { told: now, verdicts } = await finishStory(later, research, doubted, STAGED, left);
     expect(textsOf(now)).toEqual(textsOf(doubted));
-    expect(verdicts['p8']?.why).toContain('They were afraid');
+    const doubts = Object.entries(verdicts).flatMap(([id, { why }]) => (why.includes('afraid') ? [id] : []));
+    expect(doubts).toEqual(['p7', 'p8', 'p9']);
   });
 });
