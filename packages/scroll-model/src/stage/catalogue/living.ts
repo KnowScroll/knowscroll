@@ -101,7 +101,7 @@ export const LIVING = {
     few: [46, 14],
     travels: true,
     words: 'a crowd',
-    note: 'people, workers and villagers are a street, never officials or experts: take board, or 3 to 6 gentlemen (men of any time)',
+    note: 'people, workers, villagers and ancient-people are a street with women in it, never officials or experts: take board, or 3 to 6 gentlemen (men of any time); whoever fights is soldiers of that time',
   },
   board: {
     size: [156, 56],

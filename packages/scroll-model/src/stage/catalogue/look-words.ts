@@ -61,7 +61,7 @@ const groupsOfOneKind = Object.fromEntries(
  */
 export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, string>>>> = {
   crowd: {
-    people: 'a crowd of townspeople, women with baskets among them',
+    people: 'a crowd of townspeople, men, women with baskets and a child',
     women: 'a crowd of women in aprons and long dresses',
     workers: 'a crowd of working people in caps',
     soldiers: 'a crowd of soldiers',
@@ -69,11 +69,11 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
     sailors: 'a crowd of sailors',
     gentlemen: 'a group of gentlemen',
     'modern-people': 'a crowd of people of today',
-    'ancient-people': 'a crowd of people in robes and tunics',
+    'ancient-people': 'a peaceful crowd of men, women and children in robes and tunics, some with jars',
     'ancient-soldiers': 'ranks of soldiers with tall shields and spears',
     'medieval-soldiers': 'ranks of soldiers with pikes',
     'people-1700s': 'a street crowd, men in three-cornered hats and women in wide skirts',
-    villagers: 'a crowd of villagers',
+    villagers: 'a peaceful crowd of villagers',
     'soldiers-1900s': 'ranks of soldiers in steel helmets',
     ...groupsOfOneKind,
   },
