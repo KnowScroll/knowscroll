@@ -28,12 +28,11 @@ const ABOUT_ITSELF =
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
 const longWords = (text: string): ReadonlySet<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
-/** In how many words two texts are the same, and how much that is of the shorter and of the longer one. */
-export function sharedBy(one: string, other: string): Readonly<Record<'words' | 'share' | 'ofLonger', number>> {
+/** How much of the shorter text stands in the longer one too, and in how many words. */
+function sharedBy(one: string, other: string): { readonly words: number; readonly share: number } {
   const [some, others] = [longWords(one), longWords(other)];
   const words = [...some].filter((word) => others.has(word)).length;
-  const [shorter, longer] = [Math.min(some.size, others.size), Math.max(some.size, others.size)];
-  return { words, share: words / Math.max(1, shorter), ofLonger: words / Math.max(1, longer) };
+  return { words, share: words / Math.max(1, Math.min(some.size, others.size)) };
 }
 const SAME = { anywhere: 0.75, neighbours: 0.5, sight: 0.8, words: 4 };
 /** Two paragraphs that share most of their words tell the reader one thing twice. Side by side it takes fewer to notice. */

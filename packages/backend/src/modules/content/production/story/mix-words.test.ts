@@ -44,6 +44,12 @@ describe('a story of which one page gets its old words back', () => {
     expect(texts(mix)[3]).toBe('The sea was calm.');
   });
 
+  it('takes back the page that went when the old words lean on it, though somebody is named again later', () => {
+    const later = story('A storm took the lamp.', 'He climbed up.', 'Henry Winstanley had lost ships.');
+    const { left } = withPagesBack(OLD, { story: later, left: ['p1', 'p3', 'p4'] }, ['p3']);
+    expect(left).toEqual(['p1', 'p2', 'p3', 'p4']);
+  });
+
   it('takes back the page beside it when a thing had moved from one to the other', () => {
     const now = {
       story: story(

@@ -6,8 +6,8 @@ import type { Staging } from '@knowscroll/scroll-model/stage';
  * is somebody when it does what only people do.
  */
 const PERSON =
-  /\b(?:he|she|(?:wo|gentle)?m[ae]n|people|persons?|somebody|child(?:ren)?|boys?|girls?|farmers?|workers?|soldiers?|sailors?|captains?|officers?|passengers?|clerks?|keepers?|scientists?|doctors?|kings?|queens?)\b(?!['’]s?)/iu;
-const NAMED = /\b\p{Lu}\p{Ll}+ (?:sits|walks|kneels|writes|reads|smiles|sleeps|speaks|bends|looks (?:at|up|down))\b/u;
+  /\b(?:he|she|(?:wo|gentle)?m[ae]n|people|persons?|somebody|child(?:ren)?|boys?|girls?|farmers?|workers?|soldiers?|sailors?|captains?|officers?|passengers?|clerks?|bishops?|visitors?|keepers?|scientists?|doctors?|kings?|queens?)\b(?!['’]s?)/iu;
+const NAMED = /\b\p{Lu}\p{Ll}+ (?:sits|walks|kneels|writes|reads|smiles|sleeps|speaks|looks (?:at|up|down))\b/u;
 const showsPeople = (shows: string): boolean => PERSON.test(shows) || NAMED.test(shows);
 
 /** Sketches that show people, for a maker who draws them badly: the figures of the library are better than any it can draw. */

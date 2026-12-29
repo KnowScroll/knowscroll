@@ -1,11 +1,8 @@
 import { retold, verdictsOf, type Book } from './book.js';
 import type { Fitted } from './fit-words.js';
 import { withPagesBack } from './mix-words.js';
-import type { Page } from './pages.js';
 import { badness } from './picture-check.js';
-import { TURNS_ROUND } from './quotation.js';
 import type { WrittenStory } from './story-writer.js';
-import { sharedBy } from './word-faults.js';
 
 const wasRight = ({ verdicts, doubts }: Book, id: string): boolean =>
   verdicts[id]?.verdict === 'good' && !(id in doubts);
@@ -43,31 +40,4 @@ export function withBetterWords(
   const doubts = { ...known(book.doubts, judged.doubts), ...judged.doubts };
   const mix = { ...book, verdicts: known(book.verdicts, judged.verdicts), doubts };
   return badness(verdictsOf(mix)) < badness(verdictsOf(judged)) ? mix : judged;
-}
-
-/** So much of the longer text has to stand in the shorter one for a page to tell the same. */
-const STILL_THE_SAME = 0.75;
-/** Small words that a picture hangs on: how many there are, and whether the lamp is on or out. */
-const SMALL_AND_TELLING = /\b(?:on|off|out|\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten)\b/iu;
-const turningWords = (text: string): string =>
-  (
-    text
-      .toLowerCase()
-      .replaceAll('’', "'")
-      .match(/[\p{L}\p{N}']+/gu) ?? []
-  )
-    .filter((word) => TURNS_ROUND.test(word) || SMALL_AND_TELLING.test(word))
-    .toSorted()
-    .join(' ');
-
-/** Half a sentence more under a picture that was right does not make it wrong. Every other page with new words is compared again. */
-export function needsAnotherLook({ before, after, from }: Fitted): (page: Page) => boolean {
-  return ({ id, text }) => {
-    const old = before.pages.find((page) => page.id === from[after.pages.findIndex((each) => each.id === id)]);
-    if (old === undefined) return true;
-    if (old.text === text) return false;
-    const tellsTheSame =
-      sharedBy(old.text, text).ofLonger >= STILL_THE_SAME && turningWords(old.text) === turningWords(text);
-    return !wasRight(before, old.id) || !tellsTheSame;
-  };
 }

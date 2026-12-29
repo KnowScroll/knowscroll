@@ -80,7 +80,7 @@ describe('the pictures step', () => {
     const last = { ...scene, things: row, beats: [{ p: 'p2', shot: 'line-up', things: Object.keys(row) }] };
     const answer = JSON.stringify({ thread: 'lamp', stages: [{ ...scene, beats: [scene.beats[0]] }, last] });
     expect(problems(readPictures(answer, input))).toBe('the last picture does not show "lamp"; the story ends with it');
-    expect(readPictures(answer, input, 'let-pass')).toMatchObject({ ok: true });
+    expect(readPictures(answer, input, 'none')).toMatchObject({ ok: true });
   });
   it('mends one field of a thing that is still to be drawn, and draws nothing smaller than can be seen', () => {
     const thorn = { words: 'a small thorn', height: 2 };

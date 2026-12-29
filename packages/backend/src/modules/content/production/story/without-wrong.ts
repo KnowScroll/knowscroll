@@ -51,7 +51,8 @@ const standsAlone = (sentence: string): boolean => {
 };
 /**
  * A line for under the title, from the story itself: its sentences are proven. Not the very first, which the reader meets next, and nothing
- * from the second half, which would tell how it ends. Nobody in it whom only an earlier line has introduced. Empty when none stands alone.
+ * from the second half, which would tell how it ends. Rather one without anybody whom only an earlier line has introduced; but a name that is not
+ * known yet is better than no story. Empty when none stands alone.
  */
 function lineFrom({ title, paragraphs }: Pick<WrittenStory, 'title' | 'paragraphs'>): string {
   const early = paragraphs.slice(0, Math.floor(paragraphs.length / 2));
@@ -61,7 +62,10 @@ function lineFrom({ title, paragraphs }: Pick<WrittenStory, 'title' | 'paragraph
       .slice(0, at)
       .flatMap(namesIn)
       .some((name) => sentence.includes(name) && !title.includes(name));
-  return sentences.find((sentence, at) => at > 0 && standsAlone(sentence) && !isAboutStrangers(sentence, at)) ?? '';
+  const lines = sentences.flatMap((sentence, at) =>
+    at > 0 && standsAlone(sentence) ? [{ sentence, isPlain: !isAboutStrangers(sentence, at) }] : [],
+  );
+  return (lines.find(({ isPlain }) => isPlain) ?? lines[0])?.sentence ?? '';
 }
 
 /**

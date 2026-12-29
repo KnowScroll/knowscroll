@@ -145,6 +145,28 @@ describe('staging a story', () => {
     expect(asked.filter((step) => step.endsWith('-mended'))).toEqual(['pictures-mended']);
   });
 
+  it('is told in every round that people are sketched, because each round can bring new sketches', async () => {
+    const sketch = {
+      kind: 'sketch',
+      sheet: 'night',
+      words: 'two men and a lamp',
+      thread: true,
+      beats: [
+        { p: 'p1', shows: 'Two men hold a lamp.' },
+        { p: 'p2', shows: 'Two men hold a dark lamp.' },
+      ],
+    };
+    const { ask, eyes, asked } = scripted({
+      pictures: staging('lamp', 'lit'),
+      'right-0': FALSE,
+      'pictures-seen-1': JSON.stringify({ stages: { 0: sketch } }),
+      'pictures-seen-1-mended': staging('lamp', 'dark'),
+      'right-1': GOOD,
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', verdicts: { p2: { verdict: 'good' } } });
+    expect(asked).toContain('pictures-seen-1-mended');
+  });
+
   it('mends what the code refuses twice, and then says what stayed wrong', async () => {
     const wrong = staging('torch', 'dark');
     const { ask, eyes, asked } = scripted({

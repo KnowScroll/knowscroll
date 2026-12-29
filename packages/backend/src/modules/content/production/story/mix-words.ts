@@ -34,6 +34,9 @@ const whatIsTold = (paragraphs: Iterable<Paragraph>): ReadonlySet<string> =>
       .filter((word) => !TELL_NOTHING.has(word)),
   );
 
+/** It begins by pointing at somebody or something that the page before it named. */
+const LEANS_ON_THE_LAST = /^\W*(?:he|she|it|they|his|her|its|their|this|that|these|those|there|then|so)\b/iu;
+
 /** A story of which some pages have the words of this round and some the ones they had before. */
 export interface Mixed {
   readonly paragraphs: WrittenStory['paragraphs'];
@@ -46,7 +49,7 @@ export interface Mixed {
 /**
  * The story of now, in which the pages of `wrong` get back the words they had. A round moves things from page to page, so old words beside new
  * ones can leave a name or a figure told nowhere. Whatever both stories tell, the mix has to tell too: the page that told it before gets its old
- * words back as well, also when it went. In the end that can be the whole story as it was.
+ * words back as well, also when it went. So does a page that went from before old words that lean on it. In the end that can be the whole story as it was.
  */
 export function withPagesBack(
   old: WrittenStory,
@@ -57,6 +60,14 @@ export function withPagesBack(
   const inNow = whatIsTold(now.values());
   const inBoth = [...whatIsTold(before.values())].filter((word) => inNow.has(word));
   const back = new Set(wrong);
+  const ids = [...before.keys()];
+  /** The page that old words lean on, when it went. */
+  const leanedOn = (): string | undefined =>
+    ids.find((id, at) => {
+      const next = before.get(ids[at + 1] ?? '');
+      const leans = next !== undefined && LEANS_ON_THE_LAST.test(wordsOfParagraph(next));
+      return leans && back.has(ids[at + 1] ?? '') && !now.has(id) && !back.has(id);
+    });
   for (;;) {
     const mix: Telling = new Map(
       [...before].flatMap(([id, paragraph]) => {
@@ -66,7 +77,8 @@ export function withPagesBack(
     );
     const told = whatIsTold(mix.values());
     const lost = inBoth.find((word) => !told.has(word));
-    const holder = [...before].find(([, paragraph]) => lost !== undefined && whatIsTold([paragraph]).has(lost))?.[0];
+    const holder =
+      leanedOn() ?? [...before].find(([, paragraph]) => lost !== undefined && whatIsTold([paragraph]).has(lost))?.[0];
     if (holder === undefined) return { paragraphs: [...mix.values()], left: [...mix.keys()], back };
     back.add(holder);
   }

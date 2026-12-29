@@ -1,6 +1,6 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { NoVerdict, ROOM, type Ask, type QuestionsLeft } from './ask.js';
-import { needsAnotherLook, withBetterWords } from './better-words.js';
+import { withBetterWords } from './better-words.js';
 import { retold, verdictsOf, type Book } from './book.js';
 import { comparedAgain, isNewIn } from './compare-again.js';
 import { fitted, mayGoFrom } from './fit-words.js';
@@ -55,11 +55,12 @@ async function fittedAndCompared({ ask, research, plan, left, isRight }: Making,
 }
 
 /** Eight pages that are right are a better story than eleven of which three are not: the ones it needs least go, and their neighbours are put right. */
-async function shortened({ ask, research, plan, left }: Making, book: Book): Promise<Book> {
+async function shortened({ ask, research, plan, left, isRight }: Making, book: Book): Promise<Book> {
   if (mayGoFrom(book).mustGo === 0 || left() < ROOM.lastHand) return book;
   return orAsBefore(book, async () => {
     const fit = await fitted(ask, research, plan, book, 'shorten');
-    const fewer = await comparedAgain(ask, plan, fit.after, 'shortened', needsAnotherLook(fit));
+    const compared = await comparedAgain(ask, plan, fit.after, 'shortened', isNewIn(fit.before));
+    const fewer = withBetterWords(fit, compared, isRight);
     return badness(verdictsOf(fewer)) < badness(verdictsOf(fit.before)) ? fewer : fit.before;
   });
 }

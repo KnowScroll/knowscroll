@@ -16,18 +16,24 @@ describe('the moon in the sky of a night', () => {
   ])('is full in "%s"', (page) => {
     expect(moonOf('crescent', page, STORY)).toBe('full');
   });
-  it.each(['It was not a full moon.', 'The moon was new.', 'The boat was full and the moon was thin.'])(
-    'is not full in "%s"',
-    (page) => {
-      expect(moonOf('crescent', page, STORY)).not.toBe('full');
-    },
-  );
-  it.each(['At full moon and at new moon the sea climbs highest.', 'Near new and full moon, high water rises higher.'])(
-    'is none where the page tells of two: "%s"',
-    (page) => {
-      expect(moonOf(undefined, page, STORY)).toBe('none');
-    },
-  );
+  it.each([
+    'It was not a full moon.',
+    'It was not quite a full moon.',
+    'It was no longer a full moon.',
+    'The moon was full of holes.',
+    'The moon was new.',
+    'The boat was full and the moon was thin.',
+  ])('is not full in "%s"', (page) => {
+    expect(moonOf('crescent', page, STORY)).not.toBe('full');
+  });
+  it.each([
+    'At full moon and at new moon the sea climbs highest.',
+    'Near new and full moon, high water rises higher.',
+    'The moon is full or new, and the sea climbs.',
+    'At full moon, and again at the half-moon.',
+  ])('is none where the page tells of two: "%s"', (page) => {
+    expect(moonOf(undefined, page, STORY)).toBe('none');
+  });
   it('is none on a page that says nothing, in a story that turns on the moon', () => {
     expect(moonOf(undefined, 'The next night they counted the ships.', STORY)).toBe('none');
     expect(moonOf('crescent', 'The next night they counted the ships.', STORY)).toBe('none');

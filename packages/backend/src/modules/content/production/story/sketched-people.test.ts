@@ -31,7 +31,11 @@ describe('people in a sketch', () => {
   it('are not the hand that works a thing, nor a word that only holds one', () => {
     expect(showing('An arm turns the wheel. The human heart hangs in it, and then the theatre.')).toEqual([]);
     expect(
-      showing('Pale round cells crowd around its tip, and they part.', "The king's seal hangs from the letter."),
+      showing(
+        'Pale round cells crowd around its tip, and they part.',
+        "The king's seal hangs from the letter.",
+        'Light bends as it enters the glass.',
+      ),
     ).toEqual([]);
   });
 });

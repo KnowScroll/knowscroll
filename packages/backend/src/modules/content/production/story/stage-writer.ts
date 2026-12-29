@@ -241,25 +241,21 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
     input.pages,
   );
   const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
-  if (checked.ok && slips === 'told')
-    faults.push(
-      ...frameFaults(checked.staging),
-      ...(input.sketches === 'of-things' ? sketchedPeople(checked.staging) : []),
-    );
+  if (checked.ok && slips === 'all') faults.push(...frameFaults(checked.staging));
+  if (checked.ok && slips !== 'none' && input.sketches === 'of-things') faults.push(...sketchedPeople(checked.staging));
   if (checked.ok) faults.push(...heldPictures(checked.staging));
   return checked.ok && faults.length === 0
     ? { ok: true, value: { staging: checked.staging, wanted } }
     : { ok: false, faults };
 }
 
-/** What is worth telling once, and no reason to lose a story when it stays. */
-type Slips = 'told' | 'let-pass';
+/**
+ * What is worth telling, and no reason to lose a story when it stays: that the yellow thing does not open or close it, and that people are
+ * sketched. Of the first a writer is told once for a story, of the second in every round, because each can bring new sketches.
+ */
+export type Slips = 'all' | 'people' | 'none';
 
-export function readPictures(
-  reply: string,
-  input: StageWriterInput,
-  slips: Slips = 'told',
-): StepResult<WrittenStaging> {
+export function readPictures(reply: string, input: StageWriterInput, slips: Slips = 'all'): StepResult<WrittenStaging> {
   const json = readJsonReply(reply);
   if (!json.ok) return json;
   const shape = StageReplyShape.safeParse(withPlainIds(json.value));

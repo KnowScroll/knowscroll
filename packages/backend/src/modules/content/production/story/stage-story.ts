@@ -16,6 +16,7 @@ import {
   askToMendPictures,
   askToMendWhatWasSeen,
   readPictures,
+  type Slips,
   type StageWriterInput,
   type WrittenStaging,
 } from './stage-writer.js';
@@ -56,22 +57,25 @@ interface Easel {
   readonly write: WritePictures;
 }
 
-/** A slip is told once for the whole story: who begins without the yellow thing on purpose does so in every round. */
+/** That the yellow thing is missing is told once for the whole story: who begins without it on purpose does so in every round. */
 function pictureWriter(ask: Ask, input: StageWriterInput): WritePictures {
-  let slips: 'told' | 'let-pass' = 'told';
-  return (name, request, over) =>
-    askOnce(ask, {
+  let first: Slips = 'all';
+  return (name, request, over) => {
+    let slips = first;
+    first = 'people';
+    return askOnce(ask, {
       name,
       request,
       read: (answer) => {
         const read = readPictures(answer, input, slips);
-        slips = 'let-pass';
+        slips = 'none';
         return read;
       },
       mend: (answer, faults) => askToMendPictures(input, answer, faults),
       lay: layPictures,
       ...(over === undefined ? {} : { over }),
     });
+  };
 }
 
 interface Pictures {
@@ -106,7 +110,7 @@ async function bestOf({ ask, eyes, input }: Easel, before: SeenPictures, after: 
   const whole = badness(verdictsOf(after)) < badness(verdictsOf(before)) ? after : before;
   const mixed = betterOfTwo(asTry(before), asTry(after));
   if (mixed === null) return whole;
-  const read = readPictures(mixed.answer, input, 'let-pass');
+  const read = readPictures(mixed.answer, input, 'none');
   if (!read.ok) return whole;
   const drawn = await drawMissing(ask, eyes, input, read.value, madeInBoth(after.made, before.made), 'both');
   const looked = lookedAtBoth(before.looked, after.looked, mixed.mended);

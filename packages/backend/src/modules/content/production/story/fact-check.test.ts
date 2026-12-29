@@ -72,6 +72,9 @@ describe('the fact check', () => {
     const withSully = { ...longer, paragraphs: [first, sully, ...others, ...others.slice(-1)] };
     expect(withoutWrong(withSully, [wrong], [])?.story.dek).toBe(line);
     expect(withoutWrong({ ...withSully, title: 'The lamp of Sully' }, [wrong], [])?.story.dek).toBe(rowed);
+    // A name that nobody knows yet is better than no story.
+    const only = { ...withSully, paragraphs: [sully, sully, told('Rain.'), told('Rain.')] };
+    expect(withoutWrong(only, [wrong], [])?.story.dek).toBe(rowed);
     // Only the end of the story has such a line, and that would give it away.
     expect(withoutWrong({ ...longer, paragraphs: longer.paragraphs.slice(2) }, [wrong], [])).toBeNull();
   });
