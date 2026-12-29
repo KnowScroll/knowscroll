@@ -2,6 +2,8 @@
 export interface FrameView {
   /** How much of the picture lies above the ground. */
   readonly above: number;
+  /** How high above the ground the words of a cover end that stand over the picture. Null when none do. */
+  readonly titleEnds: number | null;
   /** Seconds since the Scroll was opened, for the small motion that never stops. It stays at 0 for a reader who wants stills. */
   readonly time: number;
 }

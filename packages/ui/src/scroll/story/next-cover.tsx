@@ -64,6 +64,7 @@ export function NextCover({
     story.type.nextTitle.size,
   );
   const colour = pale ? story.colour.titleOnPale : story.colour.strong;
+  const titleEnds = frame.beside ? null : (story.page.ground.cover * frame.height - peek) / frame.picture.unit;
   return (
     <Pressable
       {...focus.props}
@@ -74,7 +75,9 @@ export function NextCover({
       onPress={next.onPress}
       style={[styles.cover, { height }, focus.style]}
     >
-      {next.picture === undefined ? null : <PictureLayer staging={next.picture} frame={frame} motion={motion} />}
+      {next.picture === undefined ? null : (
+        <PictureLayer staging={next.picture} frame={frame} titleEnds={titleEnds} motion={motion} />
+      )}
       <Text
         allowFontScaling={false}
         style={[storyStyle('nextLabel', label), styles.words, { left, top, color: colour }]}

@@ -1,4 +1,4 @@
-import { STAGE_WIDTH, THINGS_HEIGHT, type SketchFrame } from '@knowscroll/scroll-model/stage';
+import { STAGE_WIDTH, type SketchFrame } from '@knowscroll/scroll-model/stage';
 import { cuts } from '../pen/marks.js';
 import { chance } from '../pen/numbers.js';
 import { PAST_EDGE, paintAcross } from '../pen/paint-across.js';
@@ -22,17 +22,21 @@ const rgbOf = (colour: string): Rgb => {
   const part = (at: number): number => Number.parseInt(colour.slice(at, at + 2), 16);
   return [part(1), part(3), part(5)];
 };
-/** Where the paper under the title of a cover ends, and where the drawing has come out of it whole. */
-const TITLE_PAPER = { ends: -THINGS_HEIGHT, whole: -THINGS_HEIGHT + 56 } as const;
+/** So far under the last words of a cover the drawing has come out of the paper whole. */
+const COMES_OUT = 40;
 
 /** Lays paper over the top of a drawing while the title of the cover stands there, so that no line runs through a letter. */
-export function drawTitlePaper(pen: Pen, { wash }: SheetColours, titled: number, { above }: FrameView): void {
-  if (titled === 0) return;
-  const { ends, whole } = TITLE_PAPER;
+export function drawTitlePaper(
+  pen: Pen,
+  { wash }: SheetColours,
+  titled: number,
+  { above, titleEnds }: FrameView,
+): void {
+  if (titled === 0 || titleEnds === null) return;
   pen.save();
   pen.fade(titled);
-  paintAcross(pen, wash, -above - 2, above + 2 + ends);
-  pen.haze(-PAST_EDGE, ends, STAGE_WIDTH + 2 * PAST_EDGE, whole - ends, rgbOf(wash), -1);
+  paintAcross(pen, wash, -above - 2, above + 2 - titleEnds);
+  pen.haze(-PAST_EDGE, -titleEnds, STAGE_WIDTH + 2 * PAST_EDGE, COMES_OUT, rgbOf(wash), -1);
   pen.restore();
 }
 

@@ -28,10 +28,13 @@ const same = (one: PictureView, other: PictureView): boolean =>
 export function PictureLayer({
   staging,
   frame,
+  titleEnds,
   motion,
 }: {
   readonly staging: Staging;
   readonly frame: StoryFrame;
+  /** How high above the ground of the cover its words end; null when they stand beside the picture. */
+  readonly titleEnds: number | null;
   readonly motion: Motion;
 }) {
   const module = useLate(lateStage);
@@ -60,8 +63,8 @@ export function PictureLayer({
 
   const { width, unit, inset } = frame.picture;
   const xml = useMemo(
-    () => stage?.write(view, { unit, height: frame.height }) ?? null,
-    [stage, view, unit, frame.height],
+    () => stage?.write(view, { unit, height: frame.height, titleEnds }) ?? null,
+    [stage, view, unit, frame.height, titleEnds],
   );
   return (
     <View

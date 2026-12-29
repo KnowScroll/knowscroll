@@ -23,7 +23,7 @@ import type { NamedWay } from '../reader/reader-ways';
 import { SelectionMenu } from '../reader/selection-menu';
 import type { ScrollReadingObserver } from '../reading/observer';
 import { ControlsLayer } from './controls-layer';
-import { CoverWords } from './cover-words';
+import { CoverWords, titleEndsAt } from './cover-words';
 import { frameOf } from './frame';
 import { MissingPicture } from './missing-picture';
 import { createMotion } from './motion';
@@ -179,7 +179,12 @@ export function StoryReader(props: StoryReaderProps) {
           <ReaderFocus keyOf={readerKeyOf} onKey={onKey}>
             <View {...tapProps(() => setShown(!there))}>
               <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.picture}>
-                <PictureLayer staging={scroll.staging} frame={frame} motion={motion} />
+                <PictureLayer
+                  staging={scroll.staging}
+                  frame={frame}
+                  titleEnds={titleEndsAt(cover, frame, textScale)}
+                  motion={motion}
+                />
               </Pinned>
               <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.sliders}>
                 {[...shares].map(([index, pair]) => (

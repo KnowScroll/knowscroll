@@ -21,7 +21,7 @@ export function drawingsOf(staging: Staging): readonly { readonly paragraph: str
       if (quotes) return [];
       const pen = new SvgPen(PICTURE_FONTS);
       // Position 0 is the cover, so the first beat is at 1. No motion, and a slider where it starts.
-      drawPicture(pen, pictureAt(prepared, index + 1), { above: ABOVE, time: 0 });
+      drawPicture(pen, pictureAt(prepared, index + 1), { above: ABOVE, titleEnds: null, time: 0 });
       return [{ paragraph, svg: pen.toString(STAGE_WIDTH, HEIGHT, ABOVE) }];
     });
 }

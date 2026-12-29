@@ -4,7 +4,7 @@ import { story } from '@knowscroll/design-tokens';
 import type { Staging } from '@knowscroll/scroll-model/stage';
 import { useDisplay } from '../../display/display';
 import { StoryCoverRow, type StoryCoverRowProps } from './cover-row';
-import { CoverWords } from './cover-words';
+import { CoverWords, titleEndsAt } from './cover-words';
 import { frameOf } from './frame';
 import { MissingPicture } from './missing-picture';
 import { createMotion } from './motion';
@@ -29,7 +29,7 @@ export interface StoryCoverProps extends StoryCoverRowProps {
  * changes nothing on the screen but the controls.
  */
 export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, next, previous }: StoryCoverProps) {
-  const { reducedMotion } = useDisplay();
+  const { reducedMotion, textScale } = useDisplay();
   const { room, measure } = useRoom();
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
   // The ground of the cover lies at a share of the height, so another height needs another motion.
@@ -40,7 +40,7 @@ export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, n
   return (
     <View ref={page} {...measure} testID="story-cover" style={styles.page}>
       <View {...tapProps(open.onPress)} style={styles.tap}>
-        <PictureLayer staging={picture} frame={frame} motion={motion} />
+        <PictureLayer staging={picture} frame={frame} titleEnds={titleEndsAt(text, frame, textScale)} motion={motion} />
         <CoverWords text={text} picture={picture} frame={frame} motion={motion} />
       </View>
       <MissingPicture motion={motion} />

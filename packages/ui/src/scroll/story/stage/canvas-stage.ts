@@ -9,7 +9,7 @@ import type { PictureView } from './view';
  * the drawings with it.
  */
 export interface CanvasStage {
-  readonly resize: (frame: StoryFrame) => void;
+  readonly resize: (frame: StoryFrame, titleEnds: number | null) => void;
   readonly draw: (view: PictureView) => void;
   /** Draws what a later position needs, out of sight, so that no picture is late when the reader gets there. */
   readonly prepare: (position: number) => void;
@@ -50,18 +50,23 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): 
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('this browser has no canvas');
   const prepared = prepareStaging(staging);
-  let size: { readonly frame: StoryFrame; readonly pixels: number; readonly cache: SpriteCache } | null = null;
+  let size: {
+    readonly frame: StoryFrame;
+    readonly titleEnds: number | null;
+    readonly pixels: number;
+    readonly cache: SpriteCache;
+  } | null = null;
 
   return {
-    resize(frame) {
+    resize(frame, titleEnds) {
       const pixels = density();
       canvas.width = Math.round(frame.picture.width * pixels);
       canvas.height = Math.round(frame.height * pixels);
-      size = { frame, pixels, cache: cacheFor(staging, pixels * frame.picture.unit) };
+      size = { frame, titleEnds, pixels, cache: cacheFor(staging, pixels * frame.picture.unit) };
     },
     draw({ position, share, ground, time }) {
       if (size === null) return;
-      const { frame, pixels, cache } = size;
+      const { frame, titleEnds, pixels, cache } = size;
       const { unit, inset } = frame.picture;
       // Beside the words the ground goes on to the foot of the page; above them it ends at its carved edge, and the words slide under it.
       const foot = frame.beside ? frame.height : Math.min(frame.height, ground + story.edge * unit);
@@ -78,14 +83,18 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging): 
       context.rect(-past, -ground / unit, STAGE_WIDTH + 2 * past, foot / unit);
       context.clip();
       const pen = new CanvasPen(context, cache, fonts);
-      drawPicture(pen, pictureAt(prepared, position, share), { above: ground / unit, time });
+      drawPicture(pen, pictureAt(prepared, position, share), { above: ground / unit, titleEnds, time });
       context.restore();
     },
     prepare(position) {
       if (size === null) return;
       const { context: hidden } = sheet(4, 4);
       const above = (story.page.ground.quote * size.frame.height) / size.frame.picture.unit;
-      drawPicture(new CanvasPen(hidden, size.cache, fonts), pictureAt(prepared, position), { above, time: 0 });
+      drawPicture(new CanvasPen(hidden, size.cache, fonts), pictureAt(prepared, position), {
+        above,
+        titleEnds: null,
+        time: 0,
+      });
     },
   };
 }

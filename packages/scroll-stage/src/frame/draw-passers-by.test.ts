@@ -27,7 +27,7 @@ function square(year?: number, things: object = {}) {
 
 function drawn(year?: number): string {
   const pen = new CheckingPen();
-  drawPassersBy(pen, square(year), { above: 412, time: 3 });
+  drawPassersBy(pen, square(year), { above: 412, titleEnds: null, time: 3 });
   expect(pen.finish()).toEqual([]);
   return pen.marks.join('\n');
 }

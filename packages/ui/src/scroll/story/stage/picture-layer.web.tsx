@@ -21,10 +21,13 @@ function whenIdle(work: () => void): () => void {
 export function PictureLayer({
   staging,
   frame,
+  titleEnds,
   motion,
 }: {
   readonly staging: Staging;
   readonly frame: StoryFrame;
+  /** How high above the ground of the cover its words end; null when they stand beside the picture. */
+  readonly titleEnds: number | null;
   readonly motion: Motion;
 }) {
   const module = useLate(lateStage);
@@ -34,7 +37,7 @@ export function PictureLayer({
     const element = canvas.current;
     if (element === null || module === null) return undefined;
     const stage: CanvasStage = module.createCanvasStage(element, staging);
-    stage.resize(frame);
+    stage.resize(frame, titleEnds);
     let ahead = 0;
     let cancel = (): void => undefined;
     const leave = motion.follow((look) => {
@@ -49,7 +52,7 @@ export function PictureLayer({
       leave();
       cancel();
     };
-  }, [module, staging, frame, motion]);
+  }, [module, staging, frame, titleEnds, motion]);
 
   return (
     <canvas

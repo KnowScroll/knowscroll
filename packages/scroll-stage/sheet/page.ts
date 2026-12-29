@@ -3,6 +3,7 @@ import {
   pictureAt,
   prepareStaging,
   STAGE_WIDTH,
+  THINGS_HEIGHT,
   Staging,
   THINGS,
   LIGHTS,
@@ -181,7 +182,8 @@ function stagingCells(staging: Staging, positions: readonly Position[], time: nu
       pen.rect(0, -above - 60, STAGE_WIDTH, above + 60);
       pen.fill('#14120D');
       pen.translate(0, -60);
-      drawPicture(pen, pictureAt(prepared, at, slide), { above, time });
+      // As under a title of three lines and a dek of three.
+      drawPicture(pen, pictureAt(prepared, at, slide), { above, titleEnds: THINGS_HEIGHT, time });
     },
   }));
 }

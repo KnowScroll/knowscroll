@@ -32,12 +32,32 @@ const WIDTH_SHARE = 0.146;
 /** Beside the picture the words of the cover take at most this share of the height. */
 const BESIDE_SHARE = 0.7;
 
+/** The words end this far under the last line that was counted. */
+const UNDER_WORDS = 6;
+
+/** How high above the ground of the cover its words end, in units of the picture. Null when they stand beside it. */
+export function titleEndsAt(text: CoverText, frame: StoryFrame, textScale: number): number | null {
+  if (frame.beside) return null;
+  const { cover, page, type } = story;
+  const { width, dekSize, dekWidth, title, titleSize } = coverSizes(text, frame, textScale);
+  const words =
+    linesOf(title, 'title', titleSize, width) * titleSize * type.title.line +
+    cover.dekGap +
+    linesOf(text.dek, 'dek', dekSize, dekWidth) * dekSize * type.dek.line +
+    footHeightAt(textScale);
+  return Math.max(0, (page.ground.cover * frame.height - cover.top - words - UNDER_WORDS) / frame.picture.unit);
+}
+
 /** A drop runs down beside the minutes, again and again: the page goes on below. With still pictures it is not there. */
 const DROP_SECONDS = 1.9;
+const LINE_OF_DROP = 24;
 const dropAt = ({ time }: Look) => ({
   opacity: time === 0 ? 0 : 1,
   y: -10 + 36 * ease(0, 0.7, (time % DROP_SECONDS) / DROP_SECONDS),
 });
+
+const footHeightAt = (textScale: number): number =>
+  story.cover.footGap + Math.max(LINE_OF_DROP, sizeAt('minutes', textScale) * story.type.minutes.line);
 
 /** The sizes of a cover. The title is as large as the sky above the drawing allows, and a long dek gives way before the words touch it. */
 export function coverSizes({ title, dek }: Pick<CoverText, 'title' | 'dek'>, frame: StoryFrame, textScale: number) {
@@ -46,7 +66,7 @@ export function coverSizes({ title, dek }: Pick<CoverText, 'title' | 'dek'>, fra
     ? textWidth(frame)
     : Math.min(frame.width, frame.words.width * 1.4) - cover.left - cover.right;
   const sky = page.ground.cover * frame.height - THINGS_HEIGHT * frame.picture.unit - cover.top;
-  const footHeight = cover.footGap + sizeAt('minutes', textScale) * type.minutes.line;
+  const footHeight = footHeightAt(textScale);
   const room = (frame.beside ? BESIDE_SHARE * frame.height : sky) - cover.dekGap - footHeight;
   const most = Math.min(type.title.size, Math.max(LEAST_WIDTH_SIZE, WIDTH_SHARE * frame.width));
   const held = holdLastWords(title, 'title', width, cover.leastTitle);
@@ -129,6 +149,6 @@ export function CoverWords({
 const styles = StyleSheet.create({
   words: { position: 'absolute' },
   foot: { marginTop: story.cover.footGap, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  line: { width: 2, height: 24, overflow: 'hidden' },
+  line: { width: 2, height: LINE_OF_DROP, overflow: 'hidden' },
   drop: { width: 2, height: 10, borderRadius: 2 },
 });

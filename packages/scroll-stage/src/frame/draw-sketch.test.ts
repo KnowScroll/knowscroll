@@ -4,7 +4,7 @@ import { YELLOW } from '../pen/tones.js';
 import { CheckingPen } from '../test-support/checking-pen.js';
 import { drawPicture } from './draw-picture.js';
 
-const VIEW = { above: 380, time: 1.3 };
+const VIEW = { above: 380, titleEnds: 300, time: 1.3 };
 /** A block that goes down between two paragraphs, a dashed line, and a name. */
 const staged = (tone: SketchTone, sheet: string) =>
   prepareStaging(
@@ -57,6 +57,15 @@ describe('the drawing of a sketch', () => {
       return pen.marks.filter((mark) => mark.startsWith('haze')).length;
     };
     expect([drawn(0), drawn(0.75), drawn(1)]).toEqual([1, 1, 0]);
+  });
+  it('shows as much of itself under the title as the title leaves', () => {
+    const paperUnder = (titleEnds: number | null) => {
+      const pen = new CheckingPen();
+      drawPicture(pen, pictureAt(staged('ink', 'paper'), 0, 0), { ...VIEW, titleEnds });
+      return pen.marks.filter((mark) => mark.startsWith('haze'));
+    };
+    expect(paperUnder(null)).toEqual([]);
+    expect(paperUnder(330)).not.toEqual(paperUnder(286));
   });
   it('puts the colour of the story in the place of yellow', () => {
     const pen = new CheckingPen();
