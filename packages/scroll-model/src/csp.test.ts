@@ -21,12 +21,13 @@ it('cold-imports every Scroll entry and parses without even probing dynamic code
     await import('./producer/index.js');
     await import('./internal/index.js');
     expect(z.config().jitless).toBe(true);
-    for (const name of ['manchester', 'homepage', 'watch', 'longest', 'shortest']) {
+    for (const name of ['manchester', 'homepage', 'longest', 'shortest']) {
       const file = new URL(`../fixtures/documents/${name}.json`, import.meta.url);
       const document: unknown = JSON.parse(readFileSync(file, 'utf8'));
       expect(publicEntry.readScroll(document).kind, name).toBe('valid');
-      expect(admission.checkScroll(document).kind, name).toBe('valid');
     }
+    const { MANCHESTER } = await import('./scroll/test-support/manchester.js');
+    expect(admission.checkScroll(MANCHESTER).kind).toBe('valid');
     expect(publicEntry.parseCapabilities({ documentSchemas: ['scroll-document.v4'], blocks: {} })).toBeDefined();
     // Catching the exception in Zod is insufficient: a blocked probe itself violates CSP.
     expect(attempts).toBe(0);

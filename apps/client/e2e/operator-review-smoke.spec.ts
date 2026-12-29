@@ -69,15 +69,11 @@ const listItem = (assetId: string, title: string) => ({
   assetId,
   revision: 1,
   title,
-  kicker: null,
-  documentVersion: 'scroll-document.v4',
   heldAt: '2026-11-21T09:30:00.000Z',
   recipe: 'the-coach-road',
   topic: 'history.cotton',
   coverage: 'mapped',
   readingMinutes: 3,
-  answerCheck: null,
-  supportCheck: null,
 });
 
 const show = {
@@ -99,8 +95,6 @@ const show = {
     { partId: 'p2', passages: [{ quote: 'The road was watched at night.', source: 'Another fixture page' }] },
     { partId: 'title', passages: [{ quote: END_QUOTE, source: 'A labelled fixture page' }] },
   ],
-  answerCheck: null,
-  supportCheck: null,
 };
 
 interface Served {

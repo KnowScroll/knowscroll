@@ -14,15 +14,11 @@ export function fixtureListItem(overrides: Partial<ReviewListItem> = {}): Review
     assetId: FIXTURE_ASSET,
     revision: 1,
     title: fixtureDocument.title,
-    kicker: null,
-    documentVersion: 'scroll-document.v4',
     heldAt: '2026-11-21T09:30:00.000Z',
     recipe: 'the-coach-road',
     topic: 'history.cotton',
     coverage: 'mapped',
     readingMinutes: 3,
-    answerCheck: null,
-    supportCheck: null,
     ...overrides,
   };
 }
@@ -41,8 +37,6 @@ export function fixtureShow(overrides: Partial<ReviewShow> = {}): ReviewShow {
       { partId: 'p1', passages: [{ quote: 'The coach carried the week’s money.', source: 'A labelled fixture page' }] },
       { partId: 'title', passages: [{ quote: 'The money went by road.', source: 'Another fixture page' }] },
     ],
-    answerCheck: null,
-    supportCheck: null,
     ...overrides,
   };
 }
