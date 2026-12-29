@@ -11,11 +11,9 @@ import {
   readLibraryStatus,
   retireStoredRecipe,
 } from '@knowscroll/backend/modules/content/nest-providers';
-import { fixtureReplyV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/writer-v3.fixture.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
-import { answerWith, enableProductionScope, fixtureProduction } from '../support/generated-scroll.js';
-import { orrinResearchFor } from '../support/scroll-v2.js';
+import { enableProductionScope } from '../support/generated-scroll.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 
 /**
@@ -71,9 +69,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
 
   it('a recipe retired by hand is stopped, says so, is never chosen and is not produced', async () => {
     const key = await storeRecipe('by-hand', PLANET, FACET);
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
-      { state: 'not_started' },
-    ]);
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
     expect(await retireStoredRecipe(database.db, key, 'a copy of the Scroll about the same two bulges')).toEqual({
       kind: 'retired',
       key,
@@ -89,7 +85,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       key: 'greenhouse',
     });
 
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
       { state: 'stopped', stoppedBy: 'recipe_retired' },
     ]);
     const listed = (await listStoredRecipes(database.db, {})).find((recipe) => recipe.key === key);
@@ -98,9 +94,9 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       stoppedBy: 'recipe_retired',
       retiredReason: 'a copy of the Scroll about the same two bulges',
     });
-    const run = fixtureProduction(database.db, () => answerWith(fixtureReplyV3()), orrinResearchFor);
+    const run = fixtureStoryWorker(database);
     expect(await run.produce(key as `gen-${string}`, false, signal())).toMatchObject({ outcome: 'unknown_recipe' });
-    expect(run.calls).toHaveLength(0);
+    expect(run.asked).toEqual([]);
     expect(await runs(key)).toEqual([]);
   });
 
@@ -139,9 +135,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       { state: 'stopped', stoppedBy: 'topic_retired', job: 'rejected' },
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
-    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`], 'minimax')).toMatchObject([
-      { state: 'not_started' },
-    ]);
+    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
     const listed = await listStoredRecipes(database.db, {});
     expect(listed.find((recipe) => recipe.key === waiting)).toMatchObject({ stoppedBy: 'topic_retired' });
     expect(listed.find((recipe) => recipe.key === alive)?.stoppedBy).toBeUndefined();
@@ -185,7 +179,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
         policy_version: 'topic-growth.v1',
       })
       .execute();
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
   });

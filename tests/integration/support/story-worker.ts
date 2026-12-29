@@ -14,7 +14,7 @@ import type { FixtureScenario } from './fixture-model-port.js';
 import { answerOfStory, seenBy, stepOf, storyResearchFor } from './story-model.js';
 
 /** The fixture model's quota observation per attempt. */
-type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota'];
+export type QuotaScript = NonNullable<Parameters<typeof fixtureModel>[1]>['quota'];
 
 /** What answers one question about a story. It is given the words of the question, which name the step. */
 export type StoryAnswer = (user: string) => FixtureScenario | Promise<FixtureScenario>;
@@ -30,6 +30,8 @@ export function fixtureStoryWorker(
     readonly budget?: { readonly requestsPerDay: number; readonly tokensPerDay: number };
     readonly quota?: QuotaScript;
     readonly research?: (url: string, characters: number) => Promise<ResearchPage>;
+    /** The caps and brakes of the harness, where a test is about them. */
+    readonly settings?: Parameters<typeof postgresProductionHarnessPorts>[0]['settings'];
     /** Another harness over the same model, to simulate a crash or a refusal of the ledger. */
     readonly harness?: (harness: ProductionReasoningHarness) => ProductionReasoningHarness;
   } = {},
@@ -47,7 +49,7 @@ export function fixtureStoryWorker(
         enabled: true,
         model,
         logEvent: silent,
-        settings: fixtureSettings,
+        settings: options.settings ?? fixtureSettings,
       }),
     );
   const named = (model: string, script: StoryAnswer): ModelPort => ({

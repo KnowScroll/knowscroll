@@ -32,12 +32,8 @@ import {
   readScrollProduction,
 } from '../../../packages/backend/src/modules/content/adapters/production-state.js';
 import { evidencePassageCount } from '../../../packages/backend/src/modules/content/production/evidence.js';
-import { isHeldForReview } from '../../../packages/backend/src/modules/content/production/review-hold.js';
 import { subjectOf } from '../../../packages/backend/src/modules/content/production/subject.js';
-import {
-  SCROLL_PRODUCTION_V4_VERSION,
-  SCROLL_PRODUCTION_VERSION,
-} from '../../../packages/backend/src/modules/content/production/topics.js';
+import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, silent, signal } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -145,7 +141,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
   async function holdPages() {
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_V4_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([researchPage(PAGE_A, 12), researchPage(PAGE_B, 6), researchPage(PAGE_C, 5)])}::jsonb, now())`.execute(
       database.db,
     );
@@ -776,7 +772,6 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
       expect(await gate.recipeKeyOf(asset)).toBe(key);
     });
 
-    // #781: the check of a document v3 reads a stored recipe's Scroll under the v3 checker version, as it does a v3 code recipe's.
     it('leaves the standing of a recipe it never produced untouched, and a retired recipe is never chosen', async () => {
       const retired = await storeRecipe('retired-one', 'computing.browsers', 'computing.browsers.mechanism');
       await sql`update content.recipes set status='retired' where key=${retired}`.execute(database.db);
@@ -785,7 +780,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
         chooseScrollRecipe(scope, { topicId: 'computing.browsers' }),
       );
       expect(entered.kind === 'entered' ? entered.value : undefined).toEqual({ kind: 'none' });
-      expect((await readLibraryStatus(database.db, [retired as `gen-${string}`], 'minimax'))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, [retired as `gen-${string}`]))[0]).toMatchObject({
         state: 'stopped',
       });
     });
@@ -796,12 +791,9 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
     const subject = await subjectOf(database.db, key);
     expect(subject).toMatchObject({
       key,
-      mode: 'library',
-      attribution: 'library',
+      topicId: 'earth.tides',
       pages: expect.any(Array) as unknown,
     });
-    expect(subject).not.toHaveProperty('scrollV3');
-    expect(isHeldForReview(subject!)).toBe(true);
   });
 
   describe('the daily growth cap', () => {
@@ -912,11 +904,11 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
     it('queues a stored recipe for an operator run beside the plan, and reports every code recipe as before', async () => {
       const [stored] = await listStoredRecipes(database.db, { status: 'checked' });
       const key = stored!.key as `gen-${string}`;
-      const standing = await readLibraryStatus(database.db, ['tides', key]);
-      expect(standing.map((row) => row.recipe)).toEqual(['tides', key]);
+      const standing = await readLibraryStatus(database.db, ['seasons', key]);
+      expect(standing.map((row) => row.recipe)).toEqual(['seasons', key]);
       expect(standing[0]).toMatchObject({ state: 'not_started', takes: 0 });
       expect(planLibraryProduction(standing).queue).toEqual([
-        { recipe: 'tides', take: 1 },
+        { recipe: 'seasons', take: 1 },
         { recipe: key, take: 1 },
       ]);
       // A key the database does not hold has no standing to report.

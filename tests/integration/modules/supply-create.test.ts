@@ -39,20 +39,19 @@ import {
   type ResolveRequest,
 } from '@knowscroll/backend/modules/supply';
 import { SUPPLY_PORTS, recoverOpenDemand, supplyProviders } from '@knowscroll/backend/modules/supply/nest-providers';
-import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { buildFromProviders } from '../support/providers.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, receiptClassesOf } from '../support/fixture-model.js';
 import { recordingEntries } from '../support/recording-harness.js';
 import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
-import type { QuotaScript } from '../support/production-worker.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { plannedIntent } from '../support/planned-demand.js';
 import { scrollUseCases, starterSource } from '../support/scroll.js';
 import { lendRecipesToCreate, runCommissionedJob, takeRecipeBack } from '../support/commissioned-story.js';
 import { answerOfStory } from '../support/story-model.js';
-import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
+import { fixtureStoryWorker, type QuotaScript, type StoryAnswer } from '../support/story-worker.js';
 
 const capabilities = {
   ...FULL_V1_CAPABILITIES,
@@ -273,7 +272,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       }>`select data from pgboss.job where name=${produceScrollQueue.name} and state='created'`.execute(database.db)
     ).rows.map((row) => row.data);
   /** Runs the commissioned job and, when it published, has the operator release the held Scroll (`runCommissionedJob`). */
-  const publish = (recipe: ScrollTopic, take = 1) => runCommissionedJob(database.db, production, recipe, take);
+  const publish = (recipe: RecipeKey, take = 1) => runCommissionedJob(database.db, production, recipe, take);
 
   it('commits the demand and the production job together, publishes through the worker, and resolves the waiter', async () => {
     await build();
@@ -306,7 +305,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     await resolve(job(person, requestId));
     expect(await status(person, requestId)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
       requestRevision: 2,
     });
     expect((await workOf(requestId)).active).toBe(false);
@@ -347,11 +346,11 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, id));
     expect(await status(first, a)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
     });
     expect(await status(second, b)).toMatchObject({
       status: 'ready',
-      content: { assetId: TOPICS['transformer-architecture'].assetId },
+      content: { assetId: RECIPES['transformer-architecture'].assetId },
     });
     expect((await status(third, c)).status).toBe('cancelled');
   });
@@ -444,7 +443,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       expect(await status(person, requestId)).toMatchObject({
         status: 'ready',
         requestId,
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
     });
 
@@ -668,7 +667,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     writerWorks = true;
     expect(await publish('tides', 2)).toMatchObject({ result: { outcome: 'published', take: 2 } });
     await resolve(job(second, b));
-    expect(await status(second, b)).toMatchObject({ status: 'ready', content: { assetId: TOPICS.tides.assetId } });
+    expect(await status(second, b)).toMatchObject({ status: 'ready', content: { assetId: RECIPES.tides.assetId } });
   });
 
   it('validates the enqueue options it is given, and treats a duplicate as a no-op only when asked', async () => {
@@ -895,7 +894,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, outcome.requestId));
       expect(await status(person, outcome.requestId)).toMatchObject({
         status: 'ready',
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
 
       // Their own explicit ask for the same topic is not demand for something new, and still gets the read Scroll first.
@@ -1208,7 +1207,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await database.db
         .selectFrom('content.assets')
         .select('status')
-        .where('id', '=', TOPICS['transformer-architecture'].assetId)
+        .where('id', '=', RECIPES['transformer-architecture'].assetId)
         .execute(),
     ).toEqual([{ status: 'admitted' }]);
     expect(await produceJobs()).toHaveLength(1);
@@ -1260,7 +1259,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await resolve(job(person, requestId));
       expect(await status(person, requestId)).toMatchObject({
         status: 'ready',
-        content: { assetId: TOPICS.tides.assetId },
+        content: { assetId: RECIPES.tides.assetId },
       });
     });
 

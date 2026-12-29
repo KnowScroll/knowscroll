@@ -88,6 +88,8 @@ export const topic = 'earth.seasons',
   facet = 'earth.seasons.axial-tilt',
   otherFacet = 'earth.seasons.hemispheres';
 
+const ACTIVE_MS = 700_000;
+
 /**
  * A disposable database with the real Geography, Scenes, Evidence and Personal Context wiring, plus
  * helpers that read authored Scrolls as a person and run the Cartographer against a fixture model.
@@ -237,10 +239,11 @@ export async function geographyWorld(
           e,
           coverage(
             f.blocks.filter((id) => !omit.includes(id)),
-            1000,
+            // Every part is in front of the person for its share of the active time, so each is read to its end.
+            Math.floor(ACTIVE_MS / f.blocks.length),
           ),
         ),
-        event(e, dwell([0, 700000])),
+        event(e, dwell([0, ACTIVE_MS])),
       ],
     });
     expect(

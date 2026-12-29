@@ -5,9 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { makeAdmissionStore } from '@knowscroll/backend/modules/content/nest-providers';
+import { makeAdmissionStore, makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
 import type { Scroll, ScrollParts } from '@knowscroll/scroll-model';
 import { compiledStory } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
+import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import type { EvidenceParts } from '../../../packages/backend/src/modules/content/adapters/compiled-scroll.js';
 
 export interface StoredStory {
@@ -52,4 +53,13 @@ export async function storeStory(
       .values({ asset_id: assetId, asset_revision: revision, topic_id: options.topicId, role: 'primary', weight: 0.8 })
       .execute();
   return { assetId, revision, unit, document: compiled.document as unknown as Scroll };
+}
+
+/** The story of a library recipe, released through the review gate, so that it is served with its topic and its coverage. */
+export async function serveRecipe(db: Kysely<Database>, key: RecipeKey): Promise<StoredStory> {
+  const { assetId, explanationUnitId, topicId } = RECIPES[key];
+  const story = await storeStory(db, { assetId, unit: explanationUnitId, topicId, held: true });
+  const released = await makeReviewGate(db).release({ assetId, revision: story.revision, decidedBy: 'cli:ci' });
+  if (released.kind !== 'released') throw new Error(`CI: the story of ${key} was not released`);
+  return story;
 }

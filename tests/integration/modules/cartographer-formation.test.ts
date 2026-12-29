@@ -8,8 +8,8 @@ import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { attemptsOf, signal } from '../support/fixture-model.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { geographyWorld, topic, facet, otherFacet, type GeographyWorld } from '../support/geography-world.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
-import { storeV1 } from '../support/stored-v1.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { serveRecipe } from '../support/story.js';
 import { seedOlderRereads } from '../support/rereads.js';
 import { releaseOneSnapshot } from '../support/release-one.js';
 
@@ -93,14 +93,13 @@ describe('Cartographer formation from reading (real PostgreSQL CI fixtures)', ()
     expect(universe.page.objects.find((place) => place.kind === 'planet')?.label).toBe('Seasons');
   });
 
-  it('forms the Tides planet from three stored v1 Scrolls', async () => {
+  it('forms the Tides planet from three library Scrolls', async () => {
     const { database, observe } = world;
     const { cartograph, placeKinds, dust } = steps;
     const scrolls = [];
-    // Three v1 Scrolls of one planet, stored as the v1 production job stored them (it is deleted, #818; stage and main still hold such Scrolls).
     for (const key of ['tides', 'tides-spring-neap', 'tides-coasts'] as const) {
-      const recipe = TOPICS[key];
-      expect(await storeV1(database.db, key)).toMatchObject({ assetId: recipe.assetId, revision: 1 });
+      const recipe = RECIPES[key];
+      await serveRecipe(database.db, key);
       const row = await database.db
         .selectFrom('content.asset_revisions')
         .select('reading_facts')

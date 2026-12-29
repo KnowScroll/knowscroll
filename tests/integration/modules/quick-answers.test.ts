@@ -41,7 +41,7 @@ import {
   MAX_PAID_ATTEMPTS,
   NOT_COVERED_ANSWER,
 } from '../../../packages/backend/src/modules/supply/domain/quick-answer.js';
-import { TOPICS } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, signal } from '../support/fixture-model.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
@@ -175,7 +175,7 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
     database = await createTestDatabase<Database>('quick_answers');
     await enableProductionScope(database.db);
     expect(await storeV2(database.db, 'seasons')).toMatchObject({ revision: 1 });
-    scroll = { assetId: TOPICS.seasons.assetId, revision: 1 };
+    scroll = { assetId: RECIPES.seasons.assetId, revision: 1 };
     expect(await makeReviewGate(database.db).release({ ...scroll, decidedBy: 'cli:ci-reviewer' })).toMatchObject({
       kind: 'released',
     });
