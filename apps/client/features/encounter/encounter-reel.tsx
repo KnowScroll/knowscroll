@@ -13,7 +13,7 @@ import {
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { ActivatedReelView } from '../reel/activated-reel-view';
 import { useReelPageStage } from '../reel/reel-page';
-import { ReelPartTabs } from '../reel/reel-part-tabs';
+import { EDGE_TAB_WIDTH, ReelPartTabs, roomForTabs } from '../reel/reel-part-tabs';
 import { ReelStage } from '../reel/reel-stage';
 import { ReelSwipe } from '../reel/reel-swipe';
 import { continuationIntent, reelContinuations } from './continuation-intent';
@@ -31,9 +31,6 @@ type ReelEntry = Extract<EncounterEntry, { kind: 'reel' }>;
 
 /** What the action rail takes from the right edge, so notes drawn over the Reel stay out of its way. */
 const RAIL_CLEARANCE = 64;
-
-/** Room the edge tabs take beside the title and, on a short screen, beside the progress row. */
-const EDGE_TAB_WIDTH = 76;
 
 /**
  * Everything drawn over the video except the stage itself (E01). In a `framed` Reel (D01) the top
@@ -62,6 +59,9 @@ function ReelChrome({
   const origin = encounterOrigin(state.trail, entry, session.regionOriginOf(entry));
   const progressBottom = metrics.bottom + spacing[2];
   const titleBottom = progressBottom + 44 + spacing[3];
+  const continuations = reelContinuations(entry.context.continuations);
+  // The tab of the Part before stands at the left edge, beside the title, or beside the progress row on a short screen.
+  const tabBefore = framed ? 0 : roomForTabs(continuations).start;
   return (
     <>
       <View
@@ -86,7 +86,7 @@ function ReelChrome({
             <EncounterRail entry={entry} state={state} session={session} dense={metrics.short} />
           </View>
           <ReelPartTabs
-            continuations={reelContinuations(entry.context.continuations)}
+            continuations={continuations}
             disabled={idle}
             // On a short screen the tabs sit beside the progress row, below the compact rail; otherwise beside the title.
             bottom={metrics.short ? progressBottom : metrics.bottom + 52 + spacing[4]}
@@ -98,7 +98,11 @@ function ReelChrome({
         testID="encounter-reel-caption"
         style={[
           styles.title,
-          { bottom: titleBottom, left: spacing[5], right: spacing[5] + (framed ? 0 : EDGE_TAB_WIDTH) },
+          {
+            bottom: titleBottom,
+            left: spacing[5] + (metrics.short ? 0 : tabBefore),
+            right: spacing[5] + (framed ? 0 : EDGE_TAB_WIDTH),
+          },
         ]}
         pointerEvents="none"
       >
@@ -113,7 +117,7 @@ function ReelChrome({
           styles.progress,
           {
             bottom: progressBottom,
-            left: spacing[5],
+            left: spacing[5] + (metrics.short ? tabBefore : 0),
             right: framed ? spacing[5] : metrics.short ? spacing[3] + EDGE_TAB_WIDTH : spacing[3],
           },
         ]}
