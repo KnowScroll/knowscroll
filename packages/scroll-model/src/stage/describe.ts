@@ -1,5 +1,5 @@
 import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
-import { FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
+import { FACE_WORDS, FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
 import type { PersonLook } from './catalogue/living.js';
 import { stateWords } from './catalogue/state-words.js';
 import type { MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
@@ -63,7 +63,7 @@ function kindOf(name: ThingName, asked: string | undefined): string {
   if (look === undefined) return entry.words;
   const figure = FIGURE_WORDS[look as PersonLook] ?? withArticle(look);
   if (name === 'person') return figure;
-  if (name === 'portrait') return `the face of ${figure}`;
+  if (name === 'portrait') return `the face of ${FACE_WORDS[look as PersonLook] ?? figure}`;
   return LOOK_WORDS[name]?.[look] ?? entry.words;
 }
 
@@ -78,16 +78,14 @@ function nameThing(id: string, thing: Thing | undefined, staging: Staging, known
   return inState(`${many}${sign}`, thing, state);
 }
 
-/** The name with what is seen of its state after it, or the state's own name in brackets where there are no words for it. */
+/** The name with what is seen of its state after it. */
 function inState(
   named: string,
   thing: { readonly is: ThingName; readonly look?: string | undefined },
   state?: string,
 ): string {
-  if (state === undefined) return named;
-  const seen = stateWords(thing.is, state, thing.look);
-  if (seen === undefined) return `${named} (${spoken(state)})`;
-  if (seen === '') return named;
+  const seen = state === undefined ? '' : stateWords(thing.is, state, thing.look);
+  if (!seen) return named;
   // A name that has a comma in it needs another before what follows, or the words seem to be of its last part.
   return `${named}${named.includes(',') ? ',' : ''} ${seen}`;
 }

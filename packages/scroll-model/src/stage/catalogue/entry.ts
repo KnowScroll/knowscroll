@@ -55,3 +55,11 @@ export interface ThingEntry {
 }
 
 export type Catalogue = Readonly<Record<string, ThingEntry>>;
+
+/** What one sees of a thing in one of its states: the same in every look, or each look's own words. */
+export type Seen = string | Readonly<Record<string, string>>;
+
+/** Words for every state of every thing of one part of the catalogue, so that the types refuse a thing that has none. */
+export type StateWordsOf<Part extends Catalogue> = {
+  readonly [Name in keyof Part]: Readonly<Record<Part[Name]['states'][number], Seen>>;
+};

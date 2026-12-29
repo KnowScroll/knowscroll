@@ -1,4 +1,3 @@
-import { THINGS, yearsOf, type ThingEntry } from '../catalogue/index.js';
 import type { Drawing } from '../drawing.js';
 import type { SceneBeat, SceneStage } from '../language.js';
 import { settingOf, type Light, type Weather } from '../places.js';
@@ -6,6 +5,7 @@ import { compose, type Composition, type Scene, type Standing } from './compose.
 import type { Between, Camera, PlacedThing, PlacedWords, SceneFrame, Support } from './frame.js';
 import { isMoving, kindsOf, type Kind, type Kinds } from './kind.js';
 import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
+import { timeOf } from './time.js';
 import { bigNumber, groundLabel, swap } from './words.js';
 
 /** Everything that is true at one beat: the picture, and what has happened to each thing by then. */
@@ -24,7 +24,7 @@ export interface PreparedScene {
   readonly kinds: Kinds;
   readonly thread: string;
   readonly sky: SceneFrame['sky'];
-  readonly ofToday: boolean;
+  readonly time: ReturnType<typeof timeOf>;
   readonly moments: readonly Moment[];
 }
 
@@ -66,20 +66,7 @@ export function prepareScene(stage: SceneStage, drawings: readonly Drawing[], th
     if (before !== null) pan += stepBetween(before, composition);
     moments.push({ beat, composition, states: new Map(states), counts: new Map(counts), light, weather, pan });
   }
-  return { stage, kinds, thread, sky: skyOf(stage), ofToday: isOfToday(stage), moments };
-}
-
-/** Since when a thing is one of our own time. */
-const OUR_TIME = 1950;
-
-/** Decided once for the whole stage, so that nobody changes their clothes while a reader watches. */
-function isOfToday({ year, things }: SceneStage): boolean {
-  if (year !== undefined) return false;
-  return Object.values(things).some((thing) => {
-    if (!('is' in thing)) return false;
-    const entry: ThingEntry = THINGS[thing.is];
-    return (yearsOf(thing.is, thing.look ?? entry.looks?.[0])?.from ?? 0) >= OUR_TIME;
-  });
+  return { stage, kinds, thread, sky: skyOf(stage), time: timeOf(stage), moments };
 }
 
 /** Two moons in one sky would be false, and so would a sun in the sky beside the one the story shows. */
@@ -201,8 +188,7 @@ export function sceneAt(scene: PreparedScene, position: number, slide: number): 
   return {
     kind: 'scene',
     place: scene.stage.place,
-    year: scene.stage.year,
-    ofToday: scene.ofToday,
+    ...scene.time,
     light: between(before.light, after.light, share),
     weather: between(before.weather, after.weather, share),
     sky: scene.sky,

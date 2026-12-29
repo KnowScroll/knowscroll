@@ -12,6 +12,18 @@ export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
   'soldier-1900s': 'a soldier in a steel helmet',
   'modern-soldier': 'a soldier of today',
   traveller: 'a wanderer with a bundle on a stick',
+  roman: 'a Roman soldier',
+  'roman-citizen': 'a man in a toga',
+  robed: 'a man in a long robe',
+  'modern-man': 'a man of today',
+  'modern-woman': 'a woman of today',
+};
+
+/** A face shows head and shoulders only: these figures are known by something that it leaves out. */
+export const FACE_WORDS: Partial<Record<PersonLook, string>> = {
+  traveller: 'a man in a broad hat',
+  'woman-1700s': 'a woman in a linen cap',
+  'lady-1800s': 'a lady in a bonnet',
 };
 
 /** More than one of a kind of figure, where an `s` at the end would not say it. */
@@ -115,7 +127,7 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
   paper: { page: 'a page', ticket: 'a ticket', chart: 'a chart', newspaper: 'a newspaper', map: 'a map' },
   pen: { quill: 'a quill', click: 'a click pen' },
   jar: { plain: 'a glass jar', heart: 'a jar with a heart in it', beans: 'a jar of beans' },
-  hat: { top: 'a top hat', cap: 'a cap', helmet: 'a helmet', crown: 'a crown' },
+  hat: { top: 'a top hat', cap: 'a cap', helmet: 'a hard hat', crown: 'a crown' },
   coat: { coat: 'a coat on a hook', oilskin: 'an oilskin on a hook' },
   gun: { cannon: 'a cannon', rifle: 'a rifle' },
   telephone: { old: 'an old telephone', mobile: 'a mobile phone' },

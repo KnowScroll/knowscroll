@@ -17,6 +17,7 @@ import { drawGround } from '../src/places/ground.js';
 import { PLACE_ART } from '../src/places/index.js';
 import { PALETTES } from '../src/places/palette.js';
 import { THING_ART } from '../src/things/index.js';
+import { blindSheet } from './blind.js';
 import type { Cell } from './cells.js';
 
 /** The browser side of the sheet tool: it draws many small pictures on one canvas, to be looked at together. */
@@ -77,7 +78,7 @@ function show(cells: readonly Cell[], across: number, unit: number): void {
 const LIGHT_BEHIND = '#E6D9B8';
 
 /** `only` asks for one look in every state; without it, the first look in every state and every other look as it starts. */
-function thingCells(name: ThingName, light: Light, time: number, only?: string): readonly Cell[] {
+function thingCells(name: ThingName, light: Light, time: number, only?: string, signed = true): readonly Cell[] {
   const entry = THINGS[name];
   const [width, height] = entry.size;
   const margin = { x: Math.max(14, width * 0.16), below: 16, above: Math.max(14, height * 0.16) };
@@ -114,7 +115,7 @@ function thingCells(name: ThingName, light: Light, time: number, only?: string):
           variant.half ? (state === first || state === variant.state ? 0.5 : 0) : state === variant.state ? 1 : 0,
         look: variant.look,
         count: variant.count,
-        sign: entry.lettering === undefined ? '' : 'HEYWOOD’S BANK'.slice(0, entry.lettering),
+        sign: !signed || entry.lettering === undefined ? '' : 'HEYWOOD’S BANK'.slice(0, entry.lettering),
         thread: entry.canBeThread === true && index % 2 === 0,
         moving: entry.travels === true && index > 0 ? 1 : 0,
         travelled: 37 * index,
@@ -125,6 +126,13 @@ function thingCells(name: ThingName, light: Light, time: number, only?: string):
       pen.restore();
     },
   }));
+}
+
+/** `person:monk` is every state of the monk, `person:monk:1` only the first cell of them. */
+function askedCells(asked: string, light: Light, time: number, signed = true): readonly Cell[] {
+  const [name = '', look, first] = asked.split(':');
+  if (!isThingName(name)) return [];
+  return thingCells(name, light, time, look, signed).slice(0, first === undefined ? undefined : Number(first));
 }
 
 function placeCell(place: PlaceName, light: Light, time: number): Cell {
@@ -180,6 +188,15 @@ function stagingCells(staging: Staging, positions: readonly Position[], time: nu
 
 export type SheetOrder =
   | {
+      readonly kind: 'blind';
+      readonly names: readonly string[];
+      readonly light: Light;
+      readonly across: number;
+      readonly time: number;
+      readonly from: number;
+      readonly per: number;
+    }
+  | {
       readonly kind: 'things';
       readonly names: readonly string[];
       readonly light: Light;
@@ -204,19 +221,17 @@ export type SheetOrder =
       readonly above: number;
     };
 
-function order(what: SheetOrder): void {
+function order(what: SheetOrder): readonly string[] | void {
   switch (what.kind) {
+    case 'blind': {
+      const cells = what.names.flatMap((asked) => askedCells(asked, what.light, what.time, false));
+      const sheet = blindSheet(cells, what.from, what.per);
+      if (sheet.key.length > 0) show(sheet.cells, what.across, 1);
+      return sheet.key;
+    }
     case 'things':
       return show(
-        what.names.flatMap((asked) => {
-          // `person:monk` is every state of the monk, `person:monk:1` only the first cell of them.
-          const [name = '', look, first] = asked.split(':');
-          if (!isThingName(name)) return [];
-          return thingCells(name, what.light, what.time, look).slice(
-            0,
-            first === undefined ? undefined : Number(first),
-          );
-        }),
+        what.names.flatMap((asked) => askedCells(asked, what.light, what.time)),
         what.across,
         what.unit,
       );

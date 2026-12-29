@@ -1,5 +1,6 @@
 import { cuts, dot, line, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
+import { INK, PAPER, WATER } from '../../pen/tones.js';
 
 export interface Jet {
   /** Where it leaves its mouth, and how far its top leans to the side. */
@@ -8,8 +9,6 @@ export interface Jet {
   /** 0 nothing comes out, 1 it stands at its full height. */
   readonly strength: number;
   readonly time: number;
-  readonly colour: string;
-  readonly edge: string;
 }
 
 const HEIGHT = 118;
@@ -25,91 +24,107 @@ function side(jet: Jet, high: number, sign: -1 | 1): readonly Spot[] {
   });
 }
 
-function column(pen: Pen, jet: Jet, high: number): void {
-  const left = side(jet, high, -1);
-  const right = side(jet, high, 1);
+function column(pen: Pen, jet: Jet, high: number, wide = 1): void {
+  const middle = (spot: Spot): Spot => {
+    const lean = jet.lean * ((jet.y - spot[1]) / high) ** 2;
+    return [lean + (spot[0] - lean) * wide, spot[1]];
+  };
+  const left = side(jet, high, -1).map(middle);
+  const right = side(jet, high, 1).map(middle);
   pen.beginPath();
   left.forEach((spot, index) => (index === 0 ? pen.moveTo(...spot) : pen.lineTo(...spot)));
   [...right].reverse().forEach((spot) => pen.lineTo(...spot));
   pen.closePath();
 }
 
-/** The broken head of the column: tongues that shoot up, and two heavy ones that curl over and fall. */
-function head(pen: Pen, jet: Jet, x: number, y: number, size: number): void {
-  const at = (dx: number, dy: number, turn = 0): Spot => [
-    x + dx * size,
-    y + (dy + Math.sin(jet.time * 8 + turn) * 1.6) * size,
-  ];
+/** Clusters of round bursts of water: the head where it breaks and falls, and the churning at the mouth. */
+function bursts(
+  pen: Pen,
+  jet: Jet,
+  at: Spot,
+  size: number,
+  round: readonly (readonly [number, number, number])[],
+): void {
   pen.beginPath();
-  pen.moveTo(...at(-10, 14));
-  pen.quadraticCurveTo(...at(-22, -2), ...at(-32, 30, 1));
-  pen.quadraticCurveTo(...at(-35, -10), ...at(-14, -5));
-  pen.quadraticCurveTo(...at(-18, -12), ...at(-19, -19, 2));
-  pen.quadraticCurveTo(...at(-8, -12), ...at(-7, -7));
-  pen.quadraticCurveTo(...at(-7, -20), ...at(-2, -29, 3));
-  pen.quadraticCurveTo(...at(2, -16), ...at(4, -10));
-  pen.quadraticCurveTo(...at(8, -22), ...at(17, -24, 4));
-  pen.quadraticCurveTo(...at(12, -12), ...at(14, -7));
-  pen.quadraticCurveTo(...at(36, -13), ...at(33, 27, 5));
-  pen.quadraticCurveTo(...at(23, -1), ...at(10, 14));
-  pen.closePath();
+  round.forEach(([x, y, radius], index) => {
+    const bob = Math.sin(jet.time * 8 + index * 2) * 1.3;
+    const cx = at[0] + x * size;
+    const cy = at[1] + (y + bob) * size;
+    pen.moveTo(cx + radius * size, cy);
+    pen.arc(cx, cy, radius * size, 0, Math.PI * 2);
+  });
 }
 
-/** Foam churning round the mouth, where the water breaks out. */
-function foam(pen: Pen, jet: Jet, size: number): void {
-  pen.beginPath();
-  for (const [index, [x, rise, radius]] of (
-    [
-      [-12, 2, 5],
-      [-6, 6, 7],
-      [3, 8, 6],
-      [10, 4, 7],
-      [16, 1, 4],
-    ] as const
-  ).entries()) {
-    const cy = jet.y - (rise + Math.sin(jet.time * 9 + index * 2) * 1.2) * size;
-    pen.moveTo(x * size + radius * size, cy);
-    pen.arc(x * size, cy, radius * size, 0, Math.PI * 2);
-  }
-}
+const HEAD = [
+  [0, -6, 12],
+  [-14, 0, 9],
+  [14, 0, 9],
+  [-24, 10, 6.5],
+  [24, 10, 6.5],
+  [-7, -15, 7],
+  [8, -14, 7],
+  [-29, 22, 4],
+  [29, 22, 4],
+] as const;
+
+const FOOT = [
+  [-12, -2, 5],
+  [-6, -6, 7],
+  [3, -8, 6],
+  [10, -4, 7],
+  [16, -1, 4],
+] as const;
 
 /** Drops thrown out of the head, falling on both sides. */
 function spray(pen: Pen, jet: Jet, x: number, y: number): void {
-  for (let index = 0; index < 16; index += 1) {
-    const age = (jet.time * 0.9 + index / 16) % 1;
+  for (let index = 0; index < 18; index += 1) {
+    const age = (jet.time * 0.9 + index / 18) % 1;
     const way = index % 2 === 0 ? -1 : 1;
     const reach = 14 + (index % 5) * 5;
-    const at: Spot = [x + way * (14 + reach * age), y - 14 - (index % 3) * 6 + age * age * 68];
-    const radius = 2.3 - (index % 3) * 0.5;
-    dot(pen, at[0], at[1], radius + 1.1, jet.edge);
-    dot(pen, at[0], at[1], radius, jet.colour);
+    const at: Spot = [x + way * (16 + reach * age), y - 8 - (index % 3) * 7 + age * age * 74];
+    const radius = 2.4 - (index % 3) * 0.5;
+    dot(pen, at[0], at[1], radius + 1, INK);
+    dot(pen, at[0], at[1], radius, WATER);
   }
 }
 
-/** The white column, its broken head and the drops that fall from it. */
+/**
+ * The column, its head of spray and the drops that fall from it. It is grey-blue with white down its middle whatever else is
+ * yellow: a pale column reads as a tree trunk, and a yellow one as fire.
+ */
 export function drawColumn(pen: Pen, jet: Jet): void {
   if (jet.strength < 0.03) return;
   const high = HEIGHT * jet.strength;
   const size = 0.35 + jet.strength * 0.65;
-  const top = jet.y - high;
-  // All the black edges first, so that the parts run together into one body of water.
-  const parts = [() => column(pen, jet, high), () => head(pen, jet, jet.lean, top, size), () => foam(pen, jet, size)];
+  const top: Spot = [jet.lean, jet.y - high];
+  const parts = [
+    () => column(pen, jet, high),
+    () => bursts(pen, jet, top, size, HEAD),
+    () => bursts(pen, jet, [0, jet.y], size, FOOT),
+  ];
+  // All the dark edges first, so that the parts run together into one body of water.
   for (const trace of parts) {
     trace();
-    pen.stroke(jet.edge, 2.6);
+    pen.stroke(INK, 2.4);
   }
   for (const trace of parts) {
     trace();
-    pen.fill(jet.colour);
+    pen.fill(WATER);
   }
+  column(pen, jet, high, 0.42);
+  pen.fill(PAPER);
+  bursts(pen, jet, top, size * 0.62, HEAD);
+  pen.fill(PAPER);
+  bursts(pen, jet, [0, jet.y], size * 0.55, FOOT);
+  pen.fill(PAPER);
   // Streaks that climb with the water.
   const climb = (jet.time * 1.6) % 1;
   for (let index = 0; index < 9; index += 1) {
     const share = (index + climb) / 9.5;
-    const x = jet.lean * share * share + ((index % 3) - 1) * (1.4 + share * 4);
-    cuts(pen, jet.edge, [[x, jet.y - high * share, 15 * jet.strength, 0.75, -Math.PI / 2 + ((index % 3) - 1) * 0.06]]);
+    const x = jet.lean * share * share + ((index % 3) - 1) * (1.4 + share * 3);
+    cuts(pen, WATER, [[x, jet.y - high * share, 15 * jet.strength, 0.8, -Math.PI / 2 + ((index % 3) - 1) * 0.06]]);
   }
-  spray(pen, jet, jet.lean, top);
+  spray(pen, jet, ...top);
 }
 
 /** A fountain's water comes down again in two arcs, into its basin. */
@@ -119,9 +134,9 @@ export function drawStreams(pen: Pen, jet: Jet): void {
   for (const way of [-1, 1]) {
     pen.beginPath();
     pen.moveTo(way * 16, top + 14);
-    pen.bezierCurveTo(way * 36, top + 20, way * 42, top + 52, way * 39, -23);
-    pen.stroke(jet.edge, 5 * jet.strength);
-    pen.stroke(jet.colour, 2.8 * jet.strength);
+    pen.bezierCurveTo(way * 36, top + 20, way * 42, top + 52, way * 37, -23);
+    pen.stroke(INK, 6 * jet.strength);
+    pen.stroke(WATER, 3.8 * jet.strength);
   }
 }
 
@@ -132,9 +147,9 @@ export function drawDrips(pen: Pen, jet: Jet, amount: number): void {
   pen.fade(amount);
   for (let index = 0; index < 3; index += 1) {
     const age = (jet.time * 0.8 + index / 3) % 1;
-    const at: Spot = [6 + index * 3, -16 + age * age * 13];
-    line(pen, [at, [at[0], at[1] + 2.4]], jet.edge, 3.4);
-    line(pen, [at, [at[0], at[1] + 2.4]], jet.colour, 1.7);
+    const at: Spot = [-4 + index * 4, jet.y + 2 + age * age * 14];
+    line(pen, [at, [at[0], at[1] + 2.6]], INK, 4);
+    line(pen, [at, [at[0], at[1] + 2.6]], WATER, 2.2);
   }
   pen.restore();
 }

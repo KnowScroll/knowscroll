@@ -9,6 +9,7 @@ import { drawFace, drawSpectacles, type Mood } from './features.js';
 import { drawBeard, drawHairBehind, drawHairOver } from './hair.js';
 import { drawBigHat } from './hats.js';
 import { ageOf, FEATURES, outlineOf } from './profile.js';
+import { shouting, sleeping } from './signs.js';
 
 const SLIPPING: ReadonlySet<Wardrobe['hat']> = new Set([
   'felt',
@@ -51,10 +52,10 @@ export const portrait: DrawThing = (pen, look) => {
   const down = look.is('looking-down');
   const shout = look.is('shouting');
   const breath = Math.sin(look.time * 1.4) * 0.5;
-  // A sleeper's jaw hangs a little and opens with each breath.
+  // A sleeper's lips part a little with each breath, and no more: an open mouth is a shout.
   const mood: Mood = {
     eye: clamp(1 - asleep - down * 0.55 - shout * 0.1),
-    shout: shout + asleep * (0.2 + breath * 0.08),
+    shout: shout + asleep * (0.04 + breath * 0.04),
   };
   // The head turns on the neck: down to look, back in sleep, up and out to shout. So unlike states never look alike.
   const tilt = down * 0.34 - asleep * (0.3 + breath * 0.02) - shout * 0.12;
@@ -76,4 +77,6 @@ export const portrait: DrawThing = (pen, look) => {
   if (child) pen.scale(0.76, 0.9);
   drawBust(pen, wardrobe, look.tones);
   pen.restore();
+  sleeping(pen, asleep, look.time, look.tones);
+  shouting(pen, shout, look.time, look.tones);
 };

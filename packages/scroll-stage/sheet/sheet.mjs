@@ -3,7 +3,9 @@
 //   (person:monk draws that one look in every state, person:monk:1 only the first of them)
 //   node sheet/sheet.mjs places road,sea out.png
 //   node sheet/sheet.mjs staging story.json out.png [--at 0,1,20:0.5] [--above 412]   (20:0.5 is the 20th beat with its slider half way)
-import { readFileSync } from 'node:fs';
+//   node sheet/sheet.mjs blind cells.txt out [--per 25] [--across 5] [--light night]
+//   (cells.txt names drawings as `things` does, one a line; writes out-01.png and on, numbered and mixed, and out-key.txt)
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +17,7 @@ const option = (name, otherwise) => {
   const at = rest.indexOf(`--${name}`);
   return at === -1 ? otherwise : rest[at + 1];
 };
-if (out === undefined) throw new Error('usage: sheet.mjs things|places|staging <names or file> <out.png>');
+if (out === undefined) throw new Error('usage: sheet.mjs things|places|staging|blind <names or file> <out>');
 
 // Vite comes with vitest: the package needs no bundler of its own.
 const vitest = createRequire(createRequire(join(here, '../package.json')).resolve('vitest/package.json'));
@@ -64,8 +66,30 @@ const order =
         ...common,
       }
     : { kind, names: what.split(','), light: option('light', 'day'), ...common };
-await page.evaluate((spec) => globalThis.order(spec), order);
-if (problems.length > 0) throw new Error(problems.join('\n'));
-await page.locator('#sheet').screenshot({ path: out });
+/** Draws what `spec` says. Only a blind sheet answers: with what each of its numbers is, and with nothing when none is left. */
+async function draw(spec) {
+  const said = await page.evaluate((each) => globalThis.order(each), spec);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+  return said;
+}
+async function save(path) {
+  await page.locator('#sheet').screenshot({ path });
+  process.stdout.write(`wrote ${path}\n`);
+}
+
+if (kind === 'blind') {
+  const names = readFileSync(what, 'utf8').split('\n').filter(Boolean);
+  const per = Number(option('per', 25));
+  const spec = { kind, names, per, light: option('light', 'day'), ...common, across: Number(option('across', 5)) };
+  const key = [];
+  for (let from = 0, said = await draw({ ...spec, from }); said.length > 0; said = await draw({ ...spec, from })) {
+    await save(`${out}-${String(from / per + 1).padStart(2, '0')}.png`);
+    key.push(...said);
+    from += per;
+  }
+  writeFileSync(`${out}-key.txt`, `${key.join('\n')}\n`);
+} else {
+  await draw(order);
+  await save(out);
+}
 await browser.close();
-process.stdout.write(`wrote ${out}\n`);

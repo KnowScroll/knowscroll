@@ -126,12 +126,12 @@ export function newspaper(pen: Pen, { skin, written, sign }: Sheet): void {
     INK,
     0.5,
   );
-  lettered(pen, sign, { x: 2, y: -69.6, width: 50, most: 10 }, INK);
+  lettered(pen, sign === '' ? 'THE DAILY' : sign, { x: 2, y: -69.6, width: 50, most: 10 }, INK);
+  for (const x of [-6.5, 4.5]) box(pen, x, -59, 0.6, 52, WARM[1], 0);
   const column = (x: number, top: number, rows: number) => (): void => {
     for (let row = 0; row < rows; row += 1) box(pen, x, top + row * 4.2, 15.4 - ((row * 5) % 4), 1.6, INK, 0.3);
   };
   inTurn(pen, written, [
-    () => (sign === '' ? lettered(pen, 'THE DAILY', { x: 2, y: -69.6, width: 50, most: 10 }, INK) : undefined),
     () => box(pen, -24, -60, 50, 5.4, INK, 0.4),
     () => {
       cutOut(
@@ -158,6 +158,22 @@ export function newspaper(pen: Pen, { skin, written, sign }: Sheet): void {
   ]);
 }
 
+function compass(pen: Pen): void {
+  ring(pen, 22, -60, 5, 0.8, INK);
+  shape(
+    pen,
+    [
+      [22, -68],
+      [23.8, -60],
+      [22, -53],
+      [20.2, -60],
+    ],
+    INK,
+    0,
+  );
+  cuts(pen, INK, [[15.6, -60, 12.8, 1.2]]);
+}
+
 export function map(pen: Pen, { skin, written, sign }: Sheet): void {
   // Four panels folded to and fro: every other one lies in shade.
   const xs = [-32, -16, 0, 16, 32] as const;
@@ -177,6 +193,18 @@ export function map(pen: Pen, { skin, written, sign }: Sheet): void {
       1.1,
     );
   }
+  for (const y of [-54, -36, -18])
+    line(
+      pen,
+      [
+        [-30, y],
+        [30, y - 1],
+      ],
+      WARM[1],
+      0.6,
+      [2.4, 2.4],
+    );
+  compass(pen);
   if (sign !== '') lettered(pen, sign, { x: 0, y: -63, width: 46, most: 8 }, INK);
   inTurn(pen, written, [
     () =>
@@ -246,20 +274,6 @@ export function map(pen: Pen, { skin, written, sign }: Sheet): void {
           INK,
           2,
         );
-    },
-    () => {
-      ring(pen, 22, -60, 5, 0.8, INK);
-      shape(
-        pen,
-        [
-          [22, -67],
-          [23.6, -60],
-          [22, -58.6],
-          [20.4, -60],
-        ],
-        INK,
-        0,
-      );
     },
   ]);
 }
