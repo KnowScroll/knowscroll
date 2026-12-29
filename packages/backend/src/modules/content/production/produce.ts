@@ -15,19 +15,17 @@ import type {
   WithProductionScope,
 } from '../../../reasoning/public.js';
 import { inAdmissionTransaction, makeAdmissionStore } from '../adapters/postgres-store.js';
-import { saveStoryPictures, type StoryPictures } from '../adapters/story-pictures.js';
+import type { StoryPictures } from '../adapters/story-pictures.js';
 import { readRetiredTopics } from '../adapters/retired-topics.js';
 import type { CompileOutcome } from '../application/ports.js';
 import { completeWriterPublication } from './publication-topic.js';
 import type { ProductionRecipeKey } from '../domain/library/serving.js';
 import { subjectOf, type ProductionSubject } from './subject.js';
-import { productionStore, type ProductionRow, type ProductionStage } from './store.js';
+import { storeHeld, takesRevision } from './store-held.js';
+import { productionStore, storyLockOf, type ProductionRow, type ProductionStage } from './store.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
 import { makeStoryStage, type StoryArmDependencies, type StoryStageOperations } from './story-making/story-stage.js';
 import { STORY_REQUEST_BOUND } from './topics.js';
-
-/** The receipt code a job records when its Scroll was stored: it is held for the operator review gate, and served to nobody before (D-138). */
-const HELD_FOR_REVIEW_CODE = 'held_for_review';
 
 export interface ProduceScrollDependencies {
   readonly db: Kysely<Database>;
@@ -203,13 +201,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       if (current.state !== 'writer') return false;
       return inAdmissionTransaction(tx, async (admissionTx) => {
         const asset = await admission.lockAsset(admissionTx, subject.identity.assetId);
-        const revisionConflict =
-          (asset.kind === 'absent' && row.target_revision !== 1) ||
-          (asset.kind === 'present' &&
-            (asset.assetKind !== 'scroll' ||
-              asset.status === 'withdrawn' ||
-              asset.latestRevision !== row.target_revision - 1));
-        if (revisionConflict) {
+        if (!takesRevision(asset, row.target_revision)) {
           await closeRuns(scope, [{ runId: writerRunId, state: 'failed' }, ...alsoClose]);
           await store.finish(tx, row.id, 'writer', 'rejected', [
             ...receipts,
@@ -226,29 +218,15 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
             // The job names the run only now that publication has completed.
             if (writerRunId !== current.writer_run_id) await store.useWriterRun(tx, row.id, writerRunId);
             await closeRuns(scope, alsoClose);
-            await admission.storeRevision(admissionTx, {
+            await storeHeld({ admission, jobs: store }, tx, admissionTx, {
+              job: row,
               assetId: subject.identity.assetId,
-              revision: row.target_revision,
-              provenanceKind: 'generated',
-              compiled,
               createsAsset: asset.kind === 'absent',
-              held: true,
+              receipts,
+              authored,
+              compiled,
+              pictures,
             });
-            if (pictures !== undefined)
-              await saveStoryPictures(
-                tx,
-                { assetId: subject.identity.assetId, revision: row.target_revision },
-                pictures,
-              );
-            await store.finish(
-              tx,
-              row.id,
-              'writer',
-              'published',
-              [...receipts, { role: 'checks', kind: 'published', code: HELD_FOR_REVIEW_CODE }],
-              { assetId: subject.identity.assetId, revision: row.target_revision },
-              { authored, claims: compiled.provenance['claims'] },
-            );
           },
           current.writer_run_id,
         );
@@ -317,9 +295,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     if (deps.story === undefined) return { outcome: 'plan_refused', requestBound, codes: ['writer_arm_unavailable'] };
     // One story of a recipe at a time, whoever started it: a second delivery, or a person in a shell, would read a question that is still being
     // answered as one whose answer was lost, and end the job.
-    const result = await withSessionLock(deps.db, `content.story:${key}`, () =>
-      runJob(subject, key, signal, resume, take),
-    );
+    const result = await withSessionLock(deps.db, storyLockOf(key), () => runJob(subject, key, signal, resume, take));
     return { ...(result ?? { outcome: 'in_progress' }), requestBound };
   };
 }

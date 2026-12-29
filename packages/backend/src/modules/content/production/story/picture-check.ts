@@ -61,7 +61,7 @@ export function builtByModel(staging: Staging): ReadonlySet<string> {
 }
 
 export const VERDICTS = ['good', 'weak', 'false', 'unreadable'] as const;
-const Verdict = z.object({ verdict: z.enum(VERDICTS), why: z.string().default(''), do: z.string().default('') });
+export const Verdict = z.object({ verdict: z.enum(VERDICTS), why: z.string().default(''), do: z.string().default('') });
 export type Verdict = z.infer<typeof Verdict>;
 export type Verdicts = Readonly<Record<string, Verdict>>;
 

@@ -43,7 +43,12 @@ export {
   insideTransaction,
 } from './transaction-marker.js';
 
-export { makeWithProductionScope, makeProductionAuthorityHolds, productionTransactionOf } from './production-scope.js';
+export {
+  makeWithProductionScope,
+  makeProductionAuthorityHolds,
+  productionTransactionOf,
+  readProductionGeneration,
+} from './production-scope.js';
 
 export {
   makeWithPrivacyScope,

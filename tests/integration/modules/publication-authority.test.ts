@@ -33,6 +33,8 @@ const FAULTS = {
   emptied_receipt:
     "update content.scroll_production_runs set outcomes=jsonb_set(outcomes,'{0,attempts}','[]'::jsonb) where id=new.id",
   fixture_evidence: evidenceSet('{production}', '\'{"kind":"fixture","label":"CI fixture"}\''),
+  // A story made here cannot call itself carried in to get around its ledger (D-538).
+  carried_evidence: evidenceSet('{production,kind}', '\'"carried"\''),
   foreign_attempt: evidenceSet('{production,steps,0,attemptId}', 'to_jsonb(gen_random_uuid()::text)'),
   foreign_model: evidenceSet('{production,steps,0,model}', '\'"foreign-model"\''),
   wrong_job_version:
