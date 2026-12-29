@@ -21,7 +21,7 @@ All of it is plain functions with tests beside them.
 
 `motion.ts` holds everything that follows the thumb: it is told how far the page is scrolled and how much time has passed, and tells its listeners how things look now. It knows no React and no browser. Nothing in this folder renders React for a frame. `use-clock` runs only while something moves and the Scroll is seen; with reduced motion there is no clock, and the picture goes from one paragraph to the next at once.
 
-When the card at the end of the page grows because the reader pressed something in it, the page goes on to its last button.
+When the card at the end of the page gets another height, because the reader pressed something in it, the page goes on to its last button.
 
 A card under a paragraph, a quick answer, moves the ground of the picture up, so that all of the card can be seen (`groundOf`).
 

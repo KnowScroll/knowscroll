@@ -1,11 +1,11 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatRange, talkFailure, type AccountScope } from '@knowscroll/client-core';
 import type { RoomSnippetOpening } from '@knowscroll/contracts';
 import { content, spacing } from '@knowscroll/design-tokens';
-import { BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
-import { afterPendingBack } from '../../platform/after-pending-back';
+import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
+import { closeThen } from '../../platform/close-then';
 import { newCommandId } from '../../platform/command-id';
 import { writeResume } from '../encounter/encounter-history';
 
@@ -48,11 +48,7 @@ export function RoomSnippetSheet({
   }, [scope, roomId, discussionId, messageId]);
   const opening = answered?.messageId === messageId ? answered?.opening : undefined;
 
-  const go = (kind: 'reel' | 'scroll', assetId: string) => {
-    onClose();
-    // The sheet's close is a Back on the web; navigate once it has landed, or it would undo the push.
-    afterPendingBack(() => router.push(`/${kind}/${assetId}`));
-  };
+  const go = (address: Href) => closeThen(onClose, () => router.push(address));
   return (
     <BottomSheet visible={messageId !== undefined} title="Shared moment" onClose={onClose}>
       {opening === undefined ? <Skeleton rows={2} label="Opening" /> : null}
@@ -78,7 +74,7 @@ export function RoomSnippetSheet({
           <Button
             label={`${opening.current.kind === 'reel' ? 'Watch' : 'Open'} the current version`}
             variant="primary"
-            onPress={() => go(opening.current.kind, opening.current.assetId)}
+            onPress={() => go(`/${opening.current.kind}/${opening.current.assetId}`)}
           />
         </View>
       ) : null}
@@ -92,18 +88,26 @@ export function RoomSnippetSheet({
                 ? `A passage: “${opening.anchor.quote}”`
                 : 'A part of the Scroll.'}
           </Text>
+          {opening.mapped ? (
+            <Banner
+              kind="corrected"
+              lead="Updated."
+              message="The Scroll changed after this was shared; this is where it is now."
+            />
+          ) : null}
           <Button
             label={opening.content.kind === 'reel' ? 'Watch from here' : 'Read the Scroll'}
             variant="primary"
             onPress={() => {
-              if (opening.anchor.kind === 'reel_range')
-                writeResume(scope, opening.content.assetId, opening.content.assetRevision, {
-                  kind: 'reel',
-                  positionMs: opening.anchor.startMs,
-                  playing: false,
-                  muted: false,
-                });
-              go(opening.content.kind, opening.content.assetId);
+              const { anchor, content: opened } = opening;
+              if (anchor.kind !== 'reel_range') return go(`/scroll/${opened.assetId}?anchor=${anchor.blockId}`);
+              writeResume(scope, opened.assetId, opened.assetRevision, {
+                kind: 'reel',
+                positionMs: anchor.startMs,
+                playing: false,
+                muted: false,
+              });
+              go(`/reel/${opened.assetId}`);
             }}
           />
           <Button label="Not now" variant="ghost" onPress={onClose} />

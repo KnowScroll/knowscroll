@@ -90,11 +90,11 @@ export function usePageScroll(
   );
   useLayoutEffect(() => {
     const position = here.kept() ?? motion.position();
-    // The reader pressed something in the card at the end and it grew: what it says now is brought to them, down to its last button.
-    const grew = seenCard.current > 0 && height > seenCard.current && motion.ended();
+    // The reader pressed something in the card at the end: what it says now is brought to them, down to its last button.
+    const answered = seenCard.current > 0 && height !== seenCard.current && motion.ended();
     seenCard.current = height;
     motion.lay(page, shape, new Set(shares.keys()));
-    if (grew) putAt((page.rows.at(-1)?.leave ?? 0) + below);
+    if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
     else place(position);
   }, [motion, page, shape, shares, place, putAt, here, height, below]);
 
