@@ -21,6 +21,7 @@ import { answerOfStory, storyResearchFor } from '../support/story-model.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 
 const RECIPE = 'stars-fusion';
+const ONE_PAGE_RECIPE = 'https-handshake';
 /** Two paragraphs of an invented lighthouse: too long for an empty page, and too few passages for a story. */
 const THIN = [
   'The Skerry lighthouse keeper winds the lamp clockwork every four hours through the long winter nights. A prism ring around the flame gathers the light into a single beam that sweeps across the water. Sailors count the seconds between flashes to learn which lighthouse they are approaching on the coast.',
@@ -66,9 +67,10 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
 
   it('drops a job for another recipe version or for a recipe the plan does not hold, touching nothing', async () => {
     const p = setup();
-    expect(
-      await p.run({ ...produceScrollJob(RECIPE), policyVersion: 'scroll-production.v0' }, delivery()),
-    ).toEqual({ kind: 'skipped', reason: 'policy_version' });
+    expect(await p.run({ ...produceScrollJob(RECIPE), policyVersion: 'scroll-production.v0' }, delivery())).toEqual({
+      kind: 'skipped',
+      reason: 'policy_version',
+    });
     expect(await p.run(produceScrollJob('not-in-the-plan'), delivery())).toEqual({
       kind: 'skipped',
       reason: 'unknown_recipe',
@@ -94,7 +96,8 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
         kind: 'finished',
         result: { outcome: 'unknown' },
       });
-    expect(p.asked).toHaveLength(1);
+    // Once more as a run of its own, and never again.
+    expect(p.asked).toEqual(['plan', 'plan']);
   });
 
   it('fails a delivery when the production scope is switched off, so the job retries instead of vanishing', async () => {
@@ -204,7 +207,7 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
             ),
           ),
       });
-      expect(await p.produce(RECIPE, false, signal())).toMatchObject({
+      expect(await p.produce(ONE_PAGE_RECIPE, false, signal())).toMatchObject({
         outcome: 'rejected',
         codes: ['evidence_insufficient'],
       });

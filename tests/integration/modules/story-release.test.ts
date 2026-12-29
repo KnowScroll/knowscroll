@@ -4,6 +4,7 @@
  * until an operator ran two commands.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { admitLibraryContinuityUseCase, makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
@@ -13,7 +14,6 @@ import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/c
 import { readRoutingHistory } from '../../../packages/backend/src/modules/experience/adapters/navigation-store.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import type { FixturePerson } from '../support/fixtures.js';
-import { holdV3 } from '../support/held-v3.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { storyClient } from '../support/capabilities.js';
@@ -167,21 +167,18 @@ describe('releasing a scroll-document.v4 (real PostgreSQL, labelled CI fixtures)
     };
 
     it('starts anew for a Scroll that is told anew, and stands when a v4 is only corrected', async () => {
-      const old = await holdV3(database.db, 'fence');
-      await release(old);
-      const unit = (
-        await database.db
-          .selectFrom('content.asset_revisions')
-          .select('explanation_unit_id')
-          .where('asset_id', '=', old.assetId)
-          .executeTakeFirstOrThrow()
-      ).explanation_unit_id;
+      const old = await storeStory(database.db);
+      const { unit } = old;
       const reader = await recordingPerson(database);
       await open(reader, old.assetId);
       expect(await met(reader)).toEqual([unit]);
       expect((await history(reader, unit)).established).toMatchObject([{ encountered: true }]);
 
-      const story = await storeStory(database.db, { replaces: { assetId: old.assetId, revision: 1, unit } });
+      // What the reader met was of an older format: rows of those stay stored.
+      await sql`update content.asset_revisions set document_version = 'scroll-document.v3' where asset_id = ${old.assetId}::uuid`.execute(
+        database.db,
+      );
+      const story = await storeStory(database.db, { replaces: old });
       expect(await met(reader)).toEqual([]);
       expect(await history(reader, unit)).toMatchObject({ recent: [], established: [{ encountered: false }] });
 

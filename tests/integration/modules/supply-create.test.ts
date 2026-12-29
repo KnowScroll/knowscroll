@@ -387,7 +387,8 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     expect(await status(person, requestId)).toMatchObject({ status: 'unavailable', reason: 'could_not_prepare' });
     expect((await workOf(requestId)).active).toBe(false);
     expect(await publish('tides')).toMatchObject({ kind: 'finished', result: { outcome: 'unknown' } });
-    expect(production.asked).toEqual(['plan']);
+    // The lost question went out once more as a run of its own, and never again.
+    expect(production.asked).toEqual(['plan', 'plan']);
 
     // The recipe is stopped at this version: the only recipe that teaches this facet is not run again,
     // so a new request for it closes at once instead of starting anything.

@@ -80,9 +80,10 @@ describe('the takes of a recipe (CI fixture model, real PostgreSQL)', () => {
     expect(await take(p, 2)).toMatchObject({ kind: 'finished', result: { outcome: 'take_refused', take: 2 } });
     expect(await takes()).toEqual([]);
     expect(await take(p, 1)).toMatchObject({ result: { outcome: 'unknown' } });
-    // The attempt may have reached the provider: no later take may start, and nothing is resent.
+    // A lost answer is asked for once more, as another run. Both may have reached the provider: no later take may start, and nothing more is sent.
+    expect(p.asked).toEqual(['plan', 'plan']);
     expect(await take(p, 2)).toMatchObject({ result: { outcome: 'take_refused' } });
-    expect(p.asked).toHaveLength(1);
+    expect(p.asked).toHaveLength(2);
     expect(await takes()).toEqual([[1, 'unknown']]);
     expect(await standing()).toMatchObject({ state: 'stopped', takes: 1 });
   });

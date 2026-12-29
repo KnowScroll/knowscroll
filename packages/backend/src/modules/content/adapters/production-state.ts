@@ -152,7 +152,6 @@ export async function readLibraryStatus(
     const latestTake = jobs.reduce((highest, job) => Math.max(highest, job.take), 0);
     const refused = jobStates.length - counted;
     const regeneration = regenerationStanding({
-      v2: true,
       admitted,
       jobs: jobStates,
       heldRevision: heldRevisions.has(assetOf(recipe)),

@@ -62,7 +62,14 @@ const plan = {
   wants: 'to stay in the town',
   stake: 'it is robbed on the road',
   beats: [{ ...beat, link: 'open' }, beat, beat, beat, beat, beat],
-  inside: null,
+  // Most recipes of the library ask to be shown how something works, and a plan that leaves it out is sent back.
+  inside: {
+    beat: 3,
+    steps: [
+      { text: 'the money goes into the box', cites: ['e1'] },
+      { text: 'the box leaves the town', cites: ['e1'] },
+    ],
+  },
   thread: { object: 'the strongbox', opens: 'It leaves.', closes: 'It stays.', cites: ['e1'] },
   lastLine: 'The money stayed in.',
 };
