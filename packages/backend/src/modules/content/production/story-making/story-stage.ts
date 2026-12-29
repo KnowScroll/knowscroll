@@ -47,7 +47,7 @@ export interface StoryStageOperations {
     compiled: Extract<CompileOutcome, { kind: 'compiled' }>,
     writerRunId: string,
     alsoClose: readonly ClosingRun[],
-    pictures?: StoryPictures,
+    pictures: StoryPictures,
   ) => Promise<ProduceScrollResult>;
 }
 

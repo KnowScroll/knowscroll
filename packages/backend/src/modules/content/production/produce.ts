@@ -193,7 +193,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     compiled: Extract<CompileOutcome, { kind: 'compiled' }>,
     writerRunId: string,
     alsoClose: readonly ClosingRun[],
-    pictures?: StoryPictures,
+    pictures: StoryPictures,
   ): Promise<ProduceScrollResult> {
     const applied = await deps.withScope(deps.authority, async (scope) => {
       const tx = productionTransactionOf(scope);
