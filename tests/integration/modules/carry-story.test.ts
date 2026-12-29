@@ -189,7 +189,9 @@ describe('carrying a finished story in from a file (real PostgreSQL, a real file
     });
 
     it('when its thread is on none of its pictures', async () => {
-      const staging = { ...story.finished.staging, thread: 'nowhere' };
+      const { stages } = story.finished.staging;
+      const withoutIt = stages.map((stage) => (stage.kind === 'sketch' ? { ...stage, thread: false } : stage));
+      const staging = { ...story.finished.staging, stages: withoutIt, thread: 'nowhere' };
       await refuses({ ...story, finished: { ...story.finished, staging } }, [expect.stringContaining('thread')]);
     });
 

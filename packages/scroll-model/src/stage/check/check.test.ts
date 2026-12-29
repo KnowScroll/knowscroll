@@ -99,6 +99,10 @@ describe('checking a staging', () => {
     expect(faults(staging(lamp, 'keeper')).join()).toContain('has nothing yellow on it');
   });
 
+  it('wants the thread in one of the pictures', () => {
+    expect(faults(staging(lamp, 'nowhere')).join()).toContain('no picture shows "nowhere"');
+  });
+
   it('knows whether the first and the last picture show the thread, and refuses no story for it', () => {
     const missing = (first: object, last: object): readonly string[] => {
       const read = check(JSON.parse(JSON.stringify(staging(beats(first, last)))), TEXT);

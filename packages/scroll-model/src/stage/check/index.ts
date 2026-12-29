@@ -136,8 +136,10 @@ function checkChanges(stage: Stage, faults: Faults): void {
   });
 }
 
-/** The thread is yellow wherever it stands. */
+/** The thread stands in a picture, and is yellow wherever it stands. */
 function checkThread({ thread, stages }: Staging, faults: Faults): void {
+  const shown = stages.some((stage) => stage.beats.some((_, beat) => threadIn(stage, beat, thread)));
+  faults.at('thread').need(shown, `no picture shows "${thread}"`);
   stages.forEach((stage, index) => {
     if (stage.kind !== 'scene') return;
     const thing = stage.things[thread];
