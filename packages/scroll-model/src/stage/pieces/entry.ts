@@ -11,6 +11,8 @@ export interface PieceEntry {
   readonly open?: true;
   /** When its size changes it stays on its foot, like water in a tank. All others grow around their middle. */
   readonly standing?: true;
+  /** It goes on at both ends, so the picture may cut it off there and show the rest larger. */
+  readonly strip?: true;
   /** For the description: "a piston". */
   readonly words: string;
   /** What the writer model should know, when the name does not say it. */

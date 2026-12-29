@@ -1,7 +1,7 @@
 import { curve, type Spot } from '../../pen/marks.js';
 import { chance, clamp, mix, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
-import { PAPER, YELLOW } from '../../pen/tones.js';
+import { PAPER, WARM, YELLOW, YELLOW_LIGHT } from '../../pen/tones.js';
 import type { DrawPiece, PieceLook } from '../look.js';
 import { inked } from './edge.js';
 
@@ -74,8 +74,31 @@ function wisps({ width, height, time, is, seed }: PieceLook): Wisp[] {
   });
 }
 
-/** Steam rising in curled ribbons; thinned out, they are slight and faint. */
+/** The body of the steam: a pale cloud that fills the box, lumpy above, so that a full cylinder looks full. */
+function cloud(pen: Pen, { width, height, time, is, seed, thread }: PieceLook): void {
+  const lumps = Math.max(3, Math.round(width / 26));
+  const deep = Math.min(12, height * 0.16);
+  const top = -height / 2 + deep;
+  pen.save();
+  pen.fade(0.85 - is('thin') * 0.6);
+  pen.beginPath();
+  pen.moveTo(-width / 2, height / 2);
+  pen.lineTo(-width / 2, top);
+  for (let index = 0; index < lumps; index += 1) {
+    const x = -width / 2 + (index * width) / lumps;
+    const rise = deep * (1.2 + chance(seed + index) * 0.8 + Math.sin(time * 1.1 + index * 2) * 0.12);
+    pen.quadraticCurveTo(x + width / lumps / 2, top - rise, x + width / lumps, top);
+  }
+  pen.lineTo(width / 2, height / 2);
+  pen.closePath();
+  pen.fill(thread ? YELLOW_LIGHT : PAPER);
+  pen.stroke(WARM[1], 1.2);
+  pen.restore();
+}
+
+/** Steam: a pale cloud with curled ribbons rising in it; thinned out, both are slight and faint. */
 export const drawSteam: DrawPiece = (pen, look) => {
+  cloud(pen, look);
   pen.save();
   pen.fade(1 - look.is('thin') * 0.3);
   for (const wisp of wisps(look)) plume(pen, wisp, look.thread ? YELLOW : PAPER);

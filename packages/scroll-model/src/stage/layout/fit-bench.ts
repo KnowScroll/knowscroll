@@ -1,4 +1,4 @@
-import type { Bounds, Point, Stroke } from '../drawing.js';
+import { boundsAround, type Point, type Stroke } from '../drawing.js';
 import type { BenchBeat, BenchPart, BenchStage, Move } from '../language.js';
 import { boundsOfPart } from './bench-part.js';
 
@@ -57,19 +57,12 @@ function fittedMove(fit: Fit, move: Move): Move {
 const fittedBeat = (fit: Fit, beat: BenchBeat): BenchBeat =>
   beat.moves === undefined ? beat : { ...beat, moves: beat.moves.map((move) => fittedMove(fit, move)) };
 
-const around = (all: readonly Bounds[]): Bounds => ({
-  left: Math.min(...all.map(({ left }) => left)),
-  right: Math.max(...all.map(({ right }) => right)),
-  top: Math.min(...all.map(({ top }) => top)),
-  bottom: Math.max(...all.map(({ bottom }) => bottom)),
-});
-
 /**
  * A model thinks well about what lies in what, and badly about how large the whole is. An object that leaves half of the sheet empty is
  * drawn larger, with everything it does, so that it can be read on a phone.
  */
 export function fitBench(stage: BenchStage): BenchStage {
-  const { left, right, top, bottom } = around(stage.parts.map(boundsOfPart));
+  const { left, right, top, bottom } = boundsAround(stage.parts.map(boundsOfPart));
   const reach = Math.max(right - left, bottom - top);
   if (reach >= TOO_SMALL || reach <= 0) return stage;
   const fit = { times: FILLED / reach, x: (left + right) / 2, y: (top + bottom) / 2 };
