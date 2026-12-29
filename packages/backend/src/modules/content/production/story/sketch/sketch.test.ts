@@ -4,6 +4,7 @@ import { withFewCorners } from './few-corners.js';
 import { CANVAS, Recorded, recordProgram } from './record-program.js';
 import { replay, type Path } from './replay.js';
 import { askForSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
+import { readThing } from '../thing-maker.js';
 import { toDrawing } from './to-drawing.js';
 
 /** The tests run their own programs right here; a model's program runs in a closed browser (`adapters/story-program.ts`). */
@@ -160,5 +161,28 @@ describe('reading a sketch', () => {
     expect(user).toContain('\nA man had a pump.\n[u = 0] The plate stands high.');
     expect(user).toContain('u = 1: The plate has gone down.');
     expect(programOf('Here:\n```js\nfunction draw() {}\n```')).toBe('function draw() {}\n');
+  });
+});
+
+describe('reading a single thing', () => {
+  const lamp = { id: 'lamp.v1', thing: { words: 'an oil lamp', height: 14, rest: 'table' as const }, thread: false };
+  const problems = (body: string, thread = false): string => {
+    const read = readThing(run(`function draw(ctx, u) { ${body} }`, 1), { ...lamp, thread });
+    return read.ok ? '' : read.faults.map(({ problem }) => problem).join(' | ');
+  };
+  const LAMP =
+    "ctx.fillRect(150, 20, 60, 300); ctx.fillStyle = '#FFD83A'; ctx.fillRect(160, 60, 40, 60); ctx.fillStyle = '#F6EFDC'; ctx.fillRect(160, 200, 40, 6);";
+  it('keeps its marks, large on the sheet, and yellow only as the thread', () => {
+    expect(problems(LAMP, true)).toBe('');
+    const read = readThing(run(`function draw(ctx, u) { ${LAMP} }`, 1), lamp);
+    expect(read.ok && read.value.marks.map(({ tone }) => tone)).toEqual(['ink', 'sand', 'pale']);
+  });
+  it('says what is wrong with it', () => {
+    expect(problems('ctx.fillRect(150, 20, 60, 300);')).toContain('next to nothing');
+    expect(problems('for (let i = 0; i < 101; i += 1) ctx.fillRect(100, i * 3, 60, 1);')).toContain('at most 100');
+    expect(problems('for (let i = 0; i < 4; i += 1) ctx.fillRect(100, 100 + i * 9, 60, 5);')).toContain(
+      'draw it larger',
+    );
+    expect(problems(LAMP.replace('#FFD83A', '#C8553D'), true)).toContain('one yellow thing');
   });
 });

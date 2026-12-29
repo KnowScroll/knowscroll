@@ -1,7 +1,6 @@
 import { z } from '../zod.js';
 import { THING_NAMES, type ThingName } from './catalogue/index.js';
-import { Drawing, DrawingId, Point, Stroke } from './drawing.js';
-import { PIECE_NAMES, type PieceName } from './pieces/index.js';
+import { Drawing, DrawingId } from './drawing.js';
 import { DIRECTIONS, LIGHTS, MOONS, PLACE_NAMES, WEATHERS } from './places.js';
 import { SketchDrawing } from './sketch.js';
 
@@ -19,7 +18,6 @@ export const STAGE_LIMITS = {
   labelLetters: 20,
   numberLetters: 12,
   mapPlaces: 6,
-  benchParts: 14,
   /** A picture may stay as it is for at most this many paragraphs in a row. */
   holdsInARow: 2,
 } as const;
@@ -178,79 +176,9 @@ export const MapStage = z.strictObject({
 });
 export type MapStage = z.infer<typeof MapStage>;
 
-// ---- a bench: one object cut open, whose parts move
+// ---- a sketch: how one thing works, drawn for this story
 
 export const SHEETS = ['paper', 'water', 'flesh', 'night'] as const;
-const reach = z.number().min(-100).max(100);
-
-/** Width and height of the box a piece fills. */
-const BoxSize = z.tuple([z.number().min(2).max(120), z.number().min(2).max(120)]);
-export type BoxSize = z.infer<typeof BoxSize>;
-
-/** What a part does. Positions on the sheet are 0 to 100, like the drawing itself. */
-export const Move = z.discriminatedUnion('do', [
-  /** Goes to a new place: right and down are positive, counted from where it was drawn. */
-  z.strictObject({ do: z.literal('slide'), part: StageId, right: reach, down: reach }),
-  /** Turns about its own middle, in degrees from how it was drawn. */
-  z.strictObject({ do: z.literal('turn'), part: StageId, degrees: z.number().min(-1440).max(1440) }),
-  /** A line takes a new course: a thread is pulled, a wire bends. */
-  z.strictObject({
-    do: z.literal('bend'),
-    part: StageId,
-    points: z
-      .array(z.tuple([reach, reach]))
-      .min(2)
-      .max(24),
-  }),
-  /** A piece takes a new size: water rises, a spring is pressed. */
-  z.strictObject({ do: z.literal('grow'), part: StageId, size: BoxSize }),
-  /** A piece goes into another of its states: a gate opens. */
-  z.strictObject({ do: z.literal('become'), part: StageId, state }),
-  z.strictObject({ do: z.literal('show'), part: StageId }),
-  z.strictObject({ do: z.literal('hide'), part: StageId }),
-]);
-export type Move = z.infer<typeof Move>;
-
-/** It is not there at first; a `show` brings it. */
-const hidden = z.boolean().optional();
-/** A ready part from the library of pieces: which, where its middle lies, and the box it fills. */
-export const PiecePart = z.strictObject({
-  id: StageId,
-  is: z.enum(PIECE_NAMES as [PieceName, ...PieceName[]]),
-  at: Point,
-  size: BoxSize,
-  /** Degrees, clockwise. */
-  turn: z.number().min(-360).max(360).optional(),
-  state: state.optional(),
-  hidden,
-});
-export type PiecePart = z.infer<typeof PiecePart>;
-/** A part the library has no piece for, drawn by the writer: a thread, a wire, an odd shape. */
-export const DrawnPart = z.strictObject({ id: StageId, strokes: z.array(Stroke).min(1).max(12), hidden });
-export type DrawnPart = z.infer<typeof DrawnPart>;
-export const BenchPart = z.union([PiecePart, DrawnPart]);
-export type BenchPart = z.infer<typeof BenchPart>;
-
-export const BenchBeat = z.strictObject({
-  ...beatBase,
-  moves: z.array(Move).max(8).optional(),
-  /** The picture comes closer to one part. */
-  close: StageId.optional(),
-});
-export type BenchBeat = z.infer<typeof BenchBeat>;
-
-export const BenchStage = z.strictObject({
-  kind: z.literal('bench'),
-  sheet: z.enum(SHEETS),
-  /** For the description: "a needle, cloth and the hook below it, cut open". */
-  words: z.string().min(3).max(160),
-  /** Drawn in this order: the first lies at the back. */
-  parts: z.array(BenchPart).min(2).max(STAGE_LIMITS.benchParts),
-  beats: z.array(BenchBeat).min(1).max(STAGE_LIMITS.beatsPerStage),
-});
-export type BenchStage = z.infer<typeof BenchStage>;
-
-// ---- a sketch: how one thing works, drawn for this story
 
 export const SketchBeat = z.strictObject({
   p: beatBase.p,
@@ -272,7 +200,7 @@ export const SketchStage = z.strictObject({
 });
 export type SketchStage = z.infer<typeof SketchStage>;
 
-export const Stage = z.discriminatedUnion('kind', [SceneStage, MapStage, BenchStage, SketchStage]);
+export const Stage = z.discriminatedUnion('kind', [SceneStage, MapStage, SketchStage]);
 export type Stage = z.infer<typeof Stage>;
 
 export const Staging = z.strictObject({

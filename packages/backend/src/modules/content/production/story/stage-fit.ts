@@ -1,14 +1,4 @@
-import {
-  BenchStage,
-  fitBench,
-  PLACES,
-  SceneStage,
-  THINGS,
-  type SceneBeat,
-  type Stroke,
-  type Thing,
-} from '@knowscroll/scroll-model/stage';
-import { withPossibleMoves } from './stage-bends.js';
+import { PLACES, SceneStage, THINGS, type SceneBeat, type Thing } from '@knowscroll/scroll-model/stage';
 
 /** A ship or a palace: something no room can hold. */
 const isTooLargeForRooms = (thing: Thing): boolean =>
@@ -68,27 +58,8 @@ function withoutStrays(stage: SceneStage, thread: unknown): SceneStage {
   );
 }
 
-/** The thread is yellow and nothing else is: a model that draws two wires makes both yellow, and one of them has to be the other. */
-function withOneYellow(stage: BenchStage, thread: unknown): BenchStage {
-  const inked = (stroke: Stroke): Stroke =>
-    'tone' in stroke && stroke.tone === 'thread' ? { ...stroke, tone: 'ink' } : stroke;
-  const lit = (stroke: Stroke): Stroke =>
-    'tone' in stroke && stroke.tone === 'ink' ? { ...stroke, tone: 'thread' } : stroke;
-  return {
-    ...stage,
-    parts: stage.parts.map((part) => {
-      if (!('strokes' in part)) return part;
-      if (part.id !== thread) return { ...part, strokes: part.strokes.map(inked) };
-      const isYellow = part.strokes.some((stroke) => 'tone' in stroke && stroke.tone === 'thread');
-      return isYellow ? part : { ...part, strokes: part.strokes.map(lit) };
-    }),
-  };
-}
-
 /** What code can put right by itself in a stage that has the right shape. Any other stage stays as it came. */
 export function fitStage(stage: unknown, thread: unknown): unknown {
-  const bench = BenchStage.safeParse(stage);
-  if (bench.success) return fitBench(withOneYellow(withPossibleMoves(bench.data), thread));
   const scene = SceneStage.safeParse(stage);
   return scene.success ? withoutStrays(scene.data, thread) : stage;
 }

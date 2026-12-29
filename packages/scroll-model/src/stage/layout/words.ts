@@ -3,9 +3,8 @@ import { clamp, fitLetters, STAGE_MARGIN, STAGE_WIDTH, USABLE_WIDTH, wordWidth }
 
 export const LABEL_SIZE = 17;
 
-/** The small sheet of paper that the name of a part stands on: how wide it is, how far it stays from the parts, and from the side. */
+/** The small sheet of paper that the name of a part stands on: how wide it is, and how far it stays from the side. */
 export const nameWidth = (text: string): number => wordWidth(text) * LABEL_SIZE + 18;
-export const NAME_GAP = 12;
 export const NAME_SIDE = 8;
 
 /** The name of something stands on the dark ground under it, where nothing is ever drawn. */

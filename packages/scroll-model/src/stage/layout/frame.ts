@@ -1,9 +1,8 @@
-import type { PieceName } from '../pieces/index.js';
 import type { ThingName } from '../catalogue/index.js';
-import type { Drawing, Stroke } from '../drawing.js';
-import type { BenchStage, MapBeat, MapPlace, MapStage, SketchStage } from '../language.js';
+import type { Drawing } from '../drawing.js';
+import type { MapBeat, MapPlace, MapStage, SketchStage } from '../language.js';
 import type { Light, Moon, PlaceName, Weather } from '../places.js';
-import type { SketchTone } from '../sketch.js';
+import type { SketchTone } from '../marks.js';
 
 /** Something on its way from one state to the next. `share` is 0 at `from` and 1 at `to`. */
 export interface Between<T> {
@@ -135,40 +134,6 @@ export interface MapSpot {
   readonly y: number;
 }
 
-interface PartPlace {
-  readonly id: string;
-  /** Its middle on the sheet before it moved, and how far it has gone from there. */
-  readonly pivot: MapSpot;
-  readonly dx: number;
-  readonly dy: number;
-  readonly turn: number;
-  readonly alpha: number;
-  readonly thread: boolean;
-}
-export type BenchPartFrame =
-  | (PartPlace & { readonly kind: 'drawn'; readonly strokes: readonly Stroke[] })
-  | (PartPlace & {
-      readonly kind: 'piece';
-      readonly name: PieceName;
-      readonly width: number;
-      readonly height: number;
-      readonly state: Between<string>;
-      readonly seed: number;
-    });
-
-export interface BenchFrame {
-  readonly kind: 'bench';
-  readonly sheet: BenchStage['sheet'];
-  /** The sheet of 100 by 100 on the stage: its top left corner and the length of one unit. */
-  readonly origin: MapSpot;
-  readonly unit: number;
-  readonly camera: Camera;
-  readonly parts: readonly BenchPartFrame[];
-  /** The name of one part, beside it or on the dark ground, and where a thin line from it touches the part. */
-  readonly label: (PlacedWords & { readonly to: MapSpot; readonly on: 'sheet' | 'ground' }) | null;
-  readonly number: PlacedWords | null;
-}
-
 /** One mark of a sketch as it is now, on the stage. */
 export interface SketchMarkFrame {
   readonly tone: SketchTone;
@@ -187,7 +152,7 @@ export interface SketchFrame {
   readonly number: PlacedWords | null;
 }
 
-export type StageFrame = SceneFrame | MapFrame | BenchFrame | SketchFrame;
+export type StageFrame = SceneFrame | MapFrame | SketchFrame;
 
 /** What the reader sees at one reading position: one stage, or one that tears open to show the next. */
 export interface Picture {

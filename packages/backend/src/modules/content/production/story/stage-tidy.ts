@@ -1,16 +1,9 @@
 import { saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
-import {
-  isThingName,
-  PIECE_NAMES,
-  PIECES,
-  STAGE_LIMITS,
-  THINGS,
-  type ThingEntry,
-} from '@knowscroll/scroll-model/stage';
+import { isThingName, STAGE_LIMITS, THINGS, type ThingEntry } from '@knowscroll/scroll-model/stage';
 
 /**
- * Reads a slip that can only mean one thing as that thing: a line without a width, "left 20" for "right -20", a wide view that does not
- * list what the stage holds. What only decorates (a number or a label the text does not say, a state a thing does not have) is left out. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
+ * Reads a slip that can only mean one thing as that thing: two that meet without a left and a right, a wide view that does not list what the
+ * stage holds. What only decorates (a number or a label the text does not say, a state a thing does not have) is left out. Asking a model to put such a slip right costs its one repair, which the real mistakes need.
  */
 type Json = unknown;
 type Fields = Readonly<Record<string, Json>>;
@@ -19,75 +12,6 @@ const isFields = (value: Json): value is Fields => typeof value === 'object' && 
 const listOf = (value: Json): readonly Json[] => (Array.isArray(value) ? value : []);
 const without = (fields: Fields, ...keys: readonly string[]): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([key]) => !keys.includes(key)));
-
-/** How thick a stroke is when nothing is said, on the sheet of 100. */
-const USUAL_WIDTH: Readonly<Record<string, number>> = { line: 2, ring: 3, bar: 4 };
-
-/** The kind of a stroke that does not name it: its fields belong to one kind only. */
-function kindOfStroke({ draw, points, from, r, width }: Fields): Json {
-  if (draw !== undefined) return draw;
-  if (points !== undefined) return width === undefined ? 'shape' : 'line';
-  if (from !== undefined) return 'bar';
-  return r === undefined || width === undefined ? 'circle' : 'ring';
-}
-
-function tidyStroke(stroke: Json): Json {
-  if (!isFields(stroke)) return stroke;
-  const draw = kindOfStroke(stroke);
-  const width = USUAL_WIDTH[String(draw)];
-  const known: Fields = { ...without(stroke, 'hidden'), draw };
-  return width === undefined || known.width !== undefined ? known : { ...known, width };
-}
-
-/** A box given as one number is a square. A state the piece does not have is left out: it then starts in its first. */
-function tidyPiece(part: Fields): Json {
-  const { size, state } = part;
-  const known = PIECE_NAMES.find((name) => name === part.is);
-  const states: readonly string[] = known === undefined ? [] : PIECES[known].states;
-  const strange = known !== undefined && typeof state === 'string' && !states.includes(state);
-  return without(
-    { ...part, ...(typeof size === 'number' ? { size: [size, size] } : {}) },
-    ...(strange ? ['state'] : []),
-  );
-}
-
-function tidyPart(part: Json): Json {
-  if (!isFields(part)) return part;
-  if (part.is !== undefined) return tidyPiece(without(part, 'strokes'));
-  const strokes = listOf(part.strokes);
-  const allHidden = strokes.length > 0 && strokes.every((stroke) => isFields(stroke) && stroke.hidden === true);
-  return { ...part, strokes: strokes.map(tidyStroke), ...(allHidden ? { hidden: true } : {}) };
-}
-
-/** The way along one axis, from whichever of its two names was used. */
-const along = (move: Fields, forward: string, back: string): Json => {
-  if (move[forward] !== undefined) return move[forward];
-  return typeof move[back] === 'number' ? -move[back] : 0;
-};
-
-function tidyMove(move: Json): Json {
-  if (!isFields(move)) return move;
-  const { part, points, degrees } = move;
-  switch (move.do) {
-    case 'slide':
-      return { do: 'slide', part, right: along(move, 'right', 'left'), down: along(move, 'down', 'up') };
-    case 'turn':
-      return { do: 'turn', part, degrees };
-    case 'bend':
-      return { do: 'bend', part, points };
-    case 'grow': {
-      const { size } = move;
-      return { do: 'grow', part, size: typeof size === 'number' ? [size, size] : size };
-    }
-    case 'become':
-      return { do: 'become', part, state: move.state };
-    case 'show':
-    case 'hide':
-      return { do: move.do, part };
-    default:
-      return move;
-  }
-}
 
 const MOST_IN_VIEW = { wide: 5, 'line-up': 6 } as const;
 
@@ -184,7 +108,6 @@ function tidyWords(told: Json, text: TextOfStory): Json {
 function kindOf(stage: Fields): Json {
   if (stage.kind !== undefined) return stage.kind;
   if (stage.things !== undefined) return 'scene';
-  if (stage.parts !== undefined) return 'bench';
   return stage.places === undefined ? 'sketch' : 'map';
 }
 
@@ -215,16 +138,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
       beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),
     };
   }
-  if (kind === 'sketch') return tidySketch(stage, beats);
-  if (kind !== 'bench') return { ...stage, kind, beats };
-  return {
-    ...stage,
-    kind,
-    parts: listOf(stage.parts).map(tidyPart),
-    beats: beats.map((beat) =>
-      isFields(beat) && beat.moves !== undefined ? { ...beat, moves: listOf(beat.moves).map(tidyMove) } : beat,
-    ),
-  };
+  return kind === 'sketch' ? tidySketch(stage, beats) : { ...stage, kind, beats };
 }
 
 /** What a reader reads, or what names a paragraph, is never an id of a thing. */
@@ -243,13 +157,7 @@ const plainId = (id: string): string =>
 export function withPlainIds(reply: Json): Json {
   if (!isFields(reply)) return reply;
   const chosen = listOf(reply.stages).flatMap((stage) =>
-    isFields(stage)
-      ? [
-          ...keysOf(stage.things),
-          ...keysOf(stage.places),
-          ...listOf(stage.parts).map((part) => (isFields(part) ? String(part.id) : '')),
-        ]
-      : [],
+    isFields(stage) ? [...keysOf(stage.things), ...keysOf(stage.places)] : [],
   );
   const renamed = new Map([...chosen, ...keysOf(reply.make)].map((id) => [id, plainId(id)]));
   const write = (value: Json): Json => {

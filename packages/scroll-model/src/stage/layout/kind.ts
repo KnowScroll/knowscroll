@@ -32,7 +32,7 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[]): Kind {
   if ('drawn' in thing) {
     const drawing = drawings.find((candidate) => candidate.id === thing.drawn);
     if (drawing === undefined) throw new Error(`no drawing ${thing.drawn}`);
-    const bounds = boundsOf(drawing.strokes);
+    const bounds = boundsOf(drawing.marks);
     const width = (drawing.height * (bounds.right - bounds.left)) / Math.max(1, bounds.bottom - bounds.top);
     return {
       draw: { kind: 'drawn', drawing },

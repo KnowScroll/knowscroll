@@ -1,8 +1,7 @@
 import { z } from '../../zod.js';
 import { THINGS, type ThingEntry } from '../catalogue/index.js';
-import { Drawing, type Stroke } from '../drawing.js';
+import { Drawing } from '../drawing.js';
 import { Stage, Staging, type SceneBeat } from '../language.js';
-import { checkBench } from './bench.js';
 import { Faults, type Fault, type StagedParagraph } from './fault.js';
 import { checkMap } from './map.js';
 import { saysNumber, saysWords } from './said.js';
@@ -49,9 +48,6 @@ function checkStage(stage: Stage, drawings: readonly Drawing[], { byId, whole }:
     case 'map':
       checkMap(stage, byId, whole, faults);
       break;
-    case 'bench':
-      checkBench(stage, faults);
-      break;
     case 'sketch':
       checkSketch(stage, whole, faults);
   }
@@ -92,8 +88,6 @@ function shownIn(stage: Stage, beat: number): readonly string[] {
       return [...(visibleIn(stage)[beat] ?? [])];
     case 'map':
       return stage.beats[beat]?.show ?? [];
-    case 'bench':
-      return stage.parts.map((part) => part.id);
     case 'sketch':
       return [];
   }
@@ -139,9 +133,6 @@ function checkChanges(stage: Stage, faults: Faults): void {
   });
 }
 
-const usesYellow = (strokes: readonly Stroke[]): boolean =>
-  strokes.some((stroke) => 'tone' in stroke && stroke.tone === 'thread');
-
 /** The yellow thing is in the first and the last picture, and nothing else is yellow. */
 function checkThread(staging: Staging, faults: Faults): void {
   const { thread, stages } = staging;
@@ -155,21 +146,6 @@ function checkThread(staging: Staging, faults: Faults): void {
     `the last picture does not show "${thread}"; the story ends with it`,
   );
   stages.forEach((stage, index) => {
-    if (stage.kind === 'bench') {
-      for (const part of stage.parts) {
-        // A ready piece turns yellow by itself when it is the thread.
-        if ('is' in part) continue;
-        const right = usesYellow(part.strokes) === (part.id === thread);
-        faults
-          .at('stages', index, 'parts', part.id)
-          .need(
-            right,
-            part.id === thread
-              ? 'the thread has no stroke in the tone "thread"'
-              : 'only the thread may use the tone "thread"',
-          );
-      }
-    }
     if (stage.kind !== 'scene') return;
     const thing = stage.things[thread];
     if (thing === undefined) return;

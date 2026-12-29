@@ -1,5 +1,6 @@
 import type { SketchBeat, SketchStage } from '../language.js';
-import { pathsAt, SKETCH_SHEET, type SketchMark, type SketchName } from '../sketch.js';
+import { SKETCH_SHEET } from '../marks.js';
+import { pathsAt, type SketchMark, type SketchName } from '../sketch.js';
 import type { PlacedWords, SketchFrame, SketchMarkFrame } from './frame.js';
 import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
 import { wayBetween, type Path, type Way } from './sketch-way.js';

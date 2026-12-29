@@ -418,32 +418,6 @@ describe('slips that can only mean one thing', () => {
       beats: [beat, { ...beat, number: '81', now: { lamp: 'dark' } }],
     });
   });
-  it('reads a way named by its other end, a line without a width and a hidden stroke', () => {
-    const stage = {
-      kind: 'bench',
-      parts: [{ id: 'cell', strokes: [{ draw: 'line', points: [[0, 0]], tone: 'ink', hidden: true }] }],
-      beats: [
-        {
-          p: 'p1',
-          moves: [
-            { do: 'slide', part: 'cell', left: 22 },
-            { do: 'turn', part: 'cell', right: 0, degrees: 9 },
-          ],
-        },
-      ],
-    };
-    expect(tidyStage(stage, text)).toMatchObject({
-      parts: [{ hidden: true, strokes: [{ draw: 'line', width: 2 }] }],
-      beats: [
-        {
-          moves: [
-            { do: 'slide', part: 'cell', right: -22, down: 0 },
-            { do: 'turn', part: 'cell', degrees: 9 },
-          ],
-        },
-      ],
-    });
-  });
   it('fills a wide view with what the stage holds, and leaves one that holds too much to the checker', () => {
     const scene = (count: number) => ({
       kind: 'scene',

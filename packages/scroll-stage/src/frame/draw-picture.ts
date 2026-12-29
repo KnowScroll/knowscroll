@@ -4,7 +4,6 @@ import { PAST_EDGE } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { PAPER } from '../pen/tones.js';
 import { drawGround } from '../places/ground.js';
-import { drawBench, drawBenchLabel } from './draw-bench.js';
 import { drawMap } from './draw-map.js';
 import { drawScene, drawSceneGround } from './draw-scene.js';
 import { drawSketch } from './draw-sketch.js';
@@ -16,8 +15,6 @@ function drawStage(pen: Pen, frame: StageFrame, view: FrameView): void {
       return drawScene(pen, frame, view);
     case 'map':
       return drawMap(pen, frame, view);
-    case 'bench':
-      return drawBench(pen, frame, view);
     case 'sketch':
       return drawSketch(pen, frame, view);
   }
@@ -29,9 +26,6 @@ function drawStageGround(pen: Pen, frame: StageFrame, view: FrameView): void {
       return drawSceneGround(pen, frame, view);
     case 'map':
       return drawGround(pen, 'grass', '#3A3F45', 40);
-    case 'bench':
-      drawGround(pen, 'bare', '#3A3F45', 40);
-      return drawBenchLabel(pen, frame);
     case 'sketch':
       return drawGround(pen, 'bare', '#3A3F45', 40);
   }

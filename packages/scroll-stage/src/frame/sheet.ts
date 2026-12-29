@@ -1,4 +1,4 @@
-import { STAGE_WIDTH, type BenchFrame } from '@knowscroll/scroll-model/stage';
+import { STAGE_WIDTH, type SketchFrame } from '@knowscroll/scroll-model/stage';
 import { cuts } from '../pen/marks.js';
 import { chance } from '../pen/numbers.js';
 import { paintAcross } from '../pen/paint-across.js';
@@ -11,7 +11,7 @@ export interface SheetColours {
   readonly number: string;
 }
 /** The four backgrounds a cut-open thing can lie on. */
-export const SHEETS: Readonly<Record<BenchFrame['sheet'], SheetColours>> = {
+export const SHEETS: Readonly<Record<SketchFrame['sheet'], SheetColours>> = {
   paper: { wash: '#E6D9B8', cut: '#CDBE9A', number: '#A08A56' },
   water: { wash: '#8FA3A8', cut: '#71868C', number: '#33404F' },
   flesh: { wash: '#D9A48C', cut: '#C98F78', number: '#8A4E3F' },

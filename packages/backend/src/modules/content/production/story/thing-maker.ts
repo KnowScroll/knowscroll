@@ -1,15 +1,22 @@
-import { shapeFaults, type Fault } from '@knowscroll/scroll-model/admission';
-import { boundsOf, Drawing, TONES, type Stroke } from '@knowscroll/scroll-model/stage';
-import { z } from 'zod';
-import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
+import type { Fault } from '@knowscroll/scroll-model/admission';
+import { boundsOf, Drawing, MARKS_OF_THING, SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
 import type { WantedThing } from './stage-writer.js';
+import { faultLines, type StepRequest, type StepResult } from './step.js';
+import { TONE_COLOURS } from './sketch/colour.js';
+import { programOf } from './sketch/sketch-writer.js';
+import type { Recorded } from './sketch/record-program.js';
+import { replay } from './sketch/replay.js';
+import { toStillMarks } from './sketch/to-drawing.js';
 
-/** Draws one thing that the library lacks. It is looked at, kept under an id and a version, and used again by the next story. */
-export const THING_MAKER_VERSION = 'thing-maker.v1';
+/**
+ * Draws one thing that the library lacks, as a small program that runs once (`sketch/`). It is looked at, kept under an id and a version, and
+ * used again by the next story.
+ */
+export const THING_MAKER_VERSION = 'thing-maker.v2';
 
-/** A drawing that uses less than this much of its sheet, in width and in height, was drawn small in a corner. */
-const LEAST_REACH = 70;
-const Reply = z.strictObject({ strokes: Drawing.shape.strokes });
+/** A drawing that uses less than this share of its sheet, in width and in height, was drawn small in a corner. */
+const LEAST_REACH = 0.6;
+const LEAST_MARKS = 3;
 
 export interface ThingToMake {
   readonly id: string;
@@ -18,59 +25,62 @@ export interface ThingToMake {
   readonly thread: boolean;
 }
 
-const RULES = `You draw one object for a picture book cut in linoleum: solid black shapes that are known at once by their outline, with a few pale lines cut into them. You draw it large on a square sheet, 0 to 100 from left to right and 0 to 100 from top to bottom. It stands on the line y = 100, or hangs in the middle if it floats or flies. It fills the sheet in its longer direction.
+const { width, height } = SKETCH_SHEET;
+const { ink, sand, pale, dark, grey, deep, water, flesh, rust, thread: yellow } = TONE_COLOURS;
 
-STROKES, laid one over the other, the first at the back:
-{"draw": "shape", "points": [[x,y],...], "tone": "ink"} a closed outline with straight edges
-{"draw": "smooth", "points": [[x,y],...], "tone": "ink"} a closed outline with round edges
-{"draw": "circle", "at": [x,y], "r": 8, "tone": "ink"}
-{"draw": "ring", "at": [x,y], "r": 20, "width": 4, "tone": "ink"}
-{"draw": "bar", "from": [x,y], "to": [x,y], "width": 6, "tone": "ink"}
-{"draw": "line", "points": [[x,y],...], "width": 3, "tone": "ink"} a bent line, for wire, rope or a pipe
-{"draw": "cut", "from": [x,y], "to": [x,y]} a thin pale line carved into black
-Tones: ${TONES.join(', ')}.
+const RULES = `You draw one object for a picture book. It looks like an old linocut print: solid black shapes with pale cuts in them, a few quiet colours. A grown-up who sees only your drawing says at once what it is.
+- First think of the real thing: what makes it itself and nothing else, seen from its best side. Draw that large. Its outline alone gives it away.
+- It fills the sheet in its longer direction. Its parts touch; nothing floats beside it. No ground, no shadow, no lettering, no background, no people.
+- Mostly black, with paper or sand for faces, openings and the pale cuts that give it form, grey for a second plane. A colour only where the real thing is known by it.
 
-HOW TO DRAW IT WELL
-- First think of the outline: what makes this object itself and nothing else, seen from its best side.
-- 5 to 16 strokes. Large ones first, then the parts that make it known, then two to five cuts for light.
-- The parts touch. Nothing floats beside the object, and there is no ground, no shadow, no lettering.
-- Mostly ink. "pale" for openings and faces of things, "mid" for a second plane.
-
-Answer with one JSON object and nothing else: {"strokes": [...]}`;
+Write one plain JavaScript function and nothing else: function draw(ctx, u) { ... }
+- The sheet is ${String(width)} wide and ${String(height)} high, x to the right, y down. Nothing within 16 of an edge.
+- ctx is a 2D canvas that knows only this: fillStyle, strokeStyle, lineWidth, globalAlpha, lineCap, lineJoin, setLineDash, save, restore, translate, rotate, scale, beginPath, moveTo, lineTo, quadraticCurveTo, bezierCurveTo, arc, ellipse, rect, closePath, fill, stroke, fillRect, strokeRect. No clip, no gradients, no shadows, no images, no text, no Math.random.
+- At most ${String(MARKS_OF_THING)} shapes and lines. Draw many equal lines, like threads or bars, as one path with one stroke().
+- Colours, and no others: black '${ink}', dark grey '${dark}', grey '${grey}', sand '${sand}', paper '${pale}', dark blue '${deep}', water '${water}', skin '${flesh}', red '${rust}'.`;
 
 const threadRule = (thread: boolean): string =>
   thread
-    ? 'It is the one yellow thing of the story: give the part that matters most the tone "thread", or all of it if it is small.'
-    : 'Do not use the tone "thread".';
+    ? `It is the one yellow thing of the story: draw the part that matters most in yellow '${yellow}', or all of it if it is small.`
+    : 'Nothing on it is yellow.';
+const STANDS = {
+  ground: 'stands on the ground',
+  water: 'floats on water',
+  table: 'lies on a table',
+  air: 'is in the air',
+} as const;
 
 export const askForThing = ({ thing, thread }: ThingToMake): StepRequest => ({
   system: RULES,
-  user: `Draw ${thing.words}. It ${{ ground: 'stands on the ground', water: 'floats on water', table: 'lies on a table', air: 'is in the air' }[thing.rest]}. ${threadRule(thread)}`,
+  user: `Draw ${thing.words}. It ${STANDS[thing.rest]}; draw the thing alone. ${threadRule(thread)}\n\nAnswer with the JavaScript only.`,
 });
 
 export function askToMendThing(wanted: ThingToMake, before: string, faults: readonly Fault[]): StepRequest {
   const first = askForThing(wanted);
   return {
     system: first.system,
-    user: `${first.user}\n\nYOUR ANSWER\n${before}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nSend the whole object again.`,
+    user: `${first.user}\n\nYOUR PROGRAM\n${programOf(before)}\n\nWHAT IS WRONG WITH IT\n${faultLines(faults)}\n\nPut it right, and answer with the whole program again, JavaScript only.`,
   };
 }
 
-const isYellow = (stroke: Stroke): boolean => 'tone' in stroke && stroke.tone === 'thread';
+const refused = (problem: string): StepResult<Drawing> => ({ ok: false, faults: [{ at: 'the program', problem }] });
 
-export function readThing(reply: string, { id, thing, thread }: ThingToMake): StepResult<Drawing> {
-  const json = readJsonReply(reply);
-  if (!json.ok) return json;
-  const parsed = Reply.safeParse(json.value);
-  if (!parsed.success) return { ok: false, faults: shapeFaults(parsed.error.issues) };
-  const { strokes } = parsed.data;
-  const { left, right, top, bottom } = boundsOf(strokes);
-  const reach = Math.max(right - left, bottom - top);
+/** What a program drew, as it is kept, or what is wrong with it. */
+export function readThing(recorded: Recorded, { id, thing, thread }: ThingToMake): StepResult<Drawing> {
+  if (recorded.kind === 'stopped') return refused(`it stops: ${recorded.why}`);
+  const marks = toStillMarks(replay(recorded.pictures[0] ?? []));
+  if (marks.length < LEAST_MARKS) return refused('there is next to nothing on the sheet');
+  if (marks.length > MARKS_OF_THING)
+    return refused(`it draws ${String(marks.length)} shapes; at most ${String(MARKS_OF_THING)}, so make it simpler`);
+  const { left, right, top, bottom } = boundsOf(marks);
+  const reach = Math.max((right - left) / width, (bottom - top) / height);
   if (reach < LEAST_REACH)
-    return {
-      ok: false,
-      faults: [{ at: 'strokes', problem: `it fills only ${String(Math.round(reach))} of 100; draw it larger` }],
-    };
-  if (strokes.some(isYellow) !== thread) return { ok: false, faults: [{ at: 'strokes', problem: threadRule(thread) }] };
-  return { ok: true, value: { id, ...thing, strokes } };
+    return refused(`it fills only ${String(Math.round(reach * 100))} of 100 parts of the sheet; draw it larger`);
+  const isYellow = marks.some(({ tone }) => tone === 'thread');
+  if (thread && !isYellow) return refused(threadRule(true));
+  const plain = marks.map((mark) => (mark.tone === 'thread' && !thread ? { ...mark, tone: 'sand' as const } : mark));
+  const kept = Drawing.safeParse({ id, ...thing, marks: plain });
+  return kept.success
+    ? { ok: true, value: kept.data }
+    : refused('it draws far outside the sheet, or one path with too many corners');
 }

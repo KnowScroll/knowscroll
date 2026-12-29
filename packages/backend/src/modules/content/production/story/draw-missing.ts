@@ -4,6 +4,8 @@ import { askOnce, failed, type Ask, type Unfinished } from './ask.js';
 import { lookAt, type Eyes } from './look-at-pictures.js';
 import { arePublishable } from './picture-check.js';
 import { drawSketches, undrawn, type MadeSketch } from './sketch/draw-sketches.js';
+import { CANVAS } from './sketch/record-program.js';
+import { programOf } from './sketch/sketch-writer.js';
 import type { StageWriterInput, WrittenStaging } from './stage-writer.js';
 import { askForThing, askToMendThing, readThing, type ThingToMake } from './thing-maker.js';
 
@@ -53,7 +55,8 @@ async function drawThing(
     askOnce(ask, {
       name: step,
       request,
-      read: (reply) => readThing(reply, asked),
+      read: async (reply) =>
+        readThing(await eyes.record({ program: programOf(reply), pictures: 1, canvas: CANVAS }), asked),
       mend: (reply, faults) => askToMendThing(asked, reply, faults),
     });
   let made = await make(`thing-${name}`);
@@ -68,7 +71,7 @@ async function drawThing(
     const problem = `Somebody who was not told what it is saw: "${takenFor}" ${verdicts.p1?.why ?? ''} Draw what makes it itself, larger and simpler.`;
     const again = await make(
       `thing-${name}-seen-${round}`,
-      askToMendThing(asked, made.answer, [{ at: 'strokes', problem }]),
+      askToMendThing(asked, made.answer, [{ at: 'the drawing', problem }]),
     );
     if (!again.result.ok) break;
     made = again;

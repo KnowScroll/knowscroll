@@ -35,8 +35,6 @@ function withFirstBeat(stage: Stage): Stage {
       return { ...stage, beats: stage.beats.slice(0, 1) };
     case 'map':
       return { ...stage, beats: stage.beats.slice(0, 1) };
-    case 'bench':
-      return { ...stage, beats: stage.beats.slice(0, 1) };
     case 'sketch':
       return { ...stage, beats: stage.beats.slice(0, 1), drawing: firstPictureOf(stage.drawing) };
   }

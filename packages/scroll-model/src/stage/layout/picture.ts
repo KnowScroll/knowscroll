@@ -1,6 +1,5 @@
 import type { Drawing } from '../drawing.js';
 import type { Stage, Staging } from '../language.js';
-import { benchAt, prepareBench, type PreparedBench } from './bench.js';
 import type { Picture, StageFrame } from './frame.js';
 import { mapAt, prepareMap, type PreparedMap } from './map.js';
 import { clamp } from './measure.js';
@@ -10,7 +9,6 @@ import { prepareSketch, sketchAt, type PreparedSketch } from './sketch.js';
 type PreparedStage =
   | { readonly kind: 'scene'; readonly scene: PreparedScene }
   | { readonly kind: 'map'; readonly map: PreparedMap }
-  | { readonly kind: 'bench'; readonly bench: PreparedBench }
   | { readonly kind: 'sketch'; readonly sketch: PreparedSketch };
 
 /** A staging that has been thought through once, so that a frame costs only sums. */
@@ -25,8 +23,6 @@ function prepareStage(stage: Stage, drawings: readonly Drawing[], thread: string
       return { kind: 'scene', scene: prepareScene(stage, drawings, thread) };
     case 'map':
       return { kind: 'map', map: prepareMap(stage, thread) };
-    case 'bench':
-      return { kind: 'bench', bench: prepareBench(stage, thread) };
     case 'sketch':
       return { kind: 'sketch', sketch: prepareSketch(stage) };
   }
@@ -48,8 +44,6 @@ function frameOf(stage: PreparedStage, position: number, slide: number): StageFr
       return sceneAt(stage.scene, position, slide);
     case 'map':
       return mapAt(stage.map, position);
-    case 'bench':
-      return benchAt(stage.bench, position);
     case 'sketch':
       return sketchAt(stage.sketch, position);
   }

@@ -53,7 +53,6 @@ export function readSeen(reply: string, stills: readonly Still[]): Seen | null {
 /** The paragraphs whose pictures hold something that a model built itself. */
 export function builtByModel(staging: Staging): ReadonlySet<string> {
   const drawnIn = (stage: Staging['stages'][number]): boolean =>
-    stage.kind === 'bench' ||
     stage.kind === 'sketch' ||
     (stage.kind === 'scene' && Object.values(stage.things).some((thing) => 'drawn' in thing));
   return new Set(staging.stages.filter(drawnIn).flatMap((stage) => stage.beats.map(({ p }) => p)));

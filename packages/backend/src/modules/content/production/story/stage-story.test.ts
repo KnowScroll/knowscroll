@@ -239,23 +239,20 @@ describe('staging a story', () => {
       make: { 'oil-lamp': { words: 'an oil lamp', height: 14, rest: 'table' } },
       stages: [{ ...wants.stages[0], things: { lamp: { is: 'lamp' }, old: { drawn: 'oil-lamp' } } }],
     });
-    const strokes = (r: number) =>
-      JSON.stringify({
-        strokes: [
-          { draw: 'circle', at: [50, 50], r, tone: 'ink' },
-          { draw: 'bar', from: [50, 5], to: [50, 95], width: 6, tone: 'ink' },
-        ],
-      });
+    const lampOf = (high: number): string =>
+      `function draw(ctx) { ctx.fillRect(100, 300 - ${String(high)}, 40, ${String(high)}); ctx.fillRect(80, 300, 80, 20); ctx.fillRect(110, 40, 20, 10); }`;
     const { ask, eyes, asked } = scripted({
       pictures: written,
-      'thing-oil-lamp': strokes(20),
+      'thing-oil-lamp': lampOf(20),
       'right-oil-lamp-1': '{"p1":{"verdict":"unreadable","why":"It is a wheel.","do":""}}',
-      'thing-oil-lamp-seen-1': strokes(40),
+      'thing-oil-lamp-seen-1': lampOf(200),
       'right-oil-lamp-2': '{"p1":{"verdict":"good"}}',
       'right-0': GOOD,
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({
-      staging: { drawings: [{ id: 'oil-lamp.v1', strokes: [{ r: 40 }, {}] }] },
+      staging: {
+        drawings: [{ id: 'oil-lamp.v1', marks: [{ paths: [[200, 200, 280, 200, 280, 600, 200, 600]] }, {}, {}] }],
+      },
     });
     expect(asked).toContain('seen-oil-lamp-1-0');
   });
@@ -267,16 +264,16 @@ describe('staging a story', () => {
       make: { lift: { words: 'a lift', height: 60, rest: 'ground' } },
       stages: [{ ...wants.stages[0], things: { lamp: { is: 'lamp' }, cab: { drawn: 'lift' } } }],
     });
-    const strokes =
-      '{"strokes":[{"draw":"circle","at":[50,50],"r":30,"tone":"ink"},{"draw":"bar","from":[50,5],"to":[50,95],"width":6,"tone":"ink"}]}';
+    const drawn =
+      'function draw(ctx) { ctx.fillRect(90, 20, 10, 300); ctx.fillRect(300, 20, 10, 300); ctx.fillRect(120, 90, 160, 90); }';
     const unlike = '{"p1":{"verdict":"unreadable","why":"It is a gallows.","do":""}}';
     const { ask, eyes, asked } = scripted({
       pictures: written,
-      'thing-lift': strokes,
+      'thing-lift': drawn,
       'right-lift-1': unlike,
-      'thing-lift-seen-1': strokes,
+      'thing-lift-seen-1': drawn,
       'right-lift-2': unlike,
-      'thing-lift-seen-2': strokes,
+      'thing-lift-seen-2': drawn,
       'right-lift-3': unlike,
       'pictures-without': JSON.stringify({ stages: { 0: { things: { lamp: { is: 'lamp' } } } } }),
       'right-0': GOOD,

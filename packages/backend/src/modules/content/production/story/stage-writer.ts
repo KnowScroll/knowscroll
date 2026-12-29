@@ -70,7 +70,7 @@ WHAT MAKES IT GOOD
 
 ${stageGuide()}
 
-IF THE LIBRARY LACKS A THING that the story cannot do without, ask for it, at most ${String(MOST_WANTED)}: "make": {"paper-clip": {"words": "a paper clip, bent from one wire", "height": 10, "rest": "table"}} and use it as {"drawn": "paper-clip"}. A grown-up is 46 high. "rest" is ground, water, table (small enough to lie on one) or air. It will be drawn from those words alone, and it has no states. First look whether the library has it under another name.
+IF THE LIBRARY LACKS A THING that the story cannot do without, ask for it, at most ${String(MOST_WANTED)}: "make": {"paper-clip": {"words": "a paper clip, bent from one wire", "height": 10, "rest": "table"}} and use it as {"drawn": "paper-clip"}. It is one solid object that a grown-up knows by its outline: a snail shell, a lathe, a gas mask. Never a group, a place, a liquid, a cloud or a person, and never what happened to a thing ("a torn roof"). A grown-up is 46 high. "rest" is ground, water, table (small enough to lie on one) or air. It will be drawn from those words alone, and it has no states. First look whether the library has it under another name.
 
 AN EXAMPLE
 ${EXAMPLE_TEXT}
@@ -131,10 +131,7 @@ const blank = (id: string, { words, height, rest }: WantedThing): Drawing => ({
   words,
   height,
   rest,
-  strokes: [
-    { draw: 'circle', at: [50, 70], r: 30, tone: 'ink' },
-    { draw: 'circle', at: [50, 70], r: 12, tone: 'thread' },
-  ],
+  marks: [{ ink: 'fill', tone: 'thread', paths: [[200, 0, 600, 0, 600, 600, 200, 600]] }],
 });
 /** Stands in for a sketch that is not drawn yet: one mark, yellow when the thread is to be in it. */
 function withBlankSketch(stage: unknown): unknown {

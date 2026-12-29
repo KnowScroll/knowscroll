@@ -7,7 +7,6 @@ import { SHEETS } from './sheet.js';
 /** The colour high up in the picture, where the title of a cover stands. */
 function colourAtTop(frame: StageFrame): string {
   switch (frame.kind) {
-    case 'bench':
     case 'sketch':
       return SHEETS[frame.sheet].wash;
     case 'map':

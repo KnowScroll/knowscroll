@@ -1,6 +1,6 @@
-import type { Course, SketchDrawing, SketchMark, SketchName } from '@knowscroll/scroll-model/stage';
+import type { Course, SketchDrawing, SketchMark, SketchName, StillMark } from '@knowscroll/scroll-model/stage';
 import { withFewCorners } from './few-corners.js';
-import type { DrawnPicture, Path } from './replay.js';
+import type { DrawnPicture, Mark, Path } from './replay.js';
 import { tracksOf, type Track } from './same-part.js';
 
 /** Everything on a sheet is kept in halves of a unit; what is far outside does not have to be exact. */
@@ -26,19 +26,25 @@ function coursesOf(track: Track): Course[] {
   });
 }
 
-function markOf(track: Track): SketchMark[] {
-  const first = track.find((mark) => mark !== null);
-  if (first === undefined || first === null) return [];
-  const { ink, colour, width, dashed } = first;
-  const common = {
+/** The looks of a mark, without the place where it lies. */
+function looksOf({ ink, colour, width, dashed }: Mark) {
+  const look = {
     tone: colour.tone,
     ...(colour.alpha > 0.95 ? {} : { light: Math.max(0.05, Math.round(colour.alpha * 100) / 100) }),
-    courses: coursesOf(track),
   };
-  if (ink === 'fill') return [{ ink, ...common }];
+  if (ink === 'fill') return { ink, ...look };
   const wide = Math.min(60, Math.max(1.4, Math.round(width * 10) / 10));
-  return [{ ink, width: wide, ...(dashed ? { dashed } : {}), ...common }];
+  return { ink, width: wide, ...(dashed ? { dashed } : {}), ...look };
 }
+
+function markOf(track: Track): SketchMark[] {
+  const first = track.find((mark) => mark !== null);
+  return first === undefined || first === null ? [] : [{ ...looksOf(first), courses: coursesOf(track) }];
+}
+
+/** One picture that stands still: a thing. */
+export const toStillMarks = ({ marks }: DrawnPicture): readonly StillMark[] =>
+  marks.map((mark) => ({ ...looksOf(mark), paths: mark.paths.flatMap((path) => withFewCorners([path]).map(flat)) }));
 
 /** A word as the text writes it. The program may shout it; null when the text does not hold it. */
 export function asWritten(word: string, text: string): string | null {
