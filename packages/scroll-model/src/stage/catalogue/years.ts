@@ -88,9 +88,10 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   },
   rider: {
     looks: {
-      robber: { from: 1600, to: 1914 },
-      soldier: { from: 1650, to: 1914 },
-      messenger: { from: 1600, to: 1914 },
+      // He wears the three-cornered hat.
+      robber: { from: 1650, to: 1820 },
+      soldier: SHAKOS,
+      messenger: { from: 1800, to: 1914 },
       king: { from: -1000, to: 1840 },
       'ancient-soldier': ANCIENT,
       knight: MIDDLE_AGES,
@@ -123,26 +124,30 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       speedboat: { from: 1920 },
     },
   },
-  train: { looks: { steam: { from: 1804, to: 1980 }, modern: { from: 1960 } } },
+  train: { looks: { steam: { from: 1830, to: 1970 }, modern: { from: 1960 } } },
   car: { looks: { old: { from: 1886, to: 1945 }, modern: TODAY } },
   truck: TODAY,
   snowmobile: { from: 1935 },
   bicycle: { from: 1885 },
-  plane: { looks: { old: { from: 1903, to: 1945 }, modern: { from: 1945 } } },
+  plane: { looks: { old: { from: 1903, to: 1945 }, modern: { from: 1955 } } },
   balloon: { from: 1783 },
   rocket: { from: 1942 },
   satellite: { from: 1957 },
   clock: {
     looks: { 'alarm-clock': { from: 1870 }, 'grandfather-clock': { from: 1660 }, 'pocket-watch': { from: 1500 } },
   },
-  lamp: { looks: { electric: { from: 1880 }, street: { from: 1700 } } },
+  // The oil lamp is drawn with a glass chimney, the street lamp as a gas lantern on an iron post.
+  lamp: { looks: { oil: { from: 1780 }, electric: { from: 1880 }, street: { from: 1810 } } },
   paper: { looks: { ticket: { from: 1920 }, chart: { from: 1780 }, newspaper: { from: 1600 } } },
   pen: { looks: { quill: { from: 600, to: 1900 }, click: { from: 1945 } } },
-  hat: { looks: { top: { from: 1790 } } },
-  gun: { looks: { cannon: { from: 1350, to: 1900 }, rifle: { from: 1650 } } },
+  // The cap is a peaked sports cap, the helmet a hard hat of a building site.
+  hat: { looks: { top: { from: 1790, to: 1960 }, cap: { from: 1860 }, helmet: { from: 1930 } } },
+  // The rifle on its own has a bolt and a magazine.
+  gun: { looks: { cannon: { from: 1350, to: 1900 }, rifle: { from: 1890 } } },
   spyglass: { from: 1608 },
   microscope: { from: 1650 },
-  telephone: { looks: { old: { from: 1880, to: 1990 }, mobile: { from: 1995 } } },
+  // A dial and a cradle, or a sheet of glass.
+  telephone: { looks: { old: { from: 1920, to: 1995 }, mobile: { from: 2007 } } },
   camera: { from: 1880 },
   radio: { from: 1920 },
   computer: { looks: { laptop: { from: 1990 }, old: { from: 1975, to: 2005 } } },
