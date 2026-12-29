@@ -160,8 +160,6 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
           universe: moves.universe,
           ask,
           format: moves.format,
-          wayOn: moves.nextPart?.onPress,
-          previousPart: moves.previousPart,
           nextTopic: moves.nextTopic,
           like: moves.like?.onPress,
           save: moves.save?.onPress,

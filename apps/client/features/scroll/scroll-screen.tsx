@@ -133,6 +133,12 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
     },
     [scope, scroll],
   );
+  const stopChanged = useCallback(
+    (stopId: string | undefined) => {
+      if (stopId !== undefined) remember(stopId);
+    },
+    [remember],
+  );
   const capture = useCallback(() => {
     const stop = reader.current?.capture();
     return stop === undefined ? undefined : remember(stop.stopId);
@@ -191,9 +197,7 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
         initialStopId={initialStopId}
         placeGone={anchor !== undefined && anchored === undefined}
         handleRef={reader}
-        onStopChange={(stopId) => {
-          if (stopId !== undefined) remember(stopId);
-        }}
+        onStopChange={stopChanged}
         partLabel={partLabel}
         arrival={arrival}
         moves={{
@@ -219,7 +223,6 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
           shareScroll: () => setSharing(true),
           nextTopic: () => router.navigate('/explore'),
           nextPart: moves.nextPart,
-          previousPart: moves.previousPart,
           previous: moves.previous,
           formatSwitch: (
             <FormatSwitch

@@ -31,6 +31,8 @@ const NUDGE = 28;
 const LEAN = 32;
 /** The next one comes in from its side only if it is there this soon after the last one left. */
 const FOLLOWS_MS = 3000;
+/** What Back returns to is there already. A picture that comes later than this was opened by the person, and has no side to come from. */
+const BACK_FOLLOWS_MS = 600;
 
 /** The way the last picture left. Each Reel and each Scroll has a frame of its own, so the next frame reads it here. */
 interface Left {
@@ -134,7 +136,7 @@ export function createSwipeDriver(first: SwipeSettings, { tell, show }: Drawing)
     const next = beside;
     left = {
       way,
-      until: Date.now() + FOLLOWS_MS,
+      until: Date.now() + (move === 'back' ? BACK_FOLLOWS_MS : FOLLOWS_MS),
       rest: next && (() => minus(picture.at(), next.to)),
     };
     lastLeft = left;

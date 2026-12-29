@@ -5,7 +5,7 @@ export const LIMITS = {
   passageChars: 600,
 } as const;
 
-/** A moment of a Scroll (Share a moment, D-292): one paragraph, or one stop of an older Scroll, and its words as the card quotes them. */
+/** A moment of a Scroll (Share a moment, D-292): one paragraph and its words as the card quotes them. */
 export interface Moment {
   readonly stopId: string;
   readonly quote: string;

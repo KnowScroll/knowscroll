@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
-import { wayOfKey } from '@knowscroll/ui';
+import { elementOf, wayOfKey } from '@knowscroll/ui';
 import type { CoverKeys } from './cover-keys';
 
 /** Keys typed into a field, or pressed with a modifier, are not the cover's. */
@@ -21,7 +21,7 @@ export function useCoverKeys(rootRef: RefObject<ComponentRef<typeof View> | null
     latest.current = keys;
   });
   useEffect(() => {
-    const root = rootRef.current as unknown as HTMLElement | null;
+    const root = elementOf(rootRef.current);
     if (!enabled || !root) return;
     const onKey = (event: KeyboardEvent) => {
       if (!ownsKey(event) || event.defaultPrevented || event.repeat) return;

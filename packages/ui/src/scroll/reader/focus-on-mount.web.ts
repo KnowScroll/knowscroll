@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
+import { elementOf } from '../../display/web-only';
 
 /**
  * Web: focuses the element when it appears (or when `enabled` turns on, or becomes another number). The element carries
@@ -14,6 +15,6 @@ export function useFocusOnMount(
 ): void {
   useEffect(() => {
     if (!enabled) return;
-    (ref.current as unknown as { focus?: (options: object) => void } | null)?.focus?.({ preventScroll: !scrolls });
+    elementOf(ref.current)?.focus({ preventScroll: !scrolls });
   }, [ref, enabled, scrolls]);
 }

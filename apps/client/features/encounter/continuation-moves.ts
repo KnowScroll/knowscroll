@@ -5,7 +5,6 @@ import { continuationLabel, type ReadyContinuation } from './continuation-intent
 /** The moves a Scroll's reader offers from what the server admitted for it (D-184, D-425): the Parts either side. */
 export interface ReaderContinuations {
   readonly nextPart?: NextPartPeek | undefined;
-  readonly previousPart?: (() => void) | undefined;
   /** The Part before as the reader names it ("Part 1", its title): the link above the title. */
   readonly previous?: NextPartPeek | undefined;
 }
@@ -29,7 +28,6 @@ export function readerContinuations(
   const before = seriesPrevious.status === 'ready' ? peek(seriesPrevious, 'previous') : undefined;
   return {
     nextPart: seriesNext.status === 'ready' ? peek(seriesNext) : undefined,
-    previousPart: before?.onPress,
     previous: before,
   };
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View, findNodeHandle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, printedSurface, Tag, Text } from '@knowscroll/ui';
+import { Banner, Button, elementOf, Icon, printedSurface, Tag, Text } from '@knowscroll/ui';
 import { RemovalNotice } from '../saved/removal-notice';
 import type { EncounterEntry } from './encounter-history';
 import type { EncounterSession, EncounterState } from './encounter-session';
@@ -15,7 +15,7 @@ function CardHeading({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     const node = ref.current;
     if (node === null) return;
-    if (Platform.OS === 'web') (node as unknown as { focus?: () => void }).focus?.();
+    if (Platform.OS === 'web') elementOf(node)?.focus();
     else {
       const tag = findNodeHandle(node);
       if (typeof tag === 'number') AccessibilityInfo.setAccessibilityFocus(tag);
