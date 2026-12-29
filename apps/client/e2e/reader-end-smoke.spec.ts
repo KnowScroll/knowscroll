@@ -47,7 +47,8 @@ for (const viewport of [
       await expect(paragraph(page, last.id)).toBeInViewport({ ratio: 1 });
       await expect(actions(page)).toHaveCSS('opacity', '1');
       const { x, y } = (await next(page).boundingBox())!;
-      expect(Math.round(viewport.height - y)).toBe(EDGE);
+      // The browser ends a page on a whole pixel.
+      expect(Math.abs(viewport.height - y - EDGE)).toBeLessThanOrEqual(1);
 
       // Beside the words the picture is too wide for a title over it, on the edge as on the cover itself.
       const picture = (await next(page).getByTestId('story-picture').boundingBox())!;
