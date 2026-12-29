@@ -115,6 +115,6 @@ export function fixtureStoryWorker(
     planned,
     waited,
     produce,
-    run: makeRunScrollProduction(produce, { makesStories: true }),
+    run: makeRunScrollProduction(produce),
   };
 }

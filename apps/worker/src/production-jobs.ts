@@ -9,10 +9,9 @@ import type { ProductionReasoningHarness, WithProductionScope } from '@knowscrol
 import { storyArmOf } from './story-arm.js';
 
 /**
- * The `content.produce-scroll` consumer (D-037). It is registered only when the worker holds the production grant
- * (`KS_REASONING_PRODUCTION_ENABLED`), so a worker without it leaves the jobs queued for one that does, instead of failing and dead-lettering
- * them. The delivery runs the same use case as the operator's `content produce-scroll` and logs only the recipe key, the outcome code and
- * counts.
+ * The `content.produce-scroll` consumer (D-037). It is registered only on a worker that makes stories (`WorkerConfig.makesStories`), so one
+ * that makes none leaves the jobs queued for one that does, instead of ending them for nothing. The delivery runs the same use case as the
+ * operator's `content produce-scroll` and logs only the recipe key, the outcome code and counts.
  */
 export function scrollProductionConsumers(deps: {
   readonly config: WorkerConfig;
@@ -22,25 +21,26 @@ export function scrollProductionConsumers(deps: {
   readonly logEvent: LogEvent;
 }): readonly JobConsumer<unknown>[] {
   const { config, logEvent } = deps;
-  if (!config.reasoning.productionEnabled) return [];
   const authority = { scopeId: 'scroll-supply', generation: config.scrollProductionGeneration } as const;
-  const story = storyArmOf({
-    db: deps.db,
-    withScope: deps.withScope,
-    reasoning: config.reasoning,
-    stills: config.storyStills,
-    source: `worker:${process.pid}`,
-    logEvent,
-  });
+  const story = config.makesStories
+    ? storyArmOf({
+        db: deps.db,
+        withScope: deps.withScope,
+        reasoning: config.reasoning,
+        stills: config.storyStills,
+        source: `worker:${process.pid}`,
+        logEvent,
+      })
+    : undefined;
+  if (story === undefined) return [];
   const run = makeRunScrollProduction(
     produceScrollUseCase({
       db: deps.db,
       authority,
       withScope: deps.withScope,
       harness: deps.harness,
-      ...(story === undefined ? {} : { story }),
+      story,
     }),
-    { makesStories: story !== undefined },
   );
   const deliver = async (job: ProduceScrollJob, delivery: Parameters<typeof run>[1]): Promise<void> => {
     const startedAt = performance.now();

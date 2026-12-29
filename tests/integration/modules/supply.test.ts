@@ -74,6 +74,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       [
         CONFIG,
         {
+          makesStories: true,
           supplyCreateDailyCap: 50,
           supplyPlannerCreateDailyCap: 5,
         },

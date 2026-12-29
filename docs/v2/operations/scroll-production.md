@@ -20,8 +20,8 @@ KS_MINIMAX_REQUEST_TIMEOUT_MS=300000         # the largest accepted; a writer re
 KS_SCROLL_PRODUCTION_GENERATION=1            # must match the database root
 KS_REASONING_PRODUCTION_REQUESTS_PER_DAY=200 # the production scope's own caps (the defaults; dev sets 400 and 6000000, D-453)
 KS_REASONING_PRODUCTION_TOKENS_PER_DAY=3000000
-KS_REASONING_STORY_REQUESTS_PER_DAY=… KS_REASONING_STORY_TOKENS_PER_DAY=…   # the budget of stories (D-526); without it every job ends as `writer_unavailable`
-KS_LIVE_PICTURE_CHROME_PATH=… KS_LIVE_PICTURE_FONT_DIR=…   # the Chrome and the two fonts that draw a story's pictures for the check
+KS_REASONING_STORY_REQUESTS_PER_DAY=… KS_REASONING_STORY_TOKENS_PER_DAY=…   # API and worker: the budget of stories (D-526); without it nothing is ordered and queued jobs wait
+KS_LIVE_PICTURE_CHROME_PATH=… KS_LIVE_PICTURE_FONT_DIR=…   # API (the font folder) and worker: the Chrome and the two fonts that draw a story's pictures for the check
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
 KS_SUPPLY_GROWTH_DAILY_CAP=10                # API and worker: new Scrolls from stored recipes per day, held for a read (default 10; D-412)
@@ -248,7 +248,7 @@ Usual findings and what they mean:
 Every recipe is made as a story (`scroll-document.v4`), whoever orders it: the operator, Create, the gap loop or the daily growth. A recipe says what the Scroll is
 about and nothing of its form. One whose Scroll is still in an older form keeps serving it and shows as `not_started` until a person releases the story.
 
-The world needs a story budget and the fonts of the drawings (`runtime-configuration.md`). Without them a job is skipped with `writer_unavailable`.
+The world needs a story budget and the fonts of the drawings (`runtime-configuration.md`). Without them nothing is ordered, and a job that was already queued waits in the queue until they are set.
 
 ```sh
 node dist/operator.js content produce-library --dry-run --only <recipe key,…>   # wouldQueue, and what is skipped with its reason

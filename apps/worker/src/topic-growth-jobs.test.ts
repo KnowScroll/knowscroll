@@ -31,9 +31,9 @@ describe('what switches topic growth on', () => {
   const config = (supply: boolean, topic: boolean, production: boolean) => ({
     supplyGrowthEnabled: supply,
     topicGrowthEnabled: topic,
-    reasoning: { productionEnabled: production },
+    makesStories: production,
   });
-  it('needs the gap loop’s switch, its own and the production grant: any one off and it does nothing', () => {
+  it('needs the gap loop’s switch, its own and a world that makes stories: any one off and it does nothing', () => {
     for (const supply of [false, true])
       for (const topic of [false, true])
         for (const production of [false, true])

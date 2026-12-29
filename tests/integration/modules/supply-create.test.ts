@@ -85,7 +85,15 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
 
   /** Builds the use cases with the given Create cap and production script. */
-  async function build(options: { cap?: number; plannerCap?: number; writer?: StoryAnswer; quota?: QuotaScript } = {}) {
+  async function build(
+    options: {
+      makesStories?: boolean;
+      cap?: number;
+      plannerCap?: number;
+      writer?: StoryAnswer;
+      quota?: QuotaScript;
+    } = {},
+  ) {
     beforeApply = () => Promise.resolve();
     database = await createTestDatabase<Database>('supply_create');
     await sql`update reasoning.production_scopes set enabled=true where id='scroll-supply'`.execute(database.db);
@@ -113,6 +121,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       [
         CONFIG,
         {
+          makesStories: options.makesStories ?? true,
           supplyCreateDailyCap: options.cap ?? 10,
           supplyPlannerCreateDailyCap: options.plannerCap ?? options.cap ?? 10,
         },
@@ -1013,6 +1022,16 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     expect(await produceJobs()).toHaveLength(1);
     expect(await resolverJobs(over)).toHaveLength(0);
     expect(await status(first, a)).toMatchObject({ status: 'preparing' });
+  });
+
+  it('orders nothing in a world that makes no stories, and says so at once instead of letting anyone wait', async () => {
+    await build({ makesStories: false });
+    const person = await seedPerson(database.db);
+    const requestId = await ask(person, catalogue('machine-learning.transformers'));
+    expect(await status(person, requestId)).toMatchObject({ status: 'unavailable', reason: 'budget_unavailable' });
+    expect(await resolverJobs(person)).toHaveLength(0);
+    expect(await produceJobs()).toHaveLength(0);
+    expect(await database.db.selectFrom('supply.work').select('id').execute()).toEqual([]);
   });
 
   it('turns Create off with a zero cap, and a Reel has no production path at any cap', async () => {

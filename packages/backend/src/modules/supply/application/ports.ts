@@ -276,6 +276,8 @@ export interface SupplyPorts {
   readonly readProduction: ReadScrollProduction;
   /** Sends the production job of one take of a recipe in the caller's transaction (idempotent per recipe, version and take). */
   readonly enqueueProduction: (scope: PersonalScopeTx, recipe: string, take: number) => Promise<void>;
+  /** Whether this world makes stories. Where it does not, nothing is ordered and nobody waits for one. */
+  readonly makesStories: boolean;
   /** Shared Scroll productions Create may start per UTC day, by who asks; 0 turns Create off for that origin. */
   readonly createDailyCaps: Readonly<Record<CommissionOrigin, number>>;
   /**

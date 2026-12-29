@@ -1158,6 +1158,34 @@ describe('the settings for making a story', () => {
   });
 });
 
+describe('whether a world makes stories', () => {
+  const stories = {
+    KS_REASONING_PRODUCTION_ENABLED: '1',
+    KS_REASONING_STORY_REQUESTS_PER_DAY: '300',
+    KS_REASONING_STORY_TOKENS_PER_DAY: '6000000',
+    KS_LIVE_PICTURE_FONT_DIR: '/srv/fonts',
+  };
+  const api = (settings: Record<string, string>) =>
+    readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...settings }).makesStories;
+  const worker = (settings: Record<string, string>) =>
+    readWorkerConfig({ KS_WORLD: 'local', DATABASE_URL: secretUrl, ...settings }).makesStories;
+  const minimax = { KS_REASONING_PROVIDER: 'minimax', MINIMAX_API_KEY: 'sk-cp-fixture-not-a-credential' };
+
+  it('is known to the process that orders them and to the one that makes them', () => {
+    expect(api(stories)).toBe(true);
+    expect(worker({ ...stories, ...minimax })).toBe(true);
+  });
+
+  it('is no without any one of its settings, so that nobody waits for a Scroll that is never made', () => {
+    for (const name of Object.keys(stories))
+      expect(api(Object.fromEntries(Object.entries(stories).filter(([key]) => key !== name))), name).toBe(false);
+    expect(api({})).toBe(false);
+    // Production is on and there is no budget for stories: the settings of dev before a budget is given.
+    expect(worker({ KS_REASONING_PRODUCTION_ENABLED: '1', ...minimax })).toBe(false);
+    expect(worker({})).toBe(false);
+  });
+});
+
 describe('the Reel operator commands read the pool from the world’s own database settings', () => {
   const inputs = {
     DATABASE_URL: secretUrl,

@@ -32,8 +32,8 @@ export interface ProduceScrollDependencies {
   readonly authority: ProductionAuthority;
   readonly withScope: WithProductionScope;
   readonly harness: ProductionReasoningHarness;
-  /** What makes a story (D-526). Absent where the world gives it no budget; a take asked for there is refused. */
-  readonly story?: StoryArmDependencies;
+  /** What makes a story (D-526). A world that makes none never comes this far. */
+  readonly story: StoryArmDependencies;
   /** Reads one page and keeps at most `characters` of its text. */
   readonly research?: (url: string, characters: number) => Promise<ResearchPage>;
 }
@@ -243,7 +243,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     end: (row, state, codes, receipts, closing) => end(row, 'writer', state, codes, receipts, closing),
     publish,
   };
-  const writeStory = deps.story === undefined ? undefined : makeStoryStage(deps, deps.story, stageOps);
+  const writeStory = makeStoryStage(deps, deps.story, stageOps);
 
   /** Runs a subject's job from reserving its take to the end of the writer stage. */
   async function runJob(
@@ -276,8 +276,6 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       ({ row, pages } = frozen);
     }
     if (row.state !== 'writer') return summary(row);
-    // A process that makes no stories never runs a job: the job ends nothing and is resumed where they are made.
-    if (writeStory === undefined) throw new Error('SCROLL_WRITER_ARM_UNAVAILABLE');
     return writeStory(subject, row, pages, signal);
   }
 
@@ -292,7 +290,6 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     if (dryRun) return { outcome: 'dry_run', requestBound };
     const subject = await subjectOf(deps.db, key);
     if (subject === undefined) return { outcome: 'unknown_recipe', requestBound };
-    if (deps.story === undefined) return { outcome: 'plan_refused', requestBound, codes: ['writer_arm_unavailable'] };
     // One story of a recipe at a time, whoever started it: a second delivery, or a person in a shell, would read a question that is still being
     // answered as one whose answer was lost, and end the job.
     const result = await withSessionLock(deps.db, storyLockOf(key), (held) =>
