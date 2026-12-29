@@ -25,5 +25,6 @@ export type {
   Support,
 } from './layout/frame.js';
 export { fitBench } from './layout/fit-bench.js';
+export { LAND, MIDDLE_OF_MAP } from './layout/map-camera.js';
 export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, fitLetters, wordWidth } from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';

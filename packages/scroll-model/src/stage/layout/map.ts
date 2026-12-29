@@ -1,7 +1,9 @@
+import type { Bounds } from '../drawing.js';
 import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Direction } from '../places.js';
 import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords } from './frame.js';
 import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
+import { cameraOnPlaces } from './map-camera.js';
 import { layVillages } from './villages.js';
 import { bigNumber, swap } from './words.js';
 
@@ -26,6 +28,8 @@ const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   'north-west': [-0.86, -0.72],
 };
 
+/** The place the story is about is larger than the others. */
+const THREAD_SCALE = 1.35;
 const NAME = { width: 128, size: 16, below: 27, thread: { size: 21, below: 34 } };
 /** The size of a name's letters, half its width, and the middle it can have without leaving the picture. */
 function letteringOf(name: string, thread: boolean) {
@@ -125,11 +129,18 @@ export interface PreparedMap {
   readonly moments: readonly Moment[];
 }
 
-/** One place alone is seen from nearer; the land stays larger than the picture. */
-function cameraOn(shown: readonly MapSpot[]): Camera {
-  const only = shown[0];
-  if (shown.length !== 1 || only === undefined) return { x: STAGE_WIDTH / 2, y: -206, zoom: 1 };
-  return { x: mix(STAGE_WIDTH / 2, only.x, 0.8), y: mix(-206, only.y, 0.8), zoom: 1.45 };
+/** What a place takes of the picture: its houses, and the name under them. */
+const HOUSES = { aside: 34, above: 48 };
+function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean): Bounds {
+  const { half, inside } = letteringOf(place.name, thread);
+  const times = thread ? THREAD_SCALE : 1;
+  const middle = inside(spot.x);
+  return {
+    left: Math.min(spot.x - HOUSES.aside * times, middle - half),
+    right: Math.max(spot.x + HOUSES.aside * times, middle + half),
+    top: spot.y - HOUSES.above * times,
+    bottom: spot.y + (thread ? NAME.thread.below : NAME.below) + 6,
+  };
 }
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
@@ -140,8 +151,11 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
   );
   const moments = stage.beats.map((beat): Moment => {
     for (const [id, now] of Object.entries(beat.now ?? {})) states.set(id, now);
-    const shown = beat.show.map((id) => spots.get(id)).filter((spot) => spot !== undefined);
-    return { beat, shown: new Set(beat.show), states: new Map(states), camera: cameraOn(shown) };
+    const rooms = beat.show.flatMap((id) => {
+      const [place, spot] = [stage.places[id], spots.get(id)];
+      return place === undefined || spot === undefined ? [] : [roomOfPlace(place, spot, id === thread)];
+    });
+    return { beat, shown: new Set(beat.show), states: new Map(states), camera: cameraOnPlaces(beat, rooms) };
   });
   const villages = layVillages(Math.max(...stage.beats.map((beat) => beat.villages ?? 0)), [...spots.values()]);
   return { stage, thread, spots, villages, moments };
@@ -172,7 +186,7 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
       as: place.as,
       ...spotOf(id),
       alpha: mix(before.shown.has(id) ? 1 : 0, after.shown.has(id) ? 1 : 0, share),
-      scale: id === map.thread ? 1.35 : 1,
+      scale: id === map.thread ? THREAD_SCALE : 1,
       state,
       thread: id === map.thread,
       seed: order + 1,
