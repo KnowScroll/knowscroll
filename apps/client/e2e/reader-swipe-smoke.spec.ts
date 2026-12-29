@@ -133,6 +133,52 @@ test('at its own address a Reel has the same swipes: the parts beside it, back, 
   await expect(page).toHaveURL(/\/explore$/);
 });
 
+for (const [name, height] of [
+  ['a phone', 692],
+  ['a short phone', 560],
+] as const)
+  for (const place of ['Explore', 'its address'] as const)
+    test(`the tabs of the Parts beside a Reel cover neither its title nor its progress, in ${place} on ${name}`, async ({
+      page,
+    }) => {
+      const viewport = { width: 360, height };
+      if (place === 'Explore') {
+        await exploreReels(page, { series: true });
+        await page.setViewportSize(viewport);
+        await swipe(page, { x: 180, y: 250 }, left);
+        await reelIs(page, 2);
+      } else {
+        await serveReel(page, { direct: { parts: 3 } }, 'plays');
+        await page.setViewportSize(viewport);
+        await page.goto(`/reel/${id(301)}`);
+      }
+      const tabs = page.getByTestId('encounter-continuation-edges').getByRole('button');
+      await expect(tabs.first()).toBeVisible();
+      const over = () =>
+        page.evaluate(() => {
+          const boxOf = (node: Element) => node.getBoundingClientRect();
+          const edges = [
+            ...document.querySelectorAll(
+              '[data-testid="encounter-continuation-edges"] [role="button"], [data-testid="encounter-continuation-edges"] button',
+            ),
+          ].map(boxOf);
+          const beside = [
+            ...document.querySelectorAll(
+              '[data-testid="encounter-reel-caption"], [data-testid="reel-title"], [aria-label="Reel progress"]',
+            ),
+          ].map(boxOf);
+          const touch = (one: DOMRect, two: DOMRect) =>
+            Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1 &&
+            Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 1;
+          return {
+            tabs: edges.length,
+            beside: beside.length,
+            over: edges.filter((tab) => beside.some((box) => touch(tab, box))).length,
+          };
+        });
+      await expect.poll(over).toEqual({ tabs: place === 'Explore' ? expect.any(Number) : 2, beside: 2, over: 0 });
+    });
+
 test('with reduced motion nothing slides, and the word of a swipe up stands clear of the tab bar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await exploreReels(page);

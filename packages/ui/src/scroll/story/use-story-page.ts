@@ -39,7 +39,7 @@ export function useStoryPage(
   const sizes = useMemo(
     () =>
       scroll.paragraphs.map((paragraph, index) =>
-        rowSizesOf(paragraph, kinds[index] ?? 'told', frame, shape, textScale),
+        rowSizesOf(paragraph, kinds[index] ?? 'told', frame, shape, textScale, index === scroll.paragraphs.length - 1),
       ),
     [scroll, kinds, frame, shape, textScale],
   );

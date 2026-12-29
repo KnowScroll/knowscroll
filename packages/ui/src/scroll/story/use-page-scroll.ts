@@ -18,7 +18,7 @@ import {
 import { stopScrolling, usePersonInput } from './person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
-import { isAtEnd, paragraphAt, scrolledAt, stepFrom } from './page';
+import { isAtEnd, paragraphAt, sameStop, scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
 import type { StoryPage } from './use-story-page';
 
@@ -91,6 +91,13 @@ export function usePageScroll(
     },
     [putAt, page, here, footed],
   );
+  const glideTo = useCallback(
+    (y: number) => {
+      here.glides({ y, on: page });
+      scroller.current?.scrollTo({ y, animated: !still });
+    },
+    [page, here, still],
+  );
   useLayoutEffect(() => {
     const position = here.kept() ?? motion.position();
     // The reader pressed something in the card at the end: what it says now is brought to them, down to its last button.
@@ -101,9 +108,16 @@ export function usePageScroll(
     const answered = seenCard.current > 0 && height !== seenCard.current && (atEnd || inCard);
     seenCard.current = height;
     motion.lay(page, shape, new Set(shares.keys()));
-    if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
+    const aimed = here.aim();
+    // A glide goes on, to where its paragraph is now: opening starts one before the room of the page has been measured.
+    if (aimed !== null) {
+      const y = sameStop(aimed.on, aimed.y, page);
+      if (Math.abs(y - aimed.y) >= 1) glideTo(y);
+      else here.glides({ y: aimed.y, on: page });
+      motion.scrolled(here.top());
+    } else if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
     else place(position);
-  }, [motion, page, shape, shares, place, putAt, here, height, below]);
+  }, [motion, page, shape, shares, place, putAt, glideTo, here, height, below]);
 
   useEffect(() => {
     const timer = setTimeout(here.letGo, SETTLE_MS);
@@ -140,10 +154,9 @@ export function usePageScroll(
   const go = useCallback(
     (y: number) => {
       here.letGo();
-      here.glides();
-      scroller.current?.scrollTo({ y, animated: !still });
+      glideTo(y);
     },
-    [here, still],
+    [here, glideTo],
   );
   return {
     scroller,

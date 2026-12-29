@@ -122,6 +122,18 @@ for (const viewport of [phone, desktop]) {
     expect(await audit(page)).toEqual([]);
   });
 
+  test(`Escape closes the sheet also from its text box, at ${size}`, async ({ page }) => {
+    await open(page, viewport);
+    await openAsk(page);
+    const sheet = page.getByRole('dialog', { name: 'Ask for something' });
+    const box = sheet.getByRole('textbox');
+    await box.fill('Why cotton?');
+    await expect(box).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(reader(page)).toBeVisible();
+  });
+
   test(`a tap on a suggested question sends it, anchored to a paragraph, and the wait is honest, at ${size}`, async ({
     page,
   }) => {

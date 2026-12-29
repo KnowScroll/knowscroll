@@ -4,7 +4,7 @@ import { faultsNow, lastLineOf, outside, type Reading } from './story-fit';
 
 /**
  * No two texts or controls of a Scroll touch, nothing is cut off, and no title ends with a word alone: every paragraph of every test
- * story, with its cover and its end, on five screens and in the three text sizes. `longest` has the longest title, dek, paragraph and
+ * story, with its cover and its end, on seven screens and in the three text sizes. `longest` has the longest title, dek, paragraph and
  * word the format allows, and `shortest` the shortest. What is drawn inside the picture is checked where it is drawn
  * (`packages/scroll-stage`).
  */
@@ -15,6 +15,9 @@ const SCREENS = [
   { width: 412, height: 798 },
   { width: 768, height: 1024 },
   { width: 1280, height: 820 },
+  // A phone on its side: whole, and with the rail and the side column of the app.
+  { width: 844, height: 390 },
+  { width: 556, height: 390 },
 ] as const;
 /** The longest paragraph in the largest letters on the smallest screen takes three steps. */
 const MOST_STEPS = 4;
@@ -49,7 +52,9 @@ for (const screen of SCREENS)
       const pictureTo = (kind: string | null) => {
         const { ground } = measures.page;
         const share = kind === 'last' || kind === 'quote' ? ground[kind] : ground.reading;
-        return screen.width >= measures.wide.from ? 0 : share * screen.height;
+        return screen.width >= measures.wide.from || screen.height <= measures.wide.low.height
+          ? 0
+          : share * screen.height;
       };
       const lookAtTitle = async (where: string, testId: string) => {
         const { lines, words, wordsOnLast } = await page.getByTestId(testId).evaluate(lastLineOf);

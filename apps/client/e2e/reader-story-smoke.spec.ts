@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
+import { atRest } from './story-page';
 
 /**
  * A `scroll-document.v4` in the production export over labelled HTTP fixtures (no backend): its cover in Explore, opening it, reading
@@ -182,6 +183,53 @@ test('at the end are the actions and the edge of the next cover, and it leads th
   await next.click();
   await expect(cover(page).getByRole('heading', { level: 1 })).toHaveText('CI encounter fixture 2');
 });
+
+test('Tab while the page still glides ends the glide, so the row that takes the focus stays', async ({ page }) => {
+  await openFromExplore(page);
+  await key(page, 'End');
+  await expect.poll(() => topOf(page)).toBeGreaterThan(900);
+  await page.keyboard.press('Tab');
+  await expect(controls(page)).toHaveCSS('opacity', '1');
+  await atRest(page);
+  await expect(page.getByTestId('story-next')).not.toBeInViewport();
+  await expect(controls(page)).toHaveCSS('opacity', '1');
+  expect(await story(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+});
+
+/** Whether every line of the paragraph is on the screen with nothing over it: the picture could lie on words that are inside the window. */
+const isWhollySeen = (page: Page, paragraphId: string) =>
+  paragraph(page, paragraphId).evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].every(({ left, top, width, height }) => {
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return hit !== null && node.contains(hit);
+    });
+  });
+
+for (const [width, height] of [
+  [844, 390],
+  [740, 360],
+  [667, 375],
+  [568, 320],
+] as const)
+  test(`on a phone on its side Read and each step rest on a whole paragraph (${String(width)} x ${String(height)})`, async ({
+    page,
+  }) => {
+    await serve(page, { viewport: { width, height } });
+    await page.goto('/explore');
+    await readCover(page);
+    for (const each of paragraphs.slice(0, 5)) {
+      await expect.poll(() => isWhollySeen(page, each.id), each.id).toBe(true);
+      await atRest(page);
+      expect(await isWhollySeen(page, each.id), `${each.id} at rest`).toBe(true);
+      await key(page, 'ArrowDown');
+    }
+    await key(page, 'End');
+    await atRest(page);
+    await expect(controls(page)).toHaveCSS('opacity', '1');
+    await expect.poll(() => isWhollySeen(page, last.id)).toBe(true);
+  });
 
 test('an address with an anchor, and the place left, open at their paragraph', async ({ page }) => {
   await serve(page, { direct: { parts: 3 } });
