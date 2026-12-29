@@ -93,6 +93,7 @@ it('tells the reading record which paragraph was on the screen, one at a time an
 });
 
 it('stops the reading record while the app is in the background', async () => {
+  // React Native's own stand-in is watched, and stays for the other tests.
   const listen = jest.spyOn(AppState, 'addEventListener');
   const active: boolean[] = [];
   await show({ observer: { onBlockVisibility: jest.fn(), onActivity: (event) => void active.push(event.active) } });
@@ -103,7 +104,6 @@ it('stops the reading record while the app is in the background', async () => {
   await appIs('background');
   await appIs('active');
   expect(active.slice(-3)).toEqual([true, false, true]);
-  listen.mockRestore();
 });
 
 it('comes back to its place while the page settles, and leaves the reader alone once they have dragged it themselves', async () => {
