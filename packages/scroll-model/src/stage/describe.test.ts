@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
 import { LOOK_WORDS } from './catalogue/look-words.js';
+import { STATE_WORDS, stateWords } from './catalogue/state-words.js';
 import { describeStaging } from './describe.js';
 import { Staging } from './language.js';
 
@@ -29,15 +30,27 @@ describe('a picture in words', () => {
       two: { is: 'person', look: 'old-man', state: 'reading' },
     };
     expect(describeStaging(staged(things, { shot: 'meet', left: 'two', right: 'one' })).p1).toBe(
-      'In a room full of books by day: an old man (reading) faces a pocket watch.',
+      'In a room full of books by day: an old man reading a book held in both hands faces a pocket watch.',
     );
   });
 
   it('says what is seen where the name of a state would not', () => {
     const things = { one: { is: 'table', state: 'laid' }, two: { is: 'person', look: 'man', state: 'carrying' } };
     expect(describeStaging(staged(things, { shot: 'meet', left: 'two', right: 'one' })).p1).toBe(
-      'In a room full of books by day: a man (bent under a big sack) faces a table (laid for a meal).',
+      'In a room full of books by day: a man bent under a big sack faces a table laid for a meal, with bread and a jug.',
     );
+  });
+
+  it('has its own words for every look where looks differ, and never the same words for two states', () => {
+    for (const [name, states] of Object.entries(STATE_WORDS) as [ThingName, Record<string, unknown>][]) {
+      const entry: ThingEntry = THINGS[name];
+      for (const look of entry.looks ?? [undefined]) {
+        const said = entry.states.map((state) => stateWords(name, state, look));
+        expect(said, `${name} ${String(look)}`).not.toContain(undefined);
+        expect(new Set(said).size, `${name} ${String(look)}`).toBe(entry.states.length);
+      }
+      expect(Object.keys(states).sort()).toEqual([...entry.states].sort());
+    }
   });
 
   it('says where the places of a map lie', () => {

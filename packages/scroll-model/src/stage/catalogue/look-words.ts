@@ -14,20 +14,6 @@ export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
   traveller: 'a wanderer with a bundle on a stick',
 };
 
-/** A state whose name does not say what is seen. */
-export const STATE_WORDS: Partial<Record<ThingName, Readonly<Record<string, string>>>> = {
-  person: { carrying: 'bent under a big sack', bringing: 'bringing a box and papers' },
-  table: { laid: 'laid for a meal' },
-  board: { refusing: 'arms crossed, saying no', agreeing: 'hands raised, saying yes' },
-  rope: {
-    taut: 'stretched between two posts',
-    broken: 'parted between two posts',
-    hanging: 'hanging from above with a hook',
-    fraying: 'hanging from above, its strands parting',
-    cut: 'cut through, the hook fallen',
-  },
-};
-
 /** More than one of a kind of figure, where an `s` at the end would not say it. */
 const PLURALS: Partial<Record<PersonLook, string>> = {
   man: 'men',
