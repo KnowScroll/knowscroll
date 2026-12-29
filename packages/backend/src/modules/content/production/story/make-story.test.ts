@@ -37,8 +37,8 @@ const told = (first: string): WrittenStory => ({
   dek: 'A steamer passed a rock.',
   questions: ['Who came to the rock first?'],
   paragraphs: [
-    { text: first, strong: [], cites: ['e1'] },
-    ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), strong: [], cites: [] })),
+    { text: first, strong: [], cites: ['e1'], see: 'A lamp on a rock.' },
+    ...Array.from({ length: 12 }, (_, index) => ({ text: filler(index), strong: [], cites: [], see: 'the same' })),
   ],
 });
 const RIGHT = 'The lamp was dark.';

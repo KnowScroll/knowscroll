@@ -110,7 +110,10 @@ describe('the words step', () => {
     title: 'The dark lamp',
     dek: 'Three men kept a light on a rock.',
     questions: ['Who came to the rock first?'],
-    paragraphs: [first, ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), strong: [], cites: [] }))],
+    paragraphs: [
+      { see: 'A lamp on a rock in the sea.', ...first },
+      ...Array.from({ length: 11 }, (_, index) => ({ text: filler(index), strong: [], cites: [], see: 'the same' })),
+    ],
   });
   /** Everything code finds in one answer: its shape first, then its words. */
   const read = (first: object, over: object = {}) => {
@@ -123,6 +126,7 @@ describe('the words step', () => {
     text: 'On 15 December 1900 a steamer passed the rock, and the lamp was dark. It was the first sign.',
     strong: [],
     cites: ['e1'],
+    see: 'A steamer passes a dark lighthouse at night.',
   };
 
   it('lets a right text through', () => {
@@ -209,12 +213,13 @@ describe('the words step', () => {
       text: 'The lamp was dark on 15 December 1900, and a steamer passed the rock.',
       strong: [],
       cites: ['e1'],
+      see: 'the same',
     };
     const paragraphs = [good, twin, ...story(good).paragraphs.slice(1)];
     expect(problems(read(good, { paragraphs }))).toContain('says the same as paragraph 0');
   });
   it('hears a repeat sooner when it stands beside what it repeats', () => {
-    const said = (text: string) => ({ text, strong: [], cites: [] });
+    const said = (text: string) => ({ text, strong: [], cites: [], see: 'the same' });
     const patched = said(
       'So Caesar pulls back across the Channel. He takes only the ships that can be patched with wreckage from the others.',
     );
@@ -224,6 +229,16 @@ describe('the words step', () => {
     const rest = story(good).paragraphs.slice(1);
     expect(problems(read(good, { paragraphs: [patched, again, ...rest] }))).toContain('says the same as paragraph 0');
     expect(problems(read(good, { paragraphs: [patched, ...rest, again] }))).not.toContain('says the same');
+  });
+  it('refuses a paragraph that lets us see what an earlier one showed', () => {
+    const [first, second, ...rest] = story(good).paragraphs;
+    const twice = { ...second, see: 'The steamer passes the dark lighthouse at night.' };
+    expect(problems(read(good, { paragraphs: [first, twice, ...rest] }))).toContain('see the same as paragraph 0');
+    const next = { ...second, see: 'Three men climb the stairs of the lighthouse.' };
+    expect(problems(read(good, { paragraphs: [first, next, ...rest] }))).toBe('');
+  });
+  it('asks for what there is to see in every paragraph', () => {
+    expect(problems(read({ ...good, see: undefined }))).not.toBe('');
   });
   it('names the words that make a paragraph heavy, and leaves everyday words alone', () => {
     const heavy = 'The compartment became more acidic, activating degradative enzymes that decomposed the material.';
@@ -343,8 +358,8 @@ describe('the fact check', () => {
     dek: 'A steamer passed a rock.',
     questions: ['Who came to the rock first?'],
     paragraphs: [
-      { text: 'The lamp was dark. The keepers were afraid.', strong: [], cites: ['e1'] },
-      { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'] },
+      { text: 'The lamp was dark. The keepers were afraid.', strong: [], cites: ['e1'], see: 'A dark lamp.' },
+      { quote: 'The clock was stopped', by: 'the relief keeper', cites: ['e2'], see: 'A clock on a wall.' },
     ],
   };
   const input = { story, passages };
@@ -381,7 +396,7 @@ describe('the fact check', () => {
   it('lets no line with a number pass as one that only carries the reader on', () => {
     const carried = (text: string) => {
       const sentences = [said(1, 'was reported dark'), said(2, 'by a passing steamer'), { n: 3, verdict: 'carries' }];
-      const told = { ...story, paragraphs: [{ text, strong: [], cites: ['e1'] }] };
+      const told = { ...story, paragraphs: [{ text, strong: [], cites: ['e1'], see: 'the same' }] };
       const result = readFacts(JSON.stringify({ sentences }), { story: told, passages });
       return result.ok && result.value.length;
     };

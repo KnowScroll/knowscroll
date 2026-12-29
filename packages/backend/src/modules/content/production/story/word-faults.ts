@@ -19,22 +19,29 @@ const ABOUT_ITSELF =
   /\b(you could draw|look (?:again|once more|closely)|read (?:the|that|this|it) [\w ,]*(?:again|once more|slowly)|(?:part|rest|end|beginning) of (?:the|this|our) story|(?:this|our) story|in this (?:scene|picture|drawing)|the reader|the (?:sources?|passages?|records?) (?:do|does|did|say|says)|(?:is|are|was) not (?:given|recorded in the sources?))\b/iu;
 const TITLE_QUESTION = /^(why|how|when|what|who|where|which)\b/iu;
 
-const longWords = (paragraph: WrittenStory['paragraphs'][number]): ReadonlySet<string> =>
-  new Set(
-    wordsOfParagraph(paragraph)
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]{4,}/gu) ?? [],
-  );
-const SAME = { anywhere: 0.8, neighbours: 0.62 };
+const longWords = (text: string): ReadonlySet<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+/** How much of the shorter text stands in the longer one too, and in how many words. */
+function sharedBy(one: string, other: string): { readonly words: number; readonly share: number } {
+  const [some, others] = [longWords(one), longWords(other)];
+  const words = [...some].filter((word) => others.has(word)).length;
+  return { words, share: words / Math.max(1, Math.min(some.size, others.size)) };
+}
+const SAME = { anywhere: 0.75, neighbours: 0.5, sight: 0.8, words: 4 };
 /** Two paragraphs that share most of their words tell the reader one thing twice. Side by side it takes fewer to notice. */
 function sayTheSame(paragraphs: WrittenStory['paragraphs'], before: number, index: number): boolean {
   const [one, other] = [paragraphs[before], paragraphs[index]];
   if (one === undefined || other === undefined) return false;
-  const words = longWords(one);
-  const others = longWords(other);
-  const shared = [...words].filter((word) => others.has(word)).length;
-  const most = index - before === 1 ? SAME.neighbours : SAME.anywhere;
-  return shared >= 4 && shared / Math.min(words.size, others.size) >= most;
+  const { words, share } = sharedBy(wordsOfParagraph(one), wordsOfParagraph(other));
+  return words >= SAME.words && share >= (index - before === 1 ? SAME.neighbours : SAME.anywhere);
+}
+/** An earlier paragraph that lets the reader see the very same thing. */
+function seenBefore(paragraphs: WrittenStory['paragraphs'], index: number): number {
+  const see = paragraphs[index]?.see ?? '';
+  return paragraphs.findIndex((paragraph, before) => {
+    if (before >= index) return false;
+    const { words, share } = sharedBy(paragraph.see, see);
+    return words >= SAME.words && share >= SAME.sight;
+  });
 }
 
 /** The words that make a paragraph heavy, longest first; none when it reads as people talk. Names cannot be said more simply. */
@@ -73,8 +80,14 @@ function styleFaults(story: WrittenStory): Fault[] {
   if (story.paragraphs.filter((paragraph) => 'quote' in paragraph).length > 2)
     faults.push({ at: 'paragraphs', problem: 'more than two quotations' });
   story.paragraphs.forEach((paragraph, index) => {
-    if ('quote' in paragraph) return;
     const at = `paragraphs.${String(index)}`;
+    const earlier = seenBefore(story.paragraphs, index);
+    if (earlier >= 0)
+      faults.push({
+        at,
+        problem: `it lets us see the same as paragraph ${String(earlier)} ("${paragraph.see}"). Tell what is different now and let us see that, or join the two and send all paragraphs again`,
+      });
+    if ('quote' in paragraph) return;
     const heavy = heavyWords(paragraph.text);
     if (heavy.length > 0)
       faults.push({

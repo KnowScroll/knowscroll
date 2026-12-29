@@ -7,12 +7,12 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v9';
+export const STORY_WRITER_VERSION = 'story-writer.v10';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
-  words: { asked: [350, 450], allowed: [320, 480], least: 240 },
-  paragraphs: { min: 12, max: 20, least: 9 },
+  words: { asked: [300, 400], allowed: [260, 430], least: 200 },
+  paragraphs: { min: 10, max: 16, least: 8 },
   paragraphWords: 45,
   quoteWords: 40,
   /** More numbers and dates than this, and nobody remembers one of them. */
@@ -24,15 +24,18 @@ export const STORY_LIMITS = {
 } as const;
 
 const cites = z.array(z.string().regex(/^e\d{1,3}$/u)).max(6);
+/** What somebody standing there has before their eyes: whoever draws the paragraph works from it, and no reader gets it. */
+const see = z.string().min(4).max(240);
 const WrittenParagraph = z.union([
   z.strictObject({
     text: z.string().min(1).max(400),
     /** The words set in bold, as they stand in the text. */
     strong: z.array(z.string()).default([]),
     cites: cites.default([]),
+    see,
   }),
   /** Words somebody really said, and who. */
-  z.strictObject({ quote: z.string().min(3).max(320), by: z.string().min(2).max(80), cites }),
+  z.strictObject({ quote: z.string().min(3).max(320), by: z.string().min(2).max(80), cites, see }),
 ]);
 export const WrittenStory = z.strictObject({
   title: z.string().min(3).max(SCROLL_SIZE.titleLetters),
@@ -61,7 +64,8 @@ ${STORY_EXAMPLE_INSIDE}
 
 /** What the writer and the editor both send back. */
 export const ANSWER_RULES = `Answer with one JSON object and nothing else, the whole story in it:
-{"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"]}, {"quote": "...", "by": "...", "cites": ["e9"]}], "questions": ["..."]}
+{"title": "...", "dek": "...", "paragraphs": [{"text": "...", "strong": ["..."], "cites": ["e3"], "see": "..."}, {"quote": "...", "by": "...", "cites": ["e9"], "see": "..."}], "questions": ["..."]}
+"see" is for the one who draws, and no reader gets it: what somebody standing there has before their eyes at that moment, in one plain sentence. Who, doing what, with what, where: "Marshall tips his head back and empties the cup, in the laboratory." Only people, things and places; never a thought, a reason, a number, a comparison or words on a page. It says no more than the paragraph and the passages do. When a paragraph goes on about the very moment of the one before, "see" is "the same".
 "strong" are the one to four words of a paragraph that an eye that only skims should catch, copied from its text: what happens, not a name or a date by itself. In "Every day its money left for London, by coach and horses." it is "left for London". Most paragraphs have one, none more than two, a one-line paragraph often none.
 "questions" are the two or three questions that a reader is most likely to ask afterwards, short, each one that the research can answer.`;
 
@@ -70,6 +74,9 @@ export const TRUTH_RULES = `THE TRUTH
 - Every fact, number, name, date, quotation and cause stands in a passage that the paragraph cites. Give an effect the size the passage gives it. If the passages do not say why, do not say why.
 - Do not make up what somebody felt, wore, saw, said, wanted or thought. If it is not in a passage, it did not happen. This holds for the plan too: when a beat or the last line of the plan says more than the passages, follow the passages.
 - Write a number as the passage writes it. Do not add up, convert or round. When the story jumps to another year, say the year: "that summer" and "three days later" count from the last thing you told.
+- What is true of such things in general is told in general: "A cell that meets a germ folds itself around it." Never as if it had happened to this one, on this day, when no passage says so.
+- "So", "because" and "that is why" stand only where a passage gives that reason. One thing after another is not cause and effect. Keep the order in which things happened.
+- When a newer passage corrects an old report, tell the newer one, or say whose report it was.
 - A real doubt is said in the sentence where it belongs: "Nobody saw them go." What somebody only believed or worked out afterwards is told as theirs and in its place: "He thought the sea had taken them", not "The sea took them".
 - Use your own words. Never ${String(STORY_LIMITS.copyRun)} words in a row from a passage, except in a quotation.
 - A quotation is a paragraph of its own, in the person's own mouth: only words that stand between quotation marks in a passage, never a sentence that a passage tells about them. Word for word and a whole thought, at most ${String(STORY_LIMITS.quoteWords)} words, with who said it. Use one when somebody said something worth hearing. At most two.
@@ -83,7 +90,8 @@ You get a plan with the beats of the story, and the passages it rests on. The pl
 
 THE SHAPE
 - ${STORY_LIMITS.words.asked.join(' to ')} words in ${String(STORY_LIMITS.paragraphs.min)} to ${String(STORY_LIMITS.paragraphs.max)} short paragraphs. Most have 10 to 35 words, none more than ${String(STORY_LIMITS.paragraphWords)}. Three or four are one short line, and they stand where it matters.
-- One thing in each paragraph that a person could draw: somebody does something, something changes.
+- One moment in each paragraph that can be seen: somebody does something with their hands or their feet, a thing breaks, moves, opens, fills, burns. Of all that the passages tell, choose the moments one could film without a voice. When there is nothing to see in a paragraph, or the same as in the one before, it has no place of its own: join it to the one it belongs to, or leave it out. Two or three short lines may stay with the picture before them.
+- What people thought, decided, doubted, or were called is told in half a sentence beside something they did.
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
 - Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again.
 - What the person wants, and what they lose if it fails, is clear by the fourth paragraph.
@@ -143,7 +151,7 @@ ${reply}
 WHAT IS WRONG WITH IT
 ${faultLines(faults)}
 
-Paragraphs are counted from 0. Send back only what you change, as one JSON object: {"paragraphs": {"3": {"text": "...", "strong": ["..."], "cites": ["e3"]}}}, with "title" or "dek" beside it if they change. If the length of the whole is wrong, or paragraphs come or go, send all of them as a list: {"paragraphs": [...]}. A figure that no passage writes so is left out or taken as the passage writes it. A copied line is said in another way, from another side.`,
+Paragraphs are counted from 0. Send back only what you change, as one JSON object: {"paragraphs": {"3": {"text": "...", "strong": ["..."], "cites": ["e3"], "see": "..."}}}, with "title" or "dek" beside it if they change. If the length of the whole is wrong, or paragraphs come or go, send all of them as a list: {"paragraphs": [...]}. A figure that no passage writes so is left out or taken as the passage writes it. A copied line is said in another way, from another side.`,
   };
 }
 
@@ -186,6 +194,15 @@ const Mend = z.strictObject({
 /** A whole new list, or only the places that change. */
 const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
   Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
+const Seen = z.looseObject({ see: z.string() });
+/** A paragraph that was put right and says nothing new about what there is to see, still shows what it showed. */
+function stillSeen(old: readonly unknown[], now: readonly unknown[]): readonly unknown[] {
+  if (now.length !== old.length) return now;
+  return now.map((each, index) => {
+    const before = Seen.safeParse(old[index]);
+    return before.success && typeof each === 'object' && each !== null ? { see: before.data.see, ...each } : each;
+  });
+}
 
 /** Lays a repair over the answer it repairs. What cannot be read is given back as it came, for the reading to refuse. */
 export function layWords(before: string, reply: string): string {
@@ -196,7 +213,7 @@ export function layWords(before: string, reply: string): string {
   return JSON.stringify({
     ...base.data,
     ...rest,
-    paragraphs: layOver(base.data.paragraphs, paragraphs),
+    paragraphs: stillSeen(base.data.paragraphs, layOver(base.data.paragraphs, paragraphs)),
     questions: layOver(base.data.questions, questions),
   });
 }

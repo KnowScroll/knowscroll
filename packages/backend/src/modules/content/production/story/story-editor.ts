@@ -7,12 +7,13 @@ import { ANSWER_RULES, EXAMPLES, STORY_LIMITS, TRUTH_RULES, type StoryWriterInpu
  * Reads the draft as a bored stranger would and writes it again. A model that writes from research keeps too much of it, whatever it is
  * told; the same model sees that at once when the draft is somebody else's.
  */
-export const STORY_EDITOR_VERSION = 'story-editor.v6';
+export const STORY_EDITOR_VERSION = 'story-editor.v7';
 
 const RULES = `You are the last editor of a page that people open instead of a feed. You get the draft of a short true story, its plan, and the research behind it. The draft has the facts. You make it a story that nobody puts down, and you send back the whole text.
 
 First read the draft as somebody standing in a queue with a phone. Then:
 - Take out every paragraph in which nothing happens to the one we follow. That it is true is not enough.
+- Look at what each paragraph lets us see. Each is one drawing. A paragraph with nothing in it that could be filmed without a voice is joined to the one it belongs to, in half a sentence, or it goes. Two that let us see the same become one. Then write "see" for each as it stands now.
 - Numbers and dates are what people skip. Keep one only when the story turns on it, or when it makes you stop. About ten in the whole text, never more than ${String(STORY_LIMITS.figures)}. "By the end of October half the page was gone" says more than three dates.
 - Find the moment that matters most and slow down there: three or four short paragraphs, one of them a single line. Hurry over the rest.
 - What the one we follow wants, and what is lost if it fails, is clear by the fourth paragraph, and we feel it again near the end.

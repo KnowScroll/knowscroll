@@ -52,8 +52,8 @@ const story = {
   questions,
   paragraphs: MANCHESTER_PARTS.paragraphs.map((each, index) =>
     each.kind === 'quote'
-      ? { quote: each.text, by: each.by, cites: citesOf(index) }
-      : { text: each.text, strong: each.strong.slice(0, 1), cites: citesOf(index) },
+      ? { quote: each.text, by: each.by, cites: citesOf(index), see: 'the same' }
+      : { text: each.text, strong: each.strong.slice(0, 1), cites: citesOf(index), see: 'the same' },
   ),
 };
 const beat = { link: 'but', what: 'The money leaves the town', see: 'a coach on a road', strong: [], cites: ['e1'] };

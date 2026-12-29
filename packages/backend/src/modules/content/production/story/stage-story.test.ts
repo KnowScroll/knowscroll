@@ -19,8 +19,8 @@ const TOLD: ToldStory = {
     title: 'The lamp',
     dek: 'A light on a rock.',
     paragraphs: [
-      { text: 'The lamp burns.', strong: [], cites: [] },
-      { text: 'Then it goes dark.', strong: [], cites: [] },
+      { text: 'The lamp burns.', strong: [], cites: [], see: 'A burning lamp.' },
+      { text: 'Then it goes dark.', strong: [], cites: [], see: 'A dark lamp.' },
     ],
     questions: [],
   },
