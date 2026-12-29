@@ -154,6 +154,8 @@ export interface SketchFrame {
   /** Each stands on a small sheet of paper. */
   readonly names: readonly PlacedWords[];
   readonly number: PlacedWords | null;
+  /** 1 while the title of the cover stands over the drawing, 0 once it has gone. What reaches up there is out of sight until then. */
+  readonly titled: number;
 }
 
 export type StageFrame = SceneFrame | MapFrame | SketchFrame;

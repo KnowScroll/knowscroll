@@ -86,22 +86,37 @@ export function askToMendSketch(wanted: SketchToDraw, before: string, faults: re
 
 export const programOf = (reply: string): string => /```(?:\w+)?\n([\s\S]*?)```/u.exec(reply)?.[1] ?? reply;
 
-function faultsOf(pictures: readonly DrawnPicture[], text: string): readonly Fault[] {
-  return pictures.flatMap(({ marks, words }, u): Fault[] => {
+const mayBeName = (word: string, text: string): boolean =>
+  asWritten(word, text) !== null && word.length <= SKETCH_LIMITS.nameLetters;
+
+function nameFaults(pictures: readonly DrawnPicture[], text: string): readonly Fault[] {
+  return pictures.flatMap(({ words }, u): Fault[] => {
     const at = `u = ${String(u)}`;
-    const strange = words.filter(
-      ({ text: word }) => asWritten(word, text) === null || word.length > SKETCH_LIMITS.nameLetters,
-    );
-    const before = pictures[u - 1];
     return [
-      ...(marks.length < LEAST_MARKS ? [{ at, problem: 'there is next to nothing in this picture' }] : []),
       ...(words.length > SKETCH_LIMITS.namesAtOnce
         ? [{ at, problem: `${String(words.length)} names at once; at most ${String(SKETCH_LIMITS.namesAtOnce)}` }]
         : []),
-      ...strange.map(({ text: word }) => ({
-        at,
-        problem: `"${word.slice(0, 40)}" must be a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters`,
-      })),
+      ...words
+        .filter(({ text: word }) => !mayBeName(word, text))
+        .map(({ text: word }) => ({
+          at,
+          problem: `"${word.slice(0, 40)}" must be a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters`,
+        })),
+    ];
+  });
+}
+
+const withoutWrongNames = (picture: DrawnPicture, text: string): DrawnPicture => ({
+  ...picture,
+  words: picture.words.filter(({ text: word }) => mayBeName(word, text)).slice(0, SKETCH_LIMITS.namesAtOnce),
+});
+
+function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
+  return pictures.flatMap(({ marks, words }, u): Fault[] => {
+    const at = `u = ${String(u)}`;
+    const before = pictures[u - 1];
+    return [
+      ...(marks.length < LEAST_MARKS ? [{ at, problem: 'there is next to nothing in this picture' }] : []),
       ...(before !== undefined && JSON.stringify(before) === JSON.stringify({ marks, words })
         ? [{ at, problem: 'it is the same picture as the one before; show what this paragraph tells' }]
         : []),
@@ -109,13 +124,21 @@ function faultsOf(pictures: readonly DrawnPicture[], text: string): readonly Fau
   });
 }
 
-/** What a program drew, as it is kept, or what is wrong with it. */
-export function readSketch(recorded: Recorded, { stage, story }: SketchToDraw): StepResult<SketchDrawing> {
+/**
+ * What a program drew, as it is kept, or what is wrong with it. A wrong name is worth telling once (`names: 'told'`); after that the picture
+ * goes without it (`'left-out'`), because a story is not lost for a label.
+ */
+export function readSketch(
+  recorded: Recorded,
+  { stage, story }: SketchToDraw,
+  names: 'told' | 'left-out' = 'told',
+): StepResult<SketchDrawing> {
   if (recorded.kind === 'stopped')
     return { ok: false, faults: [{ at: 'the program', problem: `it stops: ${recorded.why}` }] };
-  const pictures = recorded.pictures.map(replay);
   const text = textOf(story);
-  const faults = faultsOf(pictures, text);
+  const drawn = recorded.pictures.map(replay);
+  const pictures = names === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
+  const faults = [...pictureFaults(pictures), ...nameFaults(pictures, text)];
   if (faults.length > 0) return { ok: false, faults };
   const drawing = withRightYellow(toDrawing(pictures, text), stage.thread);
   if (drawing === null)

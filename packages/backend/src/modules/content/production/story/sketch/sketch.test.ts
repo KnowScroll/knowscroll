@@ -167,6 +167,10 @@ describe('reading a sketch', () => {
     expect(problems(PUMP, true)).toContain('nothing is yellow; the plate must be');
     expect(problems(PUMP.replace("'#14120D'", "'#FFD83A'"), true)).toBe('');
   });
+  it('goes without a name that stays wrong', () => {
+    const wrong = run(PUMP.replace("'AIR'", "'PRESSURE'"));
+    expect(readSketch(wrong, wanted(), 'left-out')).toMatchObject({ ok: true, value: { names: [[], []] } });
+  });
   it('makes nothing yellow that is not the thread', () => {
     const read = readSketch(run(PUMP.replace("'#14120D'", "'#FFD83A'")), wanted());
     expect(read.ok && read.value.marks.map(({ tone }) => tone)).toEqual(['sand', 'sand', 'sand']);
