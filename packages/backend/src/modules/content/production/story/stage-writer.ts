@@ -82,9 +82,10 @@ WHAT MAKES IT GOOD
 - Most pages want one large thing, or two that do something to each other; three are plenty. Vary the shots: near, far, one, many. Go close at the moment that matters most.
 - The cover is the first picture. It has to make somebody stop.
 - "thread" is the one yellow thing. The same key names it on every stage it is on. It is in the first picture and in the last, and it has changed. It must be a thing that can be the thread, or a part of a sketch, or a place on a map. When the text itself says of what colour it is, add "colour": "red", "blue", "green" or "white" beside "thread", and it is that instead of yellow.
-- The thing itself, never one that is a bit like it. A kettle is not a geyser, a torch is not a volcano. A thing the story is about and the list lacks is asked for under "make", or shown in a sketch.
+- The thing itself, never one that is a bit like it. A kettle is not a geyser. A thing the story is about and the list lacks is asked for under "make", or shown in a sketch.
 - Never show what the text does not say, or what it says was not there: no coins when nobody paid. A person whose looks we do not know is simply a person of that time. Everything is of the right kind and time: a ship of the navy has guns, a lamp of 1880 burns oil.
-- A state means what it says: "broken" is broken, not old, stopped or unwanted.
+- A state means what it says: "broken" is broken, not old, stopped or unwanted. It is so when the page says it, not before: nothing is half full while the words tell of a quarter.
+- Experts, judges and officers are never a crowd from the street.
 
 ${stageGuide()}
 
