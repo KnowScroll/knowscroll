@@ -41,6 +41,12 @@ describe('a picture in words', () => {
     );
   });
 
+  it('names a face by what a face shows, and no figure by a word that nobody says', () => {
+    const said = (things: object) => describeStaging(staged(things, { shot: 'alone', main: 'one' })).p1;
+    expect(said({ one: { is: 'portrait', look: 'traveller' } })).toContain('the face of a man in a broad hat');
+    expect(said({ one: { is: 'person', look: 'robed' } })).toContain('a man in a long robe');
+  });
+
   it('has its own words for every look where looks differ, and never the same words for two states', () => {
     for (const [name, states] of Object.entries(STATE_WORDS) as [ThingName, Record<string, unknown>][]) {
       const entry: ThingEntry = THINGS[name];

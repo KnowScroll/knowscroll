@@ -1,5 +1,5 @@
 import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
-import { FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
+import { FACE_WORDS, FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
 import type { PersonLook } from './catalogue/living.js';
 import { stateWords } from './catalogue/state-words.js';
 import type { MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
@@ -63,7 +63,7 @@ function kindOf(name: ThingName, asked: string | undefined): string {
   if (look === undefined) return entry.words;
   const figure = FIGURE_WORDS[look as PersonLook] ?? withArticle(look);
   if (name === 'person') return figure;
-  if (name === 'portrait') return `the face of ${figure}`;
+  if (name === 'portrait') return `the face of ${FACE_WORDS[look as PersonLook] ?? figure}`;
   return LOOK_WORDS[name]?.[look] ?? entry.words;
 }
 
