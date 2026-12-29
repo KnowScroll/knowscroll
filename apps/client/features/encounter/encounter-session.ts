@@ -863,12 +863,15 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       return shown !== undefined && shown === hands.last() && showCover(shown.index - 1);
     },
     coverAfter,
-    /** From the end of a Scroll to that cover. Back goes where it would have gone from the cover before. */
-    goToCoverAfter(entry: EncounterEntry): boolean {
-      const { fromCover } = entry;
-      if (!valid() || !fromCover || history.current() !== entry || state.phase !== 'active' || work || busy)
-        return false;
-      return coverAfter(entry) !== undefined && backToCover(fromCover.index + 1);
+    /**
+     * From the end of a Scroll to that cover. Back goes where it would have gone from the cover before. The hand may have grown too old
+     * while the person read: then a next one is asked for. A second press finds the first one under way.
+     */
+    goToCoverAfter(entry: EncounterEntry) {
+      if (!valid() || history.current() !== entry || state.phase !== 'active' || work || busy) return;
+      const after = coverAfter(entry);
+      if (after) backToCover(after.index);
+      else navigate({ mode: 'vertical', direction: 'next' });
     },
     /** Another hand after the last cover, the cover on screen passed by asking. */
     moreCovers: () => moreCovers('more_covers'),

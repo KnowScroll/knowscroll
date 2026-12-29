@@ -2043,6 +2043,36 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().entry).toBe(entry);
   });
 
+  it('goes from the end of a Scroll to the next cover of its hand without asking the server', async () => {
+    const h = coverHarness();
+    const hand = await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const before = h.calls.length;
+    h.session.goToCoverAfter(h.session.getState().entry!);
+    expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { id: hand.id, index: 1 } });
+    expect(h.calls).toHaveLength(before);
+  });
+
+  it('asks for a next one from the end of a Scroll whose hand grew too old while it was read, once', async () => {
+    const h = coverHarness();
+    const hand = await dealt(h);
+    h.session.openCover();
+    await waitForPhase(h.session, 'active');
+    const entry = h.session.getState().entry!;
+    expect(h.session.coverAfter(entry)).toMatchObject({ index: 1 });
+    fifteenMinutesLater();
+    h.session.goToCoverAfter(entry);
+    // It says at once that something is coming, and a second press asks for nothing more.
+    expect(h.session.getState().phase).toBe('opening');
+    h.session.goToCoverAfter(entry);
+    await waitForPhase(h.session, 'covers');
+    expect(commands(h, '/navigate').map(({ body }) => body.intent)).toEqual([
+      { mode: 'vertical', direction: 'next', format: 'scroll' },
+    ]);
+    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+  });
+
   it('replaces a hand past its life when a cover is opened, instead of activating a spent offer', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
