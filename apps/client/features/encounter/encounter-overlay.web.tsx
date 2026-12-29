@@ -48,13 +48,16 @@ export function EncounterOverlay({
       onClick={(event) => {
         if (presentation === 'sheet' && event.target === event.currentTarget) onClose();
       }}
+      // On its way down: a text box keeps the keys it gets to itself. A dialog that lies over this one has its own Escape, and an Escape
+      // that ends a word being composed is the keyboard's.
+      onKeyDownCapture={(event) => {
+        const within = event.target instanceof Node && host.current?.contains(event.target) === true;
+        if (event.key !== 'Escape' || !within || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          onClose();
-          return;
-        }
         if (event.key !== 'Tab') return;
         const nodes = [...(host.current?.querySelectorAll<HTMLElement>(candidates) ?? [])].filter(
           (node) => node.getClientRects().length > 0,
