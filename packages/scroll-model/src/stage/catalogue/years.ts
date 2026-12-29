@@ -80,7 +80,6 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       people: OLD_DRESS,
       women: OLD_DRESS,
       workers: OLD_DRESS,
-      gentlemen: { from: 1790, to: 1930 },
       soldiers: SHAKOS,
       'soldiers-1800s': KEPIS,
       sailors: { from: 1800, to: 1960 },
@@ -93,6 +92,7 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
       'soldiers-1900s': STEEL_HELMETS,
     },
   },
+  board: { looks: { wigs: { from: 1660, to: 1810 }, beards: { from: 1800, to: 1920 }, suits: { from: 1920 } } },
   rider: {
     looks: {
       // He wears the three-cornered hat.

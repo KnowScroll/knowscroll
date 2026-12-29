@@ -345,7 +345,7 @@ const SCALES: Partial<Record<Wardrobe['hat'], readonly [number, number, number]>
   shako: [6, 2.2, -64],
   crown: [6, 3.5, -62],
 };
-const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set(['felt', 'cap', 'bicorne', 'souwester', 'sailor']);
+const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set(['cap', 'bicorne', 'souwester', 'sailor']);
 
 export function drawBigHat(pen: Pen, { hat }: Wardrobe, tones: Tones): void {
   if (hat === 'none') return;

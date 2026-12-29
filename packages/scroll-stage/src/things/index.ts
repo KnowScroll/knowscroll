@@ -12,6 +12,7 @@ import { snake } from './animals/snake.js';
 import { whale } from './animals/whale.js';
 import { bank } from './bank.js';
 import { blackHole } from './black-hole.js';
+import { board } from './board/index.js';
 import { boat } from './boat/index.js';
 import { blood } from './body/blood.js';
 import { brain } from './body/brain.js';
@@ -94,6 +95,7 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   bicycle,
   bird,
   'black-hole': blackHole,
+  board,
   blood,
   boat,
   brain,

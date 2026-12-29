@@ -21,13 +21,13 @@ function hundred(year?: number): ReadonlySet<string> {
   return drawnAs(pen.marks, 'one of a hundred');
 }
 
-function mix(look: string, year?: number): ReadonlySet<string> {
+function mix(look: string, year?: number, count = 40): ReadonlySet<string> {
   const pen = new CheckingPen();
   crowd(pen, {
     time: 0,
     is: (state) => (state === 'standing' ? 1 : 0),
     look,
-    count: 40,
+    count,
     sign: '',
     thread: false,
     moving: 0,
@@ -67,6 +67,17 @@ describe('the people nobody names', () => {
     expect(mix('women', 1855)).not.toContain('lady');
     expect(mix('women', 1900)).toContain('lady');
     expect(mix('women')).toContain('lady');
+  });
+
+  it('make gentlemen of any time men of one standing, never a draw from the street', () => {
+    for (const year of [-200, 100, 1200, 1760, 1860, 1945, 2000])
+      expect(mix('gentlemen', year).size, String(year)).toBe(1);
+    expect([...mix('gentlemen', 1760)]).toEqual(['man-1700s']);
+    expect([...mix('gentlemen')]).toEqual(['gentleman']);
+  });
+
+  it('make two of a street a man and a woman, so that the words of the crowd hold for a few', () => {
+    expect([...mix('people', undefined, 2)]).toEqual(['man', 'woman']);
   });
 
   it('keep a mix whole that the year would leave empty', () => {

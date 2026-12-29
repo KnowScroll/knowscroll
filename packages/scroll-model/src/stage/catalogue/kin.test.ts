@@ -12,6 +12,10 @@ describe('a look in its year', () => {
     expect(lookInYear('person', 'soldier', 1882)).toBe('soldier-1800s');
     expect(lookInYear('crowd', 'soldiers', 1882)).toBe('soldiers-1800s');
     expect(lookInYear('rider', 'soldier', 1882)).toBe('soldier-1800s');
+    expect(lookInYear('board', undefined, 1766)).toBe('wigs');
+    expect(lookInYear('board', 'beards', 2005)).toBe('suits');
+    // Gentlemen are dressed for their year by the drawing, so they stay gentlemen.
+    expect(lookInYear('crowd', 'gentlemen', 1766)).toBe('gentlemen');
   });
   it('leaves alone what fits, what is of no time, and what has no counterpart', () => {
     expect(lookInYear('person', 'gentleman', 1850)).toBe('gentleman');

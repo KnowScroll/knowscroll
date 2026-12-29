@@ -1,6 +1,6 @@
-import { box, cuts, dot, line } from '../../pen/marks.js';
+import { box, cuts, dot, line, ring } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
-import { INK, WARM } from '../../pen/tones.js';
+import { INK, PAPER, WARM } from '../../pen/tones.js';
 import { cord, lettered } from '../kit.js';
 import { handwriting } from './letter.js';
 import { chart, map, newspaper } from './paper-printed.js';
@@ -34,24 +34,45 @@ function page(pen: Pen, { skin, written, sign }: Sheet): void {
     [-24, -4, 30, 0.6, -0.05],
   ]);
   if (sign !== '') lettered(pen, sign, { x: -5, y: -68, width: 40, most: 9 }, INK);
-  const rows = [-60, -52, -44, -36, -28, -20];
+  // A page with writing on it has to say so from across the room: a heavy heading, close lines and a seal with its ribbons.
+  const rows = [-60, -53, -46, -39, -32, -25];
   inTurn(pen, written, [
-    ...(sign === '' ? [() => handwriting(pen, -22, -71, 26, INK, 9)] : []),
-    ...rows.map((y, row) => () => handwriting(pen, -23, y, row % 3 === 2 ? 30 : 46, INK, row)),
-    () =>
-      cord(
-        pen,
-        [
-          [-2, -10],
-          [4, -14],
-          [8, -8],
-          [14, -13],
-          [21, -11],
-        ],
-        INK,
-        0.9,
-      ),
+    ...(sign === '' ? [() => box(pen, -20, -74, 30, 5.4, INK, 0.4)] : []),
+    ...rows.map((y, row) => () => handwriting(pen, -23, y, row % 3 === 2 ? 30 : 46, INK, row, 1.5)),
+    () => sealed(pen),
   ]);
+}
+
+/** A round seal in black wax with its two ribbons, and the signature beside it. */
+function sealed(pen: Pen): void {
+  for (const lean of [-1, 1])
+    cutOut(
+      pen,
+      [
+        [-14 + lean * 2, -13],
+        [-14 + lean * 9, -2.6],
+        [-14 + lean * 5.4, -4],
+        [-14 + lean * 3, -1.6],
+        [-14 - lean * 2, -12],
+      ],
+      INK,
+      0.6,
+    );
+  dot(pen, -14, -14, 6.4, INK);
+  ring(pen, -14, -14, 4, 0.7, PAPER);
+  dot(pen, -14, -14, 1.4, PAPER);
+  cord(
+    pen,
+    [
+      [2, -12],
+      [8, -17],
+      [12, -10],
+      [18, -16],
+      [24, -13],
+    ],
+    INK,
+    1.5,
+  );
 }
 
 function ticket(pen: Pen, { skin, written, sign }: Sheet): void {

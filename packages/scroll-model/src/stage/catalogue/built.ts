@@ -11,7 +11,7 @@ export const BUILT = {
     parts: { door: [0.5, 0.18], window: [0.3, 0.45], treasure: [0.4, 0.22] },
     outside: true,
     words: 'a house',
-    note: 'town is a brick town house; cottage is small and thatched, with one floor, only for old countryside; timber is a wooden house of two floors with a porch; modern is a plain house of two floors; treasure is a town house at night with a strongbox in its large lit window',
+    note: 'town is brick; cottage small, thatched, only old countryside; timber has a porch; treasure is a town house at night, a strongbox in its lit window',
   },
   bank: {
     size: [176, 204],
@@ -40,7 +40,7 @@ export const BUILT = {
     count: [1, 120],
     outside: true,
     words: 'factory chimneys',
-    note: 'a whole skyline of them; the count is really drawn',
+    note: 'a whole skyline',
   },
   warehouse: {
     size: [212, 246],
@@ -132,14 +132,14 @@ export const BUILT = {
     states: ['down', 'up', 'falling'],
     canBeThread: true,
     words: 'a lift in its shaft',
-    note: 'an elevator, or the cage of a mine; cage is iron and open, cabin is closed; falling is with its cable broken',
+    note: 'an elevator or a mine cage; falling is with its cable broken',
   },
   railing: {
     size: [152, 36],
     rest: 'ground',
     states: ['whole', 'bent'],
     words: 'an iron railing',
-    note: 'along a bridge, a balcony, a quay or a park; bent is where something heavy has gone into it or through it',
+    note: 'bent is where something heavy went into it',
   },
   'neon-sign': {
     size: [96, 118],
@@ -148,7 +148,7 @@ export const BUILT = {
     lettering: 8,
     canBeThread: true,
     words: 'a neon sign',
-    note: 'over a bar, a hotel, a shop or a show; the sign is the word in its tubes',
+    note: 'the sign is the word in its tubes',
   },
   windmill: { size: [110, 160], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a windmill' },
   bridge: {
@@ -218,7 +218,7 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'square-sail is a wooden ship with one sail; galley is an old ship with oars; barge carries bales and barrels; man-of-war is a sailing ship with guns; warship is of iron',
+    note: 'galley has oars; barge carries goods; man-of-war is a sailing ship with guns; warship is of iron',
   },
   train: {
     size: [250, 78],
@@ -247,7 +247,7 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'a truck',
-    note: 'lorry pulls a long trailer, box is a box van for parcels and furniture',
+    note: 'lorry pulls a trailer, box is a van',
   },
   snowmobile: {
     size: [96, 50],

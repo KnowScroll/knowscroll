@@ -22,7 +22,6 @@ const CROWDS: Kin = [
   ['people', 'modern-people', 'people-1700s', 'villagers', 'ancient-people'],
   ['workers', 'modern-people', 'people-1700s', 'villagers'],
   ['women', 'modern-people', 'people-1700s', 'villagers'],
-  ['gentlemen', 'modern-people', 'people-1700s', 'villagers', 'ancient-people'],
   ['soldiers', 'soldiers-1800s', 'soldiers-1900s', 'soldier-1700s', 'medieval-soldiers', 'ancient-soldiers'],
 ];
 const KIN: Partial<Record<ThingName, Kin>> = {
@@ -30,6 +29,7 @@ const KIN: Partial<Record<ThingName, Kin>> = {
   portrait: PEOPLE,
   crowd: [...CROWDS, ...PEOPLE],
   rider: [['soldier', 'soldier-1800s']],
+  board: [['beards', 'wigs', 'suits']],
   boat: [
     ['sail', 'square-sail'],
     ['man-of-war', 'warship'],
