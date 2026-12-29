@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { readScroll } from '@knowscroll/scroll-model';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { DisplayProvider } from '../../display/display';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import type { createLate as createLateType } from './late';
@@ -73,6 +73,37 @@ it('tells which paragraph is read while the page is scrolled, and hides the cont
   expect(takesTouch()).toBe('none');
   await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(470));
   expect(takesTouch()).toBe('box-none');
+});
+
+it('tells the reading record which paragraph was on the screen, one at a time and none on the cover', async () => {
+  const seen: string[] = [];
+  const observer = {
+    onBlockVisibility: ({ blockId, visibleFraction }: { blockId: string; visibleFraction: number }) =>
+      void seen.push(`${blockId} ${visibleFraction === 1 ? 'on' : 'off'}`),
+    onActivity: jest.fn(),
+  };
+  await show({ observer });
+  expect(seen).toEqual([]);
+  await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(500));
+  await waitFor(() => expect(seen).toEqual([`${firstId} on`]));
+  await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(99_999));
+  await waitFor(() => expect(seen).toEqual([`${firstId} on`, `${firstId} off`, `${lastId} on`]));
+  await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(0));
+  await waitFor(() => expect(seen.at(-1)).toBe(`${lastId} off`));
+});
+
+it('stops the reading record while the app is in the background', async () => {
+  const listen = jest.spyOn(AppState, 'addEventListener');
+  const active: boolean[] = [];
+  await show({ observer: { onBlockVisibility: jest.fn(), onActivity: (event) => void active.push(event.active) } });
+  const appIs = async (state: 'active' | 'background') => {
+    await act(() => listen.mock.calls.filter(([event]) => event === 'change').forEach(([, tell]) => tell(state)));
+  };
+  await appIs('active');
+  await appIs('background');
+  await appIs('active');
+  expect(active.slice(-3)).toEqual([true, false, true]);
+  listen.mockRestore();
 });
 
 it('comes back to its place while the page settles, and leaves the reader alone once they have dragged it themselves', async () => {
