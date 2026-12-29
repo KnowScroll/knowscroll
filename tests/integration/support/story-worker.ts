@@ -70,6 +70,7 @@ export function fixtureStoryWorker(
       eyeModel: 'MiniMax-M3',
       eyeFor: (request: LookRequest) =>
         harnessOver(named('MiniMax-M3', () => ({ kind: 'success', text: seenBy(request) }))),
+      record: () => Promise.reject(new Error('the CI story asks for no drawing')),
       draw: ({ stages }) =>
         Promise.resolve(
           stages.flatMap(({ beats }) =>

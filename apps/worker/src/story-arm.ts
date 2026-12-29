@@ -3,7 +3,11 @@ import type { ReasoningSettings, StoryStillSettings } from '@knowscroll/backend/
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { LookRequest } from '@knowscroll/backend/modules/content';
-import { makeStoryStills, type produceScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import {
+  makeProgramRecorder,
+  makeStoryStills,
+  type produceScrollUseCase,
+} from '@knowscroll/backend/modules/content/nest-providers';
 import type { WithProductionScope } from '@knowscroll/backend/reasoning';
 import {
   configuredStoryEyePort,
@@ -56,6 +60,7 @@ export function storyArmOf(deps: {
     eyeModel: 'MiniMax-M3',
     eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),
     draw: makeStoryStills(stills),
+    record: makeProgramRecorder(stills),
     budget: reasoning.story.cap,
   };
 }

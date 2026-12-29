@@ -350,7 +350,7 @@ node dist/operator.js content review-show --asset <asset id> --sources          
 node dist/operator.js content release --asset <asset id> --revision <n>         # or reject, with a reason
 ```
 
-One recipe in this shell is `content produce-scroll --topic <key> [--take <n>] [--resume]`. A story takes about a quarter of an hour and asks 30 to 120 questions. A
+One recipe in this shell is `content produce-scroll --topic <key> [--take <n>] [--resume]`. A story takes from a quarter of an hour to an hour and asks 30 to 120 questions. A
 story is never released by the release policy. Releasing it retires the older Scrolls of its asset and joins it to its series and its coverage.
 
 What to read for: whether each paragraph says what its passages say, whether the pictures show what the paragraph tells, and whether it is a true story and not a list.
