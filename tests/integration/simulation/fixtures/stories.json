@@ -363,7 +363,7 @@
               "p": "p11"
             },
             {
-              "shot": "line-up",
+              "shot": "wide",
               "things": ["muirhead", "keepers"],
               "p": "p12",
               "now": {
@@ -465,7 +465,7 @@
           },
           "beats": [
             {
-              "shot": "line-up",
+              "shot": "wide",
               "things": ["widow1", "kids1", "widow2", "boy1", "girl1"],
               "p": "p17"
             }
@@ -654,7 +654,7 @@
               "main": "homepage",
               "p": "p3",
               "now": {
-                "homepage": "filling"
+                "homepage": "empty"
               }
             }
           ]
@@ -690,7 +690,7 @@
               "from": "crowd",
               "p": "p4",
               "now": {
-                "screen": "filling"
+                "screen": "few"
               }
             },
             {
@@ -721,7 +721,7 @@
           "things": {
             "homepage": {
               "is": "screen",
-              "state": "filling",
+              "state": "half",
               "sign": "BIDHALL"
             }
           },
@@ -904,7 +904,7 @@
               "p": "p16",
               "now": {
                 "links": "torn",
-                "homepage": "filling"
+                "homepage": "few"
               }
             }
           ]
@@ -1270,7 +1270,7 @@
               }
             },
             {
-              "shot": "line-up",
+              "shot": "wide",
               "things": ["britons", "rider", "fire"],
               "p": "p12",
               "now": {
@@ -1300,7 +1300,7 @@
           },
           "beats": [
             {
-              "shot": "line-up",
+              "shot": "wide",
               "things": ["legion", "basket"],
               "p": "p13",
               "now": {

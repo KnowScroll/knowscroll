@@ -12,7 +12,7 @@ import {
   productionStatusCommand,
   regenerateCommand,
 } from '../../../apps/worker/src/library-operator.js';
-import { answerOfStory, answerWithSketch, stepOf } from '../support/story-model.js';
+import { answerOfStory, answerWithNewThing, answerWithSketch, stepOf } from '../support/story-model.js';
 import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
 
 const TOPIC = 'industrial-towns';
@@ -28,6 +28,8 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     await database.drop();
   });
 
+  /** A role may fail five times a day, and the questions of a story that are under way count, too. */
+  const nextDay = () => sql`update reasoning.usage_receipts set budget_window = budget_window - 1`.execute(database.db);
   function maker(answer?: StoryAnswer, budget = plenty) {
     const { asked, planned, waited, produce, run } = fixtureStoryWorker(database, {
       ...(answer === undefined ? {} : { answer }),
@@ -105,6 +107,27 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(second.asked).not.toContain('edit');
   });
 
+  it('has no picture looked at twice when it goes on after a stop, whatever its photograph looks like now', async () => {
+    const away = maker((user) =>
+      stepOf(user).startsWith('right-fitted') ? { kind: 'server_error' } : answerWithNewThing(user),
+    );
+    expect(await away.make()).toMatchObject({ outcome: 'paused' });
+    expect(away.asked).toContain('seen-0-0');
+    await nextDay();
+    const back = maker(answerWithNewThing);
+    expect(await back.make(true)).toMatchObject({ outcome: 'published' });
+    expect(back.asked).not.toContain('seen-0-0');
+    expect(back.asked.filter((step) => away.asked.includes(step) && !step.startsWith('right-fitted'))).toEqual([]);
+  });
+
+  it('ends a story whose facts nobody could check, and keeps nothing of it', async () => {
+    const { make } = maker((user) =>
+      stepOf(user).startsWith('facts') ? { kind: 'success', text: '{"sentences": []}' } : answerOfStory(user),
+    );
+    expect(await make()).toMatchObject({ outcome: 'rejected', codes: ['story_check_unreadable'] });
+    expect(await openRuns()).toBe(0);
+  });
+
   it('asks once more when the provider refuses', async () => {
     let refused = false;
     const once = maker((user) => {
@@ -124,8 +147,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(await away.make()).toMatchObject({ outcome: 'paused', codes: ['HTTP_503'] });
     expect(away.asked).toEqual(['plan', 'draft', 'edit', 'edit', 'edit']);
     expect(away.waited).toEqual([20_000, 120_000]);
-    // The next day: a role may fail five times a day, and the questions of a story that are under way count, too.
-    await sql`update reasoning.usage_receipts set budget_window = budget_window - 1`.execute(database.db);
+    await nextDay();
     const back = maker();
     expect(await back.make(true)).toMatchObject({ outcome: 'published' });
     expect(back.asked[0]).toBe('edit');

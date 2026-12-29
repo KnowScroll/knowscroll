@@ -113,6 +113,20 @@ export function answerWithSketch(user: string): FixtureScenario {
   return { kind: 'success', text: JSON.stringify({ thread: staging.thread, stages }) };
 }
 
+/** The same pictures, but beside the coach stands a thing that the library lacks. Only a thing drawn by a model is looked at by the one that sees. */
+export function answerWithNewThing(user: string): FixtureScenario {
+  if (stepOf(user) !== 'pictures') return answerOfStory(user);
+  const [first, ...others] = staging.stages;
+  if (first?.kind !== 'scene') throw new Error('the approved story begins with a scene');
+  const opening = {
+    ...first,
+    things: { ...first.things, stone: { drawn: 'milestone' } },
+    beats: [{ p: 'p1', shot: 'beside', main: 'money', small: 'stone' }, ...first.beats.slice(1)],
+  };
+  const make = { milestone: { words: 'a tall milestone', height: 40, rest: 'ground' } };
+  return { kind: 'success', text: JSON.stringify({ thread: staging.thread, make, stages: [opening, ...others] }) };
+}
+
 const REPLIES: readonly (readonly [begins: string, reply: unknown])[] = [
   ['plan', plan],
   ['draft', story],

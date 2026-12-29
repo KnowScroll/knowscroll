@@ -33,7 +33,7 @@ WHAT YOU DO to a draft
 Draft: "On October 6, Tew reported 65,000 unique visitors. Eleven days later, the number had reached 100,000, and the pixel counter kept climbing. By October 26, more than 500,900 pixels had gone to 1,400 customers."
 You: "Then strangers began to buy. By the end of October half the page was gone."
 Draft: "Tew ignored two extortion threats and paid no ransom. Extra traffic and emails flooded the website until its pages crashed."
-You: "On 7 January an email came. Pay $5,000 within three days, it said, or the page goes down." He did not believe it." "A week later the page went dark."
+You: "On 7 January an email came. Pay $5,000 within three days, it said, or the page goes down. He did not believe it. A week later the page went dark."
 
 Draft: "The pocket grew more acidic, activating degradative enzymes inside it. More enzymes arrived in granules, including lysozyme and defensins."
 You: "The pocket turned sour. Whatever was in it began to come apart."

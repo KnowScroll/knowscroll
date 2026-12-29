@@ -47,6 +47,7 @@ export function fixtureStoryWorker(
   const planned: string[] = [];
   /** How long it waited before each further try of a question. No time passes in a test. */
   const waited: number[] = [];
+  let photographs = 0;
   const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5_000 });
   const harnessOver = (model: ModelPort) =>
     makeProductionReasoningHarness(
@@ -59,10 +60,11 @@ export function fixtureStoryWorker(
         settings: options.settings ?? fixtureSettings,
       }),
     );
-  const named = (model: string, script: StoryAnswer): ModelPort => ({
+  /** A program is asked for in plain words, without the name of its step in them. */
+  const named = (model: string, script: StoryAnswer, unnamed = ''): ModelPort => ({
     ...fixtureModel(
       (_sequence, call) => {
-        const step = stepOf(call.request.user);
+        const step = stepOf(call.request.user) || unnamed;
         asked.push(step);
         if (step.startsWith('plan')) planned.push(call.request.user);
         return script(call.request.user);
@@ -89,7 +91,7 @@ export function fixtureStoryWorker(
       programmerFor: (request) =>
         harnessOver(
           askingInPlainWords(
-            named('MiniMax-M3.1-Flash', () => ({ kind: 'success', text: PROGRAM })),
+            named('MiniMax-M3.1-Flash', () => ({ kind: 'success', text: PROGRAM }), 'program'),
             request,
           ),
         ),
@@ -101,7 +103,13 @@ export function fixtureStoryWorker(
               .filter((beat) => !('shot' in beat && beat.shot === 'quote'))
               .map((beat) => {
                 const drawing = JSON.stringify(beat);
-                return { paragraph: beat.p, jpeg: Buffer.from(drawing).toString('base64'), drawing };
+                // No two photographs of a drawing are the same, as with a real browser.
+                photographs += 1;
+                return {
+                  paragraph: beat.p,
+                  jpeg: Buffer.from(`${drawing} ${String(photographs)}`).toString('base64'),
+                  drawing,
+                };
               }),
           ),
         ),
