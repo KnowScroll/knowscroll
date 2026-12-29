@@ -29,7 +29,7 @@ import {
 } from './formation.js';
 import { capturing, explain, slowest, summarise, timed, type Captured } from './measure.js';
 import { explainBlock, table, verdict, type PathResult } from './report.js';
-import { analyzeAll, inflatePlaces, readStarter, seedHistory, seedLibrary, type LibraryCounts } from './seed.js';
+import { analyzeAll, inflatePlaces, readTemplate, seedHistory, seedLibrary, type LibraryCounts } from './seed.js';
 import { SCENE_CAPABILITIES, workerParts } from './worker.js';
 import { scrollCapabilities } from '../support/capabilities.js';
 import { storeStory } from '../support/story.js';
@@ -106,12 +106,12 @@ describe('load test: the design target (#674, slice 4.4)', () => {
     const seeding = seedDb.db;
     const t0 = performance.now();
 
-    // The template Scroll: the real compiled starter Scroll, admitted through the real import, then withdrawn from the library.
+    // The template Scroll: a test story, stored as a release stores one, then withdrawn from the library.
     const imported = await storeStory(world.database.db, { unit: 'load-template' });
-    const starter = await readStarter(seeding, imported.assetId);
+    const template = await readTemplate(seeding, imported.assetId);
     await sql`update content.assets set status = 'withdrawn' where id = ${imported.assetId}::uuid`.execute(seeding);
 
-    library = await seedLibrary(seeding, size, starter, log);
+    library = await seedLibrary(seeding, size, template, log);
     facts['library'] = library;
     facts['seedLibrarySeconds'] = (performance.now() - t0) / 1000;
     log(`library: ${JSON.stringify(library)}`);

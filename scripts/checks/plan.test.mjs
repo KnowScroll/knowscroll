@@ -44,7 +44,7 @@ const source = {
   'apps/client/e2e/rooms-fixture.ts': '',
   'apps/client/e2e/universe-smoke.spec.ts': "import '../features/universe/sky.fixture';",
   'apps/client/e2e/talk-smoke.spec.ts': '',
-  'apps/client/e2e/picture-styles.spec.ts': '',
+  'apps/client/e2e/gallery-story-fit.spec.ts': '',
   'apps/client/e2e/web-smoke.spec.ts': '',
   'apps/client/e2e/lonely.ts': '',
 };
@@ -194,7 +194,12 @@ test('every browser spec is in an area, and every prefix, folder and area of the
 test('every spec of the gallery export is in the gallery area', () => {
   const config = real.read('apps/client/e2e/playwright.config.ts');
   const gallery = [...config.matchAll(/'([\w-]+\.spec\.ts)'/g)].map((match) => match[1]);
-  assert.ok(gallery.length > 5);
+  assert.deepEqual([...new Set(gallery)].sort(), [
+    'gallery-smoke.spec.ts',
+    'gallery-story-fit.spec.ts',
+    'space-gallery.spec.ts',
+    'talk-gallery.spec.ts',
+  ]);
   assert.deepEqual(
     gallery.filter((spec) => !AREAS.gallery.some((prefix) => spec.startsWith(prefix))),
     [],
