@@ -6,6 +6,7 @@ import { useDisplay } from '../../display/display';
 import { StoryCoverRow, type StoryCoverRowProps } from './cover-row';
 import { CoverWords } from './cover-words';
 import { frameOf } from './frame';
+import { MissingPicture } from './missing-picture';
 import { createMotion } from './motion';
 import { PictureLayer } from './stage/picture-layer';
 import { tapProps } from './tap';
@@ -42,6 +43,7 @@ export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, n
         <PictureLayer staging={picture} frame={frame} motion={motion} />
         <CoverWords text={text} picture={picture} frame={frame} motion={motion} />
       </View>
+      <MissingPicture motion={motion} />
       <View style={[styles.row, { top: safeTop + story.controls.inset }]}>
         <StoryCoverRow open={open} next={next} previous={previous} />
       </View>

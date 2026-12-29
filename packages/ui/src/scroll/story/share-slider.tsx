@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
@@ -39,24 +39,29 @@ export function ShareSlider({
   const label = sizeAt('minutes', textScale);
   const side = Math.max(slider.labelRoom, Math.round(label * 3.4));
   const track = width - 2 * side;
-  const pan = useMemo(() => {
-    const move = (dx: number) => motion.moveShare(track <= 0 ? 0 : dx / track);
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      // Up and down is reading on. Only a clearly sideways finger takes the knob.
-      onMoveShouldSetPanResponder: (_event, { dx, dy }) => Math.abs(dx) > GRAB && Math.abs(dx) > Math.abs(dy),
-      onPanResponderGrant: () => motion.holdShare(),
-      onPanResponderMove: (_event, { dx }) => move(Math.abs(dx) > GRAB ? dx : 0),
-      onPanResponderRelease: (event, { dx }) => {
-        // A tap goes to the end that is nearer.
-        if (Math.abs(dx) <= GRAB) motion.sendShare(event.nativeEvent.locationX > width / 2 ? 1 : 0);
-        else motion.dropShare();
-      },
-      // The page is asked for the finger too, for a swipe to the next part. The knob keeps it.
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderTerminate: () => motion.dropShare(),
-    });
-  }, [motion, track, width]);
+  // Up and down is reading on: until the finger goes clearly sideways the page may have it, and a finger that only taps goes to the nearer end.
+  const tap = useMemo(
+    () => ({
+      onStartShouldSetResponder: () => true,
+      onResponderTerminationRequest: () => true,
+      onResponderRelease: ({ nativeEvent }: GestureResponderEvent) =>
+        motion.sendShare(nativeEvent.locationX > width / 2 ? 1 : 0),
+    }),
+    [motion, width],
+  );
+  // Then the knob has it and keeps it, also when the page asks for a swipe to the next part. React Native keeps the page from scrolling.
+  const pull = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, { dx, dy }) => Math.abs(dx) > GRAB && Math.abs(dx) > Math.abs(dy),
+        onPanResponderGrant: () => motion.holdShare(),
+        onPanResponderMove: (_event, { dx }) => motion.moveShare(track <= 0 ? 0 : dx / track),
+        onPanResponderRelease: () => motion.dropShare(),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderTerminate: () => motion.dropShare(),
+      }),
+    [motion, track],
+  );
 
   const boxAt = useCallback(
     (look: Look) => {
@@ -71,33 +76,38 @@ export function ShareSlider({
     (look: Look) => ({ opacity: 1, scaleX: look.share, x: -((1 - look.share) * track) / 2 }),
     [track],
   );
-  const words = storyStyle('minutes', label);
+  const words = [storyStyle('minutes', label), { color: colour.words }];
   return (
     <Moving motion={motion} placeAt={boxAt} pointerEvents="box-none" style={[styles.box, { left, width }]}>
-      <View
-        {...pan.panHandlers}
-        {...focus.props}
-        {...sliderInput(motion, pair)}
-        testID="story-share"
-        style={[styles.touch, sidewaysOnly, focus.style]}
-      >
-        <Text allowFontScaling={false} style={[words, styles.label, { left: 0 }]}>
-          {pair.from.label}
-        </Text>
-        <Text allowFontScaling={false} style={[words, styles.label, { right: 0 }]}>
-          {pair.to.label}
-        </Text>
-        <View pointerEvents="none" style={[styles.track, { left: side, width: track }]}>
-          <Moving motion={motion} placeAt={markAt} style={styles.mark} />
-        </View>
-        <Moving
-          motion={motion}
-          placeAt={knobAt}
-          pointerEvents="none"
-          style={[styles.knob, { left: side - slider.height / 2 }]}
+      <View {...pull.panHandlers} style={styles.touch}>
+        <View
+          {...tap}
+          {...focus.props}
+          {...sliderInput(motion, pair)}
+          testID="story-share"
+          style={[styles.touch, sidewaysOnly, focus.style]}
         >
-          <View style={styles.dot} />
-        </Moving>
+          {/* They take no touch: a tap says where it was in the view that it touched, and that has to be the whole slider. */}
+          <View pointerEvents="none" style={styles.labels}>
+            <Text allowFontScaling={false} style={words}>
+              {pair.from.label}
+            </Text>
+            <Text allowFontScaling={false} style={words}>
+              {pair.to.label}
+            </Text>
+          </View>
+          <View pointerEvents="none" style={[styles.track, { left: side, width: track }]}>
+            <Moving motion={motion} placeAt={markAt} style={styles.mark} />
+          </View>
+          <Moving
+            motion={motion}
+            placeAt={knobAt}
+            pointerEvents="none"
+            style={[styles.knob, { left: side - slider.height / 2 }]}
+          >
+            <View style={styles.dot} />
+          </Moving>
+        </View>
       </View>
     </Moving>
   );
@@ -106,7 +116,7 @@ export function ShareSlider({
 const styles = StyleSheet.create({
   box: { position: 'absolute', top: 0, height: slider.height },
   touch: { flex: 1, justifyContent: 'center' },
-  label: { position: 'absolute', color: colour.words },
+  labels: { flexDirection: 'row', justifyContent: 'space-between' },
   track: { position: 'absolute', height: slider.track, borderRadius: 2, backgroundColor: colour.track },
   mark: { flex: 1, borderRadius: 2, backgroundColor: colour.mark },
   knob: {

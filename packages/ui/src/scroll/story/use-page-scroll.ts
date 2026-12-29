@@ -29,6 +29,8 @@ export interface PageScroll {
   readonly scroller: RefObject<ScrollViewInstance | null>;
   readonly scrolled: Animated.Value;
   readonly onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** A finger or a mouse has taken the page. */
+  readonly taken: () => void;
   /** The content of the page has a new height: a kept place may be reached only now. */
   readonly onSettled: () => void;
   /** The paragraph being read, or null on the cover. */
@@ -162,6 +164,7 @@ export function usePageScroll(
     scroller,
     scrolled,
     onScroll,
+    taken,
     onSettled,
     paragraph,
     ended,

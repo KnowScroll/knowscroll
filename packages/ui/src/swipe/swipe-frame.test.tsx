@@ -43,6 +43,7 @@ interface Responder {
   readonly onResponderGrant: (event: object) => void;
   readonly onResponderMove: (event: object) => void;
   readonly onResponderRelease: (event: object) => void;
+  readonly onResponderReject: (event: object) => void;
 }
 
 /** Called by hand: `fireEvent` leaves out a view that takes no touch itself. */
@@ -118,6 +119,20 @@ test('a page keeps up and down for itself, and gives sideways', async () => {
     ]),
   ).toBe(true);
   expect(onMove.mock.calls).toEqual([['next-part']]);
+});
+
+test('lets go of a finger that something in the page keeps', async () => {
+  const { onMove } = await setup();
+  const responder = screen.getByTestId('frame').props as Responder;
+  await act(() => {
+    responder.onStartShouldSetResponderCapture(eventOf([180, 350, 0]));
+    responder.onMoveShouldSetResponderCapture(eventOf([80, 350, 40]));
+    expect(responder.onMoveShouldSetResponder(eventOf([80, 350, 40]))).toBe(true);
+    responder.onResponderReject(eventOf([80, 350, 40]));
+    responder.onMoveShouldSetResponderCapture(eventOf([20, 350, 60]));
+    expect(responder.onMoveShouldSetResponder(eventOf([20, 350, 60]))).toBe(false);
+  });
+  expect(onMove).not.toHaveBeenCalled();
 });
 
 test('without a finger the same move goes the same way, and a direction that leads nowhere says so', async () => {

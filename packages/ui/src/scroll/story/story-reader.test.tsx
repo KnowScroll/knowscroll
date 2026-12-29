@@ -11,7 +11,7 @@ import { StoryReader, type StoryReaderProps } from './story-reader';
 jest.mock('./stage/load-stage', () => {
   const { createLate } = jest.requireActual<{ createLate: typeof createLateType }>('./late');
   const svgStage = jest.requireActual<object>('./stage/svg-stage');
-  return { lateStage: createLate(() => Promise.resolve(svgStage)) };
+  return { lateStage: createLate(() => Promise.resolve(svgStage), { isOn: () => true, whenBack: () => undefined }) };
 });
 
 /** The reader and the cover as a phone draws them: React Native views, and the picture as one SVG. */
@@ -64,14 +64,30 @@ it('draws the picture as SVG, hidden from the screen reader', async () => {
 
 it('tells which paragraph is read while the page is scrolled, and hides the controls on the way on', async () => {
   const onStopChange = jest.fn();
-  const onControls = jest.fn();
-  await show({ onStopChange, onControls });
+  await show({ onStopChange });
+  const takesTouch = () =>
+    screen.getByTestId('story-actions', { includeHiddenElements: true }).props.pointerEvents as string;
   expect(onStopChange).toHaveBeenLastCalledWith(undefined);
   await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(500));
   await waitFor(() => expect(onStopChange).toHaveBeenLastCalledWith(firstId));
-  expect(onControls).toHaveBeenLastCalledWith(false);
+  expect(takesTouch()).toBe('none');
   await fireEvent.scroll(screen.getByTestId('story-page'), scrolledTo(470));
-  expect(onControls).toHaveBeenLastCalledWith(true);
+  expect(takesTouch()).toBe('box-none');
+});
+
+it('comes back to its place while the page settles, and leaves the reader alone once they have dragged it themselves', async () => {
+  const onStopChange = jest.fn();
+  await show({ onStopChange, initialStopId: lastId });
+  const page = screen.getByTestId('story-page');
+  const settles = () => fireEvent(page, 'contentSizeChange', 360, 99_999);
+  // The page is somewhere else because its content got another height.
+  await fireEvent.scroll(page, scrolledTo(500));
+  await settles();
+  expect(onStopChange).toHaveBeenLastCalledWith(lastId);
+  await fireEvent(page, 'scrollBeginDrag');
+  await fireEvent.scroll(page, scrolledTo(500));
+  await settles();
+  expect(onStopChange).toHaveBeenLastCalledWith(firstId);
 });
 
 it('opens at the paragraph it is told to, and an unknown one opens it at its cover', async () => {
