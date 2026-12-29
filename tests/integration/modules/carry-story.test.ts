@@ -192,7 +192,12 @@ describe('carrying a finished story in from a file (real PostgreSQL, a real file
       const { stages } = story.finished.staging;
       const withoutIt = stages.map((stage) => (stage.kind === 'sketch' ? { ...stage, thread: false } : stage));
       const staging = { ...story.finished.staging, stages: withoutIt, thread: 'nowhere' };
-      await refuses({ ...story, finished: { ...story.finished, staging } }, [expect.stringContaining('thread')]);
+      await refuses({ ...story, finished: { ...story.finished, staging } }, [
+        // The yellow marks of its two sketches are left without a thread as well.
+        expect.stringContaining('drawing.marks'),
+        expect.stringContaining('drawing.marks'),
+        expect.stringContaining('staging.thread'),
+      ]);
     });
 
     it('when no recipe has its key, or its pages are of another recipe', async () => {
