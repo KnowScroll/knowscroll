@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { FixturePerson } from './fixtures.js';
-import { storeStory } from './story.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 

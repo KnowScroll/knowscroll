@@ -131,7 +131,7 @@ describe('projection and §8 qualification of a Scroll reading (real database)',
     const seen = ['p1', 'p4', 'p7'];
     await ingest(person, [event(exposure, coverage(seen, 4_000)), event(exposure, dwell([0, 12_000]))]);
     await project(person, exposure);
-    const words = new Map(starter.document.paragraphs.map((p) => [p.id as string, p.text.split(/\s+/u).length]));
+    const words = new Map(starter.document.paragraphs.map((p) => [p.id, p.text.split(/\s+/u).length]));
     const sum = (ids: Iterable<string>) => [...ids].reduce((total, id) => total + (words.get(id) ?? 0), 0);
     const [row] = await evidence(person, exposure);
     expect(row?.coverage).toBeCloseTo(sum(seen) / sum(words.keys()), 4);

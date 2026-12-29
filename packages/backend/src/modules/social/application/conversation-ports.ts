@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { ConversationContentProjectionSchema, MessageReactionKind, PublicPersonRef } from '@knowscroll/contracts';
 import type { QuoteRow as SharedQuoteRow, ReactionRow } from '../../messages/public.js';
-import type { FencePersonalRecording, PersonalScopeTx } from '../../identity/public.js';
+import type { PersonalScopeTx } from '../../identity/public.js';
 import type { PairLock, SharedLock, SocialPorts } from './ports.js';
 
 export type ContentCard = z.infer<typeof ConversationContentProjectionSchema>;

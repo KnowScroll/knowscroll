@@ -8,7 +8,6 @@ import {
   RetryContentRequestReceiptSchema,
 } from '@knowscroll/contracts';
 import type { CreateContentRequest } from '@knowscroll/contracts';
-import type { PersonalScopeTx } from '../../identity/public.js';
 import { MAX_OPEN_REQUESTS, MAX_RETRIES, WAIT_LIMIT_MS, commissionSupply, isRetryableReason } from './commission.js';
 import { isLostWaiter, plannedOutcomeCounts, storablePlannedIntent } from '../domain/planned-demand.js';
 import { briefOf, checkedRevision, inventory, snapshot, sourceOf } from './inventory.js';

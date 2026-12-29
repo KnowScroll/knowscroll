@@ -56,7 +56,7 @@ import type {
   DirectConversationRef,
   PublicPersonRef,
 } from '@knowscroll/contracts';
-import type { AccountAccess, PersonalAuthority, PersonalScopeTx, ReadOn } from '../identity/public.js';
+import type { AccountAccess, PersonalAuthority, PersonalScopeTx } from '../identity/public.js';
 import type { Operation } from './domain/friends.js';
 import type { Result } from './application/ports.js';
 /** Friends ports; live presence and visitor publication remain separate. */

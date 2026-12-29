@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { LocalId } from '@knowscroll/scroll-model';
 import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
 import { DrawsEmojiReactions, MAX_REACTION_KINDS, MessageReactionKindSchema } from './message-reactions.js';
 import { EncounterMetadataSchema } from './navigation.js';
-import { RecordingGenerationSchema } from './recording.js';
 import { PublicPersonRefSchema } from './sharing.js';
 import { socialJsonData, socialPost } from './social-problems.js';
 

@@ -1,6 +1,6 @@
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
-import { SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
+import type { Scroll } from '@knowscroll/scroll-model';
 import { ScrollEvidence } from '@knowscroll/scroll-model/internal';
 import { MINIMAX_MODELS } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';

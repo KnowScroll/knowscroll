@@ -1,4 +1,4 @@
-import { SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
+import type { Scroll } from '@knowscroll/scroll-model';
 import { describeStaging } from '@knowscroll/scroll-model/stage';
 import { readStoredScroll } from './stored-scroll.js';
 

@@ -3,13 +3,11 @@ import { LOCK_KEEP_POSITION_TARGET } from '../public.js';
 import { lockCurrentEncounters } from './current-encounters.js';
 import { LOCK_CURRENT_ENCOUNTERS } from '../public.js';
 import type { Kysely } from 'kysely';
-import type { PgBoss } from 'pg-boss';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import type { TopicGrowthLock } from '../production/grow-topics.js';
-import { makeEnqueueScrollProduction } from './enqueue-production.js';
 import {
   READ_DISCOVERY_CANDIDATES,
   READ_EXACT_ENCOUNTER,

@@ -88,7 +88,7 @@ describe.each([
     database = await createTestDatabase<Database>(`composer_setting_${setting ?? 'unset'}`);
     cases = await scrollUseCases(database, setting === undefined ? {} : { composerPolicy: setting });
     for (const name of ['a', 'b', 'c']) {
-      const imported = await storeStory(database.db, { unit: `ci-setting-${name}-${randomUUID()}` });
+      await storeStory(database.db, { unit: `ci-setting-${name}-${randomUUID()}` });
     }
     const person = await seedPerson(database.db);
     const result = await cases.navigate(person.authority, {
