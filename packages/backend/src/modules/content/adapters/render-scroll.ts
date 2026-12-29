@@ -15,8 +15,8 @@ const CACHE_LIMIT = 32;
 /** Why a client with these capabilities cannot be given a `scroll-document.v4`, or `undefined` when it can. It is whole or nothing. */
 function refusalOfScroll(capabilities: unknown): RenderScrollResult | undefined {
   const parsed = parseCapabilities(capabilities);
-  if (parsed.kind === 'invalid') return { kind: 'cannot_render', reason: 'capabilities_invalid' };
-  return parsed.capabilities.documentSchemas.includes(SCROLL_SCHEMA)
+  if (parsed === undefined) return { kind: 'cannot_render', reason: 'capabilities_invalid' };
+  return parsed.documentSchemas.includes(SCROLL_SCHEMA)
     ? undefined
     : { kind: 'cannot_render', reason: 'unsupported_document' };
 }

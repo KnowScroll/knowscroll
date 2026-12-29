@@ -2,7 +2,7 @@
   "name": "@knowscroll/scroll-model",
   "version": "0.0.0",
   "private": true,
-  "description": "The canonical declarative Scroll document (scroll-document.v1): schemas, limits, validation, negotiation, locators, block state and simulation evaluation, plus the backend-only producer contract and internal provenance.",
+  "description": "The one format of a Scroll (scroll-document.v4): its schema, its picture language, its reading time and its cover, plus the backend-only checks and evidence.",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": [
@@ -35,8 +35,7 @@
       "types": "./dist/admission/index.d.ts",
       "default": "./dist/admission/index.js"
     },
-    "./fixtures/*.json": "./fixtures/documents/*.json",
-    "./fixtures/pictures/*.json": "./fixtures/pictures/*.json"
+    "./fixtures/*.json": "./fixtures/documents/*.json"
   },
   "files": [
     "dist"
@@ -44,8 +43,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
-    "fixtures": "tsc -p tsconfig.build.json && node fixtures/regenerate.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "zod": "catalog:"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pointAgrees, readingsOf, unstatedFigures } from './figures.js';
+import { readingsOf, unstatedFigures } from './figures.js';
 
 /** CI fixtures: invented passages, never library text. */
 const DRIFT = 'The satellite drifts away from its planet by about 3.8 centimetres every year.';
@@ -144,18 +144,11 @@ describe('a minus sign in any of its spellings (U+2212, U+2012, U+2013, hyphen) 
     ]);
   });
 
-  it('finds a signed chart value where a passage writes it with the Unicode minus', () => {
+  it('finds a signed value where a passage writes it with the Unicode minus', () => {
     for (const sign of SPELLINGS) {
       expect(readingsOf(`${sign}70`, [ACTION_POTENTIAL]), sign).toHaveLength(1);
-      expect(pointAgrees({ value: `${sign}70` }, [ACTION_POTENTIAL], new Set(['-70', '-55']))).toBe(true);
     }
     expect(readingsOf('-70', ['It sits at 70 mV above the floor.'])).toEqual([]);
     expect(readingsOf('70', [ACTION_POTENTIAL])).toHaveLength(1);
-  });
-
-  it('holds a signed value to the word the passage writes after it, as for any figure', () => {
-    const million = 'The balance fell to \u22123 million dollars.';
-    expect(pointAgrees({ value: '-3', magnitude: 'million' }, [million], new Set(['-3']))).toBe(true);
-    expect(pointAgrees({ value: '-3' }, [million], new Set(['-3']))).toBe(false);
   });
 });

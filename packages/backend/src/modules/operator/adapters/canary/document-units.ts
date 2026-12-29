@@ -1,5 +1,5 @@
 import type { ExposureDocumentResponse } from '@knowscroll/contracts';
-import { SCROLL_SCHEMA, WORDS_PER_MINUTE_V3, wordsOf, type ClientCapabilities } from '@knowscroll/scroll-model';
+import { SCROLL_SCHEMA, WORDS_PER_MINUTE, wordsOf, type ClientCapabilities } from '@knowscroll/scroll-model';
 import type { ReadingUnit } from '../../domain/canary/reading-plan.js';
 
 /** What the canary says it can render when it opens: a Scroll and a Reel, as the app declares. */
@@ -15,6 +15,6 @@ export const CANARY_CAPABILITIES: ClientCapabilities = {
 export function readingUnitsOf(document: ExposureDocumentResponse['document']): readonly ReadingUnit[] {
   return document.paragraphs.map((paragraph) => ({
     id: paragraph.id,
-    nominalMs: Math.round((wordsOf(paragraph) * 60_000) / WORDS_PER_MINUTE_V3),
+    nominalMs: Math.round((wordsOf(paragraph) * 60_000) / WORDS_PER_MINUTE),
   }));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORDS_PER_MINUTE_V3 } from '@knowscroll/scroll-model';
+import { WORDS_PER_MINUTE } from '@knowscroll/scroll-model';
 import { MANCHESTER } from '../../../../../../scroll-model/src/scroll/test-support/manchester.js';
 import { CANARY_CAPABILITIES, readingUnitsOf } from './document-units.js';
 
@@ -12,7 +12,7 @@ describe('the canary reads a Scroll', () => {
     expect(readingUnitsOf(MANCHESTER)).toEqual(
       MANCHESTER.paragraphs.map((paragraph) => ({
         id: paragraph.id,
-        nominalMs: Math.round((paragraph.text.split(/\s+/u).length * 60_000) / WORDS_PER_MINUTE_V3),
+        nominalMs: Math.round((paragraph.text.split(/\s+/u).length * 60_000) / WORDS_PER_MINUTE),
       })),
     );
   });
