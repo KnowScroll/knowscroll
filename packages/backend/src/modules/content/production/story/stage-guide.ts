@@ -106,7 +106,7 @@ const MAPS = `MAPS: places seen from above, for journeys and for things that spr
 - A journey by ship needs the land "open-sea": there every place has its own shore.
 - At most ${String(L.mapPlaces)} places. Directions must be true.`;
 
-const SKETCHES = `SKETCHES: how one thing works. A machine cut open, a wall inside a body, the sea and the moon from the side: one object whose parts move. Use a sketch for the one to five pages that tell what happens inside, never for a whole story, and none when the text does not say how it works.
+const SKETCHES = `SKETCHES: pictures drawn for this story alone. Take one for how a thing works: a machine cut open, a wall inside a body, the sea and the moon from the side. Take one too for a page that turns on something the list has not got, seen from near: the one gap in a wall of little pictures, two men who push a shirt down a hole in the ground. Most stories have a sketch on two to six pages, and none has only sketches. None for how a thing works when the text does not say it.
 {"kind": "sketch", "sheet": "paper", "words": "a pump, cut open from top to bottom", "thread": true, "beats": [{"p": "p5", "shows": "..."}, ...]}
 - You do not draw it. Somebody who knows the text draws one picture for each beat, from your words alone. "shows" says what is to be seen when the page is read: which parts, what lies in what, what is above and what on the left, and what has moved since the picture before. Two to four plain sentences.
 - The first beat names every part that is there, and how large it is beside the others. The later ones say what changed and what stayed. All beats show the same thing from the same side. The same thing on the next pages belongs in the same sketch, not in a second one.
