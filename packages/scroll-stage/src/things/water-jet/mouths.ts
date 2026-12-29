@@ -1,158 +1,181 @@
-import { blob, box, cuts, line, shape } from '../../pen/marks.js';
+import { blob, box, cuts, dot, ring, shape, type Spot } from '../../pen/marks.js';
 import type { Pen } from '../../pen/pen.js';
+import { INK, WATER, YELLOW } from '../../pen/tones.js';
 import type { Tones } from '../../pen/tones.js';
 
-/** A cone of stone with a hole in its top, and the pale crust the water has left round it. */
-export function drawMound(pen: Pen, { ink, cut }: Tones, water: string): void {
-  shape(
-    pen,
-    [
-      [-46, 0],
-      [-35, -7],
-      [-29, -7],
-      [-21, -17],
-      [-15, -18],
-      [-10, -27],
-      [-4, -22],
-      [3, -23],
-      [9, -27],
-      [15, -18],
-      [23, -16],
-      [29, -8],
-      [37, -6],
-      [46, 0],
-    ],
-    ink,
-    0.5,
-  );
-  line(
-    pen,
-    [
-      [-10, -26],
-      [-4, -21],
-      [3, -22],
-      [9, -26],
-    ],
-    water,
-    2,
-  );
-  // The crust in steps down the sides, and the edges of the stones.
-  for (const [x, y, wide] of [
-    [-20, -16, 9],
-    [-33, -6.6, 8],
-    [13, -18, 9],
-    [28, -7.6, 8],
-  ] as const)
-    cuts(pen, water, [[x, y, wide, 0.9, 0.04]]);
-  cuts(pen, cut, [
-    [-39, -2.4, 15, 0.8, -0.2],
-    [-17, -11, 10, 0.7, -0.9],
-    [8, -15, 12, 0.7, 0.9],
-    [19, -8, 13, 0.8, 0.3],
-    [-8, -5, 14, 0.6, 0.05],
-    [-2, -17, 8, 0.6, 1.5],
-  ]);
+/** What the water comes out of. The water keeps its own colour; where the thing is the thread, its mouth is the yellow part. */
+export interface Mouth {
+  readonly tones: Tones;
+  readonly thread: boolean;
+  readonly time: number;
 }
 
-/** A round stone basin on a short foot, seen from a little above, full of water, with a spout in its middle. */
-export function drawBasin(pen: Pen, { ink, cut }: Tones, water: string, time: number): void {
+function pool(pen: Pen, y: number, wide: number, high: number): void {
+  pen.beginPath();
+  pen.ellipse(0, y, wide + 1.6, high + 1.6, 0, 0, Math.PI * 2);
+  pen.fill(INK);
+  pen.beginPath();
+  pen.ellipse(0, y, wide, high, 0, 0, Math.PI * 2);
+  pen.fill(WATER);
+}
+
+/**
+ * The pale crust a hot spring leaves: low wide steps round a pool. It is flat and pale on purpose, for a dark pointed cone is read
+ * as a volcano.
+ */
+export function drawTerrace(pen: Pen, { tones: { paper, mid }, thread, time }: Mouth): void {
+  const stone = thread ? YELLOW : paper;
+  const outline: readonly Spot[] = [
+    [-49, 1],
+    [-46, -4],
+    [-36, -4.6],
+    [-33, -8.4],
+    [-23, -9],
+    [-20, -12],
+    [20, -12],
+    [23, -9],
+    [33, -8.4],
+    [36, -4.6],
+    [46, -4],
+    [49, 1],
+  ];
+  shape(pen, outline, INK, 0.4);
+  shape(
+    pen,
+    outline.map(([x, y]) => [x * 0.955, Math.min(0, y + 1.5)] as const),
+    stone,
+    0.4,
+  );
+  cuts(pen, mid, [
+    [-44, -3, 17, 0.6, 0.02],
+    [27, -3, 17, 0.6, -0.02],
+    [-32, -7.2, 13, 0.6, 0.02],
+    [19, -7.2, 13, 0.6, -0.02],
+    [-10, -3, 21, 0.5, 0],
+  ]);
+  pool(pen, -11, 17, 2.8);
+  cuts(pen, paper, [[-11 + Math.sin(time * 2.2) * 3, -11, 13, 0.7, 0.04]]);
+}
+
+/** A round bowl of stone, seen from a little above, with water in it and its rim at `y`. */
+function bowl(pen: Pen, { tones: { cut }, thread, time }: Mouth, y: number, wide: number): void {
+  blob(
+    pen,
+    [
+      [-wide, y],
+      [-wide * 0.82, y + wide * 0.22],
+      [-wide * 0.42, y + wide * 0.31],
+      [wide * 0.42, y + wide * 0.31],
+      [wide * 0.82, y + wide * 0.22],
+      [wide, y],
+    ],
+    INK,
+  );
+  pen.beginPath();
+  pen.ellipse(0, y, wide + 1, wide * 0.13, 0, 0, Math.PI * 2);
+  pen.fill(thread ? YELLOW : INK);
+  pool(pen, y, wide - 6, wide * 0.075);
+  cuts(pen, cut, [
+    [-wide * 0.72, y + wide * 0.18, wide * 0.44, 0.8, 0.22],
+    [wide * 0.26, y + wide * 0.24, wide * 0.5, 0.8, -0.2],
+  ]);
+  cuts(pen, INK, [[-wide * 0.5 + Math.sin(time * 2.4) * 3, y, wide * 0.4, 0.6, 0.03]]);
+}
+
+/** A fountain of two bowls, one over the other on a turned stem: it is known for a fountain when no water rises. */
+export function drawBasin(pen: Pen, mouth: Mouth): void {
+  const { cut } = mouth.tones;
   shape(
     pen,
     [
-      [-13, 0],
-      [-7, -5],
-      [-9, -10],
-      [9, -10],
-      [7, -5],
-      [13, 0],
+      [-15, 0],
+      [-8, -5],
+      [-10, -11],
+      [10, -11],
+      [8, -5],
+      [15, 0],
     ],
-    ink,
+    INK,
     0.3,
   );
-  blob(
+  bowl(pen, mouth, -22, 47);
+  shape(
     pen,
     [
-      [-46, -22],
-      [-38, -12],
-      [-20, -8],
-      [20, -8],
-      [38, -12],
-      [46, -22],
+      [-7, -22],
+      [-4, -27],
+      [-6, -34],
+      [-3, -40],
+      [-4, -44],
+      [4, -44],
+      [3, -40],
+      [6, -34],
+      [4, -27],
+      [7, -22],
     ],
-    ink,
+    INK,
+    0.3,
   );
-  pen.beginPath();
-  pen.ellipse(0, -22, 47, 6, 0, 0, Math.PI * 2);
-  pen.fill(ink);
-  pen.beginPath();
-  pen.ellipse(0, -22, 42, 3.8, 0, 0, Math.PI * 2);
-  pen.fill(water);
-  const ripple = Math.sin(time * 2.4) * 3;
-  cuts(pen, ink, [
-    [-33 + ripple, -22, 17, 0.6, 0.03],
-    [11 - ripple, -21, 20, 0.6, -0.03],
-  ]);
-  box(pen, -3, -30, 6, 8, ink, 0.2);
-  cuts(pen, cut, [
-    [-33, -14, 20, 0.8, 0.22],
-    [12, -11, 24, 0.8, -0.2],
-    [-42, -20, 14, 0.6, 0.45],
-  ]);
+  cuts(pen, cut, [[-2.6, -36, 9, 0.7, -Math.PI / 2 + 0.2]]);
+  bowl(pen, mouth, -47, 23);
+  box(pen, -2.6, -55, 5.2, 9, INK, 0.2);
 }
 
-/** A water main lying on the ground, torn open in the middle with its lips bent up. */
-export function drawPipe(pen: Pen, { ink }: Tones, water: string): void {
+/** One length of the main, from its torn end outwards, with its flange and the lips of the tear bent up. */
+function length(pen: Pen, { tones: { paper }, thread }: Mouth): void {
+  shape(
+    pen,
+    [
+      [50, -23],
+      [17, -23],
+      [13, -36],
+      [11, -24],
+      [3, -31],
+      [7, -19],
+      [1, -15],
+      [9, -12],
+      [5, -6],
+      [50, -6],
+    ],
+    INK,
+    0.2,
+  );
+  // The light along the round of it, which is what makes a bar a pipe.
+  cuts(pen, paper, [
+    [13, -19.6, 36, 1.3],
+    [16, -16.6, 30, 0.6],
+  ]);
+  box(pen, 27, -27, 8, 25, INK, 0.3);
+  box(pen, 28.6, -25.4, 4.8, 21.8, thread ? YELLOW : paper, 0.2);
+  for (const y of [-21.6, -8]) dot(pen, 31, y, 1.3, INK);
+  box(pen, 37, -6, 9, 6.6, INK, 0.3);
+}
+
+/** A water main on two blocks, torn open in the middle, with the wheel of its valve and the water it has let out. */
+export function drawPipe(pen: Pen, mouth: Mouth): void {
   blob(
     pen,
     [
-      [-40, 1],
-      [-26, -3],
-      [0, -1],
-      [28, -3],
-      [44, 1],
+      [-44, 1],
+      [-24, -2.6],
+      [0, -1.4],
+      [30, -2.6],
+      [47, 1],
     ],
-    water,
+    WATER,
   );
   for (const side of [-1, 1]) {
     pen.save();
     pen.scale(side, 1);
-    shape(
-      pen,
-      [
-        [50, -14],
-        [17, -14],
-        [13, -27],
-        [11, -15],
-        [2, -22],
-        [6, -11],
-        [0, -7],
-        [9, -5],
-        [6, -2],
-        [50, -2],
-      ],
-      ink,
-      0.2,
-    );
-    // The light along the round of the pipe, and a narrow flange where two lengths meet.
-    line(
-      pen,
-      [
-        [14, -10.6],
-        [50, -10.6],
-      ],
-      water,
-      1.8,
-    );
-    box(pen, 31, -17, 5, 17, ink, 0.3);
-    line(
-      pen,
-      [
-        [32.4, -15],
-        [32.4, -3],
-      ],
-      water,
-      0.9,
-    );
+    length(pen, mouth);
     pen.restore();
   }
+  const wheel = mouth.thread ? YELLOW : mouth.tones.paper;
+  box(pen, 40.6, -34, 3.4, 12, INK, 0.2);
+  ring(pen, 42.3, -38, 7.4, 4.2, INK);
+  ring(pen, 42.3, -38, 7.4, 1.8, wheel);
+  cuts(pen, INK, [
+    [35.6, -38, 13.4, 1.5],
+    [42.3, -44.7, 13.4, 1.5, Math.PI / 2],
+  ]);
 }
