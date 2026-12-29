@@ -132,38 +132,6 @@ describe('process configuration', () => {
     expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_CREATE_DAILY_CAP: '501' })).toThrow();
     expect(() => worker({ KS_WORLD: 'local', KS_SUPPLY_CREATE_DAILY_CAP: '-1' })).toThrow();
   });
-  it('bounds scenario Create by its own daily cap, off outside local, and by a cap per thread per day', () => {
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    expect(api({ KS_WORLD: 'local' }).supplyScenarioDailyCap).toBe(20);
-    for (const world of ['dev', 'stage', 'ci']) expect(api({ KS_WORLD: world }).supplyScenarioDailyCap).toBe(0);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_DAILY_CAP: '6' }).supplyScenarioDailyCap).toBe(6);
-    // Five a day per thread (D-076): the old per-life variable is not read any more.
-    expect(api({ KS_WORLD: 'dev' }).supplyScenarioThreadDailyCap).toBe(5);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_THREAD_CAP: '6' }).supplyScenarioThreadDailyCap).toBe(5);
-    expect(api({ KS_WORLD: 'dev', KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: '3' }).supplyScenarioThreadDailyCap).toBe(3);
-    expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_SCENARIO_DAILY_CAP: '501' })).toThrow();
-    expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: '0' })).toThrow();
-  });
-  it('bounds ask orders by their own daily cap for the world, off outside local, and by a cap for each person, in both processes (D-218)', () => {
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    const worker = (env: Record<string, string>) =>
-      readWorkerConfig({ ...production, ...release, DATABASE_URL: secretUrl, ...env });
-    for (const read of [api, worker]) {
-      expect(read({ KS_WORLD: 'local' }).supplyAskDailyCap).toBe(20);
-      for (const world of ['dev', 'stage', 'ci']) expect(read({ KS_WORLD: world }).supplyAskDailyCap).toBe(0);
-      expect(read({ KS_WORLD: 'dev', KS_SUPPLY_ASK_DAILY_CAP: '8' }).supplyAskDailyCap).toBe(8);
-      expect(read({ KS_WORLD: 'dev' }).supplyAskPersonDailyCap).toBe(5);
-      expect(read({ KS_WORLD: 'dev', KS_SUPPLY_ASK_PERSON_DAILY_CAP: '3' }).supplyAskPersonDailyCap).toBe(3);
-      expect(() => read({ KS_WORLD: 'local', KS_SUPPLY_ASK_DAILY_CAP: '501' })).toThrow();
-      expect(() => read({ KS_WORLD: 'local', KS_SUPPLY_ASK_PERSON_DAILY_CAP: '0' })).toThrow();
-    }
-    // The other Create caps are not what turns ask orders on.
-    expect(
-      api({ KS_WORLD: 'dev', KS_SUPPLY_CREATE_DAILY_CAP: '8', KS_SUPPLY_SCENARIO_DAILY_CAP: '6' }).supplyAskDailyCap,
-    ).toBe(0);
-  });
   it('names the operator accounts from the list, or from the sign-in pattern on dev only', () => {
     const api = (env: Record<string, string>) =>
       readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
@@ -237,26 +205,6 @@ describe('process configuration', () => {
     expect(set.supplyPlannerCreateDailyCap).toBe(5);
     expect(() => api({ KS_WORLD: 'local', KS_SUPPLY_GROWTH_DAILY_CAP: '501' })).toThrow();
     expect(() => worker({ KS_WORLD: 'local', KS_SUPPLY_GROWTH_DAILY_CAP: '-1' })).toThrow();
-  });
-  it('keeps the Scrolls made to order off in every world, local included, until the switch is set to 1', () => {
-    const worker = (env: Record<string, string>) => readWorkerConfig({ DATABASE_URL: secretUrl, ...env });
-    const api = (env: Record<string, string>) =>
-      readApiConfig({ ...production, ...release, DATABASE_URL: secretUrl, PORT: '4330', ...env });
-    for (const world of ['local', 'dev', 'stage', 'ci']) {
-      expect(worker({ KS_WORLD: world }).madeToOrderEnabled).toBe(false);
-      expect(api({ KS_WORLD: world }).madeToOrderEnabled).toBe(false);
-    }
-    expect(worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '1' }).madeToOrderEnabled).toBe(true);
-    expect(api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '1' }).madeToOrderEnabled).toBe(true);
-    expect(worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '0' }).madeToOrderEnabled).toBe(false);
-    expect(api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: '0' }).madeToOrderEnabled).toBe(false);
-    // Anything but 0 or 1 is a mistake, never a quiet "on" or "off".
-    expect(() => worker({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: 'yes' })).toThrow();
-    expect(() => api({ KS_WORLD: 'dev', KS_MADE_TO_ORDER_ENABLED: 'true' })).toThrow();
-    // The caps stay what they are: the switch is not a cap, and a cap does not turn the switch on.
-    expect(api({ KS_WORLD: 'local', KS_SUPPLY_ASK_DAILY_CAP: '8' }).madeToOrderEnabled).toBe(false);
-    expect(api({ KS_WORLD: 'local' }).supplyAskDailyCap).toBe(20);
-    expect(api({ KS_WORLD: 'local', KS_MADE_TO_ORDER_ENABLED: '1' }).supplyAskDailyCap).toBe(20);
   });
   it('serves live code pictures only where the switch is set to 1, and only in dev (and the test worlds)', () => {
     const api = (env: Record<string, string>) =>

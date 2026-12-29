@@ -1,8 +1,6 @@
 import { RECIPES, type RecipeKey } from '../domain/library/index.js';
 import { isGeneratedRecipeKey, type GeneratedRecipeKey } from '../domain/library/generated.js';
 
-/** The version of the jobs an order placed from code had. Nothing runs one any more. */
-export const SCROLL_PRODUCTION_VERSION = 'scroll-production.v14';
 /**
  * The version of the jobs that make a Scroll: a story, told and staged in steps (D-526). A recipe has one job per version and take, so a new
  * version gives every recipe fresh takes: it must change when a step's version does in a way that is worth them.

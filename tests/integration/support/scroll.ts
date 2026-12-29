@@ -31,14 +31,13 @@ import {
   RENDER_SCROLL,
   READ_REVISION_TOPICS,
   type ImportEditorialScroll,
-  type ReadOrderAudience,
   type RenderScroll,
 } from '@knowscroll/backend/modules/content';
 import {
+  assetAudienceProviders,
   contentProviders,
   contentRenderProviders,
   importEditorialScrollUseCase,
-  madeToOrderProviders,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   READ_PREPARED_ACTIVITY,
@@ -183,8 +182,6 @@ export async function scrollUseCases(
     /** The Composer policy new decisions are made under (`KS_COMPOSER_POLICY`); `v0`, the default, unless a test says. */
     readonly composerPolicy?: 'v0' | 'v1' | 'v2' | 'v3';
     readonly activityDerived?: ActivityDerivedEffect;
-    /** Who may open a Scroll ordered from code, as the module that orders it decides. */
-    readonly orderAudience?: ReadOrderAudience;
     readonly activityMaterialChange?: (
       scope: RecordingScopeTx,
       input: { readonly sourceRevision: number; readonly recordingGeneration: number },
@@ -256,16 +253,9 @@ export async function scrollUseCases(
     READ_REVISION_TOPICS,
     buildFromProviders(contentRenderProviders({ database: DATABASE }), READ_REVISION_TOPICS, values),
   );
-  // A Scroll ordered from code opens for no one unless a test names the audience that ordered it.
-  const ORDER_AUDIENCE = Symbol('test.orderAudience');
-  values.set(ORDER_AUDIENCE, options.orderAudience ?? (() => Promise.resolve(new Set<string>())));
   values.set(
     CHECK_ASSET_AUDIENCE,
-    buildFromProviders(
-      madeToOrderProviders({ database: DATABASE, orderAudiences: [ORDER_AUDIENCE] }),
-      CHECK_ASSET_AUDIENCE,
-      values,
-    ),
+    buildFromProviders(assetAudienceProviders({ database: DATABASE }), CHECK_ASSET_AUDIENCE, values),
   );
   const composer = composerProviders({ isOperator: () => false }, options.composerPolicy);
   for (const p of composer) values.set(p.provide, p.useValue);

@@ -119,9 +119,8 @@ itself fails `schema-structure.test.ts`, instead of silently masking every path.
   Scroll writer's roles do). Declare `expireInSeconds ≥ 2 × (10 + request deadline in seconds + 10) + 30`
   (550 s with the defaults, 670 s at the 300 s maximum), and `3 × (…) + 30` for a role with a second repair
   (810 s with the defaults, 990 s at the maximum). A job that makes several proposals counts
-  every request it may send at `10 + 300 + 10` s each: the Scroll production job fourteen for the answer
-  to a question plus 180 s for research and database steps (`content.produce-answer`,
-  `PRODUCE_ANSWER_CLAIM_SECONDS`, 4,660 s, D-267, D-297), a library recipe its six (`content.produce-scroll`, 2,100 s; a take of the document v3 writer sends three of them at most, the writer and its two repairs, D-445, 3 × 320 + 180 = 1,140 s, so the claim did not change), the support check of a held library Scroll its eleven, ten batches and the harness's one repair (`content.check-library-support`, 3,700 s, D-415), and the Quick answer job its six paid attempts (1,950 s). Below that, pg-boss expires a
+  every request it may send at `10 + 300 + 10` s each: the Scroll production job has a claim of its
+  own (`PRODUCE_SCROLL_CLAIM_SECONDS`), because its questions follow one another for up to hours, and the Quick answer job its six paid attempts (1,950 s). Below that, pg-boss expires a
   delivery that is still waiting on the provider; the next delivery finds the attempt `dispatched`, marks it
   `unknown` (never resent) and the operator has to write it off.
 - **Aborts.** A graceful stop (the delivery's signal) before the request leaves records a failure
@@ -388,7 +387,7 @@ What a module hands in and gets back, and the checks of step 1, are in `applicat
    section. `outcomeOf` reads the finished attempt back as a typed outcome.
 4. **Repair** (`runRepair`), only after a conclusively invalid answer and unless the caller set
    `allowRepair: false`, or narrowed it with `repairOnlyFor` to refusals whose every finding has one of
-   the listed codes (its one user was the ask order's revision, for a copied passage, D-297, which is deleted with the v1 writer, #818). It reads the kept refused answer when the role asks for it, builds the
+   the listed codes. It reads the kept refused answer when the role asks for it, builds the
    richest request that fits (answer and notes, then the answer alone, then the findings alone) and
    runs a second attempt caused by the first.
 5. **A second repair, for a role that opts in** (`ReasoningRole.secondRepairOnlyFor`, D-445; `runRepairAttempt` with step
@@ -700,11 +699,11 @@ root, transport profile, cap, accounting state machine, reservation policy or pa
 A strict `PersonalRecordingPurpose` contains version `personal-role-purpose.v1`, actual account,
 universe, privacy epoch, original recording generation, business run, current claim, immutable full
 frozen-context SHA and exact model-context SHA. Its owners are planner (purpose personal-planner), geography
-(personal-cartographer) and four modules that name their own steps (`StepOwnerModule`): supply (D-264, D-270: `ask-scope`,
-`ask-library`, `match-request`, `quick-answer`, `quick-answer-support`), scenarios (D-270: `suggest`, `answer`), rooms
+(personal-cartographer) and three modules that name their own steps (`StepOwnerModule`): supply (D-264, D-270:
+`match-request`, `quick-answer`, `quick-answer-support`), rooms
 (`inhabitant-contribution`) and composer (`jev-assessment`). The engine only checks that such a step is a lowercase code; the
 schema (`reasoning_personal_recording_proof_shape`, migrations 0096 and 0097) and each module's owner check hold the list.
-For these four, `claimId` is the ID of the request, draft, branch, ask, answer or exposure the run serves, and both hashes are
+For these three, `claimId` is the ID of the request, ask, answer or exposure the run serves, and both hashes are
 of the context the model is sent. All fields are required; bounded UUID,
 int32 positive odd generation and lowercase 64 hex parsing has no default/coercion/transform. Own
 undefined, extra/hidden/symbol fields, inherited objects and getters refuse. The facade snapshots
@@ -714,7 +713,7 @@ network waits. It hashes the actually supplied `{bundleRef,items}` independently
 ### Owner proof
 
 `CHECK_PLANNER_RECORDING_RUN`, `CHECK_GEOGRAPHY_RECORDING_RUN`, `CHECK_SUPPLY_RECORDING_RUN`,
-`CHECK_SCENARIOS_RECORDING_RUN`, `CHECK_ROOMS_RECORDING_RUN` and `CHECK_COMPOSER_RECORDING_RUN` are mandatory real owner
+`CHECK_ROOMS_RECORDING_RUN` and `CHECK_COMPOSER_RECORDING_RUN` are mandatory real owner
 ports. A closed dispatcher selects the exact owner; missing functions fail construction/DI. Each
 owner must read its exact account/generation/status/claim/hash HEADER before any frozen body,
 refuse old/malformed provenance, and recompute the complete frozen-context and model-items hashes.
@@ -735,8 +734,8 @@ what was asked. A run with no conclusive end (an attempt of unknown outcome) is 
 | Capability                                                                                                                       | Where                                                                   | Status                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `currentOwner` / `currentGeneration` on the facade read where recording is now, under the caller's root                          | `adapters/personal-recording.ts`, `readPersonalRecordingNow` (identity) | implemented, CI-verified                                          |
-| `startRunOwner`, `runOwnerOf`, `proposeAtGeneration`, `proposeWhenRecording`, `runToClose`, `applyClosingRun`, `closeStartedRun` | `application/recording-runs.ts`                                         | implemented, unit-tested and CI-verified through the four modules |
-| Owners Supply, Scenarios, Rooms, Composer; six-way closed dispatch                                                               | `application/personal-recording.ts`                                     | implemented                                                       |
+| `startRunOwner`, `runOwnerOf`, `proposeAtGeneration`, `proposeWhenRecording`, `runToClose`, `applyClosingRun`, `closeStartedRun` | `application/recording-runs.ts`                                         | implemented, unit-tested and CI-verified through the three modules |
+| Owners Supply, Rooms, Composer; five-way closed dispatch                                                               | `application/personal-recording.ts`                                     | implemented                                                       |
 
 ### Reads and writes under authority
 

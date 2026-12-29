@@ -20,7 +20,7 @@ import { recordFoundPage } from '../../../packages/backend/src/modules/content/a
 import { sweepSearches } from '../../../packages/backend/src/modules/content/adapters/research-searches.js';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { PAGE_SEARCH_POLICY } from '../../../packages/backend/src/modules/content/domain/library/page-search.js';
-import { SCROLL_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal } from '../support/fixture-model.js';
 import { enableProductionScope } from '../support/generated-scroll.js';
@@ -157,7 +157,7 @@ describe('Page search (labelled CI fixtures, real PostgreSQL)', () => {
     const page = extractResearch(article('Tidal bore', 12), url, '2026-11-01T00:00:00.000Z');
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_V4_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([page])}::jsonb, now())`.execute(database.db);
   }
 

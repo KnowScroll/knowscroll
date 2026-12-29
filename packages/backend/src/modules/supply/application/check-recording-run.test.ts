@@ -17,7 +17,7 @@ const purpose = (over: Record<string, unknown> = {}): PersonalRecordingPurpose =
   universeId: UNIVERSE,
   privacyEpoch: 1,
   ownerModule: 'supply',
-  purpose: 'ask-scope',
+  purpose: 'match-request',
   businessRunId: REQUEST,
   recordingGeneration: 3,
   contextSha256: 'a'.repeat(64),
@@ -31,6 +31,13 @@ const scopeAt = (generation: number, universeId = UNIVERSE, privacyEpoch = 1) =>
     personal: { authority: { universeId, privacyEpoch, actor: { kind: 'system', purpose: 'supply.match' } } },
   }) as unknown as RecordingScopeTx;
 
+const textDemand = (over: Partial<Demand> = {}): Demand =>
+  ({
+    id: REQUEST,
+    status: 'matching',
+    command: { intent: { kind: 'topic', subject: { kind: 'text', text: 'why is the sky blue' } } },
+    ...over,
+  }) as unknown as Demand;
 const askDemand = (over: Partial<Demand> = {}, generation = 3): Demand =>
   ({
     id: REQUEST,
@@ -52,29 +59,6 @@ function checkWith(request: Demand | undefined, quickAnswer: QuickAnswerRow | un
 }
 
 describe('the owner check of Supply’s recording runs (D-264, D-270)', () => {
-  it('finds a question’s runs current while the request waits, at the generation it was asked at', async () => {
-    const check = checkWith(askDemand(), undefined);
-    for (const step of ['ask-scope', 'ask-library'])
-      expect(await check(scopeAt(3), purpose({ purpose: step }))).toBe('current');
-  });
-
-  it('finds a question’s runs unavailable once the request is not waiting, was asked at another generation or does not exist', async () => {
-    for (const status of ['requested', 'ready', 'unavailable', 'cancelled', 'deferred'] as const)
-      expect(await checkWith(askDemand({ status }), undefined)(scopeAt(3), purpose())).toBe('unavailable');
-    expect(await checkWith(askDemand({}, 1), undefined)(scopeAt(3), purpose())).toBe('unavailable');
-    expect(await checkWith(undefined, undefined)(scopeAt(3), purpose())).toBe('unavailable');
-    const notAnAsk = { ...askDemand(), command: { intent: { kind: 'topic' } } } as unknown as Demand;
-    expect(await checkWith(notAnAsk, undefined)(scopeAt(3), purpose())).toBe('unavailable');
-  });
-
-  const textDemand = (over: Partial<Demand> = {}): Demand =>
-    ({
-      id: REQUEST,
-      status: 'matching',
-      command: { intent: { kind: 'topic', subject: { kind: 'text', text: 'why is the sky blue' } } },
-      ...over,
-    }) as unknown as Demand;
-
   it('finds a free-text match current while its request waits to be matched, at whatever generation it started', async () => {
     const run = purpose({ purpose: 'match-request' });
     expect(await checkWith(textDemand(), undefined)(scopeAt(3), run)).toBe('current');

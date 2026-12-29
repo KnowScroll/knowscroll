@@ -6,11 +6,7 @@ import {
   settleQuietQueue,
 } from '@knowscroll/backend/modules/geography';
 import { answerQuickAnswerQueue, resolveSupplyQueue } from '@knowscroll/backend/modules/supply';
-import {
-  produceAnswerQueue,
-  produceScrollQueue,
-  sweepReleasePolicyQueue,
-} from '@knowscroll/backend/modules/content';
+import { produceScrollQueue, sweepReleasePolicyQueue } from '@knowscroll/backend/modules/content';
 import { plannerQueue } from '@knowscroll/backend/modules/planner';
 import { prepareBufferQueue } from '@knowscroll/backend/modules/composer';
 import {
@@ -31,7 +27,6 @@ import {
   settleQueue,
   writeRoomQueue,
 } from '@knowscroll/backend/modules/matchmaker';
-import { resolveBranchesQueue, suggestDraftQueue, writeAnswerQueue } from '@knowscroll/backend/modules/scenarios';
 import { buildDataExportQueue, deleteAccountQueue } from '@knowscroll/backend/modules/identity';
 import { z } from 'zod';
 import { defineQueue, queueRegistry } from '@knowscroll/backend/infrastructure/jobs';
@@ -86,11 +81,7 @@ export const testQueues = queueRegistry([
   resolveSupplyQueue,
   answerQuickAnswerQueue,
   produceScrollQueue,
-  produceAnswerQueue,
   sweepReleasePolicyQueue,
-  suggestDraftQueue,
-  writeAnswerQueue,
-  resolveBranchesQueue,
   plannerQueue,
   prepareBufferQueue,
   contributeQueue,

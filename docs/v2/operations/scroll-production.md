@@ -25,8 +25,6 @@ KS_LIVE_PICTURE_CHROME_PATH=… KS_LIVE_PICTURE_FONT_DIR=…   # the Chrome and 
 KS_SUPPLY_CREATE_DAILY_CAP=10                # API and worker: productions people's requests may start per day
 KS_SUPPLY_PLANNER_CREATE_DAILY_CAP=5         # API and worker: the part the Planner's demand may use (default 5)
 KS_SUPPLY_GROWTH_DAILY_CAP=10                # API and worker: new Scrolls from stored recipes per day, held for a read (default 10; D-412)
-KS_SUPPLY_ASK_DAILY_CAP=8                    # API and worker: ask orders (a short Scroll for one person's question) per day (D-218)
-KS_SUPPLY_ASK_PERSON_DAILY_CAP=5             # API and worker: ask orders one person may have made per day (default 5; D-218)
 
 # seed the library through the same jobs Quartermaster sends (the worker runs them)
 node dist/operator.js content production-status [--only seasons,tides]

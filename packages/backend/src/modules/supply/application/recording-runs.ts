@@ -15,8 +15,8 @@ import type { FenceOwnAccount, PersonalScopeTx } from '../../identity/public.js'
 /**
  * Supply's personal model runs follow the person's recording generation (D-264).
  *
- * A question's placement and library check and a Quick answer's writer and checks run on the recording-aware harness. Each run is stamped with the generation its record (the
- * request or the Quick answer) was made at, and every private read and write of the run is fenced to it: a person who paused and
+ * A Quick answer's writer and checks run on the recording-aware harness. Each run is stamped with the generation its record (the
+ * Quick answer) was made at, and every private read and write of the run is fenced to it: a person who paused and
  * resumed gets answers, and a run that was in flight across a pause or a Clear writes nothing into the new generation. A
  * free-text match is stamped with the generation recording is at when its step starts (D-270), because that ask carries none.
  * The mechanics are the reasoning engine's (`recording-runs.ts` there); this file names Supply's steps.
@@ -26,10 +26,10 @@ export { closeStartedRun, closeStartedRunAlone };
 export type { RunOwner, StartedRun };
 
 /**
- * The steps of Supply's that run under the recording fence: a question's placement and library check, a free-text match, and a
+ * The steps of Supply's that run under the recording fence: a free-text match and a
  * Quick answer's writer and checks. The same list is in migrations 0096 and 0097 and in the owner check.
  */
-export type SupplyRunPurpose = 'ask-scope' | 'ask-library' | 'match-request' | 'quick-answer' | 'quick-answer-support';
+export type SupplyRunPurpose = 'match-request' | 'quick-answer' | 'quick-answer-support';
 
 /** What a worker needs to run Supply's steps under the recording fence. */
 export interface RecordingRuns {

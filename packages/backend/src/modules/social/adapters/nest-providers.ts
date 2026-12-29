@@ -31,9 +31,7 @@ import type { ThreadCallPorts, ThreadPorts } from '../application/thread-ports.j
 import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
 import { callStore } from './postgres-thread-calls.js';
-import { makeThreadGuest } from '../application/thread-guest.js';
 import { makeRequestFriendshipIfAllowed } from '../application/room-requests.js';
-import { makeAnnounceThread, makeReadThreadStanding, sequenceOf } from './postgres-thread-guest.js';
 import { makeConversationReads } from '../application/conversation-reads.js';
 import { makeContentShares } from '../application/content-shares.js';
 import type { ConversationPorts } from '../application/conversation-ports.js';
@@ -81,7 +79,6 @@ import { tellInboxes } from './inbox-heads.js';
 import { makeLookupPerson, makeReadPair } from '../application/lookup-person.js';
 import { makePairCommand } from '../application/pairs.js';
 import {
-  ANNOUNCE_THREAD,
   CONVERSATION_USE_CASES,
   READ_BLOCKED_AMONG,
   READ_BLOCKERS_AMONG,
@@ -89,17 +86,14 @@ import {
   READ_FRIEND_ACCOUNTS,
   READ_INBOX_REVISION,
   READ_PUBLIC_PEOPLE,
-  READ_THREAD_STANDING,
   RECORD_HEARTBEAT,
   TELL_TYPING,
   REFRESH_VISIT_PUBLICATION,
   SOCIAL_USE_CASES,
   TELL_INBOXES,
   REQUEST_FRIENDSHIP_IF_ALLOWED,
-  THREAD_GUEST,
   VISIBILITY_USE_CASES,
   THREAD_USE_CASES,
-  type ThreadGuest,
   type ConversationUseCases,
   SEARCH_TALK,
   type SearchTalk,
@@ -281,11 +275,6 @@ export function searchTalk(deps: {
   });
 }
 
-/** What other modules may do inside a thread, over the same ports (see `ThreadGuest`). */
-export function threadGuest(deps: ThreadDeps): ThreadGuest {
-  return makeThreadGuest({ ...threadPorts(deps), sequenceOf });
-}
-
 /** The inbox revision of one account, read on the pool (the gateway has no scope). */
 export function readInboxRevision(db: Kysely<Database>): ReadInboxRevision {
   return async (accountId) => {
@@ -342,31 +331,6 @@ function threadDepsOf(
     readSentCallFacts,
     fenceRecording,
   };
-}
-
-/**
- * What other modules may do inside a thread: the guest, the standing read and the inbox hint. A
- * process that needs only these (the worker) composes this and not all of `socialProviders`. Needs
- * the content, experience and identity tokens `THREAD_INJECTIONS` names.
- */
-export function threadGuestProviders(tokens: { readonly withPersonalScope: symbol; readonly database: symbol }) {
-  return [
-    {
-      provide: THREAD_GUEST,
-      inject: THREAD_INJECTIONS(tokens),
-      useFactory: (...args: Parameters<typeof threadDepsOf>) => threadGuest(threadDepsOf(...args)),
-    },
-    {
-      provide: READ_THREAD_STANDING,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeReadThreadStanding(db),
-    },
-    {
-      provide: ANNOUNCE_THREAD,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>) => makeAnnounceThread(db),
-    },
-  ];
 }
 
 /** Heartbeats are one statement on the pool: availability is account-keyed and takes no personal root. */
@@ -469,7 +433,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         searchTalk({ withScope, fenceOwn, readContent }),
     },
     ...socialPeopleProviders(),
-    ...threadGuestProviders(tokens),
     {
       provide: READ_INBOX_REVISION,
       inject: [tokens.database],

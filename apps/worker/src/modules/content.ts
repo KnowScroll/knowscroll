@@ -1,4 +1,3 @@
-import { READ_ASK_ORDER_AUDIENCE, READ_ORDER_AUDIENCE } from '@knowscroll/backend/modules/content';
 import type { Provider, FactoryProvider } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
@@ -6,12 +5,11 @@ import type { WorkerConfig } from '@knowscroll/backend/infrastructure/config';
 import type { createBoss, JobConsumer } from '@knowscroll/backend/infrastructure/jobs';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
+  assetAudienceProviders,
   catalogueProviders,
   contentProviders,
   libraryPassageProviders,
-  madeToOrderProviders,
   reelOrderProviders,
-  scrollProductionSenderProviders,
 } from '@knowscroll/backend/modules/content/nest-providers';
 import {
   PRODUCTION_REASONING_HARNESS,
@@ -40,8 +38,7 @@ export const contentWiring: Provider[] = [
   ...contentProviders(),
   // The topic catalogue (D-419): data in Postgres, read by every module that names a topic.
   ...catalogueProviders({ database: DATABASE }),
-  ...madeToOrderProviders({ database: DATABASE, orderAudiences: [READ_ORDER_AUDIENCE, READ_ASK_ORDER_AUDIENCE] }),
-  ...scrollProductionSenderProviders({ boss: PG_BOSS }),
+  ...assetAudienceProviders({ database: DATABASE }),
 ];
 
 export const libraryConsumers: FactoryProvider = {

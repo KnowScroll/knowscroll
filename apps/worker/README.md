@@ -139,15 +139,11 @@ from the personal harness. Nonpersonal Scroll supply requires explicit worker co
 the database root enabled/generation gate; both default disabled. Shared sweep/purge/operator
 maintenance still records and resolves production liabilities while production is disabled.
 
-The Scrolls made to order (an ask order, a What if, an Another perspective) are switched off in every world by `KS_MADE_TO_ORDER_ENABLED` (D-436, #784): while it is not `1`, the consumers below end every `content.produce-answer`
-job, and every `order-…` job of `content.produce-scroll`, as skipped (`made_to_order_off`: a complete delivery, never retried, no run or paid request), and the scenario steps ask no model (a waiting draft closes `could_not_suggest`, a short answer ends
-unavailable, the branch resolver sends no further take). Library recipes are not affected. They also have no writer (the v1 writer is deleted, #818, D-443): with the switch on, an `order-…` job ends as `rejected` with `made_to_order_unavailable` before any research or request.
-
-The `content.produce-scroll` and `content.produce-answer` consumers (`src/production-jobs.ts`, #239, D-267) run the production use case for
+The `content.produce-scroll` consumer (`src/production-jobs.ts`, #239) runs the production use case for
 one recipe and take per delivery, with resume, so a redelivery continues the same business run. It is
 registered only when `KS_REASONING_PRODUCTION_ENABLED=1`; otherwise jobs wait in the queue. The
-`supply.resolve-request` consumer advances a person's request (a free-text match, the scope step of a question asked from a Scroll, the wait for
-production or for an ask order, binding) with the personal reasoning harness. `KS_SUPPLY_ASK_DAILY_CAP` and `KS_SUPPLY_ASK_PERSON_DAILY_CAP` (default 0 outside `local`, and 5) cap the ask orders it may commission (D-218). `KS_SUPPLY_CREATE_DAILY_CAP` caps the
+`supply.resolve-request` consumer advances a person's request (a free-text match, the wait for
+production, binding) with the personal reasoning harness. `KS_SUPPLY_CREATE_DAILY_CAP` caps the
 productions Create may start per UTC day for people's asks (default 20 in `local`, 0 elsewhere);
 `KS_SUPPLY_PLANNER_CREATE_DAILY_CAP` (default 5) caps the Planner's demand apart from it. `KS_SUPPLY_GROWTH_DAILY_CAP` (default 10) caps the new Scrolls Create may start from recipes stored in the database (D-412), counted apart from both; each is held for an operator's read.
 
@@ -164,17 +160,6 @@ system that is not servable until the library has released supply for it. It is 
 (`content.topic_growth`). The operator's `content propose-topic --page <candidate address> [--dry-run]` (under the pass's own lock), `content topic-candidates [--status]` and the owner's `content topic approve --topic <id>` / `content topic reject --topic <id>` (`src/topic-operator.ts`) are its commands: a topic that grew is not servable until it is approved.
 
 Two consumers belong to Quick answers (v3 S-9b, D-253 to D-255). `supply.answer-quick-answer` writes one answer through the personal reasoning harness (role `supply.quick-answer`), has a second model check each sentence of it (role `supply.quick-answer-support`, S-7b's checker, D-250), makes at most one rewrite and one more check, and settles the row, with at most six paid attempts and a 1,950 s claim; it is on the same switch as the personal harness and its caps are `KS_SUPPLY_QUICK_ANSWER_DAILY_CAP` (default 20 in `local`, 0 elsewhere; 0 is off) and `KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP` (default 10), the same values as the API. `supply.purge-quick-answers` is a cron every ten minutes that closes the answers still waiting after the wait limit (clearing their words), deletes the ones whose day is over, and logs `supply.quick_answers_given_up` and `supply.quick_answers_purged`.
-
-Three consumers belong to What if and Another perspective (#244, D-049, D-211). `scenarios.write-answer` writes the short answer card of
-one what-if (IDs only in the payload; the run is the branch ID; the asker's own scope pays; no model is asked with fewer than two
-claims to cite) and stores it only after the card's own checks. `scenarios.suggest-draft` asks the Scenario Planner
-for the directions of one draft with the personal reasoning harness (IDs only in the payload; the run is the draft ID, so
-a redelivery never pays twice) and commissions nothing. `scenarios.resolve-branches` runs every minute: it binds a
-preparing branch to its admitted Scroll, sends the next take of a rejected one (up to three), closes a branch that cannot
-be produced or is 30 minutes old, ends the wait for a short answer that took twelve minutes, and hints the thread's members; it
-logs `scenarios.branches_resolved`. The worker
-builds the thread guest, the made-to-order readers and the production sender for them (`threadGuestProviders`,
-`madeToOrderProviders`, `scrollProductionSenderProviders`).
 
 `node dist/operator.js supply recover-open-demand [--dry-run]` (`src/supply-operator.ts`) sends one
 resolver job for every ask that is still open from before Create existed and prints the counts. It is

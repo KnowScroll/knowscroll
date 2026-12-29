@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import { makeMatchRequest } from './matching.js';
 import { makeCreateRequest } from './requests.js';
+import { makeResolveRequest } from './resolve.js';
 import type { Demand, SupplyPorts } from './ports.js';
 
 /**
- * A typed question from a Scroll while the made-to-order switch is off (D-436): it closes as switched off at create, before any
- * matching job exists, and one already waiting closes the same way before any model call, so nothing is paid for it.
+ * A question asked from a Scroll (D-436, D-536): no Scroll is made for one person any more, so it closes as switched off at create,
+ * before any matching job exists, and one that was still waiting closes the same way before any model call.
  */
 const NOW = new Date('2026-11-23T12:00:00.000Z');
 const REQUEST = '0199a000-0000-7000-8000-000000000001';
@@ -31,18 +31,16 @@ const typed = {
     recordingGeneration: 1,
   },
   language: 'en',
-  capabilities: { documentSchemas: ['scroll-document.v2'], blocks: { fallback: [1] } },
+  capabilities: { documentSchemas: ['scroll-document.v4'], blocks: {} },
 } as unknown as CreateContentRequest;
 
-const forbidden = (name: string) =>
-  vi.fn(() => Promise.reject(new Error(`CI: ${name} must not run while the switch is off`)));
+const forbidden = (name: string) => vi.fn(() => Promise.reject(new Error(`CI: ${name} must not run`)));
 
-describe('a typed question and the made-to-order switch (D-436)', () => {
-  it('closes at create as switched off: no matching job, no model, no order', async () => {
+describe('a question asked from a Scroll (D-436)', () => {
+  it('closes at create as switched off: no matching job, no model', async () => {
     const inserted: Demand[] = [];
     const enqueue = forbidden('enqueue');
     const ports = {
-      madeToOrderEnabled: false,
       now: () => NOW,
       newId: () => REQUEST,
       withScope: (_a: unknown, work: (s: PersonalScopeTx) => Promise<unknown>) =>
@@ -67,9 +65,6 @@ describe('a typed question and the made-to-order switch (D-436)', () => {
       readExact: () => Promise.resolve(undefined),
       catalogue: { current: () => Promise.resolve({ releaseId: 1 }) },
       lockCurrent: () => Promise.resolve([{ ref: source, encounter: {}, availabilityRevision: 1 }]),
-      readSourcePages: forbidden('readSourcePages'),
-      recordOrder: forbidden('recordOrder'),
-      enqueueAnswerProduction: forbidden('enqueueAnswerProduction'),
       advance: () => Promise.resolve(5),
       notify: () => Promise.resolve(),
       enqueue,
@@ -83,7 +78,7 @@ describe('a typed question and the made-to-order switch (D-436)', () => {
     expect(inserted[0]).toMatchObject({ status: 'unavailable', reason: 'budget_unavailable', askLimit: 'off' });
   });
 
-  it('closes a question already waiting before any harness call: no scope step, no library check', async () => {
+  it('closes a question that was still waiting, with no model call', async () => {
     const finished: Demand[] = [];
     const waiting: Demand = {
       id: REQUEST,
@@ -95,15 +90,11 @@ describe('a typed question and the made-to-order switch (D-436)', () => {
       createdAt: NOW.toISOString(),
       updatedAt: NOW.toISOString(),
     };
-    const harness = new Proxy({}, { get: () => forbidden('the harness') });
     const ports = {
-      madeToOrderEnabled: false,
       now: () => NOW,
       withScope: (_a: unknown, work: (s: PersonalScopeTx) => Promise<unknown>) =>
         work(scope).then((value) => ({ kind: 'entered', value })),
       ownerActive: () => Promise.resolve(true),
-      readAskFacts: () => Promise.resolve({ title: 'Orrin', stopText: 'It is cold.', suggestions: [] }),
-      catalogue: { current: forbidden('catalogue'), release: forbidden('catalogue') },
       lockCurrent: () => Promise.resolve([]),
       store: {
         read: () => Promise.resolve(waiting),
@@ -112,22 +103,18 @@ describe('a typed question and the made-to-order switch (D-436)', () => {
           return Promise.resolve();
         },
       },
-      askLedger: { recentWaitsSeconds: () => Promise.resolve([]) },
       advance: () => Promise.resolve(5),
       notify: () => Promise.resolve(),
     } as unknown as SupplyPorts;
-    const recording = {
-      harness,
-      fenceOwn: () => Promise.resolve({ kind: 'active', owner: { accountId: 'a' } }),
-    } as never;
-    await makeMatchRequest(
+    await makeResolveRequest(
       ports,
-      recording,
-      forbidden('readLibrary'),
-    )(
-      { v: 1, universeId: scope.authority.universeId, privacyEpoch: 1, requestId: REQUEST },
-      new AbortController().signal,
-    );
+      forbidden('the match'),
+    )({
+      v: 1,
+      universeId: scope.authority.universeId,
+      privacyEpoch: 1,
+      requestId: REQUEST,
+    });
     expect(finished).toHaveLength(1);
     expect(finished[0]).toMatchObject({ status: 'unavailable', reason: 'budget_unavailable', askLimit: 'off' });
   });

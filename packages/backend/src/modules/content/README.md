@@ -1200,31 +1200,13 @@ Reel ranges have no time mapping between revisions, so a corrected Reel is never
 The pure rules (`domain/snippets.ts`) are `reelRangeHolds` and the snippet grammar. *Implemented; runtime-verified locally
 with a real Reel and two Scrolls, not on dev.*
 
-## Made-to-order Scrolls for a thread's branches (#244, D-049)
-
-A What if or Another perspective in a thread was produced as a Scroll that belongs to that thread and to no one's map, and "You asked" (a `question` order) made one for a single person.
-Content owns the order, the access rule and what is stored; the `scenarios` module decides the branch and Supply the cap. **Nothing writes these Scrolls any more** (#818, D-443): they
-are switched off in every world (D-436) and their writer, the v1 one, is deleted. An `order-…` job that reaches production ends as `rejected` with `made_to_order_unavailable`, before any research or request. Orders
-and Scrolls already made stay stored, readable and served as before (stage and main still hold some). Made to order must be rebuilt on the document v3 writer before it returns; the product rules of the three modes
-are kept in D-443 for that.
-
-| Store | Role |
-| --- | --- |
-| `content.made_to_order_scrolls` | One row per order: recipe `order-<32 hex of the branch id>`, the asset it will become, mode (`what_if`, `perspective` or `question`), the code-built brief, one to three research pages, the kicker and the framing (the Hypothetical label with its premises, the lens, or factual for an answer). A branch's order holds no person and no words of a member; a `question` order (S-7, D-218) holds the person's own question in its brief until supply's erasure sets it empty. |
+## Reads for a question, and Scrolls once made to order
 
 | Port (`public.ts`) | Where it runs | Used for |
 | --- | --- | --- |
-| `RECORD_MADE_TO_ORDER_SCROLL` | inside the caller's personal transaction | record an order (idempotent per order ID); returns its recipe and asset |
-| `READ_MADE_TO_ORDER_PRODUCTION` | on the pool | the standing of one order: not started, running, published (asset revision and title), retryable (next take) or stopped |
-| `READ_MADE_TO_ORDER_PRODUCTION_IN` | inside the caller's personal transaction | the same standing, for a use case that already holds a transaction (a person's ask waiting on its order): no second connection |
 | `READ_SCROLL_QUICK_ANSWER_FACTS` | inside the caller's transaction | for a Quick answer (D-253): the title and the words of the read stops (a document v3's beats) from the start of the exact v2 or v3 revision up to and including the stop the words were selected in, plus that stop's plainer words; never a later stop and never a call; absent for an anchor that is not a read stop or beat, a held or rejected revision, a revision of a withdrawn asset (D-418), or a v1 document |
 | `READ_SCROLL_ASK_FACTS` | inside the caller's transaction | for "Ask from here": the title, the words of one stop (or beat) and the questions the Scroll suggests, from the exact immutable v2 or v3 revision; absent for a stop or beat that is not there, a held or rejected revision, a revision of a withdrawn asset (D-418), or a v1 document |
-| `READ_SCROLL_SOURCE_PAGES` | inside the caller's transaction | up to three research pages chosen by code for a branch: the provenance sources of the root Scroll, else the same explanation's other Scroll, else the library recipe's pages |
-| `READ_SCROLL_EVIDENCE` | inside the caller's transaction | up to 24 claims (passages of public sources) that the root Scroll's provenance records, else the same explanation's other Scroll's: what a what-if's short answer may cite (D-212). Stored text only, under the same review gate as the source pages; nothing is fetched |
-| `CHECK_ASSET_AUDIENCE` | Experience and Social, wherever an ID reaches or quotes a Scroll: open, document read, save, like, hide, navigation, the saved list and page, snippets, the data export | given `ReadOn` (the caller's open transaction, or the pool for the lock-free document read) and the IDs, answers the subset the caller may reach; an ordered Scroll is in it only if an ordering module's audience says so: `READ_ORDER_AUDIENCE` (the scenarios module: members of the branch's thread, now) or `READ_ASK_ORDER_AUDIENCE` (the supply module: the person whose own, not cancelled, request made it). Each answers only for the orders it made, and the answers are joined. Any other asset always is |
+| `CHECK_ASSET_AUDIENCE` | Experience, Social, Rooms, Feedback and the data export, wherever an ID reaches or quotes a Scroll | which of these assets a caller may open: every one, except a Scroll once made for one person or one thread |
 
-An ordered Scroll is published with **no topic attribution and no coverage**: it adds no planet, region or lane, is
-left out of every discovery candidate read and out of the shareable card read (it reads as unavailable there).
-`Open` and `Read document` refuse it (`asset_not_found`, `exposure_not_found`) for anyone outside its thread.
-The job, takes and stop rules are a library recipe's, but an order ends at the start of the job; see
-`production/README.md` ("Made-to-order Scrolls"). *The reading side is implemented; the writing side is deleted.*
+A Scroll made to order ("You asked", What if, Another perspective) was private to who asked for it. Nothing makes one any more (D-536). The rows of
+`content.made_to_order_scrolls` stay stored; their Scrolls open to nobody and are left out of every candidate read.

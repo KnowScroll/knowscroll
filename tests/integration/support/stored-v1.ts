@@ -18,11 +18,10 @@ import {
   libraryIdentity,
   type PublicationIdentity,
 } from '../../../packages/backend/src/modules/content/production/publication-identity.js';
-import {
-  SCROLL_PRODUCTION_VERSION,
-  type ScrollTopic,
-} from '../../../packages/backend/src/modules/content/production/topics.js';
+import { type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { WRITER_PROMPT_VERSION } from '../../../packages/backend/src/modules/content/production/writer-v1-version.js';
+
+const SCROLL_PRODUCTION_VERSION = 'scroll-production.v14';
 
 /**
  * Stored `scroll-document.v1` revisions of library recipes for the tests of what still READS them (#818). Nothing produces a v1 Scroll any

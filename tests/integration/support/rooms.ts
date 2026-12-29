@@ -72,7 +72,7 @@ import {
   requestFriendshipIfAllowed,
   tellInboxes,
 } from '@knowscroll/backend/modules/social/nest-providers';
-import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/made-to-order.js';
+import { makeCheckAssetAudience } from '../../../packages/backend/src/modules/content/adapters/asset-audience.js';
 import type {
   ProductionReasoningHarness,
   ProposeOutcome,
@@ -348,7 +348,7 @@ export async function roomWorld(
     resolveSnippet: resolveSnippetAnchor,
     readGeography: geographyReader(database.db),
     // No Scroll in these tests is made for a thread, so the audience of an order is nobody's.
-    checkAudience: makeCheckAssetAudience(database.db, [() => Promise.resolve(new Set())]),
+    checkAudience: makeCheckAssetAudience(database.db),
     now: () => clock.now,
     residentsEnabled: options.residentsEnabled ?? false,
     ...(options.residentSettings === undefined ? {} : { residentSettings: options.residentSettings }),

@@ -285,7 +285,6 @@ export const diagnosticCatalogue = {
     fields: ['outcome', 'reasonCode', 'count', 'durationMs'],
   },
   // Branches of content threads settled by the sweep (D-049): a count only, never a thread or a person.
-  'scenarios.branches_resolved': { severity: 'info', module: 'scenarios', fields: ['count'] },
   // Places given their look by the operator's backfill (D-102): a count only.
   'scenes.looks_backfilled': { severity: 'info', module: 'scenes', fields: ['count'] },
   // A place left without a look, or a scene refused because the plan and its stored objects disagree (D-102): a code only.

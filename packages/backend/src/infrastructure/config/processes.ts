@@ -110,25 +110,15 @@ export interface ApiConfig extends ReleaseIdentity {
   readonly supplyGrowthDailyCap: number;
   /** `KS_SUPPLY_GROWTH_ENABLED`: the gap loop notices content running out and proposes recipes for it (D-414). Off unless set. */
   readonly supplyGrowthEnabled: boolean;
-  /** `KS_MADE_TO_ORDER_ENABLED`: the Scrolls made for one person or one branch (You asked, What if, Another perspective). Off unless set to `1`, in every world (D-436). */
-  readonly madeToOrderEnabled: boolean;
   /**
    * `KS_LIVE_PICTURES_ENABLED`: the document request carries live code programs (model-written interactive pictures, #895, D-480) to a
    * client that declared it can run them. Off unless set to `1`, and refused outside `dev`, `ci` and `local`: stage and live never serve one.
    */
   readonly livePicturesEnabled: boolean;
-  /** Ask orders (a short Scroll made for a person's question, D-218) Quartermaster may make per UTC day; 0 turns them off. */
-  readonly supplyAskDailyCap: number;
-  /** Ask orders one person may have made per UTC day. */
-  readonly supplyAskPersonDailyCap: number;
   /** Quick answers (a short unchecked answer about selected words, D-253) the world may have per UTC day; 0 turns them off. */
   readonly supplyQuickAnswerDailyCap: number;
   /** Quick answers one person may ask per UTC day. */
   readonly supplyQuickAnswerPersonDailyCap: number;
-  /** Branches of threads Quartermaster may order per UTC day (D-049); 0 turns scenario Create off. */
-  readonly supplyScenarioDailyCap: number;
-  /** Branches one thread may have ordered per UTC day (D-076, T3 Q8). */
-  readonly supplyScenarioThreadDailyCap: number;
   /**
    * `KS_REASONING_ROOM_ENABLED`: residents may speak unprompted (D-162). The API schedules their checks only when it
    * is on, so a world that leaves it off queues nothing. The worker reads the same variable.
@@ -236,8 +226,6 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly supplyGrowthDailyCap: number;
   /** `KS_SUPPLY_GROWTH_ENABLED`: the gap loop notices content running out and proposes recipes for it (D-414). Off unless set. */
   readonly supplyGrowthEnabled: boolean;
-  /** `KS_MADE_TO_ORDER_ENABLED`: the Scrolls made for one person or one branch (You asked, What if, Another perspective). Off unless set to `1`, in every world (D-436). */
-  readonly madeToOrderEnabled: boolean;
   /** `KS_SUPPLY_GAP_DEPTH_TARGET`: released explanations a planet should have before the gap loop stops calling it shallow (D-414). */
   readonly supplyGapDepthTarget: number;
   /** `KS_SUPPLY_GAP_MAX_ROUNDS`: how many failed production rounds (a rejected take, recipes that all ended) reject a gap (D-414). */
@@ -246,10 +234,6 @@ export interface WorkerConfig extends ReleaseIdentity {
   readonly topicGrowthEnabled: boolean;
   /** `KS_TOPIC_GROWTH_MAX_PER_SYSTEM`: the most topics (servable or not) a system may hold before growth stops adding to it (D-422). */
   readonly topicGrowthMaxPerSystem: number;
-  /** Ask orders (a short Scroll made for a person's question, D-218) Quartermaster may make per UTC day; 0 turns them off. */
-  readonly supplyAskDailyCap: number;
-  /** Ask orders one person may have made per UTC day. */
-  readonly supplyAskPersonDailyCap: number;
   /** Quick answers (a short unchecked answer about selected words, D-253) the world may have per UTC day; 0 turns them off. */
   readonly supplyQuickAnswerDailyCap: number;
   /** Quick answers one person may ask per UTC day. */
@@ -498,14 +482,6 @@ const supplyGrowthCapVariable = z.coerce.number().int().min(0).max(500).default(
 const supplyGrowthEnabledVariable = z.enum(['0', '1']).default('0');
 
 /**
- * `KS_MADE_TO_ORDER_ENABLED`: the Scrolls made to order (D-436): "You asked" (an ask order, a short Scroll made for a question a
- * person asks from a Scroll), "What if" and "Another perspective" (a branch inside a content thread). One switch turns all three off:
- * while it is not `1` nothing makes them (the API refuses every command that would, the worker ends every job that would) and the app
- * shows no way in. Off by default in every world, `local` included. Reading one that already exists is not refused.
- */
-const madeToOrderEnabledVariable = z.enum(['0', '1']).default('0');
-
-/**
  * Worlds that may serve live code pictures (`KS_LIVE_PICTURES_ENABLED=1`, #895, D-480): dev, and the two worlds of tests. Stage and live
  * refuse the setting, whatever a settings file says: the owner chose dev only for now.
  */
@@ -539,15 +515,6 @@ const topicGrowthEnabledVariable = z.enum(['0', '1']).default('0');
 const topicGrowthMaxPerSystemVariable = z.coerce.number().int().min(1).max(500).default(12);
 
 /**
- * `KS_SUPPLY_ASK_DAILY_CAP`: how many ask orders (a short Scroll made for one person's question, each one writer call
- * and at most one repair a take) Quartermaster may make per UTC day for the whole world. It is counted apart from every
- * other Create cap. 0 turns ask orders off. Default 20 in `local`, 0 in every other world (D-218).
- */
-const supplyAskDailyCapVariable = z.coerce.number().int().min(0).max(500).optional();
-/** `KS_SUPPLY_ASK_PERSON_DAILY_CAP`: the ask orders one person may have made per UTC day. Default 5 (D-218). */
-const supplyAskPersonCapVariable = z.coerce.number().int().min(1).max(100).default(5);
-
-/**
  * `KS_SUPPLY_QUICK_ANSWER_DAILY_CAP`: how many Quick answers (at most six paid model attempts each: the writer, its support check, one rewrite and its check) the whole world may
  * have per UTC day, counted from a ledger that names no person. 0 turns them off, and a person then sees an honest "not
  * available". Default 20 in `local`, 0 in every other world (D-253).
@@ -556,19 +523,6 @@ const supplyQuickAnswerDailyCapVariable = z.coerce.number().int().min(0).max(500
 /** `KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP`: the Quick answers one person may ask per UTC day. Default 10 (D-253). */
 const supplyQuickAnswerPersonCapVariable = z.coerce.number().int().min(1).max(100).default(10);
 
-/**
- * `KS_SUPPLY_SCENARIO_DAILY_CAP`: how many branches of content threads (a what-if or another perspective,
- * each one writer call and at most one repair) Quartermaster may order per UTC day. It is counted apart
- * from every other Create cap. 0 turns scenario Create off. Default 20 in `local`, 0 in every other
- * world (D-049).
- */
-const supplyScenarioDailyCapVariable = z.coerce.number().int().min(0).max(500).optional();
-/**
- * `KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP`: the branches one thread may have ordered per UTC day (a what-if or another
- * perspective). Default 5 (D-076, D-211). It replaces `KS_SUPPLY_SCENARIO_THREAD_CAP`, which counted a thread's whole life;
- * that variable is no longer read.
- */
-const supplyScenarioThreadCapVariable = z.coerce.number().int().min(1).max(100).default(5);
 /**
  * `KS_COMPOSER_POLICY`: the Composer policy new decisions are made under (D-190, D-408). Default `v0`; a world moves to `v1`
  * `v2` or `v3` by configuration once its numbers and rules are deployed. Replay of a stored decision does not read it: a decision
@@ -698,14 +652,9 @@ export function readApiConfig(env: Environment): ApiConfig {
       KS_SUPPLY_PLANNER_CREATE_DAILY_CAP: supplyPlannerCapVariable,
       KS_SUPPLY_GROWTH_DAILY_CAP: supplyGrowthCapVariable,
       KS_SUPPLY_GROWTH_ENABLED: supplyGrowthEnabledVariable,
-      KS_MADE_TO_ORDER_ENABLED: madeToOrderEnabledVariable,
       KS_LIVE_PICTURES_ENABLED: z.enum(['0', '1']).default('0'),
-      KS_SUPPLY_ASK_DAILY_CAP: supplyAskDailyCapVariable,
-      KS_SUPPLY_ASK_PERSON_DAILY_CAP: supplyAskPersonCapVariable,
       KS_SUPPLY_QUICK_ANSWER_DAILY_CAP: supplyQuickAnswerDailyCapVariable,
       KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP: supplyQuickAnswerPersonCapVariable,
-      KS_SUPPLY_SCENARIO_DAILY_CAP: supplyScenarioDailyCapVariable,
-      KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP: supplyScenarioThreadCapVariable,
       KS_REASONING_ROOM_ENABLED: z.enum(['0', '1']).default('0'),
       KS_ROOMS_STARS_PER_DAY: positiveInteger(ROOM_STARS_PER_DAY_DEFAULT, ROOM_STARS_PER_DAY_MAX),
       KS_ROOMS_PRIVATE_MAX_MEMBERS: positiveInteger(ROOM_PRIVATE_MEMBERS_DEFAULT, ROOM_PRIVATE_MEMBERS_MAX),
@@ -734,14 +683,9 @@ export function readApiConfig(env: Environment): ApiConfig {
       'KS_SUPPLY_PLANNER_CREATE_DAILY_CAP',
       'KS_SUPPLY_GROWTH_DAILY_CAP',
       'KS_SUPPLY_GROWTH_ENABLED',
-      'KS_MADE_TO_ORDER_ENABLED',
       'KS_LIVE_PICTURES_ENABLED',
-      'KS_SUPPLY_ASK_DAILY_CAP',
-      'KS_SUPPLY_ASK_PERSON_DAILY_CAP',
       'KS_SUPPLY_QUICK_ANSWER_DAILY_CAP',
       'KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP',
-      'KS_SUPPLY_SCENARIO_DAILY_CAP',
-      'KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP',
       'KS_REASONING_ROOM_ENABLED',
       'KS_ROOMS_STARS_PER_DAY',
       'KS_ROOMS_PRIVATE_MAX_MEMBERS',
@@ -795,14 +739,9 @@ export function readApiConfig(env: Environment): ApiConfig {
     supplyPlannerCreateDailyCap: parsed.KS_SUPPLY_PLANNER_CREATE_DAILY_CAP,
     supplyGrowthDailyCap: parsed.KS_SUPPLY_GROWTH_DAILY_CAP,
     supplyGrowthEnabled: parsed.KS_SUPPLY_GROWTH_ENABLED === '1',
-    madeToOrderEnabled: parsed.KS_MADE_TO_ORDER_ENABLED === '1',
     livePicturesEnabled: parsed.KS_LIVE_PICTURES_ENABLED === '1',
-    supplyAskDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_ASK_DAILY_CAP, release.world),
-    supplyAskPersonDailyCap: parsed.KS_SUPPLY_ASK_PERSON_DAILY_CAP,
     supplyQuickAnswerDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_QUICK_ANSWER_DAILY_CAP, release.world),
     supplyQuickAnswerPersonDailyCap: parsed.KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP,
-    supplyScenarioDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_SCENARIO_DAILY_CAP, release.world),
-    supplyScenarioThreadDailyCap: parsed.KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP,
     roomResidentsEnabled: parsed.KS_REASONING_ROOM_ENABLED === '1',
     roomStarsPerDay: parsed.KS_ROOMS_STARS_PER_DAY,
     privateRooms: { maxMembers: parsed.KS_ROOMS_PRIVATE_MAX_MEMBERS, perMaker: parsed.KS_ROOMS_PRIVATE_PER_MAKER },
@@ -1325,13 +1264,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         KS_SUPPLY_PLANNER_CREATE_DAILY_CAP: supplyPlannerCapVariable,
         KS_SUPPLY_GROWTH_DAILY_CAP: supplyGrowthCapVariable,
         KS_SUPPLY_GROWTH_ENABLED: supplyGrowthEnabledVariable,
-        KS_MADE_TO_ORDER_ENABLED: madeToOrderEnabledVariable,
         KS_SUPPLY_GAP_DEPTH_TARGET: supplyGapDepthTargetVariable,
         KS_SUPPLY_GAP_MAX_ROUNDS: supplyGapMaxRoundsVariable,
         KS_TOPIC_GROWTH_ENABLED: topicGrowthEnabledVariable,
         KS_TOPIC_GROWTH_MAX_PER_SYSTEM: topicGrowthMaxPerSystemVariable,
-        KS_SUPPLY_ASK_DAILY_CAP: supplyAskDailyCapVariable,
-        KS_SUPPLY_ASK_PERSON_DAILY_CAP: supplyAskPersonCapVariable,
         KS_SUPPLY_QUICK_ANSWER_DAILY_CAP: supplyQuickAnswerDailyCapVariable,
         KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP: supplyQuickAnswerPersonCapVariable,
         KS_SCROLL_PRODUCTION_GENERATION: positiveInteger(1, 2_147_483_647),
@@ -1367,13 +1303,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
         'KS_SUPPLY_PLANNER_CREATE_DAILY_CAP',
         'KS_SUPPLY_GROWTH_DAILY_CAP',
         'KS_SUPPLY_GROWTH_ENABLED',
-        'KS_MADE_TO_ORDER_ENABLED',
         'KS_SUPPLY_GAP_DEPTH_TARGET',
         'KS_SUPPLY_GAP_MAX_ROUNDS',
         'KS_TOPIC_GROWTH_ENABLED',
         'KS_TOPIC_GROWTH_MAX_PER_SYSTEM',
-        'KS_SUPPLY_ASK_DAILY_CAP',
-        'KS_SUPPLY_ASK_PERSON_DAILY_CAP',
         'KS_SUPPLY_QUICK_ANSWER_DAILY_CAP',
         'KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP',
         'KS_SCROLL_PRODUCTION_GENERATION',
@@ -1460,13 +1393,10 @@ export function readWorkerConfig(env: Environment): WorkerConfig {
     supplyPlannerCreateDailyCap: parsed.KS_SUPPLY_PLANNER_CREATE_DAILY_CAP,
     supplyGrowthDailyCap: parsed.KS_SUPPLY_GROWTH_DAILY_CAP,
     supplyGrowthEnabled: parsed.KS_SUPPLY_GROWTH_ENABLED === '1',
-    madeToOrderEnabled: parsed.KS_MADE_TO_ORDER_ENABLED === '1',
     supplyGapDepthTarget: parsed.KS_SUPPLY_GAP_DEPTH_TARGET,
     supplyGapMaxRounds: parsed.KS_SUPPLY_GAP_MAX_ROUNDS,
     topicGrowthEnabled: parsed.KS_TOPIC_GROWTH_ENABLED === '1',
     topicGrowthMaxPerSystem: parsed.KS_TOPIC_GROWTH_MAX_PER_SYSTEM,
-    supplyAskDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_ASK_DAILY_CAP, release.world),
-    supplyAskPersonDailyCap: parsed.KS_SUPPLY_ASK_PERSON_DAILY_CAP,
     supplyQuickAnswerDailyCap: supplyCreateDailyCap(parsed.KS_SUPPLY_QUICK_ANSWER_DAILY_CAP, release.world),
     supplyQuickAnswerPersonDailyCap: parsed.KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP,
     scrollProductionGeneration: parsed.KS_SCROLL_PRODUCTION_GENERATION,

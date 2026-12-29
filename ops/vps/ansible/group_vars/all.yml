@@ -174,23 +174,11 @@ ks_v2_supply_create_daily_cap: { dev: 10 }
 # counted apart from people's requests and never exceeds the cap above, so a person's explicit ask is
 # not starved by the Planner. A world not listed gets the default of 5.
 ks_v2_supply_planner_create_daily_cap: { dev: 5 }
-# Ask orders (a short Scroll made for one person's question, #478, D-218) that Quartermaster may make per
-# UTC day, per world (KS_SUPPLY_ASK_DAILY_CAP), counted apart from every cap above. Each is one writer take of
-# at most two paid requests. A world not listed gets 0, which turns ask orders off.
-ks_v2_supply_ask_daily_cap: { dev: 8 }
-# The ask orders one person may have made per UTC day (KS_SUPPLY_ASK_PERSON_DAILY_CAP). A world not listed gets 5.
-ks_v2_supply_ask_person_daily_cap: { dev: 5 }
 # Quick answers (a short unchecked answer about selected words, #480, D-253) the whole world may have per UTC day, per world
 # (KS_SUPPLY_QUICK_ANSWER_DAILY_CAP). Each is at most six paid model attempts (the writer, its support check, one rewrite and its check). A world not listed gets 0, which turns them off.
 ks_v2_supply_quick_answer_daily_cap: {}
 # The Quick answers one person may ask per UTC day (KS_SUPPLY_QUICK_ANSWER_PERSON_DAILY_CAP). A world not listed gets 10.
 ks_v2_supply_quick_answer_person_daily_cap: {}
-# Branches of content threads (a what-if or another perspective, #244, D-049) that Quartermaster may
-# order per UTC day, per world (KS_SUPPLY_SCENARIO_DAILY_CAP), counted apart from the caps above. Each is
-# one writer call and at most one repair. A world not listed gets 0, which turns scenario Create off.
-ks_v2_supply_scenario_daily_cap: { dev: 6 }
-# The branches one thread may have ordered per UTC day (KS_SUPPLY_SCENARIO_THREAD_DAILY_CAP, D-158). A world not listed gets 5.
-ks_v2_supply_scenario_thread_daily_cap: { dev: 5 }
 # "Make it a Reel" (Rooms v6 5.7, #966, D-500): the three limits of a UTC day on the Reels a room may ask cutroom-v2 for. They count the asks that
 # need the engine (queued, being made or made; never a failed one, never a Reel the library already held), and each Reel costs about $0.3 to $0.6
 # (D-464), so they are the owner's to change: edit a value and deploy. KS_ROOMS_REEL_PERSON_DAILY_CAP, KS_ROOMS_REEL_ROOM_DAILY_CAP and

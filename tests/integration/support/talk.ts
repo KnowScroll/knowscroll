@@ -24,7 +24,6 @@ import {
   conversationUseCases,
   searchTalk,
   socialUseCases,
-  threadGuest,
   threadUseCases,
 } from '@knowscroll/backend/modules/social/nest-providers';
 import { seedPerson, type FixturePerson } from './fixtures.js';
@@ -72,7 +71,6 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     /** A search the database may spend only `limitMs` on. */
     hurriedSearch: (limitMs: number) => searchTalk({ ...threadDeps, limitMs }),
     /** What the scenarios module may do inside a thread. */
-    guest: threadGuest(threadDeps),
   };
 }
 

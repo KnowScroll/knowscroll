@@ -362,7 +362,6 @@ export async function geographyWorld(
       checkPlanner: makeCheckPlannerRecordingRun({ store: plannerStore, now }),
       checkGeography: makeCheckGeographyRecordingRun({ store: geographyStore, now }),
       checkSupply: () => Promise.resolve('unavailable' as const),
-      checkScenarios: () => Promise.resolve('unavailable' as const),
       checkRooms: () => Promise.resolve('unavailable' as const),
       checkComposer: () => Promise.resolve('unavailable' as const),
     });

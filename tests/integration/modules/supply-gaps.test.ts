@@ -44,7 +44,7 @@ import { extractResearch } from '../../../packages/backend/src/infrastructure/re
 import { recordFoundPage } from '../../../packages/backend/src/modules/content/adapters/research-pages.js';
 import { PAGE_SEARCH_POLICY } from '../../../packages/backend/src/modules/content/domain/library/page-search.js';
 import { gapKeyOf } from '../../../packages/backend/src/modules/supply/adapters/postgres-gaps.js';
-import { SCROLL_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, gate, silent, signal } from '../support/fixture-model.js';
@@ -104,7 +104,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
   async function holdPages() {
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_V4_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([researchPage(PAGE_A, 12), researchPage(PAGE_B, 6), researchPage(PAGE_C, 5)])}::jsonb, now())`.execute(
       db(),
     );

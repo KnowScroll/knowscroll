@@ -50,13 +50,7 @@ import {
   READ_GAP_RECIPES,
   READ_RECIPE_STATES,
   CHOOSE_SHARED_SCROLL_RECIPE,
-  RECORD_MADE_TO_ORDER_SCROLL,
-  READ_MADE_TO_ORDER_PRODUCTION,
-  READ_MADE_TO_ORDER_PRODUCTION_IN,
-  READ_SCROLL_EVIDENCE,
-  READ_SCROLL_SOURCE_PAGES,
   CHECK_ASSET_AUDIENCE,
-  ENQUEUE_SCROLL_PRODUCTION,
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
   READ_LIBRARY_REELS,
@@ -67,10 +61,7 @@ import {
   CATALOGUE,
   type Catalogue,
   type CheckAssetAudience,
-  type EnqueueScrollProduction,
   type ReelOrders,
-  type ReadMadeToOrderProduction,
-  type ReadOrderAudience,
   type RenderScroll,
   type ReadRevisionTopics,
 } from '../public.js';
@@ -97,14 +88,7 @@ import { admitEditorialCoverage } from './editorial-coverage.js';
 import { compileEditorialSourceFile, parseEditorialSourceFile } from './editorial-sources.js';
 import { recipeOfEditorialSourceV3 } from './scroll-compiler-v3.js';
 import { findAssetForAction, findOpenableAsset, makeAdmissionStore, readScrollReadingFacts } from './postgres-store.js';
-import {
-  makeCheckAssetAudience,
-  makeReadMadeToOrderProduction,
-  readMadeToOrderProductionIn,
-  readScrollEvidence,
-  readScrollSourcePages,
-  recordMadeToOrderScroll,
-} from './made-to-order.js';
+import { makeCheckAssetAudience } from './asset-audience.js';
 import { readAdmittedCoverageMapping, lockCurrentCoverageAuthorities } from './coverage-store.js';
 import { readContentSequence, readContentSequences, readSeriesTotal } from './content-sequence.js';
 import { makeSharePictures } from './share-picture-store.js';
@@ -174,10 +158,6 @@ export function contentProviders() {
     { provide: READ_PLAY_LEVEL, useValue: readPlayLevel },
     { provide: FIND_ASSET_FOR_ACTION, useValue: findAssetForAction },
     { provide: FIND_OPENABLE_ASSET, useValue: findOpenableAsset },
-    { provide: RECORD_MADE_TO_ORDER_SCROLL, useValue: recordMadeToOrderScroll },
-    { provide: READ_SCROLL_SOURCE_PAGES, useValue: readScrollSourcePages },
-    { provide: READ_MADE_TO_ORDER_PRODUCTION_IN, useValue: readMadeToOrderProductionIn },
-    { provide: READ_SCROLL_EVIDENCE, useValue: readScrollEvidence },
     { provide: READ_SCROLL_READING_FACTS, useValue: readScrollReadingFacts },
     { provide: READ_SCROLL_PLAY_FACTS, useValue: readScrollPlayFacts },
     { provide: READ_SENT_SCROLL_PLAY_FACTS, useValue: readSentScrollPlayFacts },
@@ -204,27 +184,13 @@ export function catalogueProviders(tokens: { readonly database: symbol }) {
   ];
 }
 
-/**
- * Reads of Scrolls ordered from code that need the database handle: where an order's production
- * stands (the resolver, in the worker) and whether a caller may read an asset (the API's document
- * read). `orderAudiences` names the token of each module that orders Scrolls; an order none of them claims is
- * open to nobody.
- */
-export function madeToOrderProviders(tokens: {
-  readonly database: symbol;
-  readonly orderAudiences?: readonly symbol[];
-}) {
+/** The check whether a caller may open an asset, for every process that opens, saves, lists or quotes one. */
+export function assetAudienceProviders(tokens: { readonly database: symbol }) {
   return [
     {
-      provide: READ_MADE_TO_ORDER_PRODUCTION,
-      inject: [tokens.database],
-      useFactory: (db: Kysely<Database>): ReadMadeToOrderProduction => makeReadMadeToOrderProduction(db),
-    },
-    {
       provide: CHECK_ASSET_AUDIENCE,
-      inject: [tokens.database, ...(tokens.orderAudiences ?? [])],
-      useFactory: (db: Kysely<Database>, ...audiences: ReadOrderAudience[]): CheckAssetAudience =>
-        makeCheckAssetAudience(db, audiences),
+      inject: [tokens.database],
+      useFactory: (db: Kysely<Database>): CheckAssetAudience => makeCheckAssetAudience(db),
     },
   ];
 }
@@ -278,17 +244,6 @@ export function sharedLibraryProviders(tokens: { readonly database: symbol }) {
         (db: Kysely<Database>) =>
         (brief: Parameters<typeof chooseScrollRecipeIn>[1], options?: Parameters<typeof chooseScrollRecipeIn>[2]) =>
           chooseScrollRecipeIn(db, brief, options),
-    },
-  ];
-}
-
-/** The sender of production jobs outside a transaction, over the process's pg-boss (the branch resolver, the operator). */
-export function scrollProductionSenderProviders(tokens: { readonly boss: symbol }) {
-  return [
-    {
-      provide: ENQUEUE_SCROLL_PRODUCTION,
-      inject: [tokens.boss],
-      useFactory: (boss: PgBoss): EnqueueScrollProduction => makeEnqueueScrollProduction(boss),
     },
   ];
 }

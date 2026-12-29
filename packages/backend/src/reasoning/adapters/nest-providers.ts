@@ -27,7 +27,6 @@ import {
   CHECK_PLANNER_RECORDING_RUN,
   CHECK_GEOGRAPHY_RECORDING_RUN,
   CHECK_SUPPLY_RECORDING_RUN,
-  CHECK_SCENARIOS_RECORDING_RUN,
   CHECK_ROOMS_RECORDING_RUN,
   CHECK_COMPOSER_RECORDING_RUN,
   PRODUCTION_REASONING_HARNESS,
@@ -244,12 +243,12 @@ export function postgresHarnessPorts(options: {
   };
 }
 
-/** The recording boundary: all six actual role owners are required. */
+/** The recording boundary: all five actual role owners are required. */
 export function personalRecordingReasoningHarnessFor(
   options: Parameters<typeof postgresHarnessPorts>[0] &
     Pick<
       PersonalRecordingHarnessPorts,
-      'checkPlanner' | 'checkGeography' | 'checkSupply' | 'checkScenarios' | 'checkRooms' | 'checkComposer'
+      'checkPlanner' | 'checkGeography' | 'checkSupply' | 'checkRooms' | 'checkComposer'
     >,
 ) {
   const engine = postgresHarnessPorts(options);
@@ -269,7 +268,6 @@ export function personalRecordingReasoningHarnessFor(
     checkPlanner: options.checkPlanner,
     checkGeography: options.checkGeography,
     checkSupply: options.checkSupply,
-    checkScenarios: options.checkScenarios,
     checkRooms: options.checkRooms,
     checkComposer: options.checkComposer,
     hashContext: canonicalSha256,
@@ -294,7 +292,6 @@ export function personalRecordingReasoningProviders(
         CHECK_PLANNER_RECORDING_RUN,
         CHECK_GEOGRAPHY_RECORDING_RUN,
         CHECK_SUPPLY_RECORDING_RUN,
-        CHECK_SCENARIOS_RECORDING_RUN,
         CHECK_ROOMS_RECORDING_RUN,
         CHECK_COMPOSER_RECORDING_RUN,
       ],
@@ -306,7 +303,6 @@ export function personalRecordingReasoningProviders(
         checkPlanner: PersonalRecordingHarnessPorts['checkPlanner'],
         checkGeography: PersonalRecordingHarnessPorts['checkGeography'],
         checkSupply: PersonalRecordingHarnessPorts['checkSupply'],
-        checkScenarios: PersonalRecordingHarnessPorts['checkScenarios'],
         checkRooms: PersonalRecordingHarnessPorts['checkRooms'],
         checkComposer: PersonalRecordingHarnessPorts['checkComposer'],
       ) => {
@@ -323,7 +319,6 @@ export function personalRecordingReasoningProviders(
           checkPlanner,
           checkGeography,
           checkSupply,
-          checkScenarios,
           checkRooms,
           checkComposer,
           model,

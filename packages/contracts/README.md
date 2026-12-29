@@ -222,7 +222,7 @@ private evidence/scores, provider outputs/errors, balances or other waiter ident
 epoch are derived from authenticated AccountScope rather than accepted from request bodies.
 Freeform text and source context remain private: the backend must construct and admit a public
 canonical brief before any shareable key, with rights, current authority and budget checks.
-No private thread/scenario inputs are declared here. Strictness applies to these new owned objects;
+No private thread inputs are declared here. Strictness applies to these new owned objects;
 canonical capabilities, session and metadata schemas are reused with their existing semantics,
 without changing legacy navigation/experience parsing or reserved discriminators.
 
@@ -467,7 +467,7 @@ friends/requests/blocks, explicit pair commands, own invite-link lifecycle,
 visibility/presence preferences and a separate permission-filtered visitor read.
 These are declarations only. No Social endpoint, database table, account lifecycle,
 server filter, presence heartbeat, projection, consumer or deployed journey is
-implemented by this package. Messaging, threads, scenarios, rooms, transport and
+implemented by this package. Messaging, threads, rooms, transport and
 provider work need separate contracts. AI is not accepted in these real-account
 person references; future participant unions must explicitly label AI.
 
@@ -1050,8 +1050,7 @@ Related: #370, #241, #242.
 `send`, caller-only `mark-read`, `mute` and `leave`. A current accepted friend may start
 one direct two-human conversation. Existing Friends/profile/invite/visibility/presence/visitor
 contracts and their partial unmounted backend remain unchanged. These declarations mount
-nothing. Group/thread invitations, content threads, snippets/anchors/block settings, scenarios (a what-if's card carries an optional
-`answer`: `making`, `unavailable` or `ready` with the assumption, the answer, up to three figures and a fixed `madeBy: 'knowscroll'`, D-211),
+nothing. Group/thread invitations, content threads, snippets/anchors/block settings, 
 rooms, typing, AI participants and Social sockets are separate phases. Never display authored
 contacts, messages or availability as real activity. Missing features stay explicitly unavailable.
 

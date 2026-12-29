@@ -11,7 +11,6 @@ import { NoticesController } from './http/notices.controller.js';
 import { MatchmakerController } from './http/matchmaker.controller.js';
 import { FeedbackController } from './http/feedback.controller.js';
 import { PlayController } from './http/play.controller.js';
-import { ScenariosController } from './http/scenarios.controller.js';
 import { ShareLandingController } from './http/share-landing.controller.js';
 import { RecordingController } from './http/recording.controller.js';
 import { FormationController } from './http/formation.controller.js';
@@ -62,7 +61,6 @@ export const apiControllers = [
   MatchmakerController,
   FeedbackController,
   PlayController,
-  ScenariosController,
   ShareLandingController,
   RegionEncounterController,
   FormationController,

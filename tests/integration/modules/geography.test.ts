@@ -77,7 +77,6 @@ describe('Geography current trusted-coverage consumer (real PostgreSQL CI fixtur
         checkPlanner: makeCheckPlannerRecordingRun({ store: plannerStore, now: base.now }),
         checkGeography: makeCheckGeographyRecordingRun({ store: geographyStore, now: base.now }),
         checkSupply: () => Promise.resolve('unavailable' as const),
-        checkScenarios: () => Promise.resolve('unavailable' as const),
         checkRooms: () => Promise.resolve('unavailable' as const),
         checkComposer: () => Promise.resolve('unavailable' as const),
       });

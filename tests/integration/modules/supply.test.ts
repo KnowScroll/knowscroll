@@ -75,9 +75,6 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
         {
           supplyCreateDailyCap: 50,
           supplyPlannerCreateDailyCap: 5,
-          supplyAskDailyCap: 20,
-          supplyAskPersonDailyCap: 5,
-          madeToOrderEnabled: true,
         },
       ],
       [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
