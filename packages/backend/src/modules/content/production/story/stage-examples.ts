@@ -15,6 +15,7 @@ export const EXAMPLE_STAGING = {
     {
       kind: 'scene',
       place: 'road',
+      year: 1772,
       light: 'dusk',
       things: { money: { is: 'coach', state: 'loaded' }, riders: { is: 'rider', look: 'robber', state: 'running' } },
       beats: [
@@ -25,6 +26,7 @@ export const EXAMPLE_STAGING = {
     {
       kind: 'scene',
       place: 'street',
+      year: 1829,
       light: 'dusk',
       things: { bank: { is: 'bank', sign: 'HEYWOOD’S BANK' }, banker: { is: 'person', look: 'gentleman' } },
       beats: [{ p: 'p3', shot: 'beside', main: 'bank', small: 'banker', now: { bank: 'vault-open' } }],
@@ -32,6 +34,7 @@ export const EXAMPLE_STAGING = {
     {
       kind: 'scene',
       place: 'mill-town',
+      year: 1853,
       light: 'day',
       things: {
         mill: { is: 'mill', state: 'working', sign: '1781' },
@@ -64,6 +67,7 @@ export const EXAMPLE_STAGING = {
     {
       kind: 'scene',
       place: 'road',
+      year: 1790,
       light: 'night',
       things: { money: { is: 'coach', state: 'loaded' } },
       beats: [{ p: 'p8', shot: 'alone', main: 'money' }],
@@ -71,6 +75,7 @@ export const EXAMPLE_STAGING = {
     {
       kind: 'scene',
       place: 'street',
+      year: 1880,
       light: 'night',
       things: { money: { is: 'house', state: 'dark' } },
       beats: [{ p: 'p9', shot: 'close', main: 'money', part: 'window', now: { money: 'lit' } }],

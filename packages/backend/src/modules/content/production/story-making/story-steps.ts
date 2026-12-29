@@ -14,6 +14,7 @@ import {
   STORY_EDITOR_VERSION,
   STORY_PLAN_VERSION,
   STORY_WRITER_VERSION,
+  SKETCH_CHECK_VERSION,
   SKETCH_WRITER_VERSION,
   THING_MAKER_VERSION,
   type Ask,
@@ -83,6 +84,7 @@ export function versionOfStep(step: string): string {
   if (step.startsWith('pictures')) return STAGE_WRITER_VERSION;
   if (step.startsWith('thing-')) return THING_MAKER_VERSION;
   if (step.startsWith('sketch-')) return SKETCH_WRITER_VERSION;
+  if (step.startsWith('right-sketch-')) return SKETCH_CHECK_VERSION;
   if (step.startsWith('seen-') || step.startsWith('right-')) return PICTURE_CHECK_VERSION;
   throw new Error(`no version is known for the story step ${step}`);
 }

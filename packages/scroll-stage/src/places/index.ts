@@ -14,6 +14,7 @@ import { laboratory } from './laboratory.js';
 import { millTown } from './mill-town.js';
 import { mountains } from './mountains.js';
 import { office } from './office.js';
+import { oldOffice } from './old-office.js';
 import type { PlaceArt } from './place.js';
 import { river } from './river.js';
 import { road } from './road.js';
@@ -43,6 +44,7 @@ export const PLACE_ART: Readonly<Record<PlaceName, PlaceArt>> = {
   'mill-town': millTown,
   mountains,
   office,
+  'old-office': oldOffice,
   river,
   road,
   room,

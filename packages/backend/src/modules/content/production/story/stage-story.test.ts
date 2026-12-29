@@ -59,6 +59,17 @@ const program = (high: number): string => `function draw(ctx, u) {
   ctx.fillStyle = '#14120D'; ctx.fillRect(120, 280, 170, 30); ctx.fillRect(120, 60, 170, 20);
   ctx.fillStyle = '#FFD83A'; ctx.fillRect(196, 280 - [${String(high)}, 4][u], 20, [${String(high)}, 4][u]);
 }`;
+/** The same lamp, and beside it one that the library lacks. */
+const WITH_OIL_LAMP = (() => {
+  const { stages, ...rest } = JSON.parse(staging('lamp', 'dark')) as { stages: object[] };
+  return JSON.stringify({
+    ...rest,
+    make: { 'oil-lamp': { words: 'an oil lamp', height: 14, rest: 'table' } },
+    stages: [{ ...stages[0], things: { lamp: { is: 'lamp' }, old: { drawn: 'oil-lamp' } } }],
+  });
+})();
+const lampOf = (high: number): string =>
+  `function draw(ctx) { ctx.fillRect(100, 300 - ${String(high)}, 40, ${String(high)}); ctx.fillRect(80, 300, 80, 20); ctx.fillRect(110, 40, 20, 10); }`;
 const GOOD = '{"p1":{"verdict":"good"},"p2":{"verdict":"good"}}';
 const FALSE = '{"p1":{"verdict":"good"},"p2":{"verdict":"false","why":"The lamp burns.","do":"A dark lamp."}}';
 
@@ -121,23 +132,6 @@ describe('staging a story', () => {
     });
   });
 
-  it('takes an answer with other names, and asks again when a picture was left out', async () => {
-    const { ask, eyes, requests } = scripted({
-      pictures: SKETCH,
-      'sketch-first-p1': program(90),
-      'right-sketch-first-p1-0': GOOD,
-    });
-    const steps: string[] = [];
-    const look: Eyes['look'] = (step) => {
-      steps.push(step);
-      const all = ['Picture p1 | a lamp | nothing', '- p2 | a hand | the thing in it'];
-      return Promise.resolve(all.slice(0, steps.length).join('\n'));
-    };
-    expect(await stageStory(ask, { ...eyes, look }, TOLD)).toMatchObject({ kind: 'staged' });
-    expect(steps).toEqual(['seen-sketch-first-p1-0-0', 'seen-sketch-first-p1-0-0-again']);
-    expect(requests.get('right-sketch-first-p1-0')).toContain('seen: a hand UNCLEAR: the thing in it');
-  });
-
   it('keeps the better staging when a repair makes it worse', async () => {
     const worse = JSON.stringify({
       stages: {
@@ -183,7 +177,7 @@ describe('staging a story', () => {
     expect(asked.at(-1)).toBe('right-1');
   });
 
-  it('draws a sketch again until the eye finds it right, and looks at no picture twice', async () => {
+  it('draws a sketch again until its program is right, and has no picture judged twice', async () => {
     const { ask, eyes, asked, requests } = scripted({
       pictures: SKETCH,
       'sketch-first-p1': program(30),
@@ -205,13 +199,10 @@ describe('staging a story', () => {
       kind: 'staged',
       verdicts: { p1: { verdict: 'good' }, p2: { verdict: 'good' } },
     });
-    expect(requests.get('sketch-first-p1-seen-1')).toContain(
-      '- u = 1: false. Somebody who does not know the story saw',
-    );
-    expect(asked.filter((step) => step.startsWith('seen-'))).toEqual([
-      'seen-sketch-first-p1-0-0',
-      'seen-sketch-first-p1-1-0',
-    ]);
+    expect(requests.get('right-sketch-first-p1-0')).toContain('p2 (u = 1): Then it goes dark.');
+    expect(requests.get('right-sketch-first-p1-0')).toContain(program(30));
+    expect(requests.get('sketch-first-p1-seen-1')).toContain('- u = 1: false. The lamp burns.');
+    expect(asked.filter((step) => step.startsWith('seen-'))).toEqual([]);
     expect(asked).not.toContain('right-0');
   });
 
@@ -233,16 +224,8 @@ describe('staging a story', () => {
   });
 
   it('looks at a thing it had to draw before the thing goes into a picture', async () => {
-    const wants = JSON.parse(staging('lamp', 'dark')) as { stages: { things: object }[] };
-    const written = JSON.stringify({
-      ...wants,
-      make: { 'oil-lamp': { words: 'an oil lamp', height: 14, rest: 'table' } },
-      stages: [{ ...wants.stages[0], things: { lamp: { is: 'lamp' }, old: { drawn: 'oil-lamp' } } }],
-    });
-    const lampOf = (high: number): string =>
-      `function draw(ctx) { ctx.fillRect(100, 300 - ${String(high)}, 40, ${String(high)}); ctx.fillRect(80, 300, 80, 20); ctx.fillRect(110, 40, 20, 10); }`;
     const { ask, eyes, asked } = scripted({
-      pictures: written,
+      pictures: WITH_OIL_LAMP,
       'thing-oil-lamp': lampOf(20),
       'right-oil-lamp-1': '{"p1":{"verdict":"unreadable","why":"It is a wheel.","do":""}}',
       'thing-oil-lamp-seen-1': lampOf(200),
@@ -255,6 +238,24 @@ describe('staging a story', () => {
       },
     });
     expect(asked).toContain('seen-oil-lamp-1-0');
+  });
+
+  it('takes an answer with other names, and asks again when a picture was left out', async () => {
+    const { ask, eyes, requests } = scripted({
+      pictures: WITH_OIL_LAMP,
+      'thing-oil-lamp': lampOf(200),
+      'right-oil-lamp-1': '{"p1":{"verdict":"good"}}',
+      'right-0': GOOD,
+    });
+    const steps: string[] = [];
+    const look: Eyes['look'] = (step) => {
+      steps.push(step);
+      const all = ['Picture p1 | a lamp | nothing', '- p2 | a hand | the thing in it'];
+      return Promise.resolve(all.slice(0, steps.length - 1).join('\n'));
+    };
+    expect(await stageStory(ask, { ...eyes, look }, TOLD)).toMatchObject({ kind: 'staged' });
+    expect(steps).toEqual(['seen-oil-lamp-1-0', 'seen-oil-lamp-1-0-again', 'seen-0-0']);
+    expect(requests.get('right-0')).toContain('seen: a hand UNCLEAR: the thing in it');
   });
 
   it('tells the story without a thing that nobody recognises after three drawings', async () => {

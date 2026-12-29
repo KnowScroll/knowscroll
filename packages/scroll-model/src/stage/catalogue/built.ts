@@ -11,7 +11,7 @@ export const BUILT = {
     parts: { door: [0.5, 0.18], window: [0.3, 0.45], treasure: [0.4, 0.22] },
     outside: true,
     words: 'a house',
-    note: 'town is a brick town house of 1700 to 1900; cottage is thatched, in old countryside; timber is a wooden town house with a porch, of about 1900; modern is a plain house of today; treasure is a town house at night with a strongbox in its large lit window',
+    note: 'town is a brick town house; cottage is small and thatched, with one floor, only for old countryside; timber is a wooden house of two floors with a porch; modern is a plain house of two floors; treasure is a town house at night with a strongbox in its large lit window',
   },
   bank: {
     size: [176, 204],
@@ -132,7 +132,7 @@ export const BUILT = {
     states: ['down', 'up', 'falling'],
     canBeThread: true,
     words: 'a lift in its shaft',
-    note: 'an elevator, or the cage of a mine; cage is iron and open, of 1850 to 1950, cabin is of today; falling is with its cable broken',
+    note: 'an elevator, or the cage of a mine; cage is iron and open, cabin is closed; falling is with its cable broken',
   },
   railing: {
     size: [152, 36],
@@ -148,7 +148,7 @@ export const BUILT = {
     lettering: 8,
     canBeThread: true,
     words: 'a neon sign',
-    note: 'of after 1920, over a bar, a hotel, a shop or a show; the sign is the word in its tubes',
+    note: 'over a bar, a hotel, a shop or a show; the sign is the word in its tubes',
   },
   windmill: { size: [110, 160], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a windmill' },
   bridge: {
@@ -207,7 +207,7 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'galley is an old ship with oars; barge carries bales; man-of-war is a sailing ship with guns; warship is of iron, after 1890',
+    note: 'galley is an old ship with oars; barge carries bales; man-of-war is a sailing ship with guns; warship is of iron',
   },
   train: {
     size: [250, 78],
@@ -236,7 +236,7 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'a truck',
-    note: 'of today; lorry pulls a long trailer, box is a box van for parcels and furniture',
+    note: 'lorry pulls a long trailer, box is a box van for parcels and furniture',
   },
   snowmobile: {
     size: [96, 50],

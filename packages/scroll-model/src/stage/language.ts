@@ -104,6 +104,8 @@ export type Shot = SceneBeat['shot'];
 export const SceneStage = z.strictObject({
   kind: z.literal('scene'),
   place: z.enum(PLACE_NAMES),
+  /** The year it plays in, below zero before Christ. Left out when the text gives no time: how the tides work. */
+  year: z.number().int().min(-10_000).max(2100).optional(),
   light: z.enum(LIGHTS),
   weather: z.enum(WEATHERS).default('clear'),
   moon: z.enum(MOONS).default('crescent'),
@@ -203,10 +205,15 @@ export type SketchStage = z.infer<typeof SketchStage>;
 export const Stage = z.discriminatedUnion('kind', [SceneStage, MapStage, SketchStage]);
 export type Stage = z.infer<typeof Stage>;
 
+/** The colour of the thread. Yellow, unless the story itself says of what colour the thing is: the red paper clip. */
+export const THREAD_COLOURS = ['yellow', 'red', 'blue', 'green', 'white'] as const;
+export type ThreadColour = (typeof THREAD_COLOURS)[number];
+
 export const Staging = z.strictObject({
   language: z.literal(STAGE_LANGUAGE_VERSION),
-  /** The one yellow thing: the thing, place or part the story is about. It is in the first picture and in the last. */
+  /** The one bright thing: the thing, place or part the story is about. It is in the first picture and in the last. */
   thread: StageId,
+  colour: z.enum(THREAD_COLOURS).default('yellow'),
   stages: z.array(Stage).min(STAGE_LIMITS.stages.min).max(STAGE_LIMITS.stages.max),
   /** The drawings of the things that were made for this story, so that a document needs nothing from outside. */
   drawings: z.array(Drawing).max(6),

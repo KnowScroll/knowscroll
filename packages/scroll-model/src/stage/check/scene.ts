@@ -1,8 +1,8 @@
-import { THING_NAMES, THINGS, type ThingEntry } from '../catalogue/index.js';
+import { isOfYear, THING_NAMES, THINGS, yearsInWords, yearsOf, type ThingEntry } from '../catalogue/index.js';
 import type { Drawing } from '../drawing.js';
 import type { LibraryThing, SceneBeat, SceneStage, Thing } from '../language.js';
 import { STAGE_LIMITS } from '../language.js';
-import { PLACES } from '../places.js';
+import { PLACE_NAMES, PLACES, settingOf, type PlaceEntry } from '../places.js';
 import type { Faults } from './fault.js';
 import type { StagedParagraph } from './fault.js';
 import { saysNumber, saysWords } from './said.js';
@@ -83,6 +83,36 @@ function checkFits(id: string, thing: LibraryThing, stage: SceneStage, faults: F
   }
 }
 
+/** Nothing stands in a picture before it was made, or long after it was gone. */
+function checkYear(stage: SceneStage, faults: Faults): void {
+  const { year } = stage;
+  if (year === undefined) return;
+  const place: PlaceEntry = PLACES[stage.place];
+  const sameKind = PLACE_NAMES.filter((name) => {
+    const other: PlaceEntry = PLACES[name];
+    return settingOf(name) === place.setting && isOfYear(other.years, year);
+  });
+  if (place.years !== undefined && !isOfYear(place.years, year))
+    faults
+      .at('place')
+      .add(`"${stage.place}" is of ${yearsInWords(place.years)}, and this stage plays in ${year}`, sameKind);
+  for (const [id, thing] of Object.entries(stage.things)) {
+    if ('drawn' in thing) continue;
+    const looks = THINGS[thing.is].looks ?? [];
+    const look = thing.look ?? looks[0];
+    const years = yearsOf(thing.is, look);
+    if (years === undefined || isOfYear(years, year)) continue;
+    const called = look === undefined ? `"${thing.is}"` : `"${thing.is}" as "${look}"`;
+    const fitting = looks.filter((each) => isOfYear(yearsOf(thing.is, each), year));
+    faults
+      .at('things', id)
+      .add(
+        `${called} is of ${yearsInWords(years)}, and this stage plays in ${year}: ${fitting.length === 0 ? 'show something else' : 'take a look that fits'}`,
+        fitting,
+      );
+  }
+}
+
 function checkThings(stage: SceneStage, drawings: readonly Drawing[], faults: Faults): void {
   const made = drawings.map((drawing) => drawing.id);
   for (const [id, thing] of Object.entries(stage.things)) {
@@ -160,6 +190,7 @@ export function checkScene(
   faults: Faults,
 ): void {
   checkThings(stage, drawings, faults);
+  checkYear(stage, faults);
   const ids = Object.keys(stage.things);
   stage.beats.forEach((beat, index) => {
     const where = faults.at('beats', index);

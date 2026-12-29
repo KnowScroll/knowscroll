@@ -29,6 +29,7 @@ export const PERSON_LOOKS = [
   'roman-citizen',
   'knight',
 ] as const;
+export type PersonLook = (typeof PERSON_LOOKS)[number];
 
 /** People and animals. */
 export const LIVING = {
@@ -59,13 +60,14 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: 'one figure; man, woman, gentleman, lady and worker are dressed as in about 1800 to 1940; soldier and officer are fighting men of about 1800 to 1900, not of older or newer wars; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; knight is a knight in armour of the Middle Ages; robed is of antiquity and the Middle Ages; modern-man, modern-woman and youth are of today; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them',
+    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in the coats of the nineteenth century; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
   },
   crowd: {
     size: [176, 66],
     rest: 'ground',
     looks: [
       'people',
+      'women',
       'workers',
       'soldiers',
       'sailors',
@@ -79,7 +81,7 @@ export const LIVING = {
     count: [3, 100],
     travels: true,
     words: 'a crowd',
-    note: 'people, workers, soldiers, sailors and gentlemen are of 1800 to 1940; modern-people are of today; ancient-people and ancient-soldiers are of Rome, Greece and other ancient lands; medieval-soldiers are of the Middle Ages',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen',
   },
   portrait: {
     size: [84, 100],
@@ -89,7 +91,7 @@ export const LIVING = {
     parts: { eyes: [0.66, 0.62], mouth: [0.7, 0.42] },
     faces: true,
     words: 'a face from the side',
-    note: 'head and shoulders, large; only a shape, never a likeness; the looks are those of a person, with their times',
+    note: 'head and shoulders, large; only a shape, never a likeness; the looks are those of a person',
   },
   hand: {
     size: [96, 110],
@@ -107,7 +109,6 @@ export const LIVING = {
     travels: true,
     outside: true,
     words: 'a rider on a horse',
-    note: 'robber, soldier and messenger are of about 1700 to 1900; ancient-soldier is a horseman of Rome or Greece; knight is of the Middle Ages',
   },
   horse: { size: [80, 68], rest: 'ground', states: ['standing', 'running'], travels: true, words: 'a horse' },
   dog: { size: [40, 30], rest: 'ground', states: ['standing', 'running', 'asleep'], travels: true, words: 'a dog' },

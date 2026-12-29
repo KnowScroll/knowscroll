@@ -17,6 +17,7 @@ export function coverOf({ staging }: Pick<Scroll, 'staging'>): Staging {
   return {
     language: STAGE_LANGUAGE_VERSION,
     thread: staging.thread,
+    colour: staging.colour,
     stages: [stage],
     drawings: staging.drawings.filter((drawing) => used.has(drawing.id)),
   };

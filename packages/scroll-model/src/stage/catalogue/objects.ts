@@ -29,7 +29,7 @@ export const OBJECTS = {
     states: ['running', 'stopped', 'broken'],
     canBeThread: true,
     words: 'a clock or a watch',
-    note: "pocket-watch is also any small timekeeper that travels, such as a ship's chronometer; an alarm-clock is of after 1870",
+    note: "pocket-watch is also any small timekeeper that travels, such as a ship's chronometer",
   },
   lamp: {
     size: [40, 78],
@@ -73,6 +73,7 @@ export const OBJECTS = {
     lettering: 12,
     canBeThread: true,
     words: 'a sheet of paper',
+    note: 'page is any paper: a deed, a patent, a law; ticket is a printed ticket to a show, never a vote; chart has a line that rises, only for a number that grew',
   },
   pen: {
     size: [80, 18],

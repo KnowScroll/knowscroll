@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { STORY_EDITOR_VERSION, STORY_WRITER_VERSION, THING_MAKER_VERSION } from '../story/index.js';
+import {
+  STORY_EDITOR_VERSION,
+  STORY_WRITER_VERSION,
+  SKETCH_CHECK_VERSION,
+  THING_MAKER_VERSION,
+} from '../story/index.js';
 import { itemsOf, versionOfStep } from './story-steps.js';
 
 describe('the steps of a story', () => {
@@ -7,6 +12,7 @@ describe('the steps of a story', () => {
     expect(versionOfStep('edit')).toBe(STORY_EDITOR_VERSION);
     expect(versionOfStep('edit-mended')).toBe(STORY_WRITER_VERSION);
     expect(versionOfStep('thing-boat-seen-1-mended')).toBe(THING_MAKER_VERSION);
+    expect(versionOfStep('right-sketch-first-p4-0')).toBe(SKETCH_CHECK_VERSION);
     expect(() => versionOfStep('sing')).toThrow('no version');
   });
 

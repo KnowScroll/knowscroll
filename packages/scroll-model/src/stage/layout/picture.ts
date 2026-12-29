@@ -1,5 +1,5 @@
 import type { Drawing } from '../drawing.js';
-import type { Stage, Staging } from '../language.js';
+import type { Stage, Staging, ThreadColour } from '../language.js';
 import type { Picture, StageFrame } from './frame.js';
 import { mapAt, prepareMap, type PreparedMap } from './map.js';
 import { clamp } from './measure.js';
@@ -15,6 +15,7 @@ type PreparedStage =
 export interface PreparedStaging {
   readonly stages: readonly { readonly first: number; readonly beats: number; readonly stage: PreparedStage }[];
   readonly beats: number;
+  readonly colour: ThreadColour;
 }
 
 function prepareStage(stage: Stage, drawings: readonly Drawing[], thread: string): PreparedStage {
@@ -35,7 +36,7 @@ export function prepareStaging(staging: Staging): PreparedStaging {
     first += stage.beats.length;
     return prepared;
   });
-  return { stages, beats: first };
+  return { stages, beats: first, colour: staging.colour };
 }
 
 function frameOf(stage: PreparedStage, position: number, slide: number): StageFrame {
@@ -70,11 +71,12 @@ export function pictureAt(staging: PreparedStaging, position: number, slide = 0)
   const stage = staging.stages[at];
   if (stage === undefined) throw new Error('a staging without stages');
   const inside = beat - stage.first;
+  const { colour } = staging;
   const under = underTitle(frameOf(stage.stage, inside, slide), position);
   const next = staging.stages[at + 1];
   const leaving = inside - (stage.beats - 1);
-  if (next === undefined || leaving <= TEAR.from) return { under, over: null };
+  if (next === undefined || leaving <= TEAR.from) return { colour, under, over: null };
   const torn = clamp((leaving - TEAR.from) / (TEAR.to - TEAR.from), 0, 1);
   const frame = frameOf(next.stage, 0, slide);
-  return torn === 1 ? { under: frame, over: null } : { under, over: { frame, torn } };
+  return torn === 1 ? { colour, under: frame, over: null } : { colour, under, over: { frame, torn } };
 }

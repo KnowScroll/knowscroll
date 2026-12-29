@@ -49,6 +49,13 @@ describe('the drawing of a sketch', () => {
         expect(pen.marks.some((mark) => mark.includes(YELLOW))).toBe(tone === 'thread');
       }
   });
+  it('puts the colour of the story in the place of yellow', () => {
+    const pen = new CheckingPen();
+    drawPicture(pen, { ...pictureAt(staged('thread', 'paper'), 1, 0), colour: 'red' }, VIEW);
+    expect(pen.finish()).toEqual([]);
+    expect(pen.marks.some((mark) => mark.includes(YELLOW))).toBe(false);
+    expect(pen.marks.some((mark) => mark.includes('#D2412B'))).toBe(true);
+  });
   it('writes the names of its parts, and the number of its paragraph', () => {
     const written = (position: number) => {
       const pen = new CheckingPen();

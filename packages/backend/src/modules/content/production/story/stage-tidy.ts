@@ -124,6 +124,13 @@ const tidySketch = ({ sheet, words, thread }: Fields, beats: readonly Json[]): J
   ),
 });
 
+/** "1846", "about 1846" and "490 BC" are years too. */
+function yearOf(given: Json): Json {
+  if (typeof given !== 'string') return given;
+  const year = Number(/\d{1,4}/u.exec(given)?.[0]);
+  return Number.isNaN(year) ? given : /BC/u.test(given) || given.startsWith('-') ? -year : year;
+}
+
 export function tidyStage(stage: Json, text: TextOfStory): Json {
   if (!isFields(stage)) return stage;
   const kind = kindOf(stage);
@@ -133,6 +140,7 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
     const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing)]));
     return {
       ...stage,
+      ...(stage.year === undefined ? {} : { year: yearOf(stage.year) }),
       kind,
       things,
       beats: beats.map((beat) => tidyNow(tidySceneBeat(beat, Object.keys(things)), given)),

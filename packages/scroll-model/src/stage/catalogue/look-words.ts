@@ -7,6 +7,7 @@ import type { ThingName } from './index.js';
 export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, string>>>> = {
   crowd: {
     people: 'a crowd of people',
+    women: 'a crowd of women',
     workers: 'a crowd of workers',
     soldiers: 'a crowd of soldiers',
     sailors: 'a crowd of sailors',

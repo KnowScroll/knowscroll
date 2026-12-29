@@ -7,46 +7,63 @@ import {
   PLACES,
   SHEETS,
   STAGE_LIMITS,
+  THING_NAMES,
   THINGS,
   TRAVELLERS,
   WEATHERS,
+  yearsInWords,
+  yearsOf,
   type PlaceEntry,
   type ThingEntry,
+  type ThingName,
 } from '@knowscroll/scroll-model/stage';
 
 /** The stage language as text for a model. The lists come from the language itself, so the guide cannot promise what the checker refuses. */
 
 const either = (choices: readonly string[]): string => choices.join(' | ');
 
-function thingLine(name: string, entry: ThingEntry): string {
+/** Each look, with its years when it is not of any time. */
+const lookOf = (name: ThingName, look: string): string => {
+  const years = yearsOf(name, look);
+  return years === undefined ? look : `${look} (${yearsInWords(years)})`;
+};
+
+function thingLine(name: ThingName, entry: ThingEntry): string {
+  const always = yearsOf(name, undefined);
   const told = [
     `state: ${either(entry.states)}`,
-    ...(entry.looks === undefined ? [] : [`look: ${either(entry.looks)}`]),
+    ...(entry.looks === undefined ? [] : [`look: ${either(entry.looks.map((look) => lookOf(name, look)))}`]),
     ...(entry.count === undefined ? [] : [`count: ${entry.count.join(' to ')}`]),
     ...(entry.lettering === undefined ? [] : [`sign: up to ${String(entry.lettering)} letters`]),
     ...(entry.parts === undefined ? [] : [`parts: ${Object.keys(entry.parts).join(', ')}`]),
     ...(entry.canBeThread === true ? ['can be the thread'] : []),
     ...(entry.outside === true ? ['only outdoors'] : []),
+    ...(always === undefined ? [] : [yearsInWords(always)]),
   ];
   const words = entry.note === undefined ? entry.words : `${entry.words} (${entry.note})`;
   return `- ${name}: ${words}. ${told.join('; ')}`;
 }
 
 const thingsWhere = (wanted: (entry: ThingEntry) => boolean): string =>
-  Object.entries(THINGS)
-    .filter(([, entry]) => wanted(entry))
-    .map(([name, entry]) => thingLine(name, entry))
+  THING_NAMES.filter((name) => wanted(THINGS[name]))
+    .map((name) => thingLine(name, THINGS[name]))
     .join('\n');
 
 const placeLines = (): string =>
   Object.entries(PLACES)
-    .map(([name, entry]: readonly [string, PlaceEntry]) => `${name} (${entry.setting})`)
-    .join(', ');
+    .map(([name, { setting, behind, years }]: readonly [string, PlaceEntry]) =>
+      [
+        `  ${name}: ${setting}`,
+        ...(behind === undefined ? [] : [behind]),
+        ...(years === undefined ? [] : [yearsInWords(years)]),
+      ].join('; '),
+    )
+    .join('\n');
 
 const L = STAGE_LIMITS;
 
 const SCENES = `SCENES: people and things in a place.
-{"kind": "scene", "place": "road", "light": "dusk", "weather": "clear", "things": {"money": {"is": "coach", "state": "loaded"}, "riders": {"is": "rider", "look": "robber"}}, "beats": [...]}
+{"kind": "scene", "place": "road", "year": 1750, "light": "dusk", "weather": "clear", "things": {"money": {"is": "coach", "state": "loaded"}, "riders": {"is": "rider", "look": "robber"}}, "beats": [...]}
 - "things" names everything the stage uses, once, with the state it starts in. The key is your own short word for it. At most ${String(L.thingsPerStage)}.
 - Each beat: {"p": "p2", "shot": "approach", "main": "money", "from": "riders", "now": {"riders": "running"}}
 - The shot decides where things stand. You never give a position or a size.
@@ -65,8 +82,10 @@ const SCENES = `SCENES: people and things in a place.
 - "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
 - The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
-- Places: ${placeLines()}. Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
-- Everything has to fit the year of the story. No white coat before 1880, no iron warship or electric lamp in the eighteenth century, no screen before there were any. When the right kind is not in the list, take a plain one.`;
+- Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
+- "year" is the year this stage plays in, as a number (-490 for 490 BC, your best guess when the text only says "long ago"). Leave it out when the story has no time, such as how the tides work. Things, looks and places with years beside them are refused in any other year: 1846 has no office of today and no man in modern clothes.
+- Places, with what always stands behind them:
+${placeLines()}`;
 
 const MAPS = `MAPS: places seen from above, for journeys and for things that spread. Use one when where it happened matters.
 {"kind": "map", "land": "inland", "light": "night", "places": {"home": {"name": "Manchester", "where": "middle", "as": "mills"}, "bury": {"name": "Bury", "where": "north", "as": "town"}}, "beats": [...]}

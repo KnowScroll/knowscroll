@@ -90,6 +90,22 @@ describe('checking a staging', () => {
     expect(faults(staging(lamp, 'keeper')).join()).toContain('has nothing yellow on it');
   });
 
+  it('lets nothing stand in a year in which it was not there, and says what was', () => {
+    const inYear = (year: number, stage: object = {}) => check(staging({ ...lamp, year, ...stage }), TEXT);
+    expect(inYear(1900).ok).toBe(true);
+    expect(inYear(1200)).toMatchObject({
+      faults: [
+        { at: 'stages.0.things.lamp', choices: [] },
+        { at: 'stages.0.things.keeper', choices: expect.arrayContaining(['knight', 'robed']) as unknown },
+      ],
+    });
+    // Without a look it is drawn in its first one, which has a time too.
+    const plain = { lamp: { is: 'lighthouse' }, keeper: { is: 'person' } };
+    expect(inYear(2020, { things: plain })).toMatchObject({ faults: [{ at: 'stages.0.things.keeper' }] });
+    expect(inYear(1700, { place: 'mill-town' })).toMatchObject({
+      faults: expect.arrayContaining([expect.objectContaining({ at: 'stages.0.place' })]) as unknown,
+    });
+  });
   it('refuses a picture that does not change', () => {
     const paragraphs = [...TEXT, { id: 'p3', text: 'It stayed out.', quote: false }];
     const again = { ...lamp, beats: [...lamp.beats, { ...lamp.beats[1], p: 'p3' }] };

@@ -1,6 +1,6 @@
 import type { ThingName } from '../catalogue/index.js';
 import type { Drawing } from '../drawing.js';
-import type { MapBeat, MapPlace, MapStage, SketchStage } from '../language.js';
+import type { ThreadColour, MapBeat, MapPlace, MapStage, SketchStage } from '../language.js';
 import type { Light, Moon, PlaceName, Weather } from '../places.js';
 import type { SketchTone } from '../marks.js';
 
@@ -156,6 +156,8 @@ export type StageFrame = SceneFrame | MapFrame | SketchFrame;
 
 /** What the reader sees at one reading position: one stage, or one that tears open to show the next. */
 export interface Picture {
+  /** What the drawings paint yellow is the thread of the story, and gets this colour. */
+  readonly colour: ThreadColour;
   readonly under: StageFrame;
   readonly over: { readonly frame: StageFrame; readonly torn: number } | null;
 }

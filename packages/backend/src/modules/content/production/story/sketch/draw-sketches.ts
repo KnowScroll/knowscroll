@@ -1,13 +1,14 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { SketchDrawing, SketchStage, Staging } from '@knowscroll/scroll-model/stage';
 import { askOnce, type Ask } from '../ask.js';
-import { lookAt, type Eyes, type Looked } from '../look-at-pictures.js';
+import type { Eyes, Looked } from '../look-at-pictures.js';
 import { badness, pictureFaults } from '../picture-check.js';
 import type { StageWriterInput } from '../stage-writer.js';
 import { CANVAS } from './record-program.js';
+import { askWhetherSketchIsRight, readSketchVerdicts } from './sketch-check.js';
 import { askForSketch, askToMendSketch, programOf, readSketch, type SketchToDraw } from './sketch-writer.js';
 
-/** A sketch that was drawn for this story, and what the eye made of it. */
+/** A sketch that was drawn for this story, and what the check made of it. */
 export interface MadeSketch {
   /** What was asked for. The same words get the same drawing again. */
   readonly asked: string;
@@ -16,7 +17,7 @@ export interface MadeSketch {
   readonly faults: readonly Fault[];
 }
 
-/** How often a sketch that somebody saw wrong is drawn again, and how good it has to be to stop before that. */
+/** How often a sketch that shows it wrong is drawn again, and how good it has to be to stop before that. */
 const REPAIRS = ['1', '2', '3'] as const;
 const GOOD_ENOUGH = 1;
 
@@ -24,7 +25,7 @@ const askedOf = ({ drawing: _, ...stage }: SketchStage): string =>
   JSON.stringify([stage.sheet, stage.words, stage.thread, stage.beats.map(({ p, shows }) => [p, shows])]);
 const withDrawing = (stage: SketchStage, drawing: SketchDrawing): SketchStage => ({ ...stage, drawing });
 
-/** Draws one sketch and looks at it, until the eye finds it right. A repair that makes it worse is thrown away. */
+/** Draws one sketch and has it checked, until it is right. A repair that makes it worse is thrown away. */
 async function drawSketch(
   ask: Ask,
   eyes: Eyes,
@@ -49,10 +50,22 @@ async function drawSketch(
       },
       mend: (reply, faults) => askToMendSketch(wanted, programOf(reply), faults),
     });
+  const check = async (answer: string, drawing: SketchDrawing, step: string): Promise<Looked> => {
+    const request = askWhetherSketchIsRight(wanted, programOf(answer));
+    const read = (reply: string) => readSketchVerdicts(reply, wanted);
+    const { result } = await askOnce(ask, { name: `right-${step}`, request, read, mend: () => request });
+    if (!result.ok) throw new Error('the model that checks the sketches gave no verdict');
+    const stills = await eyes.draw(alone(drawing));
+    return {
+      stills: new Map(stills.map(({ paragraph, jpeg }) => [paragraph, jpeg])),
+      seen: {},
+      verdicts: result.value,
+    };
+  };
   const asked = askedOf(stage);
   const first = await write(name);
   if (!first.result.ok) return { asked, drawn: null, faults: first.result.faults };
-  const looked = await lookAt(ask, eyes, story, alone(first.result.value), `${name}-0`, null);
+  const looked = await check(first.answer, first.result.value, `${name}-0`);
   let best = { answer: first.answer, drawing: first.result.value, looked };
   for (const round of REPAIRS) {
     if (badness(best.looked.verdicts) <= GOOD_ENOUGH) break;
@@ -62,7 +75,7 @@ async function drawSketch(
     }));
     const next = await write(`${name}-seen-${round}`, askToMendSketch(wanted, programOf(best.answer), faults));
     if (!next.result.ok) continue;
-    const again = await lookAt(ask, eyes, story, alone(next.result.value), `${name}-${round}`, best.looked);
+    const again = await check(next.answer, next.result.value, `${name}-${round}`);
     if (badness(again.verdicts) < badness(best.looked.verdicts))
       best = { answer: next.answer, drawing: next.result.value, looked: again };
   }

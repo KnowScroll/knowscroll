@@ -2,6 +2,7 @@ import { STAGE_WIDTH, type Picture, type StageFrame } from '@knowscroll/scroll-m
 import { chance } from '../pen/numbers.js';
 import { PAST_EDGE } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
+import { tinted } from '../pen/tinted.js';
 import { PAPER } from '../pen/tones.js';
 import { drawGround } from '../places/ground.js';
 import { drawMap } from './draw-map.js';
@@ -48,7 +49,8 @@ function tearPath(pen: Pen, torn: number, above: number, ahead: number): void {
  * Draws what the reader sees now. The pen stands with the ground at y 0 and the left edge of the picture at x 0, one unit to a unit;
  * nothing is drawn above `view.above`.
  */
-export function drawPicture(pen: Pen, { under, over }: Picture, view: FrameView): void {
+export function drawPicture(plain: Pen, { colour, under, over }: Picture, view: FrameView): void {
+  const pen = tinted(plain, colour);
   pen.save();
   pen.beginPath();
   pen.rect(-PAST_EDGE, -view.above, STAGE_WIDTH + 2 * PAST_EDGE, view.above + 1);

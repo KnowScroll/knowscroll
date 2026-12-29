@@ -302,9 +302,35 @@ describe('the pictures step', () => {
     expect(lay({ 1: stage('night', 'p2') })).toEqual(['day', 'night', 'day']);
     expect(lay({ 0: { light: 'dusk' } })).toEqual(['dusk', 'day', 'day']);
   });
+  it('wants a year for every scene of a story with a date, and nothing of another century in it', () => {
+    const dated = { ...input, paragraphs: [{ id: 'p1', text: 'In 1846 he drew a watch.', quote: false }] };
+    const faultsOf = (stage: object, more: object = {}): string => {
+      const scene = {
+        kind: 'scene',
+        place: 'old-office',
+        light: 'day',
+        things: { watch: { is: 'clock', look: 'pocket-watch' } },
+        beats: [{ p: 'p1', shot: 'alone', main: 'watch' }],
+      };
+      const read = readPictures(JSON.stringify({ thread: 'watch', stages: [{ ...scene, ...stage }], ...more }), dated);
+      return read.ok ? read.value.staging.colour : read.faults.map(({ problem }) => problem).join(' ');
+    };
+    expect(faultsOf({ year: 1846 })).toBe('yellow');
+    expect(faultsOf({ year: 'about 1846' }, { colour: 'red' })).toBe('red');
+    expect(faultsOf({})).toContain('in which "year"');
+    expect(faultsOf({ year: 1846, place: 'office' })).toContain('"office" is of after 1950');
+  });
   it('is told every thing, every place and both examples', () => {
     const { system } = askForPictures(input);
-    for (const word of ['- lighthouse:', 'underwater (floating)', 'HEYWOOD', 'bicycle pump', 'SKETCHES:'])
+    for (const word of [
+      '- lighthouse:',
+      'underwater: floating',
+      'office: indoors; office towers; after 1950',
+      'knight (1000 to 1600)',
+      'HEYWOOD',
+      'bicycle pump',
+      'SKETCHES:',
+    ])
       expect(system).toContain(word);
     // A role holds this much (`reasoning`), and a rule that is cut off is lost.
     expect(system.length).toBeLessThan(32_768);

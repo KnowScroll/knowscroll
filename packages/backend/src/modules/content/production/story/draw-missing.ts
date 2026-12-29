@@ -19,6 +19,7 @@ const SHOWROOM: Readonly<Record<Drawing['rest'], PlaceName>> = {
 const alone = (drawing: Drawing): Staging => ({
   language: STAGE_LANGUAGE_VERSION,
   thread: 'thing',
+  colour: 'yellow',
   stages: [
     {
       kind: 'scene',

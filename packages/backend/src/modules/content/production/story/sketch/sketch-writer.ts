@@ -115,15 +115,12 @@ export function readSketch(recorded: Recorded, { stage, story }: SketchToDraw): 
     return { ok: false, faults: [{ at: 'the program', problem: `nothing is yellow; ${story.thread.object} must be` }] };
   const kept = SketchDrawing.safeParse(drawing);
   if (kept.success) return { ok: true, value: kept.data };
-  return {
-    ok: false,
-    faults: [
-      {
-        at: 'the program',
-        problem: `it draws ${String(drawing.marks.length)} shapes; at most ${String(SKETCH_LIMITS.marks)}, so make it simpler`,
-      },
-    ],
-  };
+  const { length } = drawing.marks;
+  const problem =
+    length > SKETCH_LIMITS.marks
+      ? `it draws ${String(length)} shapes; at most ${String(SKETCH_LIMITS.marks)}, so make it simpler`
+      : 'it draws far outside the sheet, or one path with too many corners';
+  return { ok: false, faults: [{ at: 'the program', problem }] };
 }
 
 /** Yellow means the thread. What a program made yellow without it becomes sand; null when the thread should be there and nothing is yellow. */

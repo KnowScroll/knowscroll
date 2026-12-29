@@ -2,7 +2,17 @@
  * The picture of a Scroll: the language it is written in, what it may show, the layout and the words for a screen reader. Drawing it is
  * the work of `@knowscroll/scroll-stage`; checking it is done before a Scroll is stored, by `@knowscroll/scroll-model/admission`.
  */
-export { isThingName, PERSON_LOOKS, THING_NAMES, THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
+export {
+  isThingName,
+  PERSON_LOOKS,
+  THING_NAMES,
+  THINGS,
+  yearsInWords,
+  yearsOf,
+  type ThingEntry,
+  type ThingName,
+  type Years,
+} from './catalogue/index.js';
 export { describeStaging } from './describe.js';
 export { boundsOf, Drawing, MARKS_OF_THING, type StillMark } from './drawing.js';
 export * from './language.js';

@@ -7,7 +7,8 @@ import { drawPerson } from './person/index.js';
 /** Who a crowd of each kind is made of. */
 const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   people: ['man', 'woman', 'gentleman', 'lady', 'worker', 'man', 'woman', 'boy', 'old-man'],
-  workers: ['worker', 'farmer', 'worker', 'woman', 'worker', 'cook'],
+  women: ['woman', 'lady', 'woman', 'old-woman', 'woman', 'girl'],
+  workers: ['worker', 'worker', 'man', 'woman', 'worker'],
   soldiers: ['soldier'],
   sailors: ['sailor'],
   gentlemen: ['gentleman', 'gentleman', 'man', 'gentleman', 'old-man'],

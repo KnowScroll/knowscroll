@@ -6,6 +6,7 @@ import { WORLD } from './world.js';
 
 export type { Rest, ThingEntry } from './entry.js';
 export { PERSON_LOOKS } from './living.js';
+export { isOfYear, yearsInWords, yearsOf, type Years } from './years.js';
 
 const catalogue = { ...LIVING, ...BUILT, ...OBJECTS, ...WORLD } as const;
 
