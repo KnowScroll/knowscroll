@@ -13,8 +13,11 @@ export interface StoredRevision {
   readonly provenance: unknown;
 }
 
-/** Which stored provenance kind goes with which production record: a person's authored Scroll, or a model's. */
-const LINEAGE: Readonly<Record<string, string>> = { authored_editorial: 'authored-editorial', generated: 'model' };
+/** Which production records go with which stored provenance kind: a person's authored Scroll, or a model's, made here or carried in. */
+const LINEAGE: Readonly<Record<string, readonly string[]>> = {
+  authored_editorial: ['authored-editorial'],
+  generated: ['model', 'carried'],
+};
 const SUPPORTED: readonly string[] = ['documented', 'synthesis'];
 
 /** Every `scroll-document.v4` is a true story. It is the framing a factual v3 has, so a Scroll and the Reel made from it stay one truth. */
@@ -31,7 +34,7 @@ export function coverageTargetOfParagraphs(row: StoredRevision, ref: CoverageRef
   const { scroll } = read;
   const record = evidence.data;
   if (
-    LINEAGE[row.provenance_kind] !== record.production.kind ||
+    LINEAGE[row.provenance_kind]?.includes(record.production.kind) !== true ||
     record.schemaVersion !== row.provenance_version ||
     scroll.assetId !== ref.assetId ||
     scroll.revision !== ref.assetRevision ||

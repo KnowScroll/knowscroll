@@ -53,6 +53,16 @@ on failures (five).
 
 The job names the run of the plan that was followed. The evidence names the last answer of every step version, and the ledger has all of them.
 
+## Carrying a finished story in (D-538)
+
+`carrying/` is the operator's `content carry-story <file>`: a story that was finished outside of this world goes into its library, held for review. It asks no model and reads no page.
+
+- `carried-story.ts` is the form of the file and what can be checked of it without a database: the pages are whole and are the recipe's, the words hold no wrong figure, copy or quotation, every picture was judged, the link picture has the right size.
+- `carry-story.ts` is one transaction under the locks a job takes: the recipe's session lock (`storyLockOf`), the job's row, the asset. It opens the next take, compiles with `scrollOfStory`, stores with `storeHeld`, and places the story with `placeByRecipe`. A dry run does all of it and rolls it back.
+- The evidence says `carried` and the job's receipt says `operator`. Nothing says that a model of this world wrote it.
+
+**Weak:** who made it, and in which steps, is the word of the file. A word that was changed by hand and breaks no rule of code is not noticed; the review is what stands between it and a reader.
+
 ## Regeneration (D-197)
 
 `content regenerate --only <keys>` sends the next take of a recipe whose Scroll is served. `store.create` lets a take follow one that was rejected
@@ -218,7 +228,8 @@ one pass at a time under a session advisory lock (the operator's `content propos
 ## Publication: topic attribution and coverage
 
 `completeWriterPublication` is private to production and has no consumer/composition attribution
-port. It requires the current live production scope, the locked writer-stage job and actual
+port. (A story carried in from a file is proven another way, see above; both match the stored job with its recipe
+in `publication-record.ts`.) It requires the current live production scope, the locked writer-stage job and actual
 successful `closeProductionRun`. After its publication callback stores the immutable revision and
 marks the exact job published, unexported helpers match the current policy, target asset and
 revision, explanation identity, admitted Scroll status, document/provenance hashes, model

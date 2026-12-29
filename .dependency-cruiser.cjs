@@ -40,6 +40,7 @@ const compositionRoots = [
   // The Scroll production consumer and the operator's library commands compose the production use case (#239).
   '^apps/worker/src/production-jobs\\.ts$',
   '^apps/worker/src/library-operator\\.ts$',
+  '^apps/worker/src/carry-operator\\.ts$',
   '^apps/worker/src/supply-operator\\.ts$',
   // The recipe commands compose the production harness and the stored-recipe use cases (#674, D-412).
   '^apps/worker/src/recipes-operator\\.ts$',

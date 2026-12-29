@@ -91,7 +91,7 @@ const SCENES = `SCENES: people and things in a place.
   in-hand (main): a small thing in an open hand.
   share (part, when, then): some of a hundred people inside the light: {"shot": "share", "part": 17, "when": "1801", "then": {"part": 54, "when": "1891"}}. Only for a percentage in the text. "inside": "town" puts them inside a town wall.
   quote: only for a paragraph that is a quotation. The words fill the screen and the place goes dark behind them.
-- "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. This is where the story happens: use it often.
+- "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. Use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
 - The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
 - Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
@@ -104,7 +104,7 @@ const MAPS = `MAPS: places seen from above, for journeys and for things that spr
 - "land": ${either(LANDS)}. "where": ${either(DIRECTIONS)}, with "far": true for further out. "as": ${either(MAP_LOOKS)}. Places can be ${either(MAP_STATES)}.
 - Each beat: {"p": "p7", "show": ["home", "bury"], "now": {"bury": "smoking"}}, and one of these when the text says so: "travel": {"by": "coach", "from": "home", "to": "bury"} (${either(TRAVELLERS)}); "joins": [["bury", "home"]]; "ring": {"around": "home", "text": "12 miles"}; "villages": 280.
 - A journey by ship needs the land "open-sea": there every place has its own shore.
-- At most ${String(L.mapPlaces)} places. Directions must be true.`;
+- At most ${String(L.mapPlaces)} places, each a town, a house or a point: never the land, the island or the country itself. Directions must be true.`;
 
 const SKETCHES = `SKETCHES: pictures drawn for this story alone. Take one for how a thing works: a machine cut open, a wall inside a body, the sea and the moon from the side. Take one too for a page that turns on something the list has not got, seen from near: the one gap in a wall of little pictures, two men who push a shirt down a hole in the ground. Most stories have a sketch on two to six pages, and none has only sketches. None for how a thing works when the text does not say it.
 {"kind": "sketch", "sheet": "paper", "words": "a pump, cut open from top to bottom", "thread": true, "beats": [{"p": "p5", "shows": "..."}, ...]}
@@ -115,7 +115,7 @@ const SKETCHES = `SKETCHES: pictures drawn for this story alone. Take one for ho
 - Choose the one moment of the page that matters. When steam fills a tube and then turns to water, one beat has steam in it and the next one water.
 - "sheet": ${either(SHEETS)} is what lies behind it.
 - "thread": true only when these pages tell of the yellow thing itself. Never put it where the text speaks of another thing.
-- Show only what the text says about how it works. A sketch that shows it wrong is worse than none.`;
+- Show only what the text says about how it works.`;
 
 const WORDS_IN_PICTURES = `WORDS IN PICTURES. Almost none.
 - "label": {"on": "lamp", "text": "Eilean Mòr"} puts one name or date beside one thing: what this thing is called, never how it is or why. At most ${String(L.labelLetters)} letters, and it must stand in the text. Use a label on one page of four at most. A sketch has no label: whoever draws it names its parts.

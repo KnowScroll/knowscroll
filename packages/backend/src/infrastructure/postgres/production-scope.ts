@@ -50,6 +50,19 @@ function disabled() {
   return { kind: 'refused', refusal: { kind: 'production_disabled' } } as const;
 }
 
+/** The generation of a root as it stands, for a row that records it and runs nothing. */
+export async function readProductionGeneration(
+  tx: Transaction<Database>,
+  scopeId: ProductionScopeId = 'scroll-supply',
+): Promise<number> {
+  const { generation } = await tx
+    .selectFrom('reasoning.production_scopes')
+    .select('generation')
+    .where('id', '=', scopeId)
+    .executeTakeFirstOrThrow();
+  return generation;
+}
+
 /** A scope is bound to one root: a harness for the rooms scope refuses Scroll supply's authority, and the reverse. */
 function validAuthority(authority: ProductionAuthority, scopeId: ProductionScopeId): boolean {
   return authority.scopeId === scopeId && Number.isInteger(authority.generation) && authority.generation > 0;

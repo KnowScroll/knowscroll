@@ -41,22 +41,26 @@ const CheckRecord = z.strictObject({
 /** What one stored Scroll rests on: the passages, where they come from, which paragraph cites which, and how it was made. Never served. */
 export const SCROLL_EVIDENCE_SCHEMA = 'scroll-provenance.v4';
 
-/** How a Scroll was made. A model makes it in steps, and each step says which version of it ran, on which model, in which attempt. */
+/** The run that made a Scroll in steps: which version of each step ran, on which model, in which attempt. */
+export const MakingRun = z.strictObject({
+  runId: OpaqueId,
+  steps: z
+    .array(
+      z.strictObject({
+        version: z.string().regex(/^[a-z][a-z0-9.-]{1,63}$/u),
+        model: z.string().min(1).max(80),
+        attemptId: OpaqueId,
+      }),
+    )
+    .min(1)
+    .max(32),
+});
+
 const HowMade = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('model'),
-    runId: OpaqueId,
-    steps: z
-      .array(
-        z.strictObject({
-          version: z.string().regex(/^[a-z][a-z0-9.-]{1,63}$/u),
-          model: z.string().min(1).max(80),
-          attemptId: OpaqueId,
-        }),
-      )
-      .min(1)
-      .max(32),
-  }),
+  /** Made in this world: its attempts are in this world's ledger. */
+  MakingRun.extend({ kind: z.literal('model') }),
+  /** Made by models outside of this world and carried in by an operator: the file said so, and no ledger here can prove it. */
+  MakingRun.extend({ kind: z.literal('carried') }),
   z.strictObject({ kind: z.literal('authored-editorial'), reference: OpaqueId }),
   z.strictObject({ kind: z.literal('fixture'), label: z.string().min(1).max(200) }),
 ]);

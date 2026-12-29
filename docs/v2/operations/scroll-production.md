@@ -260,6 +260,35 @@ story is never released by the release policy. Releasing it retires the older Sc
 
 What to read for: whether each paragraph says what its passages say, whether the pictures show what the paragraph tells, and whether it is a true story and not a list.
 
+## Carrying in a story that was finished elsewhere (D-538)
+
+A story finished outside of the world, in a `carried-story.v1` file, goes into the library without a model being asked. It is stored **held**, and only `content release` serves it.
+
+```sh
+node dist/operator.js content carry-story <file> --dry-run       # the same checks and the same storing, and nothing is kept
+node dist/operator.js content carry-story <file>                 # carried: held for review, with its asset id and revision
+node dist/operator.js content carry-story <file> --with-doubts   # also when a picture was called false or unreadable, or was never judged
+```
+
+It uses the shared database only and prints one line of JSON. Exit status is 0 for `carried`, `would_carry` and `already_carried` (the same file again changes nothing), and 2 for `refused`, with its codes:
+
+| Code | Meaning |
+|---|---|
+| `file_unreadable`, `file_invalid:<where>` | No JSON, or not a carried story. |
+| `unknown_recipe`, `pages_of_another_recipe` | No recipe of this world has the key (or it was retired), or the recipe asks for other pages than the ones that were read. |
+| `production_version_refused` | It was made by the steps of another production version. |
+| `research_integrity`, `evidence_insufficient` | A page is not what was read, or holds too little. |
+| `story_facts:<where>` | A figure, a copied run of words or a quotation that the cited passages do not bear out. |
+| `scroll_invalid:<where>` and other codes with a place | The document or its pictures break a rule of the format. |
+| `picture_false:<p>`, `picture_unreadable:<p>`, `picture_unchecked:<p>` | Look at the picture of that paragraph first; `--with-doubts` takes it as it is. |
+| `share_picture_refused` | The picture for links is no JPEG of 1200 by 630. |
+| `recipe_has_story`, `recipe_waits_for_review`, `recipe_in_production` | The recipe has a story, or one on its way. |
+| `topic_retired`, `recipe_stopped` and other reasons of `production-status` | The recipe takes no story any more. |
+| `asset_withdrawn`, `asset_conflict` | The Scroll of the recipe was withdrawn, or is not what the next revision needs. |
+| `attribution_conflict`, `coverage_…` | It cannot be given its topic or its coverage. |
+
+The file is taken at its word for who made the story and for what models said of its facts and pictures. Read it at the gate as any other. The release policy never releases it by itself.
+
 ## The review gate (S-1e, D-138)
 
 Every Scroll of the library gets a factual read by a person before anyone is served it (D-123). The gate is that read, however the job was sent: the operator's library run, `produce-scroll`, Create or a retry. It shows stories only: a Scroll of an older format that was still held is not listed and cannot be released.
@@ -541,7 +570,7 @@ All four refuse worlds other than `local`, `ci`, `dev` and `stage`, use the shar
 | `sensitive` | The catalogue puts its topic in a sensitive category (all of Human body and History), its words match the data file (`domain/release-sensitive-data.ts`: medicine, health, law, finance, political or religious history, current events, safety, or a year from 2023 to 2100), the topic is not in the catalogue, or a raise was recorded against it. |
 | `topic_not_approved` | No live approval of its topic. |
 | `unreadable`, `unmapped` | The stored document does not read, or no coverage mapping is active at its head. |
-| `facts_not_checked` | The evidence names no fact check of this build's version. |
+| `facts_not_checked` | The evidence names no fact check of this build's version, or the story was carried in from a file (D-538). |
 
 **Turning it on is the owner's decision.** The steps are then: approve the first topics with `approve-topic`; set `KS_CONTENT_AUTO_RELEASE_ENABLED=1` (and, if five a day is wrong, `KS_CONTENT_AUTO_RELEASE_DAILY_CAP`) in the world's worker environment file and restart the worker; watch `content policy status` and the `content.release_policy_released` and `content.release_policy_swept` log lines. **Turning it off:** set the switch to `0` and restart the worker. A Scroll the policy released that should not have been: `withdraw` it (the asset stops being served everywhere, nobody can ask or get a quick answer from it any more, its topic's approval is revoked so nothing more of the topic is released unread, and who withdrew it and when is kept in `content.release_withdrawals`). `withdraw` leaves a Scroll you released yourself alone.
 

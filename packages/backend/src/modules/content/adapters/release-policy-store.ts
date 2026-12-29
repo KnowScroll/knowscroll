@@ -139,6 +139,7 @@ export const releasePolicyStore = {
             and mapping.status = 'active') as flag) mapped
       cross join lateral (select exists (select 1 from content.asset_provenance evidence
         where evidence.asset_id = review.asset_id and evidence.revision = review.revision
+          and evidence.provenance->'production'->>'kind' = 'model'
           and evidence.provenance->'production'->'steps' @> ${JSON.stringify([{ version: options.factCheckVersion }])}::jsonb) as flag) facts
       where review.state = 'held' and revision.document_version = ${SCROLL_SCHEMA} ${only} ${ready} ${paging}
       order by ${order}

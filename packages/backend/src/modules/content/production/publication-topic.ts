@@ -1,7 +1,5 @@
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { Scroll } from '@knowscroll/scroll-model';
-import { ScrollEvidence } from '@knowscroll/scroll-model/internal';
 import { MINIMAX_MODELS } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { productionTransactionOf } from '../../../infrastructure/postgres/index.js';
@@ -10,14 +8,7 @@ import type {
   ProductionReasoningHarness,
   ProductionScopeTx,
 } from '../../../reasoning/public.js';
-import { coverageHeadPorts } from '../adapters/coverage-store.js';
-import { inAdmissionTransaction } from '../adapters/postgres-store.js';
-import { readStoredScroll } from '../adapters/stored-scroll.js';
-import { makeStoredRecipes } from '../adapters/stored-recipes.js';
-import { attributePrimaryTopic } from '../adapters/topic-attribution.js';
-import { admitRecipeCoverage } from '../application/admit-recipe-coverage.js';
-import { codeRecipeOf } from '../application/recipe-book.js';
-import type { BookRecipe } from '../domain/library/generated.js';
+import { placeByRecipe, readStoredPublication, type StoredPublication, type StoringJob } from './publication-record.js';
 import { SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
 import { STORY_PLAN_VERSION } from './story/index.js';
 
@@ -46,129 +37,20 @@ export function isSentAttempt(attempt: { readonly state: string }): boolean {
   return attempt.state !== 'reserved' && attempt.state !== 'not_sent';
 }
 
-/** A published generated revision whose job, recipe, document and writer attempts all agree. */
-interface VerifiedPublication {
-  readonly recipe: PublicationRecipe;
-  readonly assetId: string;
-  readonly revision: number;
-}
+type PlanRun = Extract<StoredPublication['production'], { kind: 'model' }>['steps'][number];
 
-/** What publication needs of the recipe a job ran: its identity, its planet and its angles. From the plan or from `content.recipes`. */
-type PublicationRecipe = Pick<
-  BookRecipe,
-  'key' | 'assetId' | 'explanationUnitId' | 'topicId' | 'facetId' | 'supportingFacetId'
->;
-
-type PublishedRevisionRow = NonNullable<Awaited<ReturnType<typeof readPublishedRevision>>>;
-
-async function readPublishedRevision(
-  tx: Transaction<Database>,
-  jobId: string,
-  writerRunId: string,
-  generation: number,
-) {
-  // The revision is served now (the asset's current revision) or held for review (D-138): the gate keeps a
-  // held revision away from the current-revision pointer, and attribution and coverage are decided for it all the same.
-  return tx
-    .selectFrom('content.scroll_production_runs as job')
-    .innerJoin('content.asset_revisions as revision', (join) =>
-      join.onRef('revision.asset_id', '=', 'job.asset_id').onRef('revision.revision', '=', 'job.asset_revision'),
-    )
-    .innerJoin('content.assets as asset', 'asset.id', 'revision.asset_id')
-    .leftJoin('content.revision_reviews as review', (join) =>
-      join.onRef('review.asset_id', '=', 'revision.asset_id').onRef('review.revision', '=', 'revision.revision'),
-    )
-    .innerJoin('content.asset_provenance as provenance', (join) =>
-      join
-        .onRef('provenance.asset_id', '=', 'revision.asset_id')
-        .onRef('provenance.revision', '=', 'revision.revision'),
-    )
-    .select([
-      'job.topic',
-      'job.policy_version',
-      'job.target_revision',
-      sql<boolean>`job.claims is not null`.as('claims_present'),
-      sql<boolean>`job.writer_output is not null`.as('writer_output_present'),
-      'job.outcomes',
-      'revision.asset_id',
-      'revision.revision',
-      'revision.explanation_unit_id',
-      'revision.document_sha256',
-      'revision.document_version',
-      'provenance.provenance_version',
-      'revision.document',
-      'provenance.provenance',
-    ])
-    .where('job.id', '=', jobId)
-    .where('job.state', '=', 'published')
-    .where('job.policy_version', '=', SCROLL_PRODUCTION_V4_VERSION)
-    .where('job.writer_run_id', '=', writerRunId)
-    .where('job.scope_generation', '=', generation)
-    .where('revision.provenance_kind', '=', 'generated')
-    .where('asset.kind', '=', 'scroll')
-    .where((eb) =>
-      eb.or([
-        eb.and([eb('asset.status', '=', 'admitted'), eb('asset.revision', '=', eb.ref('revision.revision'))]),
-        eb('review.state', '=', 'held'),
-      ]),
-    )
-    .executeTakeFirst();
-}
-
-/** What a stored Scroll and its evidence say about who made it, or `undefined` when one of them is not what it should be. */
-function storedLineage(
-  row: PublishedRevisionRow,
-): { readonly document: Scroll; readonly evidence: ScrollEvidence; readonly production: PlanRun } | undefined {
-  const document = readStoredScroll(row.document);
-  const evidence = ScrollEvidence.safeParse(row.provenance).data;
-  if (document === undefined || evidence?.production.kind !== 'model') return undefined;
-  // A story is made in many runs. The one the job names is its plan's, and the plan is the first step of the record.
-  const { runId, steps } = evidence.production;
-  const [plan] = steps;
-  return plan === undefined ? undefined : { document, evidence, production: { runId, ...plan } };
-}
-
-interface PlanRun {
-  readonly runId: string;
-  readonly model: string;
-  readonly attemptId: string;
-  readonly version: string;
-}
-
-/** The stored document and provenance are the recipe's, at the revision the job targeted. */
-function matchesRecipe(row: PublishedRevisionRow, writerRunId: string, recipe: PublicationRecipe | undefined) {
-  if (
-    recipe === undefined ||
-    row.asset_id !== recipe.assetId ||
-    row.revision !== row.target_revision ||
-    row.explanation_unit_id !== recipe.explanationUnitId
-  )
-    return undefined;
-  const stored = storedLineage(row);
-  if (stored === undefined) return undefined;
-  const { document, evidence, production } = stored;
-  if (
-    row.document_version !== document.schemaVersion ||
-    evidence.schemaVersion !== row.provenance_version ||
-    document.assetId !== row.asset_id ||
-    document.revision !== row.revision ||
-    document.explanationUnitId !== row.explanation_unit_id ||
-    document.integrity.sha256 !== row.document_sha256 ||
-    evidence.assetId !== row.asset_id ||
-    evidence.revision !== row.revision ||
-    evidence.documentSha256 !== row.document_sha256 ||
-    production.runId !== writerRunId ||
-    production.version !== STORY_PLAN_VERSION
-  )
-    return undefined;
-  return { recipe, production };
+/** A story is made in many runs. The one the job names is its plan's, and the plan is the first step of the record. */
+function planOf({ production }: StoredPublication, writerRunId: string): PlanRun | undefined {
+  if (production.kind !== 'model' || production.runId !== writerRunId) return undefined;
+  const [plan] = production.steps;
+  return plan?.version === STORY_PLAN_VERSION ? plan : undefined;
 }
 
 /** The job's single writer receipt names exactly the sent attempt the harness accounted, and so does the record of the Scroll. */
 function matchesWriterAttempt(
   outcomes: unknown,
   attempts: readonly ProductionAttemptAccounting[],
-  production: Pick<PlanRun, 'model' | 'attemptId'>,
+  production: PlanRun,
 ): boolean {
   const one = z.tuple([AttemptIdentity]);
   const sent = one.safeParse(attempts.filter(isSentAttempt)).data;
@@ -186,37 +68,20 @@ function matchesWriterAttempt(
   );
 }
 
-/** The recipe a job's key names: the plan's, or the stored one (even a retired one: its Scroll still belongs to its planet). */
-async function recipeOfJob(tx: Transaction<Database>, key: string): Promise<PublicationRecipe | undefined> {
-  return codeRecipeOf(key) ?? (await makeStoredRecipes(tx).get(key));
-}
-
 /**
  * Missing, foreign or fixture lineage yields `undefined` and the revision stays without attribution:
  * attribution never borrows authority from an explanation ID.
  */
 async function verifyPublication(
   tx: Transaction<Database>,
-  jobId: string,
-  writerRunId: string,
-  generation: number,
+  job: StoringJob,
   attempts: readonly ProductionAttemptAccounting[],
-): Promise<VerifiedPublication | undefined> {
-  const row = await readPublishedRevision(tx, jobId, writerRunId, generation);
-  if (row === undefined || !row.claims_present || !row.writer_output_present) return undefined;
-  const recipe = matchesRecipe(row, writerRunId, await recipeOfJob(tx, row.topic));
-  if (recipe === undefined || !matchesWriterAttempt(row.outcomes, attempts, recipe.production)) return undefined;
-  return { recipe: recipe.recipe, assetId: row.asset_id, revision: row.revision };
-}
-
-/** Records the recipe's planet as the published revision's single primary topic (`attributePrimaryTopic`). */
-function attributeTopic(tx: Transaction<Database>, publication: VerifiedPublication): Promise<boolean> {
-  return attributePrimaryTopic(tx, {
-    assetId: publication.assetId,
-    revision: publication.revision,
-    topicId: publication.recipe.topicId,
-    version: ATTRIBUTION_VERSION,
-  });
+): Promise<StoredPublication | undefined> {
+  const stored = await readStoredPublication(tx, job);
+  const plan = stored === undefined ? undefined : planOf(stored, job.writerRunId);
+  if (stored === undefined || plan === undefined || !matchesWriterAttempt(stored.outcomes, attempts, plan))
+    return undefined;
+  return stored;
 }
 
 /** Adds a code-only receipt to the job so the operator can see why a published Scroll lacks metadata. */
@@ -228,37 +93,20 @@ async function recordGap(tx: Transaction<Database>, jobId: string, code: string)
 }
 
 /**
- * Admits the recipe's facet coverage for the revision, decided by code (D-033). When the document
- * cannot be bound, the Scroll stays published and readable but unmapped, and the job's outcomes say
- * why so the operator can see the gap.
- */
-async function admitCoverage(tx: Transaction<Database>, jobId: string, publication: VerifiedPublication) {
-  const outcome = await inAdmissionTransaction(tx, (admission) =>
-    admitRecipeCoverage(coverageHeadPorts, admission, publication.recipe, {
-      assetId: publication.assetId,
-      assetRevision: publication.revision,
-    }),
-  );
-  if (outcome.kind === 'not_admitted') await recordGap(tx, jobId, `coverage_${outcome.code}`);
-}
-
-/**
- * Unexported: attribution and coverage have no generic admission/read/backfill API. Only a newly
+ * Unexported: attribution and coverage have no generic admission/read/backfill API. For a story made here, only a newly
  * closed writer in completeWriterPublication below reaches this function, after the exact job is
  * published, and everything it writes shares that transaction. A Scroll that cannot be attributed
  * still publishes; the job's outcomes record `attribution_unverified` or `attribution_conflict`.
  */
 async function projectNewPublication(
   tx: Transaction<Database>,
-  jobId: string,
-  writerRunId: string,
-  generation: number,
+  job: StoringJob,
   attempts: readonly ProductionAttemptAccounting[],
 ): Promise<void> {
-  const publication = await verifyPublication(tx, jobId, writerRunId, generation, attempts);
-  if (publication === undefined) return recordGap(tx, jobId, 'attribution_unverified');
-  if (!(await attributeTopic(tx, publication))) return recordGap(tx, jobId, 'attribution_conflict');
-  await admitCoverage(tx, jobId, publication);
+  const publication = await verifyPublication(tx, job, attempts);
+  const gap =
+    publication === undefined ? 'attribution_unverified' : await placeByRecipe(tx, publication, ATTRIBUTION_VERSION);
+  if (gap !== undefined) await recordGap(tx, job.id, gap);
 }
 
 /**
@@ -295,6 +143,7 @@ export async function completeWriterPublication(
   if (accounting.kind !== 'accounted') return false;
   if ((await harness.closeProductionRun(scope, { runId: writerRunId, state: 'completed' })) !== 'closed') return false;
   await publish();
-  await projectNewPublication(tx, jobId, writerRunId, scope.authority.generation, accounting.attempts);
+  const { generation } = scope.authority;
+  await projectNewPublication(tx, { id: jobId, writerRunId, generation }, accounting.attempts);
   return true;
 }
