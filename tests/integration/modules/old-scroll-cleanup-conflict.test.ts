@@ -52,7 +52,7 @@ describe('the cleanup holds an asset left with a rejected v3, repairs the ones i
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
   const gate = () => makeReviewGate(db());
-  const standing = async () => (await readLibraryStatus(db(), [key]))[0]!;
+  const standing = async () => (await readLibraryStatus(db(), [key], 'minimax'))[0]!;
   const assetRow = () =>
     db()
       .selectFrom('content.assets')

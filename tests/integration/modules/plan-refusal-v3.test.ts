@@ -56,7 +56,7 @@ describe('A document v3 recipe whose misconception source is unreviewed (labelle
         .execute(),
     ).toEqual([]);
     // The operator's status and the Quartermaster see a recipe no take can start.
-    expect((await readLibraryStatus(database.db, ['greenhouse']))[0]).toMatchObject({ state: 'stopped' });
+    expect((await readLibraryStatus(database.db, ['greenhouse'], 'minimax'))[0]).toMatchObject({ state: 'stopped' });
   });
 });
 

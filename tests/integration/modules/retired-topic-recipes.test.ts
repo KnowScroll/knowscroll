@@ -71,7 +71,9 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
 
   it('a recipe retired by hand is stopped, says so, is never chosen and is not produced', async () => {
     const key = await storeRecipe('by-hand', PLANET, FACET);
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
+      { state: 'not_started' },
+    ]);
     expect(await retireStoredRecipe(database.db, key, 'a copy of the Scroll about the same two bulges')).toEqual({
       kind: 'retired',
       key,
@@ -87,7 +89,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
       key: 'greenhouse',
     });
 
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
       { state: 'stopped', stoppedBy: 'recipe_retired' },
     ]);
     const listed = (await listStoredRecipes(database.db, {})).find((recipe) => recipe.key === key);
@@ -108,7 +110,9 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
     const alive = await storeRecipe('alive', OTHER_PLANET.id, OTHER_PLANET.facets[0]!.id);
 
     // Before the topic is turned down, the standing is ordinary: a queued recipe may be chosen and produced.
-    expect(await readLibraryStatus(database.db, [queued as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
+    expect(await readLibraryStatus(database.db, [queued as `gen-${string}`], 'minimax')).toMatchObject([
+      { state: 'not_started' },
+    ]);
     expect(
       await chooseScrollRecipeIn(
         database.db,
@@ -134,11 +138,13 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
     expect(await runs(queued)).toHaveLength(1);
 
     // Its standing, and the standing of a recipe nothing ever started, is a stop that names the cause.
-    expect(await readLibraryStatus(database.db, [queued, waiting] as `gen-${string}`[])).toMatchObject([
+    expect(await readLibraryStatus(database.db, [queued, waiting] as `gen-${string}`[], 'minimax')).toMatchObject([
       { state: 'stopped', stoppedBy: 'topic_retired', job: 'rejected' },
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
-    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`])).toMatchObject([{ state: 'not_started' }]);
+    expect(await readLibraryStatus(database.db, [alive as `gen-${string}`], 'minimax')).toMatchObject([
+      { state: 'not_started' },
+    ]);
     const listed = await listStoredRecipes(database.db, {});
     expect(listed.find((recipe) => recipe.key === waiting)).toMatchObject({ stoppedBy: 'topic_retired' });
     expect(listed.find((recipe) => recipe.key === alive)?.stoppedBy).toBeUndefined();
@@ -182,7 +188,7 @@ describe('Recipes of a topic that was turned down, and a recipe retired by hand 
         policy_version: 'topic-growth.v1',
       })
       .execute();
-    expect(await readLibraryStatus(database.db, [key as `gen-${string}`])).toMatchObject([
+    expect(await readLibraryStatus(database.db, [key as `gen-${string}`], 'minimax')).toMatchObject([
       { state: 'stopped', stoppedBy: 'topic_retired' },
     ]);
   });

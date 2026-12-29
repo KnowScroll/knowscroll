@@ -26,26 +26,18 @@ import { SUPPLY_PORTS, supplyProviders } from '@knowscroll/backend/modules/suppl
 import { createTestDatabase, type TestDatabase } from './database.js';
 import { fixtureModel } from './fixture-model.js';
 import { recordingEntries } from './recording-harness.js';
-import type { FixtureScenario } from './fixture-model-port.js';
-import { fixtureProductionWorker } from './production-worker.js';
 import { buildFromProviders } from './providers.js';
 import { seedPerson, type FixturePerson } from './fixtures.js';
 import { scrollUseCases } from './scroll.js';
-import { orrinResearchFor } from './scroll-v2.js';
-import { orrinV3 } from './scroll-v3.js';
-import { runCommissionedJob } from './v1-recipe-world.js';
+import { runCommissionedJob } from './commissioned-story.js';
+import { answerOfStory } from './story-model.js';
+import { fixtureStoryWorker, type StoryAnswer } from './story-worker.js';
 import type { ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
 
 const capabilities = {
   ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v3', 'reel-document.v1'],
+  documentSchemas: ['scroll-document.v1', 'scroll-document.v4', 'reel-document.v1'],
 };
-
-/** What the fixture writer answers: the labelled Orrin Scroll in the document v3 reply shape, until a test sets another scenario. */
-export const validWriterAnswer = (): FixtureScenario => ({
-  kind: 'success',
-  text: JSON.stringify(orrinV3()),
-});
 
 /**
  * Quartermaster's Create over a real PostgreSQL database and pg-boss, with a labelled fixture model
@@ -56,10 +48,8 @@ export async function supplyWorld(purpose: string) {
   const database: TestDatabase<Database> = await createTestDatabase<Database>(purpose);
   await sql`update reasoning.production_scopes set enabled=true where id='scroll-supply'`.execute(database.db);
   const content = await scrollUseCases(database);
-  let writer: () => FixtureScenario = validWriterAnswer;
-  const production = fixtureProductionWorker(database, () => writer(), {
-    research: (url) => Promise.resolve(orrinResearchFor(url)),
-  });
+  let writer: StoryAnswer = answerOfStory;
+  const production = fixtureStoryWorker(database, { answer: (user) => writer(user) });
   const matchModel = fixtureModel(() => ({ kind: 'success', text: JSON.stringify({ topicId: null, facetId: null }) }), {
     label: 'supply-match-CI-fixture',
   });
@@ -134,7 +124,7 @@ export async function supplyWorld(purpose: string) {
     production,
     seedPerson: () => seedPerson(database.db),
     /** Chooses what the Scroll writer answers from now on. */
-    answerWriterWith(scenario: () => FixtureScenario) {
+    answerWriterWith(scenario: StoryAnswer) {
       writer = scenario;
     },
     async ask(person: FixturePerson, request: CreateContentRequest): Promise<string> {

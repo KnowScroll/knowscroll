@@ -85,7 +85,7 @@ describe('The review gate for library Scrolls (labelled CI fixtures, real Postgr
       .where('asset_id', '=', TOPICS[key].assetId)
       .where('revision', '=', revision)
       .executeTakeFirst();
-  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key]))[0];
+  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key], 'minimax'))[0];
 
   /** What a reader's discovery, exact reads, rendering, coverage and region reads hand out for one revision. */
   async function reachable(key: ScrollTopic, revision: number, capabilities = v2Capabilities) {

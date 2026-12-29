@@ -5,10 +5,10 @@ import {
   parseScrollTopic,
   planRefusalOf,
   productionVersionOf,
-  REQUEST_BOUND_V3_PER_TOPIC,
   requestBoundOf,
   scrollV3PlanOf,
-  SCROLL_PRODUCTION_V3_VERSION,
+  SCROLL_PRODUCTION_V4_VERSION,
+  STORY_REQUEST_BOUND,
   storedPlanRefusalOf,
 } from './topics.js';
 import { isHeldForReview } from './review-hold.js';
@@ -18,11 +18,11 @@ const stored = 'gen-heart-valves-and-blood-flow-1a2b3c4d';
 
 /** What the job queue and the job table decide from a recipe key alone, with no database: a stored recipe is a document v3 recipe (#781). */
 describe('production keys of stored recipes (D-412, #781)', () => {
-  it('runs a stored recipe as a document v3 recipe: the v3 production version and the v3 request bound', () => {
-    expect(productionVersionOf(stored)).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    expect(requestBoundOf(stored)).toBe(REQUEST_BOUND_V3_PER_TOPIC);
-    expect(satisfiesPlan(stored, 'scroll-document.v3')).toBe(true);
-    expect(satisfiesPlan(stored, 'scroll-document.v2')).toBe(false);
+  it('makes a story of a stored recipe, with the version and the request bound of one', () => {
+    expect(productionVersionOf(stored)).toBe(SCROLL_PRODUCTION_V4_VERSION);
+    expect(requestBoundOf(stored)).toBe(STORY_REQUEST_BOUND);
+    expect(satisfiesPlan(stored, 'scroll-document.v4')).toBe(true);
+    expect(satisfiesPlan(stored, 'scroll-document.v3')).toBe(false);
     // Its key-only v3 plan is a marker: no misconception, no pictures.
     expect(scrollV3PlanOf(stored)).toMatchObject({ misconception: { kind: 'none' } });
     expect(scrollV3PlanOf(stored)?.pictures).toBeUndefined();
@@ -32,8 +32,8 @@ describe('production keys of stored recipes (D-412, #781)', () => {
 
   it('decides the same for every stored key, whatever its row holds (the key alone is enough)', () => {
     for (const key of ['gen-a-11111111', 'gen-how-the-sea-rises-twice-a-day-aabbccdd']) {
-      expect(productionVersionOf(key)).toBe(SCROLL_PRODUCTION_V3_VERSION);
-      expect(requestBoundOf(key, 'question')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+      expect(productionVersionOf(key)).toBe(SCROLL_PRODUCTION_V4_VERSION);
+      expect(requestBoundOf(key, 'story', 'question')).toBe(STORY_REQUEST_BOUND);
     }
   });
 

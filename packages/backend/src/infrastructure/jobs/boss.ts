@@ -72,6 +72,7 @@ export async function applyQueueDeclarations(
     }
     const options: Omit<Queue, 'name' | 'policy' | 'partition' | 'deadLetter'> = {
       expireInSeconds: queue.policy.expireInSeconds,
+      ...(queue.policy.heartbeatSeconds === undefined ? {} : { heartbeatSeconds: queue.policy.heartbeatSeconds }),
       retryLimit: queue.policy.retryLimit,
       retryDelay: queue.policy.retryDelaySeconds,
       retryBackoff: queue.policy.retryBackoff,

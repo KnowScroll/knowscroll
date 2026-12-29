@@ -32,7 +32,7 @@ describe('Recipes planned as document v3 keep what they serve and are never comm
       .where('id', '=', TOPICS[key].assetId)
       .executeTakeFirstOrThrow();
   const standingOf = async (key: 'exoplanet-kinds' | 'seasons-elsewhere') =>
-    (await readLibraryStatus(database.db, [key]))[0];
+    (await readLibraryStatus(database.db, [key], 'minimax'))[0];
   const chosenFor = (key: 'exoplanet-kinds' | 'seasons-elsewhere') =>
     chooseScrollRecipeIn(database.db, { topicId: RECIPES[key].topicId, facetId: RECIPES[key].facetId });
 

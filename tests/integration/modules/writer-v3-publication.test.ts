@@ -306,12 +306,12 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
 
   it('reads the recipe as held, then as published and open to a new take only once the v3 revision is released', async () => {
     await produce();
-    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({ state: 'held', job: 'held' });
+    expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({ state: 'held', job: 'held' });
     // The coverage head exists, so the release guard for a document v3 lets it go.
     expect(await gate().release({ assetId: recipe.assetId, revision: 1, decidedBy: person })).toMatchObject({
       kind: 'released',
     });
-    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({
+    expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({
       state: 'published',
       assetId: recipe.assetId,
       revision: 1,
@@ -359,7 +359,7 @@ describe('A document v3 library recipe is written, held, attributed, covered, ch
       ).toMatchObject({ kind: 'rendition' });
       // The recipe's served Scroll is a document v3, so it is published and `produce-library` has nothing to queue for it; the
       // takes of the old version are not counted at the new one.
-      expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({
         state: 'published',
         assetId: recipe.assetId,
         revision: 1,

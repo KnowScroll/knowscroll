@@ -39,9 +39,6 @@ import {
   type ResolveRequest,
 } from '@knowscroll/backend/modules/supply';
 import { SUPPLY_PORTS, recoverOpenDemand, supplyProviders } from '@knowscroll/backend/modules/supply/nest-providers';
-import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import type { ScrollV3Plan } from '../../../packages/backend/src/modules/content/domain/library/plan.js';
-import { spikePlanV3 } from '../../../packages/backend/src/modules/content/production/spike-v3/plans.js';
 import { TOPICS, type ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { buildFromProviders } from '../support/providers.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -49,38 +46,22 @@ import { fixtureModel, receiptClassesOf } from '../support/fixture-model.js';
 import { recordingEntries } from '../support/recording-harness.js';
 import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } from '../support/recording-person.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
-import { fixtureProductionWorker, type QuotaScript } from '../support/production-worker.js';
+import type { QuotaScript } from '../support/production-worker.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { plannedIntent } from '../support/planned-demand.js';
 import { scrollUseCases, starterSource } from '../support/scroll.js';
-import { markLibraryV1, orrinResearchFor } from '../support/scroll-v2.js';
-import { orrinV3 } from '../support/scroll-v3.js';
-import { runCommissionedJob } from '../support/v1-recipe-world.js';
+import { lendRecipesToCreate, runCommissionedJob, takeRecipeBack } from '../support/commissioned-story.js';
+import { answerOfStory } from '../support/story-model.js';
+import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
 
 const capabilities = {
   ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v3', 'reel-document.v1'],
+  documentSchemas: ['scroll-document.v1', 'scroll-document.v4', 'reel-document.v1'],
 };
-const writerAnswer = (): FixtureScenario => ({ kind: 'success', text: JSON.stringify(orrinV3()) });
 const matchAnswer = (topicId: string | null, facetId: string | null = null): FixtureScenario => ({
   kind: 'success',
   text: JSON.stringify({ topicId, facetId }),
 });
-
-/**
- * Marks a library recipe a document v3 recipe for a test and returns the undo. The plan marks every recipe so (#787, #790) and this file
- * runs on the v1 library (`markLibraryV1`), so a test that needs a recipe Create does not own marks one. A recipe the plan marks v2 or
- * document v3 waits at the operator's review gate (D-138): Create has none of those to start.
- */
-function markScrollV3(key: ScrollTopic): () => void {
-  const recipe = RECIPES[key] as { scrollV3?: ScrollV3Plan };
-  const before = recipe.scrollV3;
-  recipe.scrollV3 = spikePlanV3('seasons');
-  return () => {
-    if (before === undefined) delete recipe.scrollV3;
-    else recipe.scrollV3 = before;
-  };
-}
 
 /**
  * Quartermaster's Create end to end (D-037): a request for a topic with no admitted content commits
@@ -88,16 +69,14 @@ function markScrollV3(key: ScrollTopic): () => void {
  * publishes; each waiter is bound under its own authority. CI fixtures only: no provider network.
  */
 describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () => {
-  // Create commissions only v1 recipes (D-138): this file tests Create on a library of v1 recipes. The job a commission starts is the real
-  // document v3 job, run by `runCommissionedJob` (support/v1-recipe-world.ts), and its end is recorded under the v1 production version (#818).
-  const restoreLibrary = markLibraryV1();
+  const restoreLibrary = lendRecipesToCreate();
   afterAll(restoreLibrary);
   let database: TestDatabase<Database>;
   let content: Awaited<ReturnType<typeof scrollUseCases>>;
   let create: CreateRequest, read: ReadRequest, list: ListRequests, cancel: CancelRequest, resolve: ResolveRequest;
   let retry: RetryRequest;
   let recordPlanned: RecordPlannedDemand;
-  let production: ReturnType<typeof fixtureProductionWorker>;
+  let production: ReturnType<typeof fixtureStoryWorker>;
   let matchModel: ReturnType<typeof fixtureModel>;
   let matchScript: (sequence: number) => FixtureScenario | Promise<FixtureScenario>;
   /** What runs once, just before the worker enters its transaction to store a verdict: a pause or a Clear in that gap. */
@@ -109,15 +88,13 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
 
   /** Builds the use cases with the given Create cap and production script. */
-  async function build(
-    options: { cap?: number; plannerCap?: number; writer?: () => FixtureScenario; quota?: QuotaScript } = {},
-  ) {
+  async function build(options: { cap?: number; plannerCap?: number; writer?: StoryAnswer; quota?: QuotaScript } = {}) {
     beforeApply = () => Promise.resolve();
     database = await createTestDatabase<Database>('supply_create');
     await sql`update reasoning.production_scopes set enabled=true where id='scroll-supply'`.execute(database.db);
     content = await scrollUseCases(database);
-    production = fixtureProductionWorker(database, options.writer ?? writerAnswer, {
-      research: (url) => Promise.resolve(orrinResearchFor(url)),
+    production = fixtureStoryWorker(database, {
+      ...(options.writer ? { answer: options.writer } : {}),
       ...(options.quota ? { quota: options.quota } : {}),
     });
     matchScript = () => matchAnswer(null);
@@ -310,7 +287,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       active: true,
     });
     expect(await produceJobs()).toHaveLength(1);
-    expect(production.fixture.calls).toHaveLength(0);
+    expect(production.asked).toEqual([]);
 
     // Production has not started: the waiter looks again later and decides nothing.
     await resolve(job(person, requestId));
@@ -333,8 +310,8 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       requestRevision: 2,
     });
     expect((await workOf(requestId)).active).toBe(false);
-    // Only the writer ran; nothing in the request path called a model.
-    expect(production.fixture.calls).toHaveLength(1);
+    // Only the makers of the story were asked; nothing in the request path called a model.
+    expect(production.asked).toContain('plan');
     expect(matchModel.calls).toHaveLength(0);
   });
 
@@ -411,7 +388,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
     expect(await status(person, requestId)).toMatchObject({ status: 'unavailable', reason: 'could_not_prepare' });
     expect((await workOf(requestId)).active).toBe(false);
     expect(await publish('tides')).toMatchObject({ kind: 'finished', result: { outcome: 'unknown' } });
-    expect(production.fixture.calls).toHaveLength(1);
+    expect(production.asked).toEqual(['plan']);
 
     // The recipe is stopped at this version: the only recipe that teaches this facet is not run again,
     // so a new request for it closes at once instead of starting anything.
@@ -439,7 +416,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
 
     it('reopens the same request and binds it when the next take publishes; a replay changes nothing', async () => {
       let writerWorks = false;
-      await build({ writer: () => (writerWorks ? writerAnswer() : { kind: 'malformed' }) });
+      await build({ writer: (user) => (writerWorks ? answerOfStory(user) : { kind: 'malformed' }) });
       const person = await seedPerson(database.db);
       const requestId = await ask(person, facet());
       expect(await publish('tides', 1)).toMatchObject({ result: { outcome: 'rejected', take: 1 } });
@@ -475,7 +452,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       await build();
       const person = await seedPerson(database.db);
       // Every recipe for this facet waits at the operator's review gate (D-138): Create has none to start.
-      const undo = markScrollV3('tides');
+      const undo = takeRecipeBack('tides');
       let requestId: string;
       try {
         requestId = await ask(person, facet());
@@ -670,7 +647,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
 
   it('takes a rejected recipe again when it is the only one that serves the brief, and binds the new waiter when take 2 publishes', async () => {
     let writerWorks = false;
-    await build({ writer: () => (writerWorks ? writerAnswer() : { kind: 'malformed' }) });
+    await build({ writer: (user) => (writerWorks ? answerOfStory(user) : { kind: 'malformed' }) });
     const facet = catalogue('earth.tides', { facetId: 'earth.tides.forcing' });
     const first = await seedPerson(database.db);
     const a = await ask(first, facet);
@@ -769,7 +746,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       expect((await status(fourth, c)).status).toBe('preparing');
     });
 
-    it('does not send a document v3 recipe job again when someone joins a group that named it before the plan marked it v3', async () => {
+    it('does not send a job again when someone joins a group whose recipe is not for Create any more', async () => {
       await build();
       const first = await seedPerson(database.db),
         second = await seedPerson(database.db);
@@ -778,8 +755,8 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
       expect(old).toMatchObject({ production_recipe: 'transformer-architecture', decision: 'create', active: true });
       await sql`delete from pgboss.job where name=${produceScrollQueue.name}`.execute(database.db);
 
-      // The plan now makes the recipe document v3: Create does not own its production (D-138).
-      const undo = markScrollV3('transformer-architecture');
+      // The recipe is not Create's any more (D-138).
+      const undo = takeRecipeBack('transformer-architecture');
       try {
         const b = await ask(second, catalogue('machine-learning.transformers'));
         const joined = await workOf(b);

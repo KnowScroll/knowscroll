@@ -8,7 +8,6 @@ import {
 } from '@knowscroll/backend/infrastructure/postgres';
 import {
   planLibraryProduction,
-  produceScrollJob,
   produceScrollSingletonKey,
   produceScrollQueue,
   ProduceScrollJobSchema,
@@ -23,7 +22,7 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ProductionReasoningHarness } from '@knowscroll/backend/reasoning';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
-import { fixtureProductionWorker, type QuotaScript } from '../support/production-worker.js';
+import { fixtureProductionWorker, oldWriterJob, type QuotaScript } from '../support/production-worker.js';
 import { answerWith } from '../support/generated-scroll.js';
 import { ResearchRefusal } from '../../../packages/backend/src/infrastructure/research/public-pages.js';
 import { productionStore } from '../../../packages/backend/src/modules/content/production/store.js';
@@ -83,10 +82,10 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
   it('publishes the recipe on a delivery, and a second delivery of the same job does nothing more', async () => {
     const p = setup(answer);
-    const first = await p.run(produceScrollJob('stars-fusion'), delivery());
+    const first = await p.run(oldWriterJob('stars-fusion'), delivery());
     expect(first).toMatchObject({ kind: 'finished', result: { outcome: 'published', revision: 1, held: true } });
     // The redelivery reports the finished job as it stands (the revision is held, as the first delivery said), and sends nothing.
-    const again = await p.run(produceScrollJob('stars-fusion'), delivery());
+    const again = await p.run(oldWriterJob('stars-fusion'), delivery());
     expect(again).toMatchObject({ kind: 'finished', result: { outcome: 'published', revision: 1 } });
     expect(again).toEqual({ ...first, result: { ...(first as { result: object }).result, held: undefined } });
     expect(p.fixture.calls).toHaveLength(1);
@@ -95,13 +94,13 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
   it('drops a job for another recipe version or for a recipe the plan does not hold, touching nothing', async () => {
     const p = setup(answer);
-    expect(
-      await p.run({ ...produceScrollJob('stars-fusion'), policyVersion: 'scroll-production.v0' }, delivery()),
-    ).toEqual({
-      kind: 'skipped',
-      reason: 'policy_version',
-    });
-    expect(await p.run(produceScrollJob('not-in-the-plan'), delivery())).toEqual({
+    expect(await p.run({ ...oldWriterJob('stars-fusion'), policyVersion: 'scroll-production.v0' }, delivery())).toEqual(
+      {
+        kind: 'skipped',
+        reason: 'policy_version',
+      },
+    );
+    expect(await p.run(oldWriterJob('not-in-the-plan'), delivery())).toEqual({
       kind: 'skipped',
       reason: 'unknown_recipe',
     });
@@ -111,15 +110,15 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
   it('completes a delivery whose job was rejected, and never runs that take again', async () => {
     const p = setup(() => ({ kind: 'malformed' }));
-    const first = await p.run(produceScrollJob('stars-fusion'), delivery());
+    const first = await p.run(oldWriterJob('stars-fusion'), delivery());
     expect(first).toMatchObject({ kind: 'finished', result: { outcome: 'rejected' } });
     const calls = p.fixture.calls.length;
-    expect(await p.run(produceScrollJob('stars-fusion'), delivery())).toMatchObject({
+    expect(await p.run(oldWriterJob('stars-fusion'), delivery())).toMatchObject({
       kind: 'finished',
       result: { outcome: 'rejected' },
     });
     expect(p.fixture.calls).toHaveLength(calls);
-    expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({
+    expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
       state: 'retryable',
       job: 'rejected',
       takes: 1,
@@ -128,11 +127,11 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
   it('leaves an attempt of unknown outcome unknown and never resends it, however often it is delivered', async () => {
     const p = setup(() => ({ kind: 'gateway_timeout' }));
-    expect(await p.run(produceScrollJob('stars-fusion'), delivery())).toMatchObject({
+    expect(await p.run(oldWriterJob('stars-fusion'), delivery())).toMatchObject({
       kind: 'finished',
       result: { outcome: 'unknown' },
     });
-    expect(await p.run(produceScrollJob('stars-fusion'), delivery())).toMatchObject({
+    expect(await p.run(oldWriterJob('stars-fusion'), delivery())).toMatchObject({
       kind: 'finished',
       result: { outcome: 'unknown' },
     });
@@ -142,9 +141,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
   it('fails a delivery when the production scope is switched off, so the job retries instead of vanishing', async () => {
     const p = setup(answer);
     await sql`update reasoning.production_scopes set enabled=false where id='scroll-supply'`.execute(database.db);
-    await expect(p.run(produceScrollJob('stars-fusion'), delivery())).rejects.toThrow(
-      'SCROLL_PRODUCTION_SCOPE_REFUSED',
-    );
+    await expect(p.run(oldWriterJob('stars-fusion'), delivery())).rejects.toThrow('SCROLL_PRODUCTION_SCOPE_REFUSED');
     expect(p.fixture.calls).toHaveLength(0);
   });
 
@@ -155,15 +152,15 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       intervalRemainingPercent: null,
       weeklyRemainingPercent: null,
     }));
-    const paused = await p.run(produceScrollJob('stars-fusion'), delivery());
+    const paused = await p.run(oldWriterJob('stars-fusion'), delivery());
     expect(paused).toMatchObject({ kind: 'finished', result: { outcome: 'paused', codes: ['quota_unavailable'] } });
     expect(p.fixture.calls).toHaveLength(0);
-    expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({
+    expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
       state: 'running',
       job: 'writer',
     });
     quotaSpent = false;
-    expect(await p.run(produceScrollJob('stars-fusion'), delivery())).toMatchObject({
+    expect(await p.run(oldWriterJob('stars-fusion'), delivery())).toMatchObject({
       kind: 'finished',
       result: { outcome: 'published' },
     });
@@ -191,14 +188,14 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       proposeProduction: () => Promise.reject(new Error('CI_CRASH_BEFORE_WRITER')),
     };
     await expect(
-      makeRunScrollProduction(p.producer({ harness: crash }), { madeToOrderEnabled: true })(
-        produceScrollJob('stars-fusion'),
+      makeRunScrollProduction(p.producer({ harness: crash }), { madeToOrderEnabled: true, arms: ['minimax'] })(
+        oldWriterJob('stars-fusion'),
         delivery(),
       ),
     ).rejects.toThrow('CI_CRASH_BEFORE_WRITER');
     expect(await runRow()).toMatchObject({ state: 'writer' });
-    expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({ state: 'running' });
-    expect(await p.run(produceScrollJob('stars-fusion'), delivery())).toMatchObject({
+    expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({ state: 'running' });
+    expect(await p.run(oldWriterJob('stars-fusion'), delivery())).toMatchObject({
       kind: 'finished',
       result: { outcome: 'published' },
     });
@@ -214,19 +211,22 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
     it('does not spend a take on a transient failure: the job waits at research and the same take publishes', async () => {
       let failure: Error | undefined = new ResearchRefusal('network_failed');
       const p = fixtureProductionWorker(database, answer, { research: research(() => failure) });
-      await expect(p.run(produceScrollJob('stars-fusion', 1), delivery())).rejects.toThrow(
+      await expect(p.run(oldWriterJob('stars-fusion', 1), delivery())).rejects.toThrow(
         'SCROLL_PRODUCTION_RESEARCH_UNAVAILABLE',
       );
       expect(p.fixture.calls).toHaveLength(0);
       expect(await runRow()).toMatchObject({ state: 'research' });
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({ state: 'running', takes: 1 });
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
+        state: 'running',
+        takes: 1,
+      });
       // A plain error (not a refusal of the sources) is a blip as well.
       failure = new Error('socket hang up');
-      await expect(p.run(produceScrollJob('stars-fusion', 1), delivery())).rejects.toThrow(
+      await expect(p.run(oldWriterJob('stars-fusion', 1), delivery())).rejects.toThrow(
         'SCROLL_PRODUCTION_RESEARCH_UNAVAILABLE',
       );
       failure = undefined;
-      expect(await p.run(produceScrollJob('stars-fusion', 1), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 1), delivery())).toMatchObject({
         kind: 'finished',
         result: { outcome: 'published', take: 1 },
       });
@@ -243,11 +243,11 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       const p = fixtureProductionWorker(database, answer, {
         research: research(() => new ResearchRefusal('soft_404')),
       });
-      expect(await p.run(produceScrollJob('stars-fusion', 1), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 1), delivery())).toMatchObject({
         kind: 'finished',
         result: { outcome: 'rejected', codes: ['soft_404'] },
       });
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
         state: 'retryable',
         takes: 1,
       });
@@ -269,23 +269,23 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
     it('publishes take 2 after take 1 was rejected, as a new business run that resends nothing', async () => {
       let answerNow = false;
       const p = setup(() => (answerNow ? answer() : rejected()));
-      expect(await p.run(produceScrollJob('stars-fusion', 1), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 1), delivery())).toMatchObject({
         kind: 'finished',
         result: { outcome: 'rejected', take: 1 },
       });
       const callsAfterFirst = p.fixture.calls.length;
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
         state: 'retryable',
         takes: 1,
       });
       // The rejected take stays final: asking for it again reports it and sends nothing.
-      expect(await p.run(produceScrollJob('stars-fusion', 1), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 1), delivery())).toMatchObject({
         result: { outcome: 'rejected' },
       });
       expect(p.fixture.calls).toHaveLength(callsAfterFirst);
 
       answerNow = true;
-      expect(await p.run(produceScrollJob('stars-fusion', 2), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 2), delivery())).toMatchObject({
         kind: 'finished',
         result: { outcome: 'published', take: 2, revision: 1 },
       });
@@ -302,46 +302,52 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
       ).map((row) => row.writer_run_id);
       expect(new Set(writerRuns).size).toBe(2);
       // The published revision waits at the review gate (a document v3 library Scroll is held); once the operator releases it, the recipe is published.
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({ state: 'held', takes: 2 });
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
+        state: 'held',
+        takes: 2,
+      });
       await release('stars-fusion');
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
         state: 'published',
         takes: 2,
       });
       // A served document v3 recipe may be regenerated (D-197), so the third take is allowed (held beside the served revision); the revision
       // it leaves held takes no further take, and no fourth take is ever allowed. (A v1 recipe took no further take once published; no v1 recipe is produced.)
-      expect(await p.run(produceScrollJob('stars-fusion', 3), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 3), delivery())).toMatchObject({
         result: { outcome: 'published', take: 3, revision: 2, held: true },
       });
-      expect(await p.run(produceScrollJob('stars-fusion', 4), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 4), delivery())).toMatchObject({
         result: { outcome: 'take_refused' },
       });
     });
 
     it('refuses a take that skips a take, and one after an unknown attempt', async () => {
       const p = setup(() => ({ kind: 'gateway_timeout' }));
-      expect(await p.run(produceScrollJob('stars-fusion', 2), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 2), delivery())).toMatchObject({
         kind: 'finished',
         result: { outcome: 'take_refused', take: 2 },
       });
       expect(await takes()).toEqual([]);
-      expect(await p.run(produceScrollJob('stars-fusion', 1), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 1), delivery())).toMatchObject({
         result: { outcome: 'unknown' },
       });
       const calls = p.fixture.calls.length;
       // The attempt may have reached the provider: no later take may start, and nothing is resent.
-      expect(await p.run(produceScrollJob('stars-fusion', 2), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 2), delivery())).toMatchObject({
         result: { outcome: 'take_refused' },
       });
       expect(p.fixture.calls).toHaveLength(calls);
       expect(await takes()).toEqual([[1, 'unknown']]);
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({ state: 'stopped', takes: 1 });
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
+        state: 'stopped',
+        takes: 1,
+      });
     });
 
     it('allows three takes in all and no fourth', async () => {
       const p = setup(rejected);
       for (const take of [1, 2, 3])
-        expect(await p.run(produceScrollJob('stars-fusion', take), delivery())).toMatchObject({
+        expect(await p.run(oldWriterJob('stars-fusion', take), delivery())).toMatchObject({
           result: { outcome: 'rejected', take },
         });
       expect(await takes()).toEqual([
@@ -349,18 +355,21 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
         [2, 'rejected'],
         [3, 'rejected'],
       ]);
-      expect((await readLibraryStatus(database.db, ['stars-fusion']))[0]).toMatchObject({ state: 'stopped', takes: 3 });
+      expect((await readLibraryStatus(database.db, ['stars-fusion'], 'minimax'))[0]).toMatchObject({
+        state: 'stopped',
+        takes: 3,
+      });
       // A fourth take is refused before anything is sent: three takes count, and none was refused with `asset_conflict` (D-439).
       const calls = p.fixture.calls.length;
-      expect(await p.run(produceScrollJob('stars-fusion', 4), delivery())).toMatchObject({
+      expect(await p.run(oldWriterJob('stars-fusion', 4), delivery())).toMatchObject({
         result: { outcome: 'take_refused' },
       });
       expect(p.fixture.calls).toHaveLength(calls);
       expect(await takes()).toHaveLength(3);
       // The take numbers go to six, to leave room for takes that were refused and do not count; the job schema and the database
       // refuse a seventh number.
-      expect(ProduceScrollJobSchema.safeParse({ ...produceScrollJob('stars-fusion'), take: 6 }).success).toBe(true);
-      expect(ProduceScrollJobSchema.safeParse({ ...produceScrollJob('stars-fusion'), take: 7 }).success).toBe(false);
+      expect(ProduceScrollJobSchema.safeParse({ ...oldWriterJob('stars-fusion'), take: 6 }).success).toBe(true);
+      expect(ProduceScrollJobSchema.safeParse({ ...oldWriterJob('stars-fusion'), take: 7 }).success).toBe(false);
       await expect(
         sql`insert into content.scroll_production_runs (id,topic,policy_version,take,target_revision,scope_generation,state,writer_run_id) values (gen_random_uuid(),'stars-fusion',${SCROLL_PRODUCTION_VERSION},7,1,1,'research',gen_random_uuid())`.execute(
           database.db,
@@ -370,11 +379,11 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
     it('plans the next take of a rejected recipe and skips one that cannot be taken again', async () => {
       const p = setup(rejected);
-      await p.run(produceScrollJob('stars-fusion', 1), delivery());
+      await p.run(oldWriterJob('stars-fusion', 1), delivery());
       const unknown = setup(() => ({ kind: 'gateway_timeout' }));
-      await unknown.run(produceScrollJob('tides', 1), delivery());
+      await unknown.run(oldWriterJob('tides', 1), delivery());
       const plan = planLibraryProduction(
-        await readLibraryStatus(database.db, ['stars-fusion', 'tides', 'greenhouse']),
+        await readLibraryStatus(database.db, ['stars-fusion', 'tides', 'greenhouse'], 'minimax'),
         {
           interactiveFirst: false,
         },
@@ -400,7 +409,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
 
     it('creates a take once however many senders ask at the same moment', async () => {
       const p = setup(rejected);
-      await p.run(produceScrollJob('stars-fusion', 1), delivery());
+      await p.run(oldWriterJob('stars-fusion', 1), delivery());
       const store = productionStore(database.db);
       const withScope = makeWithProductionScope(database.db, { enabled: true, lockTimeoutMs: 5000 });
       const authority = { scopeId: 'scroll-supply', generation: 1 } as const;
@@ -442,7 +451,7 @@ describe('Scroll production as worker jobs (CI fixture model + real PostgreSQL a
         (
           await sql<{
             state: string;
-          }>`select state from pgboss.job where name=${produceScrollQueue.name} and singleton_key=${produceScrollSingletonKey(produceScrollJob('stars-fusion'))}`.execute(
+          }>`select state from pgboss.job where name=${produceScrollQueue.name} and singleton_key=${produceScrollSingletonKey(oldWriterJob('stars-fusion'))}`.execute(
             database.db,
           )
         ).rows[0]?.state;

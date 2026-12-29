@@ -46,7 +46,7 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
     await database.drop();
   });
 
-  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key]))[0]!;
+  const statusOf = async (key: ScrollTopic) => (await readLibraryStatus(database.db, [key], 'minimax'))[0]!;
   const assetOf = (key: ScrollTopic) =>
     database.db
       .selectFrom('content.assets')
@@ -85,7 +85,7 @@ describe('regenerating a served library Scroll (labelled CI fixtures, real Postg
         takesLeft: 2,
         regeneration: 'available',
       });
-      const standing = await readLibraryStatus(database.db, [key, 'tides', 'seasons']);
+      const standing = await readLibraryStatus(database.db, [key, 'tides', 'seasons'], 'minimax');
       expect(standing.map((row) => [row.recipe, row.regeneration])).toEqual([
         [key, 'available'],
         ['tides', 'not_v2'],

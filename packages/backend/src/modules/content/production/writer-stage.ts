@@ -183,7 +183,7 @@ export function makeWriterStage(deps: WriterStageDependencies, ops: JobOperation
 
   const paused = (row: ProductionRow, code: string): ProduceScrollResult => ({
     outcome: 'paused',
-    requestBound: requestBoundOf(row.topic),
+    requestBound: requestBoundOf(row.topic, 'minimax'),
     runId: row.id,
     codes: [code],
   });

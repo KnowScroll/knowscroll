@@ -96,9 +96,9 @@ describe('the production scope has its own daily cap (D-037)', () => {
       research: (url) => Promise.resolve(orrinResearchFor(url)),
     });
     // The person cap is one request; the production scope gets through two writers and their support checks.
-    expect(await produce('stars-fusion', false, signal())).toMatchObject({ outcome: 'published' });
-    expect(await produce('tides', false, signal())).toMatchObject({ outcome: 'published' });
-    const third = await produce('greenhouse-radiation', false, signal());
+    expect(await produce('stars-fusion', false, signal(), false, 1, 'minimax')).toMatchObject({ outcome: 'published' });
+    expect(await produce('tides', false, signal(), false, 1, 'minimax')).toMatchObject({ outcome: 'published' });
+    const third = await produce('greenhouse-radiation', false, signal(), false, 1, 'minimax');
     expect(third).toMatchObject({ outcome: 'paused', codes: ['budget_scope_requests'] });
     expect(writerRequestsOf(fixture.calls)).toHaveLength(2);
     expect(fixture.calls).toHaveLength(8);

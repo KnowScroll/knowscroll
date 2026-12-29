@@ -53,13 +53,14 @@ export const SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION = `${SCROLL_PRODUCTION_V3_VE
 export const SCROLL_PRODUCTION_V4_VERSION = 'scroll-production-v4.v1';
 /** The most questions one story may ask. A good one asks about 30, one with many repairs and drawings of its own about 80. */
 export const STORY_REQUEST_BOUND = 120;
-/** The arms a queued job may name. A story takes longer than the queue waits for a job, so a person starts it (`--writer story`). */
-export const QUEUED_ARMS = ['minimax', 'anthropic'] as const;
-/** Who writes a Scroll's take: the job's identity names it (D-477). MiniMax is every job that is not another arm's. */
-export const WRITER_ARMS = [...QUEUED_ARMS, 'story'] as const;
+/**
+ * Who makes a Scroll: the job's identity names it (D-477). Every job is a `story` now (D-526). The other two are the writers of the document v3.
+ * Nothing in the product orders one any more; their code and their tests go together.
+ */
+export const WRITER_ARMS = ['story', 'minimax', 'anthropic'] as const;
 export type WriterArm = (typeof WRITER_ARMS)[number];
 /** The role id the writer's requests are counted under, for its own daily cap and failure brake (D-477 amends D-197's "same role"). */
-export const WRITER_ROLE_IDS: Readonly<Record<(typeof QUEUED_ARMS)[number], string>> = {
+export const WRITER_ROLE_IDS: Readonly<Record<Exclude<WriterArm, 'story'>, string>> = {
   minimax: 'content.scroll-writer',
   anthropic: 'content.scroll-writer.anthropic',
 };
@@ -218,13 +219,15 @@ export function planRefusalOf(key: string): 'misconception_source_unreviewed' | 
     : undefined;
 }
 
+/** Whether a job key names a recipe, of the code or a stored one, and not a Scroll ordered from code. */
+export const isRecipeKey = (key: string): boolean => parseProductionRecipe(key) !== undefined;
+
 /**
- * The production recipe version of a job key: the document v3 version for a recipe the plan marks `scrollV3`, v14 for every other
- * recipe and for a Scroll ordered from code. Every place that names a job by recipe and version asks here, so a v1 recipe's jobs are
- * untouched.
+ * The production version of a job key: the story's for every recipe, and v14 for a Scroll ordered from code, which has no writer now (D-443).
+ * Every place that names a job by recipe and version asks here.
  */
-export function productionVersionOf(key: string, arm: WriterArm = 'minimax'): string {
-  if (scrollV3PlanOf(key) === undefined) return SCROLL_PRODUCTION_VERSION;
+export function productionVersionOf(key: string, arm: WriterArm = 'story'): string {
+  if (!isRecipeKey(key) || (arm !== 'story' && scrollV3PlanOf(key) === undefined)) return SCROLL_PRODUCTION_VERSION;
   return ARM_VERSIONS[arm];
 }
 
@@ -243,7 +246,8 @@ export function writerArmOfVersion(version: string): WriterArm {
  * The most paid model requests one take of this recipe, or order, may send. An order's key does not say what it
  * answers, so a caller that has read the order passes its mode: the answer to a question is checked (D-250).
  */
-export function requestBoundOf(key: string, mode?: string): number {
+export function requestBoundOf(key: string, arm: WriterArm = 'story', mode?: string): number {
+  if (isRecipeKey(key) && arm === 'story') return STORY_REQUEST_BOUND;
   if (scrollV3PlanOf(key) !== undefined) return REQUEST_BOUND_V3_PER_TOPIC;
   return mode === 'question' ? REQUEST_BOUND_ASK_ORDER : REQUEST_BOUND_PER_TOPIC;
 }

@@ -87,9 +87,9 @@ describe('production versions: a recipe is v1 unless the plan marks it document 
     markV1('exoplanet-kinds');
     expect(SCROLL_PRODUCTION_VERSION).toBe('scroll-production.v14');
     expect(parseScrollTopic('exoplanet-kinds')).toBe('exoplanet-kinds');
-    expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_VERSION);
+    expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_VERSION);
     expect(productionVersionOf(`order-${'a'.repeat(32)}`)).toBe(SCROLL_PRODUCTION_VERSION);
-    expect(produceScrollJob('exoplanet-kinds').policyVersion).toBe(SCROLL_PRODUCTION_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 1, 'minimax').policyVersion).toBe(SCROLL_PRODUCTION_VERSION);
   });
 });
 
@@ -100,20 +100,21 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(scrollV3PlanOf(`order-${'a'.repeat(32)}`)).toBeUndefined();
     // A stored recipe is a document v3 recipe (#781): its key alone decides, and says v3.
     expect(scrollV3PlanOf(`gen-${'a'.repeat(32)}`)).toMatchObject({ misconception: { kind: 'none' } });
-    expect(productionVersionOf(`gen-${'a'.repeat(32)}`)).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    expect(requestBoundOf(`gen-${'a'.repeat(32)}`)).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+    expect(productionVersionOf(`gen-${'a'.repeat(32)}`, 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(requestBoundOf(`gen-${'a'.repeat(32)}`, 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
   });
 
   it('gives a marked recipe the v3 version, in the job it sends and the job it accepts', async () => {
     markV3('exoplanet-kinds');
     expect(scrollV3PlanOf('exoplanet-kinds')?.shape).toBe('mechanism');
-    expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V3_VERSION);
-    expect(produceScrollJob('exoplanet-kinds', 2)).toMatchObject({
+    expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 2, 'minimax')).toMatchObject({
       policyVersion: SCROLL_PRODUCTION_V3_VERSION,
       take: 2,
     });
     const run = makeRunScrollProduction(() => Promise.reject(new Error('CI: a stale job must not produce')), {
       madeToOrderEnabled: true,
+      arms: ['minimax'],
     });
     const abort = { signal: new AbortController().signal };
     expect(
@@ -168,10 +169,10 @@ describe('production versions: a recipe the plan marks document v3', () => {
       SCROLL_PRODUCTION_V3_EIGHTH_VERSION,
       SCROLL_PRODUCTION_V3_EIGHTH_ANTHROPIC_VERSION,
     ]) {
-      expect(productionVersionOf('exoplanet-kinds')).not.toBe(earlier);
+      expect(productionVersionOf('exoplanet-kinds', 'minimax')).not.toBe(earlier);
       expect(PRODUCTION_VERSIONS).not.toContain(earlier);
     }
-    expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 1, 'minimax').policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
   });
 
   it('keeps the lineage of a revision written at v1 to v8: its job and prompt pair is accepted next to the current one (D-445, D-450, D-452, D-484)', () => {
@@ -235,7 +236,7 @@ describe('production versions: a recipe the plan marks document v3', () => {
     expect(REQUEST_BOUND_V3_PER_TOPIC).toBe(16);
     expect(claimSecondsFor(REQUEST_BOUND_V3_PER_TOPIC)).toBeLessThanOrEqual(PRODUCE_SCROLL_CLAIM_SECONDS);
     markV3('exoplanet-kinds');
-    expect(requestBoundOf('exoplanet-kinds')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+    expect(requestBoundOf('exoplanet-kinds', 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
   });
 
   it('refuses a v3 plan whose misconception source no person has reviewed, as for v2', () => {
@@ -294,15 +295,15 @@ describe('takes are counted per production version, so a writer bump gives new o
   });
 
   it('reports the bound of the recipe asked about: sixteen for a library recipe, fourteen for the answer to a question, two for every other', () => {
-    expect(requestBoundOf('seasons')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
+    expect(requestBoundOf('seasons', 'minimax')).toBe(REQUEST_BOUND_V3_PER_TOPIC);
     markV1('exoplanet-kinds');
-    expect(requestBoundOf('exoplanet-kinds')).toBe(REQUEST_BOUND_PER_TOPIC);
+    expect(requestBoundOf('exoplanet-kinds', 'minimax')).toBe(REQUEST_BOUND_PER_TOPIC);
     const order = `order-${'a'.repeat(32)}` as const;
     // An order’s key does not say what it answers: the caller that read the order says so.
     expect(requestBoundOf(order)).toBe(REQUEST_BOUND_PER_TOPIC);
-    expect(requestBoundOf(order, 'what_if')).toBe(REQUEST_BOUND_PER_TOPIC);
-    expect(requestBoundOf(order, 'perspective')).toBe(REQUEST_BOUND_PER_TOPIC);
-    expect(requestBoundOf(order, 'question')).toBe(REQUEST_BOUND_ASK_ORDER);
+    expect(requestBoundOf(order, 'story', 'what_if')).toBe(REQUEST_BOUND_PER_TOPIC);
+    expect(requestBoundOf(order, 'story', 'perspective')).toBe(REQUEST_BOUND_PER_TOPIC);
+    expect(requestBoundOf(order, 'story', 'question')).toBe(REQUEST_BOUND_ASK_ORDER);
   });
 
   it('counts the support check inside an ask order’s bound: the writer and its repair, the revision a support check earns and its repair for a copied passage, and for each of the two drafts its batches of sentences and one repair of an unusable reply in the check (D-250, D-267, D-297)', () => {
@@ -331,36 +332,13 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
     requests * (10 + deadlineSeconds + 10) + 180;
   const deadlineSeconds = MINIMAX_REQUEST_TIMEOUT_MAX_MS / 1000;
 
-  it('gives a library recipe the claim of its sixteen requests, at the largest timeout (D-484)', () => {
+  it('gives a story six hours, and notices within minutes that the worker which makes it is gone (D-526)', () => {
     expect(deadlineSeconds).toBe(300);
-    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(claimNeeded(16, deadlineSeconds));
-    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBe(5300);
-    expect(produceScrollQueue.policy.expireInSeconds).toBe(5300);
-  });
-
-  it('holds the claim for the writer, its repair for support and both checks one after the other (D-484)', () => {
-    // The writer run (3), the support repair run (2), the first check (6 batches and the harness repair) and the second (3 and its repair).
-    const worst =
-      REQUEST_BOUND_V3_WRITER +
-      REQUEST_BOUND_V3_SUPPORT_REPAIR +
-      SUPPORT_CHECK_MAX_BATCHES +
-      1 +
-      SUPPORT_RECHECK_MAX_BATCHES +
-      1;
-    expect(worst).toBe(REQUEST_BOUND_V3_PER_TOPIC);
-    expect(produceScrollQueue.policy.expireInSeconds).toBeGreaterThanOrEqual(claimNeeded(worst, deadlineSeconds));
-  });
-
-  it('holds the claim of a library take for the document v3 writer’s three requests: the writer and its two repairs (D-445)', () => {
-    // One more paid request than before the second repair; the claim is sized by the take's bound, which holds it with room to spare.
-    expect(REQUEST_BOUND_V3_WRITER).toBe(1 + 2);
-    expect(REQUEST_BOUND_V3_WRITER).toBeLessThanOrEqual(REQUEST_BOUND_V3_PER_TOPIC);
-    expect(claimNeeded(REQUEST_BOUND_V3_WRITER, deadlineSeconds)).toBe(1140);
-    expect(claimNeeded(REQUEST_BOUND_V3_WRITER, deadlineSeconds)).toBeLessThanOrEqual(PRODUCE_SCROLL_CLAIM_SECONDS);
-    expect(claimSecondsFor(REQUEST_BOUND_V3_WRITER)).toBe(claimNeeded(REQUEST_BOUND_V3_WRITER, deadlineSeconds));
-    expect(produceScrollQueue.policy.expireInSeconds).toBeGreaterThanOrEqual(
-      claimNeeded(REQUEST_BOUND_V3_WRITER, deadlineSeconds),
-    );
+    expect(produceScrollQueue.policy).toMatchObject({ expireInSeconds: 6 * 3600, heartbeatSeconds: 120 });
+    // Eighty questions is a story with many repairs. If each took three minutes, the claim still holds.
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBeGreaterThan(80 * 3 * 60);
+    // pg-boss keeps no claim longer than a day.
+    expect(PRODUCE_SCROLL_CLAIM_SECONDS).toBeLessThan(24 * 3600);
   });
 
   it('gives the answer to a question, on a queue of its own, the claim of its fourteen requests', () => {
@@ -370,8 +348,8 @@ describe('how long a production delivery may hold its claim (D-198, D-267, D-297
     expect(produceAnswerQueue.policy.expireInSeconds).toBe(4660);
   });
 
-  it('keeps the two queues alike in everything but the claim, so the same consumer serves both', () => {
-    const { expireInSeconds: scrollClaim, ...scrollPolicy } = produceScrollQueue.policy;
+  it('keeps the two queues alike in everything but how long a claim holds, so the same consumer serves both', () => {
+    const { expireInSeconds: scrollClaim, heartbeatSeconds: _, ...scrollPolicy } = produceScrollQueue.policy;
     const { expireInSeconds: answerClaim, ...answerPolicy } = produceAnswerQueue.policy;
     expect(answerPolicy).toEqual(scrollPolicy);
     expect(answerClaim).not.toBe(scrollClaim);
@@ -386,10 +364,9 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION).toBe('scroll-production-v3.v9.sonnet');
     // The harness bounds a run's policy version at 32 characters and the job payload at 64.
     expect(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION.length).toBeLessThanOrEqual(32);
-    expect(productionVersionOf('exoplanet-kinds')).toBe(SCROLL_PRODUCTION_V3_VERSION);
     expect(productionVersionOf('exoplanet-kinds', 'minimax')).toBe(SCROLL_PRODUCTION_V3_VERSION);
     expect(productionVersionOf('exoplanet-kinds', 'anthropic')).toBe(SCROLL_PRODUCTION_V3_ANTHROPIC_VERSION);
-    expect(produceScrollJob('exoplanet-kinds', 1).policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
+    expect(produceScrollJob('exoplanet-kinds', 1, 'minimax').policyVersion).toBe(SCROLL_PRODUCTION_V3_VERSION);
     expect(produceScrollJob('exoplanet-kinds', 2, 'anthropic')).toEqual({
       v: 1,
       recipe: 'exoplanet-kinds',
@@ -398,7 +375,7 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
     });
     // The queue keeps one job per recipe, version and take: the two writers' takes never share one.
     expect(produceScrollSingletonKey(produceScrollJob('exoplanet-kinds', 1, 'anthropic'))).not.toBe(
-      produceScrollSingletonKey(produceScrollJob('exoplanet-kinds', 1)),
+      produceScrollSingletonKey(produceScrollJob('exoplanet-kinds', 1, 'minimax')),
     );
   });
 
@@ -426,13 +403,13 @@ describe('the Sonnet writer arm of the production version (D-477)', () => {
       produced.push(args);
       return Promise.resolve({ outcome: 'published' } as never);
     };
-    const without = makeRunScrollProduction(produce, { madeToOrderEnabled: true });
+    const without = makeRunScrollProduction(produce, { madeToOrderEnabled: true, arms: ['minimax'] });
     expect(await without(job, abort)).toEqual({ kind: 'skipped', reason: 'writer_unavailable' });
     expect(produced).toHaveLength(0);
-    const holding = makeRunScrollProduction(produce, { madeToOrderEnabled: true, anthropicWriterEnabled: true });
+    const holding = makeRunScrollProduction(produce, { madeToOrderEnabled: true, arms: ['minimax', 'anthropic'] });
     expect(await holding(job, abort)).toMatchObject({ kind: 'finished' });
     expect(produced).toEqual([['exoplanet-kinds', false, abort.signal, true, 1, 'anthropic']]);
-    expect(await holding(produceScrollJob('exoplanet-kinds', 2), abort)).toMatchObject({ kind: 'finished' });
+    expect(await holding(produceScrollJob('exoplanet-kinds', 2, 'minimax'), abort)).toMatchObject({ kind: 'finished' });
     expect(produced.at(-1)?.at(-1)).toBe('minimax');
     // An arm job for a recipe that is not a document v3 recipe names a version that recipe does not have.
     markV1('exoplanet-kinds');

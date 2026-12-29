@@ -173,7 +173,7 @@ describe('the support repair of a take (labelled CI fixtures, real PostgreSQL)',
     ]);
     expect(used.every((entry) => entry.state === 'completed' || entry.state === 'failed')).toBe(true);
     expect(used.filter((entry) => entry.state === 'failed').map((entry) => entry.purpose)).toEqual(['scroll-writer']);
-    expect(await readLibraryStatus(database.db, [key])).toMatchObject([{ state: 'held', job: 'held' }]);
+    expect(await readLibraryStatus(database.db, [key], 'minimax')).toMatchObject([{ state: 'held', job: 'held' }]);
     // A person can release it, and it is served: the repaired draft passes the review gate as any take does.
     expect(
       await makeReviewGate(database.db).release({ assetId: recipe.assetId, revision: 1, decidedBy: 'cli:ci-reviewer' }),
@@ -205,7 +205,7 @@ describe('the support repair of a take (labelled CI fixtures, real PostgreSQL)',
       .executeTakeFirst();
     expect(asset).toBeUndefined();
     // A second take is allowed: this one was rejected.
-    expect((await readLibraryStatus(database.db, [key]))[0]).toMatchObject({ takes: 1, state: 'retryable' });
+    expect((await readLibraryStatus(database.db, [key], 'minimax'))[0]).toMatchObject({ takes: 1, state: 'retryable' });
   });
 
   it('holds the first draft unchecked, as before, when the checker cannot answer, and says so', async () => {

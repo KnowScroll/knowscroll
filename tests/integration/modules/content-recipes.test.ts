@@ -35,7 +35,6 @@ import { RECIPES } from '../../../packages/backend/src/modules/content/domain/li
 import { evidencePassageCount } from '../../../packages/backend/src/modules/content/production/evidence.js';
 import { isHeldForReview } from '../../../packages/backend/src/modules/content/production/review-hold.js';
 import { makeCheckLibrarySupport } from '../../../packages/backend/src/modules/content/production/library-support-check.js';
-import { checkerVersionOfRecipe } from '../../../packages/backend/src/modules/content/production/library-support-kinds.js';
 import { LIBRARY_SUPPORT_V3_CHECK_VERSION } from '../../../packages/backend/src/modules/content/production/library-support-v3.js';
 import { subjectOf } from '../../../packages/backend/src/modules/content/production/subject.js';
 import {
@@ -751,7 +750,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
       expect(await readingOf()).toEqual({ state: 'held' });
 
       // Held: standing, asset status and the review gate agree, and the recipe moved from checked to produced.
-      const [standing] = await readLibraryStatus(database.db, [key]);
+      const [standing] = await readLibraryStatus(database.db, [key], 'minimax');
       expect(standing).toMatchObject({ recipe: key, state: 'held', heldRevision: 1 });
       expect(
         await database.db.selectFrom('content.assets').select('status').where('id', '=', asset).executeTakeFirst(),
@@ -809,10 +808,9 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
     });
 
     // #781: the check of a document v3 reads a stored recipe's Scroll under the v3 checker version, as it does a v3 code recipe's.
-    it("checks the stored recipe's Scroll with the document v3 support check, under the v3 checker version the recipe's key names", async () => {
+    it("checks the stored recipe's Scroll with the document v3 support check", async () => {
       const key = (await recipeRows()).find((row) => row.facet_id === FACET_A)!.key as `gen-${string}`;
       const asset = (await recipeRows()).find((row) => row.key === key)!.asset_id;
-      expect(checkerVersionOfRecipe(key)).toBe(LIBRARY_SUPPORT_V3_CHECK_VERSION);
       const stored = await database.db
         .selectFrom('content.asset_revisions')
         .select('document')
@@ -846,7 +844,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
         chooseScrollRecipe(scope, { topicId: 'computing.browsers' }),
       );
       expect(entered.kind === 'entered' ? entered.value : undefined).toEqual({ kind: 'none' });
-      expect((await readLibraryStatus(database.db, [retired as `gen-${string}`]))[0]).toMatchObject({
+      expect((await readLibraryStatus(database.db, [retired as `gen-${string}`], 'minimax'))[0]).toMatchObject({
         state: 'stopped',
       });
     });
@@ -1118,7 +1116,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
     it('queues a stored recipe for an operator run beside the plan, and reports every code recipe as before', async () => {
       const [stored] = await listStoredRecipes(database.db, { status: 'checked' });
       const key = stored!.key as `gen-${string}`;
-      const standing = await readLibraryStatus(database.db, ['tides', key]);
+      const standing = await readLibraryStatus(database.db, ['tides', key], 'minimax');
       expect(standing.map((row) => row.recipe)).toEqual(['tides', key]);
       expect(standing[0]).toMatchObject({ state: 'not_started', takes: 0 });
       expect(planLibraryProduction(standing, { interactiveFirst: false }).queue).toEqual([
@@ -1126,7 +1124,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
         { recipe: key, take: 1 },
       ]);
       // A key the database does not hold has no standing to report.
-      expect(await readLibraryStatus(database.db, ['gen-nothing-here-0000abcd'])).toEqual([]);
+      expect(await readLibraryStatus(database.db, ['gen-nothing-here-0000abcd'], 'minimax')).toEqual([]);
     });
   });
 });

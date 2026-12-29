@@ -247,7 +247,8 @@ export function lineagePairsOf(
   documentVersion: string,
 ): readonly (readonly [production: string, prompt: string])[] {
   if (documentVersion === SCROLL_SCHEMA) return [[SCROLL_PRODUCTION_V4_VERSION, STORY_PLAN_VERSION]];
-  const current = [productionVersionOf(key), promptVersionOf(documentVersion)] as const;
+  // The older formats came from the older writer, whatever a new job of the recipe would be.
+  const current = [productionVersionOf(key, 'minimax'), promptVersionOf(documentVersion)] as const;
   return documentVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION && scrollV3PlanOf(key) !== undefined
     ? [
         current,

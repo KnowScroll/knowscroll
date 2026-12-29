@@ -2,17 +2,30 @@ import { describe, expect, it } from 'vitest';
 import type { WorkerConfig } from '@knowscroll/backend/infrastructure/config';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { checkLibrarySupportJob, produceScrollJob } from '@knowscroll/backend/modules/content';
-import { handOverHeldRevision, scrollProductionConsumers } from './production-jobs.js';
+import { scrollProductionConsumers } from './production-jobs.js';
 
 /** A worker configuration with the production grant on or off: the only part of it these consumers read before they are asked to work. */
-const configWith = (productionEnabled: boolean, madeToOrderEnabled: boolean) =>
-  ({ reasoning: { productionEnabled }, scrollProductionGeneration: 1, madeToOrderEnabled }) as unknown as WorkerConfig;
+const configWith = (productionEnabled: boolean, madeToOrderEnabled: boolean, world: object) =>
+  ({
+    reasoning: { productionEnabled, ...world },
+    storyStills: { chromePath: '/nowhere', fontDir: '/nowhere', noSandbox: false },
+    scrollProductionGeneration: 1,
+    madeToOrderEnabled,
+  }) as unknown as WorkerConfig;
 
-function consumers(productionEnabled: boolean, madeToOrderEnabled = true) {
+/** The settings of a world that makes stories: a key that opens nothing, and a budget. */
+const storyWorld = {
+  provider: 'minimax',
+  minimax: { apiKey: 'ci', model: 'MiniMax-M3.1-Flash', requestTimeoutMs: 1_000, quotaFloorPercent: 0 },
+  maxRequestBytes: 1_000,
+  story: { cap: { requestsPerDay: 1, tokensPerDay: 1 }, stream: { idleTimeoutMs: 1_000, ceilingMs: 1_000 } },
+};
+
+function consumers(productionEnabled: boolean, madeToOrderEnabled = true, world: object = {}) {
   const logged: { readonly name: string; readonly fields: unknown }[] = [];
   const logEvent = ((name: string, fields: unknown) => void logged.push({ name, fields })) as unknown as LogEvent;
   const built = scrollProductionConsumers({
-    config: configWith(productionEnabled, madeToOrderEnabled),
+    config: configWith(productionEnabled, madeToOrderEnabled, world),
     db: {} as never,
     boss: {} as never,
     harness: {} as never,
@@ -75,91 +88,26 @@ describe('the production consumers and the made-to-order switch (D-436)', () => 
   });
 
   it('still lets a library recipe on the library queue go on to produce while the switch is off', async () => {
-    const { built, logged } = consumers(true, false);
+    const { built, logged } = consumers(true, false, storyWorld);
     const library = built.find((consumer) => consumer.queue.name === 'content.produce-scroll')!;
     await expect(library.handle(produceScrollJob('exoplanet-kinds'), delivery)).rejects.toThrow();
     expect(logged).toEqual([]);
   });
 });
 
-describe('handing the check of a held revision to its queue', () => {
-  const ASSET = '8a7d48fe-0397-4e00-91a8-b4700630880f';
-
-  it('sends one job for the revision a delivery held, and none for a delivery that held nothing', async () => {
-    const sent: unknown[] = [];
-    const enqueue = (job: unknown) => {
-      sent.push(job);
-      return Promise.resolve('queued' as const);
-    };
-    await handOverHeldRevision({ held: true, assetId: ASSET, revision: 2 }, enqueue, () => undefined);
-    expect(sent).toEqual([checkLibrarySupportJob(ASSET, 2)]);
-    expect(checkLibrarySupportJob(ASSET, 2).checkerVersion).toMatch(/^library-support-check\.[0-9a-f]{8}$/u);
-    await handOverHeldRevision({ assetId: ASSET, revision: 2 }, enqueue, () => undefined);
-    await handOverHeldRevision({ held: true }, enqueue, () => undefined);
-    expect(sent).toHaveLength(1);
-  });
-
-  it('sends the check under the version that reads the document the delivery stored (a document v3 has its own, D-435)', async () => {
-    const sent: { checkerVersion: string }[] = [];
-    const enqueue = (job: { checkerVersion: string }) => {
-      sent.push(job);
-      return Promise.resolve('queued' as const);
-    };
-    await handOverHeldRevision(
-      { held: true, assetId: ASSET, revision: 2 },
-      enqueue,
-      () => undefined,
-      'support-check-v3.00000000',
-    );
-    expect(sent.map((job) => job.checkerVersion)).toEqual(['support-check-v3.00000000']);
-  });
-
-  it('never fails the delivery when the send fails: the failure is reported and the sweep finds the revision', async () => {
-    const failures: unknown[] = [];
-    await handOverHeldRevision(
-      { held: true, assetId: ASSET, revision: 2 },
-      () => Promise.reject(new Error('CI: the queue is unavailable')),
-      (error) => void failures.push(error),
-    );
-    expect(failures).toHaveLength(1);
-  });
-});
-
-describe('the Sonnet writer arm on the production consumers (D-477)', () => {
+describe('making a story on the production consumers (D-526)', () => {
   const delivery = { jobId: 'ci-job', retryCount: 0, signal: new AbortController().signal };
 
-  it('ends a job of the arm, as skipped before any run or request, in a process that does not hold the arm', async () => {
+  it('ends the job as skipped, before any run or question, in a world that gives stories no budget', async () => {
     const { built, logged } = consumers(true);
     const library = built.find((consumer) => consumer.queue.name === 'content.produce-scroll')!;
     // The database is unreachable in this fixture: a delivery that went on to produce would throw here instead of ending.
-    await library.handle(produceScrollJob('exoplanet-kinds', 1, 'anthropic'), delivery);
+    await library.handle(produceScrollJob('exoplanet-kinds'), delivery);
     expect(logged.map((entry) => [entry.name, entry.fields])).toEqual([
       [
         'content.scroll_production_finished',
         expect.objectContaining({ outcome: 'skipped', reasonCode: 'writer_unavailable' }) as unknown,
       ],
     ]);
-  });
-
-  it('lets a job of the arm go on to produce in a process that holds the arm (its harness and its key)', async () => {
-    const logEvent = (() => undefined) as unknown as LogEvent;
-    const built = scrollProductionConsumers({
-      config: {
-        reasoning: {
-          productionEnabled: true,
-          anthropic: { model: 'claude-sonnet-5-5', writerCap: { requestsPerDay: 150, tokensPerDay: 3_000_000 } },
-        },
-        scrollProductionGeneration: 1,
-        madeToOrderEnabled: true,
-      } as unknown as WorkerConfig,
-      db: {} as never,
-      boss: {} as never,
-      harness: {} as never,
-      anthropicHarness: {} as never,
-      withScope: {} as never,
-      logEvent,
-    });
-    const library = built.find((consumer) => consumer.queue.name === 'content.produce-scroll')!;
-    await expect(library.handle(produceScrollJob('exoplanet-kinds', 1, 'anthropic'), delivery)).rejects.toThrow();
   });
 });

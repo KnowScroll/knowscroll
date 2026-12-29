@@ -11,7 +11,7 @@ import type { EnqueueScrollProduction } from '../public.js';
  * waiting person is never queued behind a seeding batch.
  */
 export function makeEnqueueScrollProduction(boss: PgBoss): EnqueueScrollProduction {
-  return async (recipe, take, priority = 0, arm = 'minimax') => {
+  return async (recipe, take, priority = 0, arm = 'story') => {
     const job = produceScrollJob(recipe, take, arm);
     const id = await boss.send(produceScrollQueue.name, produceScrollQueue.payload.parse(job), {
       singletonKey: produceScrollSingletonKey(job),
