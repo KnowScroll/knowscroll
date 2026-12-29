@@ -1,23 +1,11 @@
 import { createRecordingPolicySession, createApiClient, ScopeEndedError } from '@knowscroll/client-core';
-import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
-import picturedDocument from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
-import { beatsOfV3, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
-import stageDocument from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
-import { SCROLL_CAPABILITIES, SCROLL_FOLIO_CAPABILITIES } from './capabilities';
-import { ARTICLE_ONLY, EVERY_READER } from './scroll-readers';
-import {
-  createScrollSession,
-  isScrollFolio,
-  isScrollV2,
-  isScrollV3,
-  positionIds,
-  type ScrollSessionState,
-} from './scroll-session';
+import document from '@knowscroll/scroll-model/fixtures/manchester.json';
+import { SCROLL_CAPABILITIES } from './capabilities';
+import { createScrollSession, positionIds, type ScrollSessionState } from './scroll-session';
 
 /**
  * Opening a Scroll (open → document → activate) over a labelled fixture `fetch`: no network, no API.
- * The assets, exposures and documents are fixtures (the document is scroll-model's labelled
- * `spring-neap-tides` consumer fixture).
+ * The assets, exposures and documents are fixtures (the document is scroll-model's labelled `manchester`).
  */
 const ASSET = '0199a000-0000-7000-8000-0000000000a1';
 const EXPOSURE = '0199a000-0000-7000-8000-0000000000e1';
@@ -90,8 +78,7 @@ function fixture(handlers: { open?: Handler; document?: Handler; activate?: Hand
       );
     if (path === `/v1/experience/exposures/${EXPOSURE}/document`)
       return (
-        handlers.document?.(request) ??
-        json(200, { exposureId: EXPOSURE, assetId: ASSET, assetRevision: 2, document, degradedEssential: [] })
+        handlers.document?.(request) ?? json(200, { exposureId: EXPOSURE, assetId: ASSET, assetRevision: 2, document })
       );
     if (path === '/v1/experience/activate')
       return (
@@ -109,7 +96,7 @@ function fixture(handlers: { open?: Handler; document?: Handler; activate?: Hand
   return { fetch, calls };
 }
 
-function sessionOver(server: ReturnType<typeof fixture>, drawsV2 = false) {
+function sessionOver(server: ReturnType<typeof fixture>) {
   const api = createApiClient({ baseUrl: 'https://app.session.test', fetch: server.fetch });
   let counter = 0;
   const newId = () => `0199a000-0000-7000-8000-${String(++counter).padStart(12, '0')}`;
@@ -125,7 +112,6 @@ function sessionOver(server: ReturnType<typeof fixture>, drawsV2 = false) {
     scope: { api, active: true, recording },
     assetId: ASSET,
     newId,
-    readers: drawsV2 ? EVERY_READER : ARTICLE_ONLY,
   });
   const states: ScrollSessionState['status'][] = [];
   session.subscribe(() => states.push(session.getState().status));
@@ -143,7 +129,7 @@ const settled = (session: ReturnType<typeof createScrollSession>, ...statuses: S
   });
 
 describe('opening a Scroll for the signed-in scope', () => {
-  it('opens the exposure, reads the document negotiated for this build, activates, and only then is ready', async () => {
+  it('opens the exposure, reads the document, activates, and only then is ready', async () => {
     const server = fixture({});
     const { session, states } = sessionOver(server);
     session.start();
@@ -173,7 +159,7 @@ describe('opening a Scroll for the signed-in scope', () => {
         documentCalls += 1;
         return documentCalls === 1
           ? problem('SERVICE_UNAVAILABLE')
-          : json(200, { exposureId: EXPOSURE, assetId: ASSET, assetRevision: 2, document, degradedEssential: [] });
+          : json(200, { exposureId: EXPOSURE, assetId: ASSET, assetRevision: 2, document });
       },
     });
     const { session } = sessionOver(server);
@@ -256,8 +242,7 @@ describe('opening a Scroll for the signed-in scope', () => {
           exposureId: EXPOSURE,
           assetId: ASSET,
           assetRevision: 2,
-          document: { ...document, schemaVersion: 'scroll-document.v9' },
-          degradedEssential: [],
+          document: { ...document, paragraphs: 'no' },
         }),
     });
     const { session } = sessionOver(server);
@@ -266,128 +251,33 @@ describe('opening a Scroll for the signed-in scope', () => {
     expect(server.calls.some((call) => call.path === '/v1/experience/activate')).toBe(false);
   });
 
-  it('a surface that draws v2 declares it, parses the v2 document and opens it as a stage Scroll with stop ids as its places', async () => {
+  it('has the paragraphs of the Scroll as its places, and where the parts of earlier revisions went', async () => {
+    const earlierParts = [{ partId: 'beat-7', paragraphId: 'p3' }];
     const server = fixture({
-      document: () =>
-        json(200, {
-          exposureId: EXPOSURE,
-          assetId: ASSET,
-          assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
-        }),
+      document: () => json(200, { exposureId: EXPOSURE, assetId: ASSET, assetRevision: 2, document, earlierParts }),
     });
-    const { session } = sessionOver(server, true);
+    const { session } = sessionOver(server);
     session.start();
     const state = await settled(session, 'ready');
-    expect(server.calls[0]?.body).toMatchObject({ capabilities: SCROLL_FOLIO_CAPABILITIES });
-    expect(SCROLL_FOLIO_CAPABILITIES.documentSchemas).toContain('scroll-document.v2');
-    expect(SCROLL_FOLIO_CAPABILITIES.documentSchemas).toContain('scroll-document.v3');
-    expect(SCROLL_CAPABILITIES.documentSchemas).not.toContain('scroll-document.v2');
-    expect(SCROLL_CAPABILITIES.documentSchemas).not.toContain('scroll-document.v3');
-    if (state.status !== 'ready' || state.reader !== 'folio') throw new Error('expected a v2 Scroll for Folio');
-    expect(isScrollV2(state.scroll)).toBe(true);
-    if (state.scroll.document.schemaVersion !== 'scroll-document.v2') throw new Error('expected a v2 document');
-    expect(positionIds(state.scroll)).toEqual(state.scroll.document.stops.map((stop) => stop.id));
+    if (state.status !== 'ready') throw new Error('expected a ready Scroll');
+    expect(positionIds(state.scroll)).toEqual(document.paragraphs.map(({ id }) => id));
+    expect(state.scroll.earlierParts).toEqual(earlierParts);
   });
 
-  it('carries the picture style the server sent into the opened Scroll, and none when it sent none', async () => {
-    const styled = fixture({
-      document: () =>
-        json(200, {
-          exposureId: EXPOSURE,
-          assetId: ASSET,
-          assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
-          pictureStyle: 'chalk',
-        }),
-    });
-    const first = sessionOver(styled, true);
-    first.session.start();
-    const withStyle = await settled(first.session, 'ready');
-    if (withStyle.status !== 'ready') throw new Error('expected a ready Scroll');
-    expect(withStyle.scroll.pictureStyle).toBe('chalk');
-
-    const plain = fixture({
-      document: () =>
-        json(200, {
-          exposureId: EXPOSURE,
-          assetId: ASSET,
-          assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
-        }),
-    });
-    const second = sessionOver(plain, true);
-    second.session.start();
-    const without = await settled(second.session, 'ready');
-    if (without.status !== 'ready') throw new Error('expected a ready Scroll');
-    expect(without.scroll).not.toHaveProperty('pictureStyle');
-  });
-
-  it('carries the live code programs the server sent into the opened Scroll, and none when it sent none (#895)', async () => {
-    const programs = [
-      { pictureId: 'orbit', program: 'kit.finish(300);', kitVersion: 'ink-sketch-r6.1', title: 'The tilt' },
-    ];
-    const live = fixture({
-      document: () =>
-        json(200, {
-          exposureId: EXPOSURE,
-          assetId: ASSET,
-          assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
-          livePictures: programs,
-        }),
-    });
-    const first = sessionOver(live, true);
-    first.session.start();
-    const withPrograms = await settled(first.session, 'ready');
-    if (withPrograms.status !== 'ready') throw new Error('expected a ready Scroll');
-    expect(withPrograms.scroll.livePictures).toEqual(programs);
-
-    const plain = fixture({
-      document: () =>
-        json(200, {
-          exposureId: EXPOSURE,
-          assetId: ASSET,
-          assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
-        }),
-    });
-    const second = sessionOver(plain, true);
-    second.session.start();
-    const without = await settled(second.session, 'ready');
-    if (without.status !== 'ready') throw new Error('expected a ready Scroll');
-    expect(without.scroll).not.toHaveProperty('livePictures');
-  });
-
-  it('a surface that does not draw v2 never opens one: it shows the update state and does not activate', async () => {
+  it('never opens a format this build does not read: it asks for an update and does not activate', async () => {
     const server = fixture({
       document: () =>
         json(200, {
           exposureId: EXPOSURE,
           assetId: ASSET,
           assetRevision: 2,
-          document: stageDocument,
-          degradedEssential: [],
+          document: { ...document, schemaVersion: 'scroll-document.v9' },
         }),
     });
     const { session } = sessionOver(server);
     session.start();
     expect((await settled(session, 'needs_update')).status).toBe('needs_update');
-    expect(server.calls[0]?.body).toMatchObject({ capabilities: SCROLL_CAPABILITIES });
     expect(server.calls.some((call) => call.path === '/v1/experience/activate')).toBe(false);
-  });
-
-  it('a v1 Scroll still opens as an article on a surface that also draws v2', async () => {
-    const { session } = sessionOver(fixture({}), true);
-    session.start();
-    const state = await settled(session, 'ready');
-    expect(state.status === 'ready' && state.reader).toBe('article');
-    if (state.status === 'ready') expect(isScrollV2(state.scroll)).toBe(false);
   });
 
   it('drops the answer of an ended scope: no state changes after the scope ended or the session was disposed', async () => {
@@ -406,23 +296,5 @@ describe('opening a Scroll for the signed-in scope', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(states).toEqual(['opening']);
     expect(new ScopeEndedError().code).toBe('SCOPE_ENDED');
-  });
-});
-
-describe('a v3 Scroll (document v3)', () => {
-  const opened = {
-    exposureId: EXPOSURE,
-    assetId: ASSET,
-    assetRevision: 1,
-    document: picturedDocument as unknown as ScrollDocumentV3,
-    degradedEssential: [],
-  };
-
-  it('is Folio’s, not v2’s, and its places are its beat ids', () => {
-    expect(isScrollV3(opened)).toBe(true);
-    expect(isScrollV2(opened)).toBe(false);
-    expect(isScrollFolio(opened)).toBe(true);
-    expect(positionIds(opened)).toEqual(beatsOfV3(opened.document).map((beat) => beat.id));
-    expect(positionIds(opened).length).toBeGreaterThan(0);
   });
 });

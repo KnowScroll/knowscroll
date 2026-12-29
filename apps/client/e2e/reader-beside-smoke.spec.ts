@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
 import { fingerDown, swipe } from './finger';
 import {

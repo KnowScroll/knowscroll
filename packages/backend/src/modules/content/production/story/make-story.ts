@@ -65,26 +65,26 @@ function verdictOf(name: string, { result }: Answered<readonly Unproven[]>): rea
 /** Two readings of an expert find what one of them misses. */
 const READINGS = ['one', 'two'] as const;
 
-/** The whole research may prove a sentence, also a passage that the writer never saw. */
+/** The whole research may prove a sentence, also a passage that the writer never saw. The three readings do not wait for each other. */
 async function examine(ask: Ask, name: string, story: WrittenStory, input: StoryWriterInput): Promise<Examined> {
   const asked = { story, passages: input.passages };
-  const facts = await askOnce(ask, {
+  const facts = askOnce(ask, {
     name,
     request: askForFacts(asked),
     read: (reply) => readFacts(reply, asked),
     mend: (reply, faults) => askToMendFacts(asked, reply, faults),
-  });
-  const found = [verdictOf(name, facts)];
-  for (const reading of READINGS) {
+  }).then((answered) => verdictOf(name, answered));
+  const experts = READINGS.map(async (reading) => {
     const step = `expert-${reading}-${name}`;
-    const read = await askOnce(ask, {
+    const answered = await askOnce(ask, {
       name: step,
       request: askForExpert(asked),
       read: (reply) => readExpert(reply, asked),
       mend: (reply, faults) => askExpertAgain(asked, reply, faults),
     });
-    found.push(verdictOf(step, read));
-  }
+    return verdictOf(step, answered);
+  });
+  const found = await Promise.all([facts, ...experts]);
   return { unproven: together(...found), ...wordFaults(story, input) };
 }
 

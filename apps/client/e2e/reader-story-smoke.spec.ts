@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
 
 /**

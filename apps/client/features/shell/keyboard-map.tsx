@@ -98,7 +98,6 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         spoken: 'H',
         action: 'Share a moment: the paragraph being read, with its figure (Share in the dock)',
       },
-      { keys: ['C'], spoken: 'C', action: 'Challenge a friend with a call from this Scroll' },
       { keys: ['⇧S'], spoken: 'Shift and S', action: 'Say the paragraph being read in plainer words, or undo it' },
       { keys: ['P'], spoken: 'P', action: 'Small print: where this stops working' },
       { keys: ['R'], spoken: 'R', action: 'Report something wrong here' },

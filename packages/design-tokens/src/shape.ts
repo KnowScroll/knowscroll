@@ -43,12 +43,11 @@ export const borderWidth = {
 
 /**
  * Edge style encodes relationship and status: solid yellow = Part; dashed cream = Related;
- * dashed cobalt = What-if / Hypothetical; dotted ink = AI; dashed muted = Preparing.
+ * dotted ink = AI; dashed muted = Preparing.
  */
 export const borderStyle = {
   part: 'solid',
   related: 'dashed',
-  whatIf: 'dashed',
   ai: 'dotted',
   preparing: 'dashed',
 } as const;

@@ -1,6 +1,6 @@
-import manchester from '@knowscroll/ui/stories/manchester.json';
+import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { momentOfPlace, whyNoMomentAt } from './scroll-moment';
-import { isStory, placeOfAnchor, positionIds, type OpenedScrollFolio } from './scroll-session';
+import { placeOfAnchor, positionIds, type OpenedScroll } from './scroll-session';
 import { arrivalFoot, PLACE_GONE, storyFoot } from './story-foot';
 
 const paragraphs = manchester.paragraphs;
@@ -8,7 +8,6 @@ const opened = {
   exposureId: 'exposure',
   assetId: 'asset',
   assetRevision: 2,
-  degradedEssential: [],
   document: manchester,
   earlierParts: [
     { partId: 'beat-7', paragraphId: 'p3' },
@@ -16,11 +15,10 @@ const opened = {
     { partId: 'p4', paragraphId: 'p6' },
     { partId: 'p5', paragraphId: null },
   ],
-} as unknown as OpenedScrollFolio;
+} as unknown as OpenedScroll;
 
-describe('the places of a scroll-document.v4', () => {
+describe('the places of a Scroll', () => {
   it('are its paragraphs, in order', () => {
-    expect(isStory(opened)).toBe(true);
     expect(positionIds(opened)).toEqual(paragraphs.map(({ id }) => id));
   });
 
@@ -41,6 +39,16 @@ describe('the places of a scroll-document.v4', () => {
     expect(whyNoMomentAt(opened, 'p1')).toBeUndefined();
     expect(whyNoMomentAt(opened, undefined)).toBe('no_stop');
     expect(whyNoMomentAt(opened, 'beat-7')).toBe('no_stop');
+  });
+
+  it('cannot be shared as a moment when the words run past one passage', () => {
+    const [first] = paragraphs;
+    const long = {
+      ...opened,
+      document: { ...opened.document, paragraphs: [{ ...first!, text: 'a'.repeat(601) }] },
+    } as OpenedScroll;
+    expect(momentOfPlace(long, first!.id)).toBeUndefined();
+    expect(whyNoMomentAt(long, first!.id)).toBe('too_long');
   });
 });
 

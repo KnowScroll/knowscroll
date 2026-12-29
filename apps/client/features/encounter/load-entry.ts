@@ -6,7 +6,6 @@ import {
   type AccountScope,
 } from '@knowscroll/client-core';
 import type { EncounterOffer, ExposureContextResponse } from '@knowscroll/contracts';
-import type { AnyOpenedScroll } from '../scroll/scroll-session';
 import { readResume, type EncounterEntry } from './encounter-history';
 
 export type OfferActivation = Extract<
@@ -82,19 +81,14 @@ export async function loadEntry(
       parsed.document.revision !== offer.assetRevision
     )
       throw new Error('document_lineage');
-    const lineage = {
-      ...exposure,
-      degradedEssential: loaded.degradedEssential,
-      ...(loaded.pictureStyle === undefined ? {} : { pictureStyle: loaded.pictureStyle }),
-      ...(loaded.livePictures === undefined ? {} : { livePictures: loaded.livePictures }),
-      ...(loaded.earlierParts === undefined ? {} : { earlierParts: loaded.earlierParts }),
-    };
-    const scroll: AnyOpenedScroll =
-      parsed.schema === 'v1' ? { ...lineage, document: parsed.document } : { ...lineage, document: parsed.document };
     return {
       ...common,
       kind: 'scroll',
-      scroll,
+      scroll: {
+        ...exposure,
+        document: parsed.document,
+        ...(loaded.earlierParts === undefined ? {} : { earlierParts: loaded.earlierParts }),
+      },
       recorder: createScrollRecorder({ exposure, scope, newId }),
     };
   }

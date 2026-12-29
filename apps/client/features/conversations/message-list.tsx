@@ -15,10 +15,8 @@ import {
 import type { ConversationMessage, MessageReactionKind } from '@knowscroll/contracts';
 import { spacing } from '@knowscroll/design-tokens';
 import { DateCapsule, Text, useDisplay, useTalkTheme } from '@knowscroll/ui';
-import { useRecordingPaused } from '../../providers/use-recording-paused';
 import { useFoundInList } from '../talk-search/use-found-in-list';
 import type { OpenFound } from '../talk-search/use-open-found';
-import { ChallengeBlock } from './challenge-block';
 import { CHAT_HEADER_ROOM } from './chat-header';
 import { Arriving, ChatScroll, FriendTypingRow, newestKey, OutgoingList, useArrivals, useOpenAt } from './chat-scroll';
 import { AwayDivider, MissingMessages, NewSinceLine, RemovedMessage, RunTime } from './message-views';
@@ -93,7 +91,6 @@ export function MessageList({
   onTogether,
 }: MessageListProps) {
   const theme = useTalkTheme();
-  const recordingPaused = useRecordingPaused();
   const { reducedMotion } = useDisplay();
   const { messages, outgoing } = state;
   const jumper = useMessageJump(end.ref, reducedMotion);
@@ -165,14 +162,7 @@ export function MessageList({
                         ownPersonId={ownPersonId}
                         lit={jumper.lit === message.sequence}
                         open={!state.ended}
-                        body={bodyOf(
-                          message,
-                          wordsIn(message.sequence),
-                          onTogether,
-                          state,
-                          controller,
-                          recordingPaused,
-                        )}
+                        body={bodyOf(message, wordsIn(message.sequence), onTogether)}
                         found={wordsIn(message.sequence)}
                         onReply={onReply}
                         onReact={react}
@@ -216,14 +206,10 @@ function bodyOf(
   message: Available,
   found: string | undefined,
   onTogether: MessageListProps['onTogether'],
-  state: ThreadState,
-  controller: ThreadController,
-  recordingPaused: boolean,
 ): ChatMessageBody {
   const { body } = message;
   if (body.kind === 'text') return { kind: 'text', text: body.text };
   const root = rootOfCard(body.content);
-  const { challenge } = body;
   return {
     kind: 'card',
     node: (
@@ -231,18 +217,6 @@ function bodyOf(
         card={body.content}
         note={body.note}
         found={found}
-        challenge={
-          challenge === undefined ? undefined : (
-            <ChallengeBlock
-              challenge={challenge}
-              friend={state.peer?.displayName ?? 'your friend'}
-              notice={state.challengeNotice?.messageId === message.messageId ? state.challengeNotice.reason : undefined}
-              recordingPaused={recordingPaused}
-              locking={state.lockingChallenge === message.messageId}
-              onLock={(option) => void controller.lockChallenge(message.messageId, option)}
-            />
-          )
-        }
         onTogether={onTogether === undefined || root === undefined ? undefined : () => onTogether(root)}
       />
     ),

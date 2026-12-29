@@ -1,8 +1,8 @@
-import type { CoverPass, EncounterOffer, NavigationOutcome, OfferCover } from '@knowscroll/contracts';
+import type { CoverPass, EncounterOffer, NavigationOutcome, ScrollCover } from '@knowscroll/contracts';
 
 export type ReadyOutcome = Extract<NavigationOutcome, { status: 'ready' }>;
-/** A Scroll offer the server sent with its cover (`offer-cover.v1` or `offer-cover.v2`). */
-export type CoveredOffer = EncounterOffer & { readonly cover: OfferCover };
+/** A Scroll offer the server sent with its cover. */
+export type CoveredOffer = EncounterOffer & { readonly cover: ScrollCover };
 /**
  * Covers in Explore (#745): the Scroll offers of one outcome, shown one at a time and opened only on a tap. A hand is
  * dealt by the moves the system chooses (a first open, a move to a new subject, more covers); a move the person names
@@ -28,7 +28,7 @@ export interface CoverHand {
  */
 const HAND_LIFE_MS = 14 * 60_000;
 const isCovered = (offer: EncounterOffer): offer is CoveredOffer =>
-  offer.metadata.kind === 'scroll' && offer.cover !== undefined;
+  offer.metadata.kind === 'scroll' && offer.cover !== undefined && 'picture' in offer.cover;
 /** The most passes one request carries (the contract's bound); any more wait for the next request. */
 const PASSES_PER_REQUEST = 9;
 /** How long a cover was on screen, in the coarse bands a pass is reported in. Under 1.5 s is a glance, not a reading. */
@@ -46,7 +46,7 @@ export function coveredOffers(outcome: ReadyOutcome): readonly CoveredOffer[] | 
  * reported. It sends and publishes nothing; the session decides when a cover is shown, left or opened.
  */
 export function createCoverHands(newId: () => string) {
-  /** The last hand dealt; it outlives its screen so Back from a cover's essay can return to it. */
+  /** The last hand dealt; it outlives its screen so Back from the Scroll of a cover can return to it. */
   let hand: CoverHand | undefined;
   /** How long each cover of the session has been on screen, by offer, and since when the one showing now has been. */
   const coverTime = new Map<string, number>();

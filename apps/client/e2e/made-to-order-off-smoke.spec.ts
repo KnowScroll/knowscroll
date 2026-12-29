@@ -5,18 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 import v2 from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import v3 from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
-import { openParty } from './thread-party-fixture';
-import { whatIfWorld } from './thread-whatif-fixture';
 
 /**
  * The Scrolls made to order switched off (D-436, #784), in the production export over labelled HTTP fixtures (no backend):
- * `GET /v1/account/features` says `madeToOrder: false`, and "You asked", "What if" and "Another perspective" have no way in.
+ * `GET /v1/account/features` says `madeToOrder: false`, and "You asked" has no way in.
  * A v2 Scroll and a document v3 Scroll, in Explore and on their own address, show no Ask row in the ••• sheet, answer neither the
- * A key nor the ? key, and send nothing to `/v1/content/requests`; a thread that has branches already (the fixture keeps them, as
- * the server would) shows none of them, no What if / Another perspective buttons, no message-menu rows and no Map, reads no
- * branches, and a branch's address is the app's not-found page. Every other row and control stays. Both viewports are
+ * A key nor the ? key, and send nothing to `/v1/content/requests`. Every other row and control stays. Both viewports are
  * scanned with axe, as the other specs do. Screenshots are written only when `KS_OFF_SHOTS` names a folder (outside the repository).
- * The same screens with the switch on are in `ask-smoke.spec.ts`, `folio-reader-smoke.spec.ts` and `thread-whatif-smoke.spec.ts`.
+ * The same screens with the switch on are in `ask-smoke.spec.ts` and `folio-reader-smoke.spec.ts`.
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
@@ -130,49 +126,3 @@ for (const { name, document, suggestions } of documents)
       await expectNoWayIn(page, served, suggestions);
     });
   }
-
-for (const { label, size, shot: tag } of viewports)
-  test(`a thread that has branches shows none, reads none and offers none, at ${label}`, async ({ browser }) => {
-    const world = whatIfWorld({ madeToOrder: false });
-    // Two branches the thread made while the switch was on: the server still has them, the app no longer shows them.
-    world.seedToday(2);
-    const context = await browser.newContext({ viewport: size });
-    const page = await context.newPage();
-    await openParty(page, world, 'asha', size);
-    await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-    // The app asked the API whether the switch is on, and only then decided.
-    await expect.poll(() => world.requests.some((request) => request.path === '/v1/account/features')).toBe(true);
-
-    await expect(page.getByTestId('ask-what-if')).toHaveCount(0);
-    await expect(page.getByTestId('ask-perspective')).toHaveCount(0);
-    await expect(page.getByLabel('Explore other possibilities')).toHaveCount(0);
-    await expect(page.getByTestId('what-if-card')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'What if…' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Another perspective' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Map/ })).toHaveCount(0);
-    await expect(page.getByTestId('scenario-sheet')).toHaveCount(0);
-    // The message box and the rest of the thread stay.
-    await expect(page.getByRole('textbox')).toBeVisible();
-    await shot(page, `thread-${tag}`);
-    expect(await audit(page)).toEqual([]);
-
-    // A message's menu keeps its own rows and has none of What if / Another perspective.
-    const options = page.getByRole('button', { name: /^Options for/ }).first();
-    await options.focus();
-    await options.click();
-    await expect(page.getByTestId('menu-copy').or(page.getByTestId('menu-reply')).first()).toBeVisible();
-    await expect(page.getByTestId('menu-what-if')).toHaveCount(0);
-    await expect(page.getByTestId('menu-perspective')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-
-    // No branch was read for it, so none was drawn and none could flash on and off.
-    expect(world.requests.filter((request) => request.path.startsWith('/v1/social/scenarios/'))).toEqual([]);
-
-    // A branch's own address is an address that is not a screen.
-    const url = new URL(page.url());
-    await page.goto(`${url.pathname}/b/${world.nodes[0]!.nodeId}${url.search}`);
-    await expect(page.getByText("This page isn't here")).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to Explore' })).toBeVisible();
-    expect(await audit(page)).toEqual([]);
-    await context.close();
-  });

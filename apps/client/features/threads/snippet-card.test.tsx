@@ -55,7 +55,7 @@ describe('snippet cards', () => {
     expect(screen.getByText('Read in context')).toBeOnTheScreen();
   });
 
-  it('says whether a block carries its settings, and whether they include the sender’s own value', async () => {
+  it('says whether a block of an old Scroll carried its settings, and whether they had the sender’s own value', async () => {
     const base = { kind: 'scroll_block' as const, blockId: 'length-sim', blockType: 'simulation', content: available };
     await show({ ...base, label: 'Sentence length', settings: { included: false } });
     expect(screen.getByText('Settings not included')).toBeOnTheScreen();
@@ -68,7 +68,7 @@ describe('snippet cards', () => {
     });
     expect(screen.getByText('Sentence length · 4,096 words')).toBeOnTheScreen();
     expect(screen.getByText('Includes the sender’s own value')).toBeOnTheScreen();
-    expect(screen.getByText('Open as set')).toBeOnTheScreen();
+    expect(screen.getByText('Open')).toBeOnTheScreen();
   });
 
   it('marks a corrected source and says opening it tells whether the moment holds', async () => {

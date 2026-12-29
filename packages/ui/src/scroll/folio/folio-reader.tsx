@@ -414,8 +414,6 @@ function FolioEssay({
         return run(commands.save);
       case 'share-moment':
         return run(commands.shareMoment);
-      case 'challenge':
-        return run(commands.challenge);
       case 'small-print':
         return run(commands.smallPrint);
       case 'report':

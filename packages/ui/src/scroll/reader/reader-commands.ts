@@ -12,8 +12,6 @@ export interface ReaderCommands {
   readonly wayOn?: () => void;
   readonly previousPart?: () => void;
   readonly nextTopic?: () => void;
-  /** Challenge a friend with one of this Scroll's calls (D-245); absent where it cannot be sent. */
-  readonly challenge?: (() => void) | undefined;
   /** The ••• sheet's other rows (V3 G5), each also a key; absent where the screen cannot do it (a thread's reader has no Save). */
   readonly save?: (() => void) | undefined;
   /** Like this Scroll or take the like back, as the dock's ♡ does (D-429); absent where the screen has no Like (a thread's reader). */
