@@ -161,7 +161,8 @@ export interface BenchFrame {
   readonly unit: number;
   readonly camera: Camera;
   readonly parts: readonly BenchPartFrame[];
-  readonly label: (PlacedWords & { readonly to: MapSpot }) | null;
+  /** The name of one part, beside it or on the dark ground, and where a thin line from it touches the part. */
+  readonly label: (PlacedWords & { readonly to: MapSpot; readonly on: 'sheet' | 'ground' }) | null;
   readonly number: PlacedWords | null;
 }
 

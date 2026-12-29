@@ -1,16 +1,18 @@
 import type { Point, Stroke } from '../drawing.js';
 import type { BenchBeat, BenchPart, BenchStage } from '../language.js';
-import { camerasOf, MIDDLE_OF_BENCH, onStage, ORIGIN, UNIT, WHOLE } from './bench-camera.js';
+import { camerasOf, ORIGIN, UNIT, WHOLE } from './bench-camera.js';
+import { nameOf, nameSeenFrom, type PartName } from './bench-name.js';
 import { boundsOfPart, fittedSize, riseOf } from './bench-part.js';
 import { posesOf, START, type Pose, type Poses } from './bench-pose.js';
 import type { BenchFrame, BenchPartFrame, Camera, MapSpot } from './frame.js';
 import { clamp, ease, mix } from './measure.js';
-import { bigNumber, groundLabel, swap } from './words.js';
+import { bigNumber, swap } from './words.js';
 
 interface Moment {
   readonly beat: BenchBeat;
   readonly poses: Poses;
   readonly camera: Camera;
+  readonly name: PartName | null;
 }
 type Pair = readonly [before: Moment, after: Moment];
 export interface PreparedBench {
@@ -28,11 +30,10 @@ export function prepareBench(stage: BenchStage, thread: string): PreparedBench {
   const middles = new Map(stage.parts.map((part) => [part.id, middleOf(part)]));
   const poses = posesOf(stage);
   const cameras = camerasOf(stage, poses);
-  const moments = stage.beats.map((beat, index): Moment => ({
-    beat,
-    poses: poses[index] ?? new Map(),
-    camera: cameras[index] ?? WHOLE,
-  }));
+  const moments = stage.beats.map((beat, index): Moment => {
+    const moment = { beat, poses: poses[index] ?? new Map(), camera: cameras[index] ?? WHOLE };
+    return { ...moment, name: nameOf(stage, beat, moment.poses, moment.camera) };
+  });
   return { stage, thread, middles, moments };
 }
 
@@ -100,18 +101,8 @@ export function benchAt(bench: PreparedBench, position: number): BenchFrame {
     y: mix(before.camera.y, after.camera.y, share),
     zoom: Math.exp(mix(Math.log(before.camera.zoom), Math.log(after.camera.zoom), share)),
   };
-  const labelAt = ({ beat, poses }: Moment, alpha: number): BenchFrame['label'] => {
-    const middle = bench.middles.get(beat.label?.on ?? '');
-    if (beat.label === undefined || middle === undefined) return null;
-    const pose = poses.get(beat.label.on) ?? START;
-    const spot = onStage({ x: middle.x + pose.dx, y: middle.y + pose.dy });
-    const to = {
-      x: MIDDLE_OF_BENCH.x + (spot.x - camera.x) * camera.zoom,
-      y: MIDDLE_OF_BENCH.y + (spot.y - camera.y) * camera.zoom,
-    };
-    const words = groundLabel(beat.label.text, to.x, alpha);
-    return words === null ? null : { ...words, to };
-  };
+  const labelAt = (moment: Moment, alpha: number): BenchFrame['label'] =>
+    moment.name === null || alpha <= 0.01 ? null : nameSeenFrom(moment.name, moment.camera, camera, alpha);
   return {
     kind: 'bench',
     sheet: bench.stage.sheet,

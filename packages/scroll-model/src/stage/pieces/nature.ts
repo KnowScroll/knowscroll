@@ -28,6 +28,12 @@ export const NATURE_PIECES = {
     words: 'a stream',
     note: 'short strokes that run to the right through its box; turn it for another way; for air, heat, a current',
   },
+  push: {
+    states: ['pressing'],
+    open: true,
+    words: 'a push',
+    note: 'a thick arrow that points down and presses, its tip where it presses: air on a piston, a weight, a hand; turn it for another way',
+  },
   light: {
     states: ['shining', 'dark'],
     open: true,

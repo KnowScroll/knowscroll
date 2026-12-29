@@ -1,11 +1,12 @@
 import { boundsAround, type Bounds } from '../drawing.js';
-import type { BenchPart, BenchStage } from '../language.js';
+import type { BenchBeat, BenchPart, BenchStage } from '../language.js';
 import { PIECES } from '../pieces/index.js';
 import { boundsAt } from './bench-part.js';
 import type { Pose, Poses } from './bench-pose.js';
 import { cameraOn, headOf } from './camera.js';
 import type { Camera, MapSpot } from './frame.js';
-import { STAGE_WIDTH } from './measure.js';
+import { STAGE_MARGIN, STAGE_WIDTH } from './measure.js';
+import { NAME_GAP, NAME_SIDE, nameWidth } from './words.js';
 
 /** One unit of the sheet of 100 by 100, and where the sheet hangs. */
 export const UNIT = 3.3;
@@ -21,7 +22,7 @@ const NEAREST = 2;
 const FILLED_BY_ONE_PART = 0.62;
 const CLOSER = { least: 1.25, most: 1.8 };
 
-const isShown = (pose: Pose | undefined): pose is Pose => pose !== undefined && pose.shown > 0;
+export const isShown = (pose: Pose | undefined): pose is Pose => pose !== undefined && pose.shown > 0;
 const shownIn = (stage: BenchStage, poses: Poses): string =>
   stage.parts.flatMap(({ id }) => (isShown(poses.get(id)) ? [id] : [])).join(' ');
 
@@ -37,7 +38,8 @@ function needed(part: BenchPart, bounds: Bounds): Bounds {
   return right - left > bottom - top ? { ...bounds, left: x, right: x } : { ...bounds, top: y, bottom: y };
 }
 
-const inPicture = ({ left, right, top, bottom }: Bounds): Bounds => {
+/** From the sheet of 100 by 100 to the picture, before any camera. */
+export const inPicture = ({ left, right, top, bottom }: Bounds): Bounds => {
   const [from, to] = [onStage({ x: left, y: top }), onStage({ x: right, y: bottom })];
   return { left: from.x, right: to.x, top: from.y, bottom: to.y };
 };
@@ -55,8 +57,12 @@ function roomOf(stage: BenchStage, moments: readonly Poses[]): Bounds | null {
   return all.length === 0 ? null : boundsAround(all);
 }
 
+interface Run {
+  readonly beats: readonly BenchBeat[];
+  readonly poses: readonly Poses[];
+}
 /** The moments around this one in which the same parts are to be seen, and all or none of them has a number. */
-function runAround(stage: BenchStage, poses: readonly Poses[], index: number): readonly Poses[] {
+function runAround(stage: BenchStage, poses: readonly Poses[], index: number): Run {
   const key = (at: number): string => {
     const moment = poses[at];
     const beat = stage.beats[at];
@@ -68,7 +74,24 @@ function runAround(stage: BenchStage, poses: readonly Poses[], index: number): r
   let last = index;
   while (first > 0 && key(first - 1) === key(index)) first -= 1;
   while (last < poses.length - 1 && key(last + 1) === key(index)) last += 1;
-  return poses.slice(first, last + 1);
+  return { beats: stage.beats.slice(first, last + 1), poses: poses.slice(first, last + 1) };
+}
+
+/** Moves the parts to one side when that makes room for the names beside them. They stay as large as they are. */
+function besideNames(stage: BenchStage, run: Run, room: Bounds, camera: Camera): Camera {
+  const named = run.beats.flatMap(({ label }) => (label === undefined ? [] : [label]));
+  const [first] = named;
+  if (first === undefined) return camera;
+  const needs = Math.max(...named.map(({ text }) => nameWidth(text))) + NAME_GAP + NAME_SIDE;
+  const wide = (room.right - room.left) * camera.zoom;
+  const there = (STAGE_WIDTH - wide) / 2;
+  if (there >= needs || STAGE_WIDTH - wide - STAGE_MARGIN < needs) return camera;
+  const part = stage.parts.find(({ id }) => id === first.on);
+  const pose = run.poses[run.beats.findIndex(({ label }) => label === first)]?.get(first.on);
+  if (part === undefined || pose === undefined) return camera;
+  const { left, right } = inPicture(boundsAt(part, pose));
+  const isLeft = left + right < room.left + room.right;
+  return { ...camera, x: camera.x + ((isLeft ? -1 : 1) * (needs - there)) / camera.zoom };
 }
 
 /**
@@ -78,9 +101,10 @@ function runAround(stage: BenchStage, poses: readonly Poses[], index: number): r
 export function camerasOf(stage: BenchStage, poses: readonly Poses[]): readonly Camera[] {
   return stage.beats.map((beat, index) => {
     const free = { head: headOf(beat.number), pivot: MIDDLE_OF_BENCH };
-    const room = roomOf(stage, runAround(stage, poses, index));
+    const run = runAround(stage, poses, index);
+    const room = roomOf(stage, run.poses);
     if (room === null) return WHOLE;
-    const whole = cameraOn(room, { ...free, filled: 1, least: 0, most: NEAREST });
+    const whole = besideNames(stage, run, room, cameraOn(room, { ...free, filled: 1, least: 0, most: NEAREST }));
     const part = stage.parts.find(({ id }) => id === beat.close);
     const pose = part === undefined ? undefined : poses[index]?.get(part.id);
     if (part === undefined || !isShown(pose)) return whole;
