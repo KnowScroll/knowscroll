@@ -1,4 +1,4 @@
-import { curve, dot, gouge, ring, type Spot } from '../../pen/marks.js';
+import { curve, dot, gouge, line, ring, shape, type Spot } from '../../pen/marks.js';
 import { chance, series, TAU } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, WARM } from '../../pen/tones.js';
@@ -66,9 +66,21 @@ export function yellowStar(pen: Pen, { colour, time, reach }: Burning): void {
   }
 }
 
+/** Eight points of light round a great star: a round thing with cells and loops and no light is taken for a germ. */
+function rays(pen: Pen, radius: number, colour: string, reach: number): void {
+  for (let ray = 0; ray < 8; ray += 1) {
+    const angle = (ray / 8) * TAU + 0.3;
+    const at = (turn: number, out: number): Spot => [Math.cos(angle + turn) * out, Math.sin(angle + turn) * out];
+    const points: readonly Spot[] = [at(-0.17, radius - 2), at(0, radius + 15 * reach), at(0.17, radius - 2)];
+    shape(pen, points, colour, 0);
+    line(pen, points, INK, 1.4);
+  }
+}
+
 /** A swollen old star: a huge face that boils in slow cells, with loops of fire standing off its edge. */
 export function giantStar(pen: Pen, { colour, time, reach }: Burning): void {
   const radius = 45;
+  rays(pen, radius, colour, reach * (1 + Math.sin(time * 1.3) * 0.08));
   for (const [angle, size] of [
     [-2.4, 15],
     [-0.7, 11],

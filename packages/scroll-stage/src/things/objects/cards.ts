@@ -75,8 +75,10 @@ function suit(pen: Pen, kind: number, x: number, y: number): void {
   }
 }
 
-/** One card with its middle at 0,0, face up or back up. */
-function card(pen: Pen, face: number, up: boolean, stuff: Stuff): void {
+const SPADE = 2;
+
+/** One card with its middle at 0,0, face up or back up. `large` gives it one great mark, as an ace has. */
+function card(pen: Pen, face: number, up: boolean, stuff: Stuff, large = false): void {
   const corners: readonly Spot[] = [
     [-WIDE / 2, -HIGH / 2],
     [WIDE / 2, -HIGH / 2],
@@ -86,7 +88,11 @@ function card(pen: Pen, face: number, up: boolean, stuff: Stuff): void {
   shape(pen, corners, stuff.thread ? YELLOW : PAPER, 0.15);
   line(pen, [...corners, corners[0]!], INK, 1.2);
   if (up) {
-    suit(pen, face, 0, 1);
+    pen.save();
+    pen.translate(0, 1);
+    pen.scale(large ? 1.7 : 1);
+    suit(pen, face, 0, 0);
+    pen.restore();
     pen.save();
     pen.translate(-WIDE / 2 + 5, -HIGH / 2 + 6);
     pen.scale(0.52);
@@ -124,7 +130,7 @@ function places(index: number, count: number): { stacked: Place; fanned: Place; 
   const share = count > 1 ? index / (count - 1) : 0.5;
   const angle = (share - 0.5) * Math.min(1.9, count * 0.26);
   return {
-    stacked: { x: (chance(index) - 0.5) * 1.6, y: -HIGH / 2 - 2 - index * 1.7, angle: 0, flat: 1 },
+    stacked: { x: index * 1.4 - 3, y: -HIGH / 2 - 2 - index * 1.7, angle: 0, flat: 1 },
     fanned: { x: Math.sin(angle) * 30, y: -15 - Math.cos(angle) * 27, angle, flat: 1 },
     dealt: {
       x: mix(-28, 28, share) + (chance(index + 2) - 0.5) * 6,
@@ -147,12 +153,13 @@ export const cards: DrawThing = (pen, look) => {
     const blend = (key: keyof Place): number =>
       stacked[key] + (fan[key] - stacked[key]) * fanned + (down[key] - stacked[key]) * dealt;
     const newest = index === Math.ceil(count) - 1;
-    // In the deck only the top card shows its back; in the hand and on the table they are seen face up.
-    const up = fanned > 0.5 || (dealt > 0.5 && index % 3 !== 2);
+    // The deck lies with the ace of spades on top: a pile of backs is taken for a box or a book.
+    const ace = newest && fanned <= 0.5 && dealt <= 0.5;
+    const up = ace || fanned > 0.5 || (dealt > 0.5 && index % 3 !== 2);
     faded(pen, newest ? count - Math.ceil(count) + 1 : 1, () =>
       turned(pen, blend('x'), blend('y'), blend('angle'), () => {
         pen.scale(1, blend('flat'));
-        card(pen, index % 4, up, stuff);
+        card(pen, ace ? SPADE : index % 4, up, stuff, ace);
       }),
     );
   }
