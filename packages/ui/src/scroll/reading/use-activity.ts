@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import type { ScrollReadingObserver } from '../observer';
-import { monotonicNow } from './visibility';
+import type { ScrollReadingObserver } from './observer';
+import { monotonicNow } from './monotonic-now';
 
 /**
- * Reports whether the article is being read: native, the app is in the foreground (`AppState`)
+ * Reports whether the Scroll is being read: native, the app is in the foreground (`AppState`)
  * and no overlay holds the reader (`paused`). The web file uses `visibilitychange`. The first
- * state is reported when the article mounts, and `active: false` when it unmounts, so the
- * recorder never counts time the article was not on screen.
+ * state is reported when the reader mounts, and `active: false` when it unmounts, so the
+ * recorder never counts time the reader was not on screen.
  */
-export function useArticleActivity(
+export function useReaderActivity(
   observer: Pick<ScrollReadingObserver, 'onActivity'> | undefined,
   paused: boolean,
 ): void {

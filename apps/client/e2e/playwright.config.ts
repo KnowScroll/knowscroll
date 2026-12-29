@@ -16,15 +16,8 @@ const gallery = Number(process.env.KS_E2E_GALLERY_PORT ?? 4311);
 const gallerySpecs = [
   'gallery-smoke.spec.ts',
   'gallery-story-fit.spec.ts',
-  'scroll-gallery.spec.ts',
-  'scroll-blocks.spec.ts',
   'space-gallery.spec.ts',
   'talk-gallery.spec.ts',
-  'folio-gallery.spec.ts',
-  'folio-v3-smoke.spec.ts',
-  'picture-styles.spec.ts',
-  'picture-styles-fit.spec.ts',
-  'picture-styles-perf.spec.ts',
 ];
 
 export default defineConfig({

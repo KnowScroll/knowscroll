@@ -59,7 +59,7 @@ export function CoverFeed({
           beside={{
             up: coverBeside({ ...drawn, index: hand.index + 1 }) ?? {
               key: 'more',
-              draw: () => <ComingPanel title="Something new" look="dark" />,
+              draw: () => <ComingPanel title="Something new" />,
             },
             down: coverBeside({ ...drawn, index: hand.index - 1 }),
           }}

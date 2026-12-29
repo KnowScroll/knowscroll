@@ -85,9 +85,9 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         action: 'In the Ask sheet: pick a suggested question',
         madeToOrder: true,
       },
-      { keys: ['T'], spoken: 'T', action: 'Text version: every figure as words' },
+      { keys: ['T'], spoken: 'T', action: 'Text version: every picture as words' },
       { keys: ['F'], spoken: 'F', action: 'Switch between Reel and Scroll' },
-      { keys: ['L'], spoken: 'L', action: 'In Explore: like this Scroll, or take the like back (the ♡ in the dock)' },
+      { keys: ['L'], spoken: 'L', action: 'In Explore: like this Scroll, or take the like back (the ♡ at the foot)' },
       {
         keys: ['S'],
         spoken: 'S',
@@ -96,10 +96,8 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
       {
         keys: ['H'],
         spoken: 'H',
-        action: 'Share a moment: the paragraph being read, with its figure (Share in the dock)',
+        action: 'Share a moment: the paragraph being read (Share at the foot)',
       },
-      { keys: ['⇧S'], spoken: 'Shift and S', action: 'Say the paragraph being read in plainer words, or undo it' },
-      { keys: ['P'], spoken: 'P', action: 'Small print: where this stops working' },
       { keys: ['R'], spoken: 'R', action: 'Report something wrong here' },
     ],
   },

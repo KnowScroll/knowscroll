@@ -1,7 +1,7 @@
 import type { ReaderView } from '@knowscroll/ui';
 import { moreRowsOf, type MoreRowInput } from './more-rows';
 
-const view: ReaderView = { simplerStopId: undefined, simplerOn: false, hasTextVersion: true, textVersionOn: false };
+const view: ReaderView = { hasTextVersion: true, textVersionOn: false };
 const act = { toggleTextVersion: jest.fn(), report: jest.fn() };
 const everything: MoreRowInput = { ask: jest.fn(), view, act };
 const idsOf = (input: MoreRowInput) => moreRowsOf(input).map((row) => row.id);

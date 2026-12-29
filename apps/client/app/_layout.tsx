@@ -15,12 +15,10 @@ import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
 import { AppEmoji } from '../providers/emoji';
 import { fontFamilies } from '../theme/fonts';
-import { registerPictureFonts } from '../theme/picture-fonts';
 
 // The web page takes the stored appearance while the fonts load, so a Dark page never shows Light first.
 paintAppearance(parseDevicePreferences(devicePreferencesStore.read()).appearance);
 // The picture styles' fonts are loaded by the picture engine when a style needs them, not here: this only says how.
-registerPictureFonts();
 
 /**
  * What the navigator draws under a page. On the web a page's code is asked for the first time the page is opened, and until it

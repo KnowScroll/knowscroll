@@ -22,7 +22,7 @@ const threeModule = join(dirname(createRequire(import.meta.url).resolve('three')
  * (`global.Math = ...`): a module that is already loaded keeps the first one.
  */
 const babelTransform = expoPreset.transform['\\.[jt]sx?$'];
-/** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the picture styles' fonts). */
+/** jest-expo turns an asset file into a module id; its list of asset types has no `.woff2` (the web app's fonts). */
 const assetTransform = createRequire(import.meta.url).resolve('jest-expo/src/preset/assetFileTransformer.js');
 const [nodeModulesPattern, ...otherIgnorePatterns] = expoPreset.transformIgnorePatterns;
 
@@ -50,9 +50,7 @@ const shared = {
     '^@knowscroll/scroll-model/stage$': '<rootDir>/../../packages/scroll-model/src/stage/index.ts',
     '^@knowscroll/scroll-stage$': '<rootDir>/../../packages/scroll-stage/src/index.ts',
     '^@knowscroll/scene-core$': '<rootDir>/../../packages/scene-core/src/index.ts',
-    // The native gesture module does not exist in Jest (the Scroll blocks import it): a stand-in.
     '^three$': threeModule,
-    '^react-native-gesture-handler$': '<rootDir>/../../packages/ui/src/test-support/gesture-handler.mock.tsx',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: { '\\.mjs$': babelTransform, '\\.woff2$': assetTransform },

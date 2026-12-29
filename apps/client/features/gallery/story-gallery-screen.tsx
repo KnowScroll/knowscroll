@@ -11,7 +11,7 @@ import {
   StoryTopRow,
   type ReaderHandle,
   type StoryAction,
-  type UnitReadingObserver,
+  type ScrollReadingObserver,
 } from '@knowscroll/ui';
 import homepage from '@knowscroll/scroll-model/fixtures/homepage.json';
 import longest from '@knowscroll/scroll-model/fixtures/longest.json';
@@ -60,7 +60,7 @@ export function StoryGalleryScreen() {
   useEffect(() => {
     (globalThis as { __ksStory?: StoryGalleryRecord }).__ksStory = record;
   }, [record]);
-  const observer = useMemo<UnitReadingObserver>(
+  const observer = useMemo<ScrollReadingObserver>(
     () => ({
       onBlockVisibility: ({ blockId, visibleFraction, at }) =>
         record.reading.push({ id: blockId, on: visibleFraction === 1, at }),
