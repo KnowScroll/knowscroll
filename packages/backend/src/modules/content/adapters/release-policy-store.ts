@@ -120,8 +120,7 @@ export const releasePolicyStore = {
       options.paging === undefined
         ? sql`review.held_at, review.asset_id, review.revision`
         : sql`look.looked_at nulls first, review.held_at, review.asset_id, review.revision`;
-    const { rows } =
-      await sql<HeldRow>`select review.asset_id, review.revision, asset.status as asset_status,
+    const { rows } = await sql<HeldRow>`select review.asset_id, review.revision, asset.status as asset_status,
         topics.ids as topic_ids, approved.flag as approved, mapped.flag as mapped, facts.flag as facts_checked
       from content.revision_reviews review
       join content.assets asset on asset.id = review.asset_id and asset.kind = 'scroll'

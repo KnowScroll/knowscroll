@@ -193,12 +193,7 @@ export type AutoReleaseRefusal = AutoReleaseHold | 'daily_cap_reached' | 'not_he
  * are all fixed once stored, so the sweep does not read such a revision again under the rules it was judged by. Every other hold
  * (a topic without an approval, a missing coverage) can pass later.
  */
-export const PERMANENT_HOLDS: readonly AutoReleaseHold[] = [
-  'no_topic',
-  'sensitive',
-  'unreadable',
-  'facts_not_checked',
-];
+export const PERMANENT_HOLDS: readonly AutoReleaseHold[] = ['no_topic', 'sensitive', 'unreadable', 'facts_not_checked'];
 
 export type AutoReleaseDecision =
   { readonly kind: 'release' } | { readonly kind: 'hold'; readonly reason: AutoReleaseHold };

@@ -177,7 +177,7 @@ describe('the worker operator command (reasoning) from the built release', () =>
     for (const topic of ['greenhouse-unknown', '__proto__', 'greenhouse ']) {
       const refused = await operator(env(), ['content', 'produce-scroll', '--topic', topic, '--dry-run']);
       expect(refused.code).toBe(2);
-      expect(refused.result).toEqual({ result: 'topic_refused', requestBound: 2 });
+      expect(refused.result).toEqual({ result: 'topic_refused', requestBound: 120 });
     }
     expect(await handle.db.selectFrom('content.scroll_production_runs').select('id').execute()).toHaveLength(0);
     expect(await handle.db.selectFrom('reasoning.production_attempts').select('id').execute()).toHaveLength(0);

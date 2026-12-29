@@ -256,8 +256,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     });
     if (applied.kind !== 'entered') return scopeRefused(row.id);
     const final = await store.read(subject.key);
-    if (final === undefined)
-      return { outcome: 'in_progress', requestBound: STORY_REQUEST_BOUND, runId: row.id };
+    if (final === undefined) return { outcome: 'in_progress', requestBound: STORY_REQUEST_BOUND, runId: row.id };
     return applied.value ? { ...summary(final), held: true } : summary(final);
   }
 

@@ -16,7 +16,7 @@ export type FixtureStory = Pick<ScrollParts, 'title' | 'dek' | 'paragraphs' | 's
 
 /**
  * Six different stories of 360 to 445 words in 12 to 18 paragraphs, each with its own staging. A model wrote them once for
- * a trial; the names are made up, the pages they cited are replaced by CI passages, and nothing in them is product content.
+ * a trial; stages in a language that is gone were replaced by plain scenes at the same paragraphs; the names are made up, the pages they cited are replaced by CI passages, and nothing in them is product content.
  */
 export const FIXTURE_STORIES = JSON.parse(
   readFileSync(new URL('./fixtures/stories.json', import.meta.url), 'utf8'),

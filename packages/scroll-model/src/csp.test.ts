@@ -21,7 +21,7 @@ it('cold-imports every Scroll entry and parses without even probing dynamic code
     await import('./producer/index.js');
     await import('./internal/index.js');
     expect(z.config().jitless).toBe(true);
-    for (const name of ['manchester', 'homepage', 'longest', 'shortest']) {
+    for (const name of ['manchester', 'homepage', 'watch', 'longest', 'shortest']) {
       const file = new URL(`../fixtures/documents/${name}.json`, import.meta.url);
       const document: unknown = JSON.parse(readFileSync(file, 'utf8'));
       expect(publicEntry.readScroll(document).kind, name).toBe('valid');
