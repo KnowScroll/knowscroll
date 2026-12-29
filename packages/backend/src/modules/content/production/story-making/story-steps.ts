@@ -97,6 +97,15 @@ export function itemsOf(text: string): readonly string[] {
   return rest === '' ? items : [...items, rest];
 }
 
+/** A role holds as many letters of instruction as an item. The guide of the pictures is longer: its end opens the question, so nothing is lost. */
+export function askedAs({ system, user }: StepRequest): {
+  readonly instructions: string;
+  readonly items: readonly string[];
+} {
+  const [instructions = '', ...rest] = itemsOf(system);
+  return { instructions, items: itemsOf(rest.length === 0 ? user : `${rest.join('').trimStart()}\n\n${user}`) };
+}
+
 const Written = z.looseObject({});
 const Said = z.strictObject({ text: z.string().min(1) });
 
@@ -117,6 +126,7 @@ export function makeStorySteps(
     role: { readonly outputSchema: z.ZodType<Output>; readonly maxOutputTokens: number },
   ): Promise<Output | null> {
     const asked = createHash('sha256').update(`${request.system}\n${request.user}\n${shows}`).digest('hex');
+    const { instructions, items } = askedAs(request);
     let refusal = '';
     for (const again of TRIES) {
       const runId = step === 'plan' && again === '' ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${again}`);
@@ -134,14 +144,14 @@ export function makeStorySteps(
           role: {
             id: ROLE_ID,
             version: versionOfStep(step),
-            instructions: request.system,
+            instructions,
             effort: 'medium',
             budget: models.budget,
             ...role,
           },
           context: {
             bundleRef: `story:${job.id}:${step}`,
-            items: itemsOf(request.user).map((text, index) => ({
+            items: items.map((text, index) => ({
               ref: `${step}:${String(index + 1)}`,
               kind: 'story_step',
               text,

@@ -155,7 +155,7 @@ describe('Jev (labelled CI fixtures; no provider output)', () => {
       lifetimeMs: 30 * 60_000,
     });
     expect(stored).toMatchObject({
-      roleVersion: 'jev.2/hp2',
+      roleVersion: 'jev.3/hp2',
       model: 'fixture-model',
       assessedAt: '2026-10-20T12:00:00.000Z',
       expiresAt: '2026-10-20T12:30:00.000Z',

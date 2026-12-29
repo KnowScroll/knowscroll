@@ -9,9 +9,3 @@ export const HELD_FOR_REVIEW_CODE = 'held_for_review';
  */
 export const isHeldForReview = (subject: Pick<ProductionSubject, 'attribution'>): boolean =>
   subject.attribution === 'library';
-
-/**
- * Whether a draft of the document v3 has an answer check recorded (D-198): exactly the Scrolls that go through the review gate. It has no calls to
- * check (decision I1 on #756), so the check is recorded as passed with no request, and the release policy reads that record. Pure.
- */
-export const hasAnswerCheck = isHeldForReview;
