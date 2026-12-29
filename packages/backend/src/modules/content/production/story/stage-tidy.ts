@@ -123,7 +123,9 @@ export function tidyStage(stage: Json, text: TextOfStory): Json {
     const given = isFields(stage.things) ? stage.things : {};
     const year = yearOf(stage.year);
     const things = Object.fromEntries(Object.entries(given).map(([id, thing]) => [id, tidyThing(thing, year)]));
-    const inPlace = (beat: Json): Json => (isFields(beat) ? tidyShot(beat, Object.keys(things)) : beat);
+    const ids = Object.keys(things);
+    const crowds = ids.filter((id) => isFields(things[id]) && things[id].is === 'crowd');
+    const inPlace = (beat: Json): Json => (isFields(beat) ? tidyShot(beat, ids, crowds) : beat);
     return {
       ...stage,
       ...(year === undefined ? {} : { year }),

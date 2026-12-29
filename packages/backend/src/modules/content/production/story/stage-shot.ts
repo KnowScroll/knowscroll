@@ -53,11 +53,15 @@ function tidySlots(beat: Fields, slots: readonly string[]): Fields {
   return { ...withoutThings(beat), ...Object.fromEntries(slots.map((slot, index) => [slot, filled[index]])) };
 }
 
-/** `onStage` are the things of the stage, for a view that does not say which of them it shows. */
-export function tidyShot(beat: Fields, onStage: readonly string[]): Fields {
+/** In a line-up each thing is drawn as large as the next, which makes dwarfs of a crowd: with one in it, it is the wide view of the same row. */
+const lined = (beat: Fields, crowds: readonly string[]): Fields =>
+  beat.shot === 'line-up' && listed(beat.things).some((id) => crowds.includes(id)) ? { ...beat, shot: 'wide' } : beat;
+
+/** `onStage` are the things of the stage, for a view that does not say which of them it shows, and `crowds` those of them that are many people. */
+export function tidyShot(beat: Fields, onStage: readonly string[], crowds: readonly string[] = []): Fields {
   if (!isId(beat.shot)) return beat;
   const most = VIEWS[beat.shot];
-  if (most !== undefined) return tidyView(beat, most, onStage);
+  if (most !== undefined) return lined(tidyView(beat, most, onStage), crowds);
   const slots = SLOTS[beat.shot];
   return slots === undefined ? beat : tidySlots(beat, slots);
 }

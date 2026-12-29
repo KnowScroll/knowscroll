@@ -78,6 +78,17 @@ describe('checking a staging', () => {
     expect(faults(staging(clean)).some((fault) => fault.startsWith(at) && fault.includes(problem))).toBe(true);
   });
 
+  it('has no place for a crowd in a line-up, where it would be a heap of dwarfs', () => {
+    const things = { ...lamp.things, board: { is: 'crowd', look: 'gentlemen', count: 4 } };
+    const row = (shot: string) => ({
+      ...beats({ shot, main: undefined, small: undefined, things: ['lamp', 'board'] }),
+      things,
+    });
+    const of = (shot: string) => faults(JSON.parse(JSON.stringify(staging(row(shot)))));
+    expect(of('line-up').join()).toContain('use the shot wide');
+    expect(of('wide')).toEqual([]);
+  });
+
   it('wants every paragraph once and in order', () => {
     const turned = { ...lamp, beats: [...lamp.beats].reverse() };
     expect(faults(staging(turned)).join()).toContain('must follow the paragraphs');

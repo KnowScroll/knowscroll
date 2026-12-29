@@ -19,6 +19,11 @@ describe('a shot whose things stand in the wrong places', () => {
   it('lets a wide view that lists nothing show the whole stage', () => {
     expect(tidied({ shot: 'wide' })).toEqual({ p: 'p1', shot: 'wide', things: ON_STAGE });
   });
+  it('takes the wide view of a row with a crowd in it', () => {
+    const row = { p: 'p1', shot: 'line-up', things: ['keeper', 'boat'] };
+    expect(tidyShot(row, ON_STAGE, ['boat'])).toEqual({ ...row, shot: 'wide' });
+    expect(tidyShot(row, ON_STAGE, ['lamp'])).toEqual(row);
+  });
   it('leaves a right shot, and one it cannot read, as they are', () => {
     for (const beat of [
       { shot: 'close', main: 'lamp', part: 'flame' },

@@ -136,6 +136,28 @@ describe('where the layout puts things', () => {
     );
   });
 
+  it('never stands one of many on the head of another', () => {
+    for (let count = 2; count <= 60; count += 1) {
+      const scene = {
+        kind: 'scene',
+        place: 'field',
+        light: 'day',
+        things: { hands: { is: 'person', look: 'farmer', count } },
+        beats: [{ p: 'p1', shot: 'many', main: 'hands' }],
+      };
+      const staging = { language: 'stage-language.v1', thread: 'hands', drawings: [], stages: [scene] };
+      const hands = sceneAt(Staging.parse(staging), 1).things;
+      const rows = [...new Set(hands.map(({ y }) => y))].sort((one, other) => other - one);
+      const inRow = (y: number | undefined) => hands.filter((each) => each.y === y);
+      for (const [index, y] of rows.entries()) {
+        const apart = inRow(y).flatMap((one) => inRow(rows[index + 1]).map((other) => Math.abs(one.x - other.x)));
+        const [first] = hands;
+        if (apart.length > 0 && first !== undefined)
+          expect(Math.min(...apart), `${count} of them`).toBeGreaterThan(widthOf(first) * 0.4);
+      }
+    }
+  });
+
   it('moves with the finger and never jumps', () => {
     fc.assert(
       fc.property(stagings, (staging) => {
