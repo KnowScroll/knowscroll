@@ -253,7 +253,7 @@
               "light": "dusk"
             },
             {
-              "shot": "line-up",
+              "shot": "wide",
               "things": ["moore", "gate", "lighthouse"],
               "p": "p7",
               "now": {
