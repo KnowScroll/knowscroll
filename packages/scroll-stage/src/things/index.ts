@@ -49,6 +49,8 @@ import type { DrawThing } from './look.js';
 import { mill } from './mill.js';
 import { MACHINE_ART } from './machines/index.js';
 import { moon } from './moon.js';
+import { neonSign } from './neon-sign.js';
+import { railing } from './railing.js';
 import { mountain } from './mountain/index.js';
 import { OBJECT_ART } from './objects/index.js';
 import { palace } from './palace.js';
@@ -133,6 +135,8 @@ export const THING_ART: Readonly<Record<ThingName, DrawThing>> = {
   moon,
   mountain,
   nerve,
+  'neon-sign': neonSign,
+  railing,
   palace,
   person,
   plane,

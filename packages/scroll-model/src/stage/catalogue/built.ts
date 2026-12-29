@@ -134,6 +134,22 @@ export const BUILT = {
     words: 'a lift in its shaft',
     note: 'an elevator, or the cage of a mine; cage is iron and open, of 1850 to 1950, cabin is of today; falling is with its cable broken',
   },
+  railing: {
+    size: [152, 36],
+    rest: 'ground',
+    states: ['whole', 'bent'],
+    words: 'an iron railing',
+    note: 'along a bridge, a balcony, a quay or a park; bent is where something heavy has gone into it or through it',
+  },
+  'neon-sign': {
+    size: [96, 118],
+    rest: 'ground',
+    states: ['dark', 'lit'],
+    lettering: 8,
+    canBeThread: true,
+    words: 'a neon sign',
+    note: 'of after 1920, over a bar, a hotel, a shop or a show; the sign is the word in its tubes',
+  },
   windmill: { size: [110, 160], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a windmill' },
   bridge: {
     size: [360, 110],
