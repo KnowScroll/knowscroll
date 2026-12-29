@@ -1,7 +1,6 @@
 import type { ReadEncounterAttribution, ReadPlayLevel } from '../public.js';
 import type { EncounterTraits } from '../domain/traits.js';
 import { coverOfDocument } from './offer-cover.js';
-import { readPartCovers } from './part-covers.js';
 import { createHash } from 'node:crypto';
 import { ClientCapabilities, ReelDocumentSchema } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
@@ -300,20 +299,13 @@ export async function readExactEncounters(
     reels: found.flatMap((row) => row.siblings.filter((sibling) => sibling.kind === 'reel')),
   };
 }
-/**
- * The same read, with the cover taken from the document the row already holds. Only a Scroll of a series asks a second
- * question: the covers of its other Parts.
- */
+/** The same read, with the cover taken from the document the row already holds. */
 export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const found = await exactRow(scope, q);
   if (!found) return undefined;
   const { row, facts } = found;
   const cover = row.kind === 'scroll' ? coverOfDocument(row.document) : undefined;
-  const parts = cover && row.series ? await readPartCovers(transactionOf(scope), q, row.series) : undefined;
-  return {
-    encounter: snapshot(row, facts),
-    ...(cover ? { cover: parts ? { ...cover, parts } : cover } : {}),
-  };
+  return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
 async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {

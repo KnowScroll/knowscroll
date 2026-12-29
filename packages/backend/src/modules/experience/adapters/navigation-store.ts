@@ -66,12 +66,19 @@ type OfferRow = {
 const OfferWithPastCover = z.looseObject({
   cover: z.object({ version: z.enum(['offer-cover.v1', 'offer-cover.v2']) }),
 });
-/** Such an offer is read back as one without a cover, so a repeated command still gets its answer. */
+/** An offer stored while the cover of a Part still held the covers of the others (D-537). */
+const OfferWithPartCovers = z.looseObject({ cover: z.looseObject({ parts: z.unknown() }) });
+/** The first is read back as an offer without a cover, the second without those Parts, so a repeated command still gets its answer. */
 function withoutPastCover(descriptor: unknown): unknown {
-  const stored = OfferWithPastCover.safeParse(descriptor);
-  if (!stored.success) return descriptor;
-  const { cover: _cover, ...offer } = stored.data;
-  return offer;
+  const past = OfferWithPastCover.safeParse(descriptor);
+  if (past.success) {
+    const { cover: _cover, ...offer } = past.data;
+    return offer;
+  }
+  const withParts = OfferWithPartCovers.safeParse(descriptor);
+  if (!withParts.success) return descriptor;
+  const { parts: _parts, ...cover } = withParts.data.cover;
+  return { ...withParts.data, cover };
 }
 function offerOf(r: OfferRow): StoredOffer {
   const descriptor = EncounterOfferSchema.parse(withoutPastCover(r.descriptor));

@@ -291,7 +291,7 @@ async function selectStillEligible(
       }))
     )
       return undefined;
-    selected.push(await withoutHiddenParts(p, scope, read));
+    selected.push(read);
   }
   // Under the lock the history is authoritative: an explanation met since it was ranked (another device or tab, a slow Jev
   // call, an activation between the two transactions) is never offered again. Drift reranks, and a buffer is discarded.
@@ -305,19 +305,6 @@ async function selectStillEligible(
   )
     return undefined;
   return selected;
-}
-
-/** A Part the person hid is not on the cover of another; one they marked "Not interested" is, because they turn to it themselves. */
-async function withoutHiddenParts(p: NavigationPorts, scope: PersonalScopeTx, selected: Selected): Promise<Selected> {
-  const { cover } = selected;
-  if (cover?.parts === undefined) return selected;
-  const { parts, ...alone } = cover;
-  const hidden = await p.readHidden(
-    scope,
-    parts.others.map((other) => other.assetId),
-  );
-  const others = parts.others.filter((other) => !hidden.includes(other.assetId));
-  return { ...selected, cover: others.length > 0 ? { ...alone, parts: { ...parts, others } } : alone };
 }
 
 /** Whether any of the selected explanations has been met, read now under the personal lock (at most three units). */
