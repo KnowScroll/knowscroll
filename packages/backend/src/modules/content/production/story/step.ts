@@ -4,6 +4,8 @@ import type { Fault } from '@knowscroll/scroll-model/admission';
 export interface StepRequest {
   readonly system: string;
   readonly user: string;
+  /** Whether the answer is one JSON object, or words as they stand: a program, or what somebody sees in a picture. */
+  readonly reply: 'json' | 'words';
 }
 
 /** What one reply came to: the typed result, or what is wrong with it, said so that one repair can put it right. */

@@ -28,8 +28,33 @@ export const PERSON_LOOKS = [
   'robed',
   'roman-citizen',
   'knight',
+  'man-1700s',
+  'woman-1700s',
+  'soldier-1700s',
+  'villager',
+  'villager-woman',
+  'foot-soldier',
+  'soldier-1900s',
+  'modern-soldier',
 ] as const;
 export type PersonLook = (typeof PERSON_LOOKS)[number];
+
+/** The mixed crowds. A crowd may also have any look of a person: then everybody in it is one of those. */
+export const CROWD_MIXES = [
+  'people',
+  'women',
+  'workers',
+  'soldiers',
+  'sailors',
+  'gentlemen',
+  'modern-people',
+  'ancient-people',
+  'ancient-soldiers',
+  'medieval-soldiers',
+  'people-1700s',
+  'villagers',
+  'soldiers-1900s',
+] as const;
 
 /** People and animals. */
 export const LIVING = {
@@ -60,28 +85,17 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in the coats of the nineteenth century; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
+    note: "one figure; worker is a workman in a cap; soldier and officer are fighting men in tall hats, with musket or sword; roman is a soldier of Rome, armed, and roman-citizen a man of Rome in a toga; villager wears a hood, foot-soldier carries a pike; robed wears a long robe; king and queen wear a crown, which a man only has after he became king; cook wears a chef's hat; keeper wears oilskins, scientist a white coat; carrying bends them under a big sack, for anything smaller put the thing beside them",
   },
   crowd: {
     size: [176, 66],
     rest: 'ground',
-    looks: [
-      'people',
-      'women',
-      'workers',
-      'soldiers',
-      'sailors',
-      'gentlemen',
-      'modern-people',
-      'ancient-people',
-      'ancient-soldiers',
-      'medieval-soldiers',
-    ],
+    looks: [...CROWD_MIXES, ...PERSON_LOOKS],
     states: ['standing', 'walking', 'cheering'],
-    count: [3, 100],
+    count: [2, 100],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen; the look of a person gives a group of just those',
   },
   portrait: {
     size: [84, 100],

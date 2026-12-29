@@ -75,7 +75,9 @@ A seventh system, How things work, and a second History planet were added in #10
 | `how-things-work.shapes-and-distances` | `regular-polygons`, `longitude`, `earth-moon-distance` | Regular polygon; Longitude; Lunar distance |
 | `history.true-stories` | `dissolution-1905`, `flannan-isles`, `red-paperclip`, `million-dollar-homepage` | the page of each event |
 
-The Flannan Isles brief keeps to what its page offers: the superintendent’s conclusion is given as his own view and not as a proven cause, and it asks for no supernatural explanation, no log book entry and no claim about bodies. The Dissolution of the union brief ends at what the offered passages hold (the recognition on 26 October and the accession on 18 November); the Karlstad talks come later in the page and are not offered. Retractable pen leaves out the page’s history section: it credits John J. Loud’s 1888 patent to the retractable pen, a patent usually described as the first ballpoint pen, so the brief asks for no history and no date; the page still offers at least four passages on the mechanism.
+The pages in the table are what a planet was planned from. Each recipe's own pages are in its system file: they are the pages of the person, the place or the thing its story is about.
+
+The Flannan Isles brief keeps to what is documented: the superintendent’s conclusion is given as his own view and not as a proven cause, and it asks for no supernatural explanation and no log book entry.
 
 ## Rules for editing the plan
 
@@ -83,21 +85,16 @@ The Flannan Isles brief keeps to what its page offers: the superintendent’s co
   three recipes share an explanation identity with a Reel.
 - Every planet needs at least three recipes covering at least two facets. Each recipe is a distinct
   explanation, not a rephrase of a sibling.
-- A brief is two to four sentences: the angle, what to explain and what to avoid. It asks only for
-  what its research pages say, because the writer may assert only what the supplied passages support. When a brief and its
-  pages disagree, make them agree in this order: narrow the brief to what the pages state; only where the brief's central point has no
-  support in any of its pages, add one public page of the kind the library already uses that states it; never invent a claim, and never ask for made-up or "illustrative" numbers (see `black-hole-formation`: the page says a star of
-  about eight Suns or more ends in a supernova and one of about 20 or more leaves a black hole, so the brief says that and not "more than eight Suns leaves a black hole").
-  A brief does not repeat a page's sentence either: the writer takes up a brief's words, and nine words in a row of a passage are refused as a
-  copy (the apostrophe splits a word, so "times the Sun's mass" is five words). `black-hole-formation` asks for a mass as "N times as massive as
-  the Sun" in the text, because the brief's mass phrases ("around 20 times the Sun's mass or more" and the like) copied the page in the
-  recipe's takes.
-  It names no section, picture or form. Medical and similar topics
-  say they are physiology or history, not advice.
+- A brief names somebody, some place or some thing that something happened to, in one to four sentences and at most 420 letters. Where the
+  subject is how something works, its last sentence says what the pictures have to show. A subject with nobody in it (a moving average, a
+  matrix) is told through the people who needed it.
+  It asks only for what its pages say, because the writer may tell only what they support. When a brief and its pages disagree, narrow the
+  brief, or name a page that tells it; never invent a claim, and never ask for made-up or "illustrative" numbers.
+  It names no section, picture or form, and it is never the outline of a lesson. Medical topics are told as history, not as advice.
 - A page must tell of the period and the setting the brief is about (D-451): `industrial-towns` had a page on the cities of today, and its takes passed
   their benefits off as those of the 19th century, until it gained a page on Manchester in that century (D-452).
-- Run every brief against its pages' passages before a pull request: a brief that repeats nine words of a passage is a copy the writer will make (D-450).
-- `supportingFacetId` is for a second angle the brief explicitly asks the Scroll to cover.
+- Before a brief goes in, hold it against its pages with the first step of the writer (the plan): it says whether the pages hold a story at all.
+- `supportingFacetId` is for a second angle the brief asks the story to show.
 - Research pages must be allowlisted (`infrastructure/research/public-pages.ts`) and fetchable. The
   story reads all of a recipe's pages together, up to 40,000 letters of each, and needs at least 6 passages in them. Run
   `node scripts/check-library-sources.mjs` after changing a page.
@@ -110,7 +107,8 @@ The Flannan Isles brief keeps to what its page offers: the superintendent’s co
   stored one, refuses the release). A stored pair never changes, so choose them once.
 - A series order must come from the briefs: declare it only where one recipe builds on the one before
   it, and say why in a comment. A recipe is in at most one series, and is the source of at most one
-  related move (the model holds one related slot per source revision). Related moves point to a
+  related move (the model holds one related slot per source revision). A move's label says what waits there in a few words of its story ("The
+  smile no browser could draw"), never the name of a lesson. Related moves point to a
   different facet of the same planet, or to a planet the brief itself leans on; never to a series
   neighbour. Series ids and part order never change for Scrolls already admitted: a changed
   declaration becomes a new series revision.

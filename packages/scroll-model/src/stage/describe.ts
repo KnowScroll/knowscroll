@@ -1,5 +1,6 @@
 import { THINGS, type ThingEntry, type ThingName } from './catalogue/index.js';
-import { LOOK_WORDS } from './catalogue/look-words.js';
+import { FIGURE_WORDS, LOOK_WORDS } from './catalogue/look-words.js';
+import type { PersonLook } from './catalogue/living.js';
 import type { MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
 import { PLACES } from './places.js';
 import { visibleIn } from './check/scene.js';
@@ -39,8 +40,9 @@ function kindOf(name: ThingName, asked: string | undefined): string {
   const entry: ThingEntry = THINGS[name];
   const look = asked ?? entry.looks?.[0];
   if (look === undefined) return entry.words;
-  if (name === 'person') return withArticle(look);
-  if (name === 'portrait') return `the face of ${withArticle(look)}`;
+  const figure = FIGURE_WORDS[look as PersonLook] ?? withArticle(look);
+  if (name === 'person') return figure;
+  if (name === 'portrait') return `the face of ${figure}`;
   return LOOK_WORDS[name]?.[look] ?? entry.words;
 }
 

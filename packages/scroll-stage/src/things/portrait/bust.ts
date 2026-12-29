@@ -6,14 +6,24 @@ import { sweeps } from '../carve.js';
 import { linen, SHOULDERS, SLIGHT, type DrawCollar } from './cloth.js';
 import { FINE_COLLARS } from './coats-fine.js';
 import { OLD_COLLARS } from './coats-old.js';
+import { PERIOD_COLLARS } from './coats-period.js';
 import { PLAIN_COLLARS } from './coats-plain.js';
 
-const NARROW: ReadonlySet<Wardrobe['coat']> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
+const NARROW: ReadonlySet<Wardrobe['coat']> = new Set([
+  'dress',
+  'girl-dress',
+  'bustle',
+  'gown',
+  'jumper',
+  'bodice',
+  'kirtle',
+]);
 
 const COLLARS: Readonly<Record<Wardrobe['coat'], DrawCollar>> = {
   ...PLAIN_COLLARS,
   ...FINE_COLLARS,
   ...OLD_COLLARS,
+  ...PERIOD_COLLARS,
   frockcoat: PLAIN_COLLARS.jacket,
   tee: PLAIN_COLLARS.jumper,
 };
@@ -57,6 +67,27 @@ export function drawBust(pen: Pen, { coat, height, extras }: Wardrobe, tones: To
       tones.cut,
       1.5,
     );
+  // The crossed white belts of a soldier of the line.
+  if (extras.includes('crossbelts')) {
+    line(
+      pen,
+      [
+        [-27, -18],
+        [2, 3],
+      ],
+      tones.paper,
+      4.4,
+    );
+    line(
+      pen,
+      [
+        [24, -13],
+        [0, 3],
+      ],
+      tones.paper,
+      4.4,
+    );
+  }
   // The bib of an apron and its straps; on a dress they would read as something hung round the neck.
   if (extras.includes('apron') && coat !== 'dress') {
     sweeps(pen, tones.paper, [

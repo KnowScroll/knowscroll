@@ -199,7 +199,18 @@ export const BUILT = {
   boat: {
     size: [140, 92],
     rest: 'water',
-    looks: ['rowing', 'sail', 'steamer', 'barge', 'galley', 'warship', 'speedboat', 'man-of-war'],
+    looks: [
+      'rowing',
+      'sail',
+      'steamer',
+      'barge',
+      'galley',
+      'warship',
+      'speedboat',
+      'man-of-war',
+      'square-sail',
+      'container-ship',
+    ],
     states: ['afloat', 'sinking', 'burning', 'wrecked'],
     lettering: 10,
     canBeThread: true,
@@ -207,7 +218,7 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'galley is an old ship with oars; barge carries bales; man-of-war is a sailing ship with guns; warship is of iron',
+    note: 'square-sail is a wooden ship with one sail; galley is an old ship with oars; barge carries bales and barrels; man-of-war is a sailing ship with guns; warship is of iron',
   },
   train: {
     size: [250, 78],

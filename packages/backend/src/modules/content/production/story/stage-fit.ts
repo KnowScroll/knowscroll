@@ -64,10 +64,30 @@ const withSeaForShips = (stage: MapStage): MapStage =>
     ? { ...stage, land: 'open-sea' }
     : stage;
 
+const samePicture = (one: SceneBeat, other: SceneBeat): boolean =>
+  JSON.stringify({ ...one, p: '' }) === JSON.stringify({ ...other, p: '' });
+
+/** A picture asked for twice in a row is the picture that stays: `hold` says so, and how often it may is the checker's to count. */
+const withHolds = (stage: SceneStage): SceneStage => ({
+  ...stage,
+  beats: stage.beats.map((beat, index): SceneBeat => {
+    const before = stage.beats[index - 1];
+    if (before === undefined || beat.shot === 'hold' || beat.shot === 'quote' || !samePicture(beat, before))
+      return beat;
+    const { p, number, label } = beat;
+    return {
+      p,
+      shot: 'hold',
+      ...(number === undefined ? {} : { number }),
+      ...(label === undefined ? {} : { label }),
+    };
+  }),
+});
+
 /** What code can put right by itself in a stage that has the right shape. Any other stage stays as it came. */
 export function fitStage(stage: unknown, thread: unknown): unknown {
   const scene = SceneStage.safeParse(stage);
-  if (scene.success) return withoutStrays(scene.data, thread);
+  if (scene.success) return withHolds(withoutStrays(scene.data, thread));
   const map = MapStage.safeParse(stage);
   return map.success ? withSeaForShips(map.data) : stage;
 }

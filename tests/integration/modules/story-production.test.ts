@@ -12,7 +12,7 @@ import {
   productionStatusCommand,
   regenerateCommand,
 } from '../../../apps/worker/src/library-operator.js';
-import { answerOfStory, stepOf } from '../support/story-model.js';
+import { answerOfStory, answerWithSketch, stepOf } from '../support/story-model.js';
 import { fixtureStoryWorker, type StoryAnswer } from '../support/story-worker.js';
 
 const TOPIC = 'industrial-towns';
@@ -116,7 +116,33 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(once.asked.filter((step) => step === 'draft')).toHaveLength(2);
   });
 
-  it('ends as unknown when an answer may still be on its way', async () => {
+  it('draws a machine from a program, which is an answer that is no JSON', async () => {
+    const { make } = maker(answerWithSketch);
+    const made = await make();
+    expect(made).toMatchObject({ outcome: 'published' });
+    const { document } = await database.db
+      .selectFrom('content.asset_revisions')
+      .select('document')
+      .where('asset_id', '=', made.assetId ?? '')
+      .executeTakeFirstOrThrow();
+    expect(document).toMatchObject({
+      staging: { stages: expect.arrayContaining([expect.objectContaining({ kind: 'sketch' })]) as unknown },
+    });
+  });
+
+  it('asks once more when an answer was lost on its way, and never closes the lost one', async () => {
+    let lost = false;
+    const once = maker((user) => {
+      if (stepOf(user) !== 'edit' || lost) return answerOfStory(user);
+      lost = true;
+      return { kind: 'timeout_after_dispatch' };
+    });
+    expect(await once.make()).toMatchObject({ outcome: 'published' });
+    expect(once.asked.filter((step) => step === 'edit')).toHaveLength(2);
+    expect(await openRuns()).toBe(1);
+  });
+
+  it('ends as unknown when the second answer is lost too', async () => {
     const lost = maker((user) => (stepOf(user) === 'edit' ? { kind: 'timeout_after_dispatch' } : answerOfStory(user)));
     expect(await lost.make()).toMatchObject({ outcome: 'unknown' });
     expect(await openRuns()).toBeGreaterThan(0);

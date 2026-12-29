@@ -36,6 +36,21 @@ describe('what code puts right in a stage', () => {
     expect(fitStage(map('ship'), 'here')).toMatchObject({ land: 'open-sea' });
     expect(fitStage(map('coach'), 'here')).toMatchObject({ land: 'coast-east' });
   });
+  it('lets a picture stay that was asked for twice in a row, and leaves one that changes', () => {
+    const stage = {
+      ...hall({}),
+      beats: [
+        { p: 'p1', shot: 'alone', main: 'king' },
+        { p: 'p2', shot: 'alone', main: 'king' },
+        { p: 'p3', shot: 'alone', main: 'king', now: { king: 'pointing' } },
+      ],
+    };
+    expect(fitStage(stage, 'watch')).toHaveProperty('beats', [
+      stage.beats[0],
+      { p: 'p2', shot: 'hold' },
+      stage.beats[2],
+    ]);
+  });
   it('does not touch what has no right shape', () => {
     expect(fitStage({ kind: 'scene' }, 'watch')).toEqual({ kind: 'scene' });
   });

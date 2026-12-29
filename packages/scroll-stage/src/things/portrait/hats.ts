@@ -3,6 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { drawHat, type Wardrobe } from '../person/index.js';
 import { sweeps } from '../carve.js';
+import { combatHelmet, headClothBig, hoodBig, mobCap, steelHelmet, tricornHat } from './hats-period.js';
 import { knightHelm } from './helm.js';
 
 /** A legion's helmet: a bowl with a neck guard and a cheek piece, and a crest of horsehair over it. */
@@ -327,6 +328,12 @@ const CUT_FOR_PORTRAIT: Partial<Record<Wardrobe['hat'], (pen: Pen, tones: Tones)
   straw: (pen, tones) => broadHat(pen, tones, true),
   scarf: kerchief,
   helm: knightHelm,
+  tricorn: tricornHat,
+  mobcap: mobCap,
+  hood: hoodBig,
+  headcloth: headClothBig,
+  steel: steelHelmet,
+  combat: combatHelmet,
 };
 
 /** How far the small figure's hat is grown: across and up. The tall ones are pressed down to stay near the frame. */
@@ -334,7 +341,7 @@ const SCALES: Partial<Record<Wardrobe['hat'], readonly [number, number, number]>
   shako: [6, 2.2, -64],
   crown: [6, 3.5, -62],
 };
-const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set(['felt', 'cap', 'tricorn', 'bicorne', 'souwester', 'sailor']);
+const HATCHED: ReadonlySet<Wardrobe['hat']> = new Set(['felt', 'cap', 'bicorne', 'souwester', 'sailor']);
 
 export function drawBigHat(pen: Pen, { hat }: Wardrobe, tones: Tones): void {
   if (hat === 'none') return;

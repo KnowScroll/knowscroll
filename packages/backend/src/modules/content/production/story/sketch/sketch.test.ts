@@ -9,8 +9,8 @@ import { readThing } from '../thing-maker.js';
 import { toDrawing } from './to-drawing.js';
 
 /** The tests run their own programs right here; a model's program runs in a closed browser (`adapters/story-program.ts`). */
-const run = (program: string, pictures = 2): Recorded =>
-  Recorded.parse(recordProgram({ program, pictures, canvas: CANVAS }));
+const run = (program: string, pictures = 2, most: number = CANVAS.most): Recorded =>
+  Recorded.parse(recordProgram({ program, pictures, canvas: { ...CANVAS, most } }));
 const drawn = (body: string, pictures = 2) => {
   const recorded = run(`function draw(ctx, u) { ${body} }`, pictures);
   if (recorded.kind === 'stopped') throw new Error(recorded.why);
@@ -36,6 +36,7 @@ const wanted = (thread = false): SketchToDraw => ({
     ],
     thread: { object: 'the plate', opens: '', closes: '' },
   },
+  before: null,
 });
 const PUMP = `function draw(ctx, u) {
   ctx.fillStyle = '#14120D';
@@ -58,8 +59,9 @@ describe('running a program', () => {
     expect(run('function draw(ctx) { ctx.createLinearGradient(0, 0, 1, 1); }')).toMatchObject({
       why: expect.stringContaining('ctx.createLinearGradient is not there') as string,
     });
-    expect(run('function draw(ctx) { for (;;) ctx.fillRect(0, 0, 1, 1); }')).toMatchObject({
-      why: expect.stringContaining('more than 20000 commands') as string,
+    const endless = 'function draw(ctx) { for (;;) ctx.fillRect(0, 0, 1, 1); }';
+    expect(run(endless, 1, 50)).toMatchObject({
+      why: expect.stringContaining('more than 50 commands') as string,
     });
   });
 });
@@ -167,6 +169,10 @@ describe('reading a sketch', () => {
     const { user } = askForSketch(wanted());
     expect(user).toContain('\nA man had a pump.\n[u = 0] The plate stands high.');
     expect(user).toContain('u = 1: The plate has gone down.');
+    expect(user).not.toContain('THE SKETCH BEFORE');
+    expect(askForSketch({ ...wanted(), before: PUMP }).user).toContain(
+      `THE SKETCH BEFORE THIS ONE in the same story was drawn by this program:\n${PUMP}`,
+    );
     expect(programOf('Here:\n```js\nfunction draw() {}\n```')).toBe('function draw() {}\n');
   });
 });

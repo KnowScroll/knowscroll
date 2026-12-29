@@ -80,8 +80,8 @@ export const computingRecipes = {
     topicId: 'computing.web-requests',
     facetId: 'computing.web-requests.naming',
     brief:
-      'How a name becomes an address. The Domain Name System is a hierarchical, distributed naming system, often compared to the phone book of the internet: responsibility for each part of the name space is delegated to a zone, and the name space is a tree. Go through a lookup in which a resolver follows the name from the root of that tree downward, being referred from name server to name server until one returns the answer, and say that caching means the root servers are asked relatively rarely. Name no provider, and do not imply that DNS shows the content of a page.',
-    pages: ['https://en.wikipedia.org/wiki/Domain_Name_System', 'https://en.wikipedia.org/wiki/Root_name_server'],
+      'Jon Postel kept the list of the internet’s names for years, and one day in 1998 he asked the machines to listen to his computer instead of the government’s. Show how a name is looked up.',
+    pages: ['https://en.wikipedia.org/wiki/Jon_Postel', 'https://en.wikipedia.org/wiki/Domain_Name_System'],
   },
   'https-handshake': {
     explanationUnitId: 'computing-web-requests-https-v1',
@@ -90,8 +90,8 @@ export const computingRecipes = {
     topicId: 'computing.web-requests',
     facetId: 'computing.web-requests.secure-transport',
     brief:
-      'How a browser sets up a private connection. Transport Layer Security lets the two sides agree on how to protect their traffic and prove who the server is before ordinary data flows. Explain the idea of the handshake in plain terms and what encryption protects. Do not say a secure connection makes a site trustworthy, and do not say it hides which site you visit completely.',
-    pages: ['https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security'],
+      'DigiNotar, a small Dutch company that vouched for web sites, was broken into in 2011, and somebody could pass for Google. Show how a browser decides whom to believe.',
+    pages: ['https://en.wikipedia.org/wiki/DigiNotar'],
   },
   'web-caching': {
     explanationUnitId: 'computing-web-requests-caching-v1',
@@ -100,8 +100,8 @@ export const computingRecipes = {
     topicId: 'computing.web-requests',
     facetId: 'computing.web-requests.caching',
     brief:
-      'Why a page often loads faster the second time. A web cache keeps copies of content it has already fetched, so a repeat request can be answered from a copy instead of going back to the origin server, which can mean less overall delay. Compare how a cache decides what to do with a copy: freshness lets a response be used without re-checking the origin server, validation checks whether a stale copy is still good, and invalidation drops a copy after another request. Do not imply a cache always serves current content, or that it is always safe for private data.',
-    pages: ['https://en.wikipedia.org/wiki/Web_cache'],
+      'Daniel Lewin and Tom Leighton found a way to keep the web from choking, by keeping copies close to people. Show where the copies are.',
+    pages: ['https://en.wikipedia.org/wiki/Akamai_Technologies', 'https://en.wikipedia.org/wiki/Daniel_Lewin'],
   },
   'rendering-pipeline': {
     explanationUnitId: 'computing-browsers-rendering-v1',
@@ -109,9 +109,8 @@ export const computingRecipes = {
     systemId: system,
     topicId: 'computing.browsers',
     facetId: 'computing.browsers.rendering',
-    brief:
-      'From text to pixels. The browser turns the page’s markup and style rules into trees, works out where each element goes, and then paints it to the screen. Explain these steps in order and why a page that waits on heavy resources shows up late. Do not present one browser engine’s internals as universal.',
-    pages: ['https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path'],
+    brief: 'Acid2, a smiling face that no browser could draw, and the race to draw it.',
+    pages: ['https://en.wikipedia.org/wiki/Acid2'],
   },
   'event-loop': {
     explanationUnitId: 'computing-browsers-event-loop-v1',
@@ -120,8 +119,8 @@ export const computingRecipes = {
     topicId: 'computing.browsers',
     facetId: 'computing.browsers.event-loop',
     brief:
-      'How a web page takes its messages one at a time. An event loop waits for the next event and hands it to its handler; a page’s JavaScript typically runs on a single thread that takes queued messages one by one, finishing each before it starts the next. Say that one-by-one rule once, in the second section, and give the third section to what fills the queue, such as clicks and other user actions, timers, and input and output, kept in separate task and microtask queues, without saying which of those runs first. Do not say JavaScript is multi-threaded by default, and do not say a page freezes or how long anything takes, which the passages do not state.',
-    pages: ['https://en.wikipedia.org/wiki/Event_loop'],
+      'Brendan Eich had ten days in 1995 to make a language for web pages, and pages still run on it. It can do only one thing at a time. Show how a page still seems to do many: whatever happens waits in a line.',
+    pages: ['https://en.wikipedia.org/wiki/Brendan_Eich', 'https://en.wikipedia.org/wiki/JavaScript'],
   },
   'same-origin-policy': {
     explanationUnitId: 'computing-browsers-same-origin-v1',
@@ -130,8 +129,8 @@ export const computingRecipes = {
     topicId: 'computing.browsers',
     facetId: 'computing.browsers.same-origin',
     brief:
-      'Why one website cannot freely read another’s data in your browser. Under the same-origin policy a script on one page may access data from another only if both have the same origin, and sites can opt in to controlled sharing. Compare a same-origin case with a cross-origin case, including why this protects a signed-in session. Do not suggest the policy stops every kind of attack.',
-    pages: ['https://en.wikipedia.org/wiki/Same-origin_policy'],
+      'Samy Kamkar wanted a few more friends on MySpace, and had a million in a day. Show how his page made others work for him.',
+    pages: ['https://en.wikipedia.org/wiki/Samy_(computer_worm)', 'https://en.wikipedia.org/wiki/Samy_Kamkar'],
   },
   'big-o-growth': {
     explanationUnitId: 'computing-algorithms-growth-v1',
@@ -140,8 +139,8 @@ export const computingRecipes = {
     topicId: 'computing.algorithms',
     facetId: 'computing.algorithms.growth',
     brief:
-      'How to compare algorithms by how their work grows with the size of the input, not by a stopwatch. Time complexity describes the amount of time an algorithm takes as a function of input size, usually for the worst case. Compare constant, logarithmic and linear growth as the input gets larger, in words and with an example of each, with binary search as the logarithmic example; use no made-up numbers, because the supplied passages give no sample counts. Do not claim the notation predicts running time exactly.',
-    pages: ['https://en.wikipedia.org/wiki/Time_complexity'],
+      'The great Kolmogorov told a seminar that long multiplication cannot be done faster, and within a week a student showed him that it can.',
+    pages: ['https://en.wikipedia.org/wiki/Karatsuba_algorithm', 'https://en.wikipedia.org/wiki/Anatoly_Karatsuba'],
   },
   'hybrid-sorting': {
     explanationUnitId: 'computing-algorithms-sorting-v1',
@@ -150,8 +149,8 @@ export const computingRecipes = {
     topicId: 'computing.algorithms',
     facetId: 'computing.algorithms.sorting',
     brief:
-      'Why real sorting code combines methods. Timsort is a stable hybrid of merge sort and insertion sort built for real data, which often already contains runs that are in order; it finds those runs and merges them. Explain what stable means and why exploiting existing order helps. Do not declare any one method the best for every situation.',
-    pages: ['https://en.wikipedia.org/wiki/Timsort'],
+      'Tony Hoare found a way to sort words in Moscow, and won sixpence from his boss, who did not believe that it was fast. Show how it sorts.',
+    pages: ['https://en.wikipedia.org/wiki/Tony_Hoare', 'https://en.wikipedia.org/wiki/Quicksort'],
   },
   'hash-tables': {
     explanationUnitId: 'computing-algorithms-hashing-v1',
@@ -160,7 +159,7 @@ export const computingRecipes = {
     topicId: 'computing.algorithms',
     facetId: 'computing.algorithms.hashing',
     brief:
-      'How a hash table finds an item almost instantly. A hash function turns a key into a position in an array of buckets; because two keys can land in the same place, collisions are handled by chaining or by probing for another slot, and performance falls as the table fills. Show how a key lands in a slot and what a collision looks like. Do not claim lookups are always constant time.',
-    pages: ['https://en.wikipedia.org/wiki/Hash_table'],
+      'Hans Peter Luhn, who came from the textile trade, taught machines to find things by putting each in a numbered bucket. Show how a thing finds its bucket.',
+    pages: ['https://en.wikipedia.org/wiki/Hans_Peter_Luhn', 'https://en.wikipedia.org/wiki/Hash_function'],
   },
 } as const satisfies SystemRecipes<typeof computingSystem>;

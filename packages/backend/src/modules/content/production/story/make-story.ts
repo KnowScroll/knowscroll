@@ -1,6 +1,7 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { EvidencePassage } from '../evidence.js';
-import { askOnce, failed, type Ask, type Unfinished } from './ask.js';
+import { askOnce, failed, type Answered, type Ask, type Unfinished } from './ask.js';
+import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
 import { askForFacts, askToMendFacts, factFaults, readFacts, withoutWrong, type Unproven } from './fact-check.js';
 import type { StageWriterInput } from './stage-writer.js';
 import type { StepResult } from './step.js';
@@ -55,19 +56,36 @@ interface Examined {
   readonly style: readonly Fault[];
 }
 
-/** The whole research may prove a sentence, also a passage that the writer never saw. */
+/** An unreadable check proves nothing. */
+function verdictOf(name: string, { result }: Answered<readonly Unproven[]>): readonly Unproven[] {
+  if (result.ok) return result.value;
+  throw new Error(`the ${name} check gave no verdict: ${result.faults.map(({ problem }) => problem).join('; ')}`);
+}
+
+/** Two readings of an expert find what one of them misses. */
+const READINGS = ['one', 'two'] as const;
+
+/** The whole research may prove a sentence, also a passage that the writer never saw. The three readings do not wait for each other. */
 async function examine(ask: Ask, name: string, story: WrittenStory, input: StoryWriterInput): Promise<Examined> {
   const asked = { story, passages: input.passages };
-  const { result: facts } = await askOnce(ask, {
+  const facts = askOnce(ask, {
     name,
     request: askForFacts(asked),
     read: (reply) => readFacts(reply, asked),
     mend: (reply, faults) => askToMendFacts(asked, reply, faults),
+  }).then((answered) => verdictOf(name, answered));
+  const experts = READINGS.map(async (reading) => {
+    const step = `expert-${reading}-${name}`;
+    const answered = await askOnce(ask, {
+      name: step,
+      request: askForExpert(asked),
+      read: (reply) => readExpert(reply, asked),
+      mend: (reply, faults) => askExpertAgain(asked, reply, faults),
+    });
+    return verdictOf(step, answered);
   });
-  // An unreadable check proves nothing.
-  if (!facts.ok)
-    throw new Error(`the ${name} check gave no verdict: ${facts.faults.map((each) => each.problem).join('; ')}`);
-  return { unproven: facts.value, ...wordFaults(story, input) };
+  const found = await Promise.all([facts, ...experts]);
+  return { unproven: together(...found), ...wordFaults(story, input) };
 }
 
 /**

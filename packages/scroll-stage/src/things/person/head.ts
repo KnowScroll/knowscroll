@@ -45,6 +45,28 @@ function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones): void
       [-4, -3.6, 1.8, 0.45, 2.3],
     ]);
   }
+  if (hair === 'queue') {
+    // Tied at the nape with a black ribbon, and a short tail down the collar.
+    blob(
+      pen,
+      [
+        [-2.4, -0.4],
+        [-4.8, -0.6],
+        [-6.4, 2.2],
+        [-6.2, 6],
+        [-7, 8.2],
+        [-4.4, 6.6],
+        [-4, 2.8],
+        [-2.4, 1.8],
+      ],
+      ink,
+    );
+    dot(pen, -5.2, 1, 1.3, ink);
+    cuts(pen, cut, [
+      [-6.4, 0.2, 2.4, 0.4, 0.6],
+      [-5.4, 3, 3.4, 0.3, 1.75],
+    ]);
+  }
   if (hair === 'long') {
     blob(
       pen,

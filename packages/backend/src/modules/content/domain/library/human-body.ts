@@ -79,8 +79,8 @@ export const humanBodyRecipes = {
     topicId: 'human-body.heart-and-blood',
     facetId: 'human-body.heart-and-blood.pumping',
     brief:
-      'How one heartbeat moves blood. The cardiac cycle alternates a period when the heart muscle relaxes and refills with a period when it contracts and pumps. Step through the stages of filling and contraction, showing how the valves keep blood moving one way and how the right side serves the lungs while the left side serves the rest of the body. Keep to normal physiology: describe no diseases, and give no heart rate as a rule for any person.',
-    pages: ['https://en.wikipedia.org/wiki/Cardiac_cycle'],
+      'Werner Forssmann pushed a thin tube into his own arm and on into his heart, and walked to the X-ray room to prove it. Show what the heart does around the tube in one beat.',
+    pages: ['https://en.wikipedia.org/wiki/Werner_Forssmann', 'https://en.wikipedia.org/wiki/Cardiac_cycle'],
   },
   'blood-pressure': {
     explanationUnitId: 'human-body-heart-blood-pressure-v1',
@@ -89,8 +89,8 @@ export const humanBodyRecipes = {
     topicId: 'human-body.heart-and-blood',
     facetId: 'human-body.heart-and-blood.pressure',
     brief:
-      'What sets blood pressure. Vascular resistance is the resistance blood must overcome to flow through the circulation, and in the fluid version of Ohm’s law the pressure difference equals the flow multiplied by the resistance. Narrowing the arteries and arterioles raises resistance and widening them lowers it. Explain how the pressure difference responds to a change in flow and in resistance in words, with no numbers at all. This is physiology, not medical advice: give no target numbers, diagnosis or treatment.',
-    pages: ['https://en.wikipedia.org/wiki/Vascular_resistance'],
+      'Stephen Hales, a clergyman, put a glass tube into the artery of a horse to see how high its blood would stand. Show what holds the blood up in the tube.',
+    pages: ['https://en.wikipedia.org/wiki/Stephen_Hales', 'https://en.wikipedia.org/wiki/Blood_pressure'],
   },
   'oxygen-transport': {
     explanationUnitId: 'human-body-heart-oxygen-transport-v1',
@@ -99,8 +99,12 @@ export const humanBodyRecipes = {
     topicId: 'human-body.heart-and-blood',
     facetId: 'human-body.heart-and-blood.oxygen',
     brief:
-      'How blood carries oxygen. Haemoglobin in red blood cells binds oxygen where it is plentiful, in the lungs, and releases it in tissues where it is scarcer, and the oxygen–haemoglobin dissociation curve is S-shaped rather than a straight line. Compare the flat part of the curve, where the lungs load haemoglobin, with the steep part, where tissues unload it, and say that conditions of active tissue, such as exercise, shift the curve so haemoglobin gives up more oxygen. Give no figures from the curve and no numeric thresholds as medical guidance.',
-    pages: ['https://en.wikipedia.org/wiki/Oxygen%E2%80%93hemoglobin_dissociation_curve'],
+      'Three men went up in the balloon Zénith in 1875 with bags of oxygen beside them, and only one came down alive. Show how blood takes up oxygen, and why it fails up there.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Z%C3%A9nith_(balloon)',
+      'https://en.wikipedia.org/wiki/Joseph_Croc%C3%A9-Spinelli',
+      'https://en.wikipedia.org/wiki/Hemoglobin',
+    ],
   },
   'action-potential': {
     explanationUnitId: 'human-body-nerves-action-potential-v1',
@@ -109,8 +113,8 @@ export const humanBodyRecipes = {
     topicId: 'human-body.nervous-system',
     facetId: 'human-body.nervous-system.signal',
     brief:
-      'How a nerve cell sends a signal. A resting neuron holds a voltage across its membrane; when it is pushed past a threshold, ion channels open in turn and a brief electrical spike, an action potential, travels along the cell. Let the reader step through rest, rising, falling and recovery. Do not say nerves carry electricity like a copper wire, and give no medical advice.',
-    pages: ['https://en.wikipedia.org/wiki/Action_potential'],
+      'Alan Hodgkin and Andrew Huxley put a wire inside a nerve of a squid just before the war, and finished the work after it. Show how the signal runs along the nerve.',
+    pages: ['https://en.wikipedia.org/wiki/Alan_Hodgkin', 'https://en.wikipedia.org/wiki/Squid_giant_axon'],
   },
   'synapse-signalling': {
     explanationUnitId: 'human-body-nerves-synapse-v1',
@@ -119,8 +123,8 @@ export const humanBodyRecipes = {
     topicId: 'human-body.nervous-system',
     facetId: 'human-body.nervous-system.synapse',
     brief:
-      'How a signal crosses from one nerve cell to the next. At a synapse the sending cell releases chemical messengers, called neurotransmitters, into a tiny gap; they bind to receptors on the next cell, which they can excite or inhibit. Compare an exciting and an inhibiting connection. Do not call any one chemical the happiness chemical, and give no advice about drugs.',
-    pages: ['https://en.wikipedia.org/wiki/Synapse'],
+      'How a nerve signal crosses the gap between two cells, through the night Otto Loewi dreamt his experiment with two frog hearts. Show what crosses the gap.',
+    pages: ['https://en.wikipedia.org/wiki/Otto_Loewi', 'https://en.wikipedia.org/wiki/Chemical_synapse'],
   },
   'reflex-arc': {
     explanationUnitId: 'human-body-nerves-reflex-v1',
@@ -129,8 +133,12 @@ export const humanBodyRecipes = {
     topicId: 'human-body.nervous-system',
     facetId: 'human-body.nervous-system.reflex',
     brief:
-      'Why a reflex is faster than a decision. A reflex arc runs from a sensory receptor along a nerve to the spinal cord and straight back to a muscle, so the response does not wait for the brain. Explain what makes it fast, and that the brain receives the input while the reflex is being carried out and analyses it afterwards. Do not say reflexes involve no brain at all or that they are conscious decisions.',
-    pages: ['https://en.wikipedia.org/wiki/Reflex_arc'],
+      'Robert Whytt, a doctor in Edinburgh, showed on a frog that a leg can draw back without the brain, as long as the spinal cord is whole. Show the way the signal takes.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Robert_Whytt',
+      'https://en.wikipedia.org/wiki/Reflex_arc',
+      'https://en.wikipedia.org/wiki/Patellar_reflex',
+    ],
   },
   'innate-immunity': {
     explanationUnitId: 'human-body-immune-innate-v1',
@@ -139,8 +147,8 @@ export const humanBodyRecipes = {
     topicId: 'human-body.immune-system',
     facetId: 'human-body.immune-system.innate',
     brief:
-      'The body’s first, fast response to threats. The immune system has layers; the innate layer answers many kinds of threat in much the same way without earlier exposure, through barriers and cells that engulf invaders. Explain what this general defence does well and why it is not enough on its own. Give no advice about treating infections.',
-    pages: ['https://en.wikipedia.org/wiki/Immune_system'],
+      'Élie Metchnikoff put a thorn into the larva of a starfish and saw cells come to eat it. Show what the cells do.',
+    pages: ['https://en.wikipedia.org/wiki/%C3%89lie_Metchnikoff', 'https://en.wikipedia.org/wiki/Phagocytosis'],
   },
   'adaptive-immunity': {
     explanationUnitId: 'human-body-immune-adaptive-v1',
@@ -149,8 +157,11 @@ export const humanBodyRecipes = {
     topicId: 'human-body.immune-system',
     facetId: 'human-body.immune-system.adaptive',
     brief:
-      'How the immune system learns a specific threat. White blood cells called lymphocytes recognise particular molecules of an invader, and the system makes a response tailored to that threat, including antibodies from B cells and a cell-mediated response from T cells. Explain recognition, the tailored response and the memory it leaves in plain terms. Do not describe immunity as all or nothing, and give no medical advice.',
-    pages: ['https://en.wikipedia.org/wiki/Adaptive_immune_system'],
+      'Dog teams carried the medicine against diphtheria across Alaska to Nome in the winter of 1925. Show what the medicine does in the body.',
+    pages: [
+      'https://en.wikipedia.org/wiki/1925_serum_run_to_Nome',
+      'https://en.wikipedia.org/wiki/Diphtheria_antitoxin',
+    ],
   },
   'immune-memory': {
     explanationUnitId: 'human-body-immune-memory-v1',
@@ -159,7 +170,11 @@ export const humanBodyRecipes = {
     topicId: 'human-body.immune-system',
     facetId: 'human-body.immune-system.memory',
     brief:
-      'Why a second exposure to a threat is handled faster. After an infection, some T and B cells remain as long-living memory cells, so a later encounter with the same antigen triggers a faster and more robust response than the first. Say that immunological memory is the basis of vaccination, and that immunity to some diseases lasts a lifetime while immunity to many wears off. Give no vaccine schedules and no advice about any specific vaccine.',
-    pages: ['https://en.wikipedia.org/wiki/Immunological_memory'],
+      'Edward Jenner, a milkmaid, a cow called Blossom and the gardener’s boy James Phipps, who was given cowpox so that he would never have smallpox. Show what the body remembers.',
+    pages: [
+      'https://en.wikipedia.org/wiki/Edward_Jenner',
+      'https://en.wikipedia.org/wiki/James_Phipps',
+      'https://en.wikipedia.org/wiki/Immunological_memory',
+    ],
   },
 } as const satisfies SystemRecipes<typeof humanBodySystem>;

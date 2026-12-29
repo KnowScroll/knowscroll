@@ -13,7 +13,7 @@ export interface MadeSketch {
   /** What was asked for. The same words get the same drawing again. */
   readonly asked: string;
   /** Null when no program could be put right: then the story has to do without it. */
-  readonly drawn: { readonly drawing: SketchDrawing; readonly looked: Looked } | null;
+  readonly drawn: { readonly program: string; readonly drawing: SketchDrawing; readonly looked: Looked } | null;
   readonly faults: readonly Fault[];
 }
 
@@ -21,23 +21,22 @@ export interface MadeSketch {
 const REPAIRS = ['1', '2', '3'] as const;
 const GOOD_ENOUGH = 1;
 
-const askedOf = ({ drawing: _, ...stage }: SketchStage): string =>
-  JSON.stringify([stage.sheet, stage.words, stage.thread, stage.beats.map(({ p, shows }) => [p, shows])]);
+const askedOf = ({ sheet, words, thread, beats }: SketchToDraw['stage']): string =>
+  JSON.stringify([sheet, words, thread, beats.map(({ p, shows }) => [p, shows])]);
 const withDrawing = (stage: SketchStage, drawing: SketchDrawing): SketchStage => ({ ...stage, drawing });
 
 /** Draws one sketch and has it checked, until it is right. A repair that makes it worse is thrown away. */
 async function drawSketch(
   ask: Ask,
   eyes: Eyes,
-  story: StageWriterInput,
+  wanted: SketchToDraw,
   staging: Staging,
-  stage: SketchStage,
   name: string,
 ): Promise<MadeSketch> {
-  const wanted: SketchToDraw = { stage, story };
+  const { stage } = wanted;
   const alone = (drawing: SketchDrawing): Staging => ({
     ...staging,
-    stages: [withDrawing(stage, drawing)],
+    stages: [{ ...stage, drawing }],
     drawings: [],
   });
   const write = (step: string, request = askForSketch(wanted)) =>
@@ -79,7 +78,11 @@ async function drawSketch(
     if (badness(again.verdicts) < badness(best.looked.verdicts))
       best = { answer: next.answer, drawing: next.result.value, looked: again };
   }
-  return { asked, drawn: { drawing: best.drawing, looked: best.looked }, faults: [] };
+  return {
+    asked,
+    drawn: { program: programOf(best.answer), drawing: best.drawing, looked: best.looked },
+    faults: [],
+  };
 }
 
 /** Draws every sketch of a staging that nobody has drawn yet. `name` tells this round of drawing from the others. */
@@ -93,15 +96,17 @@ export async function drawSketches(
 ): Promise<{ readonly staging: Staging; readonly made: readonly MadeSketch[] }> {
   const made: MadeSketch[] = [];
   const stages: Staging['stages'] = [];
+  let before: string | null = null;
   for (const stage of staging.stages) {
     if (stage.kind !== 'sketch') {
       stages.push(stage);
       continue;
     }
     const asked = askedOf(stage);
-    const sketch =
+    const sketch: MadeSketch =
       known.find((each) => each.asked === asked) ??
-      (await drawSketch(ask, eyes, story, staging, stage, `sketch-${name}-${stage.beats[0]?.p ?? ''}`));
+      (await drawSketch(ask, eyes, { stage, story, before }, staging, `sketch-${name}-${stage.beats[0]?.p ?? ''}`));
+    before = sketch.drawn?.program ?? before;
     made.push(sketch);
     stages.push(sketch.drawn === null ? stage : withDrawing(stage, sketch.drawn.drawing));
   }

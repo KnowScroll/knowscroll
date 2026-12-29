@@ -1,14 +1,15 @@
-import { blob, cuts, dot, line, type Spot } from '../../pen/marks.js';
+import { blob, cuts, dot, line, shape, type Spot } from '../../pen/marks.js';
 import { mix } from '../../pen/numbers.js';
 import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { onSpine } from './cloth.js';
 import { drawHead, drawWornHat, type HatPlace } from './head.js';
-import { edgeLight, foot, hand, segment } from './limbs.js';
+import { drawLeg } from './legs.js';
+import { edgeLight, hand, segment } from './limbs.js';
 import { drape, mail } from './old-coats.js';
 import { drawShield } from './shields.js';
 import { drawLower } from './lower.js';
-import type { Arm, Joints, Leg } from './skeleton.js';
+import type { Arm, Joints } from './skeleton.js';
 import { drawTrunk } from './upper.js';
 import type { Coat, Wardrobe } from './wardrobe.js';
 
@@ -36,15 +37,46 @@ export interface Layers {
 
 const mixed = (from: Spot, to: Spot, share: number): Spot => [mix(from[0], to[0], share), mix(from[1], to[1], share)];
 
-const SHORT_SLEEVED: ReadonlySet<Coat> = new Set(['shirt', 'armour', 'robe', 'tunic', 'toga', 'tee']);
+const SHORT_SLEEVED: ReadonlySet<Coat> = new Set(['shirt', 'armour', 'robe', 'tunic', 'toga', 'tee', 'bodice']);
 const WIDE_SLEEVED: ReadonlySet<Coat> = new Set(['habit', 'royal', 'gown']);
-const BARE_LEGGED: ReadonlySet<Coat> = new Set(['armour', 'girl-dress', 'robe', 'tunic', 'toga']);
 /** What has something hanging from the shoulders behind it. */
 const CLOAKED: ReadonlySet<Coat> = new Set(['cape', 'royal', 'robe']);
+
+/** A ruffle of linen round an arm: a short flaring band, wider at its far end. */
+function band(pen: Pen, from: Spot, to: Spot, half: number, colour: string): void {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+  const nx = (-(to[1] - from[1]) / length) * half;
+  const ny = ((to[0] - from[0]) / length) * half;
+  shape(
+    pen,
+    [
+      [from[0] + nx * 0.6, from[1] + ny * 0.6],
+      [to[0] + nx, to[1] + ny],
+      [to[0] - nx, to[1] - ny],
+      [from[0] - nx * 0.6, from[1] - ny * 0.6],
+    ],
+    colour,
+    0,
+  );
+}
+
+/** The great turned-back cuff of an old coat, with lace at the wrist. */
+function cuff(pen: Pen, { elbow, hand }: Arm, tones: Tones): void {
+  segment(pen, mixed(elbow, hand, 0.34), mixed(elbow, hand, 0.74), [3.6, 4.4, 5], tones.ink);
+  line(pen, [mixed(elbow, hand, 0.4), mixed(elbow, hand, 0.52)], tones.paper, 0.5);
+  band(pen, mixed(elbow, hand, 0.82), mixed(elbow, hand, 0.92), 1.8, tones.paper);
+}
+
+function frill(pen: Pen, { elbow, hand }: Arm, tones: Tones): void {
+  band(pen, mixed(elbow, hand, 0.04), mixed(elbow, hand, 0.18), 2.1, tones.paper);
+}
 
 /** A toga hangs over the near arm and a knight's arm is in mail: both are drawn on top of the arm. */
 function dressArm(pen: Pen, arm: Arm, { wardrobe, tones }: Figure): void {
   if (wardrobe.coat === 'toga') drape(pen, arm.elbow, arm.hand, tones);
+  if (wardrobe.coat === 'skirted') cuff(pen, arm, tones);
+  // A frill at the elbow, the forearm bare below it.
+  if (wardrobe.coat === 'bodice') frill(pen, arm, tones);
   // The short sleeve of a shirt of today.
   if (wardrobe.coat === 'tee') segment(pen, arm.root, mixed(arm.root, arm.elbow, 0.62), [4.2, 3.8, 3.4], tones.paper);
   if (wardrobe.coat !== 'surcoat') return;
@@ -128,44 +160,14 @@ function drawArm(pen: Pen, arm: Arm, figure: Figure, near: boolean): void {
   hand(pen, arm.hand, arm.reach, tones, near ? figure.point : 0, near ? figure.spread : 0);
 }
 
-function drawLeg(pen: Pen, leg: Leg, figure: Figure, near: boolean): void {
-  const { wardrobe, tones, joints } = figure;
-  const sailor = wardrobe.coat === 'sailor';
-  const bare = BARE_LEGGED.has(wardrobe.coat);
-  const hose = wardrobe.coat === 'royal';
-  const thigh: readonly [number, number, number] = bare ? [4.8, 4.4, 3] : [5.3, 4.8, 3.6];
-  const shin: readonly [number, number, number] = sailor
-    ? [3.6, 3.8, 4.8]
-    : wardrobe.feet === 'boot'
-      ? [3.6, 3.7, 3.2]
-      : bare
-        ? [3, 3.2, 1.9]
-        : [3.5, 3.4, 2.5];
-  segment(pen, joints.hip, leg.knee, thigh, tones.ink);
-  segment(pen, leg.knee, leg.ankle, shin, tones.ink);
-  if (hose) {
-    // Pale silk inside the black line of the leg.
-    segment(pen, joints.hip, leg.knee, [3.6, 3.2, 2.3], near ? tones.paper : tones.mid);
-    segment(pen, leg.knee, leg.ankle, [2.3, 2.2, 1.4], near ? tones.paper : tones.mid);
-  } else if (near) {
-    edgeLight(pen, joints.hip, leg.knee, 1.9, tones.cut);
-    edgeLight(pen, leg.knee, leg.ankle, 1.2, tones.cut);
-  }
-  if (wardrobe.coat === 'surcoat' && near) {
-    mail(pen, joints.hip, leg.knee, tones);
-    mail(pen, leg.knee, leg.ankle, tones);
-  }
-  foot(pen, leg.ankle, leg.foot, wardrobe.feet, tones);
-}
-
 /** One person, from the far side to the near side. */
 export function drawFigure(pen: Pen, figure: Figure, layers: Layers = {}): void {
   const { joints, wardrobe, tones } = figure;
   layers.behind?.(pen);
   if (CLOAKED.has(wardrobe.coat)) drawCloak(pen, figure);
   drawArm(pen, joints.farArm, figure, false);
-  drawLeg(pen, joints.farLeg, figure, false);
-  drawLeg(pen, joints.nearLeg, figure, true);
+  drawLeg(pen, joints.farLeg, wardrobe, joints, tones, false);
+  drawLeg(pen, joints.nearLeg, wardrobe, joints, tones, true);
   drawLower(pen, joints, wardrobe, tones);
   segment(pen, onSpine(joints, 0, 11), joints.head, [4.4, 3.8, 3.8], tones.ink);
   pen.save();

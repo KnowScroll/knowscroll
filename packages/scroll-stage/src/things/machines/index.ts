@@ -8,11 +8,22 @@ import { pump } from './pump.js';
 import { waterwheel } from './waterwheel.js';
 import { kettle } from './kettle.js';
 import { sewingMachine } from './sewing-machine.js';
+import { drawPumping } from './pumping-engine.js';
+import { drawPumpingModel } from './pumping-model.js';
 import { steamEngine } from './steam-engine.js';
+
+/** The engine of the mills, with its flywheel, or the older one that only pumps. */
+const beamEngine: DrawThing = (pen, look) =>
+  look.look === 'pumping'
+    ? drawPumping(pen, look, { working: look.is('working'), broken: 0, house: 'brick' })
+    : steamEngine(pen, look);
+
+const smallEngine: DrawThing = (pen, look) =>
+  look.look === 'beam' ? drawPumpingModel(pen, look) : modelEngine(pen, look);
 
 /** The drawings of the machines, by their names in the catalogue. */
 export const MACHINE_ART = {
-  'steam-engine': steamEngine,
+  'steam-engine': beamEngine,
   'sewing-machine': sewingMachine,
   kettle,
   waterwheel,
@@ -20,5 +31,5 @@ export const MACHINE_ART = {
   crane,
   press,
   loom,
-  'model-engine': modelEngine,
+  'model-engine': smallEngine,
 } satisfies Partial<Record<ThingName, DrawThing>>;

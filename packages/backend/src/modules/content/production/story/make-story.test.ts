@@ -52,13 +52,24 @@ const facts = (story: WrittenStory): string =>
     ),
   });
 
-const scripted = (replies: Readonly<Record<string, string>>): { readonly ask: Ask; readonly asked: string[] } => {
+const NOTHING_WRONG = '{"times": [], "who": [], "claims": [], "wrong": []}';
+
+const scripted = (
+  replies: Readonly<Record<string, string>>,
+): {
+  readonly ask: Ask;
+  readonly asked: string[];
+  readonly requests: ReadonlyMap<string, string>;
+} => {
   const asked: string[] = [];
+  const requests = new Map<string, string>();
   return {
     asked,
-    ask: (step) => {
+    requests,
+    ask: (step, { user }) => {
       asked.push(step);
-      const reply = replies[step];
+      requests.set(step, user);
+      const reply = replies[step] ?? (step.startsWith('expert-') ? NOTHING_WRONG : undefined);
       return reply === undefined ? Promise.reject(new Error(`nobody expected ${step}`)) : Promise.resolve(reply);
     },
   };
@@ -76,7 +87,7 @@ describe('telling a story', () => {
   it('asks for nothing more when the edited story is right', async () => {
     const { ask, asked } = scripted({ ...start, edit: JSON.stringify(told(RIGHT)), facts: facts(told(RIGHT)) });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
-    expect(asked).toEqual(['plan', 'draft', 'edit', 'facts']);
+    expect(asked).toEqual(['plan', 'draft', 'edit', 'facts', 'expert-one-facts', 'expert-two-facts']);
   });
   it('mends what is not proven, and checks the whole again', async () => {
     const { ask, asked } = scripted({
@@ -87,7 +98,34 @@ describe('telling a story', () => {
       'facts-again': facts(told(RIGHT)),
     });
     expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
-    expect(asked.slice(3)).toEqual(['facts', 'mended', 'facts-again']);
+    expect(asked.filter((step) => !step.startsWith('expert-')).slice(3)).toEqual(['facts', 'mended', 'facts-again']);
+  });
+  it('mends what an expert finds in a sentence that a passage seems to say', async () => {
+    const wrong = told('A passing steamer saw the lamp go dark.');
+    const finding = {
+      at: 'p1',
+      words: 'saw the lamp go dark',
+      kind: 'sure',
+      proof: 'The lamp of the lighthouse was dark on 15 December 1900',
+      problem: 'It was dark already.',
+    };
+    const said = (...found: object[]) => JSON.stringify({ wrong: found });
+    const { ask, requests } = scripted({
+      ...start,
+      edit: JSON.stringify(wrong),
+      facts: facts(wrong),
+      'expert-one-facts': said(),
+      'expert-two-facts': said(
+        finding,
+        { ...finding, words: 'the lamp', proof: 'the lamp had burned all night long without oil' },
+        { ...finding, at: 'p2' },
+      ),
+      mended: JSON.stringify({ paragraphs: { 0: { text: RIGHT, cites: ['e1'] } } }),
+      'facts-again': facts(told(RIGHT)),
+    });
+    expect(await tellStory(ask, research)).toMatchObject({ kind: 'told', story: told(RIGHT) });
+    // The two findings without a proof, or about words that are not there, are not passed on.
+    expect(requests.get('mended')?.match(/^- .*/gmu)).toEqual([expect.stringContaining('It was dark already.')]);
   });
   it('cuts a sentence that stays unproven after two repairs', async () => {
     const { ask } = scripted({

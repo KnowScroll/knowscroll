@@ -7,12 +7,12 @@ import type { SketchToDraw } from './sketch-writer.js';
  * piston the steam lies stands there in numbers, and the model that sees misses it. Held against a careful reviewer, this found twice as
  * many wrong pictures as looking did, and blamed a quarter as many good ones.
  */
-export const SKETCH_CHECK_VERSION = 'sketch-check.v1';
+export const SKETCH_CHECK_VERSION = 'sketch-check.v2';
 
 const RULES = `You check drawings that show how something works. You get the paragraphs of a story and the JavaScript program that draws one picture for each of them: u = 0 for the first, 1 for the second, and so on; x to the right, y DOWN, so a smaller y is higher up. You cannot see the pictures. Work them out from the numbers, as an engineer reads a plan: at each u, where does each part lie, what is inside what, above what, beside what? Where does each flow begin and end, and on which side of the moving part? What is drawn later covers what was drawn before.
 Then ask of each picture: what would a reader learn from it who sees it on a phone for five seconds, with the paragraph below?
 One verdict for each picture:
-- "false": they would learn something wrong. A part is where it cannot be (the spray above the piston instead of in the steam under it), a flow goes in or out where it cannot, two things that must meet stand apart, something happens in the wrong order, or the thing that the paragraph is about is not there at all.
+- "false": they would learn something wrong. A part is where it cannot be (the spray above the piston instead of in the steam under it), a flow goes in or out where it cannot, two things that must meet stand apart, something happens in the wrong order, one thing stands in the place of another (a coin where the text speaks of a button), or the thing that the paragraph is about is not there at all.
 - "weak": they learn nothing wrong, and little: the picture is the same as the one before although the paragraph tells something new, or shows only what stands around the point.
 - "unreadable": the parts lie over each other, or outside the sheet, so that the main thing cannot be known.
 - "good": everything else.
@@ -27,7 +27,7 @@ const counted = (u: number): string => `p${String(u + 1)}`;
 export function askWhetherSketchIsRight({ stage, story }: SketchToDraw, program: string): StepRequest {
   const text = new Map(story.paragraphs.map((paragraph) => [paragraph.id, paragraph.text]));
   const lines = stage.beats.map(({ p }, u) => `${counted(u)} (u = ${String(u)}): ${text.get(p) ?? ''}`);
-  return { system: RULES, user: `${story.title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
+  return { system: RULES, reply: 'json', user: `${story.title}\n${lines.join('\n')}\n\nTHE PROGRAM\n${program}` };
 }
 
 /** Its verdicts, each under the name of its paragraph. */

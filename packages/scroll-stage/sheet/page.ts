@@ -76,11 +76,12 @@ function show(cells: readonly Cell[], across: number, unit: number): void {
 
 const LIGHT_BEHIND = '#E6D9B8';
 
-function thingCells(name: ThingName, light: Light, time: number): readonly Cell[] {
+/** `only` asks for one look in every state; without it, the first look in every state and every other look as it starts. */
+function thingCells(name: ThingName, light: Light, time: number, only?: string): readonly Cell[] {
   const entry = THINGS[name];
   const [width, height] = entry.size;
   const margin = { x: Math.max(14, width * 0.16), below: 16, above: Math.max(14, height * 0.16) };
-  const looks = entry.looks ?? [''];
+  const looks = only === undefined ? (entry.looks ?? ['']) : [only];
   const variants = [
     ...entry.states.map((state) => ({ state, look: looks[0] ?? '', count: entry.count?.[0] ?? 1 })),
     ...looks.slice(1).map((look) => ({ state: entry.states[0], look, count: entry.count?.[0] ?? 1 })),
@@ -207,7 +208,15 @@ function order(what: SheetOrder): void {
   switch (what.kind) {
     case 'things':
       return show(
-        what.names.filter(isThingName).flatMap((name) => thingCells(name, what.light, what.time)),
+        what.names.flatMap((asked) => {
+          // `person:monk` is every state of the monk, `person:monk:1` only the first cell of them.
+          const [name = '', look, first] = asked.split(':');
+          if (!isThingName(name)) return [];
+          return thingCells(name, what.light, what.time, look).slice(
+            0,
+            first === undefined ? undefined : Number(first),
+          );
+        }),
         what.across,
         what.unit,
       );
