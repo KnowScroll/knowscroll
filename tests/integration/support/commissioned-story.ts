@@ -4,7 +4,7 @@ import { produceScrollJob } from '@knowscroll/backend/modules/content';
 import { makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import {
-  SCROLL_PRODUCTION_V4_VERSION,
+  STORY_PRODUCTION_VERSION,
   type ScrollTopic,
 } from '../../../packages/backend/src/modules/content/production/topics.js';
 import type { fixtureStoryWorker } from './story-worker.js';
@@ -48,7 +48,7 @@ export async function runCommissionedJob(
     await sql<{ asset_id: string; asset_revision: number }>`select run.asset_id, run.asset_revision
       from content.scroll_production_runs run
       join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision and review.state = 'held'
-      where run.topic = ${recipe} and run.policy_version = ${SCROLL_PRODUCTION_V4_VERSION} and run.take = ${take}`.execute(
+      where run.topic = ${recipe} and run.policy_version = ${STORY_PRODUCTION_VERSION} and run.take = ${take}`.execute(
       db,
     )
   ).rows[0];

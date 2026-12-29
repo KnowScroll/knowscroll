@@ -209,7 +209,7 @@ node scripts/check-library-sources.mjs [--only seasons,tides]
 A refusal ends the take; a spent budget or quota pauses it; an unknown outcome halts the recipe.
 Output is one JSON line with IDs, outcome codes, attempt states and token counts; never prompts,
 drafts or page text. A rerun of a finished take reports its stored outcome. A new recipe version
-(`SCROLL_PRODUCTION_V4_VERSION`) is a new job; an old terminal job is never edited or resumed. No
+(`STORY_PRODUCTION_VERSION`) is a new job; an old terminal job is never edited or resumed. No
 provider call runs from CI. Never place keys on a command line, in logs, reports or artifacts.
 
 `--resume` continues an unfinished job with its frozen research and the same writer run. It never

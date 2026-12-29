@@ -103,7 +103,7 @@ export {
   parseProductionRecipe,
   parseScrollTopic,
   MAX_TAKE_NUMBER,
-  SCROLL_PRODUCTION_V4_VERSION,
+  STORY_PRODUCTION_VERSION,
   STORY_REQUEST_BOUND,
 } from '../production/topics.js';
 export type { ScrollTopic } from '../production/topics.js';

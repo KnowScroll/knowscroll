@@ -1,4 +1,4 @@
-import { parseProductionRecipe, SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { parseProductionRecipe, STORY_PRODUCTION_VERSION } from './topics.js';
 import type { ProductionRecipeKey } from '../domain/library/serving.js';
 import type { ProduceScrollJob } from './events.js';
 import type { ProduceScrollResult } from './types.js';
@@ -54,7 +54,7 @@ export function makeRunScrollProduction(produce: ProduceScroll, settings: Scroll
     job: ProduceScrollJob,
     delivery: { readonly signal: AbortSignal },
   ): Promise<ScrollProductionJobOutcome> {
-    if (job.policyVersion !== SCROLL_PRODUCTION_V4_VERSION) return { kind: 'skipped', reason: 'policy_version' };
+    if (job.policyVersion !== STORY_PRODUCTION_VERSION) return { kind: 'skipped', reason: 'policy_version' };
     if (!settings.makesStories) return { kind: 'skipped', reason: 'writer_unavailable' };
     const recipe = parseProductionRecipe(job.recipe);
     if (recipe === undefined) return { kind: 'skipped', reason: 'unknown_recipe' };

@@ -9,7 +9,7 @@ import type {
   ProductionScopeTx,
 } from '../../../reasoning/public.js';
 import { placeByRecipe, readStoredPublication, type StoredPublication, type StoringJob } from './publication-record.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { STORY_PRODUCTION_VERSION } from './topics.js';
 import { STORY_PLAN_VERSION } from './story/index.js';
 
 const ATTRIBUTION_VERSION = 'published-scroll-brief-taxonomy.v1';
@@ -133,7 +133,7 @@ export async function completeWriterPublication(
     .select('id')
     .where('id', '=', jobId)
     .where('state', '=', 'writer')
-    .where('policy_version', '=', SCROLL_PRODUCTION_V4_VERSION)
+    .where('policy_version', '=', STORY_PRODUCTION_VERSION)
     .where('scope_generation', '=', scope.authority.generation)
     .where('writer_run_id', '=', namedRunId)
     .forUpdate()

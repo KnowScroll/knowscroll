@@ -21,7 +21,7 @@ import {
   type ScrollProductionReading,
   type ScrollRecipeChoice,
 } from '../domain/library/serving.js';
-import { parseProductionRecipe, SCROLL_PRODUCTION_V4_VERSION } from '../production/topics.js';
+import { parseProductionRecipe, STORY_PRODUCTION_VERSION } from '../production/topics.js';
 import { codeRecipeOf } from '../application/recipe-book.js';
 import { recipeBookOf } from './stored-recipes.js';
 import { readRetiredTopics } from './retired-topics.js';
@@ -123,7 +123,7 @@ export async function readLibraryStatus(
     await sql<RunRow>`select run.topic, run.take, run.state, review.state as review, run.asset_revision as revision, run.outcomes
       from content.scroll_production_runs run
       left join content.revision_reviews review on review.asset_id = run.asset_id and review.revision = run.asset_revision
-      where run.policy_version = ${SCROLL_PRODUCTION_V4_VERSION} and run.topic in (${sql.join(recipes)})
+      where run.policy_version = ${STORY_PRODUCTION_VERSION} and run.topic in (${sql.join(recipes)})
       order by run.topic, run.take`.execute(db)
   ).rows;
   const assetOf = (recipe: ProductionRecipeKey): string => identities.get(recipe)!.assetId;

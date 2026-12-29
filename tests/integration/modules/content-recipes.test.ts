@@ -32,7 +32,7 @@ import {
 } from '../../../packages/backend/src/modules/content/adapters/production-state.js';
 import { evidencePassageCount } from '../../../packages/backend/src/modules/content/production/evidence.js';
 import { subjectOf } from '../../../packages/backend/src/modules/content/production/subject.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { STORY_PRODUCTION_VERSION } from '../../../packages/backend/src/modules/content/production/topics.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureModel, fixtureSettings, silent, signal } from '../support/fixture-model.js';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
@@ -139,7 +139,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
   async function holdPages() {
     await sql`insert into content.scroll_production_runs
       (id, topic, policy_version, take, target_revision, scope_generation, state, writer_run_id, research, completed_at)
-      values (${randomUUID()}, 'tides', ${SCROLL_PRODUCTION_V4_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
+      values (${randomUUID()}, 'tides', ${STORY_PRODUCTION_VERSION}, 1, 1, 1, 'rejected', ${randomUUID()},
         ${JSON.stringify([researchPage(PAGE_A, 12), researchPage(PAGE_B, 6), researchPage(PAGE_C, 5)])}::jsonb, now())`.execute(
       database.db,
     );
@@ -687,7 +687,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
       expect(jobs.rows.map((row: { data: { recipe: string; policyVersion: string } }) => row.data)).toContainEqual({
         v: 1,
         recipe: work.production_recipe,
-        policyVersion: SCROLL_PRODUCTION_V4_VERSION,
+        policyVersion: STORY_PRODUCTION_VERSION,
         take: 1,
       });
 

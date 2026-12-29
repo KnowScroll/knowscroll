@@ -24,7 +24,7 @@ import {
   type LookRequest,
   type StepRequest,
 } from '../story/index.js';
-import { SCROLL_PRODUCTION_V4_VERSION, STORY_REQUEST_BOUND } from '../topics.js';
+import { STORY_PRODUCTION_VERSION, STORY_REQUEST_BOUND } from '../topics.js';
 import type { ClosingRun } from '../types.js';
 
 /**
@@ -146,7 +146,7 @@ export function makeStorySteps(
             authority: job.authority,
             ownerModule: 'content',
             purpose: 'scroll-story',
-            policyVersion: SCROLL_PRODUCTION_V4_VERSION,
+            policyVersion: STORY_PRODUCTION_VERSION,
           },
           role: {
             id: ROLE_ID,

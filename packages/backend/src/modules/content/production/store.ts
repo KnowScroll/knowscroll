@@ -5,7 +5,7 @@ import type { ResearchPage } from '../../../infrastructure/research/public-pages
 import type { RoleReceipt } from './types.js';
 import { isGeneratedRecipeKey } from '../domain/library/generated.js';
 import { takeIsRefused } from '../domain/library/serving.js';
-import { MAX_TAKE_NUMBER, MAX_TAKES_PER_RECIPE, SCROLL_PRODUCTION_V4_VERSION } from './topics.js';
+import { MAX_TAKE_NUMBER, MAX_TAKES_PER_RECIPE, STORY_PRODUCTION_VERSION } from './topics.js';
 
 /**
  * A job's state as far as the next take is concerned (D-138, D-197): a job whose Scroll the review gate rejected is final for its take like a
@@ -58,7 +58,7 @@ export function productionStore(db: Kysely<Database>) {
     /** The recipe's latest take at the current version. */
     async read(topic: string): Promise<ProductionRow | undefined> {
       return (
-        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${SCROLL_PRODUCTION_V4_VERSION} order by take desc limit 1`.execute(
+        await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${STORY_PRODUCTION_VERSION} order by take desc limit 1`.execute(
           db,
         )
       ).rows[0];
@@ -91,7 +91,7 @@ export function productionStore(db: Kysely<Database>) {
       generation: number,
       take: number,
     ): Promise<CreateJobResult> {
-      const version = SCROLL_PRODUCTION_V4_VERSION;
+      const version = STORY_PRODUCTION_VERSION;
       // The table holds at most MAX_TAKE_NUMBER takes per recipe and version (a check constraint): a later one is refused here first.
       if (!Number.isInteger(take) || take < 1 || take > MAX_TAKE_NUMBER) return { kind: 'take_refused' };
       const read = async () =>

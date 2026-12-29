@@ -12,7 +12,7 @@ import { StoryPlan } from '../story/story-plan.js';
 import { WrittenStory } from '../story/story-writer.js';
 import { wordFaults } from '../story/word-faults.js';
 import type { ProductionSubject } from '../subject.js';
-import { SCROLL_PRODUCTION_V4_VERSION } from '../topics.js';
+import { STORY_PRODUCTION_VERSION } from '../topics.js';
 import { jpegSize } from './jpeg-size.js';
 
 const Page = z.strictObject({
@@ -101,7 +101,7 @@ export function checkCarriedStory(
   subject: ProductionSubject,
   { withDoubts }: { readonly withDoubts: boolean },
 ): CarriedCheck {
-  if (story.recipe.version !== SCROLL_PRODUCTION_V4_VERSION)
+  if (story.recipe.version !== STORY_PRODUCTION_VERSION)
     return { kind: 'refused', codes: ['production_version_refused'] };
   const { finished, pages, share } = story;
   const passages = passagesOf(pages);
