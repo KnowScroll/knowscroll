@@ -6,6 +6,8 @@ import { bed } from './bed.js';
 import { bell } from './bell.js';
 import { book } from './book.js';
 import { bottle } from './bottle.js';
+import { bust } from './bust.js';
+import { gravestone } from './gravestone.js';
 import { candle } from './candle.js';
 import { gear } from './gear.js';
 import { arrow } from './arrow.js';
@@ -63,6 +65,8 @@ export const OBJECT_ART = {
   bell,
   book,
   bottle,
+  bust,
+  gravestone,
   candle,
   gear,
   arrow,
