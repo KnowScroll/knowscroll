@@ -138,7 +138,7 @@ export function ShareMenu({
       <OptionRow
         icon="link"
         label={copyLinkLabel(link)}
-        description="Other apps get a public link. It shows only the title and summary."
+        description="Other apps get a public link. It shows only the cover, the title and the line under it."
         busy={link.status === 'creating'}
         onPress={() => void session.copyLink()}
       />

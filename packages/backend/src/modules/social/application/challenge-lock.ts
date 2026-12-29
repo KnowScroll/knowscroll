@@ -46,7 +46,7 @@ export function makeChallengeLock(p: ConversationPorts) {
         const conversationId = entered.conversation.conversationId;
         const challenge = await p.conversations.challengeOf(entered.lock, conversationId, command.messageId);
         if (challenge === undefined) return refuse('unavailable');
-        const facts = await p.readCallFacts(scope, challenge.assetId, challenge.revision);
+        const facts = await p.readSentCallFacts(scope, challenge.assetId, challenge.revision);
         const call = facts?.calls.find((candidate) => candidate.stopId === challenge.stopId);
         if (call === undefined) return refuse('unavailable');
         if (command.option >= call.optionCount) return refuse('invalid_input');

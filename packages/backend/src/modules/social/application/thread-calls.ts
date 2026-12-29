@@ -105,7 +105,8 @@ export function makeThreadCalls(p: ThreadCallPorts) {
     for (const unit of parts) {
       const locked = counted.filter((row) => row.assetId === unit.assetId).map((row) => row.revision);
       for (const revision of callRevisionCandidates(unit.assetRevision, locked)) {
-        const facts = await p.readCallFacts(scope, unit.assetId, revision);
+        const read = locked.includes(revision) ? p.readSentCallFacts : p.readCallFacts;
+        const facts = await read(scope, unit.assetId, revision);
         const call = facts === undefined ? undefined : threadCallOf(facts.calls);
         if (call === undefined) continue;
         const updated = callUpdateOf(revision, unit.assetRevision, locked);

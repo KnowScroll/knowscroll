@@ -56,10 +56,10 @@ export async function readChallengeCards(
     conversationId,
     challenged.map((entry) => entry.call),
   );
-  const facts = new Map<string, Awaited<ReturnType<ConversationPorts['readCallFacts']>>>();
+  const facts = new Map<string, Awaited<ReturnType<ConversationPorts['readSentCallFacts']>>>();
   for (const { sequence, call } of challenged) {
     const key = `${call.assetId}:${String(call.revision)}`;
-    if (!facts.has(key)) facts.set(key, await p.readCallFacts(personalOf(reader), call.assetId, call.revision));
+    if (!facts.has(key)) facts.set(key, await p.readSentCallFacts(personalOf(reader), call.assetId, call.revision));
     const found = facts.get(key)?.calls.find((candidate) => candidate.stopId === call.stopId);
     if (found === undefined) continue;
     const mine = picks.filter(

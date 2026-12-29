@@ -23,6 +23,7 @@ import {
   seedCallScroll,
   type CallFixture,
 } from '../support/thread-calls.js';
+import { storeStory } from '../support/story.js';
 import { activateFor, declareSeries, seedReel } from '../support/thread-fixtures.js';
 
 const version = 'content-thread.v1' as const;
@@ -1095,6 +1096,28 @@ describe('Call it together (real PostgreSQL)', () => {
         updated: 'held',
       });
       expect(await revisionsLocked(world.a)).toEqual([1]);
+    });
+
+    it('keeps the question the party called on when the Scroll is drawn, and asks nothing of a party that had not called', async () => {
+      const called = await party({ rootPart: 2 });
+      const silent = await party({ rootPart: 2 });
+      unwrap(await lock(called.a, called.refs.a, 1, 1));
+      for (const world of [called, silent]) {
+        const [first, second] = world.scrolls;
+        if (first === undefined || second === undefined) throw new Error('CI series has two Scrolls');
+        await storeStory(database.db, { replaces: { assetId: first.assetId, revision: 1, unit: randomUUID() } });
+        const parts = [{ assetId: first.assetId, assetRevision: 2 }, second, world.reel];
+        await declareSeries(database.db, world.seriesId, parts, 2);
+      }
+      expect(await call(called.a, called.refs.a, 1)).toMatchObject({
+        stage: 'locked',
+        assetRevision: 1,
+        option: 1,
+        prompt: TIDES_CALL.prompt,
+        updated: 'held',
+      });
+      expect(unwrap(await lock(called.b, called.refs.b, 1, 0))).toMatchObject({ result: 'locked' });
+      expect((await calls(silent.a, silent.refs.a)).filter((card) => card.part === 1)).toEqual([]);
     });
 
     it('keeps the question the party called on, every pick and the count, and says the Scroll was updated', async () => {

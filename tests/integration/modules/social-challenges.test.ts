@@ -20,6 +20,7 @@ import { callsOfRevision } from '../support/play.js';
 import { consumptionRows, friendCommand, pairRevision, seedFriends, talkCases, type Friend } from '../support/talk.js';
 import { TIDES_CALL, seedCallScroll, type SeededCallScroll } from '../support/thread-calls.js';
 import { seedDocumentV3 } from '../support/scroll-v3.js';
+import { storeStory } from '../support/story.js';
 
 const direct = 'direct-conversation.v1' as const;
 const socialErasure = personalStores.find((declaration) => declaration.module === 'social')!;
@@ -150,6 +151,41 @@ describe('Challenge a friend (real PostgreSQL)', () => {
       );
       expect(await cardOf(b, bRef, shared.messageId)).toBeUndefined();
       expect(await messagesOf(b, bRef)).toHaveLength(1);
+    });
+
+    it('refuses a challenge on a drawn Scroll, which asks nothing, at every one of its paragraphs', async () => {
+      const { a, aRef } = await pair();
+      const story = await storeStory(database.db);
+      for (const { id } of story.document.paragraphs)
+        expect(await challenge(a, aRef, { assetId: story.assetId, call: TIDES_CALL }, id)).toEqual({
+          kind: 'refused',
+          code: 'invalid_input',
+        });
+      expect(await messagesOf(a, aRef)).toEqual([]);
+    });
+
+    it('keeps a challenge sent before the Scroll was drawn: both still read it, call it and see the answer', async () => {
+      const { a, b, aRef, bRef, scroll, stopId } = await pair();
+      const sent = unwrap(await challenge(a, aRef, scroll, stopId));
+      unwrap(await lock(a, aRef, sent.messageId, 1));
+      await storeStory(database.db, { replaces: { assetId: scroll.assetId, revision: 1, unit: randomUUID() } });
+      expect(await cardOf(b, bRef, sent.messageId)).toEqual({
+        stage: 'open',
+        stopId,
+        prompt: TIDES_CALL.prompt,
+        options: TIDES_CALL.options,
+      });
+      unwrap(await lock(b, bRef, sent.messageId, 0));
+      for (const [person, ref] of [
+        [a, aRef],
+        [b, bRef],
+      ] as const)
+        expect(await cardOf(person, ref, sent.messageId)).toMatchObject({
+          stage: 'revealed',
+          prompt: TIDES_CALL.prompt,
+          answer: TIDES_CALL.answer,
+          explain: TIDES_CALL.explain,
+        });
     });
 
     it('refuses a stop that is not a call of the revision, and a card for content that is not there', async () => {
