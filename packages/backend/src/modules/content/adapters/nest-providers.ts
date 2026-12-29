@@ -319,6 +319,8 @@ export { makeMediaAccess } from './media-access.js';
 
 /** Composition-only factory for the worker's bounded, nonpersonal Scroll operator. */
 export { makeProduceScroll as produceScrollUseCase } from '../production/produce.js';
+/** The operator's `content carry-story` (D-538). */
+export { makeCarryStory } from '../production/carrying/carry-story.js';
 export { makeProgramRecorder } from './story-program.js';
 export { makeStoryStills } from './story-stills.js';
 export { makeSharePictures } from './share-picture-store.js';

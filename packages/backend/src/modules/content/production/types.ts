@@ -2,11 +2,14 @@ import type { ProductionAttemptAccounting } from '../../../reasoning/public.js';
 
 /** Code-only operator outcomes; no prompts, research, drafts or internal provenance. */
 export interface RoleReceipt {
-  readonly role: 'writer' | 'checks';
+  /** `operator`: a person put the story in; nothing here made it. */
+  readonly role: 'writer' | 'checks' | 'operator';
   readonly kind: string;
   readonly attemptId?: string;
   readonly attempts?: readonly ProductionAttemptAccounting[];
   readonly code?: string;
+  /** Who carried the story in (`cli:<name>`). */
+  readonly by?: string;
   readonly inputTokens?: number;
   readonly outputTokens?: number;
 }

@@ -246,6 +246,9 @@ recipe whose Scroll is served; the new take is stored held. These touch only the
 plan's series (Part tabs) and related moves (Related tab) between the published Scrolls: idempotent,
 shared database only (D-059).
 
+`node dist/operator.js content carry-story <file> [--dry-run] [--with-doubts]` (`src/carry-operator.ts`, D-538) puts a story that was finished
+elsewhere into the library, held for review: the shared database only, no provider, one JSON line. Exit 0 when it is there, 2 when it was refused.
+
 `node dist/operator.js content review-list [--all]`, `review-show --asset <id> [--revision <n>] [--sources]`, `release --asset <id> --revision <n>`
 and `reject --asset <id> --revision <n> --reason <text>` (`src/review-operator.ts`, D-138) are the review gate for library Scrolls:
 what is held, the text to read, and the two decisions, each recorded with who and when. They use the shared database only, refuse worlds

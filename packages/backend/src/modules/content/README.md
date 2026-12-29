@@ -366,7 +366,8 @@ Production runs as `content.produce-scroll` worker jobs, sent by Quartermaster a
 operator's `content produce-scroll --topic <recipe key> [--take n] [--dry-run] [--resume]` runs one recipe of the library plan or of
 `content.recipes`; an unknown key is refused before any database or provider work. It uses the nonpersonal harness (0013), never a personal
 universe. Every library Scroll is stored **held** until it is released ("The review gate" below), and `content regenerate --only <keys>` makes another
-take of one whose Scroll is served (D-197). Research and model waits happen outside transactions, and an attempt of unknown outcome is never
+take of one whose Scroll is served (D-197). `content carry-story <file>` puts a story in that was finished elsewhere, held like any other and
+marked `carried` in its evidence (D-538). Research and model waits happen outside transactions, and an attempt of unknown outcome is never
 resent. How a Scroll is made, step by step, is in [production/README.md](production/README.md); the commands are in the
 [operator runbook](../../../../../docs/v2/operations/scroll-production.md).
 
@@ -578,7 +579,8 @@ the gate's states: a policy release is the gate's own `release`, with `decided_b
   paragraph counts as read after 40 % of the time its words take at 230 words a minute, never under the policy's half second. A Reel's are
   `v: 2`. `ReadingFactsSchema` also accepts the versions of the past formats, because what people read in those still counts.
 - **Evidence** (`scroll-provenance.v4`, `asset_provenance`): the claims a Scroll cites, their sources, which paragraph cites which claim, the
-  checks and the production record.
+  checks and the production record. Its kind is `model` for a story made in this world, whose attempts are in the ledger, and `carried` for one an
+  operator put in from a file: its models are the word of the file (D-538).
 - **Delivery.** `renderScroll` serves a stored Scroll whole to a client that declares `scroll-document.v4`; any other client gets
   `cannot_render`, and discovery offers it none. A revision in a format of the past is `not_found`, as any unreadable one is.
 - **What became of an earlier revision's parts** goes with the document (`earlierParts`, from `content.paragraph_maps`), so a link or a kept place that

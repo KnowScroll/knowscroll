@@ -23,6 +23,9 @@ const jobStateForRegeneration = sql<string>`case
     then 'held'
   else run.state end`;
 
+/** The session lock of a recipe's story: whoever makes it or carries it in holds it, so there is one at a time. */
+export const storyLockOf = (key: string): string => `content.story:${key}`;
+
 export type CreateJobResult =
   | { readonly kind: 'job'; readonly row: ProductionRow; readonly created: boolean }
   /** A take above 1 may start only after every earlier take was rejected. */
@@ -58,6 +61,12 @@ export function productionStore(db: Kysely<Database>) {
         await sql<ProductionRow>`select * from content.scroll_production_runs where topic=${topic} and policy_version=${SCROLL_PRODUCTION_V4_VERSION} order by take desc limit 1`.execute(
           db,
         )
+      ).rows[0];
+    },
+    /** The job that names this run, whichever recipe it is of. */
+    async ofWriterRun(tx: Transaction<Database>, runId: string): Promise<ProductionRow | undefined> {
+      return (
+        await sql<ProductionRow>`select * from content.scroll_production_runs where writer_run_id=${runId}`.execute(tx)
       ).rows[0];
     },
     async lock(tx: Transaction<Database>, id: string): Promise<ProductionRow> {
