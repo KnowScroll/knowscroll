@@ -1,5 +1,5 @@
 import type { ThingName } from './index.js';
-import type { PersonLook } from './living.js';
+import { PERSON_LOOKS, type PersonLook } from './living.js';
 
 /** Figures whose look is not a word anybody says. */
 export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
@@ -10,6 +10,33 @@ export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
   'soldier-1900s': 'a soldier in a steel helmet',
   'modern-soldier': 'a soldier of today',
 };
+
+/** More than one of a kind of figure, where an `s` at the end would not say it. */
+const PLURALS: Partial<Record<PersonLook, string>> = {
+  man: 'men',
+  woman: 'women',
+  gentleman: 'gentlemen',
+  lady: 'ladies',
+  'old-man': 'old men',
+  'old-woman': 'old women',
+  roman: 'Roman soldiers',
+  'roman-citizen': 'men of Rome',
+  youth: 'young people',
+  'modern-man': 'men of today',
+  'modern-woman': 'women of today',
+  robed: 'men in long robes',
+  'man-1700s': 'men in three-cornered hats',
+  'woman-1700s': 'women in linen caps and wide skirts',
+  'soldier-1700s': 'soldiers in three-cornered hats',
+  'villager-woman': 'village women',
+  'foot-soldier': 'foot soldiers',
+  'soldier-1900s': 'soldiers in steel helmets',
+  'modern-soldier': 'soldiers of today',
+};
+
+const groupsOfOneKind = Object.fromEntries(
+  PERSON_LOOKS.map((look) => [look, `a group of ${PLURALS[look] ?? `${look}s`}`]),
+);
 
 /**
  * What a thing is called in the look it has: somebody who hears the picture has to know whether it is a pocket watch or an alarm clock.
@@ -27,6 +54,10 @@ export const LOOK_WORDS: Partial<Record<ThingName, Readonly<Record<string, strin
     'ancient-people': 'a crowd of people in robes and tunics',
     'ancient-soldiers': 'ranks of soldiers with tall shields and spears',
     'medieval-soldiers': 'ranks of soldiers with pikes',
+    'people-1700s': 'a crowd of people in three-cornered hats and linen caps',
+    villagers: 'a crowd of villagers',
+    'soldiers-1900s': 'ranks of soldiers in steel helmets',
+    ...groupsOfOneKind,
   },
   rider: {
     robber: 'a robber on a horse',

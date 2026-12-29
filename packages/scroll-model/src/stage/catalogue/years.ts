@@ -69,16 +69,21 @@ const THING_YEARS: Partial<Record<ThingName, YearsOf>> = {
   portrait: { looks: PEOPLE },
   crowd: {
     looks: {
+      // A group of one kind of person is of that person's time.
+      ...PEOPLE,
       people: OLD_DRESS,
       women: OLD_DRESS,
       workers: OLD_DRESS,
-      gentlemen: OLD_DRESS,
-      soldiers: { from: 1650, to: 1914 },
-      sailors: { from: 1750, to: 1960 },
+      gentlemen: { from: 1790, to: 1930 },
+      soldiers: SHAKOS,
+      sailors: { from: 1800, to: 1960 },
       'modern-people': TODAY,
       'ancient-people': { from: -4000, to: 1200 },
       'ancient-soldiers': ANCIENT,
       'medieval-soldiers': MIDDLE_AGES,
+      'people-1700s': { from: 1650, to: 1850 },
+      villagers: VILLAGE,
+      'soldiers-1900s': STEEL_HELMETS,
     },
   },
   rider: {

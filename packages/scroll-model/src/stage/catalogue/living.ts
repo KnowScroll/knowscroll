@@ -39,6 +39,23 @@ export const PERSON_LOOKS = [
 ] as const;
 export type PersonLook = (typeof PERSON_LOOKS)[number];
 
+/** The mixed crowds. A crowd may also have any look of a person: then everybody in it is one of those. */
+export const CROWD_MIXES = [
+  'people',
+  'women',
+  'workers',
+  'soldiers',
+  'sailors',
+  'gentlemen',
+  'modern-people',
+  'ancient-people',
+  'ancient-soldiers',
+  'medieval-soldiers',
+  'people-1700s',
+  'villagers',
+  'soldiers-1900s',
+] as const;
+
 /** People and animals. */
 export const LIVING = {
   person: {
@@ -73,23 +90,12 @@ export const LIVING = {
   crowd: {
     size: [176, 66],
     rest: 'ground',
-    looks: [
-      'people',
-      'women',
-      'workers',
-      'soldiers',
-      'sailors',
-      'gentlemen',
-      'modern-people',
-      'ancient-people',
-      'ancient-soldiers',
-      'medieval-soldiers',
-    ],
+    looks: [...CROWD_MIXES, ...PERSON_LOOKS],
     states: ['standing', 'walking', 'cheering'],
-    count: [3, 100],
+    count: [2, 100],
     travels: true,
     words: 'a crowd',
-    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; for a jury, a parliament or a board take gentlemen',
+    note: 'women are women at work or in the street; soldiers stand in ranks; ancient-people wear robes and tunics; villagers wear hoods and head cloths; for a jury, a parliament or a board take gentlemen; the look of a person gives a group of just those, such as three keepers or two scientists',
   },
   portrait: {
     size: [84, 100],
