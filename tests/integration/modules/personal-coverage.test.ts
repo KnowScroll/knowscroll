@@ -180,6 +180,25 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
     expect(await c.projectActivity(job(p, e.exposureId))).toMatchObject({ kind: 'applied' });
     return e;
   }
+  /** Turns a judged story and its reading into what the days of the document v2 left behind. Such rows are never rewritten, so their guards are off. */
+  async function makeOldReading(p: FixturePerson, f: Awaited<ReturnType<typeof fixture>>, exposureId: string) {
+    const row = await database.db
+      .selectFrom('content.asset_revisions')
+      .select('reading_facts')
+      .where('asset_id', '=', f.assetId)
+      .executeTakeFirstOrThrow();
+    const facts = { ...(row.reading_facts as object), v: 3 };
+    const mapping = { ...f.map, readingFactsVersion: 3, readingFactsSha256: canonicalSha256(facts) };
+    await database.db.transaction().execute(async (tx) => {
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await sql`update content.asset_revisions set document_version='scroll-document.v2', reading_facts=${JSON.stringify(facts)}::jsonb
+        where asset_id=${f.assetId}::uuid`.execute(tx);
+      await sql`update content.coverage_revisions set mapping=${JSON.stringify(mapping)}::jsonb, mapping_sha256=${canonicalSha256(mapping)}
+        where asset_id=${f.assetId}::uuid`.execute(tx);
+      await sql`update evidence.encounter_evidence set policy_version='scroll-qualification.v0'
+        where universe_id=${p.universeId}::uuid and exposure_id=${exposureId}::uuid`.execute(tx);
+    });
+  }
   async function proof(p: FixturePerson, unit: string) {
     const r = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 })(p.authority, (s) =>
       c.readTrustedCoverage(s, {
@@ -865,6 +884,26 @@ describe('current observed personal coverage (PostgreSQL CI fixtures only)', () 
         .where('universe_id', '=', p.universeId)
         .execute(),
     ).toEqual([]);
+  });
+  it('counts a reading of a Scroll of the past that was judged under the policy of its time, and never judges it again (D-536)', async () => {
+    const p = await seedPerson(database.db),
+      f = await fixture(),
+      e = await openActive(c, p, f);
+    await activatedAgo(database.db, e.exposureId, 20);
+    await c.ingestObservations(p.authority, {
+      instrumentationVersion: 1,
+      events: [event(e, coverage(f.blocks, 30_000)), event(e, dwell([0, 700000]))],
+    });
+    expect(await c.projectScrollReading(job(p, e.exposureId))).toMatchObject({ qualification: 'qualified' });
+    await makeOldReading(p, f, e.exposureId);
+
+    expect(await c.projectScrollReading(job(p, e.exposureId))).toMatchObject({ reason: 'already_applied' });
+    expect(await c.projectActivity(job(p, e.exposureId))).toMatchObject({ kind: 'applied' });
+    const { certificates } = await proof(p, f.unit);
+    expect(certificates.map(({ certificate }) => certificate.evidence?.policyVersion)).toEqual([
+      'scroll-qualification.v0',
+    ]);
+    expect(await discovery(p)).toMatchObject({ probes: [{ facetId: facet, explanationUnitId: f.unit }] });
   });
   it('retains an exact sealed old-generation certificate while paused and after an unrelated new generation activation', async () => {
     const p = await recordingPerson(database),

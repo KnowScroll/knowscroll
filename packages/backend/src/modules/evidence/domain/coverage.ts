@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SCROLL_QUALIFICATION_POLICIES } from './policy.js';
+import { countsScrollReading, SCROLL_POLICY_NAMES, SCROLL_QUALIFICATION_POLICY as policy } from './policy.js';
 import { intervalsLength, intersectIntervals, mergeIntervals, type Interval } from './intervals.js';
 import {
   REEL_QUALIFICATION_POLICY_V0,
@@ -7,6 +7,12 @@ import {
   REEL_SUMMARY_VERSION,
   REEL_WATCHED_POLICY,
 } from './reel-summary.js';
+
+/** The names a stored reading or watching may carry in each clock domain. New rows carry the first of each kind. */
+export const READABLE_POLICY_NAMES = {
+  legacy: [...SCROLL_POLICY_NAMES.legacy, REEL_QUALIFICATION_POLICY_V0.version],
+  session: [...SCROLL_POLICY_NAMES.session, REEL_RECORDING_QUALIFICATION_POLICY.version],
+} as const satisfies Record<'legacy' | 'session', readonly string[]>;
 
 export const OBSERVED_COVERAGE_POLICY = 'observed-static-coverage.v1' as const;
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -126,6 +132,7 @@ export interface CoverageEvidence {
 }
 /** Stored positive observations, never understanding or a replacement qualification algorithm. */
 interface CoverageFacts {
+  readonly v: number;
   readonly reelDurationMs?: number;
   readonly totalWeight: number;
   readonly estimatedReadingMs: number;
@@ -151,10 +158,9 @@ export function observedBindings(
   hash: (value: unknown) => string,
 ) {
   const summary = ReadingCoverageSummarySchema.safeParse(evidence.summary);
-  const policy = SCROLL_QUALIFICATION_POLICIES.find((known) => known.version === evidence.policyVersion);
   if (
     !summary.success ||
-    policy === undefined ||
+    !countsScrollReading(evidence.policyVersion, facts.v) ||
     evidence.qualification !== 'qualified' ||
     evidence.q < policy.minQ ||
     evidence.coverage < policy.minCoverage ||
