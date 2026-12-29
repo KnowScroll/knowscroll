@@ -204,7 +204,8 @@ returns to the entry they were dealt over, and with none (the first thing dealt)
 its offers' life is replaced when a cover is opened, not refused. A Reel offer, an offer without a `cover` and a move the
 person names (a Part, a related link, the format switch, Keep, a region) open at once. The client declares
 `offer-cover.v3` in `capabilities.documentSchemas`, and the server sends a cover only to a client that does: the title, the line
-under it, the first picture and how long the Scroll takes. A stored
+under it, the first picture and how long the Scroll takes. `capabilities.catalogue` says how new the pictures may be, so an open
+tab from before a release gets no Scroll that it cannot draw. A stored
 `coversInExplore` from the earlier trial switch is read past and gone at the next write of device preferences.
 `e2e/encounter-fixture.ts` serves a cover on every Scroll
 offer (`covers: { absent: true }` serves none), and `readCover` opens the one shown as a person does;

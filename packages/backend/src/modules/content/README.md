@@ -580,7 +580,8 @@ the gate's states: a policy release is the gate's own `release`, with `decided_b
 - **Evidence** (`scroll-provenance.v4`, `asset_provenance`): the claims a Scroll cites, their sources, which paragraph cites which claim, the
   checks and the production record. Its kind is `model` for a story made in this world, whose attempts are in the ledger, and `carried` for one an
   operator put in from a file: its models are the word of the file (D-538).
-- **Delivery.** `renderScroll` serves a stored Scroll whole to a client that declares `scroll-document.v4`; any other client gets
+- **Delivery.** `renderScroll` serves a stored Scroll whole to a client that declares `scroll-document.v4` and a `catalogue` at least as new as the
+  pictures in it (`editionFor` in scroll-model); any other client gets
   `cannot_render`, and discovery offers it none. A revision in a format of the past is `not_found`, as any unreadable one is.
 - **What became of an earlier revision's parts** goes with the document (`earlierParts`, from `content.paragraph_maps`), so a link or a kept place that
   names an old part opens at the paragraph that tells it now, or at the start.

@@ -4,7 +4,7 @@ import { coverOfDocument } from './offer-cover.js';
 import { createHash } from 'node:crypto';
 import { ClientCapabilities, ReelDocumentSchema } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
-import { readingMinutesOf } from '@knowscroll/scroll-model';
+import { editionFor, readingMinutesOf } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { canReadScroll } from './render-scroll.js';
 import { readStoredScroll } from './stored-scroll.js';
@@ -49,8 +49,8 @@ type StoredDocument = RevisionIdentity & { kind: Row['kind']; document: unknown 
 
 /** What discovery needs of a stored document: who can be given it, and its public traits. */
 interface DocumentFacts {
-  /** The kind of a valid document, `undefined` for one no client can be given. */
-  readonly renders: Row['kind'] | undefined;
+  /** A valid document and the edition of the pictures of a Scroll, `undefined` for one no client can be given. */
+  readonly renders: { readonly kind: 'reel' } | { readonly kind: 'scroll'; readonly edition: number } | undefined;
   readonly traits: EncounterTraits;
 }
 
@@ -67,13 +67,13 @@ const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
   ({ kind, document }) => {
     if (kind === 'reel')
       return {
-        renders: ReelDocumentSchema.safeParse(document).success ? 'reel' : undefined,
+        renders: ReelDocumentSchema.safeParse(document).success ? { kind } : undefined,
         traits: { playLevel: 'plain' },
       };
     // The reading time is counted from the words, because the document does not hold it.
     const scroll = readStoredScroll(document);
     return {
-      renders: scroll && 'scroll',
+      renders: scroll && { kind, edition: editionFor(scroll.staging) },
       traits: { playLevel: 'stage', ...(scroll && { readingMinutes: readingMinutesOf(scroll) }) },
     };
   },
@@ -81,7 +81,7 @@ const documentFacts = makeRevisionFacts<StoredDocument, DocumentFacts>(
 
 function canRender({ renders }: DocumentFacts, capabilities: unknown): boolean {
   if (renders === undefined) return false;
-  if (renders === 'scroll') return canReadScroll(capabilities);
+  if (renders.kind === 'scroll') return canReadScroll(capabilities, renders.edition);
   const c = ClientCapabilities.safeParse(capabilities);
   return c.success && c.data.documentSchemas.includes('reel-document.v1');
 }

@@ -30,10 +30,12 @@ const Query = z.strictObject({
   capabilities: ClientCapabilities,
   expected: CoverageRefSchema.optional(),
 });
+/** Any Scroll at all: which ones it can draw is asked of each document. */
+const FIRST_EDITION = 1;
 const supported = (
   q: RegionEncounterQuery & { readonly capabilities: z.infer<typeof ClientCapabilities> },
   catalogue: CatalogueSnapshot,
-) => catalogue.meaning(q.topicId, q.facetId) !== undefined && canReadScroll(q.capabilities);
+) => catalogue.meaning(q.topicId, q.facetId) !== undefined && canReadScroll(q.capabilities, FIRST_EDITION);
 
 /**
  * Whether `reel` is the current admitted Reel twin of the exact covering Scroll revision: the same explanation unit, the

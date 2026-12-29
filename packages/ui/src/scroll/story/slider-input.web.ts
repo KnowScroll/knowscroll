@@ -1,5 +1,5 @@
-import type { KeyboardEvent } from 'react';
 import type { ViewProps } from 'react-native';
+import { webProps } from '../../display/web-only';
 import type { Motion } from './motion';
 import type { SharePair } from './shares';
 
@@ -14,7 +14,7 @@ const END_OF_KEY: Readonly<Record<string, 0 | 1>> = {
 
 /** Web: the slider for the keyboard and for a screen reader. Up and down with a finger still scroll the page. */
 export function sliderInput(motion: Motion, { from, to }: SharePair): ViewProps {
-  return {
+  return webProps({
     role: 'slider',
     tabIndex: 0,
     'aria-label': `From ${from.words} to ${to.words}`,
@@ -22,7 +22,7 @@ export function sliderInput(motion: Motion, { from, to }: SharePair): ViewProps 
     'aria-valuemax': 1,
     'aria-valuenow': 1,
     'aria-valuetext': to.words,
-    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+    onKeyDown: (event) => {
       const end = END_OF_KEY[event.key];
       if (end === undefined) return;
       event.preventDefault();
@@ -30,5 +30,5 @@ export function sliderInput(motion: Motion, { from, to }: SharePair): ViewProps 
       event.currentTarget.setAttribute('aria-valuetext', end === 1 ? to.words : from.words);
       motion.sendShare(end);
     },
-  } as object;
+  });
 }

@@ -46,6 +46,8 @@ export {
 } from './actions/encounter-actions';
 export { Tag, type TagProps, type TagVariant } from './status/tag';
 export { Banner, type BannerKind, type BannerProps } from './status/banner';
+export { elementOf } from './display/web-only';
+export { loadPageAgain } from './status/load-page-again';
 export { Skeleton, type SkeletonProps } from './status/skeleton';
 export { ErrorState, OfflineState, StateBlock, type StateAction, type StateBlockProps } from './status/state-block';
 export { BottomSheet, Scrim, type BottomSheetProps } from './overlay/bottom-sheet';

@@ -6,7 +6,7 @@ import { useDisplay } from '../../display/display';
 import { useFocusRing } from '../../display/focus-ring';
 import type { DrawnNeighbour } from '../../swipe/swipe-frame.types';
 import { evenLines } from './web-styles';
-import type { StoryFrame } from './frame';
+import { textWidth, type StoryFrame } from './frame';
 import { createMotion } from './motion';
 import { PictureLayer } from './stage/picture-layer';
 import { lateStage } from './stage/load-stage';
@@ -46,20 +46,13 @@ export function NextCover({
   const stage = useLate(lateStage);
   const [motion] = useState(() => createMotion(story.page.ground.cover * frame.height));
   const pale = useMemo(
-    () => next.picture !== undefined && stage?.isPaleCover(next.picture) === true,
-    [stage, next.picture],
+    () => !frame.beside && next.picture !== undefined && stage?.isPaleCover(next.picture) === true,
+    [stage, next.picture, frame.beside],
   );
-  // It fills the page from side to side, also where the words of this Scroll stand beside their picture.
-  const wide = useMemo<StoryFrame>(
-    () => ({
-      ...frame,
-      beside: false,
-      picture: { width: frame.width, unit: frame.width / story.units, inset: 0 },
-    }),
-    [frame],
-  );
-  const { left, top, titleTop, peek } = story.next;
-  const width = frame.width - 2 * left;
+  const { top, titleTop, peek } = story.next;
+  // Where the cover itself has its words beside its picture, its edge has them there too: over such a wide drawing they would lie on it.
+  const left = frame.beside ? frame.words.left + story.side.left : story.next.left;
+  const width = frame.beside ? textWidth(frame) : frame.width - 2 * left;
   const title = holdLastWords(next.title, 'nextTitle', width, LEAST_TITLE);
   const label = sizeAt('nextLabel', textScale);
   const titleAt = titleTop + (label - story.type.nextLabel.size);
@@ -81,7 +74,7 @@ export function NextCover({
       onPress={next.onPress}
       style={[styles.cover, { height }, focus.style]}
     >
-      {next.picture === undefined ? null : <PictureLayer staging={next.picture} frame={wide} motion={motion} />}
+      {next.picture === undefined ? null : <PictureLayer staging={next.picture} frame={frame} motion={motion} />}
       <Text
         allowFontScaling={false}
         style={[storyStyle('nextLabel', label), styles.words, { left, top, color: colour }]}

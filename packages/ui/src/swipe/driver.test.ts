@@ -125,6 +125,30 @@ test('a frame that is new comes in from the side the last one left the room on, 
   expect(third.slides).toEqual([]);
 });
 
+test('what a person opens after Back has no side to come from: Back leads to what is there already', () => {
+  const ways = waysOf({
+    on: 'scroll',
+    next: undefined,
+    hasBack: true,
+    parts: { next: undefined, previous: undefined },
+  });
+  const back = () => {
+    const scroll = setup({ ways });
+    scroll.driver.go('down');
+    scroll.driver.stop();
+    expect(scroll.moves).toEqual(['back']);
+  };
+  back();
+  const cover = setup();
+  cover.driver.arrive('cover');
+  expect(cover.slides).toEqual([{ from: { x: 0, y: -SIZE.height }, to: NOWHERE }]);
+  back();
+  jest.advanceTimersByTime(1000);
+  const opened = setup();
+  opened.driver.arrive('something else');
+  expect(opened.slides).toEqual([]);
+});
+
 test('when nothing comes the picture is back soon, and nobody is left with an empty screen', () => {
   const { swipe, finish, at } = setup();
   swipe(0, -200);

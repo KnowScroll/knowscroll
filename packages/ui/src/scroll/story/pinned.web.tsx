@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { View, type Animated, type StyleProp, type ViewStyle } from 'react-native';
+import { webStyle } from '../../display/web-only';
 
 /** Web: a part of the page that stays at `at` pixels from the top of the screen until its own room ends. The browser holds it. */
 export function Pinned({
@@ -15,7 +16,7 @@ export function Pinned({
   readonly style?: StyleProp<ViewStyle>;
   readonly children: ReactNode;
 }) {
-  const sticky = { position: 'sticky', top: at } as unknown as ViewStyle;
+  const sticky = webStyle({ position: 'sticky', top: at });
   return (
     <View pointerEvents="box-none" style={[style, sticky]}>
       {children}

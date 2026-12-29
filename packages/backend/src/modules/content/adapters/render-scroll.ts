@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import { parseCapabilities, SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
+import { editionFor, parseCapabilities, SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { EarlierParts, RenderScroll, RenderScrollResult } from '../public.js';
 import { readEarlierParts } from './paragraph-map-store.js';
@@ -12,27 +12,32 @@ import { readStoredScroll } from './stored-scroll.js';
  */
 const CACHE_LIMIT = 32;
 
-/** Why a client with these capabilities cannot be given a `scroll-document.v4`, or `undefined` when it can. It is whole or nothing. */
-function refusalOfScroll(capabilities: unknown): RenderScrollResult | undefined {
+/**
+ * Why a client with these capabilities cannot be given a `scroll-document.v4` with pictures of this edition, or `undefined` when it can. It is
+ * whole or nothing: a client that does not know one thing in it could not read any of it.
+ */
+function refusalOfScroll(capabilities: unknown, edition: number): RenderScrollResult | undefined {
   const parsed = parseCapabilities(capabilities);
   if (parsed === undefined) return { kind: 'cannot_render', reason: 'capabilities_invalid' };
-  return parsed.documentSchemas.includes(SCROLL_SCHEMA)
+  return parsed.documentSchemas.includes(SCROLL_SCHEMA) && (parsed.catalogue ?? 0) >= edition
     ? undefined
     : { kind: 'cannot_render', reason: 'unsupported_document' };
 }
 
-/** Whether a client declaring `capabilities` can be given a Scroll at all. */
-export const canReadScroll = (capabilities: unknown): boolean => refusalOfScroll(capabilities) === undefined;
+/** Whether a client declaring `capabilities` can be given a Scroll with pictures of this edition (`editionFor`). */
+export const canReadScroll = (capabilities: unknown, edition: number): boolean =>
+  refusalOfScroll(capabilities, edition) === undefined;
 
-/** A stored Scroll and where the ids of its earlier revisions lead in it. Neither changes once the revision is served. */
+/** A stored Scroll, the edition its pictures need, and where the ids of its earlier revisions lead in it. None changes once it is served. */
 interface Served {
   readonly scroll: Scroll;
+  readonly edition: number;
   readonly earlierParts: EarlierParts;
 }
 
-function render({ scroll, earlierParts }: Served, capabilities: unknown): RenderScrollResult {
+function render({ scroll, edition, earlierParts }: Served, capabilities: unknown): RenderScrollResult {
   return (
-    refusalOfScroll(capabilities) ?? {
+    refusalOfScroll(capabilities, edition) ?? {
       kind: 'rendition',
       document: scroll,
       degradedEssential: [],
@@ -44,8 +49,8 @@ function render({ scroll, earlierParts }: Served, capabilities: unknown): Render
 /**
  * Creates `renderScroll` over one database: reads the stored consumer document of one revision (never
  * its provenance), parses it on the client path (its shape; admission already proved the rest) and answers for the
- * capabilities the client declared (D-012). It is served whole to a client that declares `scroll-document.v4` and is
- * `cannot_render` for any other. A revision in a format of the past is `not_found`, as any revision that cannot be read is (D-536).
+ * capabilities the client declared (D-012). It is served whole to a client that declares `scroll-document.v4` and
+ * a catalogue as new as its pictures, and is `cannot_render` for any other. A revision in a format of the past is `not_found`, as any revision that cannot be read is (D-536).
  * Pure reads; no lock, no network.
  */
 export function makeRenderScroll(db: Kysely<Database>): RenderScroll {
@@ -56,7 +61,11 @@ export function makeRenderScroll(db: Kysely<Database>): RenderScroll {
     if (served === undefined) {
       const scroll = readStoredScroll(await readStoredScrollDocument(db, assetId, revision));
       if (scroll === undefined) return { kind: 'not_found' };
-      served = { scroll, earlierParts: await readEarlierParts(db, assetId, revision) };
+      served = {
+        scroll,
+        edition: editionFor(scroll.staging),
+        earlierParts: await readEarlierParts(db, assetId, revision),
+      };
       if (cache.size >= CACHE_LIMIT) {
         const oldest = cache.keys().next();
         if (!oldest.done) cache.delete(oldest.value);

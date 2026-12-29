@@ -19,7 +19,7 @@ All but the last two are plain functions with no React and no browser. Change a 
 
 Put `SwipeFrame` around what moves, give it `waysOf(place)`, and do in `onMove` what the screen's buttons do. A page that scrolls inside the frame needs the style `swipePage`, on the scroller itself: a browser reads `touch-action` there and nowhere else. A key calls `go` of the frame's `ref`, or of `useSwipe()` inside it.
 
-`swapsInPlace` is for a frame that stays while its content changes (covers). Without it each item has a frame of its own (Reels, Scrolls), and the new frame slides in from the side the old one left.
+`swapsInPlace` is for a frame that stays while its content changes (covers). Without it each item has a frame of its own (Reels, Scrolls), and the new frame slides in from the side the old one left. After Back that holds only for a moment: Back leads to what is there already, and what comes later was opened by the person.
 
 ## What comes in beside it
 

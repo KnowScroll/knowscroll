@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInAccount } from './account-fixture';
-import { encounterFixture } from './encounter-fixture';
+import { encounterFixture, id } from './encounter-fixture';
 
 /**
  * The web app's first download (`app.json`, granular chunking; `platform/screen-preload.web.ts`): a page asks for the code
@@ -95,6 +95,53 @@ test('a page without a Scroll never fetches what draws one, and a cover does', a
   await page.goto('/explore');
   await expect(page.getByTestId('story-cover-read')).toBeVisible();
   await expect.poll(() => code.text()).toContain(DRAWINGS);
+});
+
+test('what draws a Scroll comes while the Scroll itself is still on its way', async ({ page }) => {
+  const code = downloads(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await encounterFixture(page, 'scroll', { direct: { parts: 1 } });
+  await page.route('**/v1/experience/open', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/scroll/${id(300)}`);
+  await expect.poll(() => code.text()).toContain(DRAWINGS);
+  await expect(page.getByTestId('story-title')).toHaveCount(0);
+  answer();
+  await expect(page.getByTestId('story-title')).toBeVisible();
+});
+
+test('a Scroll whose drawings do not arrive can be read, says so, and has them when the page is loaded again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  let lost = true;
+  let asked = 0;
+  await encounterFixture(page, 'scroll');
+  await page.route('**/_expo/**', async (route) => {
+    const response = await route.fetch();
+    if (!(await response.text()).includes(DRAWINGS)) return route.fulfill({ response });
+    asked += 1;
+    return lost ? route.fulfill({ status: 404 }) : route.fulfill({ response });
+  });
+  await page.goto('/explore');
+  const missing = page.getByText("The picture didn't load.");
+  await expect(async () => {
+    await page.clock.runFor(1_000);
+    await expect(missing).toBeVisible({ timeout: 200 });
+  }).toPass();
+  expect(asked).toBe(3);
+  await expect(page.getByTestId('story-title')).toBeVisible();
+  // It was given up: nothing goes on asking.
+  await page.clock.runFor(60_000);
+  expect(asked).toBe(3);
+
+  lost = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('story-picture').first()).toHaveAttribute('data-ready', 'true');
+  await expect(missing).toHaveCount(0);
 });
 
 test('a screen whose code does not arrive says so, and opens when tried again', async ({ page, context }) => {

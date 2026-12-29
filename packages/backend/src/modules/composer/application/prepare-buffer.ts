@@ -243,7 +243,7 @@ async function gather(
       : undefined;
   const candidates = await readVerticalCandidates(ports.readDiscoveryCandidates, scope, {
     source,
-    formats: renderableFormats(capabilities.data.documentSchemas),
+    formats: renderableFormats(capabilities.data),
     capabilities: facts.capabilities,
     stickyFormat: source.kind,
     seed,

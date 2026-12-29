@@ -33,7 +33,6 @@ export interface ReaderMoves {
   readonly nextCover?: Omit<NextStory, 'label'> | undefined;
   /** The next Part: the end of the Scroll, a swipe to the left and the → key (D-425). */
   readonly nextPart?: NextPartPeek | undefined;
-  readonly previousPart?: (() => void) | undefined;
   /** The Part before as it is named and titled: a swipe to the right and the ← key. */
   readonly previous?: NextPartPeek | undefined;
   /**

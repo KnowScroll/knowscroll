@@ -1,38 +1,17 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
-import type { Look, Motion } from './motion';
-
-/** How a part of the page looks at one moment: how clear it is and how far it stands from its place. */
-export interface Place {
-  readonly opacity: number;
-  readonly x?: number;
-  readonly y?: number;
-  readonly scaleX?: number;
-  /** A control that is not there now: it cannot be pressed or reached. Words are only faded, so that a screen reader still finds them. */
-  readonly gone?: boolean;
-}
+import { useEffect, useRef } from 'react';
+import { View, type ViewInstance } from 'react-native';
+import { elementOf } from '../../display/web-only';
+import type { MovingProps } from './moving.types';
 
 /**
  * Web: a part of the page that moves with the thumb. The style is written straight to the element: sixty React renders in a second
  * would cost more than the drawing.
  */
-export function Moving({
-  motion,
-  placeAt,
-  style,
-  pointerEvents,
-  children,
-}: {
-  readonly motion: Motion;
-  readonly placeAt: (look: Look) => Place;
-  readonly style?: StyleProp<ViewStyle>;
-  readonly pointerEvents?: 'none' | 'box-none' | 'auto';
-  readonly children?: ReactNode;
-}) {
+export function Moving({ motion, placeAt, style, pointerEvents, children }: MovingProps) {
   const view = useRef<ViewInstance>(null);
   useEffect(() => {
-    const element: unknown = view.current;
-    if (!(element instanceof HTMLElement)) return undefined;
+    const element = elementOf(view.current);
+    if (element === null) return undefined;
     let before = '';
     return motion.follow((look) => {
       const { opacity, x = 0, y = 0, scaleX = 1, gone = false } = placeAt(look);

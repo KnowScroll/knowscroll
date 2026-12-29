@@ -29,7 +29,7 @@ A card under a paragraph, a quick answer, moves the ground of the picture up, so
 
 ## The picture
 
-`stage/` is the only place that knows `@knowscroll/scroll-stage`, which is loaded when the first story is shown (`load-stage`). The web draws on a canvas. A phone draws the same strokes with `react-native-svg` in steps, because redrawing vectors for each frame is too slow there.
+`stage/` is the only place that knows `@knowscroll/scroll-stage`, which is loaded when the first story is shown, or as soon as a Scroll is asked for by its address (`load-stage`, `prepareStage`). When it does not arrive it is tried twice more and again when the network returns (`late.ts`); if it still does not come, a line on the ground line offers to load the page again (`missing-picture.tsx`). The web draws on a canvas. A phone draws the same strokes with `react-native-svg` in steps, because redrawing vectors for each frame is too slow there.
 
 ## Measures
 

@@ -1,7 +1,7 @@
 import { Component, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
-import { ErrorState, OfflineState } from '@knowscroll/ui';
+import { ErrorState, loadPageAgain, OfflineState } from '@knowscroll/ui';
 
 /**
  * A screen's code is downloaded when the screen is opened. Offline, or from a page older than the last deploy, the file does
@@ -11,20 +11,7 @@ import { ErrorState, OfflineState } from '@knowscroll/ui';
 const codeDidNotArrive = (error: unknown): boolean =>
   error instanceof Error && (error.name === 'AsyncRequireError' || error.message.startsWith('Chunk '));
 
-/**
- * React remembers a failed `lazy` for as long as the page lives, so trying again means loading the page again: that also
- * picks up the new files after a deploy. It waits for the server to answer first, so trying with no connection stays on
- * this screen instead of leaving the app for the browser's own offline page.
- */
-async function loadPageAgain(): Promise<void> {
-  try {
-    await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
-  } catch {
-    return;
-  }
-  window.location.reload();
-}
-
+/** React remembers a failed `lazy` for as long as the page lives, so trying again means loading the page again. */
 function ScreenDidNotArrive() {
   const retry = () => void loadPageAgain();
   return (

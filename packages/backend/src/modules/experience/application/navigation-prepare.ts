@@ -213,7 +213,7 @@ async function startOf(
     creates: !existing,
     ...(existing ? { existing } : {}),
     capabilities,
-    formats: renderableFormats(parsed.data.documentSchemas),
+    formats: renderableFormats(parsed.data),
     mode: isNavigation
       ? command.intent.mode
       : command.target.kind === 'return'

@@ -10,7 +10,7 @@ function Probe({
   enabled,
   scrolls,
 }: {
-  target: { current: { focus: () => void } };
+  target: { current: HTMLElement };
   enabled?: boolean;
   scrolls?: boolean;
 }) {
@@ -18,10 +18,16 @@ function Probe({
   return null;
 }
 
+function elementWith(focus: () => void): HTMLElement {
+  const element = document.createElement('div');
+  element.focus = focus;
+  return element;
+}
+
 describe('focusing what replaces a pressed button (web)', () => {
   it('focuses the element when it mounts, and does nothing while disabled', () => {
     const focus = jest.fn();
-    const target = { current: { focus } };
+    const target = { current: elementWith(focus) };
     const root = createRoot();
     act(() => {
       root.render(<Probe target={target} enabled={false} />);
@@ -39,9 +45,10 @@ describe('focusing what replaces a pressed button (web)', () => {
 
   it('leaves the page where it is when that is asked', () => {
     const focus = jest.fn();
+    const target = { current: elementWith(focus) };
     const root = createRoot();
     act(() => {
-      root.render(<Probe target={{ current: { focus } }} scrolls={false} />);
+      root.render(<Probe target={target} scrolls={false} />);
     });
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });

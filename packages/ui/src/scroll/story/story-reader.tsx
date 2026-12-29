@@ -25,6 +25,7 @@ import type { ScrollReadingObserver } from '../reading/observer';
 import { ControlsLayer } from './controls-layer';
 import { CoverWords } from './cover-words';
 import { frameOf } from './frame';
+import { MissingPicture } from './missing-picture';
 import { createMotion } from './motion';
 import { NextCover, type NextStory } from './next-cover';
 import { coverRoom } from './page';
@@ -60,8 +61,6 @@ export interface StoryReaderProps {
   /** The row at the top and the row at the foot. */
   readonly top: ReactNode;
   readonly actions: ReactNode;
-  /** The controls came or went: whatever else lies over the page (the tab bar) goes with them. */
-  readonly onControls?: ((shown: boolean) => void) | undefined;
   /** The reader has asked for controls that stay. */
   readonly keepControls: boolean;
   /** What comes after the last paragraph. */
@@ -86,7 +85,7 @@ const MOST_SLOT = 0.35;
 
 /** The reader of a Scroll: one picture that stays while the words go by under it. `README.md` tells how the parts work together. */
 export function StoryReader(props: StoryReaderProps) {
-  const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onControls, onStopChange } = props;
+  const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onStopChange } = props;
   const { textScale, reducedMotion: still } = useDisplay();
   const { room, measure } = useRoom();
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
@@ -114,9 +113,6 @@ export function StoryReader(props: StoryReaderProps) {
 
   // When all of it has been read they are there without being asked for: they are all there is left to do.
   const there = shown || keepControls || ended;
-  useEffect(() => {
-    onControls?.(there);
-  }, [onControls, there]);
 
   const goOn = props.fromCover === true && start === 0;
   useEffect(() => {
@@ -173,6 +169,7 @@ export function StoryReader(props: StoryReaderProps) {
         <Animated.ScrollView
           ref={scroller}
           onScroll={pageScroll.onScroll}
+          onScrollBeginDrag={pageScroll.taken}
           scrollEventThrottle={1}
           onContentSizeChange={pageScroll.onSettled}
           showsVerticalScrollIndicator={false}
@@ -188,6 +185,7 @@ export function StoryReader(props: StoryReaderProps) {
                 {[...shares].map(([index, pair]) => (
                   <ShareSlider key={index} pair={pair} index={index} frame={frame} motion={motion} />
                 ))}
+                <MissingPicture motion={motion} />
               </Pinned>
               {/* The controls lie in the page itself, so that a thumb or a wheel that starts on them moves the page too. */}
               <Pinned at={0} from={0} travel={page.end} scrolled={pageScroll.scrolled} style={styles.controls}>
@@ -219,6 +217,7 @@ export function StoryReader(props: StoryReaderProps) {
                     index={index}
                     kind={kind}
                     placed={placed}
+                    isLast={index === scroll.paragraphs.length - 1}
                     sizes={size}
                     frame={frame}
                     motion={motion}

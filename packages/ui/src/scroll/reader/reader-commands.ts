@@ -7,9 +7,6 @@ export interface ReaderCommands {
   readonly universe?: () => void;
   readonly ask?: () => void;
   readonly format?: () => void;
-  /** Continue: the next Part, or another angle when there is no next Part (D-184). */
-  readonly wayOn?: () => void;
-  readonly previousPart?: () => void;
   readonly nextTopic?: () => void;
   /** The ••• sheet's other rows (V3 G5), each also a key; absent where the screen cannot do it (a thread's reader has no Save). */
   readonly save?: (() => void) | undefined;

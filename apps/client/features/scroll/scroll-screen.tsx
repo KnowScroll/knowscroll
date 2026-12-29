@@ -133,6 +133,12 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
     },
     [scope, scroll],
   );
+  const stopChanged = useCallback(
+    (stopId: string | undefined) => {
+      if (stopId !== undefined) remember(stopId);
+    },
+    [remember],
+  );
   const capture = useCallback(() => {
     const stop = reader.current?.capture();
     return stop === undefined ? undefined : remember(stop.stopId);
@@ -191,9 +197,7 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
         initialStopId={initialStopId}
         placeGone={anchor !== undefined && anchored === undefined}
         handleRef={reader}
-        onStopChange={(stopId) => {
-          if (stopId !== undefined) remember(stopId);
-        }}
+        onStopChange={stopChanged}
         partLabel={partLabel}
         arrival={arrival}
         moves={{
@@ -219,7 +223,6 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
           shareScroll: () => setSharing(true),
           nextTopic: () => router.navigate('/explore'),
           nextPart: moves.nextPart,
-          previousPart: moves.previousPart,
           previous: moves.previous,
           formatSwitch: (
             <FormatSwitch
@@ -276,6 +279,7 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
 function SignedInScroll({ scope, assetId }: { readonly scope: AccountScope; readonly assetId: string }) {
   const router = useRouter();
   const { session, state } = useScrollSession(scope, assetId);
+  const { anchor } = useLocalSearchParams<{ anchor?: string | string[] }>();
   useEffect(() => {
     session.start();
     return () => session.dispose();
@@ -283,7 +287,10 @@ function SignedInScroll({ scope, assetId }: { readonly scope: AccountScope; read
   useDocumentTitle('Scroll');
   switch (state.status) {
     case 'ready':
-      return <ReadyScroll key={state.scroll.exposureId} scope={scope} scroll={state.scroll} />;
+      // The reader takes its place when it opens, so another place in the same Scroll is another reader.
+      return (
+        <ReadyScroll key={`${state.scroll.exposureId} ${firstOf(anchor) ?? ''}`} scope={scope} scroll={state.scroll} />
+      );
     case 'opening':
     case 'loading':
     case 'activating':

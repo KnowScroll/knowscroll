@@ -99,8 +99,9 @@ A Scroll offer may carry a `cover` (`OfferCoverSchema`, `offer-cover.v3`): `read
 and dek stay in `metadata`. The server sends it to a session that declared `offer-cover.v3` in `capabilities.documentSchemas`; other sessions and
 every Reel get offers without the key.
 
-`ClientCapabilities` (scroll-model's, re-exported here) is what a client can open: `scroll-document.v4`, `reel-document.v1`, `offer-cover.v3`. An installed app
-also sends the `blocks`, `pictureKinds` and `livePictures` of the formats of the past; they are accepted and not read (D-536).
+`ClientCapabilities` (scroll-model's, re-exported here) is what a client can open: `scroll-document.v4`, `reel-document.v1`, `offer-cover.v3`, and in
+`catalogue` the edition of the words its pictures may use. A Scroll or a cover with a newer picture is not sent to it, and a client that names no edition gets no
+Scroll. An installed app also sends the `blocks`, `pictureKinds` and `livePictures` of the formats of the past; they are accepted and not read (D-536).
 `ExposureDocumentResponseSchema.document` is a `Scroll`. With one that replaced earlier
 revisions comes `earlierParts` (`[{ partId, paragraphId }]`): where a place, a link or a moment that names an old part leads now;
 `paragraphId: null` says that part is gone and the Scroll opens at its start (D-527). `degradedEssential` is always empty.

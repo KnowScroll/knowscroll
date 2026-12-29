@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { CATALOGUE_EDITION } from '@knowscroll/scroll-model';
 import type { RecordingScopeTx } from '../../identity/public.js';
 import { recordingTransactionOf } from '../../../infrastructure/postgres/recording-scope.js';
 import {
@@ -64,6 +65,8 @@ const PLANNER_PORTS = Symbol('planner.ports');
 const hash = (value: unknown) => requestHash('personal-planner.v0', value as Parameters<typeof requestHash>[1]);
 const capabilities = {
   documentSchemas: ['scroll-document.v4', 'reel-document.v1'],
+  // The planner counts what there is; nobody draws anything here, so nothing is too new.
+  catalogue: CATALOGUE_EDITION,
   blocks: {},
 };
 const now = () => new Date();

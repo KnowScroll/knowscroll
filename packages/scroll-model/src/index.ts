@@ -9,3 +9,4 @@ export { ClientCapabilities, parseCapabilities } from './capabilities.js';
 export { anchorIsMoment, LIMITS, momentAnchorOf, quoteHash, type Moment } from './moment.js';
 export { LocalId, Sha256Hex } from './primitives.js';
 export * from './scroll/index.js';
+export { CATALOGUE_EDITION, editionFor } from './stage/edition.js';

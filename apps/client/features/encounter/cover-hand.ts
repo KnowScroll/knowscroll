@@ -1,4 +1,5 @@
 import type { CoverPass, EncounterOffer, NavigationOutcome, OfferCover } from '@knowscroll/contracts';
+import { Staging } from '@knowscroll/scroll-model/stage';
 
 export type ReadyOutcome = Extract<NavigationOutcome, { status: 'ready' }>;
 /** A Scroll offer the server sent with its cover. */
@@ -27,8 +28,12 @@ export interface CoverHand {
  * the end does not race the server's clock; a spent hand is replaced by a fresh one rather than refused.
  */
 const HAND_LIFE_MS = 14 * 60_000;
+/**
+ * The picture is checked here, once, before anything draws it: the server sends no picture that this app does not know, but one that came all the
+ * same would throw while the page is drawn. Such a Scroll is left out of the hand.
+ */
 const isCovered = (offer: EncounterOffer): offer is CoveredOffer =>
-  offer.metadata.kind === 'scroll' && offer.cover !== undefined && 'picture' in offer.cover;
+  offer.metadata.kind === 'scroll' && offer.cover !== undefined && Staging.safeParse(offer.cover.picture).success;
 /** The most passes one request carries (the contract's bound); any more wait for the next request. */
 const PASSES_PER_REQUEST = 9;
 /** How long a cover was on screen, in the coarse bands a pass is reported in. Under 1.5 s is a glance, not a reading. */
@@ -36,9 +41,10 @@ function onScreenBand(ms: number): CoverPass['onScreen'] {
   return ms < 1500 ? 'under_1_5s' : ms <= 5000 ? '1_5s_to_5s' : 'over_5s';
 }
 /** The covers an outcome deals: only when its first offer is a Scroll with a cover. A Reel first plays as before. */
-export function coveredOffers(outcome: ReadyOutcome): readonly CoveredOffer[] | undefined {
-  if (!isCovered(outcome.offer)) return undefined;
-  return [outcome.offer, ...outcome.bufferedOffers].filter(isCovered);
+export function coveredOffers({ offer, bufferedOffers }: ReadyOutcome): readonly CoveredOffer[] | undefined {
+  if (offer.cover === undefined) return undefined;
+  const covered = [offer, ...bufferedOffers].filter(isCovered);
+  return covered.length === 0 ? undefined : covered;
 }
 
 /**

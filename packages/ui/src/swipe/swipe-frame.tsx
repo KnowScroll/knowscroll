@@ -63,6 +63,8 @@ function responderFor(driver: SwipeDriver, room: () => Room) {
     onPanResponderRelease: (event) => driver.release(fingerOf(event)),
     onPanResponderTerminationRequest: () => !driver.isFollowing(),
     onPanResponderTerminate: driver.drop,
+    // Something in the page has the finger and keeps it: the slider between two shares.
+    onPanResponderReject: driver.drop,
     onShouldBlockNativeResponder: driver.isFollowing,
   }).panHandlers;
 }

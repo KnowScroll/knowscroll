@@ -21,6 +21,8 @@ export interface RowProps {
   readonly index: number;
   readonly kind: RowKind;
   readonly placed: PlacedRow;
+  /** The page ends in its room, so that room is as high as `pageOf` says and not as its words need. */
+  readonly isLast: boolean;
   readonly sizes: RowSizes;
   readonly frame: StoryFrame;
   readonly motion: Motion;
@@ -119,7 +121,8 @@ function QuoteWords({
 
 /** One paragraph in its room. Its words are what the reading record, a kept place, a shared moment and a question name. */
 export function Row(props: RowProps) {
-  const { paragraph, index, kind, placed, sizes, frame, motion, scrolled, pictureWords, foot, onHeight } = props;
+  const { paragraph, index, kind, placed, isLast, sizes, frame, motion, scrolled, pictureWords, foot, onHeight } =
+    props;
   const pinned = isPinned(kind, frame.beside);
   const { least, around } = roomOf(kind, frame);
   const measured = useCallback(
@@ -162,7 +165,7 @@ export function Row(props: RowProps) {
         <Pinned
           at={placed.wordsTop - placed.leave}
           from={placed.top}
-          travel={placed.room - 2 * (placed.wordsTop - placed.top)}
+          travel={placed.room - placed.height}
           scrolled={scrolled}
         >
           <Moving motion={motion} placeAt={lookAt}>
@@ -171,7 +174,7 @@ export function Row(props: RowProps) {
         </Pinned>
       </View>
     );
-  if (kind === 'last')
+  if (isLast)
     return (
       <View style={[styles.row, column, { height: placed.room, paddingTop: placed.wordsTop - placed.top }]}>
         {words}
