@@ -3,7 +3,6 @@ import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
@@ -48,15 +47,14 @@ import { clearRecordingPerson, pauseAndResume, recordingPerson, setRecording } f
 import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { plannedIntent } from '../support/planned-demand.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { lendRecipesToCreate, runCommissionedJob, takeRecipeBack } from '../support/commissioned-story.js';
 import { answerOfStory } from '../support/story-model.js';
 import { fixtureStoryWorker, type QuotaScript, type StoryAnswer } from '../support/story-worker.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
-const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v4', 'reel-document.v1'],
-};
+const capabilities = bothFormats;
 const matchAnswer = (topicId: string | null, facetId: string | null = null): FixtureScenario => ({
   kind: 'success',
   text: JSON.stringify({ topicId, facetId }),
@@ -208,16 +206,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
 
   /** An admitted Scroll of the library for a topic, as authored CI content (not produced). */
   async function admit(topicId: string, title = 'Authored CI Supply fixture') {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.draft.title = title;
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-supply-${randomUUID()}`;
-    const imported = await content.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const imported = await storeStory(database.db, { unit: `ci-supply-${randomUUID()}`, parts: { title } });
     await database.db
       .insertInto('content.encounter_topics')
       .values({
@@ -228,7 +217,7 @@ describe('Supply Create (CI fixture models, real PostgreSQL and pg-boss)', () =>
         weight: 1,
       })
       .execute();
-    return { assetId: imported.assetId, assetRevision: imported.revision, unit: source.publication.explanationUnitId };
+    return { assetId: imported.assetId, assetRevision: imported.revision, unit: imported.unit };
   }
   /** The person opens and activates a Scroll, which is how an explanation becomes one they have met. */
   async function meet(person: FixturePerson, asset: { assetId: string }) {

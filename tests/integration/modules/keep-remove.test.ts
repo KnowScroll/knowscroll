@@ -24,9 +24,11 @@ import {
 import type { KeepEntryRef, RemoveKeepEntry, NavigationOutcome } from '@knowscroll/contracts';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedAsset, seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { gate } from '../support/fixture-model.js';
 import { recordingPerson } from '../support/recording-person.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const command = (entry: KeepEntryRef): RemoveKeepEntry => ({
   version: 'keep-remove.v1',
@@ -133,16 +135,12 @@ describe('exact Saved membership removal (real scoped PG/pg-boss)', () => {
   }
   async function activatedSaved(cases: typeof c = c, born?: FixturePerson) {
     const person = born ?? (await seedPerson(database.db)),
-      source = starterSource();
-    source['assetId'] = randomUUID();
-    source['publication'] = { ...(source['publication'] as object), explanationUnitId: `ci-remove-${randomUUID()}` };
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('Canonical fixture import');
+      imported = await storeStory(database.db);
     const ref = { assetId: imported.assetId, assetRevision: imported.revision };
     const opened = await cases.navigate(person.authority, {
       commandId: randomUUID(),
       target: { kind: 'return', ...ref },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     if (opened.kind !== 'accepted' || opened.outcome.status !== 'ready') throw new Error('Expected admitted return');
     const o: Extract<NavigationOutcome, { status: 'ready' }> = opened.outcome;

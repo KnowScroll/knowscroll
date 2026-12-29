@@ -50,7 +50,7 @@ const roomsForbidden = [...socialForbidden, 'modules/social'];
 const importsSocial = 'thread-pick-wall-only-listed-modules-import-social';
 const importsRooms = 'only-listed-modules-import-rooms';
 const importsPlay = 'play-wall-only-roots-import-play';
-const playImports = 'play-wall-play-imports-three-public-surfaces';
+const playImports = 'play-wall-play-imports-two-public-surfaces';
 
 /** Each probe file and the edges it must produce, with the rule that must reject each edge. */
 const probes = [
@@ -263,7 +263,7 @@ const probes = [
     source: `import * as play from '${posix.relative(`${B}/${folder}/application`, `${B}/modules/play/public.js`)}';\nexport const probe = play;\n`,
     expect: [[`${B}/modules/play/public.ts`, importsPlay]],
   })),
-  // ... and play may import only the public surfaces of identity, content and experience: one forbidden
+  // ... and play may import only the public surfaces of identity and content: one forbidden
   // import of every other public surface, the reasoning engine's included. `jev` has no folder yet, so
   // the probe makes the public surface it would have.
   {

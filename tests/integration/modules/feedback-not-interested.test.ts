@@ -30,7 +30,9 @@ import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
@@ -62,12 +64,10 @@ describe('Not interested (real PostgreSQL)', () => {
   });
 
   async function admit(title: string) {
-    const source = starterSource() as { assetId: string; title?: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `fixture-not-interested-${randomUUID()}`;
-    if (source.title !== undefined) source.title = title;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('fixture admission refused');
+    const imported = await storeStory(database.db, {
+      unit: `fixture-not-interested-${randomUUID()}`,
+      parts: { title },
+    });
     return { assetId: imported.assetId, assetRevision: imported.revision };
   }
 
@@ -77,7 +77,7 @@ describe('Not interested (real PostgreSQL)', () => {
       await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     );
     const activated = await cases.activateOffer(person.authority, {
@@ -200,7 +200,7 @@ describe('Not interested (real PostgreSQL)', () => {
       await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'return', ...other },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     );
     expect(fresh.offer.assetId).toBe(other.assetId);
@@ -291,7 +291,7 @@ describe('Not interested (real PostgreSQL)', () => {
       await cases.navigate(marker.authority, {
         commandId: randomUUID(),
         target: { kind: 'discover' },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
       }),
     ).toMatchObject({ kind: 'accepted', outcome: { status: 'exhausted' } });
   });
@@ -382,7 +382,7 @@ describe('Not interested (real PostgreSQL)', () => {
         await buffered.navigate(person.authority, {
           commandId: randomUUID(),
           target: { kind: 'discover' },
-          capabilities: textCapabilities,
+          capabilities: scrollCapabilities,
         }),
       );
       const activated = await buffered.activateOffer(person.authority, {

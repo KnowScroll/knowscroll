@@ -2,7 +2,6 @@ import { catalogueOf } from './catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import type { CreateContentRequest } from '@knowscroll/contracts';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import {
@@ -32,11 +31,9 @@ import { runCommissionedJob } from './commissioned-story.js';
 import { answerOfStory } from './story-model.js';
 import { fixtureStoryWorker, type StoryAnswer } from './story-worker.js';
 import type { ScrollTopic } from '../../../packages/backend/src/modules/content/production/topics.js';
+import { bothFormats } from './capabilities.js';
 
-const capabilities = {
-  ...FULL_V1_CAPABILITIES,
-  documentSchemas: ['scroll-document.v1', 'scroll-document.v4', 'reel-document.v1'],
-};
+const capabilities = bothFormats;
 
 /**
  * Quartermaster's Create over a real PostgreSQL database and pg-boss, with a labelled fixture model

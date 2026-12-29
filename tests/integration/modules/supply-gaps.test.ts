@@ -53,9 +53,9 @@ import { seedPerson } from '../support/fixtures.js';
 import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
 import { plannedIntent, realSupply } from '../support/planned-demand.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { v2Capabilities } from '../support/scroll-v2.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 import { releaseOneSnapshot } from '../support/release-one.js';
+import { scrollCapabilities } from '../support/capabilities.js';
 
 /** The catalogue of the library plan (release 1), which the migrated database seeds: the topics these journeys use. */
 const CONCEPTS = releaseOneSnapshot().all();
@@ -386,7 +386,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           format: 'scroll',
         },
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
       });
       if (asked.kind !== 'ok') throw new Error('CI ask refused');
       expect(await on.read(asker.authority, { requestId: asked.value.requestId })).toMatchObject({
@@ -400,7 +400,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
         topicIds: [PLANET],
         format: 'scroll',
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
         alreadyMet: [],
         intent: plannedIntent(),
       };
@@ -583,7 +583,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
         topicIds: [PLANET],
         format: 'scroll',
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
         alreadyMet: [],
         intent: plannedIntent(),
       };
@@ -601,7 +601,7 @@ describe('The gap loop (labelled CI fixtures, real PostgreSQL and pg-boss)', () 
           format: 'scroll' as const,
         },
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
       };
       // The Composer's decision (the real recorder of the loop, through the real persist port) is stored, and nothing is recorded.
       expect(await persistWith(person, supply.gapSignals)).toMatchObject({ kind: 'entered', value: 'stored' });

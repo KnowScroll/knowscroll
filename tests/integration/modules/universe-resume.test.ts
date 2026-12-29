@@ -11,7 +11,9 @@ import type { NavigationOutcome } from '@knowscroll/contracts';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * "Resume Part 2 of 3" on the Universe (v3 S-4, D-215): the next Part of a series the person has
@@ -38,18 +40,14 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
   let lone: { assetId: string; assetRevision: number };
 
   /** Admits the starter document under this identity; the same asset again under another title is its next revision. */
-  async function importRevision(assetId: string, unit: string, title?: string) {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = assetId;
-    source.publication.explanationUnitId = `ci-resume-${unit}`;
-    if (title !== undefined) source.draft.title = title;
-    const imported = await cases.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error(`fixture admission refused for ${unit}`);
-    return { assetId: imported.assetId, assetRevision: imported.revision };
+  async function importRevision(assetId: string, unit: string, title?: string, revision = 1) {
+    const story = await storeStory(database.db, {
+      ...(revision === 1
+        ? { assetId, unit: `ci-resume-${unit}` }
+        : { replaces: { assetId, revision: revision - 1, unit: `ci-resume-${unit}` } }),
+      ...(title === undefined ? {} : { parts: { title } }),
+    });
+    return { assetId: story.assetId, assetRevision: story.revision };
   }
 
   /** A second admitted series, of two Parts, linked both ways. */
@@ -134,7 +132,7 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
       await cases.navigate(person.authority, {
         commandId: randomUUID(),
         target: { kind: 'return', ...target },
-        capabilities: textCapabilities,
+        capabilities: scrollCapabilities,
         ...generation,
       }),
     );
@@ -311,7 +309,7 @@ describe('Resume on the Universe (real PostgreSQL, labelled CI fixtures)', () =>
     const pair = await admitPair('ci-resume-corrected');
     const before = await seedPerson(database.db);
     await readPart(before, pair.one);
-    const corrected = await importRevision(pair.one.assetId, 'ci-resume-corrected-one', 'CI corrected wording');
+    const corrected = await importRevision(pair.one.assetId, 'ci-resume-corrected-one', 'CI corrected wording', 2);
     expect(corrected).toEqual({ assetId: pair.one.assetId, assetRevision: 2 });
     // The series was admitted for revision 1 and says nothing of revision 2.
     const after = await seedPerson(database.db);

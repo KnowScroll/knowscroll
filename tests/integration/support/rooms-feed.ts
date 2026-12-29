@@ -1,16 +1,16 @@
 /** Labelled fixtures for the residents' feed and memory tests (v3 R-8): library assets, the heartbeat over a fixture model. */
+import { randomUUID } from 'node:crypto';
 import { catalogueOf } from './catalogue.js';
 import { releaseOneSnapshot } from './release-one.js';
-import { randomUUID } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { importEditorialScrollUseCase, makeReadLibraryFinds } from '@knowscroll/backend/modules/content/nest-providers';
+import { makeReadLibraryFinds } from '@knowscroll/backend/modules/content/nest-providers';
 import type { ReadLibraryFinds } from '@knowscroll/backend/modules/content';
 import { composeFeedHeartbeat } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { fixtureModel } from './fixture-model.js';
 import type { FixtureCall, FixtureModelPort, FixtureScenario } from './fixture-model-port.js';
 import { roomScope, unwrap, type RoomWorld } from './rooms.js';
-import { starterSource } from './scroll.js';
+import { storeStory } from './story.js';
 import type { Friend } from './talk.js';
 import { seedReel } from './thread-fixtures.js';
 
@@ -24,21 +24,6 @@ export const never = new AbortController().signal;
 export const PLANETS = CONCEPTS.filter((concept) => concept.parent === 'machine-learning').map((concept) => concept.id);
 export const PLANET = PLANETS[0]!;
 
-type StarterSource = {
-  assetId: string;
-  publication: { explanationUnitId: string };
-  draft: { title: string; dek: string; sections: { blocks: { id: string; data: { spans: unknown } }[] }[] };
-};
-
-/** An authored CI fixture Scroll (the shipped starter under another identity). */
-function scrollSource(assetId: string, unit: string, title: string): StarterSource {
-  const source = starterSource() as unknown as StarterSource;
-  source.assetId = assetId;
-  source.publication.explanationUnitId = unit;
-  source.draft.title = title;
-  return source;
-}
-
 /** Admits a CI Scroll as a library asset of the Machine learning system, `minutesAgo` minutes old. Returns its ID. */
 export async function libraryScroll(
   db: Kysely<Database>,
@@ -46,9 +31,7 @@ export async function libraryScroll(
   minutesAgo = 0,
   topic = PLANET,
 ): Promise<string> {
-  const assetId = randomUUID();
-  const result = await importEditorialScrollUseCase(db)(scrollSource(assetId, `ci-feed-${assetId.slice(0, 8)}`, title));
-  if (result.kind !== 'imported') throw new Error('the CI Scroll must import: ' + JSON.stringify(result));
+  const { assetId } = await storeStory(db, { parts: { title } });
   await underTopic(db, assetId, minutesAgo, topic);
   return assetId;
 }

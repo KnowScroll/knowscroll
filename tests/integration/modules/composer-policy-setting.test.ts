@@ -19,7 +19,9 @@ import { composerConfiguredProviders, composerProviders } from '@knowscroll/back
 import { fixtureSnapshots } from '../../../packages/backend/src/modules/composer/application/snapshot-fixtures.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -86,17 +88,13 @@ describe.each([
     database = await createTestDatabase<Database>(`composer_setting_${setting ?? 'unset'}`);
     cases = await scrollUseCases(database, setting === undefined ? {} : { composerPolicy: setting });
     for (const name of ['a', 'b', 'c']) {
-      const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      source.assetId = randomUUID();
-      source.publication.explanationUnitId = `ci-setting-${name}-${randomUUID()}`;
-      const imported = await cases.importScroll(source);
-      if (imported.kind !== 'imported') throw new Error('CI fixture refused');
+      const imported = await storeStory(database.db, { unit: `ci-setting-${name}-${randomUUID()}` });
     }
     const person = await seedPerson(database.db);
     const result = await cases.navigate(person.authority, {
       commandId: randomUUID(),
       target: { kind: 'discover' },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     if (result.kind !== 'accepted' || result.outcome.status !== 'ready') throw new Error('CI expected a ready offer');
     const row = (

@@ -303,7 +303,7 @@ export function makeThreadCommands(p: ThreadPorts) {
             write: async () => {
               // Whoever lost a place without leaving may still have these from then.
               await p.places.remove(entered.lock, friend.accountId);
-              await p.calls.removeOf(entered.lock, friend.accountId);
+              await p.picks.removeOf(entered.lock, friend.accountId);
               await p.threads.invite(entered.lock, {
                 accountId: friend.accountId,
                 membershipId: p.newId(),
@@ -467,7 +467,7 @@ export function makeThreadCommands(p: ThreadPorts) {
             ok({
               write: async () => {
                 await p.places.remove(entered.lock, entered.owner.accountId);
-                await p.calls.removeOf(entered.lock, entered.owner.accountId);
+                await p.picks.removeOf(entered.lock, entered.owner.accountId);
                 await p.threads.leave(entered.lock, entered.owner.accountId, now);
                 return ThreadLeaveAcceptanceSchema.parse({
                   ...receiptBase(scope, now, command.commandId),

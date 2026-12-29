@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import { requestHash } from '@knowscroll/backend/infrastructure/receipts';
 import {
@@ -42,8 +41,10 @@ import type { FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
 import { realPlannerDemand } from '../support/planned-demand.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
-import { scrollUseCases, starterSource, textCapabilities } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
+import { bothFormats, scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 const GREENHOUSE = 'earth.greenhouse-effect';
 const TIDES = 'earth.tides';
@@ -67,17 +68,10 @@ describe('Planner loop: evidence, plan, Composer and supply (real PostgreSQL, au
   const assets: { watched?: Asset; first?: Asset; second?: Asset; spare?: Asset } = {};
 
   async function admit(name: string, topics: { topicId: string; role: 'primary' | 'supporting'; weight: number }[]) {
-    const source = starterSource() as {
-      assetId: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-loop-${name}-${randomUUID()}`;
-    source.draft.title = `Authored CI loop ${name}`;
-    const imported = await c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI fixture admission refused');
-    await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', imported.assetId).execute();
+    const imported = await storeStory(database.db, {
+      unit: `ci-loop-${name}-${randomUUID()}`,
+      parts: { title: `Authored CI loop ${name}` },
+    });
     await database.db
       .insertInto('content.encounter_topics')
       .values(
@@ -99,7 +93,7 @@ describe('Planner loop: evidence, plan, Composer and supply (real PostgreSQL, au
     return {
       assetId: imported.assetId,
       revision: imported.revision,
-      unit: source.publication.explanationUnitId,
+      unit: imported.unit,
       blocks,
     };
   }
@@ -155,7 +149,7 @@ describe('Planner loop: evidence, plan, Composer and supply (real PostgreSQL, au
       readRecentTopics: c.readRecentTopics,
       readInventory: readDiscoveryCandidates,
       readExact: readExactEncounter,
-      capabilities: { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] },
+      capabilities: bothFormats,
       harness,
       ...realPlannerDemand(database, c.boss, {
         createDailyCap: 10,
@@ -273,7 +267,7 @@ describe('Planner loop: evidence, plan, Composer and supply (real PostgreSQL, au
     const result = await c.navigate(p.authority, {
       commandId,
       target: { kind: 'discover' },
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     });
     if (result.kind !== 'accepted' || result.outcome.status !== 'ready') throw new Error('CI navigation not ready');
     const row = await database.db

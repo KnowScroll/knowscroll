@@ -16,6 +16,8 @@ export async function storeOldRow(
     /** Waits at the review gate, as an old library Scroll that nobody has read. */
     readonly held?: boolean;
     readonly document?: Readonly<Record<string, unknown>>;
+    /** What its parts rested on, as the old formats kept it. */
+    readonly provenance?: Readonly<Record<string, unknown>>;
   } = {},
 ): Promise<{ readonly assetId: string; readonly revision: number }> {
   const { assetId = randomUUID(), revision = 1, held = false } = options;
@@ -39,6 +41,11 @@ export async function storeOldRow(
         (asset_id, revision, provenance_kind, document_version, document, document_sha256, explanation_unit_id, language, title, reading_facts)
       values (${assetId}::uuid, ${revision}, 'generated', ${version}, ${document}::jsonb, ${'0'.repeat(64)}, ${unit}, 'en',
         'An old Scroll about the moon Orrin', '{}'::jsonb)`.execute(trx);
+    if (options.provenance !== undefined)
+      await sql`insert into content.asset_provenance (asset_id, revision, provenance_version, provenance)
+        values (${assetId}::uuid, ${revision}, 'scroll-provenance.v3', ${JSON.stringify(options.provenance)}::jsonb)`.execute(
+        trx,
+      );
     if (revision > 1 && !held)
       await sql`update content.assets set revision = ${revision} where id = ${assetId}::uuid`.execute(trx);
     if (held)

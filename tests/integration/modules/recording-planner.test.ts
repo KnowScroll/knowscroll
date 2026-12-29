@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import {
   makeWithPersonalScope,
   fencePersonalRecording,
@@ -36,6 +35,7 @@ import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { fixtureModel, fixtureHarness, fixtureSettings, silent, signal, attemptsOf } from '../support/fixture-model.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /** Hosted PostgreSQL negative protocol fixtures. Geo explicitly DENIES: this graph cannot certify
  * a positive complete role pipeline. Throwing fault injections never impersonate successful effects. */
@@ -83,7 +83,7 @@ describe('Planner original recording provenance and exact wake ownership', () =>
       readRecentTopics: c.readRecentTopics,
       readInventory: readDiscoveryCandidates,
       readExact: readExactEncounter,
-      capabilities: { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] },
+      capabilities: bothFormats,
       harness,
       recordDemand: () => Promise.reject(new Error('CI negative protocol records no demand')),
       countDemand: () => Promise.reject(new Error('CI negative protocol counts no demand')),

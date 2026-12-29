@@ -14,9 +14,10 @@ import type { PersonalAuthority } from '@knowscroll/backend/modules/identity';
 import { recordingPolicyFor, accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { coverage, dwell, event, openActive } from '../support/observations.js';
 import { recordingPerson } from '../support/recording-person.js';
+import { storeStory } from '../support/story.js';
 
 describe('incremental personal context (real PostgreSQL, authored CI fixtures only)', () => {
   let database: TestDatabase<Database>, c: Awaited<ReturnType<typeof scrollUseCases>>;
@@ -30,13 +31,7 @@ describe('incremental personal context (real PostgreSQL, authored CI fixtures on
     database = await createTestDatabase<Database>('personal_context');
     c = await scrollUseCases(database, { recording: true, activityNow: () => evaluation });
     async function asset() {
-      const src = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-      src.assetId = randomUUID();
-      src.publication.explanationUnitId = unit;
-      const r = await c.importScroll(src);
-      if (r.kind !== 'imported')
-        throw new Error(`authored CI fixture refused: ${r.reason}/${r.issues.map((i) => i.path).join(',')}`);
-      await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', r.assetId).execute();
+      const r = await storeStory(database.db, { unit });
       await database.db
         .insertInto('content.encounter_topics')
         .values({ asset_id: r.assetId, asset_revision: r.revision, topic_id: topicA, role: 'primary', weight: 1 })
@@ -451,12 +446,7 @@ describe('incremental personal context (real PostgreSQL, authored CI fixtures on
     expect((await snapshot(p)).revision).toBe(before);
   });
   it('keeps recording encounter attribution pinned when later Content topic metadata changes', async () => {
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = unit;
-    const asset = await c.importScroll(source);
-    if (asset.kind !== 'imported') throw new Error('fixture_import_refused');
-    await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', asset.assetId).execute();
+    const asset = await storeStory(database.db, { unit });
     await database.db
       .insertInto('content.encounter_topics')
       .values({ asset_id: asset.assetId, asset_revision: asset.revision, topic_id: topicA, role: 'primary', weight: 1 })

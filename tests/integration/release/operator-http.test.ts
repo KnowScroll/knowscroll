@@ -1,19 +1,12 @@
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OperatorPanelsSchema, type CreateContentRequest } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { createMigratedDatabase } from '../support/release-database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import {
-  freePort,
-  releaseDirectory,
-  startReleaseProcess,
-  waitForHttp,
-  type ReleaseProcess,
-} from '../support/processes.js';
-import { textCapabilities } from '../support/scroll.js';
+import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
+import { scrollCapabilities } from '../support/capabilities.js';
+import { storeStory } from '../support/story.js';
 
 /**
  * The operator routes in the installed release (#248, D-044): the same 404 for everyone who is not
@@ -56,40 +49,7 @@ describe('operator routes in the installed release', () => {
     stranger = await personWithAddress('someone@ci.invalid');
     nameless = await seedPerson(handle.db);
     // One admitted Scroll, so the operator can ask for it and have a request to inspect.
-    const child = spawn(
-      process.execPath,
-      [
-        'dist/operator.js',
-        'content',
-        'import-editorial',
-        '--file',
-        join(
-          releaseDirectory(),
-          'api/node_modules/@knowscroll/backend/dist/modules/content/starter/why-the-sky-is-blue.editorial-scroll.json',
-        ),
-      ],
-      {
-        cwd: join(releaseDirectory(), 'api'),
-        env: { PATH: process.env['PATH'] ?? '', KS_WORLD: 'ci', DATABASE_URL: database.url },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    let stdout = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8');
-    });
-    expect(await new Promise<number | null>((resolve) => child.once('exit', resolve))).toBe(0);
-    const { assetId } = JSON.parse(stdout.trim()) as { assetId: string };
-    await handle.db
-      .insertInto('content.encounter_topics')
-      .values({
-        asset_id: assetId,
-        asset_revision: 1,
-        topic_id: 'earth.greenhouse-effect',
-        role: 'primary',
-        weight: 1,
-      })
-      .execute();
+    const { assetId } = await storeStory(handle.db, { topicId: 'earth.greenhouse-effect' });
     const port = await freePort();
     origin = `http://127.0.0.1:${port}`;
     api = startReleaseProcess('api', 'main', {
@@ -115,7 +75,7 @@ describe('operator routes in the installed release', () => {
         format: 'scroll',
       },
       language: 'en',
-      capabilities: textCapabilities,
+      capabilities: scrollCapabilities,
     };
     const created = await fetch(`${origin}/v1/content/requests`, {
       method: 'POST',

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { eraseUniverse } from '@knowscroll/backend/infrastructure/erasure';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
@@ -50,9 +49,11 @@ import { fixtureHarness, fixtureModel, fixtureSettings, silent, attemptsOf, sign
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
 import { buildFromProviders } from '../support/providers.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { realPlannerDemand } from '../support/planned-demand.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
+import { storeStory } from '../support/story.js';
+import { bothFormats } from '../support/capabilities.js';
 
 /** Real PostgreSQL and real harness/pg-boss adapters. Every model reply is an authored CI fixture. */
 describe('Personal Planner (real PostgreSQL, authored CI model fixtures)', () => {
@@ -79,22 +80,14 @@ describe('Personal Planner (real PostgreSQL, authored CI model fixtures)', () =>
     base = values.get(providers[0]!.provide) as PlannerPorts;
     request = values.get(REQUEST_PLANNER) as RequestPlanner;
     material = values.get(PLANNER_MATERIAL_CHANGE) as PlannerMaterialChange;
-    const source = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    source.assetId = randomUUID();
-    source.publication.explanationUnitId = `ci-planner-unit-${randomUUID()}`;
-    const admitted = await c.importScroll(source);
-    if (admitted.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const admitted = await storeStory(database.db, { unit: `ci-planner-unit-${randomUUID()}` });
     asset = { assetId: admitted.assetId, revision: admitted.revision };
     await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', asset.assetId).execute();
     await database.db
       .insertInto('content.encounter_topics')
       .values({ asset_id: asset.assetId, asset_revision: asset.revision, topic_id: topic, role: 'primary', weight: 1 })
       .execute();
-    const second = starterSource() as { assetId: string; publication: { explanationUnitId: string } };
-    second.assetId = randomUUID();
-    second.publication.explanationUnitId = `ci-planner-unread-${randomUUID()}`;
-    const admittedSecond = await c.importScroll(second);
-    if (admittedSecond.kind !== 'imported') throw new Error('CI fixture admission refused');
+    const admittedSecond = await storeStory(database.db, { unit: `ci-planner-unread-${randomUUID()}` });
     unread = { assetId: admittedSecond.assetId, revision: admittedSecond.revision };
     await database.db.deleteFrom('content.encounter_topics').where('asset_id', '=', unread.assetId).execute();
     await database.db
@@ -217,7 +210,7 @@ describe('Personal Planner (real PostgreSQL, authored CI model fixtures)', () =>
       readRecentTopics: c.readRecentTopics,
       readInventory: readDiscoveryCandidates,
       readExact: readExactEncounter,
-      capabilities: { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] },
+      capabilities: bothFormats,
       harness,
       ...realPlannerDemand(database, c.boss, {
         createDailyCap: 10,

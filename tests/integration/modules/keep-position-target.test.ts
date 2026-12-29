@@ -1,8 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beatsOfV3, validateDocumentV3 } from '@knowscroll/scroll-model';
-import { admitDocument } from '@knowscroll/scroll-model/admission';
 import {
   createDatabase,
   makeWithPersonalScope,
@@ -14,15 +12,11 @@ import {
 import type { AccountAccess, PersonalScopeTx } from '@knowscroll/backend/modules/identity';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import { LOCK_KEEP_POSITION_TARGET, type LockKeepPositionTarget } from '@knowscroll/backend/modules/content';
-import {
-  contentProviders,
-  importEditorialScrollUseCase,
-  lockKeepPositionTarget,
-} from '@knowscroll/backend/modules/content/nest-providers';
+import { contentProviders, lockKeepPositionTarget } from '@knowscroll/backend/modules/content/nest-providers';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
-import { documentV3Source, starterSource } from '../support/scroll.js';
 import { gate } from '../support/fixture-model.js';
+import { storeStory } from '../support/story.js';
 
 /** Synthetic PostgreSQL fixtures only. No media bytes, provider, Keep storage or HTTP journey. */
 describe('Content Keep position target (real PostgreSQL)', () => {
@@ -49,20 +43,8 @@ describe('Content Keep position target (real PostgreSQL)', () => {
     return result.value;
   }
   async function scroll() {
-    const source = starterSource();
-    const assetId = randomUUID();
-    source['assetId'] = assetId;
-    source['reference'] = 'ci-keep-target-only-no-live-provenance';
-    expect(await importEditorialScrollUseCase(database.db)(source)).toMatchObject({ kind: 'imported' });
-    const row = await database.db
-      .selectFrom('content.asset_revisions')
-      .select('document')
-      .where('asset_id', '=', assetId)
-      .where('revision', '=', 1)
-      .executeTakeFirstOrThrow();
-    const parsed = admitDocument(row.document);
-    if (parsed.kind !== 'valid') throw new Error('CI Scroll document invalid');
-    return { ref: { assetId, assetRevision: 1 }, document: parsed.document };
+    const { assetId, document } = await storeStory(database.db);
+    return { ref: { assetId, assetRevision: 1 }, document };
   }
   async function reel(durationMs = 25789) {
     const assetId = randomUUID(),
@@ -143,49 +125,19 @@ describe('Content Keep position target (real PostgreSQL)', () => {
     return result.rows[0]?.n ?? 0;
   }
 
-  it('binds the actual production provider and returns only canonical top-level anchors, never disclosure children', async () => {
+  it('binds the actual production provider and returns the paragraphs of the Scroll in order, and nothing of what they say', async () => {
     const person = await seedPerson(database.db),
       fixture = await scroll();
     const provider = contentProviders().find((p) => p.provide === LOCK_KEEP_POSITION_TARGET);
     expect(provider).toEqual({ provide: LOCK_KEEP_POSITION_TARGET, useValue: lockKeepPositionTarget });
-    const ids = fixture.document.sections.flatMap((section) => section.blocks.map((block) => block.id));
-    expect(ids).toContain('violet-eye');
-    expect(ids).not.toContain('violet-eye-cones');
     const projection = await read(person, fixture.ref);
-    expect(projection).toEqual({ kind: 'scroll', topLevelBlockIds: ids });
-    const encoded = JSON.stringify(projection);
-    for (const secret of [
-      'violet-eye-cones',
-      'document',
-      'title',
-      'source',
-      'provenance',
-      'topic',
-      'exposure',
-      'capabilities',
-      'position',
-    ]) {
-      expect(encoded).not.toContain(secret);
-    }
-  });
-
-  it('returns the beats of a document v3 as its places, in reading order, and nothing of its text or pictures', async () => {
-    const person = await seedPerson(database.db);
-    const source = { ...documentV3Source('seasons'), assetId: randomUUID() };
-    expect(await importEditorialScrollUseCase(database.db)(source)).toMatchObject({ kind: 'imported' });
-    const row = await database.db
-      .selectFrom('content.asset_revisions')
-      .select('document')
-      .where('asset_id', '=', source.assetId)
-      .executeTakeFirstOrThrow();
-    const admitted = validateDocumentV3(row.document);
-    if (admitted.kind !== 'valid') throw new Error('CI document v3 invalid');
-    const ids = beatsOfV3(admitted.document).map((beat) => beat.id);
-    const projection = await read(person, { assetId: source.assetId, assetRevision: 1 });
-    expect(projection).toEqual({ kind: 'scroll', topLevelBlockIds: ids });
-    expect(JSON.stringify(projection)).not.toContain(admitted.document.sections[0]!.id);
+    expect(projection).toEqual({
+      kind: 'scroll',
+      topLevelBlockIds: fixture.document.paragraphs.map((paragraph) => paragraph.id),
+    });
+    expect(Object.keys(projection ?? {}).sort()).toEqual(['kind', 'topLevelBlockIds']);
     // A revision that is not the current head is no place to keep.
-    expect(await read(person, { assetId: source.assetId, assetRevision: 2 })).toBeUndefined();
+    expect(await read(person, { ...fixture.ref, assetRevision: 2 })).toBeUndefined();
   });
 
   it('reads the exact validated Reel duration/media binding, with no reading-facts estimate or media key in output', async () => {
@@ -306,7 +258,7 @@ describe('Content Keep position target (real PostgreSQL)', () => {
     const invalidScroll = await scroll();
     await database.db
       .updateTable('content.asset_revisions')
-      .set({ document: JSON.stringify({ ...invalidScroll.document, schemaVersion: 'scroll-document.v2' }) })
+      .set({ document: JSON.stringify({ ...invalidScroll.document, schemaVersion: 'scroll-document.v9' }) })
       .where('asset_id', '=', invalidScroll.ref.assetId)
       .execute();
     expect(await read(person, invalidScroll.ref)).toBeUndefined();
@@ -500,7 +452,7 @@ describe('Keep full canonical target transaction cost (real PostgreSQL; bounded 
           ? { kind: 'reel' as const, positionMs: 129.25 }
           : {
               kind: 'scroll' as const,
-              blockId: variant === 'maximal' ? 'sim-a' : 'violet-eye',
+              blockId: 'p4',
               offsetWithinBlock: 12.75,
             };
       const state = async () =>

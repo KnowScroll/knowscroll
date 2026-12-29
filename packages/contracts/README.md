@@ -63,7 +63,7 @@ side, and nothing here transforms data: parse first, then convert in the receivi
 | `src/supply.ts` | topic/format-variant requests, immutable acceptance/cancel receipts and current private request status; topic/variant HTTP declarations in `apiContract.supply` (HTTP adapters are registered in `apps/api/src/routes.ts`) |
 | `src/geography.ts` | Established geography pages, retained routes/aliases, typed applied universe deltas and the unlabelled dust cues (`geography.read`, `.deltas`, `.emerging`), the planets' topics (`.placeConcepts`), the person's own superclusters and clusters (`.placeGroups`, #871; asked with `version: 'universe-place-groups.v2'` it also lists the subjects that became their galaxies, `galaxies: [{ systemId, formedAt }]`, #975, and a read that names no version still gets the v1 answer, because a client built before galaxies parses it strictly) and the Scrolls they read under one of their regions' facet, at most 24 in the order first read, with a yes or no for more and no count or name of an unread Scroll (`.facetScrolls`, `universe-facet-scrolls.v1`, #977, D-491) |
 | `src/interactions.ts` | `interaction.v1`: the observation envelope, three `scroll.*` payloads and bounded paired `reel.playback` intervals; `observation-limits.v1` (shared with the recorder), `POST /v1/observations/batch` and the dev-only `GET /v1/diagnostics/exposures/{id}/evidence` |
-| `src/play.ts` | `play.v1` (D-180): `POST /v1/play/calls/lock` (`call.lock`: commandId, asset, revision, stop, option 0 to 2, recording generation; answers the stored lock with `correct`, `newlyLocked` and the Scroll's results, or `recorded: false` with a reason and nothing about the call) and `POST /v1/play/results/read` (the caller's calls in the order locked, sparks, combo and the landmark the Final call awarded, for one revision), and `POST /v1/play/landmarks/read` (the caller's own landmarks, newest first). The Final call is locked like any call; the landmark is `{key, name, tier: gold | plain}` (D-187, D-188). Correctness is never in a request; sparks (at most five) belong to one Scroll and there is no total, level or rank in any schema (D-064) |
+| `src/play.ts` | `play.v1` (D-180, D-536): `POST /v1/play/landmarks/read` (the person's own landmarks, each with its topic) and `POST /v1/play/orbit/read` (the days of this week they played). Reads only: nothing adds to them any more. |
 | `src/media.ts` | `reel-document.v1` and `POST /v1/media/grants`: a session-scoped short-lived playback grant for an existing exposure |
 
 Reel targets and playback payloads use the media adapters (#233); declaring either creates no
@@ -1435,9 +1435,9 @@ The declarations above are now served. Changes made with that slice:
 
 ## Content threads and snippets (#243, D-046)
 
-`threads.ts` declares `content-thread.v1`: `apiContract.threads` has seventeen private JSON POSTs under `/v1/social/threads/`
+`threads.ts` declares `content-thread.v1`: `apiContract.threads` has fifteen private JSON POSTs under `/v1/social/threads/`
 (`create`, `read`, `history`, `changes`, `send`, `react`, `respond`, `mark-read`, `mute`, `leave`, `inbox`, `snippets/open`, and for party
-places `places/read`, `places/set`, `places/hide`, and for Call it together `calls/read`, `calls/lock`).
+places `places/read`, `places/set`, `places/hide`).
 
 - A thread is named by `ContentThreadRef` (thread ID, membership ID, membership revision), like a conversation.
 - `CreateContentThread` takes one to eight distinct friend person IDs, the exact root revision and an optional plain name.
@@ -1456,16 +1456,6 @@ places `places/read`, `places/set`, `places/hide`, and for Call it together `cal
   idempotent by their state, so they have no command ID, keep no receipt and answer with the scope and what they did,
   never a time (`threads.test.ts` refuses a command ID, a replay flag or a time). The thread view and list stay free of
   places. _Implemented._
-- **Challenge a friend (v3 S-9, D-245).** `SendConversationBody`'s content card may carry `challenge: { stopId }` (`ChallengeRequest`). A direct conversation's content message may carry `challenge`, a `ChallengeCard` in the stage the reader may see it: `open` (the question and options), `locked` (plus the reader's own `option`) or `revealed` (plus the friend's `theirs`, the right `answer`, `explain`, a `twist` only after a miss, `right` and `theirsRight`); a stage cannot carry what it must not. `LockChallengePick` is the conversation, the message, an option and the recording generation (no command ID, no stop, no correctness: the first lock stands); its acceptance is `recorded: true` with `locked` or `stands`, or `recorded: false` with `recording_paused` or `recording_generation_stale`. Route `/v1/social/conversations/challenge/lock`.
-- **Call it together (v3 T-E, D-155 to D-157).** `ThreadCall` is one call of a series part in the stage the caller may see it, a
-  discriminated union so that a stage cannot carry what it must not: `open` (the question, the options, `called` and `of`),
-  `locked` (plus the caller's own `option`), `closed` (counts and a reason) and `revealed` (the caller's `option`, the right
-  `answer`, `explain`, a `twist` only when the caller missed, `right`, every `pick` the caller may see, `rightCount` and, when the caller's pick
-  was the Scroll's authored common guess, its reviewed `guessSource`; nothing numeric about other threads). `ReadThreadCalls` -> `ThreadCalls` (`unavailable`, or `ready` with at most one call
-  for each part). A call may carry `updated` (`held` or `restarted`) when the part's Scroll has a newer revision than its question (D-233). `LockThreadCall` is a part, the `assetRevision` of the card, an option and the recording generation: no stop, no correctness, no command ID
-  (the first lock stands, so there is no receipt), and its answer is `locked`, `stands`, `closed` or `changed`, or `recorded: false` with
-  `recording_paused` or `recording_generation_stale` (D-083). Nothing carries who is waiting, a time, a position or a score
-  (`threads.test.ts` tries each). _Implemented._
 - A snippet message carries a card: the exact target, the anchor in words (range, quote, label, settings description) and the
   content status (`available`, `corrected`, `unavailable`). Quote and settings are omitted when the content is unavailable.
 

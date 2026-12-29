@@ -7,14 +7,11 @@ import {
   READ_CONTENT_SEQUENCES,
   READ_PUBLIC_CONTENT,
   READ_SHAREABLE_CONTENT,
-  READ_SCROLL_PLAY_FACTS,
-  READ_SENT_SCROLL_PLAY_FACTS,
   RESOLVE_SNIPPET_ANCHOR,
   VALIDATE_SNIPPET_ANCHOR,
   type CheckAssetAudience,
   type ReadContentSequence,
   type ReadContentSequences,
-  type ReadScrollPlayFacts,
   type ReadPublicContent,
   type ReadShareableContent,
   type ResolveSnippetAnchor,
@@ -26,11 +23,10 @@ import { makeConversationCommands } from '../application/conversation-commands.j
 import { makeThreadCommands } from '../application/thread-commands.js';
 import { makeThreadReads } from '../application/thread-reads.js';
 import { makePlaces } from '../application/thread-places.js';
-import { makeThreadCalls } from '../application/thread-calls.js';
-import type { ThreadCallPorts, ThreadPorts } from '../application/thread-ports.js';
+import type { ThreadPorts } from '../application/thread-ports.js';
 import { threadIdFor, threadStore } from './postgres-threads.js';
 import { placeStore } from './postgres-thread-places.js';
-import { callStore } from './postgres-thread-calls.js';
+import { pickStore } from './postgres-thread-picks.js';
 import { makeRequestFriendshipIfAllowed } from '../application/room-requests.js';
 import { makeConversationReads } from '../application/conversation-reads.js';
 import { makeContentShares } from '../application/content-shares.js';
@@ -42,13 +38,8 @@ import { makeInvites } from '../application/invites.js';
 import { rosterStore } from './postgres-rosters.js';
 import { inviteStore } from './postgres-invites.js';
 import { rosterCursorCodec } from './roster-cursor.js';
-import type {
-  FenceAccountPair,
-  FenceOwnAccount,
-  FencePersonalRecording,
-  WithPersonalScope,
-} from '../../identity/public.js';
-import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT, FENCE_PERSONAL_RECORDING } from '../../identity/public.js';
+import type { FenceAccountPair, FenceOwnAccount, WithPersonalScope } from '../../identity/public.js';
+import { FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT } from '../../identity/public.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
 import { notifyFriendTyping } from '../../../infrastructure/notices/index.js';
 import { sharedTransactionOf } from '../../../infrastructure/postgres/personal-scope.js';
@@ -155,14 +146,11 @@ export function conversationUseCases(
     db: Kysely<Database>;
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
-  } & ThreadCallDeps,
+  },
 ): ConversationUseCases & { readonly tellTyping: TellTyping } {
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
-    readCallFacts: deps.readCallFacts,
-    readSentCallFacts: deps.readSentCallFacts,
-    fenceRecording: deps.fenceRecording,
     shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
     tellTyping: (lock, signal) => notifyFriendTyping(sharedTransactionOf(lock.shared), signal),
@@ -230,7 +218,7 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
     conversations: conversationStore(deps.readContent),
     threads: threadStore,
     places: placeStore,
-    calls: callStore,
+    picks: pickStore,
     threadIdFor,
     readSequence: deps.readSequence,
     readSequences: deps.readSequences,
@@ -240,22 +228,10 @@ function threadPorts(deps: ThreadDeps): ThreadPorts {
   };
 }
 
-/** What the call commands read beyond a thread's own ports: the Scroll's calls and the recording gate (D-083). */
-interface ThreadCallDeps {
-  readCallFacts: ReadScrollPlayFacts;
-  readSentCallFacts: ReadScrollPlayFacts;
-  fenceRecording: FencePersonalRecording;
-}
-
 /** Content threads over the same ports plus the content and experience reads they need. */
-export function threadUseCases(deps: ThreadDeps & ThreadCallDeps): ThreadUseCases {
-  const ports: ThreadCallPorts = {
-    ...threadPorts(deps),
-    readCallFacts: deps.readCallFacts,
-    readSentCallFacts: deps.readSentCallFacts,
-    fenceRecording: deps.fenceRecording,
-  };
-  return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports), ...makeThreadCalls(ports) };
+export function threadUseCases(deps: ThreadDeps): ThreadUseCases {
+  const ports = threadPorts(deps);
+  return { ...makeThreadCommands(ports), ...makeThreadReads(ports), ...makePlaces(ports) };
 }
 
 /** Finding one's own messages by their words (D-511). `limitMs` is how long the database may look. */
@@ -298,9 +274,6 @@ const THREAD_INJECTIONS = (tokens: { readonly withPersonalScope: symbol }) => [
   VALIDATE_SNIPPET_ANCHOR,
   RESOLVE_SNIPPET_ANCHOR,
   CHECK_ASSET_AUDIENCE,
-  READ_SCROLL_PLAY_FACTS,
-  READ_SENT_SCROLL_PLAY_FACTS,
-  FENCE_PERSONAL_RECORDING,
 ];
 
 function threadDepsOf(
@@ -314,10 +287,7 @@ function threadDepsOf(
   validateSnippet: ValidateSnippetAnchor,
   resolveSnippet: ResolveSnippetAnchor,
   audience: CheckAssetAudience,
-  readCallFacts: ReadScrollPlayFacts,
-  readSentCallFacts: ReadScrollPlayFacts,
-  fenceRecording: FencePersonalRecording,
-): ThreadDeps & ThreadCallDeps {
+): ThreadDeps {
   return {
     withScope,
     fencePair,
@@ -327,9 +297,6 @@ function threadDepsOf(
     readSequences,
     readVisited,
     ...gateSnippetAnchors(audience, validateSnippet, resolveSnippet),
-    readCallFacts,
-    readSentCallFacts,
-    fenceRecording,
   };
 }
 
@@ -389,9 +356,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         tokens.database,
         READ_SHAREABLE_CONTENT,
         READ_PUBLIC_CONTENT,
-        READ_SCROLL_PLAY_FACTS,
-        READ_SENT_SCROLL_PLAY_FACTS,
-        FENCE_PERSONAL_RECORDING,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -400,9 +364,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         db: Kysely<Database>,
         readContent: ReadShareableContent,
         readPublicContent: ReadPublicContent,
-        readCallFacts: ReadScrollPlayFacts,
-        readSentCallFacts: ReadScrollPlayFacts,
-        fenceRecording: FencePersonalRecording,
       ) =>
         conversationUseCases({
           withScope,
@@ -411,9 +372,6 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           db,
           readContent,
           readPublicContent,
-          readCallFacts,
-          readSentCallFacts,
-          fenceRecording,
         }),
     },
     {

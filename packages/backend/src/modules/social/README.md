@@ -41,8 +41,6 @@ means used on a running dev system. Dev marks name the day and the run folder of
 | SEEN in direct conversations (T-C, D-066, D-150) | `visibility_settings.share_read_state` and `read_state_revision`, and `conversation_members.shared_read_through_sequence` (migration 0078; the member's own read position `read_through_sequence` is unchanged) | `VISIBILITY_USE_CASES`: read and set the SEEN switch; `conversations.read` and `conversations.changes` carry `peerRead`                              | Implemented; the "SEEN" word under the last bubble was seen on dev (2 Nov, fidelity-v3); the switch and what it hides were not checked |
 | Typing in direct conversations (D-507) | `visibility_settings.share_typing` and `typing_revision` (migration 0154). That somebody types is stored nowhere | `VISIBILITY_USE_CASES`: read and set the typing switch; `TELL_TYPING`: one live signal to the other person | Implemented with integration tests over two real sockets; not checked on dev yet |
 | Party places in threads (T-D, D-065, D-152) | `thread_places`, and `conversation_members.place_hidden` (migration 0080) | `THREAD_USE_CASES`: `places` (read), `setPlace`, `setPlaceHidden` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3 and dev-check-3: on, finished, faces on the part, Hide where I am) |
-| Call it together in threads (T-E, D-155 to D-157) | `thread_calls` (migration 0083) | `THREAD_USE_CASES`: `calls` (read), `lockCall` | Implemented; runtime-verified (dev, 1 Nov, journeys-v3, dev-check-3 and journeys-final: a call before Part 2, answers hidden, revealed together when both finished Part 2; 2 Nov at 390 and 1440) |
-| Challenge a friend in a direct conversation (S-9, D-245) | `messages.challenge_stop` (migration 0090); each person's pick is a `thread_calls` row keyed by the direct conversation | `CONVERSATION_USE_CASES`: `conversations.send` (a content card with `challenge: { stopId }`), `conversations.lockChallenge`; the card comes back on the messages of `read`, `history` and `changes` | Implemented; runtime-verified (dev, 1 Nov, dev-check-4 and journeys-v3) |
 | Visibility, availability and visits              | `visibility_settings`, `visibility_audience`, `presence`, `visit_publications`, `visit_systems`, `visit_planets`                                                       | `VISIBILITY_USE_CASES`: read and set visibility, read and set the availability choice, read a visit; `RECORD_HEARTBEAT`; `REFRESH_VISIT_PUBLICATION` | Implemented; the friend visit runtime-verified (dev, 1 Nov, dev-check-3 and journeys-v3) |
 
 Idea rooms (`modules/rooms`) read people and friends through two public ports here, `READ_PUBLIC_PEOPLE` (claimed
@@ -66,7 +64,7 @@ Dependency direction: `domain/` (pure rules and cursors) <- `application/` (use 
 Content metadata for cards comes from the Content module's `READ_SHAREABLE_CONTENT` and
 `READ_PUBLIC_CONTENT` (never its tables), and the systems and planets a person can share from Geography's
 `READ_GEOGRAPHY_SCENE_INPUT`. Threads also use Content's `READ_CONTENT_SEQUENCE`, `READ_CONTENT_SEQUENCES`, `VALIDATE_SNIPPET_ANCHOR` and
-`RESOLVE_SNIPPET_ANCHOR`, Content's `READ_SCROLL_PLAY_FACTS` (a call's words and answer), Identity's `FENCE_PERSONAL_RECORDING` and Experience's `READ_VISITED_ASSETS`. The module has no queue of its own: the worker calls
+`RESOLVE_SNIPPET_ANCHOR`, and Experience's `READ_VISITED_ASSETS`. The module has no queue of its own: the worker calls
 `REFRESH_VISIT_PUBLICATION` after each scene projection (see "Visibility, availability and the friend visit").
 
 ## Friends
@@ -299,68 +297,14 @@ here reads another member's Experience. _Implemented; runtime-verified (dev, 1 N
   a place is only ever shown through the standing check, so a row that outlives a race is never visible.
 - **Export.** The person's own places (thread name, part, state, day) and how many threads they hide in, never anyone else.
 
-## Challenge a friend (S-9, D-244, D-245)
+## Old picks and challenges (D-536)
 
-A content card in a direct conversation can name one call of its exact Scroll revision (its Final call, else its first Call it). Each of the two people locks their own pick; nobody sees the other's pick or the right answer before they have locked theirs, and the same rule shows both once both have.
-
-- **Send** (`conversations/send`). The body is a content card plus `challenge: { stopId }`. The stop must be a call of that revision (`READ_SCROLL_PLAY_FACTS`), or the send is `invalid_input`; a document v3 or v4 has none. No pick travels with it. It is an ordinary message: receipt, inbox hints, no evidence for anyone.
-- **Lock** (`conversations/challenge/lock`, `lockChallenge`, `application/challenge-lock.ts`). Authority: the caller's personal scope, then the friendship's lock; the conversation must be open to the caller and the message must be a challenge of it that still stands, or the answer is `unavailable` (a stranger, a person who left, a blocked pair, another conversation and a plain card are the same). Recording must be on and the generation current (D-083), or nothing is stored and the answer says why. The first lock stands; a repeat answers `stands`. No receipt (D-156). A pick that reveals (the friend has already called) gives the message a fresh change number and tells both inboxes; a pick made before the friend has called moves nothing on the friend's side, so the wire never says whether the friend has called.
-- **The card** (`application/challenge-cards.ts`, `domain/challenges.ts`). Built on every read from the immutable revision (`READ_SENT_SCROLL_PLAY_FACTS`: also when a newer format has retired it, D-535) and the two people's pick rows: `open`, `locked` (own pick only) or `revealed` (both picks, the answer, why, and the twist after a wrong pick). A read writes nothing and works while recording is paused.
-- **Stored.** `messages.challenge_stop` and the pick rows of `thread_calls` (keyed by the conversation, revision and stop, so one set of picks per call per conversation). Never whether a pick was right.
-- **Removal.** Clear and account deletion erase the person's picks (`erasePicks`); a deleted sender's message becomes a tombstone and clears `challenge_stop`; the export lists the person's own pick in words with `challengeFromConversation`.
-- Covered by `social-challenges.test.ts` (real PostgreSQL), `domain/challenges.test.ts` and the wall tests below. _Implemented; runtime-verified (dev, 1 Nov, dev-check-4)._
-
-## Call it together (T-E, D-155 to D-157)
-
-Before a part whose Scroll has an authored question, each member of a series thread locks a pick, and nobody sees
-another's pick until they have locked their own and the party has finished the part. A pick is a play result (D-063):
-it is shown to the thread's members after the reveal and to the person in their export, and nothing reads it for
-ranking, planning, evidence, formation or the Composer. It is stored here, and not in `play`, because it needs the
-thread's lock, the member's standing, the places that decide the reveal and the blocks between members (D-156).
-No model is called. _Implemented; runtime-verified (dev, 1 and 2 Nov, journeys-v3, dev-check-3 and journeys-final: the reveal)._
-
-- **The call of a part** is the first Call it of the part's Scroll (`threadCallOf`), found through Content's
-  `READ_CONTENT_SEQUENCE` and `READ_SCROLL_PLAY_FACTS`. A Reel, a Scroll without a call and a single-item thread have none.
-  It is about the revision the thread's members locked on, and only when none did, about the series' current revision
-  (`callRevisionCandidates`, D-233), so a new revision of a Scroll never takes a pick away, a Scroll told in a new format included (D-535): the card keeps that question,
-  and says `updated: 'held'` so the person is told. If the revision the picks are on can no longer be read, the card asks
-  the current question afresh and says `updated: 'restarted'`. Only the locks the reader may count choose the revision
-  (`presentMembers`), so a block never moves which question a reader is shown.
-- **Read** (`threads/calls/read`, `calls`). Under the thread's lock (FOR SHARE): one call per part that has one, in
-  the stage this reader may see (`open`, `locked`, `revealed`, `closed`). The stage decides what the answer can carry:
-  counts only before the reader locks, their own pick after, and everyone's picks, the right answer, why, and, for a member
-  whose pick was the Scroll's authored common guess, its reviewed source (D-157), only at the reveal. A stranger, a leaver and
-  a stale reference get `unavailable`. It works while recording is paused. The one thing a read may write (and a lock
-  that ends as "stands" or "closed" may too) is that a call first revealed for the thread, once, as a row in
-  `thread_call_reveals` with no day, no person and no pick.
-- **Lock** (`threads/calls/lock`, `lockCall`). Authority: the caller's personal scope, the thread's lock, and
-  `FENCE_PERSONAL_RECORDING` with the generation the client sends (paused or stale: nothing is stored and the answer says
-  why, D-083). The part must have a call and the option must be one of its options (`invalid_input` otherwise). The first
-  lock stands; a pick for a revision the call is no longer about answers `changed` and stores nothing (the command carries the
-  `assetRevision` of the card, D-233); a repeat or another pick answers `stands`; a call that is revealed, or on a part the caller's own place says
-  they started, answers `closed`. The command carries no correctness and no stop, and keeps no receipt: it is idempotent by
-  its key and a receipt would keep the time of the lock (D-156). A new lock tells every taking-part member's inbox (a
-  disposable hint carrying nothing).
-- **The rules** are pure, in `domain/calls.ts` (`viewCall`): the reveal opens when every member the reader can see who
-  shares a place has finished the part, or on the second UTC day after the first lock (`REVEAL_AFTER_DAYS`), and never
-  waits for a pick (D-155). `revealedForThread` is the same rule with nobody masked: the first time it holds, that is
-  recorded, and from then on the call stays revealed whoever leaves, clears or joins, for a reader with no block (either
-  way) with a member who takes part; a reader with one keeps the live rule, which leaves the blocked member out, so the
-  blocked member's lock or finish never moves their card (D-155). Nothing counts picks across threads (D-157).
-- **Stored** as one `thread_calls` row per member and call: the option and a UTC `date`. Never whether it was right
-  (worked out from the immutable revision when a reveal is built), never a time of day. `thread_call_reveals` holds, per
-  thread and call that has revealed, a row and nothing else: no day, no person, no pick. It has a foreign key to the thread
-  and is declared in the erasure registry as kept with the thread.
-- **Removed** on leave (`thread-commands.ts`), when the friendship that carried a member in ends (`forgetPartyBetween`),
-  when an inviter leaves and their invitees' standing had ended (`releaseInvitees`), on Clear and on account deletion
-  (before the membership rows). A block hides a member's pick, count and progress from the blocker and the blocked and does not
-  hold either reveal; it deletes nothing.
-- **The wall.** `thread-pick-wall-only-listed-modules-import-social` (an allow-list of who may import this module),
-  `wall.test.ts` (no file outside this module names `social.thread_calls`, and no migration but this module's own or
-  operations script names it in SQL), and the integration check that a lock, a
-  reveal, a read, a leave and an export change no table outside Social.
-- **Export.** The person's own picks in words (thread name, the question, the option picked, the day), never whether they
-  were right and never another member's pick.
+Scrolls had questions once: a member could pick an answer with a thread (`thread_calls`, `thread_call_reveals`, migration 0083) and send one to
+a friend (`messages.challenge_stop`, migration 0090). No Scroll has a question any more, so nothing writes to these or shows them, and a message
+that was a challenge is the plain card of its Scroll with its note. The person's own picks are still deleted when they leave the thread
+(`postgres-thread-picks.ts`), on Clear and with the account, and listed in words in their export. They are play results (D-063), so the wall
+stays: `thread-pick-wall-only-listed-modules-import-social` in `.dependency-cruiser.cjs`, and `wall.test.ts` (no file, migration or script
+outside this module names them).
 
 ## Visibility, availability and the friend visit
 

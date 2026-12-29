@@ -79,9 +79,10 @@ import type { FixtureScenario } from '../support/fixture-model-port.js';
 import { fixtureHarness, fixtureModel, fixtureSettings, silent, signal } from '../support/fixture-model.js';
 import { createTestDatabase } from '../support/database.js';
 import { type FixturePerson } from '../support/fixtures.js';
-import { scrollUseCases, starterSource } from '../support/scroll.js';
+import { scrollUseCases } from '../support/scroll.js';
 import { buildFromProviders } from '../support/providers.js';
 import { activatedAgo, coverage, dwell, event, openActive } from '../support/observations.js';
+import { storeStory } from './story.js';
 
 /** Authored CI sources, maps and model proposals only. No source approval, provider or real formation claim. */
 export const topic = 'earth.seasons',
@@ -159,31 +160,20 @@ export async function geographyWorld(
     facets = [facet],
     title = 'Authored CI Geography source',
   ) {
-    const source = starterSource() as {
-      assetId: string;
-      reference: string;
-      publication: { explanationUnitId: string };
-      draft: { title: string };
-    };
-    source.assetId = randomUUID();
-    source.reference = 'ci-only-synthetic-geography-map';
-    source.publication.explanationUnitId = unit;
-    source.draft.title = title;
-    const imported = await c.importScroll(source);
-    if (imported.kind !== 'imported') throw new Error('CI fixture import refused');
+    const imported = await storeStory(database.db, { unit, parts: { title } });
     await database.db
       .insertInto('content.encounter_topics')
-      .values({ asset_id: source.assetId, asset_revision: 1, topic_id: t, role: 'primary', weight: 1 })
+      .values({ asset_id: imported.assetId, asset_revision: 1, topic_id: t, role: 'primary', weight: 1 })
       .execute();
     const row = await database.db
       .selectFrom('content.asset_revisions')
       .select(['document_sha256', 'reading_facts'])
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', imported.assetId)
       .executeTakeFirstOrThrow();
     const provenance = await database.db
       .selectFrom('content.asset_provenance')
       .select('provenance')
-      .where('asset_id', '=', source.assetId)
+      .where('asset_id', '=', imported.assetId)
       .executeTakeFirstOrThrow();
     const map: CoverageMapping = {
       version: COVERAGE_POLICY,
@@ -192,7 +182,7 @@ export async function geographyWorld(
       explanationUnitId: unit,
       framing: 'factual',
       framingSha256: canonicalSha256({ kind: 'factual' }),
-      readingFactsVersion: 2,
+      readingFactsVersion: 5,
       readingFactsSha256: canonicalSha256(row.reading_facts),
       catalogueVersion: CONCEPT_CATALOGUE_VERSION,
       catalogueSha256: planCoverageCatalogue().sha256,
@@ -200,12 +190,12 @@ export async function geographyWorld(
         topicId: t,
         facetId: f,
         meaningSha256: planCoverageCatalogue().meaningSha256(t, f)!,
-        requiredBlockIds: f === facets[0] ? ['intro-look-up'] : ['intro-look-up', 'intro-short-version'],
+        requiredBlockIds: f === facets[0] ? ['p1'] : ['p1', 'p2'],
       })),
     };
     const command: CoverageCommand = {
       version: 'content-coverage-command.v1',
-      assetId: source.assetId,
+      assetId: imported.assetId,
       assetRevision: 1,
       expectedHeadRevision: 0,
       semanticReviewReference: 'ci-geography-semantic-fixture-only',
@@ -216,7 +206,7 @@ export async function geographyWorld(
       command,
     );
     return {
-      assetId: source.assetId,
+      assetId: imported.assetId,
       revision: 1,
       unit,
       map,

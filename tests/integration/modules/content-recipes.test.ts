@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FULL_V1_CAPABILITIES } from '@knowscroll/scroll-model';
 import { stableUuid } from '@knowscroll/backend/infrastructure/ids';
 import {
   makeWithPersonalScope,
@@ -41,8 +40,7 @@ import { seedPerson } from '../support/fixtures.js';
 import { answerWith, enableProductionScope } from '../support/generated-scroll.js';
 import { plannedIntent, realSupply } from '../support/planned-demand.js';
 import { scrollUseCases } from '../support/scroll.js';
-import { v2Capabilities } from '../support/scroll-v2.js';
-import { storyClient } from '../support/capabilities.js';
+import { bothFormats, scrollCapabilities, storyClient } from '../support/capabilities.js';
 import { fixtureStoryWorker } from '../support/story-worker.js';
 import { lendRecipesToCreate } from '../support/commissioned-story.js';
 import { releaseOneSnapshot } from '../support/release-one.js';
@@ -59,7 +57,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
   let database: TestDatabase<Database>;
   let content: Awaited<ReturnType<typeof scrollUseCases>>;
   const withScope = () => makeWithPersonalScope(database.db, { lockTimeoutMs: 5000 });
-  const capabilities = { ...FULL_V1_CAPABILITIES, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] };
+  const capabilities = bothFormats;
 
   const PLANET = 'earth.tides';
   const planet = CONCEPTS.find((concept) => concept.id === PLANET)!;
@@ -650,7 +648,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
       topicIds,
       format: 'scroll',
       language: 'en',
-      capabilities: v2Capabilities,
+      capabilities: scrollCapabilities,
       alreadyMet: [],
       intent: plannedIntent(),
       ...overrides,
@@ -679,7 +677,7 @@ describe('Stored recipes (labelled CI fixtures, real PostgreSQL and pg-boss)', (
           format: 'scroll',
         },
         language: 'en',
-        capabilities: v2Capabilities,
+        capabilities: scrollCapabilities,
       });
       if (asked.kind !== 'ok') throw new Error('CI ask refused');
       const work = await workOf(asked.value.requestId);

@@ -18,7 +18,7 @@ export function claimsOf(count: number, states: readonly string[] = []): TwinCla
 }
 
 /**
- * The twin Scroll of a recipe: an admitted factual `scroll-document.v3` whose provenance holds `claims` (CI fixtures: rows the
+ * The twin Scroll of a recipe: an admitted Scroll whose provenance holds `claims` (CI fixtures: rows the
  * writer's output would be, with no model and no spend).
  */
 export async function seedTwin(
@@ -37,8 +37,8 @@ export async function seedTwin(
       asset_id: twin.assetId,
       revision: 1,
       provenance_kind: 'generated',
-      document_version: 'scroll-document.v3',
-      document: JSON.stringify({ title, dek: 'A promise of ten or more characters.', framing: { kind: 'factual' } }),
+      document_version: 'scroll-document.v4',
+      document: JSON.stringify({ title, dek: 'A promise of ten or more characters.' }),
       document_sha256: '0'.repeat(64),
       explanation_unit_id: twin.explanationUnitId,
       language: 'en',
@@ -49,7 +49,7 @@ export async function seedTwin(
   await seedTwinProvenance(db, twin.assetId, claims);
 }
 
-/** The twin's `scroll-provenance.v3` row, with these claims, for a Scroll that is already stored. */
+/** The twin's evidence row, with these claims, for a Scroll that is already stored. */
 export async function seedTwinProvenance(
   db: Kysely<Database>,
   assetId: string,
@@ -60,7 +60,7 @@ export async function seedTwinProvenance(
     .values({
       asset_id: assetId,
       revision: 1,
-      provenance_version: 'scroll-provenance.v3',
+      provenance_version: 'scroll-provenance.v4',
       provenance: JSON.stringify({ claims }),
     })
     .execute();
