@@ -20,7 +20,7 @@ export type StoryAnswer = (user: string) => FixtureScenario | Promise<FixtureSce
  * picture is the words of its beat, so a changed beat is a changed picture.
  */
 export function fixtureStoryWorker(
-  database: TestDatabase<Database>,
+  database: Pick<TestDatabase<Database>, 'db'>,
   options: {
     readonly answer?: StoryAnswer;
     readonly budget?: { readonly requestsPerDay: number; readonly tokensPerDay: number };
