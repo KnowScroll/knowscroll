@@ -94,7 +94,6 @@ never writes a time of its own.
 | `Glide` (`at`) | A thing that keeps being itself and glides to a new place and size: a world of a thread's header | Is in its place at once |
 | `Unfold` (`above`) | Makes its own room in a column: opens to the height of what is in it, follows that height, and closes again when it leaves | Fades; its height is there at once |
 | `SideColumn` (`show`, `width`) | A column at the left that can be put away: it slides out at the side and gives its room back, and then it is gone | Fades where it stands; nothing slides |
-| `Wipe` (`color`) | A colour that covers what it lies on, from left to right | Fades in |
 | `Step` | A row of a column that glides to its new place when the order changes | Is in its place at once |
 | `useHeight(onHeight)` | Spread on a view, it tells that view's height in time to move things in the same picture. On the web `onLayout` is one picture late | The same |
 | `lightTick()` | A phone's light tick. Nothing on the web, and no error on a phone that has none | The same |

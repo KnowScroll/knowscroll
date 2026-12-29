@@ -13,8 +13,8 @@ const noSubscription = () => () => undefined;
 const noSnapshot = () => NO_QUICK_ANSWERS;
 
 /**
- * The Quick answers asked about one opened Folio Scroll (V3 D2, D-253): the account scope's session for this revision, with the
- * card at each stop (at each beat, for a v3 Scroll: the contract's `stopId` names either, and the server reads the passages
+ * The Quick answers asked about one opened Scroll (V3 D2, D-253): the account scope's session for this revision, with the
+ * card at each paragraph (the contract's `stopId` names it, and the server reads the passages
  * up to it). Without a signed-in scope there is no Quick answer to ask for, so the reader offers no Ask on a
  * selection. The session belongs to the scope: sign-out, an account switch, a privacy reset and Clear all end it.
  */

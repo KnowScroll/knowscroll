@@ -202,7 +202,7 @@ describe('Share a moment', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Share this moment' }));
     expect(await screen.findByText('This thread can’t take it.', { exact: false })).toBeOnTheScreen();
     expect(
-      screen.getByText('doesn’t hold this Scroll, or this stop can’t be shared as a moment.', { exact: false }),
+      screen.getByText('doesn’t hold this Scroll, or these words can’t be shared as a moment.', { exact: false }),
     ).toBeOnTheScreen();
     expect(screen.queryByText('may have been updated', { exact: false })).toBeNull();
   });

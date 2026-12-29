@@ -127,7 +127,7 @@ export function ScrollEncounter({
             if (stopId === undefined) session.openRequest();
             else session.openRequest('ask', { stopId });
           },
-          // "Make it a full Scroll" under a Quick answer opens Ask from here at the stop, with the selected words as
+          // "Make it a full Scroll" under a Quick answer opens Ask from here at the paragraph, with the selected words as
           // the first draft of the question the person may change (D-244, D-253).
           makeScroll: (stopId: string, passage: string, question?: string) => {
             session.openRequest('ask', { stopId });

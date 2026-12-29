@@ -174,7 +174,7 @@ function SendMoment({
         <Banner
           kind="error"
           lead="This thread can’t take it."
-          message="Nothing was sent. It doesn’t hold this Scroll, or this stop can’t be shared as a moment."
+          message="Nothing was sent. It doesn’t hold this Scroll, or these words can’t be shared as a moment."
         />
       ) : null}
       {send.status === 'unavailable' ? (
