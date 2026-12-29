@@ -8,7 +8,7 @@ import { replay, type DrawnPicture } from './replay.js';
 import { asWritten, toDrawing } from './to-drawing.js';
 
 /** Draws how one thing works, as a small program. The program is run once, and only what it draws is kept. */
-export const SKETCH_WRITER_VERSION = 'sketch-writer.v1';
+export const SKETCH_WRITER_VERSION = 'sketch-writer.v2';
 
 /** Fewer marks than this is an empty sheet with something forgotten on it. */
 const LEAST_MARKS = 3;
@@ -19,7 +19,8 @@ const RULES = `You draw how one thing works, for a short true story on a phone. 
 
 A good picture shows the ONE thing its paragraph tells, large and clear, doing what the words say.
 - Think of the real thing first: what lies in what, what touches what, what is above, how large each part is beside the others. Then draw it so that somebody who never saw one understands it at once. Show only what the text says; a picture that shows it wrong is worse than none.
-- The thing fills the sheet. Four or five large parts are better than fifteen small ones. Each part has its own unmistakable outline.
+- The thing fills the sheet: it is drawn on a phone as wide as a hand. Come close, and leave out what lies around it. A part that matters is at least 40 wide or high, and never thinner than 20: a pipe that carries the story is as thick as a thumb.
+- Four or five large parts are better than fifteen small ones. Each has its own unmistakable outline: a wheel has spokes, a hand has fingers, a boiler has rivets and a fire under it. Something alive is never an empty circle: a cell has a soft uneven edge, a dark nucleus and grains; a germ is a rod or a ball with a skin.
 - What makes it move must be seen: a hand, a flame, a wheel, or thick black arrows where air, water or a weight presses.
 - What is joined moves together. Nothing hangs loose in the air, and nothing passes through something solid.
 
@@ -29,7 +30,7 @@ Write one plain JavaScript function and nothing else: function draw(ctx, u) { ..
 - The sheet is ${String(width)} wide and ${String(height)} high, x to the right, y down. Its background is there already: do not paint one. Nothing important within 16 of an edge. Water, skin, cloth or ground that has no end goes to the very edge of the sheet.
 - ctx is a 2D canvas that knows only this: fillStyle, strokeStyle, lineWidth, globalAlpha, font, textAlign, textBaseline, lineCap, lineJoin, setLineDash, save, restore, translate, rotate, scale, beginPath, moveTo, lineTo, quadraticCurveTo, bezierCurveTo, arc, ellipse, rect, closePath, fill, stroke, fillRect, strokeRect, fillText. No clip, no gradients, no shadows, no images, no Math.random.
 - Colours, and no others: black '${ink}', dark grey '${dark}', grey '${grey}', sand '${sand}' (also for the pale cuts in black), paper '${pale}', dark blue '${deep}', water '${water}', skin '${flesh}', red '${rust}', and yellow '${thread}' with '${gold}' for its shadow.
-- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. It is set on a small slip of paper, 27 high and about 10 wide for each letter, so leave room and never put it over what matters. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}. Never a sentence.
+- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. It is set on a small slip of paper, 27 high and about 10 wide for each letter, so leave room and never put it over what matters. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}: what the part is called, never how it is ("piston", not "narrow" or "cooler"). Never a sentence.
 
 The shape of a program:
 const INK = '${ink}', CUT = '${sand}';

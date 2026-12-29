@@ -77,7 +77,7 @@ const MAPS = `MAPS: places seen from above, for journeys and for things that spr
 const SKETCHES = `SKETCHES: how one thing works. A machine cut open, a wall inside a body, the sea and the moon from the side: one object whose parts move. Use a sketch for the two to six paragraphs that tell what happens inside, never for a whole story, and none when the text does not say how it works.
 {"kind": "sketch", "sheet": "paper", "words": "a pump, cut open from top to bottom", "thread": true, "beats": [{"p": "p5", "shows": "..."}, ...]}
 - You do not draw it. Somebody who knows the text draws one picture for each beat, from your words alone. "shows" says what is to be seen when the paragraph is read: which parts, what lies in what, what is above and what on the left, and what has moved since the picture before. Two to four plain sentences.
-- The first beat names every part that is there, and how large it is beside the others. The later ones say what changed and what stayed. All beats show the same thing from the same side.
+- The first beat names every part that is there, and how large it is beside the others. The later ones say what changed and what stayed. All beats show the same thing from the same side. The same thing in the next paragraphs belongs in the same sketch, not in a second one.
 - Think of the real thing first: what touches what, what holds what. Four or five large parts are plenty. Leave out what the paragraphs do not need.
 - What makes it move must be seen: the hand, the flame, the wheel that drives it, or the push of air, water or a weight.
 - Choose the one moment of the paragraph that matters. When steam fills a tube and then turns to water, one beat has steam in it and the next one water.
