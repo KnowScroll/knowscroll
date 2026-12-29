@@ -36,6 +36,29 @@ export function drawHairBehind(pen: Pen, { hair }: Wardrobe, { ink, cut }: Tones
       [[-24, -70], [-29, -60], [-30, -50], 0.8],
     ]);
   }
+  if (hair === 'queue') {
+    // Drawn back and tied at the nape with a broad black ribbon.
+    blob(
+      pen,
+      [
+        [-14, -62],
+        [-25, -52],
+        [-31, -38],
+        [-29, -24],
+        [-36, -13],
+        [-25, -18],
+        [-20, -32],
+        [-17, -45],
+        [-10, -50],
+      ],
+      ink,
+    );
+    dot(pen, -23, -46, 5.4, ink);
+    sweeps(pen, cut, [
+      [[-20, -55], [-27, -46], [-26, -32], 1],
+      [[-27, -48], [-23, -44], [-18, -45], 1.2],
+    ]);
+  }
   if (hair === 'long') {
     blob(
       pen,

@@ -1,4 +1,15 @@
 import type { ThingName } from './index.js';
+import type { PersonLook } from './living.js';
+
+/** Figures whose look is not a word anybody says. */
+export const FIGURE_WORDS: Partial<Record<PersonLook, string>> = {
+  'man-1700s': 'a man in a three-cornered hat',
+  'woman-1700s': 'a woman in a linen cap and a wide skirt',
+  'soldier-1700s': 'a soldier in a three-cornered hat',
+  'villager-woman': 'a village woman',
+  'soldier-1900s': 'a soldier in a steel helmet',
+  'modern-soldier': 'a soldier of today',
+};
 
 /**
  * What a thing is called in the look it has: somebody who hears the picture has to know whether it is a pocket watch or an alarm clock.

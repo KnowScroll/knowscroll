@@ -3,6 +3,7 @@ import type { Pen } from '../../pen/pen.js';
 import type { Tones } from '../../pen/tones.js';
 import { COAT_DETAILS, PALE_COATS } from './coats.js';
 import { backpack } from './shields.js';
+import { crossbelts, webbing } from './kit-worn.js';
 import type { Coat, Wardrobe } from './wardrobe.js';
 
 /** The trunk, in its own frame: forward is x, the hip is 0 and the shoulders are 12 above it. */
@@ -43,7 +44,7 @@ const KING: readonly Spot[] = [
   [4.2, -2.6],
   [4, 1.2],
 ];
-const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper']);
+const WOMEN: ReadonlySet<Coat> = new Set(['dress', 'girl-dress', 'bustle', 'gown', 'jumper', 'bodice', 'kirtle']);
 
 /** The trunk and everything that is on it. The pen is already at the hip and turned as the spine is. */
 export function drawTrunk(pen: Pen, wardrobe: Wardrobe, tones: Tones): void {
@@ -54,6 +55,8 @@ export function drawTrunk(pen: Pen, wardrobe: Wardrobe, tones: Tones): void {
   COAT_DETAILS[wardrobe.coat](pen, tones);
   const has = (extra: Wardrobe['extras'][number]): boolean => wardrobe.extras.includes(extra);
   if (has('backpack')) backpack(pen, tones);
+  if (has('crossbelts')) crossbelts(pen, tones);
+  if (has('webbing')) webbing(pen, tones);
   if (has('braces'))
     line(
       pen,

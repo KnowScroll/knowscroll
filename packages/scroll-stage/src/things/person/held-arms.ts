@@ -169,3 +169,66 @@ export function spearRaised(pen: Pen, joints: Joints, tones: Tones): void {
     0,
   );
 }
+
+/** A rifle sloped on the shoulder: short, with a wooden butt, a magazine and a bare muzzle. */
+export function rifle(pen: Pen, joints: Joints, tones: Tones): void {
+  const [hx, hy] = joints.nearArm.hand;
+  const muzzle: Spot = [joints.shoulder[0] - 7.6, joints.shoulder[1] - 9.4];
+  line(pen, [[hx, hy], muzzle], tones.ink, 1.7);
+  shape(
+    pen,
+    [
+      [hx - 2.2, hy - 1.8],
+      [hx + 0.8, hy - 2.8],
+      [hx + 3.6, hy + 2.4],
+      [hx + 1, hy + 4],
+    ],
+    tones.ink,
+    0,
+  );
+  line(pen, [muzzle, [muzzle[0] - 1.8, muzzle[1] - 2.8]], tones.ink, 0.8);
+  cuts(pen, tones.mid, [[muzzle[0] + 1, muzzle[1] + 1.6, 7, 0.35, 0.95]]);
+}
+
+/** A short gun of today, held across the chest with its muzzle down and a curved magazine under it. */
+export function carbine(pen: Pen, joints: Joints, tones: Tones): void {
+  const [x, y] = joints.nearArm.hand;
+  line(
+    pen,
+    [
+      [x - 6.4, y - 3.6],
+      [x + 7.6, y + 3.6],
+    ],
+    tones.ink,
+    1.9,
+  );
+  line(
+    pen,
+    [
+      [x - 6.4, y - 3.6],
+      [x - 7, y - 0.4],
+    ],
+    tones.ink,
+    1.8,
+  );
+  line(
+    pen,
+    [
+      [x + 1.4, y + 0.8],
+      [x + 0.6, y + 4],
+      [x + 1.8, y + 6],
+    ],
+    tones.ink,
+    1.6,
+  );
+  line(
+    pen,
+    [
+      [x - 2, y - 3],
+      [x + 1.4, y - 1.2],
+    ],
+    tones.ink,
+    1.2,
+  );
+  cuts(pen, tones.paper, [[x - 4.6, y - 3.2, 10, 0.3, 0.47]]);
+}

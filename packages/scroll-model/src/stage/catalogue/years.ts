@@ -9,25 +9,38 @@ export interface Years {
 
 const ANCIENT: Years = { from: -4000, to: 600 };
 const MIDDLE_AGES: Years = { from: 1000, to: 1600 };
-/** Coats, long skirts and caps: drawn as in the nineteenth century, and right enough for some time before and after. */
-const OLD_DRESS: Years = { from: 1600, to: 1950 };
+/** Hoods, head cloths and belted tunics, and the foot soldier in his quilted coat. */
+const VILLAGE: Years = { from: 600, to: 1650 };
+/** Cocked hats, wide coat skirts and pale stockings. */
+const COCKED_HATS: Years = { from: 1650, to: 1820 };
+/** Brimmed hats, long skirts and caps: the clothes of the nineteenth century and a while after it. */
+const OLD_DRESS: Years = { from: 1850, to: 1950 };
 const TODAY: Years = { from: 1950 };
+/** A shako and a musket. They stay to 1914, so that no year between them and the steel helmet is without a soldier. */
+const SHAKOS: Years = { from: 1800, to: 1914 };
+const STEEL_HELMETS: Years = { from: 1914, to: 1990 };
 
 const PEOPLE: Partial<Record<PersonLook, Years>> = {
-  man: OLD_DRESS,
-  woman: OLD_DRESS,
-  gentleman: OLD_DRESS,
-  lady: OLD_DRESS,
+  man: { from: 1820, to: 1970 },
+  woman: { from: 1830, to: 1960 },
+  gentleman: { from: 1790, to: 1930 },
+  lady: { from: 1850, to: 1915 },
   worker: OLD_DRESS,
-  farmer: { from: 1000, to: 1950 },
+  farmer: { from: 1700, to: 1950 },
   cook: { from: 1820 },
+  boy: { from: 1830, to: 1970 },
+  girl: { from: 1830, to: 1970 },
+  'old-man': { from: 1750, to: 1950 },
+  // A head scarf, a shawl and a long dress: old women wore them for centuries.
+  'old-woman': { from: 1600, to: 1970 },
   traveller: { from: 1600, to: 1950 },
-  sailor: { from: 1750, to: 1960 },
-  soldier: { from: 1650, to: 1914 },
-  officer: { from: 1650, to: 1914 },
+  sailor: { from: 1800, to: 1960 },
+  soldier: SHAKOS,
+  officer: { from: 1760, to: 1870 },
   roman: ANCIENT,
   'roman-citizen': ANCIENT,
   robed: { from: -4000, to: 1600 },
+  monk: { from: 500 },
   knight: MIDDLE_AGES,
   // With crown and robe. A later king wore a uniform or a coat.
   king: { from: -1000, to: 1840 },
@@ -37,6 +50,15 @@ const PEOPLE: Partial<Record<PersonLook, Years>> = {
   youth: { from: 1960 },
   'modern-man': TODAY,
   'modern-woman': TODAY,
+  'man-1700s': COCKED_HATS,
+  'woman-1700s': { from: 1650, to: 1830 },
+  'soldier-1700s': { from: 1650, to: 1800 },
+  villager: VILLAGE,
+  // A plain gown and a cloth over the head: the plain woman of antiquity too.
+  'villager-woman': { to: 1650 },
+  'foot-soldier': VILLAGE,
+  'soldier-1900s': STEEL_HELMETS,
+  'modern-soldier': { from: 1990 },
 };
 
 type YearsOf = Years | { readonly looks: Readonly<Record<string, Years>> };

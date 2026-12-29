@@ -4,24 +4,38 @@ import type { Tones } from '../../pen/tones.js';
 
 /** The hats of a trade or a rank, drawn round the middle of a head 7 high that faces right. */
 export const SERVICE_HATS = {
-  tricorn: (pen, { ink, cut }) => {
-    blob(
+  // Seen from the side the brim is cocked up to a point before and behind, with a low crown between: a dip, two horns.
+  tricorn: (pen, { ink, cut, paper }) => {
+    shape(
       pen,
       [
-        [-7.6, -1.6],
-        [-5, -5.6],
-        [0, -8.2],
-        [5, -5.4],
-        [8, -1.8],
-        [2, -1.2],
-        [-3, -1],
+        [-7.8, -5.6],
+        [-4.2, -4.8],
+        [-2.8, -7.2],
+        [1, -7.8],
+        [3.4, -5.8],
+        [8.8, -4.6],
+        [4.6, -1.7],
+        [0, -1.3],
+        [-4.6, -1.9],
       ],
       ink,
+      0.15,
     );
-    cuts(pen, cut, [
-      [-6, -2.4, 12.4, 0.6, -0.02],
-      [-3.6, -4.8, 4, 0.3, -0.45],
-    ]);
+    line(
+      pen,
+      [
+        [-7, -5],
+        [-3.4, -3.1],
+        [0.6, -3.6],
+        [4, -3],
+        [7.8, -4.3],
+      ],
+      paper,
+      0.7,
+    );
+    dot(pen, 1.6, -5.2, 0.8, paper);
+    cuts(pen, cut, [[-2.4, -6.4, 3.4, 0.3, -0.2]]);
   },
   shako: (pen, { ink, cut, paper }) => {
     blob(
