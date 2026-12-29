@@ -83,7 +83,7 @@ const TRIES = ['', ':again'] as const;
 export function versionOfStep(step: string): string {
   if (step.startsWith('plan')) return STORY_PLAN_VERSION;
   if (step === 'edit') return STORY_EDITOR_VERSION;
-  if (step === 'fit' || step.startsWith('fit-')) return WORDS_TO_PICTURES_VERSION;
+  if (/^(?:re)?fit(?:-|$)/u.test(step)) return WORDS_TO_PICTURES_VERSION;
   if (step === 'draft' || step.startsWith('edit-') || step.startsWith('mended')) return STORY_WRITER_VERSION;
   if (step.startsWith('facts')) return FACT_CHECK_VERSION;
   if (step.startsWith('expert-')) return EXPERT_READ_VERSION;

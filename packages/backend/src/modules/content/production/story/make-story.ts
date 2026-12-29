@@ -1,6 +1,6 @@
 import type { EvidencePassage } from '../evidence.js';
 import { askOnce, failed, type Ask, type Unfinished } from './ask.js';
-import { proveStory } from './prove-story.js';
+import { cutToProven, mendUntilProven } from './prove-story.js';
 import type { StepResult } from './step.js';
 import { askForEdit } from './story-editor.js';
 import { askForStory, askToMendStory, citedBy, readStory, type StoryPlan } from './story-plan.js';
@@ -68,6 +68,6 @@ export async function tellStory(
   const chosen = chosenFor(plan, research);
   const edited = await writeStory(ask, chosen);
   if (!edited.ok) return failed('edit', edited.faults);
-  const right = await proveStory(ask, edited.value, chosen, research.passages, 'edited');
+  const right = cutToProven(await mendUntilProven(ask, edited.value, chosen, research.passages, 'edited'));
   return right.ok ? { kind: 'told', plan, story: right.value.story } : failed('facts', right.faults);
 }

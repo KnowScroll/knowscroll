@@ -36,6 +36,12 @@ export function pagesOf(story: WrittenStory): readonly Page[] {
 }
 
 type Paragraph = WrittenStory['paragraphs'][number];
+/** The place of the first paragraph of a page. */
+const placeOf = ({ id }: Page): number => Number(id.slice(1)) - 1;
+/** The paragraphs of a page as the story tells them. */
+export const paragraphsOf = (story: WrittenStory, page: Page): readonly Paragraph[] =>
+  story.paragraphs.slice(placeOf(page), placeOf(page) + 1 + page.more.length);
+
 const isQuote = (paragraph: Paragraph | undefined): boolean => paragraph !== undefined && 'quote' in paragraph;
 
 /** For each paragraph the place of the one that opens its page. */

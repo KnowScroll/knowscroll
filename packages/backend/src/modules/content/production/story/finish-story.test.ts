@@ -63,18 +63,19 @@ function GOOD() {
 const NOTHING_WRONG = '{"times": [], "who": [], "claims": [], "wrong": []}';
 
 /** The model answers from a script; every sentence is proven but the ones that hold the word "afraid". */
-function scripted(fit: object, last: (ids: readonly string[]) => object) {
+function scripted(fit: object, last: (ids: readonly string[], step: string) => object, refit: object = { pages: {} }) {
   const asked: string[] = [];
   const requests = new Map<string, string>();
   const ask: Ask = (step, { user }) => {
     asked.push(step);
     requests.set(step, user);
     if (step === 'fit') return Promise.resolve(JSON.stringify(fit));
+    if (step === 'refit') return Promise.resolve(JSON.stringify(refit));
     if (step.startsWith('expert-')) return Promise.resolve(NOTHING_WRONG);
     if (step.startsWith('mended')) return Promise.resolve('{"paragraphs": {}}');
-    if (step === 'right-last') {
+    if (step.startsWith('right-')) {
       const ids = /One verdict for each of: (.*)\./u.exec(user)?.[1]?.split(', ') ?? [];
-      return Promise.resolve(JSON.stringify(last(ids)));
+      return Promise.resolve(JSON.stringify(last(ids, step)));
     }
     const sentences = [...user.matchAll(/^\{"n":(\d+),.*$/gmu)].map(([line, number]) =>
       line.includes('afraid')
@@ -110,17 +111,43 @@ describe('the last hand on a story', () => {
     expect(beats.map(({ p }) => p)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']);
     expect(beats[2]).toEqual({ p: 'p3', shot: 'hold' });
     expect(Object.keys(verdicts)).toEqual(['p1', 'p2', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']);
-    expect(asked).toEqual(['fit', 'facts-fitted', 'expert-one-facts-fitted', 'expert-two-facts-fitted', 'right-last']);
+    expect(asked).toEqual([
+      'fit',
+      'facts-fitted',
+      'expert-one-facts-fitted',
+      'expert-two-facts-fitted',
+      'right-fitted',
+    ]);
   });
 
-  it('cuts what stays unproven, and the picture goes with its page', async () => {
-    const fit = { pages: { p6: [{ text: 'They were afraid.', cites: ['e1'] }] } };
+  it('gives a page its old words back when the new ones cannot be proven, and leaves the others new', async () => {
+    const fit = {
+      pages: {
+        p6: [{ text: 'They were afraid.', cites: ['e1'] }],
+        p10: [{ text: 'The lamp was dark.', cites: ['e1'] }],
+      },
+    };
     const { ask, asked } = scripted(fit, allGood);
     const { told: now, staging } = await finishStory(ask, research, TOLD, STAGED);
-    expect(now.story.paragraphs).toHaveLength(9);
-    expect(beatsIn(staging)).toHaveLength(9);
     expect(asked).toContain('mended-fitted');
-    expect(sentencesOf(now.story).some(({ text }) => text.includes('afraid'))).toBe(false);
+    expect(now.story.paragraphs[5]).toEqual(STORY.paragraphs[5]);
+    expect(now.story.paragraphs[9]).toMatchObject({ text: 'The lamp was dark.' });
+    expect(beatsIn(staging)).toHaveLength(10);
+  });
+
+  it('asks once more about the pages that still do not fit, and only about these', async () => {
+    const wrong = { p4: { verdict: 'false', why: 'It burns.' } };
+    const refit = { pages: { p4: null, p6: [{ text: 'Never told.', cites: [] }] } };
+    const { ask, asked, requests } = scripted(
+      { pages: {} },
+      (ids, step) => ({ ...allGood(ids), ...(step === 'right-fitted' ? wrong : {}) }),
+      refit,
+    );
+    const { told: now } = await finishStory(ask, research, TOLD, STAGED);
+    expect(requests.get('refit')).toContain('wrong: false: It burns.');
+    expect(now.story.paragraphs.map((each) => each.see)).not.toContain('Room 3.');
+    expect(sentencesOf(now.story).some(({ text }) => text === 'Never told.')).toBe(false);
+    expect(asked.at(-1)).toBe('right-refitted');
   });
 
   it('shows no picture that is wrong to the end: the one before it stays', async () => {

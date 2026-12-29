@@ -78,7 +78,7 @@ function pageFaults(story: WrittenStory): readonly Fault[] {
 }
 
 /** The words that make a paragraph heavy, longest first; none when it reads as people talk. Names cannot be said more simply. */
-function heavyWords(text: string): readonly string[] {
+export function heavyWords(text: string): readonly string[] {
   const words = (text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => /^\p{Ll}/u.test(word));
   const letters = words.reduce((sum, word) => sum + word.length, 0);
   if (words.length < 6 || letters / words.length <= STORY_LIMITS.letters) return [];

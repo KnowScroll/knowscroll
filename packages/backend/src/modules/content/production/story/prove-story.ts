@@ -64,6 +64,12 @@ function onlyMended(before: WrittenStory, after: WrittenStory, wrong: readonly F
   };
 }
 
+const FITTED = (name: string) => ({
+  check: `facts-${name}`,
+  repairs: [{ mend: `mended-${name}`, check: `facts-${name}-last` }],
+  styleToo: null,
+  mayCutAnew: false,
+});
 /** Each repair is followed by a whole new check, because a repair can bring new faults. */
 const ROUNDS = {
   /** The words as the editor left them. */
@@ -78,25 +84,28 @@ const ROUNDS = {
     mayCutAnew: true,
   },
   /** The words as they were fitted to the finished pictures: every paragraph has its place by now, and none may come. */
-  fitted: {
-    check: 'facts-fitted',
-    repairs: [{ mend: 'mended-fitted', check: 'facts-fitted-last' }],
-    styleToo: null,
-    mayCutAnew: false,
-  },
+  fitted: FITTED('fitted'),
+  /** The same once more, for the pages that did not fit yet. */
+  refitted: FITTED('refitted'),
 } as const;
 
+/** The words after their repairs, and what is still wrong with them. */
+export interface Proven {
+  readonly story: WrittenStory;
+  readonly unproven: readonly Unproven[];
+  readonly truth: readonly Fault[];
+}
+
 /**
- * Mends everything that is wrong at once: figures, copies, tone and sentences without proof. What is still untrue after the repairs is
- * cut out, which leaves a gap in the telling and is therefore the last thing to do. The whole research may prove a sentence.
+ * Mends everything that is wrong at once: figures, copies, tone and sentences without proof. The whole research may prove a sentence.
  */
-export async function proveStory(
+export async function mendUntilProven(
   ask: Ask,
   written: WrittenStory,
   input: StoryWriterInput,
   research: readonly EvidencePassage[],
   words: keyof typeof ROUNDS,
-): Promise<StepResult<Shorter>> {
+): Promise<Proven> {
   const { check, repairs, styleToo, mayCutAnew } = ROUNDS[words];
   const whole = { ...input, passages: research };
   let story = written;
@@ -106,14 +115,29 @@ export async function proveStory(
     if (wrong.length === 0) break;
     const before = JSON.stringify(story);
     const mended = readWords(layWords(before, await ask(mend, askToMendWords(input, before, wrong))));
-    if (!mended.ok || (!mayCutAnew && mended.value.paragraphs.length !== story.paragraphs.length)) continue;
-    story = onlyMended(story, mended.value, wrong);
+    if (!mended.ok) continue;
+    const after = onlyMended(story, mended.value, wrong);
+    if (!mayCutAnew && !standsAsBefore(story, after)) continue;
+    story = after;
     found = await examine(ask, check, story, whole);
   }
-  if (found.unproven.length + found.truth.length === 0)
+  return { story, unproven: found.unproven, truth: found.truth };
+}
+
+/** The same paragraphs under the same pictures, whatever they say. */
+const standsAsBefore = (before: WrittenStory, after: WrittenStory): boolean =>
+  before.paragraphs.length === after.paragraphs.length &&
+  before.paragraphs.every(({ see }, index) => see === after.paragraphs[index]?.see);
+
+/**
+ * What is still untrue is cut out. It leaves a gap in the telling and is therefore the last thing to do. It fails when too little is left,
+ * or when the title is wrong.
+ */
+export function cutToProven({ story, unproven, truth }: Proven): StepResult<Shorter> {
+  if (unproven.length + truth.length === 0)
     return { ok: true, value: { story, kept: story.paragraphs.map((_, index) => index) } };
-  const cut = withoutWrong(story, found.unproven, found.truth);
+  const cut = withoutWrong(story, unproven, truth);
   return cut !== null && isWhole(cut.story)
     ? { ok: true, value: cut }
-    : { ok: false, faults: [...found.truth, ...factFaults(found.unproven)] };
+    : { ok: false, faults: [...truth, ...factFaults(unproven)] };
 }

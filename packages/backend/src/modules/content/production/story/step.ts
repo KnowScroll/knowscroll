@@ -12,13 +12,26 @@ export interface StepRequest {
 export type StepResult<Value> =
   { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly faults: readonly Fault[] };
 
+/** The brackets that a long answer forgot to close at its end. */
+function unclosed(json: string): string {
+  const open: string[] = [];
+  for (const [sign] of json.replaceAll(/"(?:[^"\\]|\\.)*"/gu, '""').matchAll(/[{}[\]]/gu)) {
+    if (sign === '{') open.unshift('}');
+    else if (sign === '[') open.unshift(']');
+    else if (sign === open[0]) open.shift();
+    else return '';
+  }
+  return open.join('');
+}
+
 /** The one JSON object of a reply. A model that wraps it in a fence or a sentence is still understood; anything else is a fault. */
 export function readJsonReply(text: string): StepResult<unknown> {
   const from = text.indexOf('{');
   const to = text.lastIndexOf('}');
   if (from < 0 || to < from) return { ok: false, faults: [{ at: '', problem: 'the answer holds no JSON object' }] };
+  const json = text.slice(from, to + 1);
   try {
-    return { ok: true, value: JSON.parse(text.slice(from, to + 1)) as unknown };
+    return { ok: true, value: JSON.parse(`${json}${unclosed(json)}`) as unknown };
   } catch (error) {
     const said = error instanceof Error ? error.message : 'unreadable';
     return { ok: false, faults: [{ at: '', problem: `the answer is not valid JSON: ${said}` }] };
