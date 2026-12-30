@@ -13,7 +13,9 @@ import { runSideBySide } from './side-by-side.mjs';
 import { staticChecks } from './static.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-/** Test workers of one check. */
+/** Big processes at once, all checks together: people and agents share a machine, and a test must not run out of time. */
+const PROCESSES = 3;
+/** Test workers of one check, which counts as that many processes. */
 const WORKERS = 2;
 
 /** The steps of a job of checks.yml that run a command. */
@@ -119,8 +121,7 @@ async function main() {
     console.log(`This machine is busy (load ${loadavg()[0].toFixed(0)} on ${cores} cores): a test may run out of time.`);
   }
   process.env.VITEST_MAX_WORKERS = String(WORKERS);
-  // Half of the machine stays free for whoever sits at it.
-  const failed = await runSideBySide(run, { cores: cores / 2, gigabytes: totalmem() / 2 ** 30 / 2, cwd: root });
+  const failed = await runSideBySide(run, { cores: PROCESSES, gigabytes: totalmem() / 2 ** 30 / 2, cwd: root });
   if (failed.length > 0) process.exitCode = 1;
 }
 
