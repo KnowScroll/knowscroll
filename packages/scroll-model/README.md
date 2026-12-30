@@ -16,8 +16,8 @@ only the ids and the words of their parts (`content/adapters/citing-parts.ts`).
 | `@knowscroll/scroll-model` | everyone | `Scroll`, `readScroll`, `SCROLL_SIZE`, `coverOf`, `paragraphOf`, the reading time, the anchor of a shared moment, `ClientCapabilities`, the edition of the catalogue, canonical JSON and its hash |
 | `@knowscroll/scroll-model/stage` | everyone | The language of the pictures: the `Staging` schema, the catalogue of things, the layout, and the words that describe a picture |
 | `@knowscroll/scroll-model/admission` | backend only | `sealScroll`, `checkScroll` and `checkStaging`: every check before a Scroll is stored |
-| `@knowscroll/scroll-model/internal` | backend only | `ScrollEvidence` (`scroll-provenance.v4`): the passages, where they come from, which paragraph cites which, and how the Scroll was made |
-| `@knowscroll/scroll-model/producer` | backend only | What code asks of the words of a Scroll or of an answer: `copiedRuns` (no run of nine words taken from a source, D-013) and `unstatedFigures` (no figure that no passage states, D-208, D-302) |
+| `@knowscroll/scroll-model/internal` | backend only | `ScrollEvidence` (`scroll-provenance.v4`): the passages, where they come from, which paragraph cites which, and how the Scroll was made. `editionFor`: the edition an app must have to draw its pictures |
+| `@knowscroll/scroll-model/producer` | backend only | What only the making needs, so that no phone loads it. Of the words of a Scroll or of an answer: `copiedRuns` (no run of nine words taken from a source, D-013) and `unstatedFigures` (no figure that no passage states, D-208, D-302). Of its pictures: `THING_NOTES` and `BACKDROPS` (what the writer model is told about the catalogue), `yearsInWords` and `castOfPictures` |
 | `@knowscroll/scroll-model/fixtures/<name>.json` | tests only | Labelled stories, see the [fixture guide](fixtures/README.md) |
 
 dependency-cruiser enforces who may import what, and `pnpm boundaries:probe` proves it: `clients-never-import-scroll-internals`,

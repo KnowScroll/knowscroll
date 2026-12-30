@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
-import { editionFor, parseCapabilities, SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
+import { parseCapabilities, SCROLL_SCHEMA, type Scroll } from '@knowscroll/scroll-model';
+import { editionFor } from '@knowscroll/scroll-model/internal';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import type { EarlierParts, RenderScroll, RenderScrollResult } from '../public.js';
 import { readEarlierParts } from './paragraph-map-store.js';

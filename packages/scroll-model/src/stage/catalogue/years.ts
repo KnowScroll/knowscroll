@@ -191,11 +191,3 @@ export function yearsOf(name: ThingName, look: string | undefined): Years | unde
 
 export const isOfYear = (years: Years | undefined, year: number): boolean =>
   years === undefined || (year >= (years.from ?? year) && year <= (years.to ?? year));
-
-const yearInWords = (year: number): string => (year < 0 ? `${String(-year)} BC` : String(year));
-
-/** "1600 to 1950", "after 1880". */
-export function yearsInWords({ from, to }: Years): string {
-  if (from === undefined) return to === undefined ? 'any time' : `before ${yearInWords(to)}`;
-  return to === undefined ? `after ${yearInWords(from)}` : `${yearInWords(from)} to ${yearInWords(to)}`;
-}

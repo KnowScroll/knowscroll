@@ -1,12 +1,5 @@
-import {
-  isOfYear,
-  THING_NAMES,
-  THINGS,
-  yearsInWords,
-  yearsOf,
-  type ThingEntry,
-  type ThingName,
-} from '../catalogue/index.js';
+import { isOfYear, THING_NAMES, THINGS, yearsOf, type ThingEntry, type ThingName } from '../catalogue/index.js';
+import { yearsInWords } from '../catalogue/years-in-words.js';
 import type { Drawing } from '../drawing.js';
 import type { LibraryThing, SceneBeat, SceneStage, Thing } from '../language.js';
 import { STAGE_LIMITS } from '../language.js';

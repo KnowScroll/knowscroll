@@ -9,13 +9,12 @@ export {
   PERSON_LOOKS,
   THING_NAMES,
   THINGS,
-  yearsInWords,
   yearsOf,
   type ThingEntry,
   type ThingName,
   type Years,
 } from './catalogue/index.js';
-export { castOfPictures, describeStaging } from './describe.js';
+export { describeStaging } from './describe.js';
 export { boundsOf, Drawing, MARKS_OF_THING, type StillMark } from './drawing.js';
 export * from './language.js';
 export * from './places.js';

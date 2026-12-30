@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { z } from '../zod.js';
 import { THINGS } from './catalogue/index.js';
-import { ADDED, CATALOGUE_EDITION, editionFor } from './edition.js';
+import { ADDED, CATALOGUE_EDITION } from './edition.js';
+import { editionFor } from './edition-needed.js';
 import { Staging } from './language.js';
 import { MANCHESTER_STAGING } from './test-support/manchester.js';
 

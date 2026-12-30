@@ -1,6 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
-import { BACKDROPS } from '@knowscroll/scroll-model/producer';
-import { castOfPictures, describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
+import { BACKDROPS, castOfPictures } from '@knowscroll/scroll-model/producer';
+import { describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { READER_RULES, type Reader } from './picture-readers.js';
 import type { StoryToShow } from './stage-writer.js';

@@ -26,17 +26,17 @@ const LANDS: Readonly<Record<MapStage['land'], string>> = {
   'open-sea': 'A map of the sea',
 };
 
-const list = (words: readonly string[]): string =>
+export const list = (words: readonly string[]): string =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 const spoken = (name: string): string => name.replaceAll('-', ' ');
 
-interface Known {
+export interface Known {
   readonly states: ReadonlyMap<string, string>;
   readonly counts: ReadonlyMap<string, number>;
 }
 
 /** The state and the count of each thing, on every beat of a stage. */
-function knownIn(stage: SceneStage): readonly Known[] {
+export function knownIn(stage: SceneStage): readonly Known[] {
   const states = new Map<string, string>();
   const counts = new Map<string, number>();
   for (const [id, thing] of Object.entries(stage.things)) {
@@ -53,7 +53,7 @@ function knownIn(stage: SceneStage): readonly Known[] {
   });
 }
 
-const NOTHING_KNOWN: Known = { states: new Map(), counts: new Map() };
+export const NOTHING_KNOWN: Known = { states: new Map(), counts: new Map() };
 
 const withArticle = (name: string): string => `${/^[aeiou]/u.test(name) ? 'an' : 'a'} ${spoken(name)}`;
 /** The thing in the look it has. Without one it is drawn in the first of its looks. */
@@ -67,7 +67,7 @@ function kindOf(name: ThingName, asked: string | undefined): string {
   return LOOK_WORDS[name]?.[look] ?? entry.words;
 }
 
-function nameThing(id: string, thing: Thing | undefined, staging: Staging, known: Known): string {
+export function nameThing(id: string, thing: Thing | undefined, staging: Staging, known: Known): string {
   if (thing === undefined) return id;
   if ('drawn' in thing) return staging.drawings.find((drawing) => drawing.id === thing.drawn)?.words ?? id;
   const count = known.counts.get(id);
@@ -91,7 +91,7 @@ function inState(
 }
 
 /** "the face of ", for a close look at a part. Of somebody who lies or bends all is shown (`layout/compose.ts`). */
-function partIn(stage: SceneStage, beat: SceneBeat, { states }: Known): string {
+export function partIn(stage: SceneStage, beat: SceneBeat, { states }: Known): string {
   if (beat.shot !== 'close' || beat.part === undefined) return '';
   const thing = stage.things[beat.main];
   const entry: ThingEntry | undefined = thing !== undefined && 'is' in thing ? THINGS[thing.is] : undefined;
@@ -184,38 +184,6 @@ export function describeStaging(staging: Staging): Readonly<Record<string, strin
     staging.stages.flatMap((stage) => {
       const sentences = describeStage(stage, staging);
       return stage.beats.map((beat, index) => [beat.p, sentences[index] ?? ''] as const);
-    }),
-  );
-}
-
-const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'portrait', 'board'];
-
-/**
- * What stands in each picture of a scene, and where. Two pictures with the same cast are the same picture to a reader, also when a person sat
- * in the one and stands in the other. A picture that is meant to stay as it is has none.
- */
-export function castOfPictures(staging: Staging): Readonly<Record<string, string>> {
-  return Object.fromEntries(
-    staging.stages.flatMap((stage) => {
-      if (stage.kind !== 'scene') return [];
-      const known = knownIn(stage);
-      const visible = visibleIn(stage);
-      return stage.beats.flatMap((beat, index): [string, string][] => {
-        if (beat.shot === 'hold' || beat.shot === 'quote' || beat.shot === 'share') return [];
-        const { states, counts } = known[index] ?? NOTHING_KNOWN;
-        const names = [...(visible[index] ?? [])].map((id) => {
-          const thing = stage.things[id];
-          const isPerson = thing !== undefined && 'is' in thing && PEOPLE.includes(thing.is);
-          return nameThing(id, thing, staging, { counts, states: isPerson ? NOTHING_KNOWN.states : states });
-        });
-        const said = beat.number === undefined ? '' : `, with ${beat.number}`;
-        return [
-          [
-            beat.p,
-            `${partIn(stage, beat, { states, counts })}${list(names.toSorted())} ${PLACES[stage.place].words}${said}`,
-          ],
-        ];
-      });
     }),
   );
 }

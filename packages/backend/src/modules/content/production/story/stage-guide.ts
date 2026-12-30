@@ -1,4 +1,4 @@
-import { BACKDROPS, THING_NOTES } from '@knowscroll/scroll-model/producer';
+import { BACKDROPS, THING_NOTES, yearsInWords } from '@knowscroll/scroll-model/producer';
 import {
   DIRECTIONS,
   LANDS,
@@ -14,7 +14,6 @@ import {
   THINGS,
   TRAVELLERS,
   WEATHERS,
-  yearsInWords,
   yearsOf,
   type PlaceEntry,
   type ThingEntry,
