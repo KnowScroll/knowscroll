@@ -1,3 +1,4 @@
+import { BACKDROPS, THING_NOTES } from '@knowscroll/scroll-model/producer';
 import {
   DIRECTIONS,
   LANDS,
@@ -5,6 +6,7 @@ import {
   MAP_LOOKS,
   MAP_STATES,
   PERSON_LOOKS,
+  PLACE_NAMES,
   PLACES,
   SHEETS,
   STAGE_LIMITS,
@@ -56,8 +58,9 @@ function thingLine(name: ThingName, entry: ThingEntry): string {
     ...(entry.outside === true ? ['only outdoors'] : []),
     ...(always === undefined ? [] : [yearsInWords(always)]),
   ];
+  const note = THING_NOTES[name];
   const said = SAID_BY_NAME.has(entry.words.replace(plainly(name), '')) ? name : `${name}: ${entry.words}`;
-  return `- ${said}${entry.note === undefined ? '' : ` (${entry.note})`}. ${told.join('; ')}`;
+  return `- ${said}${note === undefined ? '' : ` (${note})`}. ${told.join('; ')}`;
 }
 
 const thingsWhere = (wanted: (entry: ThingEntry) => boolean): string =>
@@ -66,15 +69,15 @@ const thingsWhere = (wanted: (entry: ThingEntry) => boolean): string =>
     .join('\n');
 
 const placeLines = (): string =>
-  Object.entries(PLACES)
-    .map(([name, { setting, behind, years }]: readonly [string, PlaceEntry]) =>
-      [
-        `  ${name}: ${setting}`,
-        ...(behind === undefined ? [] : [behind]),
-        ...(years === undefined ? [] : [yearsInWords(years)]),
-      ].join('; '),
-    )
-    .join('\n');
+  PLACE_NAMES.map((name) => {
+    const { setting, years }: PlaceEntry = PLACES[name];
+    const behind = BACKDROPS[name];
+    return [
+      `  ${name}: ${setting}`,
+      ...(behind === undefined ? [] : [behind]),
+      ...(years === undefined ? [] : [yearsInWords(years)]),
+    ].join('; ');
+  }).join('\n');
 
 const L = STAGE_LIMITS;
 

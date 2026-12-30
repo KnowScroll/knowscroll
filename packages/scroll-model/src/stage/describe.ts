@@ -4,7 +4,7 @@ import type { PersonLook } from './catalogue/living.js';
 import { stateWords } from './catalogue/state-words.js';
 import type { MapBeat, MapStage, SceneBeat, SceneStage, Stage, Staging, Thing } from './language.js';
 import { PLACES } from './places.js';
-import { visibleIn } from './check/scene.js';
+import { visibleIn } from './visible.js';
 
 /** The words for a screen reader and for the text version of a Scroll. Code writes them from the scene, so they are always true to it. */
 const WEATHER = {

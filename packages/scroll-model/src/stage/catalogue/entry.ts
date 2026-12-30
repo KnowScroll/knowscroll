@@ -52,8 +52,6 @@ export interface ThingEntry {
   readonly parts?: Readonly<Record<string, readonly [across: number, up: number]>>;
   /** For the description: "a coach and horses". */
   readonly words: string;
-  /** What the writer model should know, when the name does not say it. */
-  readonly note?: string;
 }
 
 export type Catalogue = Readonly<Record<string, ThingEntry>>;

@@ -1,6 +1,7 @@
 import { fontFamily } from '@knowscroll/design-tokens';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
-import { drawPicture, isPaleAtTop, SvgPen } from '@knowscroll/scroll-stage';
+import { drawPicture, isPaleAtTop } from '@knowscroll/scroll-stage';
+import { SvgPen } from '@knowscroll/scroll-stage/svg';
 import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import type { PictureView } from './view';
 

@@ -1,5 +1,6 @@
 import { pictureAt, prepareStaging, STAGE_WIDTH, type StageFrame, type Staging } from '@knowscroll/scroll-model/stage';
-import { drawPicture, SvgPen } from '@knowscroll/scroll-stage';
+import { drawPicture } from '@knowscroll/scroll-stage';
+import { SvgPen } from '@knowscroll/scroll-stage/svg';
 import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import { SHARE_PICTURE_SIZE } from '../public/sharing.js';
 import { photograph, PICTURE_FONTS, type StillSettings } from './photographer.js';

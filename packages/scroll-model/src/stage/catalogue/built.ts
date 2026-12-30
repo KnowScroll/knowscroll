@@ -11,7 +11,6 @@ export const BUILT = {
     parts: { door: [0.5, 0.18], window: [0.3, 0.45], treasure: [0.4, 0.22] },
     outside: true,
     words: 'a house',
-    note: 'town is brick; cottage small, thatched, only old countryside; timber has a porch; treasure is a town house at night, a strongbox in its lit window',
   },
   bank: {
     size: [176, 204],
@@ -22,7 +21,6 @@ export const BUILT = {
     parts: { door: [0.5, 0.28], sign: [0.5, 0.66] },
     outside: true,
     words: 'a bank with columns',
-    note: 'vault-open shows the round door and the money',
   },
   mill: {
     size: [232, 232],
@@ -40,7 +38,6 @@ export const BUILT = {
     count: [1, 120],
     outside: true,
     words: 'factory chimneys',
-    note: 'a whole skyline',
   },
   warehouse: {
     size: [212, 246],
@@ -87,7 +84,6 @@ export const BUILT = {
     canBeThread: true,
     outside: true,
     words: 'a tower',
-    note: 'stone is round, with battlements',
   },
   lighthouse: {
     size: [50, 176],
@@ -97,7 +93,6 @@ export const BUILT = {
     parts: { lamp: [0.5, 0.84], door: [0.5, 0.05] },
     outside: true,
     words: 'a lighthouse',
-    note: 'lit turns the beam',
   },
   shop: {
     size: [120, 104],
@@ -133,14 +128,12 @@ export const BUILT = {
     states: ['down', 'up', 'falling'],
     canBeThread: true,
     words: 'a lift in its shaft',
-    note: 'an elevator or a mine cage; falling is with its cable broken',
   },
   railing: {
     size: [152, 36],
     rest: 'ground',
     states: ['whole', 'bent'],
     words: 'an iron railing',
-    note: 'bent is where something heavy went into it',
   },
   'neon-sign': {
     size: [96, 118],
@@ -149,7 +142,6 @@ export const BUILT = {
     lettering: 8,
     canBeThread: true,
     words: 'a neon sign',
-    note: 'the sign is the word in its tubes',
   },
   windmill: { size: [110, 160], rest: 'ground', states: ['turning', 'still'], outside: true, words: 'a windmill' },
   bridge: {
@@ -193,7 +185,6 @@ export const BUILT = {
     parts: { load: [0.28, 0.72], driver: [0.46, 0.6], horses: [0.84, 0.4] },
     outside: true,
     words: 'a coach and two horses',
-    note: 'loaded carries a strongbox on the roof',
   },
   cart: {
     size: [130, 66],
@@ -227,7 +218,6 @@ export const BUILT = {
     parts: { bow: [0.92, 0.3], deck: [0.45, 0.35] },
     outside: true,
     words: 'a boat',
-    note: 'sail is small; steamer has a paddle wheel; galley has oars; barge carries goods; man-of-war is a sailing ship with guns; warship is of iron',
   },
   train: {
     size: [250, 78],
@@ -246,7 +236,6 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'a car',
-    note: 'old is an open one of the 1920s',
   },
   truck: {
     size: [150, 72],
@@ -257,7 +246,6 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'a truck',
-    note: 'lorry pulls a trailer, box is a van',
   },
   snowmobile: {
     size: [96, 50],
@@ -283,7 +271,6 @@ export const BUILT = {
     travels: true,
     outside: true,
     words: 'an aeroplane',
-    note: 'old has two wings one above the other, modern is a jet',
   },
   balloon: {
     size: [90, 140],

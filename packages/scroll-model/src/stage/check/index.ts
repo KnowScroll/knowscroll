@@ -2,10 +2,11 @@ import { z } from '../../zod.js';
 import { THINGS, type ThingEntry } from '../catalogue/index.js';
 import { Drawing } from '../drawing.js';
 import { Stage, STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
+import { visibleIn } from '../visible.js';
 import { Faults, type Fault, type StagedParagraph } from './fault.js';
 import { checkMap } from './map.js';
 import { saysNumber, saysWords } from './said.js';
-import { checkScene, THREAD_THINGS, visibleIn } from './scene.js';
+import { checkScene, THREAD_THINGS } from './scene.js';
 import { shapeFaults } from './shape.js';
 import { checkSketch } from './sketch.js';
 

@@ -10,7 +10,6 @@ export const WORLD = {
     count: [1, 30],
     outside: true,
     words: 'a tree',
-    note: 'a count above 6 is a wood',
   },
   sheaves: {
     size: [120, 44],
@@ -36,7 +35,6 @@ export const WORLD = {
     states: ['quiet', 'erupting', 'crumbling'],
     outside: true,
     words: 'a mountain',
-    note: 'crumbling is ground giving way: turf or rocks fall',
   },
   rock: { size: [150, 84], rest: 'ground', states: ['still', 'falling', 'split'], outside: true, words: 'a rock' },
   island: {
@@ -63,7 +61,6 @@ export const WORLD = {
     canBeThread: true,
     outside: true,
     words: 'water shooting out of the ground',
-    note: 'spouting stands three times as high as a grown person',
   },
   cloud: { size: [150, 64], rest: 'air', states: ['white', 'dark'], count: [1, 5], outside: true, words: 'clouds' },
   lightning: {
@@ -200,7 +197,6 @@ export const WORLD = {
     parts: { cylinder: [0.2, 0.3], beam: [0.5, 0.86], wheel: [0.84, 0.3] },
     canBeThread: true,
     words: 'a beam engine',
-    note: 'mill turns a wheel; pumping lifts water from a mine, its pump at the part wheel',
   },
   'model-engine': {
     size: [90, 96],
@@ -209,7 +205,6 @@ export const WORLD = {
     states: ['still', 'working', 'broken'],
     canBeThread: true,
     words: 'a small model steam engine',
-    note: 'beam is the pumping engine made small',
   },
   kettle: { size: [80, 66], rest: 'table', states: ['cold', 'boiling'], canBeThread: true, words: 'a kettle' },
   'sewing-machine': {

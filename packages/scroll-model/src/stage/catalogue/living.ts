@@ -90,7 +90,6 @@ export const LIVING = {
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
-    note: 'soldier and officer wear tall hats, soldier-1800s a low cap, roman-citizen a toga, villager a hood; foot-soldier has a pike; king only for a man who is king already; keeper in oilskins, scientist in a white coat; traveller is a tramp with a bundle, no inventor; carrying is a big sack, bringing a box and papers',
   },
   crowd: {
     size: [176, 66],
@@ -102,7 +101,6 @@ export const LIVING = {
     few: [46, 14],
     travels: true,
     words: 'a crowd',
-    note: 'people, workers, villagers and ancient-people are a street with women in it, never officials or experts: take board, or 3 to 6 gentlemen (men of any time); whoever fights is soldiers of that time',
   },
   board: {
     size: [156, 56],
@@ -110,7 +108,6 @@ export const LIVING = {
     looks: ['beards', 'wigs', 'suits'],
     states: ['listening', 'writing', 'refusing', 'agreeing'],
     words: 'a board at a long table',
-    note: 'five with papers: a committee, jury, court, parliament or directors; suits has women too',
   },
   portrait: {
     size: [84, 100],
@@ -120,7 +117,6 @@ export const LIVING = {
     parts: { eyes: [0.66, 0.62], mouth: [0.7, 0.42] },
     faces: true,
     words: 'a face from the side',
-    note: 'large head and shoulders, never a likeness',
   },
   hand: {
     size: [96, 110],
@@ -128,7 +124,6 @@ export const LIVING = {
     states: ['open', 'holding', 'pointing', 'shaking'],
     faces: true,
     words: 'a hand',
-    note: 'shaking is two hands; it is as large as a whole person, so never beside people',
   },
   rider: {
     size: [96, 96],

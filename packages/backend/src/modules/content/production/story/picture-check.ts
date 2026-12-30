@@ -1,5 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
-import { castOfPictures, describeStaging, PLACES, type PlaceEntry, type Staging } from '@knowscroll/scroll-model/stage';
+import { BACKDROPS } from '@knowscroll/scroll-model/producer';
+import { castOfPictures, describeStaging, type Staging } from '@knowscroll/scroll-model/stage';
 import { z } from 'zod';
 import { READER_RULES, type Reader } from './picture-readers.js';
 import type { StoryToShow } from './stage-writer.js';
@@ -119,7 +120,7 @@ const behindIn = (staging: Staging): Readonly<Record<string, string>> =>
   Object.fromEntries(
     staging.stages.flatMap((stage) => {
       if (stage.kind !== 'scene') return [];
-      const { behind }: PlaceEntry = PLACES[stage.place];
+      const behind = BACKDROPS[stage.place];
       return behind === undefined ? [] : stage.beats.map(({ p }) => [p, ` In the backdrop: ${behind}.`]);
     }),
   );

@@ -12,6 +12,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./svg": {
+      "@knowscroll/source": "./src/pen/svg-pen.ts",
+      "types": "./dist/pen/svg-pen.d.ts",
+      "default": "./dist/pen/svg-pen.js"
+    },
     "./more-names": {
       "@knowscroll/source": "./src/things/more-names.ts",
       "types": "./dist/things/more-names.d.ts",

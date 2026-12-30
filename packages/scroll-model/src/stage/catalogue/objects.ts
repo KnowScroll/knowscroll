@@ -8,7 +8,6 @@ export const OBJECTS = {
     rest: 'ground',
     states: ['bare', 'laid'],
     words: 'a table',
-    note: 'laid is set for a meal, not for work',
   },
   chair: {
     size: [36, 66],
@@ -28,7 +27,6 @@ export const OBJECTS = {
     canBeThread: true,
     parts: { handle: [0.8, 0.45] },
     words: 'a door',
-    note: 'open shows light behind it',
   },
   clock: {
     size: [70, 70],
@@ -37,7 +35,6 @@ export const OBJECTS = {
     states: ['running', 'stopped', 'broken'],
     canBeThread: true,
     words: 'a clock or a watch',
-    note: "pocket-watch is also a ship's chronometer",
   },
   lamp: {
     size: [40, 78],
@@ -46,7 +43,6 @@ export const OBJECTS = {
     states: ['dark', 'lit'],
     canBeThread: true,
     words: 'a lamp',
-    note: 'oil has a glass chimney, electric stands on a table, street is a lantern on a post',
   },
   candle: { size: [22, 48], rest: 'table', states: ['dark', 'lit'], canBeThread: true, words: 'a candle' },
   crate: {
@@ -82,7 +78,6 @@ export const OBJECTS = {
     lettering: 12,
     canBeThread: true,
     words: 'a sheet of paper',
-    note: 'page is a deed, a patent, a law, with a seal on it; note is a scrap with a scribble; ticket is to a show, never a vote; chart only for a number that grew',
   },
   pen: {
     size: [80, 18],
@@ -107,7 +102,6 @@ export const OBJECTS = {
     states: ['up', 'down'],
     canBeThread: true,
     words: 'a flag',
-    note: 'down is a bare pole',
   },
   bell: { size: [60, 70], rest: 'table', states: ['still', 'ringing'], canBeThread: true, words: 'a bell' },
   scales: {
@@ -132,7 +126,6 @@ export const OBJECTS = {
     looks: ['plain', 'heart', 'beans'],
     canBeThread: true,
     words: 'a glass jar with a lid',
-    note: 'heart is a small beating heart in liquid',
   },
   cup: {
     size: [44, 40],
@@ -173,7 +166,6 @@ export const OBJECTS = {
     states: ['coiled', 'taut', 'broken', 'hanging', 'fraying', 'cut'],
     canBeThread: true,
     words: 'a rope',
-    note: 'hanging, fraying and cut come from above with a hook, to hold a lift or a weight; taut and broken are between posts',
   },
   ladder: {
     size: [40, 150],
@@ -200,7 +192,6 @@ export const OBJECTS = {
     states: ['still', 'ringing'],
     canBeThread: true,
     words: 'a telephone',
-    note: 'old has a dial, mobile is a smartphone',
   },
   camera: {
     size: [66, 50],
@@ -233,7 +224,6 @@ export const OBJECTS = {
     lettering: 12,
     canBeThread: true,
     words: 'a large screen',
-    note: 'on shows a web page; empty, few, half and full say how many of its small squares are filled; chart rises; broken does not load',
   },
   servers: {
     size: [150, 130],
@@ -294,7 +284,6 @@ export const OBJECTS = {
     lettering: 6,
     canBeThread: true,
     words: 'a ballot box',
-    note: 'for votes only, not tickets; voting is a hand putting a paper in, full is heaped with votes; before 1918 the voters are men',
   },
   gravestone: {
     size: [46, 54],
@@ -305,7 +294,6 @@ export const OBJECTS = {
     canBeThread: true,
     outside: true,
     words: 'a rounded headstone with a cross on it',
-    note: 'the sign is a name or a year',
   },
   bust: {
     size: [44, 78],
@@ -315,7 +303,6 @@ export const OBJECTS = {
     lettering: 8,
     canBeThread: true,
     words: 'a stone head on a pedestal',
-    note: 'a statue of head and shoulders, for somebody famous; never a likeness',
   },
   flare: {
     size: [58, 150],
@@ -324,7 +311,6 @@ export const OBJECTS = {
     canBeThread: true,
     outside: true,
     words: 'a signal rocket',
-    note: 'a distress flare or war signal; burning, it hangs high as a bright light',
   },
   'snow-globe': {
     size: [60, 70],
@@ -332,7 +318,6 @@ export const OBJECTS = {
     states: ['still', 'snowing'],
     canBeThread: true,
     words: 'a snow globe',
-    note: 'a toy under glass with a little house; snowing, it has just been shaken',
   },
   gift: { size: [56, 50], rest: 'table', states: ['closed', 'open'], canBeThread: true, words: 'a wrapped box' },
   basket: { size: [70, 50], rest: 'ground', states: ['full', 'empty'], words: 'a basket' },

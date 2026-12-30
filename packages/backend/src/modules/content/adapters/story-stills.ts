@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
-import { drawPicture, SvgPen } from '@knowscroll/scroll-stage';
+import { drawPicture } from '@knowscroll/scroll-stage';
+import { SvgPen } from '@knowscroll/scroll-stage/svg';
 import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import type { Eyes, Still } from '../production/story/index.js';
 import { photograph, PICTURE_FONTS, type StillSettings } from './photographer.js';
