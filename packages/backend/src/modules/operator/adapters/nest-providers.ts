@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/index.js';
+import type { ReadStanding } from '../../access/public.js';
 import {
   operatorAddressMatcher,
   type IssueOperatorSignIn,
@@ -8,10 +9,10 @@ import {
   type ReadAccountAddress,
 } from '../../identity/public.js';
 import type { CanaryPorts } from '../application/canary/ports.js';
-import { makeIsOperator } from '../application/operator-access.js';
+import { makeMayOpen, type MayOpen } from '../application/operator-access.js';
 import { makeReadJourney, type ReadJourney } from '../application/read-journey.js';
 import { makeReadOperatorPanels, type ReadOperatorPanels } from '../application/read-panels.js';
-import { IS_OPERATOR, READ_JOURNEY, READ_OPERATOR_PANELS, RUN_WATCHDOG } from '../public.js';
+import { MAY_OPEN, READ_JOURNEY, READ_OPERATOR_PANELS, RUN_WATCHDOG } from '../public.js';
 import { makeRunWatchdog, type RunWatchdog } from '../application/run-watchdog.js';
 import { signInOverHttp } from './canary/http-api.js';
 import { makeCanaryReads } from './canary/reads-store.js';
@@ -74,6 +75,19 @@ export function canaryPortsFor(deps: {
   };
 }
 
+/** Who may open which door, with the world's operator entries. */
+export const mayOpenFor =
+  (operatorAccounts: readonly string[]) =>
+  (readAddress: ReadAccountAddress, readStanding: ReadStanding): MayOpen =>
+    makeMayOpen({
+      isAdmin: async (accountId) => (await readStanding(accountId, { pool: true })).admin,
+      readAddress,
+      operators: operatorAccounts.flatMap((entry) => {
+        const matches = operatorAddressMatcher(entry);
+        return matches === undefined ? [] : [matches];
+      }),
+    });
+
 /**
  * Nest wiring of the operator use cases for the API composition root. `entries` are the world's
  * `KS_OPERATOR_ACCOUNTS`; an entry that is not a valid address pattern was already refused when
@@ -82,6 +96,7 @@ export function canaryPortsFor(deps: {
 export function operatorProviders(tokens: {
   readonly database: symbol;
   readonly readAccountAddress: symbol;
+  readonly readStanding: symbol;
   readonly operatorAccounts: readonly string[];
 }) {
   return [
@@ -96,16 +111,9 @@ export function operatorProviders(tokens: {
       useFactory: (db: Kysely<Database>): ReadJourney => readJourneyFor(db),
     },
     {
-      provide: IS_OPERATOR,
-      inject: [tokens.readAccountAddress],
-      useFactory: (readAddress: ReadAccountAddress) =>
-        makeIsOperator({
-          readAddress,
-          matchers: tokens.operatorAccounts.flatMap((entry) => {
-            const matches = operatorAddressMatcher(entry);
-            return matches === undefined ? [] : [matches];
-          }),
-        }),
+      provide: MAY_OPEN,
+      inject: [tokens.readAccountAddress, tokens.readStanding],
+      useFactory: mayOpenFor(tokens.operatorAccounts),
     },
   ];
 }
