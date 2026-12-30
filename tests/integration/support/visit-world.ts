@@ -3,7 +3,7 @@
  * straight to the tables (no formation, no Cartographer, no model) and the real Social and Geography
  * adapters over a test database. Nothing here claims that a person formed any place.
  */
-import { standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import { expect } from 'vitest';
@@ -176,6 +176,7 @@ export function visitCases(db: Kysely<Database>, clock: { now: Date } = { now: n
       readPublicContent: makeReadPublicContent(db),
       readCallFacts: readScrollPlayFacts,
       fenceRecording: fencePersonalRecording,
+      readOwnStanding: ownStandingReader(standingReaderFor(db)),
     }),
   };
 }

@@ -1,5 +1,5 @@
 /** Authored CI mappings/geography only. No live semantic approval, model call or formation. */
-import { standingValues } from '../support/access.js';
+import { giveOnlyTo, giveToEverybody, standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -101,13 +101,10 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
       ...composerProviders({ isOperator: () => false }).map((x) => [x.provide, x.useValue] as const),
       ...identityScopeOwnerProviders().map((x) => [x.provide, x.useValue] as const),
     ]);
-    values.set(
+    buildRecursively(
+      geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
       READ_OWN_REGION_CONSTRAINT,
-      buildFromProviders(
-        geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
-        READ_OWN_REGION_CONSTRAINT,
-        values,
-      ),
+      values,
     );
     // The navigation ports are built from their grouped services first.
     p = buildRecursively(
@@ -583,6 +580,41 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
     expect(
       await database.db.selectFrom('experience.offers').select('id').where('id', '=', illegalId).execute(),
     ).toEqual([]);
+  });
+  it('a person who loses the Universe gets nothing more of a region, and goes on in Explore (D-522)', async () => {
+    const person = await seedPerson(database.db),
+      target = await place(person);
+    await asset();
+    await asset();
+    const first = await ready(person, open(target));
+    const activated = await activate(person, first);
+    if (activated.kind !== 'accepted') throw new Error('CI regional activation refused');
+    const move = () =>
+      makeNavigateEncounter(p)(person.authority, {
+        commandId: randomUUID(),
+        sessionId: first.sessionId,
+        expectedIntentRevision: first.intentRevision,
+        from: { offerId: first.offer.offerId, exposureId: activated.outcome.exposureId },
+        intent: { mode: 'vertical', direction: 'next' },
+      });
+    const gone = { kind: 'refused', code: 'OFFER_UNAVAILABLE' };
+    await giveOnlyTo(database.db, ['universe'], []);
+    try {
+      const before = await effects(person);
+      expect(await move()).toEqual(gone);
+      expect(await region.open(person.authority, open(target))).toEqual(gone);
+      expect(await preview(person, target)).toMatchObject({ value: { status: 'unavailable' } });
+      expect(await effects(person)).toEqual(before);
+      const explored = await makeNavigateEncounter(p)(person.authority, {
+        commandId: randomUUID(),
+        target: { kind: 'discover' },
+        capabilities,
+      });
+      expect(explored).toMatchObject({ kind: 'accepted', outcome: { status: 'ready' } });
+    } finally {
+      await giveToEverybody(database.db, ['universe']);
+    }
+    expect((await move()).kind).toBe('accepted');
   });
   it('refuses old activation without a permit and rolls exposure/receipt/job back; correct new activation is atomic', async () => {
     const person = await seedPerson(database.db),

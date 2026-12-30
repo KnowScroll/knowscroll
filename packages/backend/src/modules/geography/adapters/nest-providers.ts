@@ -164,10 +164,11 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
   return [
     {
       provide: READ_OWN_REGION_CONSTRAINT,
-      inject: [CHECK_PERSONAL_OWNER_ACTIVE, CATALOGUE],
-      useFactory: (ownerActive: CheckPersonalOwnerActive, catalogue: Catalogue) =>
+      inject: [CHECK_PERSONAL_OWNER_ACTIVE, CATALOGUE, MAY_BUILD_MAP],
+      useFactory: (ownerActive: CheckPersonalOwnerActive, catalogue: Catalogue, hasUniverse: MayBuildMap) =>
         makeReadOwnRegionConstraint({
           catalogue,
+          hasUniverse,
           ownerActive,
           state: (scope) => geographyStore.state(scope),
           object: readRegionPlace,

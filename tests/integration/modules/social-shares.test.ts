@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DirectConversationRef } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   consumptionRows,
@@ -227,6 +228,28 @@ describe('managed share links (real PostgreSQL)', () => {
     expect(unwrap(await resolve(b, token)).status).toBe('unavailable');
     expect(unwrap(await resolve(a, token)).status).toBe('unavailable');
     expect(unwrap(await list(a)).items).toEqual([]);
+  });
+
+  it('is not there for a member without Talk: no conversation is named, and none can be made (D-522)', async () => {
+    const { a, b } = await seedFriends(database.db, friends);
+    const ref = await conversation(a, b);
+    const target = { assetId: (await seedContent(database.db)).assetId, assetRevision: 1 };
+    const audience = { kind: 'conversation', conversation: ref };
+    const made = unwrap(await create(a, { target, audience }));
+    if (made.delivery.status !== 'available') throw new Error('CI token');
+    await giveOnlyTo(database.db, ['talk', 'threads', 'rooms'], [a]);
+    try {
+      expect(unwrap(await resolve(a, made.delivery.token)).status).toBe('conversation');
+      expect(unwrap(await resolve(b, made.delivery.token)).status).toBe('unavailable');
+      expect((await create(b, { target, audience })).kind).toBe('refused');
+      // A public link never named a conversation: it opens as before.
+      const open = unwrap(await publicLink(a, target));
+      if (open.delivery.status !== 'available') throw new Error('CI token');
+      expect(unwrap(await resolve(b, open.delivery.token)).status).toBe('public_metadata');
+    } finally {
+      await giveToEverybody(database.db, ['talk', 'threads', 'rooms']);
+    }
+    expect(unwrap(await resolve(b, made.delivery.token)).status).toBe('conversation');
   });
 
   it('lists the owner’s live links newest first, without revoked ones', async () => {

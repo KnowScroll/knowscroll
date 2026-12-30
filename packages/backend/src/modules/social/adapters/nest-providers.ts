@@ -161,14 +161,23 @@ export function conversationUseCases(
     db: Kysely<Database>;
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
+    readOwnStanding: ReadOwnStanding;
   } & ThreadCallDeps,
 ): ConversationUseCases & { readonly tellTyping: TellTyping } {
+  const shares = shareStore(deps.db, deps.readContent, deps.readPublicContent);
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
     readCallFacts: deps.readCallFacts,
     fenceRecording: deps.fenceRecording,
-    shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
+    shares: {
+      ...shares,
+      // A link that is private to a conversation is not there for somebody without Talk (D-522), as for somebody who is not in it.
+      openMembership: async (scope, ...member) =>
+        (await deps.readOwnStanding(scope)).features.talk === 'on'
+          ? shares.openMembership(scope, ...member)
+          : undefined,
+    },
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
     tellTyping: (lock, signal) => notifyFriendTyping(sharedTransactionOf(lock.shared), signal),
   };
@@ -435,6 +444,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         READ_PUBLIC_CONTENT,
         READ_SCROLL_PLAY_FACTS,
         FENCE_PERSONAL_RECORDING,
+        READ_OWN_STANDING,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -445,6 +455,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         readPublicContent: ReadPublicContent,
         readCallFacts: ReadScrollPlayFacts,
         fenceRecording: FencePersonalRecording,
+        readOwnStanding: ReadOwnStanding,
       ) =>
         conversationUseCases({
           withScope,
@@ -455,6 +466,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           readPublicContent,
           readCallFacts,
           fenceRecording,
+          readOwnStanding,
         }),
     },
     {
