@@ -4,7 +4,7 @@ Draws the picture of a Scroll. What stands on the stage, and where, is decided i
 
 | Folder | What it holds |
 |---|---|
-| `src/pen/` | `Pen`, the few things a drawing may do, with a canvas behind it (`CanvasPen`) or an SVG (`SvgPen`), and the marks of the linocut |
+| `src/pen/` | `Pen`, the few things a drawing may do, with a canvas behind it (`CanvasPen`) or an SVG (`SvgPen`, an entry of its own, `./svg`, for Android, shared pictures and the server), and the marks of the linocut |
 | `src/things/` | One drawing for every thing of the catalogue. The objects and machines are an entry of their own, `./more-things`, that the web fetches only when a staging shows one (`./more-names`); whoever draws hands them over in `FrameView.more` |
 | `src/places/` | Skies, ground and one backdrop for every place |
 | `src/map/` | The land from above, towns, roads and travellers |

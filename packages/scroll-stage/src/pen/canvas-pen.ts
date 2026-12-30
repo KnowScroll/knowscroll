@@ -1,4 +1,4 @@
-import type { Pen, Rgb, SpriteBox, TextStyle } from './pen.js';
+import { LETTER_BORDER, type Pen, type Rgb, type SpriteBox, type TextStyle } from './pen.js';
 
 /** The canvas calls the pen needs. A `CanvasRenderingContext2D` has them all, and so does an offscreen one. */
 export type Canvas2D = Pick<
@@ -58,17 +58,15 @@ interface Sprite {
 
 /** A sheet larger than this is not worth its memory: 2,048 by 2,048 device pixels. */
 const LARGEST_SHEET = 2048;
-/** How far the border around letters reaches, in parts of their size. */
-const EDGE = 0.15;
 /**
  * From this size on the border is made of copies of the letters. A browser draws the outline of very large letters on a slow way of its own:
- * the first frame with a number took 50 ms on a slow phone. A copy of a filled letter costs nothing.
+ * the first frame with such a number took 50 ms on a slowed phone, with copies it takes 33.
  */
 const LARGE_LETTERS = 50;
 /** The outer ring is the border; the inner one closes the gap that a thin part of a letter leaves. */
 const RINGS = [
-  { copies: 32, reach: EDGE },
-  { copies: 6, reach: EDGE / 2 },
+  { copies: 32, reach: LETTER_BORDER },
+  { copies: 6, reach: LETTER_BORDER / 2 },
 ] as const;
 /** Sprites that no frame has used for this many frames are let go. */
 const KEEP_FRAMES = 240;
@@ -211,25 +209,24 @@ export class CanvasPen implements Pen {
     this.canvas.fillText(words, x, y);
   }
 
-  /** A border of this colour around the letters, which are drawn over it afterwards. */
+  /**
+   * A border of this colour around the letters, which are drawn over it afterwards. The copies of large letters lie over each other, so
+   * whoever fades such words draws them on a sheet (`sprite`) and fades that.
+   */
   private edge(words: string, x: number, y: number, size: number, colour: string): void {
     if (size < LARGE_LETTERS) {
       this.canvas.strokeStyle = colour;
-      this.canvas.lineWidth = size * EDGE * 2;
+      this.canvas.lineWidth = size * LETTER_BORDER * 2;
       this.canvas.setLineDash([]);
       this.canvas.strokeText(words, x, y);
       return;
     }
-    const alpha = this.canvas.globalAlpha;
-    // The copies lie over each other, so while the letters fade in the border has to be fainter than they are, or it would come first.
-    this.canvas.globalAlpha = alpha * alpha;
     this.canvas.fillStyle = colour;
     for (const { copies, reach } of RINGS)
       for (let copy = 0; copy < copies; copy += 1) {
         const turn = (copy / copies) * Math.PI * 2;
         this.canvas.fillText(words, x + Math.cos(turn) * size * reach, y + Math.sin(turn) * size * reach);
       }
-    this.canvas.globalAlpha = alpha;
   }
 
   sprite(key: string, box: SpriteBox, detail: number, draw: (pen: Pen) => void): void {

@@ -1,5 +1,5 @@
-import { ADDED } from './edition.js';
-import type { Staging, Thing } from './language.js';
+import { ADDED } from '../stage/edition.js';
+import type { Staging, Thing } from '../stage/language.js';
 
 /** Every text in it with the name of its field. What a writer wrote is among them too, and is no word of the language. */
 function fieldsOf(value: unknown, field: string): readonly string[] {

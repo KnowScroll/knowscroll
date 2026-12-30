@@ -1,5 +1,5 @@
-import type { ThingName } from './catalogue/index.js';
-import type { PlaceName } from './places.js';
+import type { ThingName } from '../stage/catalogue/index.js';
+import type { PlaceName } from '../stage/places.js';
 
 /** What the maker of a picture should know and the names do not say. They stand apart from the catalogue because a phone has no use for them. */
 export const THING_NOTES: Partial<Record<ThingName, string>> = {

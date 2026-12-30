@@ -21,7 +21,7 @@ import { drawShare } from './share/draw-share.js';
 import { drawSupport } from './draw-support.js';
 import { drawThing, ROLLING_SPEED } from './draw-thing.js';
 import { drawWeatherBefore, drawWeatherBehind, smokiness } from './draw-weather.js';
-import { drawWords } from './draw-words.js';
+import { drawNumberOnWall, drawWords } from './draw-words.js';
 import { drawTitlePaper } from './sheet.js';
 import type { FrameView } from './view.js';
 
@@ -105,7 +105,8 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   const wall = settingOf(frame.place) === 'indoors' ? palette.wall : undefined;
   if (wall !== undefined) drawTitlePaper(pen, wall, frame.titled, view);
   // The number hangs before the shelves and the roofs, and behind the things of the story.
-  drawWords(pen, frame.number, palette.number, wall);
+  if (wall === undefined) drawWords(pen, frame.number, palette.number);
+  else drawNumberOnWall(pen, frame.number, palette.number, wall);
   throughCamera(pen, frame, () => {
     for (const support of frame.supports) drawSupport(pen, support);
     for (const thing of frame.things) if (standsBehindPassersBy(thing)) drawThing(pen, thing, view, frame.year);

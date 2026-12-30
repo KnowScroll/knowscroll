@@ -50,6 +50,9 @@ export interface SpriteBox {
   readonly height: number;
 }
 
+/** How far the border around letters reaches, in parts of their size. */
+export const LETTER_BORDER = 0.15;
+
 /** `display` is the heavy face of titles and signs, `text` the quiet one of labels. */
 export type Face = 'display' | 'text';
 

@@ -1,7 +1,8 @@
 /**
  * What the stage can show. An entry says how a thing behaves on a stage, never what it looks like: the drawing is in
  * `@knowscroll/scroll-stage`, under the same name. The writer model reads these entries, the checker refuses what they do not
- * allow, the layout uses the sizes, and the description for screen readers uses the words.
+ * allow, the layout uses the sizes, and the description for screen readers uses the words. What only the writer model should know about
+ * a thing or a place stands in `producer/notes.ts`.
  */
 
 /** Where a thing stands when nothing else holds it. */

@@ -6,6 +6,6 @@
 export { COPY_RUN_WORDS, copiedRuns } from './copied-runs.js';
 export { unstatedFigures } from './figures.js';
 export { countWords } from '../text.js';
-export { BACKDROPS, THING_NOTES } from '../stage/notes.js';
-export { castOfPictures } from '../stage/cast.js';
+export { BACKDROPS, THING_NOTES } from './notes.js';
+export { castOfPictures } from './cast.js';
 export { yearsInWords } from '../stage/catalogue/years-in-words.js';

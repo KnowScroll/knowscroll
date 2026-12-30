@@ -1,8 +1,8 @@
-import type { ThingName } from './catalogue/index.js';
-import { knownIn, list, nameThing, NOTHING_KNOWN, partIn } from './describe.js';
-import type { Staging } from './language.js';
-import { PLACES } from './places.js';
-import { visibleIn } from './visible.js';
+import type { ThingName } from '../stage/catalogue/index.js';
+import { knownIn, list, nameThing, NOTHING_KNOWN, partIn } from '../stage/describe.js';
+import type { Staging } from '../stage/language.js';
+import { PLACES } from '../stage/places.js';
+import { visibleIn } from '../stage/visible.js';
 
 const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'portrait', 'board'];
 

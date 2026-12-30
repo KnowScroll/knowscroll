@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { z } from '../zod.js';
 import { THINGS } from './catalogue/index.js';
 import { ADDED, CATALOGUE_EDITION } from './edition.js';
-import { editionFor } from './edition-needed.js';
+import { editionFor } from '../internal/edition-needed.js';
 import { Staging } from './language.js';
 import { MANCHESTER_STAGING } from './test-support/manchester.js';
 

@@ -1,4 +1,4 @@
-import type { Pen, Rgb, SpriteBox, TextStyle } from './pen.js';
+import { LETTER_BORDER, type Pen, type Rgb, type SpriteBox, type TextStyle } from './pen.js';
 
 const short = (value: number): string => {
   const rounded = Math.round(value * 100) / 100;
@@ -173,7 +173,7 @@ export class SvgPen implements Pen {
     const outline =
       style.outline === undefined
         ? ''
-        : ` stroke="${style.outline}" stroke-width="${short(style.size * 0.3)}" stroke-linejoin="round" paint-order="stroke"`;
+        : ` stroke="${style.outline}" stroke-width="${short(style.size * LETTER_BORDER * 2)}" stroke-linejoin="round" paint-order="stroke"`;
     this.body.push(
       `<text x="${short(x)}" y="${short(y)}" font-family="${safe(this.fonts[style.face])}" font-weight="${style.face === 'display' ? 800 : 600}" font-size="${short(style.size)}" text-anchor="${anchor}" fill="${style.colour}"${outline}${this.opacity()}>${safe(words)}</text>`,
     );
