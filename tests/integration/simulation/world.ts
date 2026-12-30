@@ -39,6 +39,7 @@ import {
 import {
   GEOGRAPHY_PORTS,
   cartographerWorkerProviders,
+  universeGateProviders,
   geographyProviders,
   type GeographyContext,
 } from '@knowscroll/backend/modules/geography/nest-providers';
@@ -57,6 +58,7 @@ import { geographyStore, makeCheckGeographyRecordingRun } from '@knowscroll/back
 import { PROJECT_SCENE, projectSceneQueue, type ProjectScene } from '@knowscroll/backend/modules/scenes';
 import { sceneAppliedProviders, sceneProviders } from '@knowscroll/backend/modules/scenes/nest-providers';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { evidenceUseCase } from '../support/evidence.js';
 import { fixtureModel } from '../support/fixture-model.js';
@@ -258,9 +260,10 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
     { label: 'simulation-cartographer-fixture' },
   );
   const runCartographer = buildRecursively(
-    cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
+    [...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }), ...universeGateProviders()],
     RUN_CARTOGRAPHER,
     new Map<symbol, unknown>([
+      ...standingValues(database.db),
       [GEOGRAPHY_PORTS, geo.base],
       [RECORDING_REASONING_HARNESS, harnessFor(cartographerModel)],
       [WORKER_CONFIG, { cartographerEnabled: true }],
