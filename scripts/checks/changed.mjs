@@ -52,8 +52,8 @@ const unitSteps = (workflow, job) =>
 /** What to run here, and what is left to CI with the reason, for the outputs of `decide`. */
 export function localChecks(outputs, workflow, { database }) {
   if (outputs.static === 'format') return { run: staticChecks('text'), left: [] };
-  const run = [...staticChecks('others')];
-  const left = [];
+  const run = staticChecks('others').filter((check) => !check.writes);
+  const left = [['the probes of the lint and import rules', 'they put files into the working tree']];
 
   if (outputs.backend === 'scans') {
     const command = ['pnpm', '--filter', '@knowscroll/backend', 'exec', 'vitest', 'run', ...outputs.scans.split(' ')];

@@ -40,7 +40,9 @@ test('everything runs all that needs no database and no browser, and names the r
     '"knip"',
   ])
     assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /"writes"/);
   assert.deepEqual(left, [
+    'the probes of the lint and import rules',
     'integration tests',
     'the gallery export',
     'browser tests',
@@ -70,5 +72,5 @@ test('one side alone runs only its own tests and builds', () => {
   assert.match(client.text, /"--findRelatedTests","features\/a\.tsx","features\/b\.tsx"/);
   assert.match(client.text, /"vitest","run","src\/a\.test\.ts"/);
   assert.doesNotMatch(client.text, /client-core test|worker test/);
-  assert.deepEqual(client.left, ['the gallery export', 'browser tests']);
+  assert.deepEqual(client.left, ['the probes of the lint and import rules', 'the gallery export', 'browser tests']);
 });
