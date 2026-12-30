@@ -58,6 +58,8 @@ export * from './friend-pages.js';
 
 export * from './public-content-shares.js';
 
+export * from './access.js';
+export * from './access-panel.js';
 export * from './account.js';
 export * from './operator.js';
 export * from './operator-review.js';
