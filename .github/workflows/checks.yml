@@ -141,6 +141,8 @@ jobs:
         run: node --test apps/client/e2e/split.test.mjs
       - name: Git hooks refuse what they must and allow what they may
         run: node --test .githooks/hooks.test.mjs
+      - name: A deleted dist is built again, and no release carries the memory of a build
+        run: node --test scripts/build-memory.test.mjs
       - name: Fixed waits in tests only go down
         run: |
           node --test scripts/fixed-waits.test.mjs

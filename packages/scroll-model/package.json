@@ -34,7 +34,8 @@
     "./fixtures/pictures/*.json": "./fixtures/pictures/*.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
