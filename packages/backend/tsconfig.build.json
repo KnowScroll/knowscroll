@@ -4,8 +4,7 @@
     "noEmit": false,
     "customConditions": [],
     "rootDir": "src",
-    "outDir": "dist",
-    "tsBuildInfoFile": "dist/.tsbuildinfo"
+    "outDir": "dist"
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts", "src/**/*.fixture.ts", "src/modules/content/adapters/cutroom/wire-v1"]

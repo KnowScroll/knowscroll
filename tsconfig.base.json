@@ -21,7 +21,6 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "noEmit": true,
-    "incremental": true
+    "noEmit": true
   }
 }

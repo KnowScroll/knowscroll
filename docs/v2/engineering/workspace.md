@@ -52,11 +52,8 @@ Every library package's `exports` map has three conditions:
 
 ## What is kept between runs
 
-- **Typecheck:** `tsconfig.tsbuildinfo` beside each `tsconfig.json`. Deleting it only costs time.
-- **Library builds:** `dist/.tsbuildinfo`. It stands inside `dist` because `tsc` writes nothing when nothing changed: delete the
-  whole `dist` to build from nothing, never single files in it. A new library sets `tsBuildInfoFile` in its
-  `tsconfig.build.json` and leaves the file out of its `files`; `scripts/build-memory.test.mjs` asks for both. The API and the
-  worker keep nothing, since `nest build` empties `dist` first.
+- **Typecheck:** `tsconfig.tsbuildinfo` beside each `tsconfig.json`. Deleting it only costs time. Builds keep nothing: `tsc` would
+  not repair a `dist` that a stopped build left half written.
 - **Web export:** Metro's transformed files, in `metro-cache` under the temporary folder, shared by all checkouts.
   `apps/client/metro.config.js` says what they depend on. After changing a file in `node_modules` by hand, add `--clear`.
 

@@ -13,12 +13,11 @@
     }
   },
   "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
+    "dist"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --incremental",
     "test": "vitest run"
   },
   "dependencies": {

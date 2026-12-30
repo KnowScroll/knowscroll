@@ -34,12 +34,11 @@
     "./fixtures/pictures/*.json": "./fixtures/pictures/*.json"
   },
   "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
+    "dist"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --incremental",
     "test": "vitest run",
     "fixtures": "tsc -p tsconfig.build.json && node fixtures/regenerate.mjs"
   },

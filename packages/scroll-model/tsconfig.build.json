@@ -5,8 +5,7 @@
     "customConditions": [],
     "types": [],
     "rootDir": "src",
-    "outDir": "dist",
-    "tsBuildInfoFile": "dist/.tsbuildinfo"
+    "outDir": "dist"
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts", "src/test-support/**"]
