@@ -29,12 +29,11 @@ const rgbOf = (colour: string): Rgb => {
 const COMES_OUT = 12;
 
 /** Below this nobody would know the drawing any more. A title that leaves so little is one in very large letters. */
-const LEAST_SIZE = 0.5;
-/** The layout counts on a title that ends above the things of a scene. Under a longer one a drawing is this much smaller again. */
-export function sizeUnderTitle(titled: number, { titleEnds }: FrameView): number {
-  if (titled === 0 || titleEnds === null) return 1;
-  const room = (titleEnds - COMES_OUT) / (THINGS_HEIGHT - COMES_OUT);
-  return mix(1, clamp(room, LEAST_SIZE, 1), titled);
+const LEAST_SIZE = 0.45;
+/** How large something is drawn that reaches this high above the ground, so that all of it stands under the title of a cover. */
+export function sizeUnderTitle(height: number, titled: number, { titleEnds }: FrameView): number {
+  const room = Math.min(THINGS_HEIGHT, titleEnds ?? THINGS_HEIGHT) - COMES_OUT;
+  return mix(1, clamp(room / height, LEAST_SIZE, 1), titled);
 }
 
 /** Lays the plain paper or wall over the top of a picture while the title of the cover stands there, so that no line runs through a letter. */

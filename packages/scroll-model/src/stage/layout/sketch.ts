@@ -2,7 +2,7 @@ import type { SketchBeat, SketchStage } from '../language.js';
 import { SKETCH_SHEET } from '../marks.js';
 import { pathsAt, type SketchMark, type SketchName } from '../sketch.js';
 import type { PlacedWords, SketchFrame, SketchMarkFrame } from './frame.js';
-import { clamp, ease, mix, sizeOnCover, STAGE_WIDTH } from './measure.js';
+import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
 import { wayBetween, type Path, type Way } from './sketch-way.js';
 import { bigNumber, LABEL_SIZE, NAME_SIDE, nameWidth, swap } from './words.js';
 
@@ -31,8 +31,7 @@ export interface PreparedSketch {
   readonly sheet: SketchStage['sheet'];
   readonly marks: readonly MarkInTime[];
   readonly moments: readonly Moment[];
-  /** How large it is drawn on a cover, so that all of it stands under the title. */
-  readonly coverSize: number;
+  readonly height: number;
 }
 
 const across = (x: number): number =>
@@ -45,6 +44,15 @@ function onStage(path: readonly number[]): Path {
     across((path[index * 2] ?? 0) / 2),
     down((path[index * 2 + 1] ?? 0) / 2),
   ]);
+}
+
+/** What has no end still goes on past both sides when the drawing is made smaller under a long title. */
+export function pastTheSides(paths: readonly Path[], size: number): readonly Path[] {
+  const past = STAGE_WIDTH / 2 / size - STAGE_WIDTH / 2 + 1;
+  if (past <= PAST.side) return paths;
+  const further = (x: number): number =>
+    x <= -PAST.side ? -past : x >= STAGE_WIDTH + PAST.side ? STAGE_WIDTH + past : x;
+  return paths.map((path) => path.map(([x, y]) => [further(x), y]));
 }
 
 interface PlacedName {
@@ -92,7 +100,7 @@ export function prepareSketch(stage: SketchStage): PreparedSketch {
     return { mark, paths, ways };
   });
   const moments = stage.beats.map((beat, index) => ({ beat, names: placeNames(stage.drawing.names[index] ?? []) }));
-  return { sheet: stage.sheet, marks, moments, coverSize: sizeOnCover(heightOf(marks)) };
+  return { sheet: stage.sheet, marks, moments, height: heightOf(marks) };
 }
 
 /** One mark on its way. What leaves is gone before what comes is whole, so that two states of one part are never seen as two parts. */
@@ -140,7 +148,7 @@ export function sketchAt(sketch: PreparedSketch, position: number, titled = 0): 
     names: namesBetween(before.names, after.names, before === after ? 0 : share),
     number: swap(before, after, share, ({ beat }, alpha) => bigNumber(beat.number, alpha)),
     titled,
-    size: mix(1, sketch.coverSize, titled),
+    height: sketch.height,
   };
 }
 

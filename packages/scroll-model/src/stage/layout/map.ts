@@ -1,147 +1,25 @@
 import type { Bounds } from '../drawing.js';
 import type { MapBeat, MapPlace, MapStage } from '../language.js';
-import type { Direction } from '../places.js';
-import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords, SeaSide } from './frame.js';
-import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
-import { cameraOnPlaces, cameraUnderTitle } from './map-camera.js';
+import type { Bay, Camera, MapFrame, MapSpot, MapState, MapTraveller, MapWay, PlacedWords } from './frame.js';
+import { clamp, ease, mix } from './measure.js';
+import { harboursOf, isDry, type Harbour, type PlaceOnLand } from './coast.js';
+import { cameraOnPlaces, cameraUnderTitle, highestOf } from './map-camera.js';
+import { CENTRE, EDGE, layPlaces, letteringOf, NAME, THREAD_SCALE } from './lay-places.js';
 import { ringOf } from './map-ring.js';
-import { shipsOf, shoreNear } from './shore.js';
 import { layVillages } from './villages.js';
+import { wayOfJoin, wayOfJourney } from './way.js';
 import { bigNumber, swap } from './words.js';
 
-const CENTRE: MapSpot = { x: STAGE_WIDTH / 2, y: -186 };
-const NEAR = { x: 112, y: 88 };
-/** Two places stay at least this far apart, or further when their names are long, so that neither town nor name covers the other. */
-const APART = { x: 88, y: 64 };
-const BETWEEN_NAMES = 12;
-const EDGE = { left: 56, right: STAGE_WIDTH - 56, top: -318, bottom: -44 };
-/** A big number takes the top of the picture; every place then lies below it. */
+/** A big number takes the top of the picture; every place then lies below it, and so do ships that lie north of their port. */
 const TOP_UNDER_NUMBER = -226;
-
-const topUnder = ({ number }: MapBeat): number => (number === undefined ? EDGE.top : TOP_UNDER_NUMBER);
-
-const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
-  middle: [0, 0],
-  north: [0, -1],
-  'north-east': [0.86, -0.72],
-  east: [1, 0],
-  'south-east': [0.86, 0.72],
-  south: [0, 1],
-  'south-west': [-0.86, 0.72],
-  west: [-1, 0],
-  'north-west': [-0.86, -0.72],
+const TOP_UNDER_SHIPS = -174;
+const topOf = ({ land, places, beats }: MapStage): number => {
+  if (beats.every(({ number }) => number === undefined)) return EDGE.top;
+  const hasShipsAbove = land === 'coast-north' && Object.values(places).some(({ as }) => as === 'port');
+  return hasShipsAbove ? TOP_UNDER_SHIPS : TOP_UNDER_NUMBER;
 };
 
-/** The place the story is about is larger than the others. */
-const THREAD_SCALE = 1.35;
-const NAME = { width: 128, size: 16, below: 27, thread: { size: 21, below: 34 } };
-/** The size of a name's letters, half its width, and the middle it can have without leaving the picture. */
-function letteringOf(name: string, thread: boolean) {
-  const size = fitLetters(name, NAME.width, thread ? NAME.thread.size : NAME.size);
-  const half = (wordWidth(name) * size) / 2;
-  const inside = (x: number): number => clamp(x, STAGE_MARGIN + half, STAGE_WIDTH - STAGE_MARGIN - half);
-  return { size, half, inside };
-}
-
-interface Laid extends MapSpot {
-  readonly id: string;
-  readonly half: number;
-  readonly inside: (x: number) => number;
-}
-type Moving = { -readonly [Key in keyof Laid]: Laid[Key] };
-
-/** How much two places lack to stand clear of each other, sideways and up; they do when either is not above zero. */
-function lackBetween(one: Laid, other: Laid): { readonly x: number; readonly y: number } {
-  const betweenNames = Math.abs(other.inside(other.x) - one.inside(one.x)) - one.half - other.half;
-  return {
-    x: Math.max(APART.x - Math.abs(other.x - one.x), BETWEEN_NAMES - betweenNames),
-    y: APART.y - Math.abs(other.y - one.y),
-  };
-}
-const isClear = (spots: readonly Laid[]): boolean =>
-  spots.every((spot, index) =>
-    spots.slice(index + 1).every((other) => {
-      const lack = lackBetween(spot, other);
-      return lack.x <= 1 || lack.y <= 1;
-    }),
-  );
-
-/** Pushes two places apart the shorter way, each by half. */
-function pushApart(one: Moving, other: Moving): void {
-  const lack = lackBetween(one, other);
-  if (lack.x <= 0 || lack.y <= 0) return;
-  const axis = lack.y <= lack.x ? 'y' : 'x';
-  const push = (lack[axis] / 2 + 0.5) * (other[axis] < one[axis] ? -1 : 1);
-  one[axis] -= push;
-  other[axis] += push;
-}
-
-/** Many places on one side can block each other. Then they stand two by two: north above south, west beside east. */
-function inRows(spots: readonly Laid[], top: number): readonly Laid[] {
-  const fromNorth = spots.toSorted((one, other) => one.y - other.y);
-  const rows = Math.ceil(spots.length / 2);
-  const between = rows === 1 ? 0 : (EDGE.bottom - top) / (rows - 1);
-  return Array.from({ length: rows }, (_, row) => {
-    const y = top + row * between;
-    const [west, east] = fromNorth.slice(row * 2, row * 2 + 2).toSorted((one, other) => one.x - other.x);
-    if (west === undefined) return [];
-    return east === undefined
-      ? [{ ...west, y }]
-      : [
-          { ...west, x: CENTRE.x - NEAR.x, y },
-          { ...east, x: CENTRE.x + NEAR.x, y },
-        ];
-  }).flat();
-}
-
-const OPPOSITE: Readonly<Record<SeaSide, SeaSide>> = { north: 'south', south: 'north', east: 'west', west: 'east' };
-const AT_THE_SEA: ReadonlySet<MapPlace['as']> = new Set(['port', 'lighthouse']);
-/**
- * A port in the middle of dry land would be false, so it goes to the coast. It stays where its direction puts it when that says it lies away from
- * the sea, or when it would cover another place there.
- */
-function toTheShore(
-  spots: readonly Laid[],
-  places: Readonly<Record<string, MapPlace>>,
-  { land, top }: { readonly land: MapStage['land']; readonly top: number },
-): readonly Laid[] {
-  return spots.reduce<readonly Laid[]>((laid, spot) => {
-    const [place, shore] = [places[spot.id], shoreNear(land, spot)];
-    if (place === undefined || shore === null || !AT_THE_SEA.has(place.as)) return laid;
-    if (place.where.includes(OPPOSITE[shore.sea]) || shore.spot.y < top) return laid;
-    const moved = laid.map((each) => (each.id === spot.id ? { ...each, ...shore.spot } : each));
-    return isClear(moved) ? moved : laid;
-  }, spots);
-}
-
-/** Puts the places by their directions, then pushes apart those that would cover each other. */
-export function layPlaces(
-  places: Readonly<Record<string, MapPlace>>,
-  {
-    thread,
-    top = EDGE.top,
-    land = 'inland',
-  }: { readonly thread?: string; readonly top?: number; readonly land?: MapStage['land'] } = {},
-): ReadonlyMap<string, MapSpot> {
-  const centre = Math.max(CENTRE.y, (top + EDGE.bottom) / 2);
-  const spots = Object.entries(places).map(([id, place]): Moving => {
-    const [east, south] = COMPASS[place.where];
-    const reach = place.far === true ? 1.45 : 1;
-    const { half, inside } = letteringOf(place.name, id === thread);
-    return { id, half, inside, x: CENTRE.x + east * NEAR.x * reach, y: centre + south * NEAR.y * reach };
-  });
-  for (let round = 0; round < 60 && !isClear(spots); round += 1) {
-    spots.forEach((spot, index) => {
-      for (const other of spots.slice(index + 1)) pushApart(spot, other);
-    });
-    for (const spot of spots) {
-      spot.x = clamp(spot.x, EDGE.left, EDGE.right);
-      spot.y = clamp(spot.y, top, EDGE.bottom);
-    }
-  }
-  const laid = toTheShore(isClear(spots) ? spots : inRows(spots, top), places, { land, top });
-  return new Map(laid.map(({ id, x, y }) => [id, { x, y }]));
-}
+const topUnder = ({ number }: MapBeat): number => (number === undefined ? EDGE.top : TOP_UNDER_NUMBER);
 
 interface Moment {
   readonly beat: MapBeat;
@@ -150,32 +28,68 @@ interface Moment {
   /** What its places take of the land. */
   readonly rooms: readonly Bounds[];
   readonly camera: Camera;
+  readonly journey: { readonly by: MapTraveller; readonly way: MapWay } | null;
+  readonly joins: ReadonlyMap<string, MapWay>;
 }
 export interface PreparedMap {
   readonly stage: MapStage;
   readonly thread: string;
   readonly spots: ReadonlyMap<string, MapSpot>;
+  readonly harbours: ReadonlyMap<string, Harbour>;
+  readonly bays: readonly Bay[];
   readonly villages: readonly MapSpot[];
   readonly moments: readonly Moment[];
 }
 
-/** What a place takes of the picture: its houses, and the name under them. */
+const scaleOf = (thread: boolean): number => (thread ? THREAD_SCALE : 1);
+const nameBelow = (thread: boolean, harbour: Harbour | undefined): number =>
+  (thread ? NAME.thread.below : NAME.below) + (harbour?.nameLower ?? 0);
+
+/** What a place takes of the picture: its houses, the name under them, and its ships. */
 const HOUSES = { aside: 34, above: 48 };
-function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean): Bounds {
+const SHIP = { aside: 9, above: 26 };
+function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean, harbour: Harbour | undefined): Bounds {
   const { half, inside } = letteringOf(place.name, thread);
-  const times = thread ? THREAD_SCALE : 1;
+  const times = scaleOf(thread);
   const middle = inside(spot.x);
+  const ships = harbour?.ships ?? [];
+  const aside = ships.map(({ x }) => x);
   return {
-    left: Math.min(spot.x - HOUSES.aside * times, middle - half),
-    right: Math.max(spot.x + HOUSES.aside * times, middle + half),
-    top: spot.y - HOUSES.above * times,
-    bottom: spot.y + (thread ? NAME.thread.below : NAME.below) + 6,
+    left: Math.min(spot.x + Math.min(-HOUSES.aside, ...aside.map((x) => x - SHIP.aside)) * times, middle - half),
+    right: Math.max(spot.x + Math.max(HOUSES.aside, ...aside.map((x) => x + SHIP.aside)) * times, middle + half),
+    top: spot.y + Math.min(-HOUSES.above, ...ships.map(({ y }) => y - SHIP.above)) * times,
+    bottom: spot.y + nameBelow(thread, harbour) + 6,
+  };
+}
+
+/** The places of a map with their spots on its land. */
+const onLand = ({ places }: MapStage, spots: ReadonlyMap<string, MapSpot>, thread: string): readonly PlaceOnLand[] =>
+  Object.entries(places).flatMap(([id, place]) => {
+    const spot = spots.get(id);
+    return spot === undefined ? [] : [{ id, place, spot, scale: scaleOf(id === thread) }];
+  });
+
+/** The ways of one paragraph: who travels where, and what is joined. */
+function waysOf(
+  { travel, joins = [] }: MapBeat,
+  spots: ReadonlyMap<string, MapSpot>,
+  isOnLand: (spot: MapSpot) => boolean,
+): Pick<Moment, 'journey' | 'joins'> {
+  const spotOf = (id: string): MapSpot => spots.get(id) ?? CENTRE;
+  return {
+    journey:
+      travel === undefined
+        ? null
+        : { by: travel.by, way: wayOfJourney(travel.by, spotOf(travel.from), spotOf(travel.to), isOnLand) },
+    joins: new Map(joins.map(([from, to]) => [`${from}>${to}`, wayOfJoin(spotOf(from), spotOf(to), isOnLand)])),
   };
 }
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
-  const numbered = stage.beats.some((beat) => beat.number !== undefined);
-  const spots = layPlaces(stage.places, { thread, top: numbered ? TOP_UNDER_NUMBER : EDGE.top, land: stage.land });
+  const spots = layPlaces(stage.places, { thread, top: topOf(stage) });
+  const harbours = harboursOf(stage.land, onLand(stage, spots, thread));
+  const bays = [...harbours.values()].flatMap(({ bay }) => (bay === null ? [] : [bay]));
+  const isOnLand = (spot: MapSpot): boolean => isDry(stage.land, spot, bays);
   const states = new Map<string, MapState>(
     Object.entries(stage.places).map(([id, place]) => [id, place.state ?? 'quiet']),
   );
@@ -183,17 +97,49 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
     for (const [id, now] of Object.entries(beat.now ?? {})) states.set(id, now);
     const rooms = beat.show.flatMap((id) => {
       const [place, spot] = [stage.places[id], spots.get(id)];
-      return place === undefined || spot === undefined ? [] : [roomOfPlace(place, spot, id === thread)];
+      return place === undefined || spot === undefined
+        ? []
+        : [roomOfPlace(place, spot, id === thread, harbours.get(id))];
     });
-    return { beat, shown: new Set(beat.show), states: new Map(states), rooms, camera: cameraOnPlaces(beat, rooms) };
+    return {
+      beat,
+      shown: new Set(beat.show),
+      states: new Map(states),
+      rooms,
+      camera: cameraOnPlaces(beat, rooms),
+      ...waysOf(beat, spots, isOnLand),
+    };
   });
-  const villages = layVillages(Math.max(...stage.beats.map((beat) => beat.villages ?? 0)), [...spots.values()]);
-  return { stage, thread, spots, villages, moments };
+  const villages = layVillages(
+    Math.max(...stage.beats.map((beat) => beat.villages ?? 0)),
+    [...spots.values()],
+    (spot) => stage.land === 'open-sea' || isOnLand(spot),
+  );
+  return { stage, thread, spots, harbours, bays, villages, moments };
 }
 
-function nameOf(place: MapPlace, spot: MapSpot, alpha: number, thread: boolean): PlacedWords {
-  const { size, inside } = letteringOf(place.name, thread);
-  return { text: place.name, x: inside(spot.x), y: spot.y + (thread ? NAME.thread.below : NAME.below), size, alpha };
+/** How the places stand while the map goes from one paragraph to the next. */
+function placesBetween({ stage, thread, spots, harbours }: PreparedMap, before: Moment, after: Moment, share: number) {
+  const all = Object.entries(stage.places).map(([id, place], order): MapFrame['places'][number] => ({
+    id,
+    as: place.as,
+    ...(spots.get(id) ?? CENTRE),
+    ships: harbours.get(id)?.ships ?? [],
+    alpha: mix(before.shown.has(id) ? 1 : 0, after.shown.has(id) ? 1 : 0, share),
+    scale: scaleOf(id === thread),
+    state: { from: before.states.get(id) ?? 'quiet', to: after.states.get(id) ?? 'quiet', share },
+    thread: id === thread,
+    seed: order + 1,
+  }));
+  return all.filter((place) => place.alpha > 0.01);
+}
+
+function nameOf({ stage, thread, spots, harbours }: PreparedMap, id: string, alpha: number): readonly PlacedWords[] {
+  const [place, spot] = [stage.places[id], spots.get(id) ?? CENTRE];
+  if (place === undefined) return [];
+  const { size, inside } = letteringOf(place.name, id === thread);
+  const y = spot.y + nameBelow(id === thread, harbours.get(id));
+  return [{ text: place.name, x: inside(spot.x), y, size, alpha }];
 }
 
 const cameraBetween = (before: Camera, after: Camera, share: number): Camera => ({
@@ -212,53 +158,28 @@ export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame 
   if (before === undefined || after === undefined) throw new Error('a map without beats');
   const share = ease((inside - index - 0.18) / 0.64);
   const spotOf = (id: string): MapSpot => map.spots.get(id) ?? CENTRE;
-  const namesOf = (ids: readonly string[], alpha = 1): readonly PlacedWords[] =>
-    ids.flatMap((id) => {
-      const place = map.stage.places[id];
-      return place === undefined ? [] : [nameOf(place, spotOf(id), alpha, id === map.thread)];
-    });
-  const places = Object.entries(map.stage.places).map(([id, place], order) => {
-    const scale = id === map.thread ? THREAD_SCALE : 1;
-    const state: Between<MapState> = {
-      from: before.states.get(id) ?? 'quiet',
-      to: after.states.get(id) ?? 'quiet',
-      share,
-    };
-    return {
-      id,
-      as: place.as,
-      ...spotOf(id),
-      alpha: mix(before.shown.has(id) ? 1 : 0, after.shown.has(id) ? 1 : 0, share),
-      scale,
-      ships: place.as === 'port' ? shipsOf(map.stage.land, spotOf(id), scale) : [],
-      state,
-      thread: id === map.thread,
-      seed: order + 1,
-    };
-  });
-  const shown = places.filter((place) => place.alpha > 0.01);
+  const places = placesBetween(map, before, after, share);
+  // The title has gone before the second paragraph comes, so only the places of the first have to stand under it.
+  const camera = cameraUnderTitle(cameraBetween(before.camera, after.camera, share), before.rooms, titled);
   return {
     kind: 'map',
     land: map.stage.land,
     light: map.stage.light,
     titled,
-    // The title has gone before the second paragraph comes, so only the places of the first have to stand under it.
-    camera: cameraUnderTitle(cameraBetween(before.camera, after.camera, share), before.rooms, titled),
-    places: shown,
-    names: shown.flatMap(({ id, alpha }) => namesOf([id], alpha)),
-    joins: joinsOf(before, after, share, spotOf),
-    travel: swap(before, after, share, ({ beat }, alpha) =>
-      beat.travel === undefined
-        ? null
-        : { by: beat.travel.by, from: spotOf(beat.travel.from), to: spotOf(beat.travel.to), alpha },
-    ),
+    camera,
+    highest: highestOf(before.rooms, camera),
+    bays: map.bays,
+    places,
+    names: places.flatMap(({ id, alpha }) => nameOf(map, id, alpha)),
+    joins: joinsOf(before, after, share),
+    travel: swap(before, after, share, ({ journey }, alpha) => (journey === null ? null : { ...journey, alpha })),
     ring: swap(before, after, share, ({ beat, rooms }, alpha) =>
       beat.ring === undefined
         ? null
         : ringOf(
             beat.ring.text,
             spotOf(beat.ring.around),
-            { rooms, names: namesOf(beat.show), top: topUnder(beat) },
+            { rooms, names: beat.show.flatMap((id) => nameOf(map, id, 1)), top: topUnder(beat) },
             alpha,
           ),
     ),
@@ -267,14 +188,9 @@ export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame 
   };
 }
 
-function joinsOf(before: Moment, after: Moment, share: number, spotOf: (id: string) => MapSpot): MapFrame['joins'] {
-  const keyed = (moment: Moment) => new Map((moment.beat.joins ?? []).map((join) => [join.join('>'), join]));
-  const from = keyed(before);
-  const to = keyed(after);
-  return [...new Map([...from, ...to])].map(([key, [start, end]]) => ({
+const joinsOf = ({ joins: from }: Moment, { joins: to }: Moment, share: number): MapFrame['joins'] =>
+  [...new Map([...from, ...to])].map(([key, way]) => ({
     key,
-    from: spotOf(start),
-    to: spotOf(end),
+    way,
     drawn: mix(from.has(key) ? 1 : 0, to.has(key) ? 1 : 0, share),
   }));
-}

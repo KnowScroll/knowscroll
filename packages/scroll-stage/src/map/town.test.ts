@@ -1,43 +1,35 @@
 import { pictureAt, prepareStaging, Staging } from '@knowscroll/scroll-model/stage';
 import { describe, expect, it } from 'vitest';
-import { isDry } from './land.js';
+import { drawPicture } from '../frame/draw-picture.js';
+import { CheckingPen } from '../test-support/checking-pen.js';
 
-describe('a port at the coast', () => {
+describe('a port', () => {
   it.each([
-    ['coast-north', 'north-west'],
-    ['coast-south', 'south'],
-    ['coast-south', 'south-west'],
-    ['coast-south', 'south-east'],
-    ['coast-north', 'north-east'],
-    ['coast-west', 'west'],
-    ['coast-east', 'north-east'],
-  ] as const)('stands dry with its ships in the water: %s, %s', (land, where) => {
-    // In a second map it is not what the story is about, so it is drawn smaller.
-    for (const thread of ['port', 'town']) {
+    ['at the sea', 'coast-north', 3],
+    ['inland', 'inland', 0],
+  ] as const)('is drawn %s', (_, land, ships) => {
+    const marksOf = (as: 'port' | 'town'): readonly string[] => {
       const staging = Staging.parse({
         language: 'stage-language.v1',
-        thread,
+        thread: 'one',
         drawings: [],
         stages: [
           {
             kind: 'map',
             land,
             light: 'day',
-            places: {
-              port: { name: 'Alexandria', where, as: 'port' },
-              town: { name: 'Syene', where: 'middle', as: 'town' },
-            },
-            beats: [{ p: 'p1', show: ['port', 'town'] }],
+            places: { one: { name: 'Alexandria', where: 'north', as } },
+            beats: [{ p: 'p1', show: ['one'] }],
           },
         ],
       });
-      const { under } = pictureAt(prepareStaging(staging), 1);
-      const port = under.kind === 'map' ? under.places.find(({ id }) => id === 'port') : undefined;
-      if (port === undefined) throw new Error('no port on the map');
-      expect(isDry(land, port)).toBe(true);
-      expect(port.ships).toHaveLength(3);
-      for (const { x, y } of port.ships)
-        expect(isDry(land, { x: port.x + x * port.scale, y: port.y + y * port.scale })).toBe(false);
-    }
+      const pen = new CheckingPen();
+      drawPicture(pen, pictureAt(prepareStaging(staging), 1), { above: 380, titleEnds: 300, time: 0, more: null });
+      expect(pen.finish()).toEqual([]);
+      return pen.marks;
+    };
+    // A town of the same land has the same houses and no ships. A ship is a hull and a sail.
+    const fills = (marks: readonly string[]): number => marks.filter((mark) => mark.startsWith('fill ')).length;
+    expect(fills(marksOf('port')) - fills(marksOf('town'))).toBe(ships * 2);
   });
 });

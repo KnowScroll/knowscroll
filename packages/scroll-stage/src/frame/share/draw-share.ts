@@ -1,4 +1,4 @@
-import { sizeOnCover, STAGE_WIDTH, type SceneFrame } from '@knowscroll/scroll-model/stage';
+import { STAGE_WIDTH, type SceneFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, type Gouge } from '../../pen/marks.js';
 import { chance, clamp, ease, mix } from '../../pen/numbers.js';
 import { paintAcross } from '../../pen/paint-across.js';
@@ -90,7 +90,10 @@ function drawPaper(pen: Pen, above: number): void {
   );
 }
 
-/** The number of the side that the reader is nearer to, where the title of a cover stands until it has gone; on the way between them there is none, because none would be true. */
+/**
+ * The number of the side that the reader is nearer to, where the title of a cover stands until it has gone. On the way between them there is none,
+ * because none would be true.
+ */
 function drawNumber(pen: Pen, { from, to, share }: Share['part'], titled: number): void {
   const alpha = (1 - titled) * (from === to ? 1 : 1 - clamp(Math.min(share, 1 - share) * 7));
   if (alpha <= 0.01) return;
@@ -118,7 +121,7 @@ export function drawShare(
 ): void {
   const { above, time } = view;
   const { titled } = frame;
-  const size = mix(1, sizeOnCover(HEIGHT), titled) * sizeUnderTitle(titled, view);
+  const size = sizeUnderTitle(HEIGHT, titled, view);
   const cast = castOfYear(MEMBERS, frame);
   const walked = ease(0, 1, part.share);
   const from = reachOf(part.from);

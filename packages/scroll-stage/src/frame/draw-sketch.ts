@@ -1,4 +1,10 @@
-import { STAGE_WIDTH, wordWidth, type PlacedWords, type SketchFrame } from '@knowscroll/scroll-model/stage';
+import {
+  pastTheSides,
+  STAGE_WIDTH,
+  wordWidth,
+  type PlacedWords,
+  type SketchFrame,
+} from '@knowscroll/scroll-model/stage';
 import { inkMark } from '../pen/ink-mark.js';
 import { shape, type Spot } from '../pen/marks.js';
 import { seedOf } from '../pen/numbers.js';
@@ -41,11 +47,11 @@ export function drawSketch(pen: Pen, frame: SketchFrame, view: FrameView): void 
   const sheet = SHEETS[frame.sheet];
   drawSheet(pen, sheet, view);
   drawWords(pen, frame.number, sheet.number);
-  const size = frame.size * sizeUnderTitle(frame.titled, view);
+  const size = sizeUnderTitle(frame.height, frame.titled, view);
   pen.save();
   pen.translate(HALF_WAY * (1 - size), 0);
   pen.scale(size);
-  for (const mark of frame.marks) inkMark(pen, mark, IN_PICTURE);
+  for (const mark of frame.marks) inkMark(pen, { ...mark, paths: pastTheSides(mark.paths, size) }, IN_PICTURE);
   pen.restore();
   drawTitlePaper(pen, sheet.wash, frame.titled, view);
   const under = frame.titled === 0 || view.titleEnds === null ? Infinity : view.titleEnds - NAME_ROOM;

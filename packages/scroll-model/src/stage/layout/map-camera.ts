@@ -36,8 +36,15 @@ const FURTHEST = STAGE_WIDTH / (LAND.right - LAND.left);
  */
 export function cameraUnderTitle(camera: Camera, rooms: readonly Bounds[], titled: number): Camera {
   if (titled === 0 || rooms.length === 0) return camera;
-  const top = MIDDLE_OF_MAP.y + (boundsAround(rooms).top - camera.y) * camera.zoom;
-  const zoom = Math.max(FURTHEST, camera.zoom * mix(1, sizeOnCover(Math.max(1, -top)), titled));
+  return cameraFurther(camera, mix(1, sizeOnCover(highestOf(rooms, camera)), titled));
+}
+/** How high above the ground the highest of these reaches in the picture. */
+export const highestOf = (rooms: readonly Bounds[], { y, zoom }: Camera): number =>
+  rooms.length === 0 ? 1 : Math.max(1, -(MIDDLE_OF_MAP.y + (boundsAround(rooms).top - y) * zoom));
+
+/** The camera so much further away, as far as the land reaches. */
+export function cameraFurther(camera: Camera, size: number): Camera {
+  const zoom = Math.max(FURTHEST, camera.zoom * size);
   return {
     x: clamp(camera.x, LAND.left + SEEN.aside / zoom, LAND.right - SEEN.aside / zoom),
     y: camera.y + MIDDLE_OF_MAP.y * (1 / zoom - 1 / camera.zoom),

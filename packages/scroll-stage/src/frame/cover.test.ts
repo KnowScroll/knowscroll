@@ -56,4 +56,19 @@ describe('what stands under the title of a cover', () => {
     expect(sizeAt(0, 256)).toBeLessThan(sizeAt(0));
     expect(sizeAt(1, 256)).toBe(1);
   });
+  it('draws all of a map under a title that is longer than most', () => {
+    const north = MAP.stages[0]?.stage;
+    if (north?.kind !== 'map') throw new Error('no map');
+    const highestUnder = (titleEnds: number): number => {
+      const [move, zoom, back] = drawn(MAP, 0, titleEnds)
+        .filter((mark) => /^(translate|scale) /.test(mark))
+        .map((mark) => Number(mark.split(' ').at(-1)));
+      const spot = north.map.spots.get('one')?.y ?? NaN;
+      // The houses of a city stand about this high above its spot, for the place that the story is about.
+      return -((move ?? NaN) + (spot - 58 + (back ?? NaN)) * (zoom ?? NaN));
+    };
+    expect(highestUnder(300)).toBeLessThan(290);
+    for (const titleEnds of [270, 256, 240]) expect(highestUnder(titleEnds)).toBeLessThan(titleEnds);
+    expect(highestUnder(240)).toBeLessThan(highestUnder(300));
+  });
 });

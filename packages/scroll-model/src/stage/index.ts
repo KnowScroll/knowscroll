@@ -22,12 +22,14 @@ export * from './places.js';
 export { PATHS_IN_MARK, SKETCH_SHEET, SKETCH_TONES, type SketchTone } from './marks.js';
 export { SKETCH_LIMITS, SketchDrawing, type Course, type SketchMark, type SketchName } from './sketch.js';
 export type {
+  Bay,
   Between,
   Camera,
   MapFrame,
   MapSpot,
   MapState,
   MapTraveller,
+  MapWay,
   Picture,
   PlacedThing,
   PlacedWords,
@@ -37,15 +39,9 @@ export type {
   StageFrame,
   Support,
 } from './layout/frame.js';
-export { LAND, MIDDLE_OF_MAP } from './layout/map-camera.js';
-export {
-  MIDDLE,
-  READING_HEIGHT,
-  STAGE_WIDTH,
-  THINGS_HEIGHT,
-  fitLetters,
-  sizeOnCover,
-  wordWidth,
-} from './layout/measure.js';
+export { cameraFurther, LAND, MIDDLE_OF_MAP } from './layout/map-camera.js';
+export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, THINGS_HEIGHT, fitLetters, wordWidth } from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';
-export { COAST, wander } from './layout/shore.js';
+export { pastTheSides } from './layout/sketch.js';
+export { spotAlong } from './layout/way.js';
+export { coastOf, ISLAND, isDry } from './layout/coast.js';

@@ -1,4 +1,4 @@
-import type { MapFrame, MapSpot, MapTraveller } from '@knowscroll/scroll-model/stage';
+import { spotAlong, type MapFrame, type MapTraveller, type MapWay } from '@knowscroll/scroll-model/stage';
 import { dot, line } from '../pen/marks.js';
 import { chance, clamp } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -7,41 +7,23 @@ import type { MapColours } from './colours.js';
 
 /** Roads, wires and journeys: everything that goes from one place to another. */
 
-interface Way {
-  readonly from: MapSpot;
-  readonly bend: MapSpot;
-  readonly to: MapSpot;
-}
-const wayBetween = (from: MapSpot, to: MapSpot, rise: number): Way => ({
-  from,
-  bend: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - rise },
-  to,
-});
-const along = ({ from, bend, to }: Way, share: number): MapSpot => {
-  const rest = 1 - share;
-  return {
-    x: rest * rest * from.x + 2 * rest * share * bend.x + share * share * to.x,
-    y: rest * rest * from.y + 2 * rest * share * bend.y + share * share * to.y,
-  };
-};
-const trace = (way: Way, from: number, to: number): readonly (readonly [number, number])[] =>
+const trace = (way: MapWay, from: number, to: number): readonly (readonly [number, number])[] =>
   Array.from({ length: 25 }, (_, index) => {
-    const spot = along(way, from + ((to - from) * index) / 24);
+    const spot = spotAlong(way, from + ((to - from) * index) / 24);
     return [spot.x, spot.y] as const;
   });
 
 /** Lines that grow towards the place they lead to; small lights run along them. */
 export function drawJoins(pen: Pen, joins: MapFrame['joins'], time: number): void {
-  for (const [index, { from, to, drawn }] of joins.entries()) {
+  for (const [index, { way, drawn }] of joins.entries()) {
     if (drawn <= 0.01) continue;
-    const way = wayBetween(from, to, 16);
     pen.save();
     pen.fade(0.55);
     line(pen, trace(way, 0, drawn), YELLOW, 1.6);
     pen.restore();
     if (drawn < 0.98) continue;
     for (let each = 0; each < 2; each += 1) {
-      const { x, y } = along(way, (time * 0.16 + chance(index) + each / 2) % 1);
+      const { x, y } = spotAlong(way, (time * 0.16 + chance(index) + each / 2) % 1);
       dot(pen, x, y, 2.2, YELLOW);
     }
   }
@@ -203,9 +185,9 @@ const TRAVELLERS: Readonly<Record<MapTraveller, (pen: Pen, time: number, pale: s
 /** A journey: the way it takes, and the traveller on it. A still picture shows it a little beyond the middle. */
 export function drawTravel(pen: Pen, travel: MapFrame['travel'], time: number, colours: MapColours): void {
   if (travel === null) return;
-  const way = wayBetween(travel.from, travel.to, 34);
+  const { way } = travel;
   const share = (0.58 + time * 0.045) % 1;
-  const spot = along(way, 0.12 + share * 0.76);
+  const spot = spotAlong(way, 0.12 + share * 0.76);
   pen.save();
   pen.fade(travel.alpha);
   pen.beginPath();
@@ -213,7 +195,7 @@ export function drawTravel(pen: Pen, travel: MapFrame['travel'], time: number, c
   pen.stroke(colours.words, 1.8, [5, 6]);
   pen.fade(clamp(Math.min(share, 1 - share) * 9));
   pen.translate(spot.x, spot.y + 4);
-  if (travel.to.x < travel.from.x) pen.scale(-1.25, 1.25);
+  if (way.to.x < way.from.x) pen.scale(-1.25, 1.25);
   else pen.scale(1.25);
   TRAVELLERS[travel.by](pen, time, colours.house);
   pen.restore();

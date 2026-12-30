@@ -79,13 +79,15 @@ describe('the drawing of a sketch', () => {
           ?.split(' ')
           .slice(2)
           .map(Number) ?? [];
-      return { size: under.size, x: x ?? 0, y: y ?? 0 };
+      const size = pen.marks.find((mark) => mark.startsWith('scale'))?.split(' ')[1];
+      return { size: Number(size), x: x ?? 0, y: y ?? 0 };
     };
     const [cover, first] = [drawn(0), drawn(1)];
     expect(cover.size).toBeLessThan(1);
     expect(first.size).toBe(1);
-    expect(cover.x - 206).toBeCloseTo((first.x - 206) * cover.size, 1);
-    expect(cover.y).toBeCloseTo(first.y * cover.size, 1);
+    // The pen writes a size down with two decimals.
+    expect(cover.x - 206).toBeCloseTo((first.x - 206) * cover.size, -1);
+    expect(cover.y).toBeCloseTo(first.y * cover.size, -1);
   });
   it('keeps all of its drawing under a title that is longer than most', () => {
     /** The upper edge of the block, which is the highest thing of the picture, and where the title ends. */

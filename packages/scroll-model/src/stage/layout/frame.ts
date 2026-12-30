@@ -96,21 +96,34 @@ export interface SceneFrame {
 export type MapTraveller = NonNullable<MapBeat['travel']>['by'];
 export type MapState = NonNullable<MapPlace['state']>;
 
-/** The side on which the sea lies, seen from a place at the coast. */
-export type SeaSide = 'north' | 'east' | 'south' | 'west';
+/** From one place to another, bent so that it leads around the water. */
+export interface MapWay {
+  readonly from: MapSpot;
+  readonly bend: MapSpot;
+  readonly to: MapSpot;
+}
+/** Where the sea comes to a port: its place along the coast, how far it reaches to each side, and where the water ends there. */
+export interface Bay {
+  readonly along: number;
+  readonly half: number;
+  readonly line: number;
+}
 export interface MapFrame {
   readonly kind: 'map';
   /** 1 while the title of the cover stands over the map, 0 once it has gone. The camera stays further away until then. */
   readonly titled: number;
   readonly land: MapStage['land'];
+  readonly bays: readonly Bay[];
   readonly light: MapStage['light'];
   readonly camera: Camera;
+  /** How high above the ground its highest place reaches under the title of a cover. */
+  readonly highest: number;
   readonly places: readonly {
     readonly id: string;
     readonly as: MapPlace['as'];
     readonly x: number;
     readonly y: number;
-    /** The ships of a port, seen from its middle; any other place has none. */
+    /** The ships of a port, seen from its middle and in its own size. None where it has no water. */
     readonly ships: readonly MapSpot[];
     readonly alpha: number;
     readonly scale: number;
@@ -121,14 +134,12 @@ export interface MapFrame {
   readonly names: readonly PlacedWords[];
   readonly joins: readonly {
     readonly key: string;
-    readonly from: MapSpot;
-    readonly to: MapSpot;
+    readonly way: MapWay;
     readonly drawn: number;
   }[];
   readonly travel: {
     readonly by: MapTraveller;
-    readonly from: MapSpot;
-    readonly to: MapSpot;
+    readonly way: MapWay;
     readonly alpha: number;
   } | null;
   readonly ring: {
@@ -167,8 +178,8 @@ export interface SketchFrame {
   readonly number: PlacedWords | null;
   /** 1 while the title of the cover stands over the drawing, 0 once it has gone. What reaches up there is out of sight until then. */
   readonly titled: number;
-  /** How large it is drawn, from the middle of the ground: 1 but for a cover, where all of it stands under the title. */
-  readonly size: number;
+  /** How high its first picture reaches above the ground. On a cover all of that stands under the title. */
+  readonly height: number;
 }
 
 export type StageFrame = SceneFrame | MapFrame | SketchFrame;

@@ -1,4 +1,4 @@
-import { COAST, LAND, STAGE_WIDTH, wander, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
+import { coastOf, ISLAND, LAND, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
 import { cuts, curve, dot, gouge, type Spot } from '../pen/marks.js';
 import { series, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -8,30 +8,11 @@ type Land = MapFrame['land'];
 
 /** The map is painted larger than the picture, because the picture moves over it. */
 const SHEET = { left: LAND.left, top: LAND.top, width: LAND.right - LAND.left, height: LAND.bottom - LAND.top };
-const RIGHT = SHEET.left + SHEET.width;
+/** The land goes on past the sheet to both sides, so that nobody sees the line of its coast turn there. */
+const PAST_SHEET = 4;
+const LEFT = SHEET.left - PAST_SHEET;
+const RIGHT = SHEET.left + SHEET.width + PAST_SHEET;
 const BOTTOM = SHEET.top + SHEET.height;
-const ISLAND = { x: STAGE_WIDTH / 2, y: -190, rx: 158, ry: 122 };
-
-/** Whether a spot is dry. A town that lies in the sea gets an island of its own. */
-export function isDry(land: Land, { x, y }: MapSpot): boolean {
-  switch (land) {
-    case 'inland':
-      return true;
-    case 'open-sea':
-      return false;
-    case 'island':
-      return Math.hypot((x - ISLAND.x) / ISLAND.rx, (y - ISLAND.y) / ISLAND.ry) < 0.92;
-    case 'coast-west':
-      return x > COAST.west + wander(y) + 8;
-    case 'coast-east':
-      return x < COAST.east + wander(y) - 8;
-    case 'coast-north':
-      return y > COAST.north + wander(x) + 10;
-    case 'coast-south':
-      return y < COAST.south + wander(x) - 10;
-  }
-}
-
 /** What lies at the upper edge of the land, all along it or nearly: dry ground or sea. */
 export function groundOf(land: Land, { land: dry, sea }: MapColours): string {
   switch (land) {
@@ -48,16 +29,17 @@ export function groundOf(land: Land, { land: dry, sea }: MapColours): string {
 }
 
 /** The outline of the dry land, or nothing where there is only sea. */
-function coastline(land: Land): readonly Spot[] {
+function outlineOf(land: Land, bays: MapFrame['bays']): readonly Spot[] {
   const down = Array.from({ length: 34 }, (_, index) => SHEET.top + (index * SHEET.height) / 33);
-  const across = Array.from({ length: 30 }, (_, index) => SHEET.left + (index * SHEET.width) / 29);
+  const across = Array.from({ length: 30 }, (_, index) => LEFT + (index * (RIGHT - LEFT)) / 29);
+  const coast = (coastOf(land, bays, { across, down }) ?? []).map(({ x, y }): Spot => [x, y]);
   switch (land) {
     case 'inland':
       return [
-        [SHEET.left, SHEET.top],
+        [LEFT, SHEET.top],
         [RIGHT, SHEET.top],
         [RIGHT, BOTTOM],
-        [SHEET.left, BOTTOM],
+        [LEFT, BOTTOM],
       ];
     case 'open-sea':
       return [];
@@ -68,13 +50,13 @@ function coastline(land: Land): readonly Spot[] {
         return [ISLAND.x + Math.cos(angle) * ISLAND.rx * reach, ISLAND.y + Math.sin(angle) * ISLAND.ry * reach];
       });
     case 'coast-west':
-      return [...down.map((y): Spot => [COAST.west + wander(y), y]), [RIGHT, BOTTOM], [RIGHT, SHEET.top]];
+      return [...coast, [RIGHT, BOTTOM], [RIGHT, SHEET.top]];
     case 'coast-east':
-      return [...down.map((y): Spot => [COAST.east + wander(y), y]), [SHEET.left, BOTTOM], [SHEET.left, SHEET.top]];
+      return [...coast, [LEFT, BOTTOM], [LEFT, SHEET.top]];
     case 'coast-north':
-      return [...across.map((x): Spot => [x, COAST.north + wander(x)]), [RIGHT, BOTTOM], [SHEET.left, BOTTOM]];
+      return [...coast, [RIGHT, BOTTOM], [LEFT, BOTTOM]];
     case 'coast-south':
-      return [...across.map((x): Spot => [x, COAST.south + wander(x)]), [RIGHT, SHEET.top], [SHEET.left, SHEET.top]];
+      return [...coast, [RIGHT, SHEET.top], [LEFT, SHEET.top]];
   }
 }
 
@@ -147,19 +129,20 @@ const waves = (pen: Pen, colour: string): void => {
   );
 };
 
-/** The land without anything that people built on it. It never changes, so it is drawn once. */
-export function drawLand(pen: Pen, land: Land, light: string, colours: MapColours): void {
-  pen.sprite(`land ${land} ${light}`, SHEET, 1.1, (sheet) => {
+/** The land without anything that people built on it. It never changes while a map is seen, so it is drawn once. */
+export function drawLand(pen: Pen, { land, bays, light }: MapFrame, colours: MapColours): void {
+  const name = `land ${land} ${light} ${bays.map(({ along, line }) => `${along.toFixed(1)}:${line.toFixed(1)}`).join(' ')}`;
+  pen.sprite(name, SHEET, 1.1, (sheet) => {
     sheet.beginPath();
     sheet.rect(SHEET.left, SHEET.top, SHEET.width, SHEET.height);
     sheet.fill(land === 'inland' ? colours.land : colours.sea);
     if (land !== 'inland') waves(sheet, colours.wave);
-    const coast = coastline(land);
-    if (coast.length === 0) return;
+    const outline = outlineOf(land, bays);
+    if (outline.length === 0) return;
     sheet.save();
-    trace(sheet, coast);
+    trace(sheet, outline);
     sheet.fill(colours.land);
-    trace(sheet, coast);
+    trace(sheet, outline);
     sheet.clip();
     furrows(sheet, colours.ridge, 560, 21, 0.75);
     furrows(sheet, colours.furrow, 440, 22, 1);
@@ -167,7 +150,7 @@ export function drawLand(pen: Pen, land: Land, light: string, colours: MapColour
     drawWoods(sheet, colours.wood);
     sheet.restore();
     if (land === 'inland') return;
-    trace(sheet, coast);
+    trace(sheet, outline);
     sheet.stroke(colours.bank, 2.2);
   });
 }
