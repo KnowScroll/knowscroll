@@ -17,9 +17,11 @@ packages_whole() {
 
 # install_packages <folder>: without a list of the archive, apt needs no network and knows only these
 # files. When they do not fit this machine it refuses before it changes anything. dpkg would stop half
-# way, and after that apt installs nothing more.
+# way, and after that apt installs nothing more. No service needs a restart on a runner: that search
+# takes 5 seconds.
 install_packages() {
   local packages=("$1"/*.deb)
   [ "${#packages[@]}" -eq 0 ] ||
-    sudo apt-get -o Dir::State::Lists="$(mktemp -d)" install --yes --no-remove --no-install-recommends "${packages[@]}"
+    sudo NEEDRESTART_SUSPEND=1 apt-get -o Dir::State::Lists="$(mktemp -d)" \
+      install --yes --no-remove --no-install-recommends "${packages[@]}"
 }
