@@ -171,6 +171,7 @@ describe('personal data export (real database)', () => {
     // A module with nothing to say is not in the file: the internal ones are never named.
     expect(file.version).toBe('knowscroll-export.v1');
     expect(Object.keys(file.sections).sort()).toEqual([
+      'access',
       'experience',
       'geography',
       'identity',
