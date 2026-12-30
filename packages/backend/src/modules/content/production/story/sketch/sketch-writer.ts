@@ -10,7 +10,7 @@ import { asWritten, toDrawing } from './to-drawing.js';
 import { tooSmall } from './too-small.js';
 
 /** Draws how one thing works, as a small program. The program is run once, and only what it draws is kept. */
-export const SKETCH_WRITER_VERSION = 'sketch-writer.v4';
+export const SKETCH_WRITER_VERSION = 'sketch-writer.v5';
 
 /** Fewer marks than this is an empty sheet with something forgotten on it. */
 const LEAST_MARKS = 3;
@@ -36,7 +36,7 @@ Write one plain JavaScript function and nothing else: function draw(ctx, u) { ..
 - The sheet is ${String(width)} wide and ${String(height)} high, x to the right, y down. Its background is there already: do not paint one. Nothing important, and no name, within 16 of an edge. Water, skin, cloth or ground that has no end goes to the very edge of the sheet.
 - ctx is a 2D canvas that knows only this: fillStyle, strokeStyle, lineWidth, globalAlpha, font, textAlign, textBaseline, lineCap, lineJoin, setLineDash, save, restore, translate, rotate, scale, beginPath, moveTo, lineTo, quadraticCurveTo, bezierCurveTo, arc, ellipse, rect, closePath, fill, stroke, fillRect, strokeRect, fillText. No clip, no gradients, no shadows, no images, no Math.random.
 - Colours, and no others: black '${ink}', dark grey '${dark}', grey '${grey}', sand '${sand}' (also for the pale cuts in black), paper '${pale}', dark blue '${deep}', water '${water}', skin '${flesh}', red '${rust}', and yellow '${thread}' with '${gold}' for its shadow.
-- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. We set it on a small slip of paper, 27 high and about 10 wide for each letter: draw no box for it, leave room, and never put it over what matters, least of all over a face. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}: what the part is called, never how it is ("piston", not "narrow" or "cooler"). Never a sentence.
+- fillText writes the name of a part beside it: a word of the text, at most ${String(SKETCH_LIMITS.nameLetters)} letters. We set it on a small slip of paper, 27 high and about 10 wide for each letter: draw no box for it, leave room, and never put it over what matters, least of all over a face. Name what a stranger does not know, one or two parts in a picture, at most ${String(SKETCH_LIMITS.namesAtOnce)}: what the part is called, never how it is ("piston", not "narrow" or "cooler"). Never a sentence. A reader takes whatever lies nearest to a name for the thing it names. Where two kinds lie mixed, like ore and coal, draw a short line from the name to one of the kind it means.
 
 The shape of a program:
 const INK = '${ink}', CUT = '${sand}';
