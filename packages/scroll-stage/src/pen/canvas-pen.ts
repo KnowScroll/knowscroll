@@ -67,7 +67,7 @@ const EDGE = 0.15;
 const LARGE_LETTERS = 50;
 /** The outer ring is the border; the inner one closes the gap that a thin part of a letter leaves. */
 const RINGS = [
-  { copies: 12, reach: EDGE },
+  { copies: 32, reach: EDGE },
   { copies: 6, reach: EDGE / 2 },
 ] as const;
 /** Sprites that no frame has used for this many frames are let go. */
