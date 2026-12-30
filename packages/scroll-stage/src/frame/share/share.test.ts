@@ -8,7 +8,7 @@ const isIn = ({ x, y }: Spot, part: number): boolean => {
   return Math.hypot((x - MIDDLE.x) / rx, (y - MIDDLE.y) / ry) < 1;
 };
 /** A story that gives no year. */
-const UNDATED = { year: undefined, ofToday: false };
+const UNDATED = { year: undefined, ofToday: false, titled: 0 };
 
 const SHARES = [
   [17, 54],

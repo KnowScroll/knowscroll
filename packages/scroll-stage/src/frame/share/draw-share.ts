@@ -1,4 +1,4 @@
-import type { SceneFrame } from '@knowscroll/scroll-model/stage';
+import { sizeOnCover, STAGE_WIDTH, type SceneFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, type Gouge } from '../../pen/marks.js';
 import { chance, clamp, ease, mix } from '../../pen/numbers.js';
 import { paintAcross } from '../../pen/paint-across.js';
@@ -6,6 +6,7 @@ import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, type Tones, YELLOW_RGB } from '../../pen/tones.js';
 import { drawPerson } from '../../things/person/index.js';
 import { castOfYear, type When } from '../cast-of-year.js';
+import { drawTitlePaper } from '../sheet.js';
 import type { FrameView } from '../view.js';
 import { between, MIDDLE, type Place, placesFor, reachOf } from './places.js';
 import { drawLight, drawTownBefore, drawTownBehind } from './town.js';
@@ -17,6 +18,8 @@ const OUTSIDE: Tones = { ink: '#7E745D', cut: '#E9DCBB', mid: '#A2977F', paper: 
 const MEMBERS = ['man', 'woman', 'worker', 'lady', 'woman', 'worker', 'woman', 'boy', 'gentleman', 'old-man'] as const;
 /** How large a person is here, and how many drawings one stride is cut into. */
 const SIZE = 0.52;
+/** How high the people reach at the back, and the roofs of the largest town. */
+const HEIGHT = 300;
 const STRIDE = { length: 27, drawings: 6 };
 
 /** One person now: where they are, and whether they walk. */
@@ -87,9 +90,9 @@ function drawPaper(pen: Pen, above: number): void {
   );
 }
 
-/** The number of the side that the reader is nearer to; on the way between them there is none, because none would be true. */
-function drawNumber(pen: Pen, { from, to, share }: Share['part']): void {
-  const alpha = from === to ? 1 : 1 - clamp(Math.min(share, 1 - share) * 7);
+/** The number of the side that the reader is nearer to, where the title of a cover stands until it has gone; on the way between them there is none, because none would be true. */
+function drawNumber(pen: Pen, { from, to, share }: Share['part'], titled: number): void {
+  const alpha = (1 - titled) * (from === to ? 1 : 1 - clamp(Math.min(share, 1 - share) * 7));
   if (alpha <= 0.01) return;
   pen.save();
   pen.fade(alpha);
@@ -104,10 +107,19 @@ function drawNumber(pen: Pen, { from, to, share }: Share['part']): void {
 
 /**
  * A hundred people, some of them inside: in a walled town, or in the light. The reader may move the share, and they walk. They wear
- * the clothes of the year, and there are a hundred of them in every year: in antiquity too, in robes and plain gowns.
+ * the clothes of the year, and there are a hundred of them in every year: in antiquity too, in robes and plain gowns. Under the title of a
+ * cover they are smaller, as a sketch is.
  */
-export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, time }: FrameView, when: When): void {
-  const cast = castOfYear(MEMBERS, when);
+export function drawShare(
+  pen: Pen,
+  { part, inside, alpha }: Share,
+  view: FrameView,
+  frame: When & Pick<SceneFrame, 'titled'>,
+): void {
+  const { above, time } = view;
+  const { titled } = frame;
+  const size = mix(1, sizeOnCover(HEIGHT), titled);
+  const cast = castOfYear(MEMBERS, frame);
   const walked = ease(0, 1, part.share);
   const from = reachOf(part.from);
   const to = reachOf(part.to);
@@ -129,7 +141,10 @@ export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, tim
   pen.save();
   pen.fade(alpha);
   drawPaper(pen, above);
-  drawNumber(pen, part);
+  drawNumber(pen, part, titled);
+  pen.save();
+  pen.translate((STAGE_WIDTH / 2) * (1 - size), 0);
+  pen.scale(size);
   inTheMiddle(() => {
     if (inside === 'town') return drawTownBehind(pen, town);
     pen.glow(0, 0, town.rx * 1.5, YELLOW_RGB, 0.4);
@@ -138,5 +153,7 @@ export function drawShare(pen: Pen, { part, inside, alpha }: Share, { above, tim
   for (const one of people) if (!before(one)) drawOne(pen, one, cast);
   if (inside === 'town') inTheMiddle(() => drawTownBefore(pen, town));
   for (const one of people) if (before(one)) drawOne(pen, one, cast);
+  pen.restore();
+  drawTitlePaper(pen, PAPER, titled, view);
   pen.restore();
 }

@@ -36,6 +36,21 @@ export function isDry(land: Land, { x, y }: MapSpot): boolean {
   }
 }
 
+/** What lies at the upper edge of the land, all along it or nearly: dry ground or sea. */
+export function groundOf(land: Land, { land: dry, sea }: MapColours): string {
+  switch (land) {
+    case 'inland':
+    case 'coast-west':
+    case 'coast-east':
+    case 'coast-south':
+      return dry;
+    case 'coast-north':
+    case 'open-sea':
+    case 'island':
+      return sea;
+  }
+}
+
 /** The outline of the dry land, or nothing where there is only sea. */
 function coastline(land: Land): readonly Spot[] {
   const down = Array.from({ length: 34 }, (_, index) => SHEET.top + (index * SHEET.height) / 33);

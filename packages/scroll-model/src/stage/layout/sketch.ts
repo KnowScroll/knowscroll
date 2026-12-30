@@ -2,7 +2,7 @@ import type { SketchBeat, SketchStage } from '../language.js';
 import { SKETCH_SHEET } from '../marks.js';
 import { pathsAt, type SketchMark, type SketchName } from '../sketch.js';
 import type { PlacedWords, SketchFrame, SketchMarkFrame } from './frame.js';
-import { clamp, ease, mix, STAGE_WIDTH, THINGS_HEIGHT } from './measure.js';
+import { clamp, ease, mix, sizeOnCover, STAGE_WIDTH } from './measure.js';
 import { wayBetween, type Path, type Way } from './sketch-way.js';
 import { bigNumber, LABEL_SIZE, NAME_SIDE, nameWidth, swap } from './words.js';
 
@@ -15,8 +15,6 @@ const NEAR_EDGE = 1;
 const NAME_HALF = 13.5;
 const FOOT_OF_WORD = 6;
 const NAMES_APART = 4;
-/** On a cover a sketch reaches as high as the things of a scene do, less the edge of the paper that lies under the title. */
-const COVER_HEIGHT = THINGS_HEIGHT - 12;
 
 interface MarkInTime {
   readonly mark: SketchMark;
@@ -94,7 +92,7 @@ export function prepareSketch(stage: SketchStage): PreparedSketch {
     return { mark, paths, ways };
   });
   const moments = stage.beats.map((beat, index) => ({ beat, names: placeNames(stage.drawing.names[index] ?? []) }));
-  return { sheet: stage.sheet, marks, moments, coverSize: Math.min(1, COVER_HEIGHT / heightOf(marks)) };
+  return { sheet: stage.sheet, marks, moments, coverSize: sizeOnCover(heightOf(marks)) };
 }
 
 /** One mark on its way. What leaves is gone before what comes is whole, so that two states of one part are never seen as two parts. */

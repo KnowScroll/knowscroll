@@ -12,6 +12,10 @@ export const READING_HEIGHT = 412;
 export const THINGS_HEIGHT = 286;
 /** Room for things when a big number stands above them. */
 export const THINGS_HEIGHT_UNDER_NUMBER = 232;
+/** On a cover a picture reaches as high as the things of a scene do, less the edge of the paper that lies under the title. */
+const COVER_HEIGHT = THINGS_HEIGHT - 12;
+/** How large something that reaches this high above the ground is drawn on a cover, so that all of it stands under the title. */
+export const sizeOnCover = (height: number): number => Math.min(1, COVER_HEIGHT / height);
 /** The middle of the picture, for things that hang in it. */
 export const MIDDLE = -196;
 

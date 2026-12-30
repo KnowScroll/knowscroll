@@ -38,5 +38,13 @@ export type {
   Support,
 } from './layout/frame.js';
 export { LAND, MIDDLE_OF_MAP } from './layout/map-camera.js';
-export { MIDDLE, READING_HEIGHT, STAGE_WIDTH, THINGS_HEIGHT, fitLetters, wordWidth } from './layout/measure.js';
+export {
+  MIDDLE,
+  READING_HEIGHT,
+  STAGE_WIDTH,
+  THINGS_HEIGHT,
+  fitLetters,
+  sizeOnCover,
+  wordWidth,
+} from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';

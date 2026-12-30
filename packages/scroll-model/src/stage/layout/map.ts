@@ -3,7 +3,7 @@ import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Direction } from '../places.js';
 import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords } from './frame.js';
 import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
-import { cameraOnPlaces } from './map-camera.js';
+import { cameraOnPlaces, cameraUnderTitle } from './map-camera.js';
 import { layVillages } from './villages.js';
 import { bigNumber, swap } from './words.js';
 
@@ -119,6 +119,8 @@ interface Moment {
   readonly beat: MapBeat;
   readonly shown: ReadonlySet<string>;
   readonly states: ReadonlyMap<string, MapState>;
+  /** What its places take of the land. */
+  readonly rooms: readonly Bounds[];
   readonly camera: Camera;
 }
 export interface PreparedMap {
@@ -155,7 +157,7 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
       const [place, spot] = [stage.places[id], spots.get(id)];
       return place === undefined || spot === undefined ? [] : [roomOfPlace(place, spot, id === thread)];
     });
-    return { beat, shown: new Set(beat.show), states: new Map(states), camera: cameraOnPlaces(beat, rooms) };
+    return { beat, shown: new Set(beat.show), states: new Map(states), rooms, camera: cameraOnPlaces(beat, rooms) };
   });
   const villages = layVillages(Math.max(...stage.beats.map((beat) => beat.villages ?? 0)), [...spots.values()]);
   return { stage, thread, spots, villages, moments };
@@ -166,7 +168,14 @@ function nameOf(place: MapPlace, spot: MapSpot, alpha: number, thread: boolean):
   return { text: place.name, x: inside(spot.x), y: spot.y + (thread ? NAME.thread.below : NAME.below), size, alpha };
 }
 
-export function mapAt(map: PreparedMap, position: number): MapFrame {
+const cameraBetween = (before: Camera, after: Camera, share: number): Camera => ({
+  x: mix(before.x, after.x, share),
+  y: mix(before.y, after.y, share),
+  zoom: Math.exp(mix(Math.log(before.zoom), Math.log(after.zoom), share)),
+});
+
+/** `titled` is 1 while the title of a cover stands over it, and 0 when the title has gone. */
+export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame {
   const last = map.moments.length - 1;
   const inside = clamp(position, 0, last);
   const index = Math.min(Math.floor(inside), last);
@@ -197,11 +206,9 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
     kind: 'map',
     land: map.stage.land,
     light: map.stage.light,
-    camera: {
-      x: mix(before.camera.x, after.camera.x, share),
-      y: mix(before.camera.y, after.camera.y, share),
-      zoom: Math.exp(mix(Math.log(before.camera.zoom), Math.log(after.camera.zoom), share)),
-    },
+    titled,
+    // The title has gone before the second paragraph comes, so only the places of the first have to stand under it.
+    camera: cameraUnderTitle(cameraBetween(before.camera, after.camera, share), before.rooms, titled),
     places: shown,
     names: shown.flatMap(({ id, alpha, thread }) => {
       const place = map.stage.places[id];
