@@ -4,7 +4,8 @@
 // the code until it no longer fits a heap. Each part lints the folders it names; the last part lints the rest
 // of the tree with those folders ignored. Every file is therefore linted exactly once, with the same config, and a
 // folder added later falls into the last part instead of being skipped. Every part runs even after a failure, so one
-// run shows every finding; the command fails if any part fails.
+// run shows every finding; the command fails if any part fails. `pnpm lint` runs the parts one after another;
+// `checks/static.mjs` takes them from `lintParts` and runs them beside the other checks.
 //
 // Arguments are passed to every part (for example `pnpm lint --fix`).
 import { spawnSync } from 'node:child_process';
@@ -22,25 +23,31 @@ const PARTS = [
 const HEAP = '--max-old-space-size=6144';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = fileURLToPath(new URL('../node_modules/eslint/bin/eslint.js', import.meta.url));
-const passed = process.argv.slice(2);
 
-function runPart(label, targets) {
-  console.log(`\nlint: ${label}`);
-  const result = spawnSync(process.execPath, [HEAP, eslint, '--max-warnings', '0', ...passed, ...targets], {
-    cwd: root,
-    stdio: 'inherit',
-  });
+/** The command of each part, to be run from the root of the repository. */
+export function lintParts(passed = []) {
+  const restIgnores = PARTS.flat().flatMap((folder) => ['--ignore-pattern', `${folder}/`]);
+  return [
+    ...PARTS.map((folders) => ({ name: folders.join(', '), targets: folders })),
+    { name: 'the rest of the tree', targets: [...restIgnores, '.'] },
+  ].map(({ name, targets }) => ({
+    name,
+    command: [process.execPath, HEAP, eslint, '--max-warnings', '0', ...passed, ...targets],
+  }));
+}
+
+function runPart({ name, command: [program, ...args] }) {
+  console.log(`\nlint: ${name}`);
+  const result = spawnSync(program, args, { cwd: root, stdio: 'inherit' });
   if (result.error) console.error(result.error);
   return result.status === 0;
 }
 
-const named = PARTS.map((folders) => runPart(folders.join(', '), folders));
-const restIgnores = PARTS.flat().flatMap((folder) => ['--ignore-pattern', `${folder}/`]);
-const rest = runPart('the rest of the tree', [...restIgnores, '.']);
-const failed = [...named, rest].filter((ok) => !ok).length;
-
-if (failed > 0) {
-  console.error(`\nlint: ${failed} part(s) failed`);
-  process.exit(1);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const failed = lintParts(process.argv.slice(2)).filter((part) => !runPart(part)).length;
+  if (failed > 0) {
+    console.error(`\nlint: ${failed} part(s) failed`);
+    process.exit(1);
+  }
+  console.log('\nlint: every part passed');
 }
-console.log('\nlint: every part passed');
