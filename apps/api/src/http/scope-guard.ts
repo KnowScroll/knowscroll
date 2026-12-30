@@ -105,8 +105,12 @@ function featureGate(options: { readonly readStanding: ReadStanding; readonly lo
       }
       has = true;
     }
-    if (has) next();
-    else refuse(response, 'NOT_FOUND');
+    if (has) {
+      next();
+      return;
+    }
+    delete currentRequest()?.problemFamily;
+    refuse(response, 'NOT_FOUND');
   };
 }
 
