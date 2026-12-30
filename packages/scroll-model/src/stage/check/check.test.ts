@@ -119,7 +119,17 @@ describe('checking a staging', () => {
     ]);
     expect(faults(staging(room('wide')))).toEqual([]);
   });
-  it('never shows a hand beside a whole person: it is drawn as large as one', () => {
+  it('never shows a hand beside whole people: it is drawn as large as one', () => {
+    const meeting = (people: object) => ({
+      kind: 'scene',
+      place: 'hall',
+      light: 'day',
+      things: { lamp: { is: 'lamp' }, hand: { is: 'hand' }, people },
+      beats: [
+        { p: 'p1', shot: 'meet', left: 'people', right: 'hand' },
+        { p: 'p2', shot: 'alone', main: 'lamp' },
+      ],
+    });
     const desk = (small: object) => ({
       kind: 'scene',
       place: 'study',
@@ -133,6 +143,11 @@ describe('checking a staging', () => {
     expect(faults(staging(desk({ is: 'person' })))).toEqual([
       expect.stringMatching(/^stages\.0\.beats\.0: a hand is drawn as large as a whole person/),
     ]);
+    for (const is of ['board', 'crowd', 'rider'])
+      expect(faults(JSON.parse(JSON.stringify(staging(meeting({ is }))))).join(), is).toContain(
+        'a hand is drawn as large',
+      );
+    expect(faults(staging(meeting({ is: 'portrait' })))).toEqual([]);
     expect(faults(staging(desk({ is: 'coins' })))).toEqual([]);
   });
   it('has no rider and no board beside it either', () => {

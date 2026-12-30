@@ -1,18 +1,24 @@
 import { MIDDLE_OF_MAP, type MapFrame } from '@knowscroll/scroll-model/stage';
-import { drawIslet, drawLand, isDry } from '../map/land.js';
+import { drawIslet, drawLand, groundOf, isDry } from '../map/land.js';
 import { hut } from '../map/buildings.js';
 import { MAP_COLOURS } from '../map/colours.js';
 import { drawTown } from '../map/town.js';
 import { drawJoins, drawTravel } from '../map/ways.js';
 import { TAU } from '../pen/numbers.js';
+import { paintAcross } from '../pen/paint-across.js';
 import type { Pen } from '../pen/pen.js';
 import { drawWords } from './draw-words.js';
+import { drawTitlePaper } from './sheet.js';
 import type { FrameView } from './view.js';
 
 /** Places seen from above: the land, what is built on it, who travels over it, and the names. */
-export function drawMap(pen: Pen, frame: MapFrame, { time }: FrameView): void {
+export function drawMap(pen: Pen, frame: MapFrame, view: FrameView): void {
+  const { time, above } = view;
   const colours = MAP_COLOURS[frame.light];
   const { x, y, zoom } = frame.camera;
+  const ground = groundOf(frame.land, colours);
+  // While the camera is far away for the title of a cover, the picture may reach higher than the land is drawn.
+  paintAcross(pen, ground, -above - 2, above + 2);
   pen.save();
   pen.translate(MIDDLE_OF_MAP.x, MIDDLE_OF_MAP.y);
   pen.scale(zoom);
@@ -40,6 +46,7 @@ export function drawMap(pen: Pen, frame: MapFrame, { time }: FrameView): void {
   for (const name of frame.names) drawWords(pen, name, colours.words, colours.around);
   if (frame.ring !== null) drawWords(pen, frame.ring.words, colours.words, colours.around);
   pen.restore();
+  drawTitlePaper(pen, ground, frame.titled, view);
   drawWords(pen, frame.number, colours.number);
 }
 

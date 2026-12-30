@@ -196,12 +196,20 @@ const EMPTY: Composition = {
   share: null,
 };
 
-/** Moves the picture close to one point of a thing. The ground may leave the picture, but no gap may open under it. */
-function closeTo(composition: Composition, kind: Kind, part: string | undefined): Composition {
+/** Whether it takes more room to the side now than it does upright: somebody lies, falls or bends. */
+const isWide = (scene: Scene, { id, kind }: Item): boolean => scene.state(id) in kind.wideWhen;
+
+/**
+ * Moves the picture close to one point of a thing. The ground may leave the picture, but no gap may open under it. The parts are where they are
+ * on somebody upright, so of somebody who lies or bends all is shown, from side to side.
+ */
+function closeTo(composition: Composition, { kind }: Item, wide: boolean, part: string | undefined): Composition {
   const main = composition.things[0];
   if (main === undefined) return composition;
-  const [across, up] = (part === undefined ? undefined : kind.parts[part]) ?? [0.5, 0.55];
-  const zoom = part === undefined ? 1.5 : 2.2;
+  const spot = part === undefined || wide ? undefined : kind.parts[part];
+  const [across, up] = spot ?? [0.5, 0.55];
+  const near = spot === undefined ? 1.5 : 2.2;
+  const zoom = wide ? Math.min(near, USABLE_WIDTH / (kind.width * main.scale)) : near;
   return {
     ...composition,
     camera: {
@@ -219,10 +227,11 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
   switch (beat.shot) {
     case 'alone':
     case 'close': {
-      const kind = kindNow(scene, beat.main);
-      const alone = row(scene, [item(scene, beat.main)], { room: { width: 330, height, gap: 0, most: 4.6 } });
+      const main = item(scene, beat.main);
+      const alone = row(scene, [main], { room: { width: 330, height, gap: 0, most: 4.6 } });
       // Under a big number there is no room to come closer.
-      if (beat.shot === 'close') return beat.number === undefined ? closeTo(alone, kind, beat.part) : alone;
+      if (beat.shot === 'close' && beat.number !== undefined) return alone;
+      if (beat.shot === 'close') return closeTo(alone, main, isWide(scene, main), beat.part);
       return { ...alone, journey: beat.main };
     }
     case 'meet':
@@ -252,7 +261,7 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
       const parts = beat.things.map((id) => item(scene, id));
       const lined = row(scene, parts, { room: { ...wide, gap: 10, most: 3.4 } });
       // In a slot as wide as the others, somebody who lies would be half as large as those who stand.
-      if (parts.some(({ id, kind }) => scene.state(id) in kind.wideWhen)) return lined;
+      if (parts.some((part) => isWide(scene, part))) return lined;
       return {
         ...lined,
         // In a row to be read, a cup counts as much as a house: each fills its own share of the width.

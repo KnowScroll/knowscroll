@@ -38,19 +38,24 @@ export const boundsAround = (all: readonly Bounds[]): Bounds => ({
   bottom: Math.max(...all.map(({ bottom }) => bottom)),
 });
 
+/** How far these paths reach, x and y in turn in halves of a unit. A path may hold more values than a function takes as arguments. */
+function boundsOfPaths(paths: readonly (readonly number[])[]): Bounds {
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const path of paths)
+    path.forEach((value, index) => {
+      const at = value / 2;
+      if (index % 2 === 0) [left, right] = [Math.min(left, at), Math.max(right, at)];
+      else [top, bottom] = [Math.min(top, at), Math.max(bottom, at)];
+    });
+  return { left, top, right, bottom };
+}
+
 /** The part of the sheet that a thing fills, in units of the sheet. A line reaches half its width past its points. */
 export const boundsOf = (marks: readonly StillMark[]): Bounds =>
   boundsAround(
     marks.map((mark) => {
       const beyond = mark.ink === 'line' ? mark.width / 2 : 0;
-      const values = mark.paths.flat();
-      const across = values.filter((_, index) => index % 2 === 0).map((value) => value / 2);
-      const down = values.filter((_, index) => index % 2 === 1).map((value) => value / 2);
-      return {
-        left: Math.min(...across) - beyond,
-        right: Math.max(...across) + beyond,
-        top: Math.min(...down) - beyond,
-        bottom: Math.max(...down) + beyond,
-      };
+      const { left, top, right, bottom } = boundsOfPaths(mark.paths);
+      return { left: left - beyond, top: top - beyond, right: right + beyond, bottom: bottom + beyond };
     }),
   );

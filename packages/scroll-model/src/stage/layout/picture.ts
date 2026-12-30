@@ -44,7 +44,7 @@ function frameOf(stage: PreparedStage, position: number, slide: number, titled =
     case 'scene':
       return sceneAt(stage.scene, position, slide);
     case 'map':
-      return mapAt(stage.map, position);
+      return mapAt(stage.map, position, titled);
     case 'sketch':
       return sketchAt(stage.sketch, position, titled);
   }
@@ -54,8 +54,8 @@ function frameOf(stage: PreparedStage, position: number, slide: number, titled =
 const TEAR = { from: 0.22, to: 0.8 } as const;
 
 /**
- * On the cover the title stands where a big number would, or the moon, and where a sketch may reach that was drawn for the whole sheet.
- * They come when the title has gone, and the sketch grows to its full size.
+ * On the cover the title stands where a big number would, or the moon, and where a sketch or a map may reach that has the whole height.
+ * They come when the title has gone, and the sketch and the map grow to their full size.
  */
 const TITLE_GOES = { from: 0.55, to: 0.95 } as const;
 /** 1 while the title of the cover stands over the picture, 0 when it has gone. */

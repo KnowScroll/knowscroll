@@ -2,7 +2,7 @@ import { boundsAround, type Bounds } from '../drawing.js';
 import type { MapBeat } from '../language.js';
 import { cameraOn, headOf } from './camera.js';
 import type { Camera, MapSpot } from './frame.js';
-import { clamp, STAGE_WIDTH } from './measure.js';
+import { clamp, mix, sizeOnCover, STAGE_WIDTH } from './measure.js';
 
 export const MIDDLE_OF_MAP: MapSpot = { x: STAGE_WIDTH / 2, y: -206 };
 const WHOLE: Camera = { ...MIDDLE_OF_MAP, zoom: 1 };
@@ -24,6 +24,23 @@ export function cameraOnPlaces(beat: MapBeat, rooms: readonly Bounds[]): Camera 
   return {
     x: clamp(x, LAND.left + SEEN.aside / zoom, LAND.right - SEEN.aside / zoom),
     y: clamp(y, LAND.top + SEEN.above / zoom, LAND.bottom - SEEN.below / zoom),
+    zoom,
+  };
+}
+
+/** The furthest away that the camera goes: the land is only so wide. */
+const FURTHEST = STAGE_WIDTH / (LAND.right - LAND.left);
+/**
+ * The camera while the title of a cover stands over the map: so far away that the places end under it. What lies at the lower edge of the picture
+ * stays there, so the map grows from the ground up when the title goes.
+ */
+export function cameraUnderTitle(camera: Camera, rooms: readonly Bounds[], titled: number): Camera {
+  if (titled === 0 || rooms.length === 0) return camera;
+  const top = MIDDLE_OF_MAP.y + (boundsAround(rooms).top - camera.y) * camera.zoom;
+  const zoom = Math.max(FURTHEST, camera.zoom * mix(1, sizeOnCover(Math.max(1, -top)), titled));
+  return {
+    x: clamp(camera.x, LAND.left + SEEN.aside / zoom, LAND.right - SEEN.aside / zoom),
+    y: camera.y + MIDDLE_OF_MAP.y * (1 / zoom - 1 / camera.zoom),
     zoom,
   };
 }

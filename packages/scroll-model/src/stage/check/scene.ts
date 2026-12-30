@@ -13,7 +13,7 @@ import { STAGE_LIMITS } from '../language.js';
 import { PLACE_NAMES, PLACES, settingOf, type PlaceEntry } from '../places.js';
 import type { Faults } from './fault.js';
 import type { StagedParagraph } from './fault.js';
-import { misfitsInRow } from './row.js';
+import { misfitsInRow, PEOPLE } from './row.js';
 import { saysNumber, saysWords } from './said.js';
 
 /** The things a beat names, by slot. A `hold` or a `quote` names none: what stood there stays. */
@@ -170,15 +170,15 @@ function checkRow(ids: readonly string[], stage: SceneStage, faults: Faults): vo
   });
 }
 
-/** A hand is as large as a whole person. Beside one it is a giant's, cut off at the wrist. */
+/** A hand is as large as a whole person. Beside people it is a giant's, cut off at the wrist. */
 function checkHand(ids: readonly string[], { things }: SceneStage, faults: Faults): void {
   const names = ids
     .map((id) => things[id])
     .map((thing) => (thing !== undefined && 'is' in thing ? thing.is : undefined));
-  const hasPeople = names.some((name) => name === 'person' || name === 'crowd' || name === 'rider');
+  const hasPeople = names.some((name) => name !== undefined && PEOPLE.includes(name));
   faults.need(
     !names.includes('hand') || !hasPeople,
-    'a hand is drawn as large as a whole person, so never both in one picture: let the person do it, or show the hand alone with the thing',
+    'a hand is drawn as large as a whole person, so never beside people: let them do it, or show the hand alone with the thing',
   );
 }
 

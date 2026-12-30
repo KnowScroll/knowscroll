@@ -219,12 +219,3 @@ export const Staging = z.strictObject({
   drawings: z.array(Drawing).max(6),
 });
 export type Staging = z.infer<typeof Staging>;
-
-/** The beats of all stages in reading order, each with its stage. */
-export function beatsOf(
-  staging: Pick<Staging, 'stages'>,
-): readonly { readonly stage: number; readonly beat: number; readonly p: string }[] {
-  return staging.stages.flatMap((stage, stageIndex) =>
-    stage.beats.map((beat, beatIndex) => ({ stage: stageIndex, beat: beatIndex, p: beat.p })),
-  );
-}

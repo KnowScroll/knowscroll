@@ -151,7 +151,12 @@ export function readSketch(
   if (recorded.kind === 'stopped')
     return { ok: false, faults: [{ at: 'the program', problem: `it stops: ${recorded.why}` }] };
   const text = textOf(story);
-  const drawn = recorded.pictures.map((commands) => withNames(replay(commands), () => true));
+  const replayed = recorded.pictures.map(replay);
+  const tooMuch = replayed.flatMap(({ tooMuch }, u): Fault[] =>
+    tooMuch === null ? [] : [{ at: `u = ${String(u)}`, problem: tooMuch }],
+  );
+  if (tooMuch.length > 0) return { ok: false, faults: tooMuch };
+  const drawn = replayed.map((picture) => withNames(picture, () => true));
   const pictures = slips === 'told' ? drawn : drawn.map((picture) => withoutWrongNames(picture, text));
   const faults = [
     ...pictureFaults(pictures),

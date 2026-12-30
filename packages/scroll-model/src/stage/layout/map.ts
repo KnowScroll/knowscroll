@@ -3,7 +3,8 @@ import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Direction } from '../places.js';
 import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords } from './frame.js';
 import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
-import { cameraOnPlaces } from './map-camera.js';
+import { cameraOnPlaces, cameraUnderTitle } from './map-camera.js';
+import { ringOf } from './map-ring.js';
 import { layVillages } from './villages.js';
 import { bigNumber, swap } from './words.js';
 
@@ -15,6 +16,8 @@ const BETWEEN_NAMES = 12;
 const EDGE = { left: 56, right: STAGE_WIDTH - 56, top: -318, bottom: -44 };
 /** A big number takes the top of the picture; every place then lies below it. */
 const TOP_UNDER_NUMBER = -226;
+
+const topUnder = ({ number }: MapBeat): number => (number === undefined ? EDGE.top : TOP_UNDER_NUMBER);
 
 const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   middle: [0, 0],
@@ -119,6 +122,8 @@ interface Moment {
   readonly beat: MapBeat;
   readonly shown: ReadonlySet<string>;
   readonly states: ReadonlyMap<string, MapState>;
+  /** What its places take of the land. */
+  readonly rooms: readonly Bounds[];
   readonly camera: Camera;
 }
 export interface PreparedMap {
@@ -155,7 +160,7 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
       const [place, spot] = [stage.places[id], spots.get(id)];
       return place === undefined || spot === undefined ? [] : [roomOfPlace(place, spot, id === thread)];
     });
-    return { beat, shown: new Set(beat.show), states: new Map(states), camera: cameraOnPlaces(beat, rooms) };
+    return { beat, shown: new Set(beat.show), states: new Map(states), rooms, camera: cameraOnPlaces(beat, rooms) };
   });
   const villages = layVillages(Math.max(...stage.beats.map((beat) => beat.villages ?? 0)), [...spots.values()]);
   return { stage, thread, spots, villages, moments };
@@ -166,7 +171,14 @@ function nameOf(place: MapPlace, spot: MapSpot, alpha: number, thread: boolean):
   return { text: place.name, x: inside(spot.x), y: spot.y + (thread ? NAME.thread.below : NAME.below), size, alpha };
 }
 
-export function mapAt(map: PreparedMap, position: number): MapFrame {
+const cameraBetween = (before: Camera, after: Camera, share: number): Camera => ({
+  x: mix(before.x, after.x, share),
+  y: mix(before.y, after.y, share),
+  zoom: Math.exp(mix(Math.log(before.zoom), Math.log(after.zoom), share)),
+});
+
+/** `titled` is 1 while the title of a cover stands over it, and 0 when the title has gone. */
+export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame {
   const last = map.moments.length - 1;
   const inside = clamp(position, 0, last);
   const index = Math.min(Math.floor(inside), last);
@@ -175,6 +187,11 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
   if (before === undefined || after === undefined) throw new Error('a map without beats');
   const share = ease((inside - index - 0.18) / 0.64);
   const spotOf = (id: string): MapSpot => map.spots.get(id) ?? CENTRE;
+  const namesOf = (ids: readonly string[], alpha = 1): readonly PlacedWords[] =>
+    ids.flatMap((id) => {
+      const place = map.stage.places[id];
+      return place === undefined ? [] : [nameOf(place, spotOf(id), alpha, id === map.thread)];
+    });
   const places = Object.entries(map.stage.places).map(([id, place], order) => {
     const state: Between<MapState> = {
       from: before.states.get(id) ?? 'quiet',
@@ -197,34 +214,30 @@ export function mapAt(map: PreparedMap, position: number): MapFrame {
     kind: 'map',
     land: map.stage.land,
     light: map.stage.light,
-    camera: {
-      x: mix(before.camera.x, after.camera.x, share),
-      y: mix(before.camera.y, after.camera.y, share),
-      zoom: Math.exp(mix(Math.log(before.camera.zoom), Math.log(after.camera.zoom), share)),
-    },
+    titled,
+    // The title has gone before the second paragraph comes, so only the places of the first have to stand under it.
+    camera: cameraUnderTitle(cameraBetween(before.camera, after.camera, share), before.rooms, titled),
     places: shown,
-    names: shown.flatMap(({ id, alpha, thread }) => {
-      const place = map.stage.places[id];
-      return place === undefined ? [] : [nameOf(place, spotOf(id), alpha, thread)];
-    }),
+    names: shown.flatMap(({ id, alpha }) => namesOf([id], alpha)),
     joins: joinsOf(before, after, share, spotOf),
     travel: swap(before, after, share, ({ beat }, alpha) =>
       beat.travel === undefined
         ? null
         : { by: beat.travel.by, from: spotOf(beat.travel.from), to: spotOf(beat.travel.to), alpha },
     ),
-    ring: swap(before, after, share, ({ beat }, alpha) =>
-      beat.ring === undefined ? null : ringOf(beat.ring.text, spotOf(beat.ring.around), alpha),
+    ring: swap(before, after, share, ({ beat, rooms }, alpha) =>
+      beat.ring === undefined
+        ? null
+        : ringOf(
+            beat.ring.text,
+            spotOf(beat.ring.around),
+            { rooms, names: namesOf(beat.show), top: topUnder(beat) },
+            alpha,
+          ),
     ),
     villages: map.villages.slice(0, Math.round(mix(before.beat.villages ?? 0, after.beat.villages ?? 0, share))),
     number: swap(before, after, share, (moment, alpha) => bigNumber(moment.beat.number, alpha)),
   };
-}
-
-const RING = { rx: 186, ry: 146 };
-function ringOf(text: string, spot: MapSpot, alpha: number): MapFrame['ring'] {
-  const size = fitLetters(text, 150, 15);
-  return { ...spot, ...RING, alpha, words: { text, x: spot.x, y: Math.min(spot.y + RING.ry + 5, -12), size, alpha } };
 }
 
 function joinsOf(before: Moment, after: Moment, share: number, spotOf: (id: string) => MapSpot): MapFrame['joins'] {

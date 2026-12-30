@@ -98,6 +98,8 @@ export type MapState = NonNullable<MapPlace['state']>;
 
 export interface MapFrame {
   readonly kind: 'map';
+  /** 1 while the title of the cover stands over the map, 0 once it has gone. The camera stays further away until then. */
+  readonly titled: number;
   readonly land: MapStage['land'];
   readonly light: MapStage['light'];
   readonly camera: Camera;

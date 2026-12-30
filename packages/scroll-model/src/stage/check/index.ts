@@ -131,7 +131,7 @@ function checkChanges(stage: Stage, faults: Faults): void {
     still = sameAs(beat, before) ? still + 1 : 0;
     const where = faults.at('beats', index);
     if (stage.kind === 'scene')
-      where.need(still === 0, 'this picture is the same as the one before: change something, or use hold');
+      where.need(still === 0, 'this picture is the same as the one before: show what this paragraph tells');
     else where.need(still <= STAGE_LIMITS.holdsInARow, tooStill);
   });
 }

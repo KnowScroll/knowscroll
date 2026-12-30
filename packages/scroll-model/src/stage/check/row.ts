@@ -8,8 +8,8 @@ const ABOVE_A_ROOM = 3;
 /** As long as somebody who lies in it. In a slot as wide as a person who stands, it would be a doll's. */
 const LONG: readonly ThingName[] = ['bed'];
 
-/** In a crowd they are drawn small, so it is a misfit itself. */
-const PEOPLE: readonly ThingName[] = ['person', 'board', 'rider'];
+/** The things that are whole people. A portrait is only a head. */
+export const PEOPLE: readonly ThingName[] = ['person', 'crowd', 'board', 'rider'];
 
 function isTooTall(name: ThingName): boolean {
   const { size, outside }: ThingEntry = THINGS[name];
@@ -25,6 +25,7 @@ export function misfitsInRow(names: readonly ThingName[]): ReadonlySet<ThingName
   const withPeople = names.some((name) => PEOPLE.includes(name));
   return new Set(
     names.filter(
+      // In a crowd people are drawn small, so it is a misfit itself.
       (name) => name === 'crowd' || (withPeople && !PEOPLE.includes(name) && (LONG.includes(name) || isTooTall(name))),
     ),
   );
