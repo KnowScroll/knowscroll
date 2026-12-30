@@ -441,3 +441,10 @@ test('what checks.yml reads from a cache, only caches.yml saves, under the same 
     '.github/workflows/native.yml',
   ]);
 });
+
+test('the job that builds the release uses no saved package', () => {
+  const workflow = real.read('.github/workflows/checks.yml');
+  const job = workflow.slice(workflow.indexOf('\n  release:\n') + 1).split(/\n(?= {2}\S)/)[0];
+  assert.match(job, /uses: \.\/\.github\/actions\/workspace\n +with:\n +store: none\n/);
+  assert.doesNotMatch(job, /actions\/cache/);
+});

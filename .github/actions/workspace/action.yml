@@ -2,6 +2,12 @@ name: workspace
 description: >-
   pnpm and Node in the versions this repository pins, and the pnpm store as `dev` last saved it. It
   saves nothing: caches.yml does. Without a saved store, `pnpm install` downloads what it needs.
+inputs:
+  store:
+    description: >-
+      Say `none` for a job whose output is released. pnpm does not notice a file that was changed in
+      its store, so such a job downloads every package and checks it against the lockfile.
+    default: saved
 outputs:
   key:
     description: The name the store of this lockfile is saved under
@@ -23,6 +29,7 @@ runs:
         node-version: 22.23.0
     - name: The pnpm store that dev saved
       id: store
+      if: inputs.store == 'saved'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/ks-dev/pnpm-store

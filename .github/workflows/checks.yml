@@ -594,6 +594,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/workspace
+        with:
+          store: none
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Build packages, API and worker (nest build), as the build job does
