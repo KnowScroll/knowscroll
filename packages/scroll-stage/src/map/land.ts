@@ -1,4 +1,4 @@
-import { LAND, STAGE_WIDTH, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
+import { COAST, LAND, STAGE_WIDTH, wander, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
 import { cuts, curve, dot, gouge, type Spot } from '../pen/marks.js';
 import { series, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -10,10 +10,6 @@ type Land = MapFrame['land'];
 const SHEET = { left: LAND.left, top: LAND.top, width: LAND.right - LAND.left, height: LAND.bottom - LAND.top };
 const RIGHT = SHEET.left + SHEET.width;
 const BOTTOM = SHEET.top + SHEET.height;
-/** The coast wanders by this much around its line. */
-const wander = (along: number): number =>
-  9 * Math.sin(along * 0.031) + 6 * Math.sin(along * 0.083 + 2) + 3 * Math.sin(along * 0.21);
-const COAST = { west: 74, east: STAGE_WIDTH - 74, north: -290, south: -78 };
 const ISLAND = { x: STAGE_WIDTH / 2, y: -190, rx: 158, ry: 122 };
 
 /** Whether a spot is dry. A town that lies in the sea gets an island of its own. */

@@ -1,14 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { THING_NAMES, THINGS } from '../catalogue/index.js';
-import { STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
-import { DIRECTIONS, PLACE_NAMES, PLACES } from '../places.js';
+import { LANDS, STAGE_LIMITS, Staging, type MapStage, type SceneBeat } from '../language.js';
+import { DIRECTIONS, PLACE_NAMES, PLACES, type Direction } from '../places.js';
 import { MANCHESTER_STAGING } from '../test-support/manchester.js';
 import type { PlacedThing, SceneFrame } from './frame.js';
 import { kindOf } from './kind.js';
 import { layPlaces } from './map.js';
 import { READING_HEIGHT, STAGE_WIDTH, wordWidth } from './measure.js';
 import { pictureAt, prepareStaging } from './picture.js';
+import { COAST, wander } from './shore.js';
 
 const IDS = ['one', 'two', 'three', 'four', 'five'] as const;
 const thing = fc.constantFrom(...THING_NAMES).map((is) => ({ is }));
@@ -371,17 +372,42 @@ describe('a map', () => {
     });
   });
 
+  it('puts a port at the sea of its land, and other places where they were', () => {
+    const at = (land: MapStage['land'], where: Direction, as: 'port' | 'town') =>
+      layPlaces(
+        { here: { name: 'Alexandria', where, as }, there: { name: 'Syene', where: 'south', as: 'town' } },
+        { land },
+      );
+    const shore = {
+      x: expect.any(Number) as number,
+      y: COAST.north + 11 + wander(at('coast-north', 'north', 'town').get('here')?.x ?? 0),
+    };
+    expect(at('coast-north', 'north', 'port').get('here')).toEqual(shore);
+    expect(at('coast-north', 'north', 'port').get('there')).toEqual(at('inland', 'north', 'port').get('there'));
+    const east = at('coast-east', 'middle', 'port').get('here');
+    expect(east?.x).toBeCloseTo(COAST.east + wander(east?.y ?? 0) - 11);
+    for (const [land, where, as] of [
+      ['inland', 'north', 'port'],
+      ['coast-north', 'north', 'town'],
+      // A port in the south of a land whose sea lies north is one on a river. The other place is not to end up south of it.
+      ['coast-north', 'south-west', 'port'],
+      ['coast-south', 'middle', 'port'],
+    ] as const)
+      expect(at(land, where, as)).toEqual(at('inland', where, as));
+  });
+
   it('keeps the names of its places apart, however long they are', () => {
     const place = fc.record({
       name: fc.constantFrom('Bury', 'Portsmouth', 'Old Faithful', 'Kepler Cascades', 'Manchester', 'Rouen'),
       where: fc.constantFrom(...DIRECTIONS),
-      as: fc.constant('town' as const),
+      as: fc.constantFrom('town' as const, 'port' as const),
     });
     fc.assert(
       fc.property(
         fc.array(place, { minLength: 2, maxLength: STAGE_LIMITS.mapPlaces }),
         fc.boolean(),
-        (all, numbered) => {
+        fc.constantFrom(...LANDS),
+        (all, numbered, land) => {
           const places = Object.fromEntries(all.map((each, index) => [`place-${index}`, each]));
           const staging = Staging.parse({
             language: 'stage-language.v1',
@@ -390,7 +416,7 @@ describe('a map', () => {
             stages: [
               {
                 kind: 'map',
-                land: 'inland',
+                land,
                 light: 'day',
                 places,
                 beats: [{ p: 'p1', show: Object.keys(places), ...(numbered ? { number: '184' } : {}) }],

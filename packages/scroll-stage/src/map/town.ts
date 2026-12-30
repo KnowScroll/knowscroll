@@ -69,7 +69,10 @@ function drawHouses(pen: Pen, { as, seed }: Town, colours: MapColours): void {
   );
 }
 
-function drawLandmark(pen: Pen, { as }: Town, lit: number, colours: MapColours): void {
+/** How tall the ships of a port are, one after the other. */
+const MASTS = [21, 25, 19] as const;
+
+function drawLandmark(pen: Pen, { as, ships }: Town, lit: number, colours: MapColours): void {
   switch (as) {
     case 'castle':
       return keep(pen, 0, 2, colours);
@@ -78,9 +81,10 @@ function drawLandmark(pen: Pen, { as }: Town, lit: number, colours: MapColours):
       peak(pen, 17, 4, 0.5, colours);
       return peak(pen, 2, 6, 1, colours);
     case 'port':
-      mast(pen, -20, 12, 21, colours);
-      mast(pen, -4, 15, 25, colours);
-      return mast(pen, 14, 13, 19, colours);
+      ships.forEach(({ x, y }, index) => {
+        mast(pen, x, y, MASTS[index % MASTS.length] ?? MASTS[0], colours);
+      });
+      return;
     case 'camp':
       for (const { x, y } of spread(9, 25, 9, 0.6)) tent(pen, x, y + 3, 1, colours);
       return;

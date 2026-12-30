@@ -48,3 +48,4 @@ export {
   wordWidth,
 } from './layout/measure.js';
 export { pictureAt, prepareStaging, type PreparedStaging } from './layout/picture.js';
+export { COAST, wander } from './layout/shore.js';

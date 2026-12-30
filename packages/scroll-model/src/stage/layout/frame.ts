@@ -96,6 +96,8 @@ export interface SceneFrame {
 export type MapTraveller = NonNullable<MapBeat['travel']>['by'];
 export type MapState = NonNullable<MapPlace['state']>;
 
+/** The side on which the sea lies, seen from a place at the coast. */
+export type SeaSide = 'north' | 'east' | 'south' | 'west';
 export interface MapFrame {
   readonly kind: 'map';
   /** 1 while the title of the cover stands over the map, 0 once it has gone. The camera stays further away until then. */
@@ -108,6 +110,8 @@ export interface MapFrame {
     readonly as: MapPlace['as'];
     readonly x: number;
     readonly y: number;
+    /** The ships of a port, seen from its middle; any other place has none. */
+    readonly ships: readonly MapSpot[];
     readonly alpha: number;
     readonly scale: number;
     readonly state: Between<MapState>;

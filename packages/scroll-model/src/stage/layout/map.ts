@@ -1,10 +1,11 @@
 import type { Bounds } from '../drawing.js';
 import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Direction } from '../places.js';
-import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords } from './frame.js';
+import type { Between, Camera, MapFrame, MapSpot, MapState, PlacedWords, SeaSide } from './frame.js';
 import { clamp, ease, fitLetters, mix, STAGE_MARGIN, STAGE_WIDTH, wordWidth } from './measure.js';
 import { cameraOnPlaces, cameraUnderTitle } from './map-camera.js';
 import { ringOf } from './map-ring.js';
+import { shipsOf, shoreNear } from './shore.js';
 import { layVillages } from './villages.js';
 import { bigNumber, swap } from './words.js';
 
@@ -93,10 +94,34 @@ function inRows(spots: readonly Laid[], top: number): readonly Laid[] {
   }).flat();
 }
 
+const OPPOSITE: Readonly<Record<SeaSide, SeaSide>> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+const AT_THE_SEA: ReadonlySet<MapPlace['as']> = new Set(['port', 'lighthouse']);
+/**
+ * A port in the middle of dry land would be false, so it goes to the coast. It stays where its direction puts it when that says it lies away from
+ * the sea, or when it would cover another place there.
+ */
+function toTheShore(
+  spots: readonly Laid[],
+  places: Readonly<Record<string, MapPlace>>,
+  { land, top }: { readonly land: MapStage['land']; readonly top: number },
+): readonly Laid[] {
+  return spots.reduce<readonly Laid[]>((laid, spot) => {
+    const [place, shore] = [places[spot.id], shoreNear(land, spot)];
+    if (place === undefined || shore === null || !AT_THE_SEA.has(place.as)) return laid;
+    if (place.where.includes(OPPOSITE[shore.sea]) || shore.spot.y < top) return laid;
+    const moved = laid.map((each) => (each.id === spot.id ? { ...each, ...shore.spot } : each));
+    return isClear(moved) ? moved : laid;
+  }, spots);
+}
+
 /** Puts the places by their directions, then pushes apart those that would cover each other. */
 export function layPlaces(
   places: Readonly<Record<string, MapPlace>>,
-  { thread, top = EDGE.top }: { readonly thread?: string; readonly top?: number } = {},
+  {
+    thread,
+    top = EDGE.top,
+    land = 'inland',
+  }: { readonly thread?: string; readonly top?: number; readonly land?: MapStage['land'] } = {},
 ): ReadonlyMap<string, MapSpot> {
   const centre = Math.max(CENTRE.y, (top + EDGE.bottom) / 2);
   const spots = Object.entries(places).map(([id, place]): Moving => {
@@ -114,7 +139,7 @@ export function layPlaces(
       spot.y = clamp(spot.y, top, EDGE.bottom);
     }
   }
-  const laid = isClear(spots) ? spots : inRows(spots, top);
+  const laid = toTheShore(isClear(spots) ? spots : inRows(spots, top), places, { land, top });
   return new Map(laid.map(({ id, x, y }) => [id, { x, y }]));
 }
 
@@ -150,7 +175,7 @@ function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean): Bounds {
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
   const numbered = stage.beats.some((beat) => beat.number !== undefined);
-  const spots = layPlaces(stage.places, { thread, top: numbered ? TOP_UNDER_NUMBER : EDGE.top });
+  const spots = layPlaces(stage.places, { thread, top: numbered ? TOP_UNDER_NUMBER : EDGE.top, land: stage.land });
   const states = new Map<string, MapState>(
     Object.entries(stage.places).map(([id, place]) => [id, place.state ?? 'quiet']),
   );
@@ -193,6 +218,7 @@ export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame 
       return place === undefined ? [] : [nameOf(place, spotOf(id), alpha, id === map.thread)];
     });
   const places = Object.entries(map.stage.places).map(([id, place], order) => {
+    const scale = id === map.thread ? THREAD_SCALE : 1;
     const state: Between<MapState> = {
       from: before.states.get(id) ?? 'quiet',
       to: after.states.get(id) ?? 'quiet',
@@ -203,7 +229,8 @@ export function mapAt(map: PreparedMap, position: number, titled = 0): MapFrame 
       as: place.as,
       ...spotOf(id),
       alpha: mix(before.shown.has(id) ? 1 : 0, after.shown.has(id) ? 1 : 0, share),
-      scale: id === map.thread ? THREAD_SCALE : 1,
+      scale,
+      ships: place.as === 'port' ? shipsOf(map.stage.land, spotOf(id), scale) : [],
       state,
       thread: id === map.thread,
       seed: order + 1,
