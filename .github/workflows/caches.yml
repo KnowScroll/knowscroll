@@ -1,6 +1,9 @@
-# The one place that saves caches: the pnpm store, the browser of the web smoke, and ffmpeg. It runs
-# the same actions as checks.yml and saves what was not there yet. Everybody else only reads. A cache
-# is found only under the same key and the same `path` lines as in those actions.
+# Saves what checks.yml reads and never saves itself: the pnpm store, the browser of the web smoke, and
+# ffmpeg. It runs the same actions and saves what was not there yet. A cache is found only under the
+# same key and the same `path` lines as in those actions. A saved cache cannot be overwritten, so the
+# browser and ffmpeg carry the number of the run in their key and the newest is read: when a kept set
+# does not work, the next push to `dev` replaces it. (native.yml and the v1 path of deploy.yml keep
+# caches of their own, under other keys.)
 #
 # A run reads the caches of its own branch and of `dev`, never those of a pull request, so nothing a
 # pull request saves can reach `dev`. A workflow of its own, because a push to `dev` usually skips the

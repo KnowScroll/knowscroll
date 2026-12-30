@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # install.sh <folder>: installs the system packages in the folder beside the browser that is already
 # in Playwright's own folder. If either is missing or does not work, Playwright downloads both, and
-# the packages are left in the folder.
+# the packages are left in the folder. The browser is tried first (the image has its libraries), so
+# that nothing is installed before everything is known to be good.
 set -euo pipefail
 folder=$1
-shopt -s nullglob
+browsers=~/.cache/ms-playwright
+source "$GITHUB_ACTION_PATH/../packages.sh"
 playwright() { pnpm --filter @knowscroll/client exec playwright "$@"; }
 
 starts() {
@@ -16,23 +18,21 @@ starts() {
 }
 
 from_folder() {
-  local packages=("$folder"/*.deb)
-  [ "${#packages[@]}" -gt 0 ] &&
-    sudo dpkg --install --refuse-downgrade "${packages[@]}" &&
-    starts
+  packages_fit "$folder" && starts && install_packages "$folder"
 }
 
+# Playwright never downloads a browser again whose folder it finds, whole or not.
 from_playwright() {
-  sudo apt-get clean &&
+  rm -rf "$browsers" && sudo apt-get clean &&
     playwright install --with-deps chromium &&
-    rm -rf "$folder" && mkdir -p "$folder" && cp /var/cache/apt/archives/*.deb "$folder" &&
+    keep_packages "$folder" &&
     echo downloaded=true >> "$GITHUB_OUTPUT"
 }
 
 # Without the Ubuntu archive (#674, 2026-11-11) --with-deps cannot fetch packages; the runner image
 # already carries Chromium's libraries, so install the browser alone and let the smoke decide.
 browser_alone() {
-  echo "::warning::system dependencies unavailable; installing Chromium alone"
+  echo "::warning::Playwright could not install Chromium with its system packages (see above); installing Chromium alone"
   playwright install chromium
 }
 

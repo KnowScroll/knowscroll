@@ -538,6 +538,7 @@ jobs:
       - name: The exports are in place
         run: test -f apps/client/dist/index.html && test -f apps/client/dist-gallery/index.html
       - name: Chromium for the web smoke
+        timeout-minutes: 10
         uses: ./.github/actions/chromium
       - name: Web smoke over the exports, one part (keyboard, links, titles, sheet, no gallery in production)
         env:

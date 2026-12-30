@@ -425,14 +425,19 @@ test('a gate passes a skipped part only when a plan that succeeded said to skip 
   }
 });
 
-test('only caches.yml saves a cache, under the paths where the actions look for it', () => {
+test('what checks.yml reads from a cache, only caches.yml saves, under the same paths', () => {
   const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
   const pathsIn = (text) =>
     [...text.matchAll(/\n( +)path: (?:\|\n((?:\1  .*\n)+)|(.*)\n)/g)].map((match) => lines(match[2] ?? match[3]));
-  const actions = real.tracked.filter((path) => /^\.github\/actions\/[\w-]+\/action\.yml$/.test(path)).map(real.read);
-  const saving = real.read('.github/workflows/caches.yml');
-  assert.deepEqual(pathsIn(saving).sort(), actions.flatMap(pathsIn).sort());
-  for (const text of [...actions, real.read('.github/workflows/checks.yml')]) {
-    assert.doesNotMatch(text, /cache\/save@|actions\/cache@|\n +cache: /);
-  }
+  const tracked = (pattern) => real.tracked.filter((path) => pattern.test(path));
+  const actions = tracked(/^\.github\/actions\/[\w-]+\/action\.yml$/);
+  assert.deepEqual(pathsIn(real.read('.github/workflows/caches.yml')).sort(), actions.map(real.read).flatMap(pathsIn).sort());
+
+  const saves = (path) => /actions\/cache(\/save)?@|setup-gradle@|\n +cache: /.test(real.read(path));
+  // native.yml and the v1 path of deploy.yml keep caches of their own, under the keys of those actions.
+  assert.deepEqual([...actions, ...tracked(/^\.github\/workflows\/.*\.ya?ml$/)].filter(saves).sort(), [
+    '.github/workflows/caches.yml',
+    '.github/workflows/deploy.yml',
+    '.github/workflows/native.yml',
+  ]);
 });

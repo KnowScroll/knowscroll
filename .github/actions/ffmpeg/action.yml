@@ -4,8 +4,8 @@ description: >-
   Ubuntu. It saves nothing: caches.yml does. Give the step a time limit, for a stalled mirror.
 outputs:
   key:
-    description: The name this month's packages are saved under
-    value: ${{ steps.month.outputs.key }}
+    description: The name these packages are saved under; the newest of the month is read
+    value: ${{ steps.month.outputs.month }}${{ github.run_id }}
   downloaded:
     description: '`true` when the packages came from Ubuntu just now and can be saved'
     value: ${{ steps.install.outputs.downloaded }}
@@ -14,11 +14,12 @@ runs:
   steps:
     - id: month
       shell: bash
-      run: echo "key=ffmpeg-$ImageOS-$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      run: echo "month=ffmpeg-$ImageOS-$(date -u +%Y-%m)-" >> "$GITHUB_OUTPUT"
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/ffmpeg-packages
-        key: ${{ steps.month.outputs.key }}
+        key: ${{ steps.month.outputs.month }}${{ github.run_id }}
+        restore-keys: ${{ steps.month.outputs.month }}
     - id: install
       shell: bash
       run: '"$GITHUB_ACTION_PATH/install.sh" "$RUNNER_TEMP/ffmpeg-packages"'
