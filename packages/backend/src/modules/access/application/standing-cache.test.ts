@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessState } from '../domain/state.js';
-import { FRESH_FOR_MS, makeStandingCache } from './standing-cache.js';
+import { FRESH_FOR_MS, RENEW_AFTER_MS, makeStandingCache } from './standing-cache.js';
+import type { ReadOn } from '../../identity/public.js';
 
 const anybody = '0199a000-0000-7000-8000-00000000000a';
 const pool = { pool: true } as const;
+const inTransaction = { scope: {} } as ReadOn;
 
 /** Tables whose answer and speed a test decides. */
 function tables() {
@@ -60,7 +62,7 @@ describe('the answers one API process keeps', () => {
   it('reads the tables once for requests that arrive together, and nothing while it is fresh', async () => {
     const t = tables();
     expect(await Promise.all([t.talk(), t.talk(), t.talk()])).toEqual(['on', 'on', 'on']);
-    t.pass(FRESH_FOR_MS - 1);
+    t.pass(RENEW_AFTER_MS - 1);
     await t.talk();
     expect(t.asked).toEqual({ state: 1, revision: 0, one: 0 });
   });
@@ -75,6 +77,25 @@ describe('the answers one API process keeps', () => {
     t.pass(FRESH_FOR_MS);
     expect(await t.talk()).toBe('hidden');
     expect(t.asked).toEqual({ state: 2, revision: 2, one: 0 });
+  });
+
+  it('never asks inside a transaction in a normal flow: the request renewed the picture before it opened one', async () => {
+    const t = tables();
+    const asked: number[] = [];
+    // A request every 1.6 s, whose transaction reads the picture 900 ms after the request came.
+    for (let request = 0; request < 40; request += 1) {
+      await t.talk();
+      t.pass(900);
+      await t.cache.read(anybody, inTransaction);
+      t.pass(700);
+      asked.push(t.asked.revision);
+    }
+    expect(t.asked).toMatchObject({ state: 1, one: 0 });
+    // And no request asked more than one small question.
+    for (const [index, total] of asked.entries()) expect(total - (asked[index - 1] ?? 0)).toBeLessThanOrEqual(1);
+    // A transaction that comes without a request finds no picture that is good enough, and asks for its own person.
+    t.pass(FRESH_FOR_MS);
+    await expect(t.cache.read(anybody, inTransaction)).rejects.toThrow('read in the transaction');
   });
 
   it('answers with a save at once when it is told, also when a read was under way', async () => {

@@ -1,4 +1,4 @@
-import { READ_STANDING } from '@knowscroll/backend/modules/access';
+import { READ_STANDING_NOW } from '@knowscroll/backend/modules/access';
 import { READ_ACCOUNT_ADDRESS } from '@knowscroll/backend/modules/identity';
 import { operatorProviders } from '@knowscroll/backend/modules/operator/nest-providers';
 import { DATABASE } from '../tokens.js';
@@ -11,7 +11,7 @@ export function operatorWiring(operatorAccounts: readonly string[]) {
   return operatorProviders({
     database: DATABASE,
     readAccountAddress: READ_ACCOUNT_ADDRESS,
-    readStanding: READ_STANDING,
+    readStanding: READ_STANDING_NOW,
     operatorAccounts,
   });
 }

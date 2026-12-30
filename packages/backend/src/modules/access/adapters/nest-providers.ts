@@ -7,7 +7,13 @@ import { makeGrantAdmin, type GrantAdmin } from '../application/grant-admin.js';
 import { makeReadAccess, type ReadAccess } from '../application/read-access.js';
 import { makeAccessReport } from '../application/report.js';
 import { makeSaveAccess } from '../application/save-access.js';
-import { standings, type ReadOwnStanding, type ReadStanding, type ReadStandings } from '../application/sights.js';
+import {
+  standings,
+  type ReadOwnStanding,
+  type ReadStanding,
+  type ReadStandings,
+  type Standing,
+} from '../application/sights.js';
 import { makeStandingCache, type StandingCache } from '../application/standing-cache.js';
 import {
   ACCESS_PEOPLE,
@@ -16,6 +22,7 @@ import {
   READ_OWN_STANDING,
   READ_STANDING,
   READ_STANDINGS,
+  READ_STANDING_NOW,
   SAVE_ACCESS,
 } from '../public.js';
 import { announceNothing, makeInAccessTransaction, type AnnounceGained } from './postgres-access.js';
@@ -26,9 +33,13 @@ export function standingReaderFor(db: Kysely<Database>): ReadStanding {
   return async (accountId, on) => standings(await readAccessState(readerOn(db, on), accountId))(accountId);
 }
 
-/** The answer for the person whose scope it is. A job acts as `system`, so it finds the account of the universe first. */
+/**
+ * The answer for the person whose scope it is, asked once in a transaction however many reads need it. A job acts as `system`, so it
+ * finds the account of the universe first.
+ */
 export function ownStandingReader(readStanding: ReadStanding): ReadOwnStanding {
-  return async (scope) => {
+  const answers = new WeakMap<object, Promise<Standing>>();
+  const read: ReadOwnStanding = async (scope) => {
     const { actor, universeId } = scope.authority;
     if (actor.kind === 'account') return readStanding(actor.accountId, { scope });
     const universe = await transactionOf(scope)
@@ -37,6 +48,12 @@ export function ownStandingReader(readStanding: ReadStanding): ReadOwnStanding {
       .where('id', '=', universeId)
       .executeTakeFirstOrThrow();
     return readStanding(universe.account_id, { scope });
+  };
+  return (scope) => {
+    const transaction = transactionOf(scope);
+    const answer = answers.get(transaction) ?? read(scope);
+    answers.set(transaction, answer);
+    return answer;
   };
 }
 
@@ -86,6 +103,7 @@ export function accessProviders(tokens: { readonly database: symbol; readonly lo
   return [
     { provide: STANDING_CACHE, inject: [tokens.database], useFactory: standingCacheFor },
     { provide: READ_STANDING, inject: [STANDING_CACHE], useFactory: (cache: StandingCache) => cache.read },
+    { provide: READ_STANDING_NOW, inject: [tokens.database], useFactory: standingReaderFor },
     { provide: READ_OWN_STANDING, inject: [READ_STANDING], useFactory: ownStandingReader },
     { provide: FORGET_STANDINGS, inject: [STANDING_CACHE], useFactory: (cache: StandingCache) => () => cache.forget() },
     { provide: SAVE_ACCESS, inject: [tokens.database, tokens.logEvent, ANNOUNCE_GAINED], useFactory: saveAccessFor },
