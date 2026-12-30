@@ -4,7 +4,7 @@ import { z } from 'zod';
  * A command of the program: its name, the place in the program that gave it, and what it was told. `set` is a property that was given a value.
  */
 const Told = z.union([z.number(), z.string().max(100), z.boolean(), z.null(), z.array(z.number()).max(20)]);
-const Command = z.tuple([z.string(), z.string()], Told);
+const Command = z.tuple([z.string(), z.string().max(200)], Told);
 export type Command = z.infer<typeof Command>;
 /** What came of running a program: the commands of each picture, or why there are none. */
 export const Recorded = z.discriminatedUnion('kind', [
@@ -71,7 +71,10 @@ export function recordProgram({ program, pictures, canvas }: RecordingOrder): un
   };
   const placeInProgram = (): string => {
     const lines = (new Error().stack ?? '').split('\n').filter((line) => line.includes('<anonymous>'));
-    return lines.map((line) => (/(\d+:\d+)\)?$/u.exec(line) ?? ['', ''])[1]).join('<');
+    return lines
+      .map((line) => (/(\d+:\d+)\)?$/u.exec(line) ?? ['', ''])[1])
+      .join('<')
+      .slice(0, 200);
   };
   const paper = (commands: unknown[][]): object => {
     const values: Record<string, unknown> = {

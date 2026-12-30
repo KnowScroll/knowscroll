@@ -1,4 +1,5 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
+import { boxAround } from './box.js';
 import type { DrawnPicture, Spot } from './replay.js';
 
 /**
@@ -11,15 +12,19 @@ const EDGE_TO_EDGE = 0.9;
 const { width, height } = SKETCH_SHEET;
 
 const within = (value: number, most: number): number => Math.min(most, Math.max(0, value));
-const length = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
+/** How wide and how high all of it is together. */
+function sizeOf(spots: readonly Spot[]): readonly [wide: number, high: number] {
+  const { left, right, top, bottom } = boxAround(spots);
+  return [right - left, bottom - top];
+}
 
 export function tooSmall({ marks }: DrawnPicture): string | null {
   const things = marks
     .map(({ paths }) => paths.flat().map(([x, y]): Spot => [within(x, width), within(y, height)]))
-    .filter((spots) => length(spots.map(([x]) => x)) < EDGE_TO_EDGE * width)
+    .filter((spots) => sizeOf(spots)[0] < EDGE_TO_EDGE * width)
     .flat();
   if (things.length === 0) return null;
-  const [wide, high] = [length(things.map(([x]) => x)), length(things.map(([, y]) => y))];
+  const [wide, high] = sizeOf(things);
   if (wide >= LEAST_WIDTH * width && wide * high >= LEAST_SHARE * width * height) return null;
   return `all that is drawn is ${String(Math.round(wide))} wide and ${String(Math.round(high))} high on a sheet of ${String(width)} by ${String(height)}; come much closer, so that it fills the sheet`;
 }

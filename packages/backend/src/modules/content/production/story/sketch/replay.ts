@@ -1,5 +1,7 @@
 import { PATHS_IN_MARK, SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
+import { boxAround } from './box.js';
 import { colourOf, type Colour } from './colour.js';
+import { crossingsOf, isOnSheet, outlineOnSheet } from './cut-to-sheet.js';
 import type { Command } from './record-program.js';
 
 /** From canvas commands to marks: every outline and line with its points on the sheet, whatever turns and shifts put it there. */
@@ -23,6 +25,16 @@ export interface DrawnPicture {
   readonly marks: readonly Mark[];
   readonly words: readonly Word[];
 }
+export interface Replayed extends DrawnPicture {
+  /** What there is far too much of, for whoever wrote the program. Then nothing of the picture is kept. */
+  readonly tooMuch: string | null;
+}
+
+/**
+ * Where we stop drawing. Of 3,500 pictures of kept programs that were not refused as too many shapes, none had more than 180 marks, 17,500 corners, or 710
+ * corners in one path. The work of all later steps grows with these numbers, some of it with their square.
+ */
+const MOST = { marks: 1000, corners: 40_000, inPath: 4000 } as const;
 
 type Matrix = readonly [number, number, number, number, number, number];
 interface Hand {
@@ -70,8 +82,10 @@ class Sheet {
   private paths: Spot[][] = [];
   private pen: Spot = [0, 0];
   private readonly made = new Map<string, number>();
+  private corners = 0;
   readonly marks: Mark[] = [];
   readonly words: Word[] = [];
+  tooMuch: string | null = null;
 
   private on(x: number, y: number): Spot {
     const [a, b, c, d, e, f] = this.hand.matrix;
@@ -105,10 +119,22 @@ class Sheet {
   private box(x: number, y: number, width: number, height: number): Spot[] {
     return [this.on(x, y), this.on(x + width, y), this.on(x + width, y + height), this.on(x, y + height)];
   }
+  /** What would be too much if these were drawn as well. A path that is inked twice counts twice. */
+  private excessWith(paths: readonly Path[]): string | null {
+    this.corners += paths.reduce((sum, path) => sum + path.length, 0);
+    if (this.marks.length >= MOST.marks) return `it draws more than ${String(MOST.marks)} shapes; make it much simpler`;
+    if (paths.some((path) => path.length > MOST.inPath))
+      return `one of its lines has more than ${String(MOST.inPath)} corners; draw it with far fewer`;
+    if (this.corners > MOST.corners)
+      return `its shapes have more than ${String(MOST.corners)} corners in all; draw it with fewer and simpler shapes`;
+    return null;
+  }
   private mark(place: string, ink: Mark['ink'], drawn: readonly Path[]): void {
     const paths = drawn.filter((path) => path.length > (ink === 'fill' ? 2 : 1));
     const colour = colourOf(ink === 'fill' ? this.hand.fill : this.hand.line);
     if (colour === null) return;
+    this.tooMuch = this.excessWith(paths);
+    if (this.tooMuch !== null) return;
     const [a, b, c, d] = this.hand.matrix;
     // Fifty hairs drawn in one stroke are more than one mark holds.
     for (let from = 0; from < paths.length; from += PATHS_IN_MARK) {
@@ -221,29 +247,46 @@ class Sheet {
   }
 }
 
-/** Something nobody would see: outside the sheet, or as good as clear. */
-const isSeen = ({ colour, paths }: Mark): boolean =>
-  colour.alpha >= 0.05 &&
-  paths.some((path) => path.some(([x, y]) => x >= 0 && x <= SKETCH_SHEET.width && y >= 0 && y <= SKETCH_SHEET.height));
+/** The lines of one mark, in as many as it takes to hold them. */
+const inMarks = (mark: Mark, paths: readonly Path[]): readonly Mark[] =>
+  Array.from({ length: Math.ceil(paths.length / PATHS_IN_MARK) }, (_, part) => ({
+    ...mark,
+    key: part === 0 ? mark.key : `${mark.key}/${String(part)}`,
+    paths: paths.slice(part * PATHS_IN_MARK, (part + 1) * PATHS_IN_MARK),
+  }));
+
+/**
+ * What can be seen of a mark: nothing when it is as good as clear or lies outside the sheet. Ground and water are drawn from beyond one edge to beyond
+ * the other, with no corner on the sheet at all; they are cut at its edges, so that whatever is measured later measures the sheet.
+ */
+function seenOf(mark: Mark): readonly Mark[] {
+  const { colour, ink, paths } = mark;
+  if (colour.alpha < 0.05) return [];
+  if (paths.some((path) => path.some(isOnSheet))) return [mark];
+  const cut =
+    ink === 'fill' ? paths.map(outlineOnSheet).filter(({ length }) => length > 2) : paths.flatMap(crossingsOf);
+  return inMarks(mark, cut);
+}
 
 /** A shape over the whole sheet is a background. The sheet has one of its own, and what lies under it cannot be seen. */
 function isBackground({ ink, colour, paths }: Mark): boolean {
   const spots = paths.flat();
-  const [xs, ys] = [spots.map(([x]) => x), spots.map(([, y]) => y)];
-  const covers = (values: readonly number[], length: number): boolean =>
-    Math.min(...values) <= length * 0.02 && Math.max(...values) >= length * 0.98;
-  return (
-    ink === 'fill' &&
-    colour.alpha > 0.9 &&
-    spots.length < 8 &&
-    covers(xs, SKETCH_SHEET.width) &&
-    covers(ys, SKETCH_SHEET.height)
-  );
+  if (ink !== 'fill' || colour.alpha <= 0.9 || spots.length >= 8) return false;
+  const { left, right, top, bottom } = boxAround(spots);
+  const covers = (from: number, to: number, length: number): boolean => from <= length * 0.02 && to >= length * 0.98;
+  return covers(left, right, SKETCH_SHEET.width) && covers(top, bottom, SKETCH_SHEET.height);
 }
 
-export function replay(commands: readonly Command[]): DrawnPicture {
+export function replay(commands: readonly Command[]): Replayed {
   const sheet = new Sheet();
-  for (const command of commands) sheet.take(command);
+  for (const command of commands) {
+    sheet.take(command);
+    if (sheet.tooMuch !== null) return { marks: [], words: [], tooMuch: sheet.tooMuch };
+  }
   const last = sheet.marks.findLastIndex(isBackground);
-  return { marks: sheet.marks.slice(last + 1).filter(isSeen), words: sheet.words.filter(({ text }) => text !== '') };
+  return {
+    marks: sheet.marks.slice(last + 1).flatMap(seenOf),
+    words: sheet.words.filter(({ text }) => text !== ''),
+    tooMuch: null,
+  };
 }
