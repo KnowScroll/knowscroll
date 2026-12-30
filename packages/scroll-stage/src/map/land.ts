@@ -1,4 +1,4 @@
-import { coastOf, ISLAND, LAND, type MapFrame, type MapSpot } from '@knowscroll/scroll-model/stage';
+import { coastOf, ISLAND, LAND, type MapFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, curve, dot, gouge, type Spot } from '../pen/marks.js';
 import { series, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
@@ -156,11 +156,13 @@ export function drawLand(pen: Pen, { land, bays, light }: MapFrame, colours: Map
 }
 
 /** A small island under a place that lies in the sea. */
-export function drawIslet(pen: Pen, { x, y }: MapSpot, scale: number, colours: MapColours): void {
+export function drawIslet(pen: Pen, { as, x, y, scale }: MapFrame['places'][number], colours: MapColours): void {
+  // The blocks of a city and of mills stand over a wider ground.
+  const size = scale * (as === 'city' || as === 'mills' ? 1.4 : 1);
   const spots = Array.from({ length: 22 }, (_, index): Spot => {
     const angle = (index / 22) * TAU;
     const reach = 1 + 0.12 * Math.sin(angle * 3 + x) + 0.07 * Math.sin(angle * 5 + y);
-    return [x + Math.cos(angle) * 40 * scale * reach, y - 2 + Math.sin(angle) * 17 * scale * reach];
+    return [x + Math.cos(angle) * 40 * size * reach, y - 2 + Math.sin(angle) * 17 * size * reach];
   });
   curve(pen, spots);
   pen.fill(colours.land);

@@ -9,10 +9,16 @@ import { spotAlong } from './way.js';
 const LANDS = ['coast-north', 'coast-east', 'coast-south', 'coast-west', 'island'] as const;
 const pairs = DIRECTIONS.flatMap((from) => DIRECTIONS.filter((to) => to !== from).map((to) => ({ from, to })));
 
-function mapOf(land: MapStage['land'], pair: (typeof pairs)[number], as: MapPlace['as'], beat: Partial<MapBeat>) {
+function mapOf(
+  land: MapStage['land'],
+  pair: (typeof pairs)[number],
+  as: MapPlace['as'],
+  beat: Partial<MapBeat>,
+  far = false,
+) {
   const places: Record<string, MapPlace> = {
-    from: { name: 'Tangier', where: pair.from, as },
-    to: { name: 'Tunis', where: pair.to, as },
+    from: { name: 'Tangier', where: pair.from, as, far },
+    to: { name: 'Tunis', where: pair.to, as, far },
   };
   const beats: MapStage['beats'] = [{ p: 'p1', show: ['from', 'to'], ...beat }];
   return mapAt(prepareMap({ kind: 'map', land, light: 'day', places, beats }, 'from'), 0);
@@ -37,6 +43,17 @@ describe('a way over the land', () => {
         }
       }
     expect(asked).toBeGreaterThan((LANDS.length * pairs.length) / 2);
+  });
+
+  it('takes the short way to a place that lies in the sea', () => {
+    for (const land of LANDS)
+      for (const pair of pairs) {
+        const beat = { joins: [['from', 'to']], travel: { by: 'train', from: 'from', to: 'to' }, number: '5,000' };
+        const map = mapOf(land, pair, 'village', beat as Partial<MapBeat>, true);
+        if (hasLand(map)) continue;
+        for (const { from, bend, to } of [map.travel?.way, map.joins[0]?.way].flatMap((way) => way ?? []))
+          expect(Math.abs(bend.y - (from.y + to.y) / 2), `${land} ${pair.from} ${pair.to}`).toBeLessThan(35);
+      }
   });
 
   it('rises a little where nothing is in its way, and goes straight over the sea by plane', () => {

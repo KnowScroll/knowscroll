@@ -7,6 +7,8 @@ import { clamp, mix, sizeOnCover, STAGE_WIDTH } from './measure.js';
 export const MIDDLE_OF_MAP: MapSpot = { x: STAGE_WIDTH / 2, y: -206 };
 const WHOLE: Camera = { ...MIDDLE_OF_MAP, zoom: 1 };
 const NEAREST = 1.45;
+/** Places far from each other are seen from further away, but never from where the land ends in the picture. */
+const LEAST = 0.86;
 /** The land is painted this far; nobody may see where it ends, above least of all, where a cover shows more of it. */
 export const LAND = { left: -80, right: STAGE_WIDTH + 80, top: -620, bottom: 40 };
 const SEEN = { aside: STAGE_WIDTH / 2, above: 354, below: 206 };
@@ -18,7 +20,7 @@ export function cameraOnPlaces(beat: MapBeat, rooms: readonly Bounds[]): Camera 
     head: headOf(beat.number),
     pivot: MIDDLE_OF_MAP,
     filled: 1,
-    least: 1,
+    least: LEAST,
     most: NEAREST,
   });
   return {

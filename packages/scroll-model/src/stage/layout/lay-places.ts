@@ -8,6 +8,10 @@ const NEAR = { x: 112, y: 88 };
 /** Two places stay at least this far apart, or further when their names are long, so that neither town nor name covers the other. */
 const APART = { x: 88, y: 64 };
 const BETWEEN_NAMES = 12;
+interface Edges {
+  readonly top: number;
+  readonly bottom: number;
+}
 export const EDGE = { left: 56, right: STAGE_WIDTH - 56, top: -318, bottom: -44 };
 const COMPASS: Readonly<Record<Direction, readonly [number, number]>> = {
   middle: [0, 0],
@@ -66,10 +70,10 @@ function pushApart(one: Moving, other: Moving): void {
 }
 
 /** Many places on one side can block each other. Then they stand two by two: north above south, west beside east. */
-function inRows(spots: readonly Laid[], top: number): readonly Laid[] {
+function inRows(spots: readonly Laid[], { top, bottom }: Edges): readonly Laid[] {
   const fromNorth = spots.toSorted((one, other) => one.y - other.y);
   const rows = Math.ceil(spots.length / 2);
-  const between = rows === 1 ? 0 : (EDGE.bottom - top) / (rows - 1);
+  const between = rows === 1 ? 0 : (bottom - top) / (rows - 1);
   return Array.from({ length: rows }, (_, row) => {
     const y = top + row * between;
     const [west, east] = fromNorth.slice(row * 2, row * 2 + 2).toSorted((one, other) => one.x - other.x);
@@ -86,10 +90,10 @@ function inRows(spots: readonly Laid[], top: number): readonly Laid[] {
 /** Puts the places by their directions, then pushes apart those that would cover each other. */
 export function layPlaces(
   places: Readonly<Record<string, MapPlace>>,
-  { thread, top = EDGE.top }: { readonly thread?: string; readonly top?: number } = {},
+  { thread, top = EDGE.top, bottom = EDGE.bottom }: { readonly thread?: string } & Partial<Edges> = {},
 ): ReadonlyMap<string, MapSpot> {
-  const centre = Math.max(CENTRE.y, (top + EDGE.bottom) / 2);
-  const near = Math.min(NEAR.y, (EDGE.bottom - top) / 2);
+  const centre = Math.max(CENTRE.y, (top + bottom) / 2);
+  const near = Math.min(NEAR.y, (bottom - top) / 2);
   const spots = Object.entries(places).map(([id, place]): Moving => {
     const [east, south] = COMPASS[place.where];
     const reach = place.far === true ? 1.45 : 1;
@@ -102,9 +106,9 @@ export function layPlaces(
     });
     for (const spot of spots) {
       spot.x = clamp(spot.x, EDGE.left, EDGE.right);
-      spot.y = clamp(spot.y, top, EDGE.bottom);
+      spot.y = clamp(spot.y, top, bottom);
     }
   }
-  const laid = isClear(spots) ? spots : inRows(spots, top);
+  const laid = isClear(spots) ? spots : inRows(spots, { top, bottom });
   return new Map(laid.map(({ id, x, y }) => [id, { x, y }]));
 }

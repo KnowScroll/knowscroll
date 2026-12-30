@@ -107,6 +107,18 @@ describe('the drawing of a sketch', () => {
     // In very large letters it ends below the middle of the picture. The drawing gets no smaller than somebody can make out.
     expect(topUnder(20)).toBeGreaterThan(130);
   });
+  it('keeps the size of a low drawing, however long the title is', () => {
+    const low = staged('ink', 'paper');
+    const sizeAt = (titleEnds: number, position: number) => {
+      const pen = new CheckingPen();
+      const { under, ...rest } = pictureAt(low, position, 0);
+      if (under.kind !== 'sketch') throw new Error('no sketch');
+      drawPicture(pen, { under: { ...under, height: 150 }, ...rest }, { ...VIEW, titleEnds });
+      return Number(pen.marks.find((mark) => mark.startsWith('scale'))?.split(' ')[1]);
+    };
+    expect([300, 230, 180].map((titleEnds) => sizeAt(titleEnds, 0))).toEqual([1, 1, 1]);
+    expect(sizeAt(130, 0)).toBeLessThan(1);
+  });
   it('puts the colour of the story in the place of yellow', () => {
     const pen = new CheckingPen();
     drawPicture(pen, { ...pictureAt(staged('thread', 'paper'), 1, 0), colour: 'red' }, VIEW);

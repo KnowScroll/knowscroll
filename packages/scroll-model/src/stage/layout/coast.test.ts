@@ -18,12 +18,22 @@ interface Asked {
   readonly as?: MapPlace['as'];
   readonly other?: MapPlace['as'];
   readonly thread?: string;
+  readonly thereFar?: boolean;
   readonly beat?: Partial<MapStage['beats'][number]>;
 }
-function mapOf({ land, here, there, as = 'port', other = 'town', thread = 'here', beat = {} }: Asked): MapFrame {
+function mapOf({
+  land,
+  here,
+  there,
+  as = 'port',
+  other = 'town',
+  thread = 'here',
+  thereFar = false,
+  beat = {},
+}: Asked): MapFrame {
   const places: Record<string, MapPlace> = {
     here: { name: 'Alexandria', where: here, as },
-    there: { name: 'Syene', where: there, as: other },
+    there: { name: 'Syene', where: there, as: other, far: thereFar },
   };
   const beats: MapStage['beats'] = [{ p: 'p1', show: ['here', 'there'], ...beat }];
   return mapAt(prepareMap({ kind: 'map', land, light: 'day', places, beats }, thread), 0);
@@ -37,6 +47,18 @@ const placeOf = (map: MapFrame, id: string): MapFrame['places'][number] => {
   const place = map.places.find((each) => each.id === id);
   if (place === undefined) throw new Error(`no ${id}`);
   return place;
+};
+/** `isDry` wants some ground around a spot. In the water is only what lies past the line of the coast. */
+const isInTheSea = ({ land, bays }: MapFrame, { x, y }: { readonly x: number; readonly y: number }): boolean => {
+  const inland = {
+    'coast-north': [0, 9],
+    'coast-south': [0, -9],
+    'coast-east': [-7, 0],
+    'coast-west': [7, 0],
+  } as const;
+  if (!(land in inland)) throw new Error('no coast');
+  const [aside, down] = inland[land as keyof typeof inland];
+  return !isDry(land, { x: x + aside, y: y + down }, bays);
 };
 const shipsOf = ({ x, y, scale, ships }: MapFrame['places'][number]) =>
   ships.map((ship) => ({ x: x + ship.x * scale, y: y + ship.y * scale, scale }));
@@ -70,26 +92,57 @@ describe('a port on a coast', () => {
     expect(ports).toBeGreaterThan(all.length / 2);
   });
 
-  it('has no ships on dry ground: far from the sea, and inland', () => {
-    for (const land of COASTS)
-      expect(placeOf(mapOf({ land, here: AWAY[land], there: 'middle' }), 'here').ships).toEqual([]);
-    expect(placeOf(mapOf({ land: 'inland', here: 'north', there: 'south' }), 'here').ships).toEqual([]);
-    expect(placeOf(mapOf({ land: 'open-sea', here: 'north', there: 'south' }), 'here').ships).toHaveLength(3);
+  it('has no ships on dry ground: on the far side of its land, and inland', () => {
+    const alone = (land: MapStage['land'], where: Direction): MapFrame => {
+      const beats: MapStage['beats'] = [{ p: 'p1', show: ['here'] }];
+      const places: MapStage['places'] = { here: { name: 'Alexandria', where, as: 'port' } };
+      return mapAt(prepareMap({ kind: 'map', land, light: 'day', places, beats }, 'here'), 0);
+    };
+    for (const land of COASTS) expect(placeOf(alone(land, AWAY[land]), 'here').ships).toEqual([]);
+    expect(placeOf(alone('inland', 'north'), 'here').ships).toEqual([]);
   });
 
-  it('leaves the other port its ground and its water', () => {
-    let both = 0;
-    for (const asked of all) {
-      const map = mapOf({ ...asked, other: 'port' });
-      const [one, two] = [placeOf(map, 'here'), placeOf(map, 'there')];
-      if (one.ships.length > 0 && two.ships.length > 0) both += 1;
-      for (const { x, y } of [...shipsOf(one), ...shipsOf(two)])
-        expect(isDry(map.land, { x, y }, map.bays), JSON.stringify(asked)).toBe(false);
-      for (const { x, y } of [one, two])
-        if (isDry(map.land, { x, y }, []))
-          expect(isDry(map.land, { x, y }, map.bays), JSON.stringify(asked)).toBe(true);
+  it('has its ships around its own island in the open sea, clear of the ground and of its name', () => {
+    for (const thread of THREADS) {
+      const map = mapOf({ land: 'open-sea', here: 'north', there: 'south', thread });
+      const { y, scale, ships } = placeOf(map, 'here');
+      expect(ships).toHaveLength(3);
+      const name = map.names.find(({ text }) => text === 'Alexandria');
+      for (const ship of ships) {
+        // The ground of the island reaches about this far down from the middle of its place.
+        expect(ship.y).toBeGreaterThan(18);
+        expect(y + ship.y * scale).toBeLessThan((name?.y ?? NaN) - (name?.size ?? NaN) * 0.75);
+      }
     }
-    expect(both).toBeGreaterThan(all.length / 4);
+  });
+
+  it('keeps its water when the land comes out to a neighbour that lies far', () => {
+    for (const [land, here, there, other] of [
+      ['coast-west', 'south-west', 'west', 'lighthouse'],
+      ['coast-east', 'north-east', 'east', 'port'],
+    ] as const) {
+      const map = mapOf({ land, here, there, other, thereFar: true });
+      const ships = shipsOf(placeOf(map, 'here'));
+      expect(ships).toHaveLength(3);
+      for (const ship of ships) expect(isDry(land, ship, map.bays)).toBe(false);
+    }
+  });
+
+  it('shares a coast with the port beside it: a bay is narrower where a wide one does not fit', () => {
+    const both = pairs.filter(({ here, there }) => {
+      const map = mapOf({ land: 'coast-south', here, there, other: 'port' });
+      return map.bays.length === 2;
+    });
+    expect(both).toContainEqual({ here: 'middle', there: 'south-east' });
+  });
+
+  it('has its water before another port gets any, when the story is about it', () => {
+    for (const asked of all) {
+      const alone = asked.thread === 'here' ? mapOf(asked) : mapOf({ ...asked, as: 'town', other: 'port' });
+      const both = mapOf({ ...asked, other: 'port' });
+      const shipsOfIt = (map: MapFrame) => placeOf(map, asked.thread).ships;
+      expect(shipsOfIt(both), JSON.stringify(asked)).toEqual(shipsOfIt(alone));
+    }
   });
 
   it('has its water also under a large number, and its ships stand clear of it', () => {
@@ -114,6 +167,8 @@ describe('a port on a coast', () => {
         expect(across(x + 7 * scale), JSON.stringify(asked)).toBeLessThanOrEqual(STAGE_WIDTH);
         expect(down(y + 3 * scale), JSON.stringify(asked)).toBeLessThanOrEqual(0);
         for (const name of map.names) {
+          // Under the picture lies the ground, and a letter reaches a little below its line.
+          expect(down(name.y), JSON.stringify(asked)).toBeLessThan(-8);
           const half = (wordWidth(name.text) * name.size) / 2;
           const isBeside = x + 7 * scale < name.x - half || x - 7 * scale > name.x + half;
           const isOver = y + 1 * scale < name.y - name.size * 0.75 || y - 2 * scale > name.y;
@@ -121,6 +176,48 @@ describe('a port on a coast', () => {
         }
       }
     }
+  });
+});
+
+describe('a lighthouse', () => {
+  it('has the sea before it, wherever it stands on its coast', () => {
+    const { x, y, scale } = placeOf(
+      mapOf({ land: 'coast-east', here: 'middle', there: 'west', as: 'lighthouse' }),
+      'here',
+    );
+    const { bays } = mapOf({ land: 'coast-east', here: 'middle', there: 'west', as: 'lighthouse' });
+    expect(isDry('coast-east', { x, y }, bays)).toBe(true);
+    expect(isDry('coast-east', { x: x + 40 * scale, y }, bays)).toBe(false);
+  });
+});
+
+describe('a place that is no port', () => {
+  /** Half of its houses, to the side. */
+  const HALF = { city: 40, mills: 40, town: 27, lighthouse: 12 } as const;
+
+  it.each(['city', 'mills', 'town', 'lighthouse'] as const)(
+    'has all of its houses on dry ground at the sea: a %s',
+    (as) => {
+      for (const asked of all) {
+        const map = mapOf({ ...asked, as });
+        const { x, y, scale, ships } = placeOf(map, 'here');
+        expect(ships).toEqual([]);
+        if (!isDry(map.land, { x, y }, map.bays)) continue;
+        for (const aside of [-HALF[as], HALF[as]])
+          expect(isInTheSea(map, { x: x + aside * scale, y }), JSON.stringify(asked)).toBe(false);
+      }
+    },
+  );
+
+  it('stays on its land when a number pushes it down', () => {
+    for (const here of ['south', 'south-east', 'south-west'] as const)
+      expect(
+        isDry(
+          'coast-south',
+          placeOf(mapOf({ land: 'coast-south', here, there: 'middle', as: 'town', beat: { number: '5,000' } }), 'here'),
+          [],
+        ),
+      ).toBe(true);
   });
 });
 

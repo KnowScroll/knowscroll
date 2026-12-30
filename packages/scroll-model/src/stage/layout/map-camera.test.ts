@@ -33,6 +33,20 @@ describe('the camera of a map', () => {
     expect(mapAt(map, 1).camera).toEqual({ ...MIDDLE_OF_MAP, zoom: 1 });
   });
 
+  it('goes further away for ports that lie at both ends of the land', () => {
+    const places: Record<string, MapPlace> = {
+      one: { name: 'Boston', where: 'east', far: true, as: 'port' },
+      two: { name: 'San Francisco', where: 'west', far: true, as: 'town' },
+    };
+    const land = { ...mapOf(places, [{ p: 'p1', show: ['one', 'two'] }]), land: 'coast-east' as const };
+    const { camera, places: laid, names } = mapAt(prepareMap(land, 'one'), 0);
+    const across = (x: number): number => STAGE_WIDTH / 2 + (x - camera.x) * camera.zoom;
+    const ships = laid.flatMap(({ x, scale, ships: all }) => all.map((ship) => x + ship.x * scale));
+    expect(ships).toHaveLength(3);
+    expect(across(Math.max(...ships) + 10)).toBeLessThanOrEqual(STAGE_WIDTH);
+    for (const { text, x, size } of names) expect(across(x - (wordWidth(text) * size) / 2)).toBeGreaterThanOrEqual(0);
+  });
+
   it('never cuts off a name, and never shows where the land ends', () => {
     const place = fc.record({
       name: fc.constantFrom('Rome', 'Philadelphia', 'Flannan Isles', 'Bor'),

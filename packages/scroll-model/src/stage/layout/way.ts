@@ -28,7 +28,7 @@ const BENDS = [
   [0, 7],
   [0, -7],
 ] as const;
-const SPOTS = Array.from({ length: 21 }, (_, index) => index / 20);
+const SPOTS = Array.from({ length: 41 }, (_, index) => index / 40);
 
 /** The first bend that stays on dry land, or the one that leaves it for the least of its length. */
 function wayBetween(from: MapSpot, to: MapSpot, rise: number, isDry: (spot: MapSpot) => boolean): MapWay {
@@ -38,6 +38,8 @@ function wayBetween(from: MapSpot, to: MapSpot, rise: number, isDry: (spot: MapS
     to,
   });
   const straight = bent(BENDS[0]);
+  // Water lies all around an islet: going round it would only be longer.
+  if (!isDry(from) || !isDry(to)) return straight;
   let best = { way: straight, wet: Infinity };
   for (const bend of BENDS) {
     const way = bent(bend);

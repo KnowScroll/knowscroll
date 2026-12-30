@@ -102,10 +102,12 @@ export interface MapWay {
   readonly bend: MapSpot;
   readonly to: MapSpot;
 }
-/** Where the sea comes to a port: its place along the coast, how far it reaches to each side, and where the water ends there. */
+/** Where the coast comes to a place: its middle along the coast, and where the water ends there. */
 export interface Bay {
   readonly along: number;
+  /** So far to each side the water stays at the place, and on this much more it goes back to the line of the coast. */
   readonly half: number;
+  readonly back: number;
   readonly line: number;
 }
 export interface MapFrame {

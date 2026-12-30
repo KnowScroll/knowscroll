@@ -2,10 +2,11 @@ import type { Bounds } from '../drawing.js';
 import type { MapBeat, MapPlace, MapStage } from '../language.js';
 import type { Bay, Camera, MapFrame, MapSpot, MapState, MapTraveller, MapWay, PlacedWords } from './frame.js';
 import { clamp, ease, mix } from './measure.js';
-import { harboursOf, isDry, type Harbour, type PlaceOnLand } from './coast.js';
+import { isDry } from './coast.js';
 import { cameraOnPlaces, cameraUnderTitle, highestOf } from './map-camera.js';
 import { CENTRE, EDGE, layPlaces, letteringOf, NAME, THREAD_SCALE } from './lay-places.js';
 import { ringOf } from './map-ring.js';
+import { shoresOf, type PlaceOnLand, type Shore } from './shore.js';
 import { layVillages } from './villages.js';
 import { wayOfJoin, wayOfJourney } from './way.js';
 import { bigNumber, swap } from './words.js';
@@ -13,11 +14,16 @@ import { bigNumber, swap } from './words.js';
 /** A big number takes the top of the picture; every place then lies below it, and so do ships that lie north of their port. */
 const TOP_UNDER_NUMBER = -226;
 const TOP_UNDER_SHIPS = -174;
-const topOf = ({ land, places, beats }: MapStage): number => {
-  if (beats.every(({ number }) => number === undefined)) return EDGE.top;
+/** Pushed down by a number, a place in the south would end in the sea that lies there. */
+const BOTTOM_AT_SOUTH_COAST = -96;
+function edgesOf({ land, places, beats }: MapStage): { readonly top: number; readonly bottom: number } {
+  if (beats.every(({ number }) => number === undefined)) return EDGE;
   const hasShipsAbove = land === 'coast-north' && Object.values(places).some(({ as }) => as === 'port');
-  return hasShipsAbove ? TOP_UNDER_SHIPS : TOP_UNDER_NUMBER;
-};
+  return {
+    top: hasShipsAbove ? TOP_UNDER_SHIPS : TOP_UNDER_NUMBER,
+    bottom: land === 'coast-south' ? BOTTOM_AT_SOUTH_COAST : EDGE.bottom,
+  };
+}
 
 const topUnder = ({ number }: MapBeat): number => (number === undefined ? EDGE.top : TOP_UNDER_NUMBER);
 
@@ -35,30 +41,32 @@ export interface PreparedMap {
   readonly stage: MapStage;
   readonly thread: string;
   readonly spots: ReadonlyMap<string, MapSpot>;
-  readonly harbours: ReadonlyMap<string, Harbour>;
+  readonly shores: ReadonlyMap<string, Shore>;
   readonly bays: readonly Bay[];
   readonly villages: readonly MapSpot[];
   readonly moments: readonly Moment[];
 }
 
 const scaleOf = (thread: boolean): number => (thread ? THREAD_SCALE : 1);
-const nameBelow = (thread: boolean, harbour: Harbour | undefined): number =>
-  (thread ? NAME.thread.below : NAME.below) + (harbour?.nameLower ?? 0);
+const nameBelow = (thread: boolean, shore: Shore | undefined): number =>
+  (thread ? NAME.thread.below : NAME.below) + (shore?.nameLower ?? 0);
 
 /** What a place takes of the picture: its houses, the name under them, and its ships. */
 const HOUSES = { aside: 34, above: 48 };
+const WIDE = 52;
 const SHIP = { aside: 9, above: 26 };
-function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean, harbour: Harbour | undefined): Bounds {
+function roomOfPlace(place: MapPlace, spot: MapSpot, thread: boolean, shore: Shore | undefined): Bounds {
   const { half, inside } = letteringOf(place.name, thread);
   const times = scaleOf(thread);
   const middle = inside(spot.x);
-  const ships = harbour?.ships ?? [];
+  const ships = shore?.ships ?? [];
+  const houses = place.as === 'city' || place.as === 'mills' ? WIDE : HOUSES.aside;
   const aside = ships.map(({ x }) => x);
   return {
-    left: Math.min(spot.x + Math.min(-HOUSES.aside, ...aside.map((x) => x - SHIP.aside)) * times, middle - half),
-    right: Math.max(spot.x + Math.max(HOUSES.aside, ...aside.map((x) => x + SHIP.aside)) * times, middle + half),
+    left: Math.min(spot.x + Math.min(-houses, ...aside.map((x) => x - SHIP.aside)) * times, middle - half),
+    right: Math.max(spot.x + Math.max(houses, ...aside.map((x) => x + SHIP.aside)) * times, middle + half),
     top: spot.y + Math.min(-HOUSES.above, ...ships.map(({ y }) => y - SHIP.above)) * times,
-    bottom: spot.y + nameBelow(thread, harbour) + 6,
+    bottom: spot.y + nameBelow(thread, shore) + 6,
   };
 }
 
@@ -86,9 +94,9 @@ function waysOf(
 }
 
 export function prepareMap(stage: MapStage, thread: string): PreparedMap {
-  const spots = layPlaces(stage.places, { thread, top: topOf(stage) });
-  const harbours = harboursOf(stage.land, onLand(stage, spots, thread));
-  const bays = [...harbours.values()].flatMap(({ bay }) => (bay === null ? [] : [bay]));
+  const spots = layPlaces(stage.places, { thread, ...edgesOf(stage) });
+  const shores = shoresOf(stage.land, onLand(stage, spots, thread));
+  const bays = [...shores.values()].flatMap(({ bay }) => (bay === null ? [] : [bay]));
   const isOnLand = (spot: MapSpot): boolean => isDry(stage.land, spot, bays);
   const states = new Map<string, MapState>(
     Object.entries(stage.places).map(([id, place]) => [id, place.state ?? 'quiet']),
@@ -97,9 +105,7 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
     for (const [id, now] of Object.entries(beat.now ?? {})) states.set(id, now);
     const rooms = beat.show.flatMap((id) => {
       const [place, spot] = [stage.places[id], spots.get(id)];
-      return place === undefined || spot === undefined
-        ? []
-        : [roomOfPlace(place, spot, id === thread, harbours.get(id))];
+      return place === undefined || spot === undefined ? [] : [roomOfPlace(place, spot, id === thread, shores.get(id))];
     });
     return {
       beat,
@@ -115,16 +121,16 @@ export function prepareMap(stage: MapStage, thread: string): PreparedMap {
     [...spots.values()],
     (spot) => stage.land === 'open-sea' || isOnLand(spot),
   );
-  return { stage, thread, spots, harbours, bays, villages, moments };
+  return { stage, thread, spots, shores, bays, villages, moments };
 }
 
 /** How the places stand while the map goes from one paragraph to the next. */
-function placesBetween({ stage, thread, spots, harbours }: PreparedMap, before: Moment, after: Moment, share: number) {
+function placesBetween({ stage, thread, spots, shores }: PreparedMap, before: Moment, after: Moment, share: number) {
   const all = Object.entries(stage.places).map(([id, place], order): MapFrame['places'][number] => ({
     id,
     as: place.as,
     ...(spots.get(id) ?? CENTRE),
-    ships: harbours.get(id)?.ships ?? [],
+    ships: shores.get(id)?.ships ?? [],
     alpha: mix(before.shown.has(id) ? 1 : 0, after.shown.has(id) ? 1 : 0, share),
     scale: scaleOf(id === thread),
     state: { from: before.states.get(id) ?? 'quiet', to: after.states.get(id) ?? 'quiet', share },
@@ -134,11 +140,11 @@ function placesBetween({ stage, thread, spots, harbours }: PreparedMap, before: 
   return all.filter((place) => place.alpha > 0.01);
 }
 
-function nameOf({ stage, thread, spots, harbours }: PreparedMap, id: string, alpha: number): readonly PlacedWords[] {
+function nameOf({ stage, thread, spots, shores }: PreparedMap, id: string, alpha: number): readonly PlacedWords[] {
   const [place, spot] = [stage.places[id], spots.get(id) ?? CENTRE];
   if (place === undefined) return [];
   const { size, inside } = letteringOf(place.name, id === thread);
-  const y = spot.y + nameBelow(id === thread, harbours.get(id));
+  const y = spot.y + nameBelow(id === thread, shores.get(id));
   return [{ text: place.name, x: inside(spot.x), y, size, alpha }];
 }
 

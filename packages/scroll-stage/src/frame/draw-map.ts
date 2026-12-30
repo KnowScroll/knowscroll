@@ -28,7 +28,7 @@ export function drawMap(pen: Pen, frame: MapFrame, view: FrameView): void {
     if (isDry(frame.land, place, frame.bays)) continue;
     pen.save();
     pen.fade(place.alpha);
-    drawIslet(pen, place, place.scale, colours);
+    drawIslet(pen, place, colours);
     pen.restore();
   }
   for (const village of frame.villages) hut(pen, village.x, village.y, 0.72, colours.house, colours.roof);
