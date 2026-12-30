@@ -1,12 +1,10 @@
 import { PATHS_IN_MARK, SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
-import { boxAround } from './box.js';
+import { boxAround, type Path, type Spot } from './box.js';
 import { colourOf, type Colour } from './colour.js';
 import { crossingsOf, isOnSheet, outlineOnSheet } from './cut-to-sheet.js';
 import type { Command } from './record-program.js';
 
 /** From canvas commands to marks: every outline and line with its points on the sheet, whatever turns and shifts put it there. */
-export type Spot = readonly [x: number, y: number];
-export type Path = readonly Spot[];
 export interface Mark {
   /** The place in the program that made it, and how often that place had made one before in this picture. */
   readonly key: string;

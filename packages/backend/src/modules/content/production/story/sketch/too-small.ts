@@ -1,6 +1,6 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
-import { boxAround } from './box.js';
-import type { DrawnPicture, Spot } from './replay.js';
+import { boxAround, type Spot } from './box.js';
+import type { DrawnPicture } from './replay.js';
 
 /**
  * How much of the sheet the drawing takes. Of 147 pictures that reviewers judged, all 6 that took less than a quarter of it were bad, and none of

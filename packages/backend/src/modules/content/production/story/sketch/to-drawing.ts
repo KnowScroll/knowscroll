@@ -1,6 +1,7 @@
 import type { Course, SketchDrawing, SketchMark, SketchName, StillMark } from '@knowscroll/scroll-model/stage';
 import { withFewCorners } from './few-corners.js';
-import type { DrawnPicture, Mark, Path } from './replay.js';
+import type { Path } from './box.js';
+import type { DrawnPicture, Mark } from './replay.js';
 import { tracksOf, type Track } from './same-part.js';
 
 /** Everything on a sheet is kept in halves of a unit; what is far outside does not have to be exact. */

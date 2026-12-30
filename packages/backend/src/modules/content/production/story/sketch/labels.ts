@@ -1,5 +1,5 @@
-import { boxAround, type Box } from './box.js';
-import type { DrawnPicture, Mark, Spot, Word } from './replay.js';
+import { boxAround, type Box, type Spot } from './box.js';
+import type { DrawnPicture, Mark, Word } from './replay.js';
 
 /**
  * The slips of paper that a program draws behind its names, although it is told not to. We set every name on a slip of our own, so a drawn one

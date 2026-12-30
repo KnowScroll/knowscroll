@@ -1,5 +1,5 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
-import type { Path, Spot } from './replay.js';
+import type { Path, Spot } from './box.js';
 
 /** How far a spot lies inside each of the four edges of the sheet; below zero it lies outside. */
 const EDGES: readonly ((spot: Spot) => number)[] = [

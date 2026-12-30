@@ -1,4 +1,4 @@
-import type { Path, Spot } from './replay.js';
+import type { Path, Spot } from './box.js';
 
 /** A corner that lies closer than this to the line without it is not missed. */
 const UNSEEN = 0.45;

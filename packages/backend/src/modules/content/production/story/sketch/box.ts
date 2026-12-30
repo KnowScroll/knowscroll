@@ -1,4 +1,6 @@
-import type { Spot } from './replay.js';
+/** A point on the sheet, and an outline or a line through many. */
+export type Spot = readonly [x: number, y: number];
+export type Path = readonly Spot[];
 
 export interface Box {
   readonly left: number;
