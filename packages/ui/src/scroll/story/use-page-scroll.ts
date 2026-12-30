@@ -18,8 +18,9 @@ import {
 import { stopScrolling, usePersonInput } from './person-input';
 import { controlsAtStart } from './controls';
 import type { Motion } from './motion';
-import { isAtEnd, paragraphAt, sameStop, scrolledAt, stepFrom } from './page';
+import { paragraphAt, sameStop, scrolledAt, stepFrom } from './page';
 import { createPlace } from './place';
+import { useEndCard, type EndCard } from './use-end-card';
 import type { StoryPage } from './use-story-page';
 
 /** A place that is kept while the page settles: letters load, a card opens, the phone is turned. */
@@ -51,8 +52,7 @@ export interface PageScrollOptions {
   readonly still: boolean;
   readonly start: number;
   readonly footed: ReadonlySet<number>;
-  /** The card a screen puts under the last words: how high it is, and how much of it lies below the screen when those words are read. */
-  readonly endCard: { readonly height: number; readonly below: number };
+  readonly endCard: EndCard;
 }
 
 /**
@@ -62,7 +62,7 @@ export interface PageScrollOptions {
 export function usePageScroll(
   motion: Motion,
   { page, shape, shares }: StoryPage,
-  { still, start, footed, endCard }: PageScrollOptions,
+  { still, start, footed, ...options }: PageScrollOptions,
 ): PageScroll {
   const scroller = useRef<ScrollViewInstance>(null);
   const [scrolled] = useState(() => new Animated.Value(0));
@@ -70,9 +70,8 @@ export function usePageScroll(
   const paragraph = useSyncExternalStore(motion.follow, motion.paragraph, motion.paragraph);
   const ended = useSyncExternalStore(motion.follow, motion.ended, motion.ended);
   const [shown, setShown] = useState(controlsAtStart.shown);
-  const { height, below } = endCard;
-  const seenCard = useRef(0);
-  const touchedCard = useRef(false);
+  const endCard = useEndCard(options.endCard, { page, shape });
+  const { answer } = endCard;
 
   const putAt = useCallback(
     (target: number) => {
@@ -102,13 +101,7 @@ export function usePageScroll(
   );
   useLayoutEffect(() => {
     const position = here.kept() ?? motion.position();
-    // The reader pressed something in the card at the end: what it says now is brought to them, down to its last button.
-    // When it got shorter the browser has moved the page up already, so they are at the end of the page as it was, or as it is now.
-    const atEnd = motion.ended() || isAtEnd(page, here.top());
-    // A thumb rarely stops at the very end: a card they have touched is theirs as soon as some of it is on the screen.
-    const inCard = touchedCard.current && here.top() + shape.height > page.end;
-    const answered = seenCard.current > 0 && height !== seenCard.current && (atEnd || inCard);
-    seenCard.current = height;
+    const answered = answer(here.top(), motion.ended());
     motion.lay(page, shape, new Set(shares.keys()));
     const aimed = here.aim();
     // A glide goes on, to where its paragraph is now: opening starts one before the room of the page has been measured.
@@ -117,9 +110,9 @@ export function usePageScroll(
       if (Math.abs(y - aimed.y) >= 1) glideTo(y);
       else here.glides({ y: aimed.y, on: page });
       motion.scrolled(here.top());
-    } else if (answered) putAt((page.rows.at(-1)?.leave ?? 0) + below);
+    } else if (answered !== null) putAt(answered);
     else place(position);
-  }, [motion, page, shape, shares, place, putAt, glideTo, here, height, below]);
+  }, [motion, page, shape, shares, place, putAt, glideTo, here, answer]);
 
   useEffect(() => {
     const timer = setTimeout(here.letGo, SETTLE_MS);
@@ -178,9 +171,7 @@ export function usePageScroll(
     ),
     goTo: useCallback((position: number) => go(scrolledAt(page, position)), [page, go]),
     goToEnd: useCallback(() => go(page.rows.at(-1)?.leave ?? 0), [page, go]),
-    touchCard: useCallback(() => {
-      touchedCard.current = true;
-    }, []),
+    touchCard: endCard.touch,
     step: useCallback((way: 1 | -1) => go(stepFrom(page, here.top(), way)), [page, here, go]),
   };
 }

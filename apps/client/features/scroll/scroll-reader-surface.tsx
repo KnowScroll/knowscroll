@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BottomSheet,
-  QuickAnswerCard,
   StoryActions,
   StoryReader,
   StoryTopRow,
@@ -12,7 +11,6 @@ import {
   type ReaderView,
   type StoryAction,
 } from '@knowscroll/ui';
-import { QUICK_ANSWER_LABEL, QUICK_ANSWER_QUESTION_MAX } from '@knowscroll/contracts';
 import type { FeedbackTarget } from '@knowscroll/client-core';
 import { readingMinutesOf } from '@knowscroll/scroll-model';
 import { useDevicePreferences } from '../../providers/device-preferences';
@@ -24,7 +22,7 @@ import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { ShareStopSheet } from '../threads/share-stop-sheet';
 import { assignRef } from './assign-ref';
 import { MoreSheetBody } from './more-sheet';
-import { quickAnswerViewOf } from './quick-answer-copy';
+import { quickAnswerUnder } from './quick-answer-under';
 import type { ReaderMoves, ScrollReaderSurfaceProps } from './reader-surface-props';
 import { useReadingNow } from './reading-now';
 import { reportTargetOf } from './report-target';
@@ -121,28 +119,12 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
     setSheet('more');
   };
   const minutes = useMemo(() => readingMinutesOf(document), [document]);
-  const back = moves.back ?? moves.done ?? moves.universe;
 
-  const answerUnder = (id: string) => {
-    const card = quick?.snapshot.cards[id];
-    if (quick === undefined || card === undefined) return null;
-    const answered = card.phase === 'answered' ? card : undefined;
-    return (
-      <View style={styles.answer}>
-        <QuickAnswerCard
-          view={quickAnswerViewOf(card, makeScroll !== undefined)}
-          label={answered?.label ?? QUICK_ANSWER_LABEL}
-          followUpMax={QUICK_ANSWER_QUESTION_MAX}
-          onMakeScroll={() => makeScroll?.(id, card.passage, answered?.question)}
-          onReport={() => {
-            if (answered !== undefined) setReporting(reportTargetOf(scroll, id, answered.id));
-          }}
-          onFollowUp={(question) => void quick.session.ask({ stopId: id, passage: card.passage, question })}
-          onClose={() => quick.session.dismiss(id)}
-        />
-      </View>
-    );
-  };
+  const answerUnder = (id: string) =>
+    quickAnswerUnder(quick, id, {
+      makeScroll,
+      report: (quickAnswerId) => setReporting(reportTargetOf(scroll, id, quickAnswerId)),
+    });
 
   return (
     <View style={styles.page}>
@@ -160,6 +142,8 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
         handleRef={readerRef}
         onStopChange={paragraphChanged}
         onPaleTop={setPaleTop}
+        startsWithTextVersion={props.startsWithTextVersion}
+        onTextVersion={props.onTextVersion}
         keepControls={preferences.keepControls}
         commands={{
           universe: moves.universe,
@@ -173,7 +157,7 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
           askAbout: quick && ((stopId, passage) => void quick.session.ask({ stopId, passage })),
         }}
         top={
-          <StoryTopRow title={document.title} back={{ label: moves.backLabel ?? 'Back', onPress: back }}>
+          <StoryTopRow title={document.title} back={{ label: moves.backLabel ?? 'Back', onPress: moves.back }}>
             {moves.formatSwitch}
           </StoryTopRow>
         }
@@ -182,7 +166,7 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
         endSlot={props.endSlot}
         nextPart={moves.nextPart}
         previousPart={moves.previous}
-        onBack={back}
+        onBack={moves.back}
         onHint={onHint}
         stopFooter={answerUnder}
         insets={insets}
@@ -199,7 +183,7 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
             },
           }}
         >
-          {props.moreBody?.(close)}
+          {props.moreBody?.(close, shareScroll)}
         </MoreSheetBody>
       </BottomSheet>
       <BottomSheet visible={sheet === 'moment'} title="Share a moment" onClose={close}>
@@ -224,5 +208,4 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0, width: '100%' },
-  answer: { marginTop: 18 },
 });

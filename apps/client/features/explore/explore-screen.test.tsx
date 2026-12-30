@@ -3,6 +3,7 @@ import type * as Ui from '@knowscroll/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AppState } from 'react-native';
+import { story } from '@knowscroll/design-tokens';
 import { DisplayProvider } from '@knowscroll/ui';
 import { harness, id } from '../encounter/encounter-session.fixture';
 import { encounterSessionFor } from '../encounter/use-encounter-session';
@@ -188,6 +189,8 @@ it('takes light icons over a cover, also when the person comes back to Explore',
   try {
     // The cover stands on a dark ground until its picture is there and says that it is pale.
     expect(setStatusBarStyle).toHaveBeenLastCalledWith('light');
+    // The ground is dark too: it is seen beside the cover where the screen has a cut-out.
+    expect(screen.getByTestId('encounter-explore')).toHaveStyle({ backgroundColor: story.colour.ground });
     await app.unmount();
     setStatusBarStyle('dark');
     await render(explore(h));

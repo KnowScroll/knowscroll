@@ -1,13 +1,11 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
 import {
-  Banner,
   Button,
-  BottomSheet,
   ErrorState,
   FormatSwitch,
   IconButton,
@@ -17,28 +15,23 @@ import {
   useDisplay,
   type ReaderHandle,
 } from '@knowscroll/ui';
-import { newCommandId } from '../../platform/command-id';
 import { useFormatSiblings } from '../encounter/use-format-siblings';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
 import { useMadeToOrder } from '../../providers/made-to-order';
-import { useKeepSurface } from '../saved/use-keep-surface';
-import { KeepWriteStatus } from '../saved/keep-detail';
-import { RemovalNotice } from '../saved/removal-notice';
-import { savedRemovalFor } from '../saved/saved-query';
 import { useStatusIcons } from '../shell/status-icons';
-import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { EvidencePanel } from '../diagnostics/evidence-panel';
 import { recorderFor } from './reading-recorder';
 import { placeOfAnchor, type OpenedScroll } from './scroll-session';
 import { RequestNotice } from '../encounter/encounter-notices';
 import { EncounterOverlay } from '../encounter/encounter-overlay';
 import { RequestPanel } from '../requests/request-panel';
+import { SaveNotices, useDirectSave } from './direct-save';
 import { ScrollReaderSurface } from './scroll-reader-surface';
-import { forgetPartLeft, partLeftFor } from './part-left';
 import { useAddressMoves } from './use-address-moves';
 import { useDirectAsk } from './use-direct-ask';
 import { useOwnPlace } from './use-own-place';
+import { usePartArrival } from './use-part-arrival';
 import { useScrollSession } from './use-scroll-session';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,41 +65,6 @@ function Frame({ children }: { readonly children: React.ReactNode }) {
   );
 }
 
-type KeepState = ReturnType<typeof useKeepSurface>;
-
-/** What to say when saving or the remembered place is not settled (shown over the Scroll). */
-function KeepStatus({ kept, capture }: { readonly kept: KeepState; readonly capture: () => unknown }) {
-  return (
-    <>
-      {kept.state.save === 'unavailable' ? (
-        <Banner kind="info" lead="Couldn't save yet." message="Earlier saves still need confirming." />
-      ) : null}
-      {kept.state.save === 'unknown' ? (
-        <Banner
-          kind="error"
-          lead="Save wasn't confirmed."
-          message="Retrying checks the same save."
-          action={{
-            label: 'Retry Save',
-            onPress: () => {
-              capture();
-              void kept.surface.save();
-            },
-          }}
-        />
-      ) : null}
-      {kept.state.place.write === 'unknown' || kept.state.place.write === 'conflict' ? (
-        <KeepWriteStatus
-          state={kept.state.place}
-          refresh={kept.surface.refresh}
-          retry={kept.surface.retry}
-          resolve={kept.surface.resolveConflict}
-        />
-      ) : null}
-    </>
-  );
-}
-
 /**
  * A Scroll on its own address. The recorder starts only now: the exposure was activated before this mounted, so every observation has
  * lineage. It reports through the scope's durable outbox, and when the screen unmounts it reports the final time. The paragraph the person
@@ -126,19 +84,8 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
   // A Scroll that another screen covers (a Part, the Reel) is not being read: its time stops until it is back.
   const focused = useIsFocused();
   const reader = useRef<ReaderHandle>(null);
-  const target = useMemo(() => ({ assetId: scroll.assetId, assetRevision: scroll.assetRevision }), [scroll]);
   const { resumed, stopChanged, capture } = useOwnPlace(scope, scroll, reader);
-  const kept = useKeepSurface(scope, target, scroll.exposureId, capture);
-  const snapshot = kept.state.place.snapshot;
-  const isKept = snapshot?.status === 'available' || snapshot?.status === 'saved_unavailable';
-  // Taking a Scroll out of Saved is the Keep removal the Saved list, the Reel and Explore use: five seconds with Undo.
-  const removal = useMemo(() => savedRemovalFor(scope, newCommandId), [scope]);
-  const removalState = useSyncExternalStore(removal.subscribe, removal.getState, removal.getState);
-  const removalHere = 'item' in removalState && removalState.item.assetId === scroll.assetId ? removalState : undefined;
-  useEffect(() => {
-    if (removalHere?.status === 'confirmed') kept.surface.refresh();
-  }, [removalHere?.status, kept.surface]);
-  const [sharing, setSharing] = useState(false);
+  const save = useDirectSave(scope, scroll, capture);
   const currentPlace = useCallback(() => reader.current?.capture(), []);
   const ask = useDirectAsk(scope, scroll, currentPlace);
   // The Ask sheet is a way into a Scroll made to order: it is drawn only while the API says those are on (D-436).
@@ -151,32 +98,13 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
   const anchored = anchor === undefined ? undefined : placeOfAnchor(scroll, anchor);
   const initialStopId = anchor === undefined ? resumed : anchored;
   const moves = useAddressMoves(scope, scroll.exposureId);
-  // The count is the server's; the Scroll's own Part number stands in until the context arrives.
-  const ownPart = scroll.document.series?.part;
-  const partLabel = moves.partLabel ?? (ownPart === undefined ? undefined : `Part ${String(ownPart)}`);
-  // The step forward that opened this Scroll, read once the context says which Part of which series this is, then forgotten.
-  const { part: countedPart, seriesId } = moves;
-  const left = useMemo(
-    () =>
-      countedPart === undefined || seriesId === undefined
-        ? undefined
-        : partLeftFor(scope, scroll.assetId, { part: countedPart, seriesId }),
-    [scope, scroll.assetId, countedPart, seriesId],
-  );
-  useEffect(() => {
-    if (left !== undefined) forgetPartLeft(scope, scroll.assetId);
-  }, [left, scope, scroll.assetId]);
-  const nowPart = moves.part ?? ownPart;
-  const arrival =
-    nowPart !== undefined && left !== undefined && left < nowPart
-      ? { part: `Part ${String(nowPart)}`, from: `Part ${String(left)}` }
-      : undefined;
+  const { partLabel, arrival } = usePartArrival(scope, scroll, moves);
   return (
     <>
       <ScrollReaderSurface
         scroll={scroll}
         observer={recorder.observer}
-        paused={!focused || sharing || ask.open}
+        paused={!focused || ask.open}
         initialStopId={initialStopId}
         placeGone={anchor !== undefined && anchored === undefined}
         handleRef={reader}
@@ -185,25 +113,7 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
         arrival={arrival}
         moves={{
           universe: () => router.navigate('/universe'),
-          save: {
-            saved: isKept,
-            busy:
-              kept.state.save === 'sending' || removalHere?.status === 'preparing' || removalHere?.status === 'sending',
-            onPress: () => {
-              // A pressed Save takes the Scroll out of Saved, with the same Undo as everywhere else.
-              if (isKept && kept.state.save !== 'unknown') {
-                void removal.prepare({
-                  assetId: scroll.assetId,
-                  assetRevision: scroll.assetRevision,
-                  savedEntryId: snapshot?.entry.savedEntryId,
-                });
-                return;
-              }
-              capture();
-              void kept.surface.save();
-            },
-          },
-          shareScroll: () => setSharing(true),
+          save: save.move,
           nextTopic: () => router.navigate('/explore'),
           nextPart: moves.nextPart,
           previous: moves.previous,
@@ -220,26 +130,21 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
           ask: ask.openAsk,
           makeScroll: ask.openAbout,
           back,
-          done: back,
         }}
-        moreBody={(close) => (
+        moreBody={(close, shareScroll) => (
           <Button
             label="Share this Scroll"
             icon="share"
             onPress={() => {
               close();
-              setSharing(true);
+              shareScroll();
             }}
           />
         )}
       />
-      <BottomSheet visible={sharing} title="Share" onClose={() => setSharing(false)}>
-        <ShareSheetBody target={target} title={scroll.document.title} kind="scroll" onClose={() => setSharing(false)} />
-      </BottomSheet>
       <View style={[styles.askNotices, { top: insets.top + spacing[3] + 72 }]} pointerEvents="box-none">
         <View style={styles.askNoticeColumn} pointerEvents="box-none">
-          <KeepStatus kept={kept} capture={capture} />
-          <RemovalNotice removal={removalHere} undo={() => removal.undo()} retry={() => removal.retry()} />
+          <SaveNotices save={save} />
           <RequestNotice
             requests={ask.session}
             exposureId={scroll.exposureId}

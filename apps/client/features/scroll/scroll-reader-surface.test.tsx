@@ -14,6 +14,7 @@ jest.mock('expo-router', () => ({ useFocusEffect: () => undefined }));
  */
 const moves = (over: Partial<ReaderMoves> = {}): ReaderMoves => ({
   universe: jest.fn(),
+  back: jest.fn(),
   ask: jest.fn(),
   makeScroll: jest.fn(),
   ...over,

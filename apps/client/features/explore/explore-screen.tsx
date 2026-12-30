@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
-import { content } from '@knowscroll/design-tokens';
+import { content, story } from '@knowscroll/design-tokens';
 import { useAccountScope } from '../../providers/account-scope';
 import { useDocumentTitle } from '../../platform/document-title';
 import type { EncounterEntry } from '../encounter/encounter-history';
@@ -113,13 +113,15 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
     hintOpen && onMedia && showSurface && !framedReel ? (
       <FirstArrivalHint {...REEL_HINT} onDismiss={dismissHint} />
     ) : null;
-  const ground = !showSurface
-    ? state.phase === 'exhausted' && entry && !calm
-      ? content.continue
-      : content.paper
-    : entry.kind === 'reel' && !framedReel
+  const ended = state.phase === 'exhausted' && entry !== undefined && !calm;
+  // It is seen beside the page where the screen has a cut-out for the camera.
+  const ground = onStory
+    ? story.colour.ground
+    : showSurface && !framedReel
       ? content.ink
-      : content.paper;
+      : ended
+        ? content.continue
+        : content.paper;
   const encounterView = (framed: boolean) =>
     entry === undefined ? null : (
       <EncounterView
@@ -175,7 +177,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
               )}
             </View>
           </EncounterPage>
-        ) : state.phase === 'exhausted' && entry && !calm ? (
+        ) : ended ? (
           <EncounterEnding entry={entry} state={state} session={session} onDone={() => setCalmedEntry(entry)} />
         ) : (
           <EncounterStateScreen

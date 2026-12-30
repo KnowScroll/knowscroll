@@ -142,6 +142,17 @@ it('says when the picture is pale at the top, where a phone shows its clock over
   await waitFor(() => expect(onPaleTop).toHaveBeenLastCalledWith(false));
 });
 
+it('starts with the pictures in words where the person had asked for it, and tells of every change', async () => {
+  const onTextVersion = jest.fn();
+  const handleRef = createRef<ReaderHandle>();
+  await showReader({ startsWithTextVersion: true, onTextVersion, handleRef });
+  await waitFor(() => expect(screen.getAllByTestId('story-picture-words')).toHaveLength(scroll.paragraphs.length));
+  await act(() => void handleRef.current!.toggleTextVersion());
+  expect(screen.queryByTestId('story-picture-words')).toBeNull();
+  await act(() => void handleRef.current!.toggleTextVersion());
+  expect(onTextVersion.mock.calls).toEqual([[false], [true]]);
+});
+
 it('offers what comes next, or what the screen puts at the end instead', async () => {
   const onPress = jest.fn();
   await showReader({ next: { label: 'Next', title: 'Oil', onPress } });

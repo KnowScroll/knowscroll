@@ -127,7 +127,7 @@ export function ThreadScroll({
       paused={!focused}
       initialStopId={initialStopId}
       momentThread={thread}
-      moves={{ universe: () => router.navigate('/universe'), done: onBack, backLabel: 'Back to thread' }}
+      moves={{ universe: () => router.navigate('/universe'), back: onBack, backLabel: 'Back to thread' }}
       endSlot={endSlot}
     />
   );

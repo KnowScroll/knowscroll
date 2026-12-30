@@ -8,6 +8,7 @@ import {
   openFromExplore,
   paragraph,
   press,
+  reader,
   sample,
   showActions,
   title,
@@ -115,8 +116,14 @@ test('Share is never a dead button: on the cover it shares the whole Scroll, at 
   await expect(moment.getByTestId('moment-quote')).toContainText(sample.paragraphs.at(-1)!.text.slice(0, 40));
 });
 
-test('a sheet that closes over the cover of an open Scroll leaves the reader on the cover', async ({ page }) => {
+test('a sheet that closes over the cover of an open Scroll leaves the reader on the cover, with the text version they chose', async ({
+  page,
+}) => {
   await openFromExplore(page, { viewport: phone });
+  await act(page, 'More');
+  await page.getByRole('dialog', { name: 'More' }).getByText('Text version').click();
+  const inWords = reader(page).getByTestId('story-picture-words');
+  await expect(inWords).toHaveCount(sample.paragraphs.length);
   await press(page, 'Home');
   await expect(title(page)).toBeInViewport({ ratio: 1 });
   await act(page, 'Share');
@@ -127,6 +134,8 @@ test('a sheet that closes over the cover of an open Scroll leaves the reader on 
   await atRest(page);
   await expect(title(page)).toBeInViewport({ ratio: 1 });
   expect(await topOf(page)).toBe(0);
+  // What they chose in it is still so.
+  await expect(inWords).toHaveCount(sample.paragraphs.length);
 });
 
 test('Like and Save keep their words and tell the feed once each way, and are no rows of More', async ({ page }) => {

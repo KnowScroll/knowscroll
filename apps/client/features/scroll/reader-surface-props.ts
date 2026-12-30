@@ -20,8 +20,8 @@ export interface LikeMove {
 /** What the surface needs from the screen it is on: where each move goes. Each is also a gesture and a key in the reader. */
 export interface ReaderMoves {
   readonly universe: () => void;
-  /** Return to the opener of a standalone reader, preserving its navigation stack and scroll position. */
-  readonly back?: (() => void) | undefined;
+  /** To where this Scroll was opened from, at the place it was left. */
+  readonly back: () => void;
   /** What Back says when it goes to a place with a name: "From the Reel at 0:31. Back to Reel". */
   readonly backLabel?: string | undefined;
   /** Save, as the row at the foot and the S key offer it; absent where the screen keeps nothing (a thread's reader). */
@@ -37,8 +37,8 @@ export interface ReaderMoves {
   readonly previous?: NextPartPeek | undefined;
   /**
    * Share the whole Scroll: what the reader's Share does on the cover and where the paragraph on screen is too long for a moment,
-   * and what the ••• sheet's "Share this Scroll" does. A screen that has its own share sheet passes it; without it the
-   * reader opens the share sheet itself, so Share is never a dead button.
+   * and what the ••• sheet's "Share this Scroll" does. Only Explore passes it, whose session has the share sheet; elsewhere the
+   * reader opens its own.
    */
   readonly shareScroll?: (() => void) | undefined;
   /**
@@ -49,7 +49,6 @@ export interface ReaderMoves {
   /** The Reel/Scroll switch; `format` is the key that moves to the other format. */
   readonly formatSwitch?: ReactNode;
   readonly format?: (() => void) | undefined;
-  readonly done?: (() => void) | undefined;
   /**
    * "Make it a full Scroll" under a Quick answer: opens Ask from here anchored to a paragraph, with the words the reader selected as
    * the first draft of the question (D-244, D-253). Absent where a screen offers no Ask; the Explore encounter
@@ -70,14 +69,16 @@ export interface ScrollReaderSurfaceProps {
   readonly fromCover?: boolean | undefined;
   readonly handleRef?: Ref<ReaderHandle> | undefined;
   readonly onStopChange?: ((stopId: string | undefined) => void) | undefined;
+  /** For a screen that builds its reader again while the Scroll stays open: whether the pictures were in words too, and where to keep it. */
+  readonly startsWithTextVersion?: boolean | undefined;
+  readonly onTextVersion?: ((on: boolean) => void) | undefined;
   readonly moves: ReaderMoves;
   /** "Part 1 of 3": a count only when the server counted it. */
   readonly partLabel?: string | undefined;
   /**
-   * What the screen adds under the rows of the ••• sheet (sharing the whole Scroll, notices about Save), given a way to
-   * close it. The ••• button is always there: the rows are the reader's own.
+   * What the screen adds under the rows of the ••• sheet, given a way to close it and one to share the whole Scroll. The ••• button is always there: the rows are the reader's own.
    */
-  readonly moreBody?: ((close: () => void) => ReactNode) | undefined;
+  readonly moreBody?: ((close: () => void, shareScroll: () => void) => ReactNode) | undefined;
   /** Drawn at the end of the Scroll, before the ways on (a thread's "I've finished this part"). */
   readonly endSlot?: ReactNode;
   /** Set when this Scroll was opened by a move from the Part before: a note says the place there is kept. */

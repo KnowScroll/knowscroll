@@ -37,7 +37,13 @@ export type EncounterEntry = {
   /** Bound only while the actual renderer is mounted. Capture happens before pause/unmount. */
   surface?: { capture(): CapturedPlace | undefined; pause(): void };
 } & (
-  | { kind: 'scroll'; scroll: OpenedScroll; recorder: ScrollRecorder }
+  | {
+      kind: 'scroll';
+      scroll: OpenedScroll;
+      recorder: ScrollRecorder;
+      /** The person has asked for the pictures in words. A sheet that closes builds the reader again, and it stays so. */
+      textVersion?: boolean;
+    }
   | {
       kind: 'reel';
       document: ReelDocument;
@@ -53,6 +59,11 @@ const resumeKey = (assetId: string, revision: number) => `encounter.resume.${ass
 /** Private retained-entry state only; late callbacks cannot repopulate a disposed scope. */
 export function retainReelMuted(scope: Pick<AccountScope, 'active'>, entry: EncounterEntry, muted: boolean) {
   if (scope.active && !entry.disposed && entry.kind === 'reel') entry.muted = muted;
+}
+
+/** Kept with the entry only: another visit to the same Scroll starts without it. */
+export function retainTextVersion(entry: Extract<EncounterEntry, { kind: 'scroll' }>, on: boolean) {
+  entry.textVersion = on;
 }
 
 export function writeResume(

@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import type { Scroll } from '@knowscroll/scroll-model';
@@ -27,7 +18,7 @@ import { CoverWords, titleEndsAt } from './cover-words';
 import { frameOf } from './frame';
 import { MissingPicture } from './missing-picture';
 import { createMotion } from './motion';
-import { NextCover, type NextStory } from './next-cover';
+import type { NextStory } from './next-cover';
 import { coverRoom } from './page';
 import { Pinned } from './pinned';
 import { pressKey } from './press-key';
@@ -35,11 +26,13 @@ import { Row } from './rows';
 import { ShareSlider } from './share-slider';
 import { PictureLayer } from './stage/picture-layer';
 import { lateStage } from './stage/load-stage';
+import { StoryEnd, useStoryEnd } from './story-end';
 import { tapProps } from './tap';
 import { useLate } from './use-late';
 import { useClock } from './use-clock';
 import { usePageScroll } from './use-page-scroll';
 import { usePaleTop } from './use-pale-top';
+import { useReaderHandle, useTextVersion } from './use-reader-handle';
 import { useReadingReport } from './use-reading-report';
 import { useRoom } from './use-room';
 import { useStoryPage } from './use-story-page';
@@ -61,6 +54,9 @@ export interface StoryReaderProps {
   /** Whether the picture is pale now where the phone shows its clock over it. */
   readonly onPaleTop?: ((pale: boolean) => void) | undefined;
   readonly commands: ReaderCommands;
+  /** The pictures are in words too from the start: this reader takes the place of one where the person had asked for it. */
+  readonly startsWithTextVersion?: boolean | undefined;
+  readonly onTextVersion?: ((on: boolean) => void) | undefined;
   /** The row at the top and the row at the foot. */
   readonly top: ReactNode;
   readonly actions: ReactNode;
@@ -83,9 +79,6 @@ export interface StoryReaderProps {
   readonly insets: { readonly top: number; readonly bottom: number };
 }
 
-/** What the screen puts at the end is seen whole with the last words, up to this share of the height of the page. */
-const MOST_SLOT = 0.35;
-
 /** The reader of a Scroll: one picture that stays while the words go by under it. `README.md` tells how the parts work together. */
 export function StoryReader(props: StoryReaderProps) {
   const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onStopChange, onPaleTop } = props;
@@ -93,18 +86,14 @@ export function StoryReader(props: StoryReaderProps) {
   const { room, measure } = useRoom();
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
   const [motion] = useState(() => createMotion(story.page.ground.cover * room.height));
-  const something = next !== undefined || (endSlot !== undefined && endSlot !== null);
-  const [slot, setSlot] = useState(0);
-  const slotPeek = Math.min(slot, MOST_SLOT * frame.height);
-  const peek = something ? Math.max(story.next.peek + insets.bottom, next === undefined ? slotPeek : 0) : 0;
+  const end = useStoryEnd({ next, endSlot }, frame, insets.bottom);
   const { stopFooter } = props;
   const feet = scroll.paragraphs.map(({ id }) => stopFooter?.(id) ?? null);
   const footedKey = feet.flatMap((under, index) => (under === null ? [] : [index])).join(',');
   const footed = useMemo(() => new Set(footedKey.split(',').filter(Boolean).map(Number)), [footedKey]);
-  const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek }, footed);
+  const laid = useStoryPage(scroll, frame, textScale, { safeBottom: insets.bottom, peek: end.peek }, footed);
   const [start] = useState(() => scroll.paragraphs.findIndex(({ id }) => id === props.initialStopId) + 1);
-  const endCard = { height: slot, below: slot - slotPeek };
-  const pageScroll = usePageScroll(motion, laid, { still, start, footed, endCard });
+  const pageScroll = usePageScroll(motion, laid, { still, start, footed, endCard: end.card });
   const { scroller, paragraph, ended, shown, setShown, goTo } = pageScroll;
   useClock(motion, scroller, !paused && !still);
 
@@ -128,28 +117,12 @@ export function StoryReader(props: StoryReaderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens: `goTo` is another function after the page is laid again
   }, []);
 
-  const [textVersion, setTextVersion] = useState(false);
-  const toggleTextVersion = useCallback(() => setTextVersion((now) => !now), []);
-  useImperativeHandle(
-    props.handleRef,
-    () => ({
-      capture: () => (stopId === undefined ? { kind: 'cover' } : { kind: 'paragraph', stopId }),
-      jumpToStop: (id) => {
-        const index = scroll.paragraphs.findIndex((each) => each.id === id);
-        if (index >= 0) goTo(index + 1);
-      },
-      toggleTextVersion: () => {
-        toggleTextVersion();
-        return true;
-      },
-      view: () => ({ hasTextVersion: true, textVersionOn: textVersion }),
-    }),
-    [scroll, stopId, goTo, textVersion, toggleTextVersion],
-  );
+  const textVersion = useTextVersion(props.startsWithTextVersion === true, props.onTextVersion);
+  useReaderHandle(props.handleRef, scroll, stopId, goTo, textVersion);
 
   const swipe = useRef<SwipeHandle>(null);
   const onKey = (key: ReaderKey) =>
-    pressKey(key, commands, pageScroll, { toggleTextVersion, go: (way) => swipe.current?.go(way) });
+    pressKey(key, commands, pageScroll, { toggleTextVersion: textVersion.toggle, go: (way) => swipe.current?.go(way) });
   const askAbout = (id: string, selected: string) => {
     const passage = passageOf(selected);
     if (passage !== '') commands.askAbout?.(id, passage);
@@ -167,7 +140,7 @@ export function StoryReader(props: StoryReaderProps) {
         paused={paused}
         onHint={start === 0 ? props.onHint : undefined}
         ways={{
-          onwards: next && { ...next, peek },
+          onwards: next && { ...next, peek: end.peek },
           nextPart: props.nextPart,
           previousPart: props.previousPart,
           back: props.onBack,
@@ -241,25 +214,21 @@ export function StoryReader(props: StoryReaderProps) {
                     motion={motion}
                     scrolled={pageScroll.scrolled}
                     pictureWords={described?.[each.id]}
-                    pictureWordsShown={textVersion}
+                    pictureWordsShown={textVersion.on}
                     foot={feet[index] ?? null}
                     onHeight={onHeight}
                   />
                 );
               })}
-              {next === undefined ? null : <NextCover next={next} reached={ended} frame={frame} height={peek} />}
-              {next === undefined && something ? (
-                <View
-                  onLayout={({ nativeEvent }) => setSlot(Math.ceil(nativeEvent.layout.height))}
-                  onStartShouldSetResponderCapture={() => {
-                    pageScroll.touchCard();
-                    return false;
-                  }}
-                  style={[styles.end, { minHeight: story.next.peek + insets.bottom, paddingBottom: insets.bottom }]}
-                >
-                  {endSlot}
-                </View>
-              ) : null}
+              <StoryEnd
+                next={next}
+                endSlot={endSlot}
+                size={end}
+                reached={ended}
+                frame={frame}
+                safeBottom={insets.bottom}
+                onTouch={pageScroll.touchCard}
+              />
             </View>
           </ReaderFocus>
         </Animated.ScrollView>
@@ -277,5 +246,4 @@ const styles = StyleSheet.create({
   controls: { height: 0, zIndex: 7 },
   screen: { position: 'absolute', top: 0, left: 0, right: 0 },
   cover: { zIndex: 3 },
-  end: { zIndex: 4, backgroundColor: story.colour.ground, paddingHorizontal: story.side.left },
 });

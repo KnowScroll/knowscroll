@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { AccountScope } from '@knowscroll/client-core';
-import { content, spacing } from '@knowscroll/design-tokens';
+import { spacing, story } from '@knowscroll/design-tokens';
 import { Button, useDisplay, type ReaderHandle } from '@knowscroll/ui';
 import { coverBeside } from '../explore/offer-cover';
 import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
@@ -10,7 +10,7 @@ import { stopToAsk } from '../scroll/scroll-session';
 import { useTabBarAway } from '../shell/tab-bar-away';
 import { continuationIntent } from './continuation-intent';
 import { readerContinuations } from './continuation-moves';
-import type { EncounterEntry } from './encounter-history';
+import { retainTextVersion, type EncounterEntry } from './encounter-history';
 import { useEncounterMetrics } from './encounter-metrics';
 import { EncounterNotices } from './encounter-notices';
 import { encounterOrigin } from './encounter-origin';
@@ -88,6 +88,8 @@ export function ScrollEncounter({
         paused={!playable}
         fromCover={entry.fromCover !== undefined && !entry.restored && !entry.started}
         initialStopId={entry.position?.kind === 'scroll' ? entry.position.value.blockId : undefined}
+        startsWithTextVersion={entry.textVersion}
+        onTextVersion={(on) => retainTextVersion(entry, on)}
         handleRef={reader}
         arrival={arrival}
         partLabel={series === undefined ? undefined : `Part ${String(series.part)} of ${String(series.total)}`}
@@ -110,7 +112,6 @@ export function ScrollEncounter({
               session.act(entry.context.actions.liked ? 'unlike' : 'like');
             },
           },
-          // The whole Scroll: the reader's Share where the paragraph on screen cannot be a moment, and the ••• sheet's button.
           shareScroll: () => session.openShare(),
           nextTopic: () => session.navigate({ mode: 'vertical', direction: 'next' }),
           nextCover: after &&
@@ -137,17 +138,17 @@ export function ScrollEncounter({
           },
           formatSwitch: <EncounterFormatSwitch entry={entry} session={session} showIcons={!narrow} terse={narrow} />,
           format: switchToReel,
-          done: back,
+          back,
           backLabel: origin && `${origin.from}. ${origin.backLabel}`,
         }}
-        moreBody={(close) => (
+        moreBody={(close, shareScroll) => (
           <View style={styles.more}>
             <Button
               label="Share this Scroll"
               icon="share"
               onPress={() => {
                 close();
-                session.openShare();
+                shareScroll();
               }}
             />
             <Button
@@ -171,7 +172,7 @@ export function ScrollEncounter({
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, minHeight: 0, backgroundColor: content.paper },
+  page: { flex: 1, minHeight: 0, backgroundColor: story.colour.ground },
   more: { gap: spacing[3], alignItems: 'flex-start' },
   notices: { position: 'absolute' },
 });

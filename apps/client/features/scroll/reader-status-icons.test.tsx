@@ -25,7 +25,7 @@ it('takes light icons over an open Scroll, and dark ones while its picture is pa
   await render(
     <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
       <MadeToOrderContext.Provider value="off">
-        <ScrollReaderSurface scroll={openedSample} moves={{ universe: jest.fn() }} />
+        <ScrollReaderSurface scroll={openedSample} moves={{ universe: jest.fn(), back: jest.fn() }} />
       </MadeToOrderContext.Provider>
     </DisplayProvider>,
   );
