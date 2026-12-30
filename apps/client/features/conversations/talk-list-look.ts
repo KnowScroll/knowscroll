@@ -17,6 +17,8 @@ export function talkListLook(name: TalkThemeName) {
     dark,
     /** The `tone` a frame or a state block takes. */
     tone: dark ? ('space' as const) : ('paper' as const),
+    /** The phone's clock and battery over the list's ground (`useStatusIcons`). */
+    icons: dark ? ('light' as const) : ('dark' as const),
     /** The focus ring that shows on the list's ground (D-006 n): yellow on the sky, cobalt in Daylight. */
     focusTone: theme.focusTone,
     text: theme.text,

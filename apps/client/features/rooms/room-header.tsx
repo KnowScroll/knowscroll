@@ -5,8 +5,10 @@ import type { RoomInhabitant, RoomView } from '@knowscroll/contracts';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
 import { PersonAvatar } from '../conversations/person-avatar';
+import { useStatusIcons } from '../shell/status-icons';
 import { RoomBand } from './identity/room-band';
 import { RoomEmblem } from './identity/room-emblem';
+import { iconsOnBand } from './identity/room-ground';
 
 type Member = Extract<RoomView, { status: 'member' }>;
 
@@ -42,6 +44,7 @@ export function ChannelHeader({
 }) {
   const insets = useSafeAreaInsets();
   const { identity } = view.room;
+  useStatusIcons(iconsOnBand(identity));
   const here = hereView(view.here);
   const titleFocus = useFocusRing('onDark');
   const peopleFocus = useFocusRing('onDark');

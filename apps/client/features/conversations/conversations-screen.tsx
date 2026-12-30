@@ -1,6 +1,3 @@
-import { useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
@@ -8,6 +5,7 @@ import { StateBlock, TalkGround, Text, useDisplay, useTalkTheme } from '@knowscr
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScopeIfPresent } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
+import { useStatusIcons } from '../shell/status-icons';
 import { SearchButton } from '../talk-search/search-button';
 import { useStartSearch } from '../talk-search/use-start-search';
 import { PlanetDisc } from '../universe/dial/dial-art';
@@ -49,7 +47,7 @@ function TalkPage({ scope, lists, start }: TalkProps) {
 function TalkDesktop({ scope, lists, start }: TalkProps) {
   const look = useTalkListLook();
   useDocumentTitle('Talk');
-  useFocusEffect(useCallback(() => setStatusBarStyle(look.dark ? 'light' : 'dark'), [look.dark]));
+  useStatusIcons(look.icons);
   return (
     <View style={styles.desktop}>
       <TalkGround />

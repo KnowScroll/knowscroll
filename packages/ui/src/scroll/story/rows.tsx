@@ -35,7 +35,10 @@ export interface RowProps {
   readonly onHeight: MeasureRow;
 }
 
-/** The words of the picture come before the words of the paragraph, as the picture stands above them. They are not part of the Scroll's own words. */
+/**
+ * The words of the picture come before the words of the paragraph, as the picture stands above them. They are not part of the Scroll's
+ * own words.
+ */
 function PictureWords({
   words,
   shown,

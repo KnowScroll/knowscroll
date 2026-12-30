@@ -6,6 +6,8 @@ import { content, layout } from '@knowscroll/design-tokens';
 import { Skeleton, StateBlock } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
+import { useTalkListLook } from '../conversations/talk-list-look';
+import { useStatusIcons } from '../shell/status-icons';
 import { ThreadHeader } from '../threads/thread-chrome';
 import { PanelScroll } from './panel-scroll';
 import { isRoomId, roomHref } from './room-links';
@@ -54,6 +56,7 @@ function AllThreads({
 export function AllThreadsScreen({ roomId }: { readonly roomId: string }) {
   const { state } = useAccountScope();
   const insets = useSafeAreaInsets();
+  useStatusIcons(useTalkListLook().icons);
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}

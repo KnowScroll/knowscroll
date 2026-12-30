@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import {
   freezeRecordingCommand,
   recordingCommandFields,
@@ -33,6 +32,7 @@ import { KeepWriteStatus } from '../saved/keep-detail';
 import { readResume, writeResume } from '../encounter/encounter-history';
 import { RemovalNotice } from '../saved/removal-notice';
 import { savedRemovalFor } from '../saved/saved-query';
+import { useStatusIcons } from '../shell/status-icons';
 import { EvidencePanel } from '../diagnostics/evidence-panel';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import { useFormatSiblings } from '../encounter/use-format-siblings';
@@ -184,9 +184,9 @@ function ReadyReel({
     if (removalState.status === 'confirmed' && removalState.item.assetId === document.assetId) kept.surface.refresh();
   }, [removalState, document.assetId, kept.surface]);
   useEffect(() => () => recorder.end(), [recorder]);
+  useStatusIcons('light');
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('light');
       setActive(AppState.currentState === 'active');
       const listener = AppState.addEventListener('change', (value) => {
         setActive(value === 'active');

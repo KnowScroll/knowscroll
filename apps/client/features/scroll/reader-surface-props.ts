@@ -76,7 +76,8 @@ export interface ScrollReaderSurfaceProps {
   /** "Part 1 of 3": a count only when the server counted it. */
   readonly partLabel?: string | undefined;
   /**
-   * What the screen adds under the rows of the ••• sheet, given a way to close it and one to share the whole Scroll. The ••• button is always there: the rows are the reader's own.
+   * What the screen adds under the rows of the ••• sheet, given a way to close it and one to share the whole Scroll. The ••• button is
+   * always there: the rows are the reader's own.
    */
   readonly moreBody?: ((close: () => void, shareScroll: () => void) => ReactNode) | undefined;
   /** Drawn at the end of the Scroll, before the ways on (a thread's "I've finished this part"). */

@@ -4,7 +4,8 @@ import type { Motion } from './motion';
 
 /**
  * Web: lets time pass for a Scroll while it can be seen. Out of sight, in a hidden tab and under an overlay (`running` false) nothing
- * moves and nothing is drawn. Seen, it never stops: smoke, water and birds in the picture move for ever. A reader who wants still pictures has no clock: the page and the slider say when to draw.
+ * moves and nothing is drawn. Seen, it never stops: smoke, water and birds in the picture move for ever. A reader who wants still
+ * pictures has no clock: the page and the slider say when to draw.
  */
 export function useClock(motion: Motion, page: RefObject<unknown>, running: boolean): void {
   useEffect(() => {

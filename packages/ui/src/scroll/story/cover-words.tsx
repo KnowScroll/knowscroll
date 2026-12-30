@@ -21,7 +21,10 @@ export interface CoverText {
   readonly foot: string;
 }
 
-/** The title keeps out of the drawing: the tallest things reach this high above the ground, in units of the picture (the same as THINGS_HEIGHT of the scroll-model's layout). A big number comes only when the title has gone. */
+/**
+ * The title keeps out of the drawing: the tallest things reach this high above the ground, in units of the picture (the same as
+ * THINGS_HEIGHT of the scroll-model's layout). A big number comes only when the title has gone.
+ */
 const THINGS_HEIGHT = 286;
 
 const LEAST_WIDTH_SIZE = 46;

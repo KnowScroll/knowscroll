@@ -1,6 +1,4 @@
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { borderWidth, content, radius, space, spacing, typeScale, type TypeRole } from '@knowscroll/design-tokens';
@@ -32,6 +30,7 @@ import {
 } from '@knowscroll/ui';
 import { useDocumentTitle } from '../../platform/document-title';
 import { HealthPanel } from '../diagnostics/health-panel';
+import { useStatusIcons } from '../shell/status-icons';
 
 /** Marker the web-export check looks for: it must never appear in a production export. */
 export const galleryMarker = 'ks-component-gallery';
@@ -151,11 +150,7 @@ const iconNames = Object.keys(iconShapes) as IconName[];
 export function GalleryScreen() {
   const insets = useSafeAreaInsets();
   useDocumentTitle('Component gallery');
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('dark');
-    }, []),
-  );
+  useStatusIcons('dark');
   const [format, setFormat] = useState<EncounterFormat>('reel');
   return (
     <ScrollView

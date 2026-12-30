@@ -1038,6 +1038,18 @@ describe('explicit mounted Keep return and measured checkpoint', () => {
       f.scope.end();
     }
   });
+  it('opens a kept Scroll from its top at the cover, which is before every paragraph', async () => {
+    const f = keptFixture('scroll');
+    try {
+      f.session.setForeground(true);
+      f.session.openKept(f.chosen, 'top', f.snapshot());
+      await waitFor(() => expect(f.session.getState().phase).toBe('active'));
+      expect(f.session.getState().entry?.position).toBeUndefined();
+      expect(f.calls.some((c) => c.path.endsWith('/keep/place'))).toBe(false);
+    } finally {
+      f.scope.end();
+    }
+  });
   it('explicit updated TOP still refuses replacement B at the unavailable old ref before Open', async () => {
     const f = keptFixture();
     const old = { assetId: f.chosen.assetId, assetRevision: 1, savedEntryId: id(900) };

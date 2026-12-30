@@ -36,6 +36,7 @@ import {
   refreshKeep,
   sameKeep,
   keepPositionFor,
+  topOf,
   opensAt,
   type AvailableKeep,
 } from '../saved/keep-place-bridge';
@@ -353,15 +354,15 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
             publish({ phase: 'keep_blocked' });
             return;
           }
-          current.entry.position = keepPositionFor(
-            current.entry,
-            current.keep.mode === 'resume' && fresh.status === 'available' ? fresh : undefined,
-          );
-        } else current.entry.position = keepPositionFor(current.entry);
-        if (!current.entry.position) {
-          publish({ phase: 'keep_blocked' });
-          return;
+          if (current.keep.mode === 'resume' && fresh.status === 'available') {
+            current.entry.position = keepPositionFor(current.entry, fresh);
+            if (!current.entry.position) {
+              publish({ phase: 'keep_blocked' });
+              return;
+            }
+          }
         }
+        if (current.keep.mode === 'top') current.entry.position = topOf(current.entry);
         current.entry.restored = true;
         current.keep.handle?.release();
         current.keep.handle = undefined;

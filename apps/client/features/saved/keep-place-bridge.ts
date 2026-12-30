@@ -191,22 +191,12 @@ export function sameKeep(a: AvailableKeep, b: AvailableKeep): boolean {
  */
 export const opensAt = ({ entry, place }: AvailableKeep, assetRevision: number): boolean =>
   entry.assetRevision === assetRevision || (place.status === 'set' && place.position.kind === 'scroll');
-export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep): PrivatePosition | undefined {
-  if (!snapshot) {
-    if (entry.kind === 'reel') return { kind: 'reel', positionMs: 0, playing: false, muted: false };
-    const first = positionIds(entry.scroll)[0];
-    return first !== undefined
-      ? {
-          kind: 'scroll',
-          value: {
-            assetId: entry.offer.assetId,
-            revision: entry.offer.assetRevision,
-            blockId: first,
-            offsetWithinBlock: 0,
-          },
-        }
-      : undefined;
-  }
+/** Where something opens from its top. The top of a Scroll is its cover, which is before every paragraph and so has no place. */
+export const topOf = (entry: EncounterEntry): PrivatePosition | undefined =>
+  entry.kind === 'reel' ? { kind: 'reel', positionMs: 0, playing: false, muted: false } : undefined;
+
+/** Where something opens at the place it was kept at; nothing when that place does not hold in what opened. */
+export function keepPositionFor(entry: EncounterEntry, snapshot: AvailableKeep): PrivatePosition | undefined {
   if (
     snapshot.entry.assetId !== entry.offer.assetId ||
     snapshot.place.status !== 'set' ||

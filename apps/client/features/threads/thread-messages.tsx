@@ -159,7 +159,8 @@ export interface ThreadMessagesProps {
 /**
  * The thread's messages by day, in the Talk look: a capsule for every day, the author named above each
  * other person's run in their own colour, bubbles with the time under the last of each, and what is still being sent. A
- * message has the whole menu (reply, react, copy, report) and a reply's quote jumps to its original. What arrives while the thread is open pops in (D-504).
+ * message has the whole menu (reply, react, copy, report) and a reply's quote jumps to its original. What arrives while the
+ * thread is open pops in (D-504).
  */
 export function ThreadMessages({
   state,

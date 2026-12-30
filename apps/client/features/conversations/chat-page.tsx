@@ -6,6 +6,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { layout, spacing, type Breakpoint } from '@knowscroll/design-tokens';
 import { SideColumn, StateBlock, useDisplay } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { useStatusIcons } from '../shell/status-icons';
 import { TalkFrame } from '../shell/talk-frame';
 import { FoundInChat } from '../talk-search/found-message';
 import { CHAT_HEADER_ROOM, ChatHeader } from './chat-header';
@@ -46,7 +47,8 @@ export function ChatPage({
   const { state, manager } = useAccountScope();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { tone } = useTalkListLook();
+  const { tone, icons } = useTalkListLook();
+  useStatusIcons(icons);
   const { width, breakpoint } = useDisplay();
   const withInbox = hasList(width, breakpoint) && state.status === 'signed_in';
   const list = useListBesideHere(withInbox);
