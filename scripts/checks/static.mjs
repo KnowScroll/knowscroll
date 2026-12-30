@@ -36,7 +36,12 @@ const TEXT = [
 ];
 
 const lint = () =>
-  lintParts().map(({ name, command }) => ({ name: `lint: ${name}`, command, gigabytes: LINT_GIGABYTES[name] ?? 2 }));
+  lintParts().map(({ name, folders, command }) => ({
+    name: `lint: ${name}`,
+    folders,
+    command,
+    gigabytes: LINT_GIGABYTES[name] ?? 2,
+  }));
 
 /**
  * Every package with a `typecheck` script, as `pnpm typecheck` finds them, the largest first. They read each

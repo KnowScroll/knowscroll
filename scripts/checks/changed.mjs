@@ -51,8 +51,23 @@ const unitSteps = (workflow, job) =>
     .filter(({ condition }) => condition === "matrix.part == 'unit'")
     .map(({ name, run }) => tests(name, bash(name.includes('jest') ? `${run} --maxWorkers=${WORKERS}` : run), 2));
 
+/** Settings that decide what lint finds in files that did not change. */
+const LINT_SETTINGS = /^(eslint\.config\.js|tsconfig\.base\.json|pnpm-lock\.yaml|scripts\/lint\.mjs)$/;
+
+/** The lint parts that hold a changed file; all of them when a setting changed. */
+function lintOf(files) {
+  const parts = staticChecks('lint');
+  if (files.some((file) => LINT_SETTINGS.test(file))) return parts;
+  const holds = (part, file) => part.folders.some((folder) => file.startsWith(`${folder}/`));
+  return parts.filter((part) =>
+    part.folders.length > 0
+      ? files.some((file) => holds(part, file))
+      : files.some((file) => !parts.some((other) => holds(other, file))),
+  );
+}
+
 /** What to run here, and what is left to CI with the reason, for the outputs of `decide`. */
-export function localChecks(outputs, workflow, { database }) {
+export function localChecks(outputs, workflow, { files, database }) {
   if (outputs.static === 'format') return { run: staticChecks('text'), left: [] };
   const run = staticChecks('others').filter((check) => !check.writes);
   const left = [['the probes of the lint and import rules', 'they put files into the working tree']];
@@ -75,8 +90,8 @@ export function localChecks(outputs, workflow, { database }) {
     left.push(['the gallery export', 'the web export here bundles nearly the same code']);
     // With a matrix of its own, CI runs only the component tests related to the change.
     if (!outputs.client_matrix) run.push(...unitSteps(workflow, 'client-tests'));
-    const files = outputs.component_files ? ['--findRelatedTests', ...outputs.component_files.split(' ')] : [];
-    const command = ['pnpm', '--filter', '@knowscroll/client', 'test', `--maxWorkers=${WORKERS}`, ...files];
+    const related = outputs.component_files ? ['--findRelatedTests', ...outputs.component_files.split(' ')] : [];
+    const command = ['pnpm', '--filter', '@knowscroll/client', 'test', `--maxWorkers=${WORKERS}`, ...related];
     run.push(tests('component tests', command, 3));
     if (outputs.e2e !== 'skip') left.push(['browser tests', 'too long for one machine']);
   }
@@ -88,7 +103,11 @@ export function localChecks(outputs, workflow, { database }) {
   // packages its own step builds.
   if (builds.length > 0) run.push({ name: 'builds', command: bash(builds.join('\n')), cores: 2, gigabytes: 3 });
   if (outputs.simulation !== 'skip') left.push(['simulation', 'needs a database and minutes']);
-  return { run: [...run, ...staticChecks('lint')], left };
+  const lint = lintOf(files);
+  if (lint.length < staticChecks('lint').length) {
+    left.push(['lint of the folders you did not change', 'slow, and it seldom finds anything']);
+  }
+  return { run: [...run, ...lint], left };
 }
 
 function changes() {
@@ -110,7 +129,10 @@ async function main() {
   if (files.length === 0) return console.log(`nothing changed since ${base.slice(0, 9)}`);
   const { level, why, outputs } = decide({ files, tracked, read: (path) => readFileSync(root + path, 'utf8') });
   const workflow = readFileSync(`${root}.github/workflows/checks.yml`, 'utf8');
-  const { run, left } = localChecks(outputs, workflow, { database: Boolean(process.env.KS_TEST_DATABASE_URL) });
+  const { run, left } = localChecks(outputs, workflow, {
+    files,
+    database: Boolean(process.env.KS_TEST_DATABASE_URL),
+  });
   console.log(`${files.length} files changed since ${base.slice(0, 9)} of dev. CI runs: ${level}`);
   for (const line of why) console.log(`  ${line}`);
   console.log(`\nLeft to CI:${left.length === 0 ? ' nothing' : ''}`);

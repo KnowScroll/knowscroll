@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { lintParts } from '../lint.mjs';
 import { localChecks, stepsOf } from './changed.mjs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
-const local = (outputs, database = false) => {
-  const { run, left } = localChecks(outputs, workflow, { database });
+const local = (outputs, { files = ['eslint.config.js'], database = false } = {}) => {
+  const { run, left } = localChecks(outputs, workflow, { files, database });
   return { names: run.map((check) => check.name), text: JSON.stringify(run), left: left.map(([what]) => what) };
 };
 
@@ -49,7 +50,7 @@ test('everything runs all that needs no database and no browser, and names the r
     'the deployed release, started',
     'simulation',
   ]);
-  const withDatabase = local({}, true);
+  const withDatabase = local({}, { database: true });
   assert.ok(withDatabase.names.includes('integration tests'));
   assert.ok(!withDatabase.left.includes('integration tests'));
 });
@@ -73,4 +74,16 @@ test('one side alone runs only its own tests and builds', () => {
   assert.match(client.text, /"vitest","run","src\/a\.test\.ts"/);
   assert.doesNotMatch(client.text, /client-core test|worker test/);
   assert.deepEqual(client.left, ['the probes of the lint and import rules', 'the gallery export', 'browser tests']);
+});
+
+test('lint runs where files changed, and everywhere when its settings did', () => {
+  const lint = (...files) => local({}, { files }).names.filter((name) => name.startsWith('lint: '));
+  assert.deepEqual(lint('packages/ui/src/a.tsx', 'packages/ui-kit/a.ts'), [
+    'lint: packages/ui, packages/client-core',
+    'lint: the rest of the tree',
+  ]);
+  assert.deepEqual(lint('apps/worker/src/a.ts'), ['lint: apps/api, apps/worker']);
+  assert.equal(lint('apps/worker/src/a.ts', 'pnpm-lock.yaml').length, lintParts().length);
+  const { left } = local({}, { files: ['apps/worker/src/a.ts'] });
+  assert.ok(left.includes('lint of the folders you did not change'));
 });
