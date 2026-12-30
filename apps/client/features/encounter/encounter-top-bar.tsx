@@ -8,7 +8,7 @@ import type { EncounterSession } from './encounter-session';
 type Format = 'reel' | 'scroll';
 
 /** What the switch offers for the other format: open it, watch it prepare, or ask for it. */
-export function formatAvailability(entry: EncounterEntry): Record<Format, FormatAvailability> {
+function formatAvailability(entry: EncounterEntry): Record<Format, FormatAvailability> {
   const availability: Record<Format, FormatAvailability> = { reel: 'requestable', scroll: 'requestable' };
   for (const variant of entry.context.variants)
     availability[variant.kind] =

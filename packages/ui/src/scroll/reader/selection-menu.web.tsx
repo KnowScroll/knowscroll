@@ -9,7 +9,7 @@ interface Selected {
   readonly y: number;
 }
 
-const MENU_WIDTH = 188;
+const MENU_WIDTH = 88;
 const EDGE = 8;
 /** The app's UI face: a bare `<button>` does not inherit one from the page, and falls back to the browser's own serif. */
 const UI_FONT = [fontFamily.text, ...fontFallback.text].join(', ');
@@ -71,7 +71,6 @@ export function SelectionMenu({
         top: Math.max(EDGE, selected.y - 52),
         width: MENU_WIDTH,
         display: 'flex',
-        gap: 2,
         padding: 4,
         borderRadius: 12,
         // A dark chip with yellow words in both appearances: the page's ink turns cream in Dark, under yellow words. Its

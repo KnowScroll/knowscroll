@@ -1,7 +1,7 @@
 /**
  * What a Scroll renderer reports while a person reads (blueprint §18 "Shared interaction recorder").
- * It is **structurally compatible** to `ScrollReadingObserver` in `packages/ui/src/scroll/reading/observer.ts`: client-core never imports `ui`, the client app hands the recorder's
- * observer to the article, and TypeScript checks the shapes agree where it does.
+ * It has the same shape as `ScrollReadingObserver` in `packages/ui/src/scroll/reading/observer.ts`, because client-core never
+ * imports `ui`. The client app hands the recorder's observer to the reader, and there TypeScript checks that the two agree.
  *
  * Times are monotonic milliseconds (`performance.now()`): a client's wall clock never decides what
  * was seen. Events are summaries (a visibility change of at least a tenth, a crossing of 0, 0.5 or 1,

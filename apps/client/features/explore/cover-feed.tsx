@@ -51,7 +51,7 @@ export function CoverFeed({
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       testID="cover-feed"
     >
-      {/* The cover's content ends where the floating tab bar begins, so its strip and Read button are never under it. */}
+      {/* Drawn once its height is known. The cover fills it, and the tab bar floats over its dark foot. */}
       {height > metrics.bottom ? (
         <SwipeFrame
           ref={swipe}
