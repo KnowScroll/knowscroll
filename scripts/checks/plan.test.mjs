@@ -424,3 +424,15 @@ test('a gate passes a skipped part only when a plan that succeeded said to skip 
     assert.ok(!gate('client', { ...skipped, PLAN: 'failure' }), part);
   }
 });
+
+test('only caches.yml saves a cache, under the paths where the actions look for it', () => {
+  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const pathsIn = (text) =>
+    [...text.matchAll(/\n( +)path: (?:\|\n((?:\1  .*\n)+)|(.*)\n)/g)].map((match) => lines(match[2] ?? match[3]));
+  const actions = real.tracked.filter((path) => /^\.github\/actions\/[\w-]+\/action\.yml$/.test(path)).map(real.read);
+  const saving = real.read('.github/workflows/caches.yml');
+  assert.deepEqual(pathsIn(saving).sort(), actions.flatMap(pathsIn).sort());
+  for (const text of [...actions, real.read('.github/workflows/checks.yml')]) {
+    assert.doesNotMatch(text, /cache\/save@|actions\/cache@|\n +cache: /);
+  }
+});

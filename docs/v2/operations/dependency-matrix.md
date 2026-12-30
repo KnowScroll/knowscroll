@@ -191,9 +191,10 @@ Related: S2.4, #233.
 `expo@58.0.14/bundledNativeModules.json` range `~58.0.11` (MIT; Expo native peer SDK 58).
 The web export compiles the real web adapter; native playback requires the opt-in Android lane.
 Backend/build CI use the hosted runner's ffmpeg/ffprobe when present, otherwise install Ubuntu's
-ffmpeg package without recommended extras within a ten-minute setup deadline. When the hosted
-runner provides `/etc/apt/apt-mirrors.txt`, setup selects Ubuntu's official HTTPS archive, retaining
-APT signature verification. Downloads have bounded retries/timeouts; any index failure is fatal.
+ffmpeg package without recommended extras within a ten-minute setup deadline
+(`.github/actions/ffmpeg`): from the packages `dev` saved this month (`caches.yml`), or else from
+Ubuntu's official HTTPS archive, retaining APT signature verification and with bounded
+retries/timeouts, or else from a pinned static build with a recorded SHA-256.
 Both executables report their versions before
 the unchanged generated-MP4/import suites run; any setup failure fails the lane. Deployed import
 requires `/usr/bin/ffprobe`. This binary is an OS tool, not a Node dependency. Vendored Cutroom schemas
