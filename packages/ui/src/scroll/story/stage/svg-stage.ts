@@ -1,6 +1,6 @@
 import { fontFamily } from '@knowscroll/design-tokens';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
-import { drawPicture, isPaleBehindTitle, SvgPen } from '@knowscroll/scroll-stage';
+import { drawPicture, isPaleAtTop, SvgPen } from '@knowscroll/scroll-stage';
 import { MORE_ART } from '@knowscroll/scroll-stage/more-things';
 import type { PictureView } from './view';
 
@@ -29,6 +29,10 @@ export function createSvgStage(staging: Staging): SvgStage {
   };
 }
 
-export const isPaleCover = (staging: Staging): boolean => isPaleBehindTitle(pictureAt(prepareStaging(staging), 0));
+/** Tells whether the top of the picture is pale at a position; 0 is the cover. */
+export function paleTopOf(staging: Staging): (position: number) => boolean {
+  const prepared = prepareStaging(staging);
+  return (position) => isPaleAtTop(pictureAt(prepared, position));
+}
 
 export { describeStaging } from '@knowscroll/scroll-model/stage';

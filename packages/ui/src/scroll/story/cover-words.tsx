@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
-import type { Staging } from '@knowscroll/scroll-model/stage';
 import { useDisplay } from '../../display/display';
 import { headingSemantics } from '../../display/semantics';
 import { longWordWrap } from '../../text/wrap';
@@ -11,8 +10,6 @@ import { coverOpacity } from './looks';
 import type { Look, Motion } from './motion';
 import { Moving } from './moving';
 import { storyStyle } from './story-type';
-import { lateStage } from './stage/load-stage';
-import { useLate } from './use-late';
 import { fittingSize, holdLastWords, linesOf, sizeAt } from './type-size';
 import { evenLines, wellBroken } from './web-styles';
 
@@ -79,21 +76,20 @@ export function coverSizes({ title, dek }: Pick<CoverText, 'title' | 'dek'>, fra
 
 export function CoverWords({
   text,
-  picture,
+  pale,
   frame,
   motion,
   seen,
 }: {
   readonly text: CoverText;
-  readonly picture: Staging;
+  /** They stand on a pale sky. */
+  readonly pale: boolean;
   readonly frame: StoryFrame;
   readonly motion: Motion;
   /** The cover is on the screen and nothing lies over it. */
   readonly seen: boolean;
 }) {
   const { textScale } = useDisplay();
-  const stage = useLate(lateStage);
-  const pale = useMemo(() => !frame.beside && stage?.isPaleCover(picture) === true, [stage, picture, frame.beside]);
   const { width, dekSize, dekWidth, title, titleSize } = coverSizes(text, frame, textScale);
   const wordsAt = useCallback((look: Look) => ({ opacity: coverOpacity(look.position) }), []);
   const { cover, colour } = story;

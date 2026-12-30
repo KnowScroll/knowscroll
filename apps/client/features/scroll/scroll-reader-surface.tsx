@@ -19,6 +19,7 @@ import { useDevicePreferences } from '../../providers/device-preferences';
 import { useMadeToOrder } from '../../providers/made-to-order';
 import { usePartsHint } from '../encounter/use-parts-hint';
 import { FeedbackSheetBody } from '../feedback/feedback-sheet';
+import { useStatusIcons } from '../shell/status-icons';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { ShareStopSheet } from '../threads/share-stop-sheet';
 import { assignRef } from './assign-ref';
@@ -104,6 +105,9 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
     [onStopChange],
   );
 
+  const [paleTop, setPaleTop] = useState(false);
+  useStatusIcons(paleTop ? 'dark' : 'light');
+
   const shareMoment = () => {
     setMomentAt(paragraph);
     setSheet('moment');
@@ -155,6 +159,7 @@ export function ScrollReaderSurface(props: ScrollReaderSurfaceProps) {
         fromCover={props.fromCover}
         handleRef={readerRef}
         onStopChange={paragraphChanged}
+        onPaleTop={setPaleTop}
         keepControls={preferences.keepControls}
         commands={{
           universe: moves.universe,

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import type { Staging } from '@knowscroll/scroll-model/stage';
@@ -11,6 +11,7 @@ import { createMotion } from './motion';
 import { PictureLayer } from './stage/picture-layer';
 import { tapProps } from './tap';
 import { useClock } from './use-clock';
+import { usePaleTop } from './use-pale-top';
 import { useRoom } from './use-room';
 
 export interface StoryCoverProps extends StoryCoverRowProps {
@@ -22,13 +23,16 @@ export interface StoryCoverProps extends StoryCoverRowProps {
   /** Something lies over it, or another screen: nothing moves. */
   readonly paused: boolean;
   readonly safeTop: number;
+  /** Whether the picture is pale where the phone shows its clock over it. */
+  readonly onPaleTop?: ((pale: boolean) => void) | undefined;
 }
 
 /**
  * The cover of a Scroll in the feed. It is the top of the Scroll itself, drawn by the same parts at the same place, so that opening it
  * changes nothing on the screen but the controls.
  */
-export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, next, previous }: StoryCoverProps) {
+export function StoryCover(props: StoryCoverProps) {
+  const { title, dek, foot, picture, paused, safeTop, onPaleTop, open, next, previous } = props;
   const { reducedMotion, textScale } = useDisplay();
   const { room, measure } = useRoom();
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
@@ -36,12 +40,16 @@ export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, n
   const motion = useMemo(() => createMotion(story.page.ground.cover * frame.height), [frame.height]);
   const page = useRef<HostInstance>(null);
   useClock(motion, page, !paused && !reducedMotion);
+  const pale = usePaleTop(picture, frame)(0);
+  useEffect(() => {
+    onPaleTop?.(pale);
+  }, [onPaleTop, pale]);
   const text = useMemo(() => ({ title, dek, foot }), [title, dek, foot]);
   return (
     <View ref={page} {...measure} testID="story-cover" style={styles.page}>
       <View {...tapProps(open.onPress)} style={styles.tap}>
         <PictureLayer staging={picture} frame={frame} titleEnds={titleEndsAt(text, frame, textScale)} motion={motion} />
-        <CoverWords text={text} picture={picture} frame={frame} motion={motion} seen={!paused} />
+        <CoverWords text={text} pale={pale} frame={frame} motion={motion} seen={!paused} />
       </View>
       <MissingPicture staging={picture} motion={motion} />
       <View style={[styles.row, { top: safeTop + story.controls.inset }]}>

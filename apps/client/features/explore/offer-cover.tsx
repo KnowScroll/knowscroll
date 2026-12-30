@@ -12,13 +12,14 @@ export interface OfferCoverProps {
   readonly index: number;
   /** Nothing in it moves while something lies over it, and while it is only on its way in. */
   readonly paused: boolean;
+  readonly onPaleTop?: ((pale: boolean) => void) | undefined;
 }
 
 /**
  * One cover of the hand. The cover on the screen, the ones that a finger brings in beside it and the one at the end of a Scroll are all
  * this, so that nothing changes when one of them takes its place.
  */
-export function OfferCover({ scope, session, hand, index, paused }: OfferCoverProps) {
+export function OfferCover({ scope, session, hand, index, paused, onPaleTop }: OfferCoverProps) {
   const insets = useSafeAreaInsets();
   const offer = hand.offers[index]!;
   const following = hand.offers[index + 1];
@@ -32,6 +33,7 @@ export function OfferCover({ scope, session, hand, index, paused }: OfferCoverPr
       picture={offer.cover.picture}
       paused={paused}
       safeTop={insets.top}
+      onPaleTop={onPaleTop}
       open={{
         word: continues ? 'Continue' : 'Read',
         label: `${continues ? 'Continue' : 'Read'}: ${offer.metadata.title}`,
@@ -47,7 +49,7 @@ export function OfferCover({ scope, session, hand, index, paused }: OfferCoverPr
 }
 
 /** A cover for a frame to bring in. It is known already, so nothing is asked of the server for it, and it is not opened. */
-export function coverBeside(props: Omit<OfferCoverProps, 'paused'>): DrawnNeighbour | undefined {
+export function coverBeside(props: Omit<OfferCoverProps, 'paused' | 'onPaleTop'>): DrawnNeighbour | undefined {
   const offer = props.hand.offers[props.index];
   return offer && { key: offer.offerId, whole: true, draw: () => <OfferCover {...props} paused /> };
 }

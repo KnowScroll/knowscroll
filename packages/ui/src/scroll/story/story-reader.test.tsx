@@ -127,6 +127,21 @@ it('moves the slider between two shares at once for a reader who wants stills', 
   await waitFor(() => expect(picture()).toBe(second));
 });
 
+it('says when the picture is pale at the top, where a phone shows its clock over it', async () => {
+  const onPaleTop = jest.fn();
+  await showReader({ onPaleTop });
+  // The money is left on the road at dusk, and the mills stand under a day sky.
+  expect(onPaleTop).toHaveBeenLastCalledWith(false);
+  const byDay = scroll.staging.stages.find((stage) => stage.kind === 'scene' && stage.light === 'day');
+  const [first] = byDay!.beats;
+  await act(() => screen.unmount());
+  await showReader({ onPaleTop, initialStopId: first!.p });
+  await waitFor(() => expect(onPaleTop).toHaveBeenLastCalledWith(true));
+  await act(() => screen.unmount());
+  await showReader({ onPaleTop, initialStopId: lastId });
+  await waitFor(() => expect(onPaleTop).toHaveBeenLastCalledWith(false));
+});
+
 it('offers what comes next, or what the screen puts at the end instead', async () => {
   const onPress = jest.fn();
   await showReader({ next: { label: 'Next', title: 'Oil', onPress } });

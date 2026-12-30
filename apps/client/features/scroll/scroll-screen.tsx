@@ -26,6 +26,7 @@ import { useKeepSurface } from '../saved/use-keep-surface';
 import { KeepWriteStatus } from '../saved/keep-detail';
 import { RemovalNotice } from '../saved/removal-notice';
 import { savedRemovalFor } from '../saved/saved-query';
+import { useStatusIcons } from '../shell/status-icons';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { EvidencePanel } from '../diagnostics/evidence-panel';
 import { recorderFor } from './reading-recorder';
@@ -60,6 +61,7 @@ function useBack() {
 function Frame({ children }: { readonly children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const back = useBack();
+  useStatusIcons('dark');
   return (
     <View role="main" style={[styles.ground, { paddingTop: insets.top + spacing[3] }]}>
       <View style={styles.bar}>

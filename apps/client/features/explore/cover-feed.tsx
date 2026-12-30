@@ -5,6 +5,7 @@ import { story } from '@knowscroll/design-tokens';
 import { ComingPanel, SwipeFrame, Text, waysOf, type SwipeHandle } from '@knowscroll/ui';
 import { useEncounterMetrics } from '../encounter/encounter-metrics';
 import type { CoverHand, EncounterSession, EncounterState } from '../encounter/encounter-session';
+import { useStatusIcons } from '../shell/status-icons';
 import { useCoverKeys } from './cover-keys';
 import { coverBeside, OfferCover } from './offer-cover';
 import { OpeningLine } from './opening-line';
@@ -40,6 +41,8 @@ export function CoverFeed({
     onOpen: () => session.openCover(),
     onBack: () => session.back(),
   });
+  const [paleTop, setPaleTop] = useState(false);
+  useStatusIcons(paleTop ? 'dark' : 'light');
   const drawn = { scope, session, hand };
   return (
     <View
@@ -69,7 +72,7 @@ export function CoverFeed({
           ground={story.colour.ground}
           testID="cover-swipe"
         >
-          <OfferCover {...drawn} index={hand.index} paused={!foreground} />
+          <OfferCover {...drawn} index={hand.index} paused={!foreground} onPaleTop={setPaleTop} />
         </SwipeFrame>
       ) : null}
       <View style={styles.announcer} accessibilityLiveRegion="polite">

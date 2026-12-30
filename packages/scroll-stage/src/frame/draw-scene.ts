@@ -47,12 +47,13 @@ function throughCamera(pen: Pen, { camera }: SceneFrame, draw: () => void): void
   pen.restore();
 }
 
+export const HUSH = '#17140F';
 /** The place goes dark behind somebody's words; only embers move. */
 function hush(pen: Pen, amount: number, { above, time }: FrameView): void {
   if (amount <= 0.01) return;
   pen.save();
   pen.fade(amount * 0.93);
-  paintAcross(pen, '#17140F', -above - 2, above + 4);
+  paintAcross(pen, HUSH, -above - 2, above + 4);
   pen.restore();
   pen.save();
   pen.fade(amount);

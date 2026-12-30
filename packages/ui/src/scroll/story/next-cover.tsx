@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import type { Staging } from '@knowscroll/scroll-model/stage';
@@ -9,10 +9,9 @@ import { evenLines } from './web-styles';
 import { textWidth, type StoryFrame } from './frame';
 import { createMotion } from './motion';
 import { PictureLayer } from './stage/picture-layer';
-import { lateStage } from './stage/load-stage';
-import { useLate } from './use-late';
 import { storyStyle } from './story-type';
 import { fittingSize, holdLastWords, sizeAt } from './type-size';
+import { usePaleTop } from './use-pale-top';
 
 /** What comes after the last paragraph: the next Part of a series, or another story. */
 export interface NextStory {
@@ -43,12 +42,8 @@ export function NextCover({
 }) {
   const { textScale } = useDisplay();
   const focus = useFocusRing('onDark');
-  const stage = useLate(lateStage);
   const [motion] = useState(() => createMotion(story.page.ground.cover * frame.height));
-  const pale = useMemo(
-    () => !frame.beside && next.picture !== undefined && stage?.isPaleCover(next.picture) === true,
-    [stage, next.picture, frame.beside],
-  );
+  const pale = usePaleTop(next.picture, frame)(0);
   const { top, titleTop, peek } = story.next;
   // Where the cover itself has its words beside its picture, its edge has them there too: over such a wide drawing they would lie on it.
   const left = frame.beside ? frame.words.left + story.side.left : story.next.left;
