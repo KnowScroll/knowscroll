@@ -603,7 +603,7 @@ jobs:
   # The browser smoke over the exports `client build` made, on up to eight machines. Each runs its own
   # part of apps/client/e2e/split.mjs, which shares the tests out by recorded time and fails if a test
   # would be lost or run twice; a pull request may limit it to the specs `plan` chose. The config's own
-  # projects, one worker and `retries: 0` apply. A failing part does not stop the others, so one run
+  # projects, two workers and `retries: 0` apply. A failing part does not stop the others, so one run
   # reports every failure. `client build` says how many machines.
   client-e2e:
     name: client e2e (${{ matrix.shard }}/${{ strategy.job-total }})
