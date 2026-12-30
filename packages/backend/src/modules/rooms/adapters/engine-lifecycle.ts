@@ -8,7 +8,7 @@ import { deleteRestedDue, restDue } from '../domain/engine-lifecycle.js';
 import { RULES } from '../domain/kinds.js';
 import { purgeRoomQueue } from '../events.js';
 import { insertKit } from './postgres-rooms.js';
-import type { EngineLifecycle, OpenEngineRoom } from '../application/engine-rooms.js';
+import type { EngineLifecycle, LivingEngineRoom, OpenEngineRoom } from '../application/engine-rooms.js';
 import { ensureGeneral } from './general.js';
 
 const SLUG = (roomId: string) => `engine-${roomId.replaceAll('-', '')}`;
@@ -113,6 +113,29 @@ export function engineLifecycle(deps: {
         for (const { room_id: roomId } of stale.rows) await markDeleted(trx, roomId, now, deps.enqueueInTransaction);
         return stale.rows.map((row) => row.room_id);
       }),
+
+    async living() {
+      const rows = await sql<{ room_id: string; status: LivingEngineRoom['status']; members: string[] }>`
+        select room.room_id, room.status,
+          array(select member.account_id::text from rooms.members member
+            where member.room_id = room.room_id and member.ended_at is null) as members
+        from rooms.rooms room
+        where room.kind = 'engine' and room.status in ('forming', 'open', 'resting')`.execute(db);
+      return rows.rows.map((row) => ({ roomId: row.room_id, status: row.status, memberAccountIds: row.members }));
+    },
+
+    async restartClocks(roomIds, now) {
+      if (roomIds.length === 0) return;
+      await withTransaction(db, 'rooms.engine-restart-clocks', async (trx) => {
+        await guarded(trx);
+        await sql`
+          update rooms.rooms set
+            created_at = case when status = 'forming' then ${now} else created_at end,
+            opened_at = case when status = 'open' then ${now} else opened_at end,
+            rested_at = case when status = 'resting' then ${now} else rested_at end
+          where room_id = any(${[...roomIds]}::uuid[]) and kind = 'engine'`.execute(trx);
+      });
+    },
 
     restQuiet: ({ now }) =>
       withTransaction(db, 'rooms.engine-rest', async (trx) => {

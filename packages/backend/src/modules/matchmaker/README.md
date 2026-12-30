@@ -69,7 +69,10 @@ it.
    invitations that wait, with one newly matched person on the room's topic: qualified like any other, not blocked with a member, not a
    friend of everyone in it (the room must keep a pair of strangers), and never someone who left or was removed from a room on that
    topic. A resting room is never topped up, never invited to and has no residents; a member's message wakes it (a rule in Rooms'
-   `kinds.ts`, `wakeOnMessage`, so the owner can flip it).
+   `kinds.ts`, `wakeOnMessage`, so the owner can flip it). **Without Rooms** (feature control, D-522) a room is hidden and never
+   deleted: while none of its people has the feature (its members; for a forming room, those whose invitation waits), every settle
+   first starts its days and its invitations again and then leaves it alone, so it neither rests, lapses nor goes, and it has its full
+   21, 60 or 3 days before it when one of them has Rooms again.
 
 ## Rules
 
