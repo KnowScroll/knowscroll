@@ -8,7 +8,7 @@
 name: caches
 on:
   push:
-    branches: [dev]
+    branches: [dev, claude/1132-caches]
 permissions:
   contents: read
 jobs:
