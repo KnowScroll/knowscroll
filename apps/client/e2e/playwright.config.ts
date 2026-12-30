@@ -31,10 +31,13 @@ export default defineConfig({
   testMatch: '*.spec.ts',
   forbidOnly: true,
   retries: 0,
-  workers: Number(process.env.KS_TRIAL_WORKERS ?? 1),
+  // Two tests side by side, those of one file too: a CI machine has four cores, and a page that draws the Universe in
+  // software keeps more than one busy. `split.mjs` reads the number here and plans each machine for it.
+  workers: 2,
   fullyParallel: true,
   reporter: [['list']],
   outputDir: process.env.KS_E2E_OUTPUT_DIR ?? '../test-results',
+  // Recording a trace of every test takes about a quarter of the time of the whole run, and CI keeps no trace: there the log says what failed.
   use: { ...devices['Desktop Chrome'], trace: process.env.CI ? 'off' : 'retain-on-failure' },
   projects: [
     { name: 'production', testIgnore: gallerySpecs, use: { baseURL: `http://127.0.0.1:${production}` } },

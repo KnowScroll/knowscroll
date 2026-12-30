@@ -63,13 +63,16 @@ export function only(tests, specs) {
   return tests.filter((test) => specs.includes(test.path[1]));
 }
 
-/** As few machines as keep each near `seconds` of tests: at least one, at most `most`, none of them empty. */
-export function machinesFor(tests, times, seconds, most) {
+/** As few machines as are each done in about `seconds`: at least one, at most `most`, none of them empty. */
+export function machinesFor(tests, times, workers, seconds, most) {
   const total = tests.reduce((sum, test) => sum + secondsOf(test, times), 0);
-  return Math.max(1, Math.min(most, unitsOf(tests).length, Math.ceil(total / seconds)));
+  return Math.max(1, Math.min(most, unitsOf(tests).length, Math.ceil(total / workers / seconds)));
 }
 
-/** Longest first, each to the machine with the least so far. The same input gives the same parts. */
+/**
+ * Longest first, each to the machine with the least so far. The same input gives the same parts. A machine's workers
+ * share its tests one by one, so equal sums are done at the same time, give or take the last test.
+ */
 export function plan(tests, times, count) {
   const units = unitsOf(tests).map((unit) => ({
     ...unit,

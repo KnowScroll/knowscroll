@@ -45,6 +45,7 @@ jobs:
             apps/client/dist-gallery
           include-hidden-files: true
           if-no-files-found: error
+          overwrite: true
           retention-days: 1
   client-e2e:
     name: client e2e (${{ matrix.shard }}/${{ strategy.job-total }})
