@@ -1,19 +1,6 @@
 import type { ReviewRejectResult, ReviewReleaseResult, ReviewShow } from '@knowscroll/contracts';
+import type { Finding, FindingChip } from './finding';
 import { pictureFindingsOf } from './picture-findings';
-
-/** How a line of findings reads: fine, worth knowing, or something to read before deciding. */
-export type FindingTone = 'ok' | 'note' | 'attention';
-
-export interface Finding {
-  /** `picture-<paragraph>` for one picture in doubt. */
-  readonly id: 'coverage' | 'topic' | 'pictures' | `picture-${string}`;
-  readonly tone: FindingTone;
-  /** Plain words, one or two sentences. */
-  readonly text: string;
-}
-
-/** A finding in a few words. */
-export type FindingChip = Pick<Finding, 'text' | 'tone'>;
 
 /**
  * What the revision's facts say, in plain words, in the order an operator reads them: coverage, topic, then the pictures. They inform the read and

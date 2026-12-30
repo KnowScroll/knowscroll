@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { encounterFixture, id, type EncounterFixtureOptions } from './encounter-fixture';
-import { act, openFromExplore, press, reader, sample, toTheEnd } from './story-page';
+import { act, openFromExplore, press, reader, readOnTo, sample, toTheEnd } from './story-page';
 
 /**
  * Ask from here (D1, D-218) in the production export: the sheet over a Scroll, the questions the Scroll
@@ -162,10 +162,9 @@ for (const viewport of [phone, desktop]) {
     expect(body.intent).toMatchObject({
       kind: 'ask',
       question: suggestions[0],
-      anchor: { kind: 'stop' },
+      anchor: { kind: 'stop', stopId: sample.paragraphs[0]!.id },
       recordingGeneration: 1,
     });
-    expect(sample.paragraphs.map(({ id: name }) => name)).toContain(body.intent.anchor.stopId);
     // The request names the exact Scroll revision it was asked from, and carries no answer, score or format.
     expect(Object.keys(body.intent.source).sort()).toEqual(['assetId', 'assetRevision', 'exposureId', 'session']);
     expect(JSON.stringify(body)).not.toMatch(/format|score/i);
@@ -174,7 +173,11 @@ for (const viewport of [phone, desktop]) {
 }
 
 for (const { where, go, at } of [
-  { where: 'the paragraph being read', go: () => Promise.resolve(), at: sample.paragraphs[0]!.id },
+  {
+    where: 'the paragraph being read',
+    go: (page: Page) => readOnTo(page, sample.paragraphs[2]!.id),
+    at: sample.paragraphs[2]!.id,
+  },
   { where: 'the last paragraph once the end is reached', go: toTheEnd, at: sample.paragraphs.at(-1)!.id },
 ])
   test(`the question is about ${where}`, async ({ page }) => {

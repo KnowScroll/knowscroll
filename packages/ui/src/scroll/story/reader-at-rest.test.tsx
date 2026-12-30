@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Animated, AppState } from 'react-native';
 import type { createLate as createLateType } from './late';
 import { sharesOf } from './shares';
-import { phoneOf, sampleScroll, scrolledTo, showReader } from './story-reader.fixture';
+import { phoneOf, sampleScroll, scrolledTo, showReader } from '../../test-support/story-reader';
 
 /** The drawings come when the test says so. */
 const mockArrives: (() => void)[] = [];

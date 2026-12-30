@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readScroll } from '@knowscroll/scroll-model';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { Text } from 'react-native';
-import { DisplayProvider } from '../../display/display';
-import { StoryReader, type StoryReaderProps } from './story-reader';
+import { DisplayProvider } from '../display/display';
+import { StoryReader, type StoryReaderProps } from '../scroll/story/story-reader';
 
-/** The reader as a phone draws it: React Native views, and the picture as one SVG. A test file mocks `./stage/load-stage` by itself. */
+/** The reader as a phone draws it: React Native views, and the picture as one SVG. A test file mocks `story/stage/load-stage` by itself. */
 const read = readScroll(manchester);
 if (read.kind === 'invalid') throw new Error('the test story is not a Scroll');
 export const sampleScroll = read.scroll;

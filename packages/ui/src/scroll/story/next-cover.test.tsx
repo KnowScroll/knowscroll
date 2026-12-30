@@ -3,7 +3,7 @@ import { DisplayProvider } from '../../display/display';
 import { frameOf } from './frame';
 import type { createLate as createLateType } from './late';
 import { NextCover } from './next-cover';
-import { sampleScroll as scroll } from './story-reader.fixture';
+import { sampleScroll as scroll } from '../../test-support/story-reader';
 
 // Jest has no `import()`, so the drawings of a phone are handed over directly.
 jest.mock('./stage/load-stage', () => {

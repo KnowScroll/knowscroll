@@ -4,7 +4,7 @@ import { AppState, Text } from 'react-native';
 import type { createLate as createLateType } from './late';
 import { sharesOf } from './shares';
 import { StoryCover } from './story-cover';
-import { sampleScroll as scroll, scrolledTo, showReader } from './story-reader.fixture';
+import { sampleScroll as scroll, scrolledTo, showReader } from '../../test-support/story-reader';
 import type { ReaderHandle } from '../reader/reader-commands';
 
 // Jest has no `import()`, so the drawings of a phone are handed over directly.

@@ -1,5 +1,5 @@
 import type { ReviewShow } from '@knowscroll/contracts';
-import type { Finding, FindingChip } from './review-copy';
+import type { Finding, FindingChip } from './finding';
 import { paragraphNamesOf } from './review-sources';
 
 /** What the making said about a picture that it did not find good. A word that this app does not know is shown as it came. */

@@ -4,7 +4,8 @@ import type { ReviewShow } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, status } from '@knowscroll/design-tokens';
 import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
 import { pictureChipOf } from './picture-findings';
-import { coverageChip, findingsOf, type FindingTone } from './review-copy';
+import type { FindingTone } from './finding';
+import { coverageChip, findingsOf } from './review-copy';
 import type { SourcedPart, SourcesIndex } from './review-sources';
 
 /** The longest reason the gate keeps (`MAX_REJECT_REASON_CHARS`). */

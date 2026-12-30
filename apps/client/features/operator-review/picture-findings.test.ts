@@ -22,17 +22,17 @@ it('shows each picture in doubt with its paragraph and the reason, and no good o
     {
       id: 'picture-p2',
       tone: 'note',
-      text: expect.stringMatching(/^Paragraph 2: .+\nThe picture says little: The coach is hardly seen\.$/),
+      text: 'Paragraph 2: Highwaymen attacked many of the coaches.\nThe picture says little: The coach is hardly seen.',
     },
     {
       id: 'picture-p5',
       tone: 'attention',
-      text: expect.stringMatching(/^Paragraph 5: .+\nThe picture shows something false: The lamp is lit\.$/),
+      text: 'Paragraph 5: Most people still worked the land.…\nThe picture shows something false: The lamp is lit.',
     },
     {
       id: 'picture-p7',
       tone: 'attention',
-      text: expect.stringMatching(/^Paragraph 7: .+\nThe picture cannot be made out\.$/),
+      text: 'Paragraph 7: In 1781 Richard Arkwright opened a…\nThe picture cannot be made out.',
     },
   ]);
   expect(pictureChipOf(review)).toEqual({ text: 'Pictures: 3 in doubt', tone: 'attention' });
