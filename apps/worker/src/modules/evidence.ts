@@ -1,4 +1,4 @@
-import { GEOGRAPHY_MATERIAL_CHANGE, type MaterialGeographyChange } from '@knowscroll/backend/modules/geography';
+import { MATERIAL_CHANGE_WITH_UNIVERSE, type MaterialGeographyChange } from '@knowscroll/backend/modules/geography';
 import type { PlannerMaterialChange } from '@knowscroll/backend/modules/planner';
 import { PLANNER_MATERIAL_CHANGE } from '@knowscroll/backend/modules/planner';
 import type { Provider, FactoryProvider } from '@nestjs/common';
@@ -27,7 +27,7 @@ const PERSONAL_MATERIAL_CHANGE = Symbol('personal.materialChange');
 export const materialChangeWiring: Provider[] = [
   {
     provide: PERSONAL_MATERIAL_CHANGE,
-    inject: [PLANNER_MATERIAL_CHANGE, GEOGRAPHY_MATERIAL_CHANGE],
+    inject: [PLANNER_MATERIAL_CHANGE, MATERIAL_CHANGE_WITH_UNIVERSE],
     useFactory:
       (planner: PlannerMaterialChange, geography: MaterialGeographyChange): MaterialGeographyChange =>
       async (cap, input) => {

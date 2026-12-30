@@ -1,6 +1,6 @@
 import { sceneAppliedProviders } from '@knowscroll/backend/modules/scenes/nest-providers';
-import { geographyProviders } from '@knowscroll/backend/modules/geography/nest-providers';
-import { GEOGRAPHY_MATERIAL_CHANGE, type MaterialGeographyChange } from '@knowscroll/backend/modules/geography';
+import { geographyProviders, universeGateProviders } from '@knowscroll/backend/modules/geography/nest-providers';
+import { MATERIAL_CHANGE_WITH_UNIVERSE, type MaterialGeographyChange } from '@knowscroll/backend/modules/geography';
 import type { PlannerMaterialChange } from '@knowscroll/backend/modules/planner';
 import { plannerReadProviders, plannerRequestProviders } from '@knowscroll/backend/modules/planner/nest-providers';
 import { PLANNER_MATERIAL_CHANGE, READ_CURRENT_PLAN } from '@knowscroll/backend/modules/planner';
@@ -20,9 +20,10 @@ const PERSONAL_MATERIAL_CHANGE = Symbol('personal.materialChange');
 export const evidenceWiring: Provider[] = [
   ...sceneAppliedProviders({ enqueueJob: ENQUEUE_JOB }),
   ...geographyProviders({ withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB }),
+  ...universeGateProviders(),
   {
     provide: PERSONAL_MATERIAL_CHANGE,
-    inject: [PLANNER_MATERIAL_CHANGE, GEOGRAPHY_MATERIAL_CHANGE],
+    inject: [PLANNER_MATERIAL_CHANGE, MATERIAL_CHANGE_WITH_UNIVERSE],
     useFactory:
       (planner: PlannerMaterialChange, geography: MaterialGeographyChange): MaterialGeographyChange =>
       async (scope, input) => {

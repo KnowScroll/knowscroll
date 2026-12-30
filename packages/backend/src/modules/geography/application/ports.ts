@@ -462,7 +462,11 @@ export interface CartographerPorts extends GeographyPorts {
   readonly harness: RecordingReasoningHarness;
   /** The `KS_CARTOGRAPHER_ENABLED` switch. Spend stays bounded by the shared reasoning budgets. */
   readonly enabled: () => boolean;
+  /** Whether a finished run may start the next one. For a person without the Universe the work left behind waits. */
+  readonly mayBuild: MayBuildMap;
 }
+/** Port: whether this person has the Universe (feature control, D-522), so that a map is built for them. */
+export type MayBuildMap = (scope: PersonalScopeTx) => Promise<boolean>;
 export type MaterialGeographyChange = (
   scope: RecordingScopeTx,
   input: { readonly sourceRevision: number; readonly recordingGeneration: number },

@@ -264,6 +264,7 @@ async function settleUnadmitted(
     const updated = await p.store.state(scope),
       idle = idleAfterRun(p, updated);
     await p.store.writeState(scope, idle);
+    if (!(await p.mayBuild(scope))) return;
     if (context && updated.desiredRevision > context.desiredRevision)
       await ensureCartography(p, gate.scope, idle, true);
     else if (more) await continueCartography(p, gate.scope, idle);
@@ -422,6 +423,7 @@ async function settleRun(p: CartographerPorts, cap: RecordingScopeTx, answer: Mo
   const updated = await p.store.state(scope),
     idle = idleAfterRun(p, updated);
   await p.store.writeState(scope, idle);
+  if (!(await p.mayBuild(scope))) return;
   if (updated.desiredRevision > run.desiredRevision && updated.desiredSource?.generation === cap.generation)
     await ensureCartography(p, cap, idle, true);
   else if (more) await continueCartography(p, cap, idle);
@@ -496,7 +498,8 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
             prepared.attempted &&
             prepared.reason !== 'no_support_yet' &&
             prepared.reason !== 'structure_limit' &&
-            (await deferEvaluated(p, scope, { ...prepared.attempted }, {}))
+            (await deferEvaluated(p, scope, { ...prepared.attempted }, {})) &&
+            (await p.mayBuild(scope))
           )
             await continueCartography(p, cap, idle);
           return undefined;

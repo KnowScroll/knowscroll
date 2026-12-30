@@ -46,7 +46,11 @@ export type {
   ReadFacetFirstReads,
   ClearCoverageDirty,
   MarkCoverageDirty,
+  ReadWaitingUniverses,
+  WaitingUniverse,
 } from './application/coverage-ports.js';
+/** `ReadWaitingUniverses`. */
+export const READ_WAITING_UNIVERSES = Symbol('personalContext.readWaitingUniverses');
 export const READ_COVERAGE_INPUTS = Symbol('personal-context.readCoverageInputs');
 /** The units read under one facet, in the order first read (#977): candidates for the trusted read, never a support. */
 export const READ_FACET_FIRST_READS = Symbol('personal-context.readFacetFirstReads');

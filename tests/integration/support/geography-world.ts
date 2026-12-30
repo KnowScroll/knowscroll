@@ -1,5 +1,7 @@
 import { catalogueOf } from './catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
+import { READ_OWN_STANDING } from '@knowscroll/backend/modules/access';
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { sceneAppliedProviders } from '@knowscroll/backend/modules/scenes/nest-providers';
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
@@ -41,6 +43,8 @@ import {
 import { personalContextProviders } from '@knowscroll/backend/modules/personal-context/nest-providers';
 import {
   GEOGRAPHY_MATERIAL_CHANGE,
+  MATERIAL_CHANGE_WITH_UNIVERSE,
+  MAY_BUILD_MAP,
   GEOGRAPHY_APPLIED,
   REQUEST_CARTOGRAPHY,
   READ_OWN_GEOGRAPHY,
@@ -51,6 +55,7 @@ import {
   READ_OWN_FACET_SCROLLS,
   PUBLISH_GEOGRAPHY_DELTA,
   type MaterialGeographyChange,
+  type MayBuildMap,
   type RequestCartography,
   type ReadOwnGeography,
   type ReadOwnDeltas,
@@ -62,6 +67,7 @@ import {
 } from '@knowscroll/backend/modules/geography';
 import {
   geographyProviders,
+  universeGateProviders,
   GEOGRAPHY_PORTS,
   geographyStore,
   makeRunCartographer,
@@ -118,6 +124,7 @@ export async function geographyWorld(
     providers = [
       ...sceneAppliedProviders({ enqueueJob: ENQUEUE }),
       ...geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
+      ...universeGateProviders(),
     ];
   const values = new Map<symbol, unknown>([
     [CATALOGUE, catalogueOf(database.db)],
@@ -125,6 +132,7 @@ export async function geographyWorld(
     [FENCE_OWN_ACCOUNT, accountAccessUseCases({ db: database.db, lockTimeoutMs: 5000 }).fenceOwnAccount],
     [FENCE_PERSONAL_RECORDING, fencePersonalRecording],
     [ENQUEUE, makeEnqueueJob(c.boss)],
+    [READ_OWN_STANDING, ownStandingReader(standingReaderFor(database.db))],
     [READ_TRUSTED_COVERAGE, c.readTrustedCoverage],
     [READ_COVERAGE_INPUTS, buildFromProviders(personalContextProviders(), READ_COVERAGE_INPUTS, new Map())],
     [READ_FACET_FIRST_READS, buildFromProviders(personalContextProviders(), READ_FACET_FIRST_READS, new Map())],
@@ -141,8 +149,9 @@ export async function geographyWorld(
     values.set(token, value);
     return value as T;
   };
-  const base = get<GeographyPorts>(GEOGRAPHY_PORTS);
-  hooks.material = get<MaterialGeographyChange>(GEOGRAPHY_MATERIAL_CHANGE);
+  const base = { ...get<GeographyPorts>(GEOGRAPHY_PORTS), mayBuild: get<MayBuildMap>(MAY_BUILD_MAP) };
+  get<MaterialGeographyChange>(GEOGRAPHY_MATERIAL_CHANGE);
+  hooks.material = get<MaterialGeographyChange>(MATERIAL_CHANGE_WITH_UNIVERSE);
   const request = get<RequestCartography>(REQUEST_CARTOGRAPHY),
     read = get<ReadOwnGeography>(READ_OWN_GEOGRAPHY),
     deltas = get<ReadOwnDeltas>(READ_OWN_DELTAS),

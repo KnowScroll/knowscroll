@@ -157,6 +157,16 @@ are `insufficient`; none needs an engineer except the limits.
 
 Runs written before #674 may say `coverage_unavailable`, which covered the six causes above, or `discovery_limit`, which no run records now.
 
+## Somebody without the Universe
+
+Feature control (D-522, [access](../access/README.md)) can leave a person without the Universe. Their reading is still kept and its topics are
+still marked dirty, but `MATERIAL_CHANGE_WITH_UNIVERSE` stands before `GEOGRAPHY_MATERIAL_CHANGE`: no run starts, so no model is asked and no
+scene is drawn. A run that is already going finishes and starts no other (`MAY_BUILD_MAP`). The places they have stay stored. The quiet sweep goes on, by rules only.
+
+When they get the Universe, `geography.build-waiting-maps` starts a run for each person whose marked topics wait, and that run starts the next
+until none is left. The API queues it in the transaction of the save; it also runs every 15 minutes, which finds a save made by a command on
+the server. `tests/integration/modules/universe-catch-up.test.ts` proves that the map is the one of a twin who always had it.
+
 ## Quiet without new reading
 
 A person who stops reading would never start a Cartographer run, so a run alone could never show a place going quiet. The quiet

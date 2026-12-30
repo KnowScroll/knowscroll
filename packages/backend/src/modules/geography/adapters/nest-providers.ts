@@ -17,6 +17,8 @@ import {
   READ_TRUSTED_COVERAGE,
   type ClearCoverageDirty,
   type MarkCoverageDirty,
+  READ_WAITING_UNIVERSES,
+  type ReadWaitingUniverses,
   type ReadCoverageDirty,
   type ReadCoverageInputs,
   type ReadTopicUnits,
@@ -38,6 +40,7 @@ import {
   CHECK_GEOGRAPHY_RECORDING_RUN,
   type RecordingReasoningHarness,
 } from '../../../reasoning/public.js';
+import { READ_STANDINGS, type ReadStandings } from '../../access/public.js';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import { transactionOf, advanceScopeRevision } from '../../../infrastructure/postgres/personal-scope.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
@@ -74,6 +77,10 @@ import {
   SETTLE_QUIET,
   SWEEP_QUIET,
   BACKFILL_GROUPS,
+  BUILD_WAITING_MAPS,
+  MAY_BUILD_MAP,
+  type BuildWaitingMaps,
+  type MayBuildMap,
 } from '../public.js';
 import { makeRequestCartography, makeGeographyMaterialChange } from '../application/request.js';
 import { makeReadGeography, makeReadDeltas } from '../application/read.js';
@@ -100,6 +107,7 @@ import { makeReadOwnRegionConstraint } from '../application/region-constraint.js
 import { makeReadOwnSystemTopic } from '../application/system-topic.js';
 import { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
 import { makeBackfillGroups } from '../application/backfill-groups.js';
+import { makeBuildWaitingMaps, makeStartWaitingMap } from '../application/waiting-maps.js';
 import { quietSweepStore } from './quiet-store.js';
 export const GEOGRAPHY_PORTS = Symbol('geography.ports');
 const key = (commandId: string, input: unknown) => ({
@@ -439,9 +447,13 @@ export function cartographerWorkerProviders(t: { readonly workerConfig: symbol }
   return [
     {
       provide: RUN_CARTOGRAPHER,
-      inject: [GEOGRAPHY_PORTS, RECORDING_REASONING_HARNESS, t.workerConfig],
-      useFactory: (base: GeographyPorts, harness: RecordingReasoningHarness, config: WorkerConfig) =>
-        makeRunCartographer({ ...base, harness, enabled: () => config.cartographerEnabled }),
+      inject: [GEOGRAPHY_PORTS, RECORDING_REASONING_HARNESS, t.workerConfig, MAY_BUILD_MAP],
+      useFactory: (
+        base: GeographyPorts,
+        harness: RecordingReasoningHarness,
+        config: WorkerConfig,
+        mayBuild: MayBuildMap,
+      ) => makeRunCartographer({ ...base, harness, enabled: () => config.cartographerEnabled, mayBuild }),
     },
     // The rules-only settle of one universe's quiet places: the same switch, no model harness (D-104).
     {
@@ -449,6 +461,27 @@ export function cartographerWorkerProviders(t: { readonly workerConfig: symbol }
       inject: [GEOGRAPHY_PORTS, t.workerConfig],
       useFactory: (base: GeographyPorts, config: WorkerConfig) =>
         makeSettleQuiet({ ...base, enabled: () => config.cartographerEnabled }),
+    },
+  ];
+}
+/** Starting the maps of people who have the Universe and whose reading waits (D-522). */
+export function waitingMapProviders(t: { readonly workerConfig: symbol }) {
+  return [
+    {
+      provide: BUILD_WAITING_MAPS,
+      inject: [GEOGRAPHY_PORTS, t.workerConfig, READ_WAITING_UNIVERSES, READ_STANDINGS],
+      useFactory: (
+        base: GeographyPorts,
+        config: WorkerConfig,
+        readWaiting: ReadWaitingUniverses,
+        readStandings: ReadStandings,
+      ): BuildWaitingMaps =>
+        makeBuildWaitingMaps({
+          enabled: () => config.cartographerEnabled,
+          readWaiting,
+          readStandings,
+          start: makeStartWaitingMap(base),
+        }),
     },
   ];
 }
@@ -473,6 +506,8 @@ export function quietSweepProviders(t: {
 }
 export { makeRunCartographer } from '../application/run.js';
 export { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
+export { universeGateProviders } from './universe-gate.js';
+export { makeBuildWaitingMaps, makeStartWaitingMap } from '../application/waiting-maps.js';
 export { quietSweepStore } from './quiet-store.js';
 export { makeBackfillGroups } from '../application/backfill-groups.js';
 export { makeReadOwnGalaxies } from '../application/galaxies.js';

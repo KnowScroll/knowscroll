@@ -15,7 +15,15 @@ export type {
 } from './application/ports.js';
 export { CartographyJobSchema, type CartographyJob, cartographyQueue, publishDeltaQueue } from './events.js';
 export type { SettleQuiet, SettleQuietResult, SettleQuietOutcome, SweepQuiet } from './application/quiet.js';
-export { SettleQuietJobSchema, type SettleQuietJob, settleQuietQueue, sweepQuietQueue } from './events.js';
+export {
+  SettleQuietJobSchema,
+  type SettleQuietJob,
+  buildWaitingMapsQueue,
+  settleQuietQueue,
+  sweepQuietQueue,
+} from './events.js';
+export type { MayBuildMap } from './application/ports.js';
+export type { BuildWaitingMaps } from './application/waiting-maps.js';
 export type { BackfillGroups } from './application/backfill-groups.js';
 export { BackfillGroupsJobSchema, type BackfillGroupsJob, backfillGroupsQueue } from './events.js';
 export const GEOGRAPHY_MATERIAL_CHANGE = Symbol('geography.materialChange');
@@ -30,6 +38,11 @@ export const READ_OWN_FACET_SCROLLS = Symbol('geography.readFacetScrolls');
 export const PUBLISH_GEOGRAPHY_DELTA = Symbol('geography.publishDelta');
 export const SETTLE_QUIET = Symbol('geography.settleQuiet');
 export const SWEEP_QUIET = Symbol('geography.sweepQuiet');
+/** `MaterialGeographyChange` that does nothing for a person without the Universe. */
+export const MATERIAL_CHANGE_WITH_UNIVERSE = Symbol('geography.materialChangeWithUniverse');
+/** `MayBuildMap`. */
+export const MAY_BUILD_MAP = Symbol('geography.mayBuildMap');
+export const BUILD_WAITING_MAPS = Symbol('geography.buildWaitingMaps');
 export const BACKFILL_GROUPS = Symbol('geography.backfillGroups');
 
 export type {
