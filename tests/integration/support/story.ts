@@ -7,6 +7,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeAdmissionStore, makeReviewGate } from '@knowscroll/backend/modules/content/nest-providers';
 import type { Scroll, ScrollParts } from '@knowscroll/scroll-model';
+import { MANCHESTER_PARTS } from '../../../packages/scroll-model/src/scroll/test-support/manchester.js';
 import { compiledStory } from '../../../packages/backend/src/modules/content/adapters/story.fixture.js';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import type { EvidenceParts } from '../../../packages/backend/src/modules/content/adapters/compiled-scroll.js';
@@ -53,6 +54,36 @@ export async function storeStory(
       .values({ asset_id: assetId, asset_revision: revision, topic_id: options.topicId, role: 'primary', weight: 0.8 })
       .execute();
   return { assetId, revision, unit, document: compiled.document as unknown as Scroll };
+}
+
+/**
+ * The approved mock, but its first picture is a sketch as heavy as a model draws them: 100 parts with 60 points each. Every example that was
+ * written by hand is far smaller, so nothing else notices a limit that real pictures do not keep.
+ */
+export function startsWithHeavySketch(): Pick<ScrollParts, 'staging'> {
+  const { staging } = MANCHESTER_PARTS;
+  const [first, ...others] = staging.stages;
+  if (first === undefined) throw new Error('CI: the mock has no picture');
+  const wave = (mark: number): number[] =>
+    Array.from({ length: 120 }, (_, at) => (at % 2 === 0 ? 100 + at * 5 : 100 + mark * 5 + ((at * 7) % 40)));
+  const marks = Array.from({ length: 100 }, (_, mark) => ({
+    ink: 'line' as const,
+    tone: mark === 0 ? ('thread' as const) : ('ink' as const),
+    width: 3,
+    // It lies in every other paragraph of the stage where it lay in the first, but the first part moves.
+    courses: first.beats.map((__, beat) => (beat === 0 ? [wave(mark)] : mark === 0 ? [wave(beat)] : 0)),
+  }));
+  const beats = first.beats.map(({ p }) => ({ p, shows: 'The threads of the loom lie side by side.' }));
+  const drawing = { marks, names: beats.map(() => []) };
+  const sketch = {
+    kind: 'sketch' as const,
+    sheet: 'paper' as const,
+    words: 'the threads of a loom',
+    thread: true,
+    beats,
+    drawing,
+  };
+  return { staging: { ...staging, stages: [sketch, ...others] } };
 }
 
 /** The story of a library recipe, released through the review gate, so that it is served with its topic and its coverage. */

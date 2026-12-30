@@ -27,6 +27,7 @@ import {
   type ReadDiscoveryCandidates,
   type ReadExactEncounter,
   type ReadOfferEncounter,
+  type ReadOfferCovers,
   type ReadContinuations,
   type ResolveContinuityLink,
   type ReadEncounterTopics,
@@ -306,6 +307,16 @@ export const readOfferEncounter: ReadOfferEncounter = async (scope, q) => {
   const { row, facts } = found;
   const cover = row.kind === 'scroll' ? coverOfDocument(row.document) : undefined;
   return { encounter: snapshot(row, facts), ...(cover ? { cover } : {}) };
+};
+export const readOfferCovers: ReadOfferCovers = async (scope, refs) => {
+  const keyOf = (ref: EncounterRef) => ({ asset_id: ref.assetId, asset_revision: ref.assetRevision });
+  const stored =
+    await sql<StoredDocument>`select r.asset_id,r.revision as asset_revision,a.kind,r.document from content.asset_revisions r
+      join content.assets a on a.id=r.asset_id where a.kind='scroll' and ${isOneOf(refs.map(keyOf))}`.execute(
+      transactionOf(scope),
+    );
+  const covers = new Map(stored.rows.map((row) => [revisionKey(row), coverOfDocument(row.document)]));
+  return (ref) => covers.get(revisionKey(keyOf(ref)));
 };
 /** The topics of one revision, read on `db`: public catalogue data, so the same read serves a scope and the pool. */
 async function topicsOf(db: Kysely<Database>, ref: EncounterRef): Promise<readonly TopicAttribution[]> {

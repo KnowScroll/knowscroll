@@ -2,10 +2,10 @@ import type { ReadRecordingLifecycle } from '../../identity/public.js';
 import type { EnsureActivityLineage, ReadActivityReconcilePage } from '../public.js';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { EncounterOfferSchema } from '@knowscroll/contracts';
+import { EncounterOfferSchema, OFFER_COVER_V3_SCHEMA, type EncounterOffer } from '@knowscroll/contracts';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
-import type { EncounterAttribution } from '../../content/public.js';
+import type { EncounterAttribution, ReadOfferCovers } from '../../content/public.js';
 import { countsAsMet } from './counts-as-met.js';
 import type { ComposerSession, StoredOffer, NavigationPorts } from '../application/navigation-ports.js';
 import { OfferRegionConstraintSchema } from '../application/navigation-ports.js';
@@ -62,26 +62,20 @@ type OfferRow = {
   expires_at: Date | string;
   constraint_payload?: unknown;
 };
-/** An offer stored with the cover of a Scroll in a format of the past (D-536). */
-const OfferWithPastCover = z.looseObject({
-  cover: z.object({ version: z.enum(['offer-cover.v1', 'offer-cover.v2']) }),
-});
-/** An offer stored while the cover of a Part still held the covers of the others (D-537). */
-const OfferWithPartCovers = z.looseObject({ cover: z.looseObject({ parts: z.unknown() }) });
-/** The first is read back as an offer without a cover, the second without those Parts, so a repeated command still gets its answer. */
-function withoutPastCover(descriptor: unknown): unknown {
-  const past = OfferWithPastCover.safeParse(descriptor);
-  if (past.success) {
-    const { cover: _cover, ...offer } = past.data;
-    return offer;
-  }
-  const withParts = OfferWithPartCovers.safeParse(descriptor);
-  if (!withParts.success) return descriptor;
-  const { parts: _parts, ...cover } = withParts.data.cover;
-  return { ...withParts.data, cover };
-}
+/**
+ * Of its cover an offer keeps only which kind it was (D-539): the picture is the Scroll's own, and a first picture that a model drew is larger
+ * than a row may be. The covers of the formats of the past were stored whole; they are read back as no cover (D-536).
+ */
+const KeptDescriptor = z.looseObject({ cover: z.looseObject({ version: z.string() }).optional() });
+const keptOf = ({ cover, ...offer }: EncounterOffer): unknown =>
+  cover === undefined ? offer : { ...offer, cover: { version: cover.version } };
+const hadCover = ({ descriptor }: OfferRow): boolean =>
+  KeptDescriptor.parse(descriptor).cover?.version === OFFER_COVER_V3_SCHEMA;
+
+/** The offer without its cover, which only an answer that is given again needs. */
 function offerOf(r: OfferRow): StoredOffer {
-  const descriptor = EncounterOfferSchema.parse(withoutPastCover(r.descriptor));
+  const { cover: _cover, ...kept } = KeptDescriptor.parse(r.descriptor);
+  const descriptor = EncounterOfferSchema.parse(kept);
   const regionConstraint =
     r.constraint_payload === null || r.constraint_payload === undefined
       ? undefined
@@ -124,19 +118,26 @@ export const readOffer: NavigationPorts['readOffer'] = async (scope, id) => {
       where o.universe_id=${u}::uuid and o.id=${id}::uuid and o.privacy_epoch=${e}`.execute(db);
   return rows.rows[0] ? offerOf(rows.rows[0]) : undefined;
 };
-/** Receipt replay reads only immutable descriptors named by that own receipt, in recorded order. */
-export const readOwnedOffers: NavigationPorts['readOwnedOffers'] = async (scope, ids) => {
-  if (ids.length > 3 || new Set(ids).size !== ids.length) throw new Error('RECEIPT_OFFER_REFS_INVALID');
-  if (!ids.length) return [];
-  const { u, e, db } = own(scope);
-  const result = await sql<OfferRow>`select o.*,r.constraint_payload from experience.offers o
+/** Receipt replay reads only immutable descriptors named by that own receipt, in recorded order, with the covers they were given with. */
+export const makeReadOwnedOffers =
+  (readCovers: ReadOfferCovers): NavigationPorts['readOwnedOffers'] =>
+  async (scope, ids) => {
+    if (ids.length > 3 || new Set(ids).size !== ids.length) throw new Error('RECEIPT_OFFER_REFS_INVALID');
+    if (!ids.length) return [];
+    const { u, e, db } = own(scope);
+    const result = await sql<OfferRow>`select o.*,r.constraint_payload from experience.offers o
       left join experience.offer_region_constraints r on r.universe_id=o.universe_id and r.privacy_epoch=o.privacy_epoch and r.offer_id=o.id
       where o.universe_id=${u}::uuid and o.privacy_epoch=${e} and o.id=any(${ids}::uuid[])`.execute(db);
-  return ids.flatMap((id) => {
-    const row = result.rows.find((r) => r.id === id);
-    return row ? [offerOf(row)] : [];
-  });
-};
+    const found = ids
+      .flatMap((id) => result.rows.find((r) => r.id === id) ?? [])
+      .map((row) => ({ row, offer: offerOf(row) }));
+    const covered = found.filter(({ row }) => hadCover(row)).map(({ offer }) => offer.descriptor);
+    const coverOf = covered.length === 0 ? () => undefined : await readCovers(scope, covered);
+    return found.map(({ row, offer }) => {
+      const cover = hadCover(row) ? coverOf(offer.descriptor) : undefined;
+      return cover === undefined ? offer : { ...offer, descriptor: { ...offer.descriptor, cover } };
+    });
+  };
 export const readMember: NavigationPorts['readMember'] = async (scope, sessionId, offerId, exposureId) => {
   const { u, e, db } = own(scope);
   const rows = await sql<
@@ -155,7 +156,7 @@ export const insertOffers: NavigationPorts['insertOffers'] = async (scope, offer
   if (offers.length > 3) throw new Error('OFFER_LIMIT');
   const { u, e, db } = own(scope);
   for (const o of offers) {
-    await sql`insert into experience.offers(universe_id,id,privacy_epoch,session_id,intent_revision,policy_version,decision_id,asset_id,asset_revision,descriptor,source_offer_id,source_exposure_id,mode,continuity_link_id,continuity_link_revision,expires_at) values(${u}::uuid,${o.id}::uuid,${e},${o.sessionId}::uuid,${o.intentRevision},${o.policyVersion},${o.descriptor.decisionId}::uuid,${o.descriptor.assetId}::uuid,${o.descriptor.assetRevision},${JSON.stringify(o.descriptor)}::jsonb,${o.source?.offerId ?? null}::uuid,${o.source?.exposureId ?? null}::uuid,${o.mode},${o.link?.linkId ?? null}::uuid,${o.link?.revision ?? null},${o.expiresAt}::timestamptz)`.execute(
+    await sql`insert into experience.offers(universe_id,id,privacy_epoch,session_id,intent_revision,policy_version,decision_id,asset_id,asset_revision,descriptor,source_offer_id,source_exposure_id,mode,continuity_link_id,continuity_link_revision,expires_at) values(${u}::uuid,${o.id}::uuid,${e},${o.sessionId}::uuid,${o.intentRevision},${o.policyVersion},${o.descriptor.decisionId}::uuid,${o.descriptor.assetId}::uuid,${o.descriptor.assetRevision},${JSON.stringify(keptOf(o.descriptor))}::jsonb,${o.source?.offerId ?? null}::uuid,${o.source?.exposureId ?? null}::uuid,${o.mode},${o.link?.linkId ?? null}::uuid,${o.link?.revision ?? null},${o.expiresAt}::timestamptz)`.execute(
       db,
     );
     if (o.regionConstraint) {

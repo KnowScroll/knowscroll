@@ -126,8 +126,9 @@ once, and again only if it must be trimmed to its durable budget.
 
 A Scroll offer carries a cover when the session's stored capabilities declare `offer-cover.v3`
 (`declaresCover`). `selectStillEligible` then rereads each selected candidate with `readOfferEncounter`: the
-cover comes from the same exact row as the recheck, so the offer shows the revision it will open. It is
-frozen in the stored offer descriptor, so a replay returns it unchanged. Other sessions and Reels get offers
+cover comes from the same exact row as the recheck, so the offer shows the revision it will open. The stored
+descriptor keeps only that there was a cover (D-539); a replay reads it again from the same revision, which never
+changes. Other sessions and Reels get offers
 without the key. The Composer snapshot and buffers never hold a cover. Implemented, CI-tested against real
 PostgreSQL; not runtime-verified.
 

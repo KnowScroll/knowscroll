@@ -601,8 +601,9 @@ The present access model is shared admitted assets; no private-content access po
 
 `ReadOfferEncounter` (`readOfferEncounter` in `adapters/discovery-store.ts`) is `ReadExactEncounter` plus the
 offer's cover, taken from the document of the row it already read, for a session that declared `offer-cover.v3`.
-`coverOfDocument` (`adapters/offer-cover.ts`) gives its first picture, the reading minutes and the number of paragraphs. A Reel, an
-unexpected stored shape or a first picture too large for an offer's row gives no cover, never an error.
+`coverOfDocument` (`adapters/offer-cover.ts`) gives its first picture, the reading minutes and the number of paragraphs. A Reel or
+an unexpected stored shape gives no cover, never an error. `ReadOfferCovers` gives the covers of offers made before, for an answer that is
+given again (D-539).
 
 | Table (`0016`)                | Purpose, query, indexes                                                                                                                                                                                                            | Growth, retention, erasure                                                                                                                                                           |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

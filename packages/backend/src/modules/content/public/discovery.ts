@@ -73,6 +73,14 @@ export type ReadOfferEncounter = (
   scope: PersonalScopeTx,
   request: EncounterRef & { readonly capabilities: unknown },
 ) => Promise<{ readonly encounter: EncounterSnapshot; readonly cover?: OfferCover } | undefined>;
+/**
+ * The covers of offers that were made before, for an answer that is given again: read from the exact revisions, which never change, and
+ * without asking whether they may still be offered. It gives no access to a Scroll beyond the cover that its reader has had.
+ */
+export type ReadOfferCovers = (
+  scope: PersonalScopeTx,
+  refs: readonly EncounterRef[],
+) => Promise<(ref: EncounterRef) => OfferCover | undefined>;
 export type ReadContinuations = (scope: PersonalScopeTx, source: EncounterRef) => Promise<readonly ContinuityLink[]>;
 /**
  * The `next` link of each of these exact revisions that {@link ReadContinuations} would give, all of them in one read and in no order;
@@ -116,6 +124,7 @@ export type AdmitContinuity = (tx: AdmissionTx, admission: ContinuityAdmission) 
 export const READ_DISCOVERY_CANDIDATES = Symbol('content.readDiscoveryCandidates');
 export const READ_EXACT_ENCOUNTER = Symbol('content.readExactEncounter');
 export const READ_OFFER_ENCOUNTER = Symbol('content.readOfferEncounter');
+export const READ_OFFER_COVERS = Symbol('content.readOfferCovers');
 export const READ_CONTINUATIONS = Symbol('content.readContinuations');
 /**
  * How many units the admitted series revision holds (`content.series_units`), or `undefined` when it

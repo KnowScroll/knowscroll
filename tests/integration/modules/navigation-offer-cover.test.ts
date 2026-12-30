@@ -9,7 +9,7 @@ import { recordingPerson } from '../support/recording-person.js';
 import { scrollUseCases } from '../support/scroll.js';
 import { seedReel } from '../support/thread-fixtures.js';
 import { capabilitiesOf } from '../support/capabilities.js';
-import { storeStory, type StoredStory } from '../support/story.js';
+import { startsWithHeavySketch, storeStory, type StoredStory } from '../support/story.js';
 
 type Cases = Awaited<ReturnType<typeof scrollUseCases>>;
 type Ready = Extract<NavigationOutcome, { status: 'ready' }>;
@@ -43,7 +43,9 @@ describe('offer covers on Scroll offers (real PostgreSQL CI fixtures)', () => {
     database = await createTestDatabase<Database>('navigation_offer_cover');
     c = await scrollUseCases(database, { recording: true });
     stories = [];
-    for (let i = 0; i < 3; i += 1) stories.push(await storeStory(database.db));
+    // The first picture of the second is as large as the largest that a model has drawn.
+    for (let i = 0; i < 3; i += 1)
+      stories.push(await storeStory(database.db, i === 1 ? { parts: startsWithHeavySketch() } : {}));
     reelId = (await seedReel(database.db)).assetId;
   });
   afterAll(async () => {
@@ -72,6 +74,17 @@ describe('offer covers on Scroll offers (real PostgreSQL CI fixtures)', () => {
     }
   });
 
+  it('covers a Scroll whose first picture is larger than an offer may be stored with, now and when asked again', async () => {
+    const heavy = stories[1]!;
+    const picture = coverOf(heavy.document);
+    expect(JSON.stringify(picture).length).toBeGreaterThan(32_768);
+    const { person, command, outcome } = await open([SCROLL, COVER]);
+    const offer = offersOf(outcome).find(({ assetId }) => assetId === heavy.assetId);
+    expect(offer?.cover?.picture).toEqual(picture);
+    const again = ready(await c.navigate(person.authority, command));
+    expect(offersOf(again)).toEqual(offersOf(outcome));
+  });
+
   it('sends no cover key at all to a session that did not declare it, whatever the format', async () => {
     const outcomes = [await open([SCROLL]), await open([REEL])];
     for (const { outcome } of outcomes) {
@@ -91,7 +104,7 @@ describe('offer covers on Scroll offers (real PostgreSQL CI fixtures)', () => {
     }
   });
 
-  it('replays the same open with the stored offers, covers included, byte for byte', async () => {
+  it('replays the same open with the stored offers and their covers, byte for byte', async () => {
     const { person, command, outcome } = await open([SCROLL, COVER]);
     expect(outcome.offer.cover).toBeDefined();
     const again = ready(await c.navigate(person.authority, command));
@@ -99,14 +112,28 @@ describe('offer covers on Scroll offers (real PostgreSQL CI fixtures)', () => {
     expect(again.offer).toEqual(outcome.offer);
     expect(again.bufferedOffers).toEqual(outcome.bufferedOffers);
     expect(JSON.stringify(offersOf(again))).toBe(JSON.stringify(offersOf(outcome)));
-    // The stored offer is what is replayed: it holds the cover it was made with, not one built again.
+    // The row says that there was a cover, and leaves the picture to the Scroll, which never changes.
     const row = await database.db
       .selectFrom('experience.offers')
       .selectAll()
       .where('universe_id', '=', person.universeId)
       .where('id', '=', outcome.offer.offerId)
       .executeTakeFirstOrThrow();
-    expect(JSON.stringify(row)).toContain(COVER);
+    expect(row.descriptor).toMatchObject({ cover: { version: COVER } });
+    expect(JSON.stringify(row)).not.toContain('"picture"');
+  });
+
+  it.each([
+    ['with its picture, as before D-539', COVER, true],
+    ['in a format of the past', 'offer-cover.v2', false],
+  ])('still answers for an offer whose cover was stored %s', async (_name, version, covered) => {
+    const { person, command, outcome } = await open([SCROLL, COVER]);
+    await sql`alter table experience.offers disable trigger user`.execute(database.db);
+    await sql`update experience.offers set descriptor=jsonb_set(descriptor,'{cover}',${JSON.stringify({ ...outcome.offer.cover, picture: 'old', version })}::jsonb)
+      where universe_id=${person.universeId}::uuid and id=${outcome.offer.offerId}::uuid`.execute(database.db);
+    await sql`alter table experience.offers enable trigger user`.execute(database.db);
+    const again = ready(await c.navigate(person.authority, command));
+    expect(again.offer.cover).toEqual(covered ? outcome.offer.cover : undefined);
   });
 
   it('never writes a cover into the Composer decision it was offered from', async () => {
