@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
-import { READ_OWN_STANDING, type AccessPeople } from '@knowscroll/backend/modules/access';
+import { READ_OWN_STANDING, type AccessPeople, type ReadStanding } from '@knowscroll/backend/modules/access';
 import {
   accessReportFor,
   announceNothing,
@@ -12,12 +12,15 @@ import {
 } from '@knowscroll/backend/modules/access/nest-providers';
 import { gatedReelProviders } from '@knowscroll/backend/modules/content/nest-providers';
 import type { AccessChange, AccessPerson, FeatureName } from '@knowscroll/contracts';
-import type { Kysely } from 'kysely';
+import type { Kysely, KyselyPlugin } from 'kysely';
 import { seedPerson } from './fixtures.js';
 
 /** What a person may use, read from the tables, for the providers a test builds, with the reads that leave Reels out for somebody without them. */
-export function standingValues(db: Kysely<Database>): [symbol, unknown][] {
-  const readOwnStanding = ownStandingReader(standingReaderFor(db));
+export function standingValues(
+  db: Kysely<Database>,
+  readStanding: ReadStanding = standingReaderFor(db),
+): [symbol, unknown][] {
+  const readOwnStanding = ownStandingReader(readStanding);
   return [
     [READ_OWN_STANDING, readOwnStanding],
     ...gatedReelProviders().map((read): [symbol, unknown] => [read.provide, read.useFactory(readOwnStanding)]),
@@ -102,4 +105,17 @@ export async function seedAccess(db: Kysely<Database>, accountId: string): Promi
     { thing: 'member', groupId, accountId, to: true },
   );
   if (saved.status !== 'saved') throw new Error(`feature control was not seeded: ${saved.status}`);
+}
+
+/** The same database, with a count of the questions about feature control that are asked through it. */
+export function countingAccessReads(db: Kysely<Database>) {
+  const asked = { count: 0 };
+  const counting: KyselyPlugin = {
+    transformQuery({ node }) {
+      if (JSON.stringify(node).includes('access.')) asked.count += 1;
+      return node;
+    },
+    transformResult: ({ result }) => Promise.resolve(result),
+  };
+  return { db: db.withPlugin(counting), asked };
 }
