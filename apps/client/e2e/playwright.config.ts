@@ -35,7 +35,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list']],
   outputDir: process.env.KS_E2E_OUTPUT_DIR ?? '../test-results',
-  use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
+  use: { ...devices['Desktop Chrome'], trace: process.env.CI ? 'off' : 'retain-on-failure' },
   projects: [
     { name: 'production', testIgnore: gallerySpecs, use: { baseURL: `http://127.0.0.1:${production}` } },
     { name: 'gallery', testMatch: gallerySpecs, use: { baseURL: `http://127.0.0.1:${gallery}` } },
