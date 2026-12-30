@@ -394,6 +394,7 @@ function planAttempt<T, A, S>(
     reservedTokens: reservedTokensFor(body.length, role.maxOutputTokens),
     caps: proposal.caps,
     budgetClass: proposal.budgetClass,
+    ...(role.failuresPerDay === undefined ? {} : { failuresPerDay: role.failuresPerDay }),
     ...(causationAttemptId === undefined ? {} : { causationAttemptId }),
   };
 }

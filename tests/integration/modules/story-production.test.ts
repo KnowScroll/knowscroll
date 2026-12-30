@@ -28,12 +28,11 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     await database.drop();
   });
 
-  /** A role may fail five times a day, and the questions of a story that are under way count, too. */
-  const nextDay = () => sql`update reasoning.usage_receipts set budget_window = budget_window - 1`.execute(database.db);
-  function maker(answer?: StoryAnswer, budget = plenty) {
+  function maker(answer?: StoryAnswer, more: Parameters<typeof fixtureStoryWorker>[1] = {}) {
     const { asked, planned, waited, produce, run } = fixtureStoryWorker(database, {
       ...(answer === undefined ? {} : { answer }),
-      budget,
+      budget: plenty,
+      ...more,
     });
     return { asked, planned, waited, run, make: (resume = false) => produce(TOPIC, false, signal(), resume) };
   }
@@ -97,8 +96,7 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
   });
 
   it('goes on where it stopped, and pays for no answer twice', async () => {
-    const budgetForWords = { ...plenty, requestsPerDay: 3 };
-    const first = maker(answerOfStory, budgetForWords);
+    const first = maker(answerOfStory, { budget: { ...plenty, requestsPerDay: 3 } });
     expect(await first.make()).toMatchObject({ outcome: 'paused', codes: ['budget_role_requests'] });
     const second = maker();
     expect(await second.make(true)).toMatchObject({ outcome: 'published' });
@@ -107,17 +105,40 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(second.asked).not.toContain('edit');
   });
 
-  it('has no picture looked at twice when it goes on after a stop, whatever its photograph looks like now', async () => {
-    const away = maker((user) =>
-      stepOf(user).startsWith('right-fitted') ? { kind: 'server_error' } : answerWithNewThing(user),
-    );
+  const stoppedAfterItsPictures: StoryAnswer = (user) =>
+    stepOf(user).startsWith('right-fitted') ? { kind: 'server_error' } : answerWithNewThing(user);
+
+  it('goes on after a stop although each photograph is another now: it has the pictures looked at again, and nothing else', async () => {
+    const away = maker(stoppedAfterItsPictures);
     expect(await away.make()).toMatchObject({ outcome: 'paused' });
-    expect(away.asked).toContain('seen-0-0');
-    await nextDay();
+    const seen = (asked: readonly string[]) => asked.filter((step) => step.startsWith('seen-'));
+    expect(seen(away.asked)).not.toEqual([]);
     const back = maker(answerWithNewThing);
     expect(await back.make(true)).toMatchObject({ outcome: 'published' });
-    expect(back.asked).not.toContain('seen-0-0');
-    expect(back.asked.filter((step) => away.asked.includes(step) && !step.startsWith('right-fitted'))).toEqual([]);
+    expect(seen(back.asked)).toEqual(expect.arrayContaining(seen(away.asked)));
+    const again = back.asked.filter((step) => away.asked.includes(step));
+    expect(again.filter((step) => !step.startsWith('right-fitted') && !step.startsWith('seen-'))).toEqual([]);
+    expect(back.waited).toEqual([]);
+    expect(await openRuns()).toBe(0);
+  });
+
+  it('counts a look whose answer was lost, although the photograph is another when it goes on', async () => {
+    const blind = maker(answerWithNewThing, { eye: { kind: 'timeout_after_dispatch' } });
+    const stop = new AbortController();
+    const { produce } = fixtureStoryWorker(database, {
+      answer: answerWithNewThing,
+      budget: plenty,
+      eye: { kind: 'timeout_after_dispatch' },
+      wait: () => {
+        stop.abort(new Error('CI: the worker stops'));
+        return Promise.resolve();
+      },
+    });
+    await expect(produce(TOPIC, false, stop.signal)).rejects.toThrow('the worker stops');
+    // The second loss of the same question: a person has to settle it.
+    expect(await blind.make(true)).toMatchObject({ outcome: 'unknown' });
+    expect(blind.asked).toEqual([expect.stringMatching(/^seen-/u)]);
+    expect(blind.waited).toEqual([20_000]);
   });
 
   it('ends a story whose facts nobody could check, and keeps nothing of it', async () => {
@@ -147,12 +168,29 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(await away.make()).toMatchObject({ outcome: 'paused', codes: ['HTTP_503'] });
     expect(away.asked).toEqual(['plan', 'draft', 'edit', 'edit', 'edit']);
     expect(away.waited).toEqual([20_000, 120_000]);
-    await nextDay();
     const back = maker();
     expect(await back.make(true)).toMatchObject({ outcome: 'published' });
     expect(back.asked[0]).toBe('edit');
     expect(back.waited).toEqual([]);
     expect(await openRuns()).toBe(0);
+  });
+
+  it('is not stopped for the rest of the day by an hour without the provider', async () => {
+    const outage = maker((user) => (stepOf(user).startsWith('facts') ? { kind: 'server_error' } : answerOfStory(user)));
+    for (let delivery = 0; delivery < 6; delivery += 1)
+      expect(await outage.make(delivery > 0)).toMatchObject({ outcome: 'paused', codes: ['HTTP_500'] });
+    expect(await maker().make(true)).toMatchObject({ outcome: 'published' });
+  });
+
+  it('starts no more questions after five hundred failures in a day', async () => {
+    const once = maker((user) => (stepOf(user) === 'draft' ? { kind: 'server_error' } : answerOfStory(user)));
+    expect(await once.make()).toMatchObject({ outcome: 'paused', codes: ['HTTP_500'] });
+    await sql`insert into reasoning.usage_receipts
+      select failed.* from (select gen_random_uuid() as id from generate_series(1, 497)) as one,
+        lateral (select * from reasoning.usage_receipts where conclusive_failure limit 1) as receipt,
+        jsonb_populate_record(null::reasoning.usage_receipts,
+          to_jsonb(receipt) || jsonb_build_object('attempt_id', one.id)) as failed`.execute(database.db);
+    expect(await maker().make(true)).toMatchObject({ outcome: 'paused', codes: ['failure_brake'] });
   });
 
   it('pauses, and does not refuse the story, when the worker is told to stop between two tries', async () => {

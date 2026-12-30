@@ -82,6 +82,11 @@ export interface ReasoningRole<T> {
    * means `interactive`: a role is never squeezed by default.
    */
   readonly budgetClass?: BudgetClass;
+  /**
+   * How many runs of the role may fail in a UTC day before no new one starts. Omitted means the brake every role has (`role-failure-brake.v1`),
+   * which is made for a role that asks once.
+   */
+  readonly failuresPerDay?: number;
 }
 
 /** The business run the module is trying to complete (blueprint §15 "Three execution records"). */

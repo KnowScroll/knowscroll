@@ -163,7 +163,7 @@ story; every other role keeps `configuredModelPort` and the plain request. A ser
   every queue claim above, does not change. The orphan sweep does: `dispatchStaleAfterSeconds` takes the longest deadline including the streamed
   ceiling when the world has the story steps' cap, because the sweep would otherwise move a streamed attempt that is still being read to
   `unknown` and its answer could not be settled; in that world the sweep waits ceiling + 120 s (1,020 s) for every role.
-- **The role failure brake** (`ROLE_FAILURE_BRAKE_RUNS_PER_DAY`, 5 a day per role) counts an attempt whose receipt is `held`, `unknown` or
+- **The role failure brake** (`ROLE_FAILURE_BRAKE_RUNS_PER_DAY`, 5 a day per role; a role that asks many questions for one thing sets `failuresPerDay`, D-540) counts an attempt whose receipt is `held`, `unknown` or
   `written_off`, or a conclusive failure (a refunded one keeps its slot). So an `unknown` streamed call counts, which is right: it may have been paid for.
   A streamed answer that arrives, valid or not, is `succeeded` and does not count. The brake is not loosened by streaming; fewer calls end `unknown`.
 
@@ -263,7 +263,8 @@ The shared budget advisory lock protects check + reservation. A held/unknown/wri
 occupies a slot; success or `not_sent` releases it; conclusive failure keeps a `conclusive_failure`
 boolean even when its spend reservation is fully refunded or the personal attempt is erased.
 The next new primary run returns `refused: failure_brake`, before quota/transport. Changing role
-version/provider/model or raising spend limits does not clear that role/day brake. A new UTC day
+version/provider/model or raising spend limits does not clear that role/day brake. A role whose one
+piece of work is many runs has a number of its own (`ReasoningRole.failuresPerDay`; the story role: 500, D-540). A new UTC day
 uses its own admission window. Existing outcomes, reconciliation and the one bounded repair remain
 available; the brake is not a retry or a queue and never cancels accounting of work already admitted.
 

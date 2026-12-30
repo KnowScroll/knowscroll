@@ -82,6 +82,8 @@ export function makeStoryStage(
     const unsent = attempts.filter(({ state }) => state === 'not_sent').length;
     return unsent >= MAX_STEP_SEQUENCE || attempts.some(({ state }) => state === 'failed' || state === 'written_off');
   };
+  const lost = async (runId: string): Promise<boolean> =>
+    ((await attemptsOf(runId)) ?? []).some(({ state }) => state === 'dispatched' || state === 'unknown');
 
   async function stopped(row: ProductionRow, stop: StoryStopped, steps: StorySteps): Promise<ProduceScrollResult> {
     switch (stop.kind) {
@@ -114,14 +116,14 @@ export function makeStoryStage(
     } catch (error) {
       return ops.end(row, 'rejected', [error instanceof EvidenceRefusal ? error.code : 'evidence_failed'], [], []);
     }
-    const job = { id: row.id, planRunId: row.writer_run_id, authority: deps.authority, usedUp };
+    const job = { id: row.id, planRunId: row.writer_run_id, authority: deps.authority, usedUp, lost };
     const steps = makeStorySteps(arm, job, signal);
     const watch = watching();
     let made: Made;
     try {
       const eyes = {
         questionsLeft: steps.left,
-        draw: watch.over(arm.draw),
+        draw: watch.over(arm.photographer()),
         look: watch.over(steps.look),
         record: watch.over(arm.record),
       };

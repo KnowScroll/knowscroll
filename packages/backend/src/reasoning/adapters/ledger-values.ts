@@ -211,14 +211,18 @@ export function spendOf(row: { requests: string; tokens: string } | undefined) {
  */
 export const ROLE_FAILURE_BRAKE_RUNS_PER_DAY = 5;
 
-export async function canStartRoleRun(trx: Transaction<Database>, roleId: string): Promise<boolean> {
+export async function canStartRoleRun(
+  trx: Transaction<Database>,
+  roleId: string,
+  failuresPerDay = ROLE_FAILURE_BRAKE_RUNS_PER_DAY,
+): Promise<boolean> {
   await sql`select pg_advisory_xact_lock(${BUDGET_LOCK_KEY}::bigint)`.execute(trx);
   const result = await sql<{ runs: string }>`
     select count(*)::text as runs
     from reasoning.usage_receipts
     where role_id = ${roleId} and budget_window = ${today}
       and (conclusive_failure or state in ('held', 'unknown', 'written_off'))`.execute(trx);
-  return Number(result.rows[0]?.runs ?? 0) < ROLE_FAILURE_BRAKE_RUNS_PER_DAY;
+  return Number(result.rows[0]?.runs ?? 0) < failuresPerDay;
 }
 
 /** Private immutable recording proof. NULL means legacy unknown, never resumed current. */

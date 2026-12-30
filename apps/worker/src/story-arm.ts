@@ -63,7 +63,7 @@ export function storyArmOf(deps: {
     model: model.model,
     eyeModel: 'MiniMax-M3',
     eyeFor: (request) => harnessOver(configuredStoryEyePort(reasoning, request, request.stills.map(shown))),
-    draw: makeStoryStills(stills),
+    photographer: () => makeStoryStills(stills),
     record: makeProgramRecorder(stills),
     photographForLinks: makePhotographForLinks(stills),
     budget: reasoning.story.cap,

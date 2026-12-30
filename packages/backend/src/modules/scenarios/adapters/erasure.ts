@@ -1,8 +1,15 @@
 import { sql } from 'kysely';
 import { declareErasure } from '../../../infrastructure/erasure/declaration.js';
 import { EXPORT_LIST_LIMIT, boundedSection, exportReading } from '../../../infrastructure/erasure/registry.js';
+import { deleteClearJobPayloads, deleteJobPayloads } from '../../../infrastructure/jobs/erasure.js';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { clearCoreTransactionOf } from '../../../infrastructure/postgres/privacy-scope.js';
+
+/**
+ * The queues of the composer's drafts and of short answers. Nothing sends to them any more, and nothing reads them. A job they held on the day they
+ * went stays for up to 14 days with the ID of its universe, so an erasure still takes it. Remove them in the release after this one.
+ */
+const REMOVED_QUEUES = ['scenarios.suggest-draft', 'scenarios.write-answer'] as const;
 
 /**
  * What the scenarios module keeps about a person (D-049). Both stores are keyed by account.
@@ -28,7 +35,10 @@ export const scenariosErasure = declareErasure({
     { schema: 'scenarios', table: 'drafts', column: 'requester_universe_id' },
     { schema: 'scenarios', table: 'nodes', column: 'started_by_account_id' },
   ],
-  nonRowStores: [],
+  nonRowStores: REMOVED_QUEUES.map((queue) => ({
+    name: `pgboss/${queue}`,
+    description: 'What is left in a queue that is gone: IDs of drafts or branches, with the universe.',
+  })),
   async erase(scope) {
     const removed = await transactionOf(scope)
       .deleteFrom('scenarios.drafts')
@@ -37,7 +47,7 @@ export const scenariosErasure = declareErasure({
     return {
       module: 'scenarios',
       status: 'completed',
-      removed: Number(removed.numDeletedRows),
+      removed: Number(removed.numDeletedRows) + (await deleteJobPayloads(scope, REMOVED_QUEUES)),
     };
   },
   async eraseAccount(scope) {
@@ -68,7 +78,7 @@ export const scenariosErasure = declareErasure({
       return {
         module: 'scenarios',
         status: 'completed',
-        removed: Number(removed.numDeletedRows),
+        removed: Number(removed.numDeletedRows) + (await deleteClearJobPayloads(scope, REMOVED_QUEUES)),
       };
     },
   },

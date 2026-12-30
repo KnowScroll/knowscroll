@@ -39,7 +39,8 @@ export interface StoryModels {
   readonly programmerFor: (request: StepRequest) => ProductionReasoningHarness;
   /** Over the model that sees, for this one question and its pictures. */
   readonly eyeFor: (request: LookRequest) => ProductionReasoningHarness;
-  readonly draw: Eyes['draw'];
+  /** What photographs the pictures of one story. It keeps every photograph it took, so each story gets a new one. */
+  readonly photographer: () => Eyes['draw'];
   readonly record: Eyes['record'];
   /** What all steps together may spend in a day. */
   readonly budget: BudgetCap;
@@ -54,6 +55,8 @@ export interface StoryJob {
   readonly authority: ProductionAuthority;
   /** Whether an earlier delivery got nothing from this run and can get nothing from it any more: the provider refused it, or could not be asked. */
   readonly usedUp: (runId: string) => Promise<boolean>;
+  /** Whether this run was sent and nobody knows what came of it. */
+  readonly lost: (runId: string) => Promise<boolean>;
 }
 
 /** Why the making stopped although nothing is wrong with the story. */
@@ -86,6 +89,11 @@ export interface StorySteps {
 }
 
 export const STORY_ROLE_ID = 'content.story';
+/**
+ * So many questions may fail in a day before none is asked any more (D-540). Two stories are made at a time, each asks up to a dozen questions at
+ * once and each question three times, so ten minutes without the provider cost up to seventy. What a day may cost is bound by its budget.
+ */
+export const STORY_FAILURES_PER_DAY = 500;
 /** The most a model may write for one question. Thinking counts against this. */
 export const STORY_ANSWER_TOKENS = 32_000;
 const MOST_SEEING_TOKENS = 4_000;
@@ -183,6 +191,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
             instructions: request.system,
             effort: 'medium',
             budget: models.budget,
+            failuresPerDay: STORY_FAILURES_PER_DAY,
             ...role,
           },
           context: {
@@ -203,14 +212,19 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       }
       opened.set(runId, { runId, state: 'failed' });
       if (outcome.kind === 'invalid_output') return null;
-      if (outcome.kind === 'unknown') {
+      // An earlier delivery asked this in other bytes: a photograph differs by a few dots, or the model has changed since. Its answer is not given back.
+      const inOtherBytes = outcome.kind === 'refused' && outcome.reason === 'request_mismatch';
+      const wasLost = outcome.kind === 'unknown' || (inOtherBytes && (await job.lost(runId)));
+      if (inOtherBytes && !wasLost) continue;
+      if (wasLost) {
         opened.delete(runId);
         lost.add(runId);
         lostHere += 1;
-      } else failedHere += 1;
-      const goesOn =
-        outcome.kind === 'unknown' ? lostHere < MOST_LOST : mayPass(outcome) && failedHere <= WAITS_MS.length;
-      if (!goesOn) throw stopOf(outcome);
+        if (lostHere >= MOST_LOST) throw new StoryStopped('unknown', 'unknown');
+        continue;
+      }
+      failedHere += 1;
+      if (!mayPass(outcome) || failedHere > WAITS_MS.length) throw stopOf(outcome);
     }
   }
 
@@ -253,13 +267,11 @@ const mayPass = (outcome: Stop): boolean =>
     ? !WRONG_QUESTION.test(outcome.code)
     : outcome.kind === 'refused' && outcome.reason === 'failure_brake';
 
-type Stop = Exclude<ProposeOutcome<unknown>, { readonly kind: 'proposed' | 'invalid_output' }>;
+type Stop = Exclude<ProposeOutcome<unknown>, { readonly kind: 'proposed' | 'invalid_output' | 'unknown' }>;
 function stopOf(outcome: Stop): StoryStopped {
   switch (outcome.kind) {
     case 'failed':
       return new StoryStopped(WRONG_QUESTION.test(outcome.code) ? 'failed' : 'paused', outcome.code);
-    case 'unknown':
-      return new StoryStopped('unknown', 'unknown');
     case 'budget_exhausted':
       return new StoryStopped('paused', `budget_${outcome.dimension}_${outcome.limit}`);
     case 'quota_unavailable':

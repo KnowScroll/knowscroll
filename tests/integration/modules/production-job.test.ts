@@ -193,13 +193,25 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
       expect(await standing()).toMatchObject({ takes: 1 });
     });
 
-    it('still rejects a take on a verdict about the sources', async () => {
-      const p = setup({ research: () => Promise.reject(new ResearchRefusal('soft_404')) });
+    it.each([
+      ['a page that says it is gone', new ResearchRefusal('soft_404')],
+      ['a page that is gone', new ResearchRefusal('http_refused', 404)],
+      ['a host that refuses', new ResearchRefusal('http_refused', 403)],
+    ])('still rejects a take on a verdict about the sources: %s', async (_what, refusal) => {
+      const p = setup({ research: () => Promise.reject(refusal) });
       expect(await p.run(produceScrollJob(RECIPE, 1), delivery())).toMatchObject({
         kind: 'finished',
-        result: { outcome: 'rejected', codes: ['soft_404'] },
+        result: { outcome: 'rejected', codes: [refusal.code] },
       });
       expect(await standing()).toMatchObject({ state: 'retryable', takes: 1 });
+    });
+
+    it('waits for a host that is busy', async () => {
+      const p = setup({ research: () => Promise.reject(new ResearchRefusal('http_refused', 503)) });
+      await expect(p.run(produceScrollJob(RECIPE, 1), delivery())).rejects.toThrow(
+        'SCROLL_PRODUCTION_RESEARCH_UNAVAILABLE',
+      );
+      expect(await runRow()).toMatchObject({ state: 'research' });
     });
 
     it('rejects research with too few passages before any model call', async () => {
@@ -324,6 +336,20 @@ describe('Scroll production as worker jobs (CI fixture model, real PostgreSQL an
         result: { outcome: 'published' },
       });
       expect(await sweep()).toEqual([]);
+    });
+
+    it('gets its turn although ten older ones stop every time', async () => {
+      const others = Object.keys(RECIPES)
+        .filter((recipe) => recipe !== RECIPE)
+        .slice(0, 10);
+      const stuck = setup({ research: () => Promise.reject(new ResearchRefusal('network_failed')) });
+      for (const recipe of others)
+        await expect(stuck.run(produceScrollJob(recipe), delivery())).rejects.toThrow('RESEARCH_UNAVAILABLE');
+      await interrupted();
+      // Each pass leaves out one of the eleven, by chance. That it is the same one a dozen times has a chance of one in 3,000,000,000,000.
+      const sent = new Set<string>();
+      for (let pass = 0; pass < 12; pass += 1) for (const [recipe] of await sweep()) sent.add(recipe);
+      expect(sent).toContain(RECIPE);
     });
 
     it('waits while the day has no room for a question', async () => {

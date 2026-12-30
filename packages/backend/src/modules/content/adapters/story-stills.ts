@@ -33,7 +33,7 @@ const hashOf = (svg: string): string => createHash('sha256').update(svg).digest(
  * Draws the pictures of a story for the one who checks them (D-525): with the pen and the fonts of the app, so what is judged is what the reader
  * gets. The browser only turns the SVG into a photograph. It starts for one staging, runs no script and reaches no host.
  *
- * The same drawing is photographed once and kept as long as this function. The making knows a picture by the hash of its drawing: even with one
+ * The same drawing is photographed once and kept as long as this function, which is made anew for each story (some 30 pictures). The making knows a picture by the hash of its drawing: even with one
  * painter one photograph in a hundred differs by a few dots.
  */
 export function makeStoryStills(settings: StillSettings): Eyes['draw'] {

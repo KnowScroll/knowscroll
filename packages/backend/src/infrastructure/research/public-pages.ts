@@ -50,6 +50,21 @@ export class ResearchRefusal extends Error {
     this.name = 'ResearchRefusal';
   }
 }
+
+/** The refusals that are about the network, not about the page. */
+const NETWORK_REFUSALS: ReadonlySet<string> = new Set(['dns_timeout', 'request_timeout', 'network_failed']);
+
+/**
+ * Whether a page that could not be read may be readable a little later: the network failed (a timeout, a reset), the host was busy (HTTP 408, 425,
+ * 429 or any 5xx), or the error is no refusal of this reader at all. A page that is gone (404, 410), or that the host refuses, stays so.
+ */
+export function mayBeReadLater(error: unknown): boolean {
+  if (!(error instanceof ResearchRefusal) || NETWORK_REFUSALS.has(error.code)) return true;
+  if (error.code !== 'http_refused') return false;
+  const { status } = error;
+  return status === undefined || status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 /** Rejects unknown hosts, non-default ports, credentials, query-bearing links and OpenStax before DNS. */
 export function researchUrl(raw: string): URL {
   let url: URL;

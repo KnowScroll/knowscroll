@@ -446,8 +446,8 @@ export interface AttemptLedger<S = PersonalScopeTx> {
    * serialise on all of these counts until this transaction ends.
    */
   readonly budgetUsage: (scope: S, roleId: string) => Promise<BudgetUsage>;
-  /** Under the budget advisory lock, bound unresolved and conclusive-failed new role/day runs. */
-  readonly canStartRun: (scope: S, roleId: string) => Promise<boolean>;
+  /** Under the budget advisory lock, bound unresolved and conclusive-failed new role/day runs: by the role's own number, or by the one all roles share. */
+  readonly canStartRun: (scope: S, roleId: string, failuresPerDay?: number) => Promise<boolean>;
   /** Writes the attempt (`reserved`), its protected request bytes and its usage receipt. */
   readonly reserve: (scope: S, reservation: Reservation) => Promise<void>;
   /**

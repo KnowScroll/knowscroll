@@ -4,6 +4,7 @@ import { productionTransactionOf } from '../../../infrastructure/postgres/index.
 import { withSessionLock } from '../../../infrastructure/postgres/session-lock.js';
 import {
   fetchResearchPage,
+  mayBeReadLater,
   STORY_PAGE_CHARACTERS,
   ResearchRefusal,
   type ResearchPage,
@@ -45,17 +46,6 @@ const TERMINAL_STATES: readonly ProductionRow['state'][] = ['published', 'reject
  * began its research: the recipe was queued while the topic was still alive. Nothing is researched and no model is asked (D-482).
  */
 const TOPIC_RETIRED = 'topic_retired';
-
-/**
- * Research failures that say nothing about the recipe: the network, a slow or erroring host. They leave
- * the job at its research stage to be tried again; every other refusal is a verdict on the sources.
- */
-const TRANSIENT_RESEARCH_REFUSALS: ReadonlySet<string> = new Set([
-  'dns_timeout',
-  'request_timeout',
-  'network_failed',
-  'http_refused',
-]);
 
 function summary(row: ProductionRow): ProduceScrollResult {
   return {
@@ -150,7 +140,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     } catch (error) {
       const refusal = error instanceof ResearchRefusal ? error : undefined;
       // A take is spent only on a verdict about the sources or the answer, never on a blip.
-      if (refusal === undefined || TRANSIENT_RESEARCH_REFUSALS.has(refusal.code)) {
+      if (refusal === undefined || mayBeReadLater(error)) {
         // Another delivery may have frozen the research and moved on while this one waited on the network.
         const current = await deps.withScope(deps.authority, (scope) =>
           store.lock(productionTransactionOf(scope), row.id),

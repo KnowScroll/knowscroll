@@ -64,6 +64,7 @@ import { gate } from '../support/fixture-model.js';
 import { recordingPerson } from '../support/recording-person.js';
 import { storeStory } from '../support/story.js';
 import { scrollCapabilities } from '../support/capabilities.js';
+import { leaveJobsInRemovedQueues } from '../support/removed-queues.js';
 
 /** CI fixture: a run descriptor and a reservation written straight through the ledger port. */
 function fixtureRunDescriptor(id: string) {
@@ -1433,6 +1434,7 @@ describe('durable selective Clear', () => {
       expect(before.erased['identity.recording_lifecycle_witnesses']).toBe(1);
       expect(before.erased['experience.cover_outcomes']).toBe(1);
       expect(before.erased['experience.recording_channel_certificates']).toBeGreaterThan(0);
+      await leaveJobsInRemovedQueues(boss, erased.universeId);
       const command = body();
       await cases().start(authority(erased), command);
       await cases().process(job(erased, command.commandId));

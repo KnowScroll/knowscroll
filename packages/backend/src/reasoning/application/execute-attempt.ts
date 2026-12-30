@@ -58,6 +58,8 @@ export interface AttemptPlan<A> {
   readonly caps: BudgetCaps;
   /** Recorded on the receipt, so later admissions can count background spend apart. */
   readonly budgetClass: BudgetClass;
+  /** The role's own brake, where it has one. */
+  readonly failuresPerDay?: number;
   readonly causationAttemptId?: string;
 }
 
@@ -347,7 +349,7 @@ export function makeExecuteAttempt<A, S>(ports: ExecutionPorts<A, S>) {
         return { kind: 'budget', dimension: decision.dimension, limit: decision.limit };
       // Reusing reserved/settled work returned above. Every new primary reservation needs a slot,
       // including a replacement whose earlier quota preflight stopped it before dispatch.
-      if (plan.step === 'primary' && !(await ledger.canStartRun(scope, plan.roleId)))
+      if (plan.step === 'primary' && !(await ledger.canStartRun(scope, plan.roleId, plan.failuresPerDay)))
         return { kind: 'refused', reason: 'failure_brake' };
       const attemptId = ports.newId();
       await ledger.reserve(scope, {
