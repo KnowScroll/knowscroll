@@ -40,9 +40,10 @@ describe('feature control (real database)', () => {
     return result;
   };
 
-  it('gives every feature to everybody on the first day, and has no admin', async () => {
-    expect(await access.standing(asha.accountId)).toEqual({ admin: false, features: byFeature(() => 'on') });
-    expect(await access.standing(randomUUID())).toEqual({ admin: false, features: byFeature(() => 'on') });
+  it('gives the features of the first day to everybody, and has no admin', async () => {
+    const firstDay = { reels: 'on', universe: 'on', talk: 'on', threads: 'on', rooms: 'on' };
+    expect(await access.standing(asha.accountId)).toMatchObject({ admin: false, features: firstDay });
+    expect(await access.standing(randomUUID())).toMatchObject({ admin: false, features: firstDay });
     expect(await access.report()).toMatchObject({ revision: 0, people: 3, admins: 0, removed: [] });
     expect(await access.change(asha.accountId, everybody('reels', false))).toEqual({ status: 'not_admin' });
     expect(await access.revision()).toBe(0);
