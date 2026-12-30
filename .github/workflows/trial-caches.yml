@@ -5,21 +5,22 @@ on:
 permissions:
   contents: read
 jobs:
-  ffmpeg:
+  half-a-cache:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        n: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ffmpeg
-  chromium:
+      - name: Take ffmpeg out again, keep only its own package and one broken file
+        run: |
+          sudo apt-get purge --yes ffmpeg libavdevice62 libavfilter11 libavcodec62 >/dev/null
+          mkdir -p "$RUNNER_TEMP/half"; cp "$RUNNER_TEMP"/ffmpeg-packages/{ffmpeg_,libavfilter}*.deb "$RUNNER_TEMP/half"
+          echo broken > "$RUNNER_TEMP/half/zz_1_amd64.deb"
+          ! command -v ffmpeg
+      - run: .github/actions/ffmpeg/install.sh "$RUNNER_TEMP/half"
+  no-ubuntu:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        n: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/workspace
-      - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/chromium
+      - name: No Ubuntu host answers
+        run: echo '127.0.0.1 archive.ubuntu.com security.ubuntu.com azure.archive.ubuntu.com' | sudo tee -a /etc/hosts
+      - run: .github/actions/ffmpeg/install.sh "$RUNNER_TEMP/none"
