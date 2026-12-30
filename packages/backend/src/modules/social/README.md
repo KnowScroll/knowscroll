@@ -177,7 +177,7 @@ late hint loses nothing. Talk also polls every 30 seconds and on focus.
 
 `SEARCH_TALK` finds the caller's own messages by their words. `postgres-talk-search.ts` looks only in chats the two inboxes would
 list now: its `open_direct` and `open_thread` repeat the conditions of `selectInboxRows` and `threadStore.inbox`, so **a change to
-who may open a chat has to be made there too**. An invitation is not searched. A hit has the chat as the caller's reference to it, who wrote
+who may open a chat has to be made there too**. An invitation is not searched, and no thread for somebody without Threads (D-522). A hit has the chat as the caller's reference to it, who wrote
 it, the words around (`excerptOf`) and `around`, a `kch1_` cursor a little after the message. Nothing is written, and the words
 are never logged. The query runs under `withTimeLimit` (one second); after that the answer is `too_slow`. The pages are by time
 and message (`kts1_`). Both `history` reads say with `newer` how to read on towards now, with the same `limit`.
@@ -372,6 +372,11 @@ No model is called. _Implemented; runtime-verified (dev, 1 and 2 Nov, journeys-v
 - **Export.** The person's own picks in words (thread name, the question, the option picked, the day), never whether they
   were right and never another member's pick.
 
+### Somebody without Talk (D-522)
+
+A friend's message to them is stored and counted as unread like any other, and it waits until they have Talk. Nothing claims that it was
+read, and the sender's answers are the same as for any friend who has not opened the chat, so nobody can tell who has which feature.
+
 ## Visibility, availability and the friend visit
 
 A person decides what friends may see (F02, D-047). Everything starts off: nobody may visit, no system is
@@ -395,7 +400,7 @@ reading the settings writes nothing.
 - **The visit read** (`POST /v1/social/visits/read`) runs in the visitor's own scope: own account fence and the
   host's account fence, the friendship's lock, both sides `friends` and neither blocking, the host's audience,
   then the copy. Every refusal is the same `unavailable` answer: never shared, revoked, an ended friendship, a
-  block, an unknown person, yourself. The answer's authority is the visitor's pair revision and the copy's
+  block, an unknown person, yourself, a host without the Universe (D-522). The answer's authority is the visitor's pair revision and the copy's
   token; the owner's settings revision never leaves the owner. A visit writes nothing, tells the owner nothing
   and is not evidence for either person.
 - **Availability.** The app sends `presence_heartbeat` over the socket every 20 s while connected and visible;

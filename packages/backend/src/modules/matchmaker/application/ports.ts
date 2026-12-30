@@ -217,6 +217,8 @@ export interface SweepPorts {
   readonly store: SweepInputsStore;
 }
 
+export type ReadHasRooms = () => Promise<(accountId: string) => boolean>;
+
 /** What the nightly match needs. */
 export interface MatchPorts {
   readonly withScope: WithPersonalScope;
@@ -228,6 +230,8 @@ export interface MatchPorts {
   /** Server-only: used to leave a pair out of a group, never to say that anyone was blocked. */
   readonly readBlockers: ReadBlockersAmong;
   readonly readEngineStanding: ReadEngineStanding;
+  /** Who has Rooms (feature control, D-522), as it is now. Nobody else is matched or invited. */
+  readonly readHasRooms: ReadHasRooms;
   readonly store: MatchmakerStore;
   readonly pool: PoolStore;
   readonly catalogue: Catalogue;
@@ -248,6 +252,7 @@ export type VisitPorts = Pick<
   | 'readBlocked'
   | 'readBlockers'
   | 'readEngineStanding'
+  | 'readHasRooms'
   | 'store'
 >;
 

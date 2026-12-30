@@ -1,4 +1,5 @@
 /** Labelled fixtures for conversation and share-link tests: real use cases over the test database, no HTTP. */
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type KyselyPlugin, type PluginTransformResultArgs, type UnknownRow } from 'kysely';
 import { expect } from 'vitest';
@@ -52,6 +53,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     resolveSnippet: resolveSnippetAnchor,
     readCallFacts: readScrollPlayFacts,
     fenceRecording: fencePersonalRecording,
+    readOwnStanding: ownStandingReader(standingReaderFor(db)),
   };
   return {
     clock,

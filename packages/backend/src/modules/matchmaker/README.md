@@ -16,7 +16,7 @@ it.
    stores the library topics of her factual planets and the library systems of her factual stars in `matchmaker.inputs`. Her next look is 20
    hours on.
 4. At 21:30 UTC (03:00 in India) `matchmaker.match` runs. It reads one pool: the opted-in people, active, not being cleared and recording,
-   whose inputs are under 48 hours old and name a planet, at most 5,000 of them, those **considered longest ago first** (never considered
+   whose inputs are under 48 hours old and name a planet, at most 5,000 of them (those without Rooms are then left out, `READ_HAS_ROOMS`, D-522), those **considered longest ago first** (never considered
    first, then by universe), and then says they were considered (`opt_ins.last_considered_at`), so a pool larger than one pass reads is read
    over successive nights and not always the same first 5,000. It groups them (`domain/grouping.ts`). For every person in a proposed group it
    enters that person's own scope as the system actor `matchmaker.match` and checks them again (still opted in, still recording, a claimed

@@ -12,6 +12,7 @@ import {
   forceRoom,
   inviteUseCases,
   nightly,
+  hasRoomsReader,
   nightlyMatch,
   optInUseCases,
   refreshInputs,
@@ -20,6 +21,7 @@ import {
   writeRoom,
 } from '@knowscroll/backend/modules/matchmaker/nest-providers';
 import type { LifecycleRules, MatchOptions, MatchRules, WriteRoomJob } from '@knowscroll/backend/modules/matchmaker';
+import { standingsReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { noticeRecorder } from '@knowscroll/backend/modules/notices/nest-providers';
 import { makeWriteEngineRoom } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { readEngineStanding, readNoticeSubjects } from '@knowscroll/backend/modules/rooms/nest-providers';
@@ -97,6 +99,7 @@ export function matchmakerWorld(
       readBlocked: readBlockedAmong,
       readBlockers: readBlockersAmong,
       readEngineStanding,
+      readHasRooms: hasRoomsReader(standingsReaderFor(db)),
       catalogue: catalogueOf(db),
       rules: () => rules,
       ...(poolLimit === undefined ? {} : { poolLimit }),
@@ -254,6 +257,7 @@ export function matchmakerRoomsWorld(
     readBlocked: readBlockedAmong,
     readBlockers: readBlockersAmong,
     readEngineStanding,
+    readHasRooms: hasRoomsReader(standingsReaderFor(db)),
     notices,
     lifecycle: world.lifecycle,
     rules: () => rules,
@@ -308,6 +312,7 @@ export function matchmakerRoomsWorld(
     readBlocked: readBlockedAmong,
     readBlockers: readBlockersAmong,
     readEngineStanding,
+    readHasRooms: hasRoomsReader(standingsReaderFor(db)),
     catalogue,
     rules: () => rules,
     now,
