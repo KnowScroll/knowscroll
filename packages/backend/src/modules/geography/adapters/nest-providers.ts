@@ -477,18 +477,19 @@ export function waitingMapProviders(t: { readonly workerConfig: symbol }) {
   return [
     {
       provide: BUILD_WAITING_MAPS,
-      inject: [GEOGRAPHY_PORTS, t.workerConfig, READ_WAITING_UNIVERSES, READ_STANDINGS],
+      inject: [GEOGRAPHY_PORTS, t.workerConfig, READ_WAITING_UNIVERSES, READ_STANDINGS, MAY_BUILD_MAP],
       useFactory: (
         base: GeographyPorts,
         config: WorkerConfig,
         readWaiting: ReadWaitingUniverses,
         readStandings: ReadStandings,
+        mayBuild: MayBuildMap,
       ): BuildWaitingMaps =>
         makeBuildWaitingMaps({
           enabled: () => config.cartographerEnabled,
           readWaiting,
           readStandings,
-          start: makeStartWaitingMap(base),
+          start: makeStartWaitingMap({ ...base, mayBuild }),
         }),
     },
   ];
