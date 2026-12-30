@@ -11,6 +11,7 @@ import {
   type AccessPreview,
   type AccessSaveResult,
   type GroupPeople,
+  type ReadGroupPeople,
   type SaveAccess,
 } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -42,6 +43,8 @@ const pageOf = (people: readonly (typeof asha)[]): GroupPeople => ({
 class Answers {
   overview: AccessOverview | 'not_admin' = overviewOf();
   people: Readonly<Record<string, GroupPeople>> = { admin: pageOf([me]), [TESTERS]: pageOf([asha, ravi]) };
+  peopleOf = ({ groupId }: Pick<ReadGroupPeople, 'groupId' | 'words' | 'after'>): GroupPeople =>
+    this.people[groupId] ?? pageOf([]);
   history = [
     entryOf(7, [
       { thing: 'feature_group', feature: 'talk', groupId: TESTERS, groupName: 'Testers', before: false, after: true },
@@ -66,10 +69,8 @@ class Answers {
     if (path === '') return json(200, this.overview);
     const body: unknown = await request.clone().json();
     switch (path) {
-      case '/people': {
-        const { groupId } = body as { groupId: string };
-        return json(200, GroupPeopleSchema.parse(this.people[groupId] ?? pageOf([])));
-      }
+      case '/people':
+        return json(200, GroupPeopleSchema.parse(this.peopleOf(body as ReadGroupPeople)));
       case '/people/find':
         return json(
           200,
@@ -100,6 +101,9 @@ class Answers {
   }
 }
 
+let ended: (() => void) | undefined;
+afterEach(() => ended?.());
+
 async function open(answers: Answers, page?: 'People' | 'History') {
   const scope = createAccountScope({
     account: { accountId: ME, universeId: ME, privacyEpoch: 1, email: 'm@fixture.test' },
@@ -108,6 +112,8 @@ async function open(answers: Answers, page?: 'People' | 'History') {
     authorization: () => undefined,
     store: memoryStore(),
   });
+  // Its timers would keep the test process alive.
+  ended = () => scope.queryClient.clear();
   await render(
     <DisplayProvider value={{ width: 1280, textScale: 1, reducedMotion: true }}>
       <QueryClientProvider client={scope.queryClient}>
@@ -152,6 +158,22 @@ describe('switches', () => {
     ]);
     expect(roomsForTesters()).toBeChecked();
     expect(screen.getByText('Saved.')).toBeOnTheScreen();
+  });
+
+  it('chooses what the others see from a sheet in the phone app', async () => {
+    const answers = new Answers();
+    await open(answers);
+    await press(await screen.findByRole('button', { name: 'What others see instead of Rooms: Nothing' }));
+    await press(await screen.findByRole('radio', { name: 'Coming' }));
+    expect(button('What others see instead of Rooms: Coming')).toBeOnTheScreen();
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(answers.saves[0]?.edit).toEqual({
+        kind: 'changes',
+        changes: [{ thing: 'feature_others', feature: 'rooms', to: 'coming' }],
+      }),
+    );
   });
 
   it('cannot be saved before the server has counted, and Cancel leaves nothing', async () => {
@@ -277,6 +299,31 @@ describe('people', () => {
     expect(screen.queryByText('@asha, also in Testers')).toBeNull();
     expect(screen.queryByTestId('access-bar')).toBeNull();
     expect(answers.saves).toEqual([]);
+  });
+
+  it('reads a long group page by page, and searches in all of it', async () => {
+    const answers = new Answers();
+    const next = { addedAt: '2026-12-01T10:00:00.000Z', accountId: asha.accountId };
+    answers.people = { admin: { ...pageOf([me]), next } };
+    const asked: unknown[] = [];
+    const peopleOf = answers.peopleOf;
+    answers.peopleOf = (body) => {
+      asked.push(body);
+      if (body.words !== '') return pageOf([ravi]);
+      return body.after === null ? peopleOf(body) : pageOf([asha]);
+    };
+    await open(answers, 'People');
+    await press(await screen.findByRole('button', { name: 'Show more people' }));
+    expect(await screen.findByText('@asha')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Show more people' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search in Admin'), 'rav');
+    expect(await screen.findByText('@ravi')).toBeOnTheScreen();
+    expect(screen.queryByText('@mina')).toBeNull();
+    expect(asked).toMatchObject([
+      { groupId: 'admin', words: '', after: null },
+      { groupId: 'admin', words: '', after: next },
+      { groupId: 'admin', words: 'rav', after: null },
+    ]);
   });
 
   it('does not let the last admin go, nor Admin be renamed or deleted', async () => {

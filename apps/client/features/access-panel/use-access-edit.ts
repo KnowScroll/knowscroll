@@ -88,7 +88,8 @@ export function useAccessEdit(scope: AccountScope, latest: AccessOverview): Acce
       return {
         ...now,
         seen: fresh,
-        between: [...between, ...now.between],
+        // Two answers can tell of the same save.
+        between: [...between.filter(({ revision }) => revision > now.seen.revision), ...now.between],
         wish: next === undefined ? now.wish : next.changes.length === 0 ? undefined : { kind: 'draft', draft: next },
       };
     });

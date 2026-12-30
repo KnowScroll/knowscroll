@@ -322,7 +322,7 @@ function PersonRow({ known, group, view, editing }: Omit<GroupProps, 'scope'> & 
         </Text>
       </View>
       {last ? (
-        <Text variant="rowLine" color={look.quiet}>
+        <Text variant="rowLine" color={look.quiet} style={styles.last}>
           Last admin
         </Text>
       ) : (
@@ -482,6 +482,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   face: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  last: { paddingHorizontal: spacing[3] },
   personWords: { flex: 1, minWidth: 0 },
   more: { alignItems: 'flex-start', marginTop: spacing[2] },
 });

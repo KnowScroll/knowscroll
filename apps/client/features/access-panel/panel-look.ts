@@ -28,6 +28,8 @@ export interface PanelLook {
   readonly on: { readonly fill: string; readonly ink: string };
   readonly coming: { readonly fill: string; readonly ink: string };
   readonly bar: string;
+  /** Seen in Dark only, where the bar and what is under it are nearly the same. */
+  readonly barEdge: string;
 }
 
 const { light, dark } = appearancePalettes;
@@ -51,6 +53,7 @@ const looks: Readonly<Record<'daylight' | 'sky', PanelLook>> = {
     on: { fill: light.hypotheticalGround, ink: universe.ink },
     coming: { fill: light.highlight, ink: universe.ink },
     bar: universe.ink,
+    barEdge: universe.ink,
   },
   sky: {
     ground: universe.sky,
@@ -71,6 +74,7 @@ const looks: Readonly<Record<'daylight' | 'sky', PanelLook>> = {
     on: { fill: dark.hypotheticalGround, ink: universe.label },
     coming: { fill: dark.highlight, ink: universe.label },
     bar: dark.nav,
+    barEdge: dark.muted,
   },
 };
 

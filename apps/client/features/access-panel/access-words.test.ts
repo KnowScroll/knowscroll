@@ -39,13 +39,14 @@ describe('a line of the history', () => {
     expect(
       entryWords(
         entryOf(4, [
-          { thing: 'feature_group', feature: 'talk', ...base },
           { thing: 'feature_group', feature: 'old_part', ...base },
+          { thing: 'feature_group', feature: 'rooms', ...base },
+          { thing: 'feature_group', feature: 'talk', ...base },
           { thing: 'member', person: asha, ...base },
           { thing: 'member', person: null, ...base },
         ]),
       ),
-    ).toBe('Talk and old_part for First testers. Asha and a deleted account added to First testers');
+    ).toBe('Talk, Rooms and old_part for First testers. Asha and a deleted account added to First testers');
   });
 
   it('does not list the people and features of a deleted group', () => {

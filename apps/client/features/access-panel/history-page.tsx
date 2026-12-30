@@ -4,7 +4,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
 import { Skeleton, Text } from '@knowscroll/ui';
 import { historyQuery } from './access-queries';
-import { entryWords, savedBy, whenWords } from './access-words';
+import { changeWords, entryWords, savedBy, whenWords } from './access-words';
 import type { AccessEditing } from './use-access-edit';
 import { usePanelLook } from './panel-look';
 import { NotRead, PanelButton, PanelNote } from './panel-parts';
@@ -27,7 +27,6 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
       ) : (
         <View role="list" style={[styles.log, { backgroundColor: look.card, borderColor: look.edge }]}>
           {entries.map((entry, index) => {
-            const words = entryWords(entry);
             return (
               <View
                 key={entry.revision}
@@ -36,7 +35,7 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
               >
                 <View style={styles.words}>
                   <Text variant="bubble" color={look.ink}>
-                    {words}
+                    {entryWords(entry)}
                   </Text>
                   <Text variant="rowLine" color={look.quiet}>
                     {`${savedBy(entry)}, ${whenWords(entry.savedAt)}`}
@@ -44,7 +43,7 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
                 </View>
                 <PanelButton
                   label="Put back"
-                  name={`Put back: ${words}`}
+                  name={`Put back: ${changeWords(entry)}`}
                   disabled={choosing || editing.saving}
                   onPress={() => editing.putBack(entry, entries.slice(0, index))}
                 />

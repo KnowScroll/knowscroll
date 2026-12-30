@@ -61,7 +61,7 @@ export function SaveBar({
       pointerEvents="box-none"
     >
       {open ? (
-        <View style={[styles.bar, { backgroundColor: look.bar }]} testID="access-bar">
+        <View style={[styles.bar, { backgroundColor: look.bar, borderColor: look.barEdge }]} testID="access-bar">
           <Text variant="rowTitle" color={universe.paper} style={styles.words}>
             {barWords(editing, ownAccountId)}
           </Text>
@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
     paddingLeft: spacing[5],
     paddingRight: spacing['3.5'],
+    borderWidth: 1,
     borderRadius: 24,
     boxShadow: '0px 14px 40px 0px rgba(21,48,42,0.32)',
   },

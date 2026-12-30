@@ -20,6 +20,11 @@ export const featureName: Readonly<Record<FeatureName, string>> = {
   threads: 'Threads',
   rooms: 'Rooms',
 };
+/** The order of the panel; a name that the code no longer has comes last. */
+const placeOf = (feature: string): number => {
+  const at = FEATURE_NAMES.findIndex((name) => name === feature);
+  return at === -1 ? FEATURE_NAMES.length : at;
+};
 /** A stored name can be one that the code no longer has. */
 const storedName = (feature: string): string =>
   FEATURE_NAMES.some((name) => name === feature) ? featureName[feature as FeatureName] : feature;
@@ -81,14 +86,18 @@ function impactWords(impact: AccessImpact, feature: FeatureName): readonly strin
 export function putBackWords(entry: AccessHistoryEntry, impact: AccessImpact, later: readonly string[]): string {
   const people = FEATURE_NAMES.flatMap((feature) => impactWords(impact, feature)).join(' ');
   return [
-    `Put back: ${entryWords(entry)}.`,
+    `Put back: ${changeWords(entry)}.`,
     people || 'Nobody sees a difference.',
     ...(later.length === 0 ? [] : [`This also replaces what was changed later: ${later.join('; ')}.`]),
   ].join(' ');
 }
 
-/** One saved change in words, for the history. */
-export function entryWords(entry: AccessHistoryEntry): string {
+/** A line of the history. */
+export const entryWords = (entry: AccessHistoryEntry): string =>
+  `${entry.putsBack === null ? '' : 'Put back: '}${changeWords(entry)}`;
+
+/** What one save changed. */
+export function changeWords(entry: AccessHistoryEntry): string {
   const deleted = new Set(
     entry.items.flatMap((item) => (item.thing === 'group' && item.after === null ? [item.groupId] : [])),
   );
@@ -101,7 +110,7 @@ export function entryWords(entry: AccessHistoryEntry): string {
     ...featureWords(items),
     ...memberWords(items),
   ];
-  return `${entry.putsBack === null ? '' : 'Put back: '}${words.map(capital).join('. ')}`;
+  return words.map(capital).join('. ');
 }
 
 function groupWords(item: Extract<AccessHistoryItem, { thing: 'group' }>): string {
@@ -116,7 +125,10 @@ function together<Item>(items: readonly Item[], keyOf: (item: Item) => string, n
   return [...names].map(([key, all]) => ({ key, names: all }));
 }
 
-function featureWords(items: readonly AccessHistoryItem[]): readonly string[] {
+function featureWords(all: readonly AccessHistoryItem[]): readonly string[] {
+  const items = all
+    .flatMap((item) => ('feature' in item ? [item] : []))
+    .sort((one, other) => placeOf(one.feature) - placeOf(other.feature));
   const given = items.flatMap((item) => {
     if (item.thing === 'feature_everybody') return [{ feature: item.feature, to: 'everybody', on: item.after }];
     return item.thing === 'feature_group' ? [{ feature: item.feature, to: item.groupName, on: item.after }] : [];
