@@ -91,15 +91,13 @@ describe('a Scroll outside its reader (real PostgreSQL, labelled CI fixtures)', 
     return { a, b, aRef: created.thread, bRef: thread };
   }
 
-  const share = async (actor: Friend, thread: ContentThreadRef, scroll: CurrentScroll, anchor: SnippetAnchor) =>
-    unwrap(
-      await cases.threads.send(actor.authority, {
-        version,
-        commandId: randomUUID(),
-        thread,
-        body: { kind: 'snippet', target: { assetId: scroll.assetId, assetRevision: scroll.revision }, anchor },
-      }),
-    );
+  const share = (actor: Friend, thread: ContentThreadRef, scroll: CurrentScroll, anchor: SnippetAnchor) =>
+    cases.threads.send(actor.authority, {
+      version,
+      commandId: randomUUID(),
+      thread,
+      body: { kind: 'snippet', target: { assetId: scroll.assetId, assetRevision: scroll.revision }, anchor },
+    });
 
   const messagesOf = async (actor: Friend, thread: ContentThreadRef) => {
     const view = unwrap(
@@ -116,7 +114,7 @@ describe('a Scroll outside its reader (real PostgreSQL, labelled CI fixtures)', 
     const scroll = await storeCurrentScroll(database.db);
     const paragraph = scroll.paragraphs[2]!;
     const { a, b, aRef, bRef } = await threadOn(scroll);
-    await share(a, aRef, scroll, scroll.anchorOf(paragraph.id));
+    unwrap(await share(a, aRef, scroll, scroll.anchorOf(paragraph.id)));
 
     const [message] = await messagesOf(b, bRef);
     expect(message).toMatchObject({ body: { snippet: { quote: paragraph.text } } });
@@ -132,5 +130,14 @@ describe('a Scroll outside its reader (real PostgreSQL, labelled CI fixtures)', 
       status: 'changed',
       current: { kind: 'scroll', assetId: scroll.assetId, assetRevision: corrected },
     });
+  });
+
+  it('refuses to share a paragraph of a Scroll that was rewritten since, though that paragraph stayed the same', async () => {
+    const scroll = await storeCurrentScroll(database.db);
+    const [kept, rewritten] = [scroll.paragraphs[1]!, scroll.paragraphs[2]!];
+    const { a, aRef } = await threadOn(scroll);
+    await scroll.rewrite(rewritten.id);
+    expect(await share(a, aRef, scroll, scroll.anchorOf(kept.id))).toEqual({ kind: 'refused', code: 'unavailable' });
+    expect(await messagesOf(a, aRef)).toEqual([]);
   });
 });

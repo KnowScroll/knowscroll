@@ -93,7 +93,7 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
     if (entered.kind !== 'entered') throw new Error('CI scope refused');
     return entered.value;
   }
-  const offered = async (capabilities: typeof storyClient) =>
+  const offered = async (capabilities: typeof storyClient | typeof silentClient) =>
     new Map(
       (
         await inScope((scope) =>
@@ -183,7 +183,7 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
       );
     });
 
-    it('can be shared whole and never in part, and be named in a report', async () => {
+    it('can be shared whole and never in part', async () => {
       const paragraph = story.document.paragraphs[1]!;
       const anchor = momentAnchorOf({ stopId: paragraph.id, quote: paragraph.text });
       expect(await inScope((scope) => validateSnippetAnchor(scope, ref(), anchor))).toEqual({
@@ -193,14 +193,24 @@ describe('a scroll-document.v4 as the server gives it (real PostgreSQL, labelled
       expect(await inScope((scope) => validateSnippetAnchor(scope, ref(), { ...anchor, end: anchor.end - 1 }))).toEqual(
         { status: 'invalid' },
       );
+    });
+
+    it('is named in a report, which keeps it with the exact revision that was read', async () => {
+      const anchor = { kind: 'scroll' as const, blockId: story.document.paragraphs[1]!.id };
       const person = await seedPerson(database.db);
       const reported = await reportCases(database.db).reportContentError(person.authority, {
         commandId: randomUUID(),
         target: ref(),
         category: 'wrong',
-        anchor: { kind: 'scroll', blockId: paragraph.id },
+        anchor,
       });
       expect(reported.kind).toBe('received');
+      const kept = await database.db
+        .selectFrom('feedback.reports')
+        .select(['asset_id', 'asset_revision', 'anchor'])
+        .where('reporter_account_id', '=', person.accountId)
+        .execute();
+      expect(kept).toEqual([{ asset_id: story.assetId, asset_revision: 1, anchor }]);
     });
 
     it('is what a room reads from a planet’s Scrolls', async () => {
