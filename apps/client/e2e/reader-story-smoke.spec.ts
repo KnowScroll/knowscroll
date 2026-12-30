@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
-import { atRest, sample } from './story-page';
+import { atRest, expectUnder, sample } from './story-page';
 
 /**
  * A `scroll-document.v4` in the production export over labelled HTTP fixtures (no backend): its cover in Explore, opening it, reading
@@ -299,6 +299,7 @@ test('Ask on selected words puts the answer under their paragraph and brings it 
   const card = page.getByTestId('quick-answer-card');
   await expect(card.getByTestId('quick-answer-answer')).toContainText('Nothing turns the axis');
   await expect(card).toBeInViewport({ ratio: 1 });
+  await expectUnder(page, card, third.id);
   const asked = commands.filter(({ path }) => path === '/v1/quick-answers');
   expect(asked.map(({ body }) => body['stopId'])).toEqual([third.id]);
   await shot(page, 'quick-answer');
@@ -310,7 +311,12 @@ test('a report names the paragraph that is read', async ({ page }) => {
   await key(page, 'r');
   await page.getByRole('dialog').getByRole('radio').first().click();
   await page.getByRole('dialog').getByRole('button', { name: /Send/ }).click();
-  await expect.poll(() => commands.filter(({ body }) => JSON.stringify(body).includes(third.id)).length).toBe(1);
+  const reports = () => commands.filter(({ path }) => path === '/v1/feedback/content-errors');
+  await expect.poll(() => reports().length).toBe(1);
+  expect(reports()[0]!.body).toMatchObject({
+    target: { assetId: id(300), assetRevision: sample.revision },
+    anchor: { kind: 'scroll', blockId: third.id },
+  });
 });
 
 test('a slow opening lays nothing over the cover: a thin line at the top, and words for a screen reader', async ({

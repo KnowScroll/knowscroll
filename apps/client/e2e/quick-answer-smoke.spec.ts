@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { type EncounterFixtureOptions } from './encounter-fixture';
-import { openFromExplore, paragraph, reader, sample } from './story-page';
+import { expectUnder, openFromExplore, paragraph, reader, sample } from './story-page';
 
 /**
  * Quick answer (V3 D2, D-086, D-253) in the production export over labelled HTTP fixtures: select words in a paragraph and
@@ -101,6 +101,7 @@ for (const viewport of [phone, desktop]) {
     await expect(card.getByRole('button', { name: 'Report' })).toBeVisible();
     // The reader brings a card that appears or grows under a paragraph on screen: the person never has to look for it.
     await expect(card).toBeInViewport({ ratio: 1 });
+    await expectUnder(page, card, first.id);
     await shot(page, `quick-answer-${name}`);
     expect(await audit(page)).toEqual([]);
     // Never a Scroll: no request was made for one, and the words are not offered another Ask from inside the card.

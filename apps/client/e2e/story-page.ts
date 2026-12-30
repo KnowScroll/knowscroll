@@ -83,3 +83,15 @@ export async function openFromExplore(page: Page, options: EncounterFixtureOptio
   await atRest(page);
   return served;
 }
+
+/** A card about a paragraph has its place in the page: it begins below that paragraph and ends above the next one. */
+export async function expectUnder(page: Page, card: Locator, id: string) {
+  const following = sample.paragraphs[sample.paragraphs.findIndex((one) => one.id === id) + 1]!;
+  await expect(async () => {
+    const [asked, box, next] = await Promise.all(
+      [paragraph(page, id), card, paragraph(page, following.id)].map((one) => one.boundingBox()),
+    );
+    expect(box!.y).toBeGreaterThanOrEqual(asked!.y + asked!.height);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(next!.y);
+  }).toPass({ timeout: 5_000 });
+}
