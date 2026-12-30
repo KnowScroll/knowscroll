@@ -128,7 +128,7 @@ export const LIVING = {
     states: ['open', 'holding', 'pointing', 'shaking'],
     faces: true,
     words: 'a hand',
-    note: 'shaking is two hands; it is as large as a whole person, so never both in one picture',
+    note: 'shaking is two hands; it is as large as a whole person, so never beside people',
   },
   rider: {
     size: [96, 96],
