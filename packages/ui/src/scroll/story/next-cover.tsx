@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
 import type { Staging } from '@knowscroll/scroll-model/stage';
@@ -42,7 +42,8 @@ export function NextCover({
 }) {
   const { textScale } = useDisplay();
   const focus = useFocusRing('onDark');
-  const [motion] = useState(() => createMotion(story.page.ground.cover * frame.height));
+  // As on the cover itself: another height, another ground.
+  const motion = useMemo(() => createMotion(story.page.ground.cover * frame.height), [frame.height]);
   const pale = usePaleTop(next.picture, frame)(0);
   const { top, titleTop, peek } = story.next;
   // Where the cover itself has its words beside its picture, its edge has them there too: over such a wide drawing they would lie on it.

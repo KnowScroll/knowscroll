@@ -41,14 +41,16 @@ export function PictureLayer({
   const stage = useMemo(() => module?.createSvgStage(staging), [module, staging]);
   const [view, setView] = useState(() => stepped(motion.now()));
   useEffect(() => {
-    let shown = stepped(motion.now());
-    let wanted = shown;
+    // Nothing of this motion is shown yet: what is on the screen may be from the one before, for a page of another height.
+    let shown: PictureView | undefined;
+    let wanted = stepped(motion.now());
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = () => {
       timer = undefined;
-      if (same(shown, wanted)) return;
-      shown = wanted;
-      setView(wanted);
+      if (shown !== undefined && same(shown, wanted)) return;
+      const next = wanted;
+      shown = next;
+      setView((now) => (same(now, next) ? now : next));
       timer = setTimeout(show, WAIT_MS);
     };
     const leave = motion.follow((look) => {
