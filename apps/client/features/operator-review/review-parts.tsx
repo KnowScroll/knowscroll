@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import type { ReviewShow } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing, status } from '@knowscroll/design-tokens';
 import { Banner, Button, Text, useTypeStyle } from '@knowscroll/ui';
+import { pictureChipOf } from './picture-findings';
 import { coverageChip, findingsOf, type FindingTone } from './review-copy';
 import type { SourcedPart, SourcesIndex } from './review-sources';
 
@@ -43,7 +44,7 @@ export function FindingsPanel({
   readonly onToggle?: (() => void) | undefined;
 }) {
   const findings = findingsOf(review);
-  const coverage = coverageChip(review.coverage);
+  const chips = [coverageChip(review.coverage), pictureChipOf(review)];
   return (
     <View style={styles.panel} testID="review-findings">
       <View style={styles.panelHead}>
@@ -75,7 +76,9 @@ export function FindingsPanel({
         </>
       ) : (
         <View style={styles.chips}>
-          <ReviewChip text={coverage.text} tone={coverage.tone} />
+          {chips.map(({ text, tone }) => (
+            <ReviewChip key={text} text={text} tone={tone} />
+          ))}
         </View>
       )}
     </View>
