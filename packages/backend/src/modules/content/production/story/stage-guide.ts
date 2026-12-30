@@ -97,6 +97,7 @@ const SCENES = `SCENES: people and things in a place.
 - "now" changes things: {"lamp": "dark"} is a new state, {"stacks": 108} a new count. The change is played while the reader reads, and stays until you change it again. Use it often.
 - "light" (${either(LIGHTS)}) and "weather" (${either(WEATHERS)}) may change in a beat too.
 - The night sky has a thin moon of its own. When the text speaks of another moon, give the stage "moon": "full" or "none". When the moon or the sun itself matters, make it a thing.
+- A death that the text only names is a gravestone, an empty chair, a hat left behind. Somebody who lies on the floor was found dead there.
 - Things that float need a place with water. Things marked "only outdoors" cannot be in a room.
 - "year" is the year this stage plays in, as a number (-490 for 490 BC, your best guess when the text only says "long ago"). Leave it out when the story has no time, such as how the tides work. Things, looks and places with years beside them are refused in any other year.
 - Places, with what always stands behind them:

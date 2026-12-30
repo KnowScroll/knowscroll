@@ -103,6 +103,38 @@ describe('checking a staging', () => {
       expect(of('line-up', is), is).not.toContain('would have the wrong size');
   });
 
+  it("has no bed in a line-up with people, where it would be a doll's, and one in the wide view", () => {
+    const room = (shot: string) => ({
+      kind: 'scene',
+      place: 'bedroom',
+      light: 'night',
+      things: { lamp: { is: 'lamp' }, keeper: { is: 'person' }, bed: { is: 'bed' } },
+      beats: [
+        { p: 'p1', shot, things: ['lamp', 'keeper', 'bed'] },
+        { p: 'p2', shot: 'alone', main: 'lamp', now: { lamp: 'dark' } },
+      ],
+    });
+    expect(faults(staging(room('line-up')))).toEqual([
+      expect.stringMatching(/^stages\.0\.beats\.0\.things\.2: .*"bed" would have the wrong size/),
+    ]);
+    expect(faults(staging(room('wide')))).toEqual([]);
+  });
+  it('never shows a hand beside a whole person: it is drawn as large as one', () => {
+    const desk = (small: object) => ({
+      kind: 'scene',
+      place: 'study',
+      light: 'day',
+      things: { lamp: { is: 'lamp' }, hand: { is: 'hand' }, small },
+      beats: [
+        { p: 'p1', shot: 'line-up', things: ['lamp', 'hand', 'small'] },
+        { p: 'p2', shot: 'alone', main: 'lamp', now: { lamp: 'lit' } },
+      ],
+    });
+    expect(faults(staging(desk({ is: 'person' })))).toEqual([
+      expect.stringMatching(/^stages\.0\.beats\.0: a hand is drawn as large as a whole person/),
+    ]);
+    expect(faults(staging(desk({ is: 'coins' })))).toEqual([]);
+  });
   it('has no rider and no board beside it either', () => {
     for (const is of ['rider', 'board']) {
       const row = beats({ shot: 'line-up', main: undefined, small: undefined, things: ['lamp', 'some'] });

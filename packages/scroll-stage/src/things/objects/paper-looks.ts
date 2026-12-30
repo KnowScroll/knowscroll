@@ -75,6 +75,58 @@ function sealed(pen: Pen): void {
   );
 }
 
+/** A scrap torn from something larger, with a scribble that runs uphill and a word crossed out: written in the dark, for nobody else. */
+function note(pen: Pen, { skin, written, sign }: Sheet): void {
+  cutOut(
+    pen,
+    [
+      [-23, 0],
+      [-25, -38],
+      [-19, -47],
+      [-12, -44],
+      [-5, -49],
+      [3, -45],
+      [11, -50],
+      [22, -46],
+      [25, -3],
+    ],
+    skin,
+  );
+  cuts(pen, WARM[1], [
+    [17, -8, 32, 0.8, -1.5],
+    [-20, -20, 14, 0.6, -1.4],
+  ]);
+  if (sign !== '') lettered(pen, sign, { x: 0, y: -36, width: 36, most: 9 }, INK);
+  const lines = [
+    { x: -18, y: -34, width: 30, lean: -0.12 },
+    { x: -15, y: -25, width: 33, lean: -0.05 },
+    { x: -19, y: -17, width: 24, lean: 0.09 },
+    { x: -10, y: -8, width: 27, lean: -0.1 },
+  ];
+  inTurn(pen, written, [
+    ...lines.slice(sign === '' ? 0 : 1).map(({ x, y, width, lean }, row) => () => {
+      pen.save();
+      pen.translate(x, y);
+      pen.rotate(lean);
+      handwriting(pen, 0, 0, width, INK, row * 2 + 1, 1.9);
+      pen.restore();
+    }),
+    () => {
+      for (const slip of [0, 2.2])
+        line(
+          pen,
+          [
+            [-17, -15.5 - slip],
+            [2, -19 + slip],
+          ],
+          INK,
+          1.3,
+        );
+    },
+    () => dot(pen, 14, -14, 2.2, INK),
+  ]);
+}
+
 function ticket(pen: Pen, { skin, written, sign }: Sheet): void {
   cutOut(
     pen,
@@ -147,6 +199,7 @@ export const PAPERS: Readonly<
   Record<string, { readonly top: number; readonly draw: (pen: Pen, sheet: Sheet) => void }>
 > = {
   page: { top: 83, draw: page },
+  note: { top: 47, draw: note },
   ticket: { top: 47, draw: ticket },
   chart: { top: 82.4, draw: chart },
   newspaper: { top: 79.4, draw: newspaper },

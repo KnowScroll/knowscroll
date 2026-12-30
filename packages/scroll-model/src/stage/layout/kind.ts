@@ -15,6 +15,8 @@ export interface Kind {
   /** It may be turned round. A thing with a word on it may not: the word would be mirrored. */
   readonly turns: boolean;
   readonly states: readonly string[];
+  /** The room it takes to the side in the states in which that is more than its width. */
+  readonly wideWhen: Readonly<Record<string, number>>;
   readonly look: string;
   readonly sign: string;
   readonly count: number;
@@ -46,6 +48,7 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[], most = 1): Ki
       travels: false,
       turns: false,
       states: DRAWN_STATES,
+      wideWhen: {},
       look: '',
       sign: '',
       count: 1,
@@ -65,6 +68,7 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[], most = 1): Ki
     travels: entry.travels === true,
     turns: (entry.travels === true || entry.faces === true) && sign === '',
     states: entry.states,
+    wideWhen: entry.wideWhen ?? {},
     look: thing.look ?? entry.looks?.[0] ?? '',
     sign,
     count,
@@ -72,6 +76,12 @@ export function kindOf(thing: Thing, drawings: readonly Drawing[], most = 1): Ki
     parts: entry.parts ?? {},
   };
 }
+
+/** The kind as wide as it is in this state: who lies down takes the room of somebody who lies. */
+export const kindIn = (kind: Kind, state: string): Kind => {
+  const width = kind.wideWhen[state];
+  return width === undefined ? kind : { ...kind, width };
+};
 
 export type Kinds = ReadonlyMap<string, Kind>;
 export const kindsOf = (stage: SceneStage, drawings: readonly Drawing[]): Kinds => {

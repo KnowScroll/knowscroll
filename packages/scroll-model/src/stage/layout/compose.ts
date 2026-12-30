@@ -1,7 +1,7 @@
 import type { SceneBeat } from '../language.js';
 import type { PlaceName, Setting } from '../places.js';
 import type { Camera, Support } from './frame.js';
-import type { Kind, Kinds } from './kind.js';
+import { kindIn, type Kind, type Kinds } from './kind.js';
 import { clamp, MIDDLE, STAGE_WIDTH, THINGS_HEIGHT, THINGS_HEIGHT_UNDER_NUMBER, USABLE_WIDTH } from './measure.js';
 import { fitRow, spread, type RowRoom } from './row.js';
 
@@ -41,14 +41,15 @@ interface Scene {
   readonly setting: Setting;
   readonly kinds: Kinds;
   readonly count: (id: string) => number;
+  readonly state: (id: string) => string;
 }
 
-const kindIn = (scene: Scene, id: string): Kind => {
+const kindNow = (scene: Scene, id: string): Kind => {
   const kind = scene.kinds.get(id);
   if (kind === undefined) throw new Error(`no thing ${id} in this stage`);
-  return kind;
+  return kindIn(kind, scene.state(id));
 };
-const item = (scene: Scene, id: string, least = 44): Item => ({ id, kind: kindIn(scene, id), least });
+const item = (scene: Scene, id: string, least = 44): Item => ({ id, kind: kindNow(scene, id), least });
 
 const onTable = (scene: Scene, kind: Kind): boolean => scene.setting === 'indoors' && kind.rest === 'table';
 
@@ -140,7 +141,7 @@ function row(scene: Scene, items: readonly Item[], { room, facesLeft }: RowOptio
 
 /** Rows of copies, the last row at the back. As many rows as make each copy largest. */
 function copies(scene: Scene, id: string, height: number): Composition {
-  const kind = kindIn(scene, id);
+  const kind = kindNow(scene, id);
   const count = Math.max(1, Math.round(scene.count(id)));
   const STEP = 0.4;
   let best = { rows: 1, scale: 0 };
@@ -218,7 +219,7 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
   switch (beat.shot) {
     case 'alone':
     case 'close': {
-      const kind = kindIn(scene, beat.main);
+      const kind = kindNow(scene, beat.main);
       const alone = row(scene, [item(scene, beat.main)], { room: { width: 330, height, gap: 0, most: 4.6 } });
       // Under a big number there is no room to come closer.
       if (beat.shot === 'close') return beat.number === undefined ? closeTo(alone, kind, beat.part) : alone;
@@ -250,6 +251,8 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
       const slot = USABLE_WIDTH / beat.things.length;
       const parts = beat.things.map((id) => item(scene, id));
       const lined = row(scene, parts, { room: { ...wide, gap: 10, most: 3.4 } });
+      // In a slot as wide as the others, somebody who lies would be half as large as those who stand.
+      if (parts.some(({ id, kind }) => scene.state(id) in kind.wideWhen)) return lined;
       return {
         ...lined,
         // In a row to be read, a cup counts as much as a house: each fills its own share of the width.
@@ -271,7 +274,7 @@ export function compose(scene: Scene, beat: SceneBeat, before: Composition | nul
       };
     }
     case 'many':
-      return kindIn(scene, beat.main).holdsMany
+      return kindNow(scene, beat.main).holdsMany
         ? row(scene, [item(scene, beat.main)], { room: { ...wide, gap: 0, most: 3 } })
         : copies(scene, beat.main, Math.min(height, 230));
     case 'in-hand': {

@@ -30,6 +30,7 @@ describe('a shot whose things stand in the wrong places', () => {
     expect(tidied(row('lamp', 'boat'))).toEqual(row('lamp', 'boat'));
     expect(tidied(row('lamp', 'keeper'))).toEqual(row('lamp', 'keeper'));
     expect(tidyShot(row('lamp', 'men'), new Map([...ON_STAGE, ['men', 'crowd']]))).toMatchObject({ shot: 'wide' });
+    expect(tidyShot(row('keeper', 'cot'), new Map([...ON_STAGE, ['cot', 'bed']]))).toMatchObject({ shot: 'wide' });
   });
   it('leaves a row that is too long for the wide view to the writer', () => {
     const things = ['lamp', 'keeper', 'boat', 'a', 'b', 'c'];

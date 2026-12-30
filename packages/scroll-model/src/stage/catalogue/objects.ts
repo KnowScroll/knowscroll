@@ -15,6 +15,7 @@ export const OBJECTS = {
     inCompany: 0.45,
     rest: 'ground',
     states: ['standing', 'fallen'],
+    wideWhen: { fallen: 66 },
     faces: true,
     words: 'a chair',
   },
@@ -76,12 +77,12 @@ export const OBJECTS = {
   paper: {
     size: [66, 84],
     rest: 'table',
-    looks: ['page', 'ticket', 'chart', 'newspaper', 'map'],
+    looks: ['page', 'note', 'ticket', 'chart', 'newspaper', 'map'],
     states: ['blank', 'written', 'torn'],
     lettering: 12,
     canBeThread: true,
     words: 'a sheet of paper',
-    note: 'page is any paper: a deed, a patent, a law; ticket is to a show, never a vote; chart only for a number that grew',
+    note: 'page is a deed, a patent, a law, with a seal on it; note is a scrap with a scribble; ticket is to a show, never a vote; chart only for a number that grew',
   },
   pen: {
     size: [80, 18],
@@ -174,7 +175,13 @@ export const OBJECTS = {
     words: 'a rope',
     note: 'hanging, fraying and cut come from above with a hook, to hold a lift or a weight; taut and broken are between posts',
   },
-  ladder: { size: [40, 150], rest: 'ground', states: ['standing', 'fallen'], words: 'a ladder' },
+  ladder: {
+    size: [40, 150],
+    rest: 'ground',
+    states: ['standing', 'fallen'],
+    wideWhen: { fallen: 150 },
+    words: 'a ladder',
+  },
   anchor: { size: [70, 90], rest: 'ground', states: ['still'], canBeThread: true, words: 'an anchor' },
   spyglass: {
     size: [120, 90],

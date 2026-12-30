@@ -22,13 +22,15 @@ export const OBJECT_WORDS: StateWordsOf<typeof OBJECTS> = {
   paper: {
     blank: {
       page: 'with nothing written on it',
+      note: 'empty',
       ticket: 'with nothing filled in',
       chart: 'showing two bare axes',
       newspaper: 'with a title and nothing printed under it',
       map: 'folded, with nothing drawn on it',
     },
     written: {
-      page: 'covered in writing, with a seal',
+      page: 'covered in neat writing, with a seal and a signature',
+      note: 'scribbled all over, one word crossed out',
       ticket: 'with writing and a row of bars on it',
       chart: 'showing bars and an arrow that climbs',
       newspaper: 'printed in columns, with a picture',

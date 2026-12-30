@@ -26,6 +26,8 @@ export interface ThingEntry {
   readonly inCompany?: number;
   /** The states it can be in. The first is the one it starts in. Every change between two states is animated by the drawing. */
   readonly states: readonly [string, ...string[]];
+  /** The states in which it takes more room to the side than its size says, with that room: somebody who lies down. */
+  readonly wideWhen?: Readonly<Record<string, number>>;
   /** Kinds of this thing. The first is used when the writer names none. */
   readonly looks?: readonly [string, ...string[]];
   /** How many of it one drawing can hold. */

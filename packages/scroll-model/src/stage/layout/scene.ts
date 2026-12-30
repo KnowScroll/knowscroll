@@ -3,7 +3,7 @@ import type { SceneBeat, SceneStage } from '../language.js';
 import { settingOf, type Light, type Weather } from '../places.js';
 import { compose, type Composition, type Scene, type Standing } from './compose.js';
 import type { Between, Camera, PlacedThing, PlacedWords, SceneFrame, Support } from './frame.js';
-import { isMoving, kindsOf, type Kind, type Kinds } from './kind.js';
+import { isMoving, kindIn, kindsOf, type Kind, type Kinds } from './kind.js';
 import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
 import { timeOf } from './time.js';
 import { bigNumber, groundLabel, swap } from './words.js';
@@ -60,6 +60,7 @@ export function prepareScene(stage: SceneStage, drawings: readonly Drawing[], th
       setting: settingOf(stage.place),
       kinds,
       count: (id) => counts.get(id) ?? 1,
+      state: (id) => states.get(id) ?? '',
     };
     const before = moments.at(-1)?.composition ?? null;
     const composition = compose(scene, beat, before);
@@ -87,7 +88,8 @@ const mixCamera = (from: Camera, to: Camera, share: number): Camera => ({
 
 /** Where a thing comes from, or goes to, when only one of two pictures has it. */
 function offStage(standing: Standing, kind: Kind, moment: Moment, other: Moment, sign: 1 | -1): number {
-  const half = (kind.width * standing.scale) / 2 + 24;
+  const { width } = kindIn(kind, moment.states.get(standing.id) ?? '');
+  const half = (width * standing.scale) / 2 + 24;
   const step = Math.abs(moment.pan - other.pan);
   if (step > STAGE_WIDTH) return standing.x + sign * step;
   if (moment.beat.shot === 'approach' && standing.id === moment.beat.from) return -half;

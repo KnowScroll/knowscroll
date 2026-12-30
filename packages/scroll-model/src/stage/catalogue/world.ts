@@ -185,7 +185,13 @@ export const WORLD = {
     ofBody: true,
     words: 'germs',
   },
-  skeleton: { size: [44, 100], rest: 'ground', states: ['standing', 'lying'], words: 'a human skeleton' },
+  skeleton: {
+    size: [44, 100],
+    rest: 'ground',
+    states: ['standing', 'lying'],
+    wideWhen: { lying: 100 },
+    words: 'a human skeleton',
+  },
   'steam-engine': {
     size: [300, 230],
     rest: 'ground',

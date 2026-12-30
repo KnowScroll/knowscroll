@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { THING_NAMES } from '../catalogue/index.js';
+import { THING_NAMES, THINGS } from '../catalogue/index.js';
 import { STAGE_LIMITS, Staging, type SceneBeat } from '../language.js';
 import { DIRECTIONS, PLACE_NAMES, PLACES } from '../places.js';
 import { MANCHESTER_STAGING } from '../test-support/manchester.js';
@@ -56,6 +56,48 @@ const widthOf = (placed: PlacedThing): number =>
     : 0;
 
 describe('where the layout puts things', () => {
+  it('gives somebody who lies the room of somebody who lies, whatever the shot', () => {
+    const things = { man: { is: 'person', state: 'lying' }, bed: { is: 'bed' }, two: { is: 'person' } };
+    const WIDTHS: Readonly<Record<string, number>> = { man: THINGS.person.wideWhen?.lying ?? 0, bed: 140, two: 26 };
+    for (const beat of [
+      { shot: 'meet', left: 'man', right: 'bed' },
+      { shot: 'wide', things: ['man', 'bed', 'two'] },
+      { shot: 'line-up', things: ['two', 'man'] },
+    ]) {
+      const staging = Staging.parse({
+        language: 'stage-language.v1',
+        thread: 'one',
+        drawings: [],
+        stages: [{ kind: 'scene', place: 'bedroom', light: 'day', things, beats: [{ p: 'p1', ...beat }] }],
+      });
+      const sides = sceneAt(staging, 1).things.map(({ key, x, scale }) => {
+        const half = ((WIDTHS[key] ?? 0) * scale) / 2;
+        return { left: x - half, right: x + half };
+      });
+      expect(Math.min(...sides.map(({ left }) => left)), beat.shot).toBeGreaterThan(0);
+      expect(Math.max(...sides.map(({ right }) => right)), beat.shot).toBeLessThan(STAGE_WIDTH);
+      sides.slice(1).forEach(({ left }, index) => expect(left, beat.shot).toBeGreaterThan(sides[index]?.right ?? 0));
+    }
+    const [standing, lying] = sceneAt(
+      Staging.parse({
+        language: 'stage-language.v1',
+        thread: 'one',
+        drawings: [],
+        stages: [
+          {
+            kind: 'scene',
+            place: 'bedroom',
+            light: 'day',
+            things,
+            beats: [{ p: 'p1', shot: 'line-up', things: ['two', 'man'] }],
+          },
+        ],
+      }),
+      1,
+    ).things;
+    expect(lying?.scale).toBe(standing?.scale);
+  });
+
   it('leaves the place of the title free on the cover, and brings the number with the first paragraph', () => {
     const staging = Staging.parse({
       language: 'stage-language.v1',

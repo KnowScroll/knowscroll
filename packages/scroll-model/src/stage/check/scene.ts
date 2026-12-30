@@ -170,6 +170,18 @@ function checkRow(ids: readonly string[], stage: SceneStage, faults: Faults): vo
   });
 }
 
+/** A hand is as large as a whole person. Beside one it is a giant's, cut off at the wrist. */
+function checkHand(ids: readonly string[], { things }: SceneStage, faults: Faults): void {
+  const names = ids
+    .map((id) => things[id])
+    .map((thing) => (thing !== undefined && 'is' in thing ? thing.is : undefined));
+  const hasPeople = names.some((name) => name === 'person' || name === 'crowd' || name === 'rider');
+  faults.need(
+    !names.includes('hand') || !hasPeople,
+    'a hand is drawn as large as a whole person, so never both in one picture: let the person do it, or show the hand alone with the thing',
+  );
+}
+
 /** Rules that only one kind of shot has. */
 function checkShot(beat: SceneBeat, stage: SceneStage, paragraph: StagedParagraph, faults: Faults): void {
   switch (beat.shot) {
@@ -236,6 +248,11 @@ export function checkScene(
     for (const [slot, id] of slots)
       where.at(slot).need(ids.includes(id), `there is no thing "${id}" in this stage`, ids);
     where.need(new Set(slots.map(([, id]) => id)).size === slots.length, 'the same thing stands here twice');
+    checkHand(
+      slots.map(([, id]) => id),
+      stage,
+      where,
+    );
     for (const [id, now] of Object.entries(beat.now ?? {})) checkChange(id, now, stage.things[id], where.at('now', id));
     if (index === 0) where.need(beat.shot !== 'hold', 'a stage cannot begin with hold: there is no picture to keep');
     const paragraph = paragraphs.get(beat.p);

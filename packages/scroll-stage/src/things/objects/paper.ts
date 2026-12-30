@@ -20,7 +20,7 @@ const TEAR: readonly Spot[] = [
   [0, 0],
 ];
 
-/** A sheet of one of five kinds, blank, filled in line by line, or torn down the middle and its halves fallen apart. */
+/** A sheet of one of six kinds, blank, filled in line by line, or torn down the middle and its halves fallen apart. */
 export const paper: DrawThing = (pen, look) => {
   const kind = PAPERS[look.look] ?? PAPERS.page!;
   const sheet = sheetOf(look);

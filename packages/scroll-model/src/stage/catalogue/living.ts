@@ -86,6 +86,7 @@ export const LIVING = {
       'bowing',
       'falling',
     ],
+    wideWhen: { lying: 60, asleep: 62, falling: 60, bowing: 54, hammering: 46 },
     travels: true,
     parts: { face: [0.55, 0.82], hands: [0.7, 0.5], feet: [0.5, 0.04] },
     words: 'a person',
@@ -127,7 +128,7 @@ export const LIVING = {
     states: ['open', 'holding', 'pointing', 'shaking'],
     faces: true,
     words: 'a hand',
-    note: 'shaking is two hands',
+    note: 'shaking is two hands; it is as large as a whole person, so never both in one picture',
   },
   rider: {
     size: [96, 96],
