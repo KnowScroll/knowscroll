@@ -7,3 +7,9 @@ export function ease(from: number, to: number, value: number): number {
   const share = clamp((value - from) / (to - from));
   return share * share * (3 - 2 * share);
 }
+
+const NEAR = 0.0005;
+
+/** A share of the way from one number to another. So near that nobody sees the difference, it is there. */
+export const towards = (from: number, to: number, share: number): number =>
+  Math.abs(to - from) < NEAR ? to : from + (to - from) * share;

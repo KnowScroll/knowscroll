@@ -8,14 +8,23 @@ export interface EndCard {
   readonly below: number;
 }
 
+export interface EndCardWatch {
+  /** Where the page goes for the new words of the card, or null when there are none for this reader. */
+  readonly answer: (top: number, wasAtEnd: boolean) => number | null;
+  /** A finger or a mouse is on the card. */
+  readonly touch: () => void;
+}
+
 /**
  * When the reader has pressed something in the card at the end, it says something else and gets another height. What it says now is brought
  * to them, down to its last button.
  */
-export function useEndCard({ height, below }: EndCard, { page, shape }: Pick<StoryPage, 'page' | 'shape'>) {
+export function useEndCard(
+  { height, below }: EndCard,
+  { page, shape }: Pick<StoryPage, 'page' | 'shape'>,
+): EndCardWatch {
   const seen = useRef(0);
   const touched = useRef(false);
-  /** Where the page goes for the new words of the card, or null when there are none for this reader. */
   const answer = useCallback(
     (top: number, wasAtEnd: boolean): number | null => {
       // When it got shorter the browser has moved the page up already, so they are at the end of the page as it was, or as it is now.

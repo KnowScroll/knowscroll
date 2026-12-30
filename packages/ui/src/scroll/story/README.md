@@ -4,6 +4,8 @@ Draws a `scroll-document.v4`: one picture stays on the screen, and the words go 
 
 `StoryReader` is the whole Scroll. `StoryCover` is its top alone, for the feed. They are made of the same parts, which is why opening a cover moves nothing. `StoryTopRow` and `StoryActions` are the two rows of controls; the app decides what is in them.
 
+`useOpenStory` lays the Scroll out and knows where its reader is. `StoryBody` draws that: the cover, `StoryRows`, the end, and `HeldLayers` for what stays on the screen. `StoryReader` puts the finger, the keys and the page that scrolls around it.
+
 ## How a story becomes a page
 
 1. `frame.ts`: how large the picture is and where the column of words stands. From 900 px the words stand beside the picture, and on a phone on its side too.
@@ -19,13 +21,13 @@ All of it is plain functions with tests beside them.
 
 ## What moves
 
-`motion.ts` holds everything that follows the thumb: it is told how far the page is scrolled and how much time has passed, and tells its listeners how things look now. It knows no React and no browser. Nothing in this folder renders React for a frame. `use-clock` runs only while the Scroll is seen. On a phone it also stops when the picture has arrived and no share moves, and the motion wakes it for a scroll, a new layout and the slider (`arrived`, `clocked`); the drop on the cover falls by itself there. On the web it goes on, because smoke, water and birds in the picture never stop. With reduced motion there is no clock, and the picture goes from one paragraph to the next, and from one share to the other, at once.
+`motion.ts` holds everything that follows the thumb: it is told how far the page is scrolled and how much time has passed, and tells its listeners how things look now. It knows no React and no browser. The slider between two shares is a part of it (`slider-motion.ts`). Nothing in this folder renders React for a frame. `use-clock` runs only while the Scroll is seen. On a phone it also stops when the picture has arrived and no share moves, and the motion wakes it for a scroll, a new layout and the slider (`arrived`, `clocked`); the drop on the cover falls by itself there. On the web it goes on, because smoke, water and birds in the picture never stop. With reduced motion there is no clock, and the picture goes from one paragraph to the next, and from one share to the other, at once.
 
 When the card at the end of the page gets another height, because the reader pressed something in it, the page goes on to its last button.
 
 A card under a paragraph, a quick answer, moves the ground of the picture up, so that all of the card can be seen (`groundOf`).
 
-`place.ts` holds what changes with every scroll event: where the page is, which place it has to come back to after it is laid again, and whether the controls are there.
+`place.ts` holds what changes with every scroll event: where the page is, which place it has to come back to after it is laid again, and whether the controls are there. `use-laid-page.ts` brings the reader back to that place, and `use-page-scroll.ts` joins it to the events of the page.
 
 ## The picture
 

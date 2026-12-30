@@ -1,6 +1,7 @@
 import { groundAt, isAtEnd, paragraphAt, positionAt, type Page, type PageShape } from './page';
-import { clamp } from './numbers';
-import { shareGoal, shareOpacity } from './looks';
+import { clamp, towards } from './numbers';
+import { shareOpacity } from './looks';
+import { createSliderMotion } from './slider-motion';
 import type { PictureView } from './stage/view';
 
 /** Everything that moves with the thumb, at one moment. */
@@ -48,14 +49,7 @@ export interface Motion {
 const SOFTNESS = 16;
 /** Further than this the picture does not travel through everything in between. */
 const LEAP = 2.5;
-const NEAR = 0.0005;
 const LONGEST_STEP = 0.05;
-/** How fast the shares change: slowly by themselves, so that it is seen, and at once for a thumb that lets go. */
-const WALK = 2.6;
-const SNAP = 14;
-
-const towards = (from: number, to: number, share: number): number =>
-  Math.abs(to - from) < NEAR ? to : from + (to - from) * share;
 
 export function createMotion(coverGround: number): Motion {
   const listeners = new Set<(look: Look) => void>();
@@ -63,9 +57,6 @@ export function createMotion(coverGround: number): Motion {
   let top = 0;
   let time = 0;
   let position = 0;
-  let share = 0;
-  /** Where the reader has put the slider, until the paragraph is left. `grabbed` is where the thumb took it, while it holds it. */
-  let pulled: { readonly to: number; readonly grabbed: number | null } | null = null;
   let wakeClock: (() => void) | null = null;
 
   const wanted = (): number => (laid === null ? 0 : positionAt(laid.page, top));
@@ -75,7 +66,7 @@ export function createMotion(coverGround: number): Motion {
     const peeked = clamp(top + shape.height - page.end, 0, shape.peek);
     return {
       position,
-      share,
+      share: slider.share(),
       time,
       peeked,
       read: position / page.rows.length,
@@ -88,28 +79,15 @@ export function createMotion(coverGround: number): Motion {
   };
   const shareRow = (): number | undefined =>
     laid === null ? undefined : [...laid.shares].find((index) => shareOpacity(position, index) > 0);
-  const wantedShare = (index: number | undefined): number =>
-    index === undefined ? 0 : (pulled?.to ?? shareGoal(position, index));
-  const followShare = (soft: number | null): void => {
-    const index = shareRow();
-    const to = wantedShare(index);
-    if (index === undefined) {
-      share = to;
-      pulled = null;
-      return;
-    }
-    share = soft === null || typeof pulled?.grabbed === 'number' ? to : towards(share, to, soft);
-  };
   const settle = (): void => {
     position = wanted();
-    followShare(null);
+    slider.follow(shareRow(), position, null);
     tell();
   };
-  const pull = (next: typeof pulled): void => {
-    pulled = next;
+  const slider = createSliderMotion(() => {
     if (wakeClock === null) settle();
     else wakeClock();
-  };
+  });
 
   return {
     lay(page, shape, shares) {
@@ -128,27 +106,19 @@ export function createMotion(coverGround: number): Motion {
         wakeClock = null;
       };
     },
-    arrived: () => position === wanted() && share === wantedShare(shareRow()),
+    arrived: () => position === wanted() && slider.share() === slider.goal(shareRow(), position),
     step(seconds) {
       const passed = Math.min(LONGEST_STEP, seconds);
       const to = wanted();
       time += passed;
       position = Math.abs(to - position) > LEAP ? to : towards(position, to, 1 - Math.exp(-passed * SOFTNESS));
-      followShare(1 - Math.exp(-passed * (pulled === null ? WALK : SNAP)));
+      slider.follow(shareRow(), position, passed);
       tell();
     },
-    holdShare() {
-      pull({ to: share, grabbed: share });
-    },
-    moveShare(by) {
-      if (typeof pulled?.grabbed === 'number') pull({ to: clamp(pulled.grabbed + by), grabbed: pulled.grabbed });
-    },
-    dropShare() {
-      if (pulled !== null) pull({ to: Math.round(pulled.to), grabbed: null });
-    },
-    sendShare(end) {
-      pull({ to: end, grabbed: null });
-    },
+    holdShare: slider.hold,
+    moveShare: slider.move,
+    dropShare: slider.drop,
+    sendShare: slider.send,
     now,
     position: wanted,
     ended: () => laid !== null && isAtEnd(laid.page, top),
