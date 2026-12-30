@@ -2,16 +2,19 @@
 
 What a finger does on a cover, on a Scroll and on a Reel (D-531). One set of rules for all three, so a direction means the same everywhere.
 
-| File | What it holds |
-| --- | --- |
-| `ways.ts` | Where each direction leads in each place, and the words of a direction that leads nowhere. Keys use the same table |
-| `swipe.ts` | When a finger is a swipe, which way it goes, how far the picture follows, and what happens when the finger lifts |
-| `wheel.ts` | When a roll of the wheel is one turn |
-| `neighbour.ts`, `beside-style.ts` | What comes in beside the picture, and where it lies |
-| `hint.ts` | When something with Parts leans to the side, once |
-| `driver.ts` | Joins the rules to the picture that moves: leaving, coming in, coming back |
-| `listen.web.ts`, `page-under-finger.web.ts` | The browser's fingers, and what lies under them |
-| `swipe-frame(.web).tsx` | The frame a screen puts around what moves. Android's fingers are in the native file |
+| File                                        | What it holds                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ways.ts`                                   | Where each direction leads in each place, and the words of a direction that leads nowhere. Keys use the same table             |
+| `swipe.ts`                                  | When a finger is a swipe, which way it goes, how far the picture follows, and what happens when the finger lifts               |
+| `wheel.ts`                                  | When a roll of the wheel is one turn                                                                                           |
+| `neighbour.ts`, `beside-style.ts`           | What comes in beside the picture, and where it lies                                                                            |
+| `hint.ts`                                   | When something with Parts leans to the side, once                                                                              |
+| `pair.ts`                                   | The picture and the one beside it, and how they slide together                                                                 |
+| `change.ts`, `last-left.ts`                 | One picture makes room for the next: when that one is asked for, what happens when it is late, and which side it comes in from |
+| `teller.ts`                                 | The word beside the picture and the meter of a pull                                                                            |
+| `driver.ts`                                 | Joins all of these: what a finger, a key or a new picture does                                                                 |
+| `listen.web.ts`, `page-under-finger.web.ts` | The browser's fingers, and what lies under them                                                                                |
+| `swipe-frame(.web).tsx`                     | The frame a screen puts around what moves. Android's fingers are in the native file                                            |
 
 All but the last two are plain functions with no React and no browser. Change a rule there, never in a screen.
 
