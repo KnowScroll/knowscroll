@@ -5,7 +5,7 @@ import {
   type KeepPlaceState,
 } from '@knowscroll/client-core';
 import type { KeepAssetRef, KeepEntrySnapshot, KeepPosition } from '@knowscroll/contracts';
-import type { EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
+import type { CapturedPlace, EncounterEntry, PrivatePosition } from '../encounter/encounter-history';
 import { positionIds } from '../scroll/scroll-session';
 import { newCommandId } from '../../platform/command-id';
 
@@ -233,8 +233,8 @@ export function keepPositionFor(entry: EncounterEntry, snapshot?: AvailableKeep)
     };
   return undefined;
 }
-/** Only an actual measured surface capture is eligible; never a local/incoming resume record. */
-export function checkpointPosition(entry: EncounterEntry, capture: PrivatePosition): KeepPosition | undefined {
+/** Only an actual measured surface capture is eligible; never a local/incoming resume record, and never the cover. */
+export function checkpointPosition(entry: EncounterEntry, capture: CapturedPlace): KeepPosition | undefined {
   if (
     entry.kind === 'reel' &&
     capture.kind === 'reel' &&

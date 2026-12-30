@@ -1,18 +1,15 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { story } from '@knowscroll/design-tokens';
-import type { Staging } from '@knowscroll/scroll-model/stage';
 import { useDisplay } from '../../display/display';
 import { headingSemantics } from '../../display/semantics';
 import { longWordWrap } from '../../text/wrap';
 import { textWidth, type StoryFrame } from './frame';
+import { FallingDrop } from './falling-drop';
 import { coverOpacity } from './looks';
 import type { Look, Motion } from './motion';
 import { Moving } from './moving';
-import { ease } from './numbers';
 import { storyStyle } from './story-type';
-import { lateStage } from './stage/load-stage';
-import { useLate } from './use-late';
 import { fittingSize, holdLastWords, linesOf, sizeAt } from './type-size';
 import { evenLines, wellBroken } from './web-styles';
 
@@ -48,13 +45,8 @@ export function titleEndsAt(text: CoverText, frame: StoryFrame, textScale: numbe
   return Math.max(0, (page.ground.cover * frame.height - cover.top - words - UNDER_WORDS) / frame.picture.unit);
 }
 
-/** A drop runs down beside the minutes, again and again: the page goes on below. With still pictures it is not there. */
-const DROP_SECONDS = 1.9;
+/** How high the line is that the drop beside the minutes runs down. */
 const LINE_OF_DROP = 24;
-const dropAt = ({ time }: Look) => ({
-  opacity: time === 0 ? 0 : 1,
-  y: -10 + 36 * ease(0, 0.7, (time % DROP_SECONDS) / DROP_SECONDS),
-});
 
 const footHeightAt = (textScale: number): number =>
   story.cover.footGap + Math.max(LINE_OF_DROP, sizeAt('minutes', textScale) * story.type.minutes.line);
@@ -84,18 +76,20 @@ export function coverSizes({ title, dek }: Pick<CoverText, 'title' | 'dek'>, fra
 
 export function CoverWords({
   text,
-  picture,
+  pale,
   frame,
   motion,
+  seen,
 }: {
   readonly text: CoverText;
-  readonly picture: Staging;
+  /** They stand on a pale sky. */
+  readonly pale: boolean;
   readonly frame: StoryFrame;
   readonly motion: Motion;
+  /** The cover is on the screen and nothing lies over it. */
+  readonly seen: boolean;
 }) {
   const { textScale } = useDisplay();
-  const stage = useLate(lateStage);
-  const pale = useMemo(() => !frame.beside && stage?.isPaleCover(picture) === true, [stage, picture, frame.beside]);
   const { width, dekSize, dekWidth, title, titleSize } = coverSizes(text, frame, textScale);
   const wordsAt = useCallback((look: Look) => ({ opacity: coverOpacity(look.position) }), []);
   const { cover, colour } = story;
@@ -135,9 +129,9 @@ export function CoverWords({
           {text.foot}
         </Text>
         <View style={styles.line}>
-          <Moving
+          <FallingDrop
             motion={motion}
-            placeAt={dropAt}
+            seen={seen}
             style={[styles.drop, { backgroundColor: pale ? soft : colour.mark }]}
           />
         </View>

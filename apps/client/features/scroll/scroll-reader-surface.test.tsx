@@ -6,6 +6,8 @@ import type { ReaderMoves } from './reader-surface-props';
 import { openedSample } from './opened-scroll.fixture';
 import { ScrollReaderSurface } from './scroll-reader-surface';
 
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined }));
+
 /**
  * Ask from here is a way into a Scroll made to order, so the reader offers it only while the API says those are on (D-436).
  * Every other row of the ••• sheet stays, and the sheet closes up without a gap where Ask was.

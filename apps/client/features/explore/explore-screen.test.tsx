@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { harness, id } from '../encounter/encounter-session.fixture';
 import { encounterSessionFor } from '../encounter/use-encounter-session';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { SignedInExplore } from './explore-screen';
 
 // Real Explore screen, encounter session, AccountScope and HTTP parsing over labelled CI fixtures. The
@@ -15,6 +16,7 @@ jest.mock('../../platform/command-id', () => {
   let next = 5000;
   return { newCommandId: () => `0199a000-0000-7000-8000-${String(++next).padStart(12, '0')}` };
 });
+jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 let mockScope: unknown;
 jest.mock('../../providers/account-scope', () => ({
@@ -56,19 +58,21 @@ beforeEach(() => {
   Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
 });
 
+const explore = (h: ReturnType<typeof harness>) => (
+  <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
+    <QueryClientProvider client={h.scope.queryClient}>
+      <SignedInExplore scope={h.scope} />
+    </QueryClientProvider>
+  </DisplayProvider>
+);
+
 async function openExplore(
   setup?: (h: ReturnType<typeof harness>) => void,
   until: () => Promise<unknown> = () => screen.findByRole('button', { name: 'More options' }),
 ) {
   const h = harness();
   setup?.(h);
-  const app = await render(
-    <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
-      <QueryClientProvider client={h.scope.queryClient}>
-        <SignedInExplore scope={h.scope} />
-      </QueryClientProvider>
-    </DisplayProvider>,
-  );
+  const app = await render(explore(h));
   mockScope = h.scope;
   await until();
   // The screen drives the scope's own session; the harness only supplies the scope and the HTTP fixture.
@@ -178,6 +182,23 @@ describe('Explore offers a Scroll as a cover (D-428)', () => {
   });
 });
 
+it('takes light icons over a cover, also when the person comes back to Explore', async () => {
+  const cover = () => screen.findByText('Cover 1 of 2: Fixture 0');
+  const { h, app } = await openExplore((fixture) => fixture.setOffers(['cover', 'cover']), cover);
+  try {
+    // The cover stands on a dark ground until its picture is there and says that it is pale.
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith('light');
+    await app.unmount();
+    setStatusBarStyle('dark');
+    await render(explore(h));
+    await cover();
+    expect(setStatusBarStyle).toHaveBeenLastCalledWith('light');
+  } finally {
+    await act(() => screen.unmount());
+    h.scope.end();
+  }
+});
+
 describe('Explore sheets', () => {
   it('Share opens the sharing sheet over the encounter and closes back to it', async () => {
     const { h, app } = await openExplore();
@@ -217,6 +238,7 @@ describe('Explore ending (E08) and nothing more ready (E07)', () => {
       h.setOutcome('exhausted');
       await act(() => h.session.navigate({ mode: 'vertical', direction: 'next' }));
       expect(await screen.findByText("You've seen what's ready for now")).toBeOnTheScreen();
+      expect(setStatusBarStyle).toHaveBeenLastCalledWith('dark');
       expect(screen.getByText('More may come later. Here are a few ways to keep going.')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Another subject' })).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('link', { name: 'Something you kept' }));

@@ -174,6 +174,7 @@ describe('one held Scroll', () => {
     await fireEvent.press(screen.getByTestId('review-findings-toggle'));
     expect(screen.getByText(/so reading it can form a place in a Universe/)).toBeOnTheScreen();
     expect(screen.getByText('Topic: history.cotton.')).toBeOnTheScreen();
+    expect(screen.getByTestId('review-finding-pictures')).toBeOnTheScreen();
   });
 
   it('shows no sources until asked, then each under the paragraph that cites them', async () => {

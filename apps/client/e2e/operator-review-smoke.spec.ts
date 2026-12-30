@@ -95,6 +95,13 @@ const show = {
     { partId: 'p2', passages: [{ quote: 'The road was watched at night.', source: 'Another fixture page' }] },
     { partId: 'title', passages: [{ quote: END_QUOTE, source: 'A labelled fixture page' }] },
   ],
+  pictureCheck: {
+    checker: 'a labelled fixture',
+    verdicts: [
+      { partId: FIRST_PARAGRAPH, verdict: 'good', why: '', advice: '' },
+      { partId: 'p2', verdict: 'false', why: 'The men carry no box.', advice: 'Give them the box.' },
+    ],
+  },
 };
 
 interface Served {
@@ -214,11 +221,17 @@ for (const appearance of appearances) {
         await expect(reader(page).getByTestId('story-picture').first()).toHaveAttribute('data-ready', 'true');
         // The checks are at the top in plain words: open where there is room, as chips on a phone until they are unfolded.
         await expect(page.getByTestId('review-findings')).toContainText('Coverage');
+        await expect(page.getByTestId('review-findings')).toContainText(/1 in doubt|shows something false/);
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, 'cover', name, appearance);
         const unfold = page.getByRole('button', { name: 'Unfold the facts' });
         if ((await unfold.count()) > 0) await unfold.click();
         await expect(page.getByTestId('review-finding-topic')).toContainText('Topic: history.cotton.');
+        // The one picture in doubt, with its paragraph and the reason, and not the good one.
+        await expect(page.getByTestId('review-finding-picture-p2')).toContainText(
+          /Paragraph 2: .+\s*The picture shows something false: The men carry no box\./,
+        );
+        await expect(page.getByTestId(`review-finding-picture-${FIRST_PARAGRAPH}`)).toHaveCount(0);
         expect(await seriousViolations(page)).toEqual([]);
         await shot(page, 'cover-checks', name, appearance);
 

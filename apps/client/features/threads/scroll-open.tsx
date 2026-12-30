@@ -9,12 +9,14 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { recorderFor } from '../scroll/reading-recorder';
 import type { OpenedScroll } from '../scroll/scroll-session';
 import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
+import { useStatusIcons } from '../shell/status-icons';
 import { useScrollSession } from '../scroll/use-scroll-session';
 import type { MomentThread } from './share-stop-sheet';
 
 /** One quiet screen for every state that is not the Scroll itself. */
 function Frame({ children, onBack }: { readonly children: ReactNode; readonly onBack: () => void }) {
   const insets = useSafeAreaInsets();
+  useStatusIcons('dark');
   return (
     <View role="main" style={[styles.ground, { paddingTop: insets.top + spacing[3] }]}>
       <IconButton icon="back" label="Back to thread" onPress={onBack} />

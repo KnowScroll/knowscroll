@@ -19,7 +19,7 @@ All of it is plain functions with tests beside them.
 
 ## What moves
 
-`motion.ts` holds everything that follows the thumb: it is told how far the page is scrolled and how much time has passed, and tells its listeners how things look now. It knows no React and no browser. Nothing in this folder renders React for a frame. `use-clock` runs only while something moves and the Scroll is seen; with reduced motion there is no clock, and the picture goes from one paragraph to the next at once.
+`motion.ts` holds everything that follows the thumb: it is told how far the page is scrolled and how much time has passed, and tells its listeners how things look now. It knows no React and no browser. Nothing in this folder renders React for a frame. `use-clock` runs only while the Scroll is seen. On a phone it also stops when the picture has arrived and no share moves, and the motion wakes it for a scroll, a new layout and the slider (`arrived`, `clocked`); the drop on the cover falls by itself there. On the web it goes on, because smoke, water and birds in the picture never stop. With reduced motion there is no clock, and the picture goes from one paragraph to the next, and from one share to the other, at once.
 
 When the card at the end of the page gets another height, because the reader pressed something in it, the page goes on to its last button.
 

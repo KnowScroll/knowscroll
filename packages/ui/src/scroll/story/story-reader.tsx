@@ -39,6 +39,7 @@ import { tapProps } from './tap';
 import { useLate } from './use-late';
 import { useClock } from './use-clock';
 import { usePageScroll } from './use-page-scroll';
+import { usePaleTop } from './use-pale-top';
 import { useReadingReport } from './use-reading-report';
 import { useRoom } from './use-room';
 import { useStoryPage } from './use-story-page';
@@ -57,6 +58,8 @@ export interface StoryReaderProps {
   readonly handleRef?: Ref<ReaderHandle> | undefined;
   /** The paragraph being read has changed; `undefined` on the cover. */
   readonly onStopChange?: ((stopId: string | undefined) => void) | undefined;
+  /** Whether the picture is pale now where the phone shows its clock over it. */
+  readonly onPaleTop?: ((pale: boolean) => void) | undefined;
   readonly commands: ReaderCommands;
   /** The row at the top and the row at the foot. */
   readonly top: ReactNode;
@@ -85,7 +88,7 @@ const MOST_SLOT = 0.35;
 
 /** The reader of a Scroll: one picture that stays while the words go by under it. `README.md` tells how the parts work together. */
 export function StoryReader(props: StoryReaderProps) {
-  const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onStopChange } = props;
+  const { scroll, foot, paused, commands, next, endSlot, insets, keepControls, onStopChange, onPaleTop } = props;
   const { textScale, reducedMotion: still } = useDisplay();
   const { room, measure } = useRoom();
   const frame = useMemo(() => frameOf(room.width, room.height), [room]);
@@ -110,6 +113,11 @@ export function StoryReader(props: StoryReaderProps) {
   useEffect(() => {
     onStopChange?.(stopId);
   }, [onStopChange, stopId]);
+  const isPaleAt = usePaleTop(scroll.staging, frame);
+  const paleTop = isPaleAt(paragraph === null ? 0 : paragraph + 1);
+  useEffect(() => {
+    onPaleTop?.(paleTop);
+  }, [onPaleTop, paleTop]);
 
   // When all of it has been read they are there without being asked for: they are all there is left to do.
   const there = shown || keepControls || ended;
@@ -125,8 +133,7 @@ export function StoryReader(props: StoryReaderProps) {
   useImperativeHandle(
     props.handleRef,
     () => ({
-      // On the cover the first paragraph is the nearest place that has a name.
-      capture: () => ({ stopId: stopId ?? scroll.paragraphs[0]?.id ?? '' }),
+      capture: () => (stopId === undefined ? { kind: 'cover' } : { kind: 'paragraph', stopId }),
       jumpToStop: (id) => {
         const index = scroll.paragraphs.findIndex((each) => each.id === id);
         if (index >= 0) goTo(index + 1);
@@ -208,7 +215,13 @@ export function StoryReader(props: StoryReaderProps) {
                 </View>
               </Pinned>
               <View style={[styles.cover, { height: coverRoom(frame.height) }]}>
-                <CoverWords text={cover} picture={scroll.staging} frame={frame} motion={motion} />
+                <CoverWords
+                  text={cover}
+                  pale={isPaleAt(0)}
+                  frame={frame}
+                  motion={motion}
+                  seen={!paused && paragraph === null}
+                />
               </View>
               {scroll.paragraphs.map((each, index) => {
                 const placed = page.rows[index];

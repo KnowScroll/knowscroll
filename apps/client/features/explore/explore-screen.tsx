@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
 import { content } from '@knowscroll/design-tokens';
@@ -17,6 +16,7 @@ import { useEncounterBack } from '../encounter/use-encounter-back';
 import { useEncounterContext } from '../encounter/use-encounter-context';
 import { useEncounterSession } from '../encounter/use-encounter-session';
 import { railWidth, usesRail } from '../shell/app-navigation';
+import { useStatusIcons } from '../shell/status-icons';
 import { ReelPage } from '../reel/reel-page';
 import { useDisplay } from '@knowscroll/ui';
 import { CoverFeed } from './cover-feed';
@@ -83,11 +83,6 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
     }, [session]),
   );
   const onMedia = state.entry?.kind === 'reel' && SURFACE_PHASES.has(state.phase);
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle(onMedia ? 'light' : 'dark');
-    }, [onMedia]),
-  );
   const back = useEncounterBack(session, foreground);
   useEffect(() => {
     if (state.phase === 'stale') session.park();
@@ -103,6 +98,9 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   const covers = state.covers && COVER_PHASES.has(state.phase) ? state.covers : undefined;
   const showSurface = entry !== undefined && SURFACE_PHASES.has(state.phase) && !choosing && covers === undefined;
   const opening = state.phase !== 'active';
+  // A cover and an open Scroll set them by their own picture.
+  const onStory = covers !== undefined || (showSurface && entry.kind === 'scroll');
+  useStatusIcons(onStory ? undefined : onMedia ? 'light' : 'dark');
   // The thread sits beside the encounter from 768 px up (V01, D01); the desktop Reel is a card (D01).
   const asideWidth = showSurface && railed ? asideWidthFor(windowWidth) : 0;
   const framedReel = showSurface && desktop && entry.kind === 'reel';

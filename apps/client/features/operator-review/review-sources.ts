@@ -27,11 +27,13 @@ function openingWords(text: string, count = 6): string {
   return words.length <= count ? words.join(' ') : `${words.slice(0, count).join(' ')}…`;
 }
 
+/** The paragraphs by a name an operator can find them by: "Paragraph 5: The mills stood in a…". */
+export const paragraphNamesOf = ({ paragraphs }: Scroll): ReadonlyMap<string, string> =>
+  new Map(paragraphs.map(({ id, text }, index) => [id, `Paragraph ${String(index + 1)}: ${openingWords(text)}`]));
+
 /** Sorts the passages each part cites onto the page. Pure. */
-export function sourcesIndexOf({ paragraphs }: Scroll, parts: ReviewShow['parts']): SourcesIndex {
-  const names = new Map(
-    paragraphs.map(({ id, text }, index) => [id, `Paragraph ${String(index + 1)}: ${openingWords(text)}`]),
-  );
+export function sourcesIndexOf(scroll: Scroll, parts: ReviewShow['parts']): SourcesIndex {
+  const names = paragraphNamesOf(scroll);
   const sourced = parts.map((part): SourcedPart => ({ ...part, label: names.get(part.partId) ?? part.partId }));
   return {
     under: (paragraphId) => sourced.filter(({ partId }) => partId === paragraphId && names.has(partId)),

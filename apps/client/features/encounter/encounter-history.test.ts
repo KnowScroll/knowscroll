@@ -1,7 +1,7 @@
 import { createAccountScope, createScrollRecorder, memoryStore, type ScrollRecorder } from '@knowscroll/client-core';
 import type { InteractionEvent } from '@knowscroll/contracts';
 import { sampleScroll } from '../scroll/opened-scroll.fixture';
-import { createEncounterHistory, readResume, type EncounterEntry } from './encounter-history';
+import { createEncounterHistory, readResume, type CapturedPlace, type EncounterEntry } from './encounter-history';
 
 /** Labelled CI geometry/recorder fixtures, never product inventory. */
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -115,6 +115,39 @@ describe('AccountScope retained encounter history', () => {
       expect(history.back()).toBe(true);
       expect(history.current()).toBe(entry);
       expect(history.current()?.recorder).toBe(entry.recorder);
+      history.end();
+    } finally {
+      f.scope.end();
+    }
+  });
+
+  it('comes back to the cover, not to a place read before it, and keeps no place where only the cover was seen', () => {
+    const f = fixture();
+    try {
+      const captured = jest.fn();
+      const history = createEncounterHistory(f.scope, 20, captured);
+      const entry = f.entry(0);
+      const value = { assetId: entry.offer.assetId, revision: 1, blockId: 'p2', offsetWithinBlock: 0 };
+      let here: CapturedPlace = { kind: 'cover' };
+      const surface = { capture: () => here, pause: jest.fn() };
+      history.push(entry);
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toBeUndefined();
+      // The cover in the feed says Continue when there is a record.
+      expect(readResume(f.scope, value.assetId, 1)).toBeUndefined();
+      expect(captured).not.toHaveBeenCalled();
+      here = { kind: 'scroll', value };
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toEqual(here);
+      here = { kind: 'cover' };
+      entry.surface = surface;
+      history.park();
+      expect(entry.position).toBeUndefined();
+      expect(captured).toHaveBeenCalledTimes(1);
+      // What was read before is still known when the Scroll is opened another day.
+      expect(readResume(f.scope, value.assetId, 1)).toEqual({ kind: 'scroll', value });
       history.end();
     } finally {
       f.scope.end();

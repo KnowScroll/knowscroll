@@ -6,7 +6,7 @@ import { content, spacing } from '@knowscroll/design-tokens';
 import { Button, useDisplay, type ReaderHandle } from '@knowscroll/ui';
 import { coverBeside } from '../explore/offer-cover';
 import { ScrollReaderSurface } from '../scroll/scroll-reader-surface';
-import { positionIds } from '../scroll/scroll-session';
+import { stopToAsk } from '../scroll/scroll-session';
 import { useTabBarAway } from '../shell/tab-bar-away';
 import { continuationIntent } from './continuation-intent';
 import { readerContinuations } from './continuation-moves';
@@ -65,12 +65,12 @@ export function ScrollEncounter({
     if (!playable) return;
     session.bindSurface(entry, {
       capture: () => {
-        const stop = reader.current?.capture();
-        if (stop === undefined) return undefined;
+        const place = reader.current?.capture();
+        if (place?.kind !== 'paragraph') return place;
         const value = {
           assetId: entry.offer.assetId,
           revision: entry.offer.assetRevision,
-          blockId: stop.stopId,
+          blockId: place.stopId,
           offsetWithinBlock: 0,
         };
         return { kind: 'scroll', value };
@@ -121,9 +121,8 @@ export function ScrollEncounter({
               onPress: () => session.goToCoverAfter(entry),
             },
           ...moves,
-          // The question is anchored to the paragraph on screen, or the last one at the end of the Scroll.
           ask: () => {
-            const stopId = reader.current?.capture()?.stopId ?? positionIds(entry.scroll).at(-1);
+            const stopId = stopToAsk(entry.scroll, reader.current?.capture());
             if (stopId === undefined) session.openRequest();
             else session.openRequest('ask', { stopId });
           },

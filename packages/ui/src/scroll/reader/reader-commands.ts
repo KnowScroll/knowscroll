@@ -41,10 +41,12 @@ export interface PartArrival {
   readonly from: string;
 }
 
+/** Where the reader is. The cover is a place of its own: who has seen only the cover has read no paragraph. */
+export type ReaderPlace = { readonly kind: 'cover' } | { readonly kind: 'paragraph'; readonly stopId: string };
+
 /** What a screen can ask of the reader drawing its Scroll. */
 export interface ReaderHandle {
-  /** The paragraph being read; on the cover, the first one. */
-  readonly capture: () => { readonly stopId: string } | undefined;
+  readonly capture: () => ReaderPlace;
   readonly jumpToStop: (stopId: string) => void;
   /** Shows or hides every picture's text version; false when the Scroll has nothing to show as words. */
   readonly toggleTextVersion: () => boolean;

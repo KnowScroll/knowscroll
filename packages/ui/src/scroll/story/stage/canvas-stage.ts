@@ -1,13 +1,6 @@
 import { fontFamily, story } from '@knowscroll/design-tokens';
 import { pictureAt, prepareStaging, STAGE_WIDTH, type Staging } from '@knowscroll/scroll-model/stage';
-import {
-  canDrawPicture,
-  CanvasPen,
-  drawPicture,
-  isPaleBehindTitle,
-  SpriteCache,
-  type Sheet,
-} from '@knowscroll/scroll-stage';
+import { canDrawPicture, CanvasPen, drawPicture, isPaleAtTop, SpriteCache, type Sheet } from '@knowscroll/scroll-stage';
 import type { MoreArt } from '@knowscroll/scroll-stage/more-things';
 import type { StoryFrame } from '../frame';
 import type { PictureView } from './view';
@@ -107,6 +100,10 @@ export function createCanvasStage(canvas: HTMLCanvasElement, staging: Staging, m
   };
 }
 
-export const isPaleCover = (staging: Staging): boolean => isPaleBehindTitle(pictureAt(prepareStaging(staging), 0));
+/** Tells whether the top of the picture is pale at a position; 0 is the cover. */
+export function paleTopOf(staging: Staging): (position: number) => boolean {
+  const prepared = prepareStaging(staging);
+  return (position) => isPaleAtTop(pictureAt(prepared, position));
+}
 
 export { describeStaging } from '@knowscroll/scroll-model/stage';

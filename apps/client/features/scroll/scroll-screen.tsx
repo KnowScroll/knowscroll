@@ -26,6 +26,7 @@ import { useKeepSurface } from '../saved/use-keep-surface';
 import { KeepWriteStatus } from '../saved/keep-detail';
 import { RemovalNotice } from '../saved/removal-notice';
 import { savedRemovalFor } from '../saved/saved-query';
+import { useStatusIcons } from '../shell/status-icons';
 import { ShareSheetBody } from '../sharing/share-sheet-body';
 import { EvidencePanel } from '../diagnostics/evidence-panel';
 import { recorderFor } from './reading-recorder';
@@ -37,8 +38,8 @@ import { ScrollReaderSurface } from './scroll-reader-surface';
 import { forgetPartLeft, partLeftFor } from './part-left';
 import { useAddressMoves } from './use-address-moves';
 import { useDirectAsk } from './use-direct-ask';
+import { useOwnPlace } from './use-own-place';
 import { useScrollSession } from './use-scroll-session';
-import { readResume, writeResume } from '../encounter/encounter-history';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,6 +61,7 @@ function useBack() {
 function Frame({ children }: { readonly children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const back = useBack();
+  useStatusIcons('dark');
   return (
     <View role="main" style={[styles.ground, { paddingTop: insets.top + spacing[3] }]}>
       <View style={styles.bar}>
@@ -125,24 +127,7 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
   const focused = useIsFocused();
   const reader = useRef<ReaderHandle>(null);
   const target = useMemo(() => ({ assetId: scroll.assetId, assetRevision: scroll.assetRevision }), [scroll]);
-  const remember = useCallback(
-    (stopId: string) => {
-      const value = { assetId: scroll.assetId, revision: scroll.assetRevision, blockId: stopId, offsetWithinBlock: 0 };
-      writeResume(scope, scroll.assetId, scroll.assetRevision, { kind: 'scroll', value });
-      return { kind: 'scroll' as const, blockId: stopId, offsetWithinBlock: 0 };
-    },
-    [scope, scroll],
-  );
-  const stopChanged = useCallback(
-    (stopId: string | undefined) => {
-      if (stopId !== undefined) remember(stopId);
-    },
-    [remember],
-  );
-  const capture = useCallback(() => {
-    const stop = reader.current?.capture();
-    return stop === undefined ? undefined : remember(stop.stopId);
-  }, [remember]);
+  const { resumed, stopChanged, capture } = useOwnPlace(scope, scroll, reader);
   const kept = useKeepSurface(scope, target, scroll.exposureId, capture);
   const snapshot = kept.state.place.snapshot;
   const isKept = snapshot?.status === 'available' || snapshot?.status === 'saved_unavailable';
@@ -153,10 +138,9 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
   useEffect(() => {
     if (removalHere?.status === 'confirmed') kept.surface.refresh();
   }, [removalHere?.status, kept.surface]);
-  const [resume] = useState(() => readResume(scope, scroll.assetId, scroll.assetRevision));
   const [sharing, setSharing] = useState(false);
-  const currentStop = useCallback(() => reader.current?.capture()?.stopId, []);
-  const ask = useDirectAsk(scope, scroll, currentStop);
+  const currentPlace = useCallback(() => reader.current?.capture(), []);
+  const ask = useDirectAsk(scope, scroll, currentPlace);
   // The Ask sheet is a way into a Scroll made to order: it is drawn only while the API says those are on (D-436).
   const madeToOrder = useMadeToOrder();
   useLayoutEffect(() => {
@@ -165,7 +149,6 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
   }, [recorder]);
   const anchor = firstOf(params.anchor);
   const anchored = anchor === undefined ? undefined : placeOfAnchor(scroll, anchor);
-  const resumed = resume?.kind === 'scroll' ? resume.value.blockId : undefined;
   const initialStopId = anchor === undefined ? resumed : anchored;
   const moves = useAddressMoves(scope, scroll.exposureId);
   // The count is the server's; the Scroll's own Part number stands in until the context arrives.

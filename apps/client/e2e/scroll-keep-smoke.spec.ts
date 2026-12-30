@@ -1,7 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerActions } from './actions-fixture';
 import { encounterFixture, id } from './encounter-fixture';
-import { act, actions, openFromExplore, paragraph, press, sample, showActions, toTheEnd } from './story-page';
+import {
+  act,
+  actions,
+  atRest,
+  openFromExplore,
+  paragraph,
+  press,
+  sample,
+  showActions,
+  title,
+  topOf,
+  toTheEnd,
+} from './story-page';
 
 /**
  * Save and Share on a Scroll's own address (`/scroll/<id>`, D-429), in the production export over labelled HTTP
@@ -101,6 +113,20 @@ test('Share is never a dead button: on the cover it shares the whole Scroll, at 
   await toTheEnd(page);
   await actions(page).getByRole('button', { name: 'Share' }).click();
   await expect(moment.getByTestId('moment-quote')).toContainText(sample.paragraphs.at(-1)!.text.slice(0, 40));
+});
+
+test('a sheet that closes over the cover of an open Scroll leaves the reader on the cover', async ({ page }) => {
+  await openFromExplore(page, { viewport: phone });
+  await press(page, 'Home');
+  await expect(title(page)).toBeInViewport({ ratio: 1 });
+  await act(page, 'Share');
+  const sheet = page.getByRole('dialog', { name: 'Share', exact: true });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await atRest(page);
+  await expect(title(page)).toBeInViewport({ ratio: 1 });
+  expect(await topOf(page)).toBe(0);
 });
 
 test('Like and Save keep their words and tell the feed once each way, and are no rows of More', async ({ page }) => {

@@ -1,17 +1,22 @@
 import type { ReviewRejectResult, ReviewReleaseResult, ReviewShow } from '@knowscroll/contracts';
+import { pictureFindingsOf } from './picture-findings';
 
 /** How a line of findings reads: fine, worth knowing, or something to read before deciding. */
 export type FindingTone = 'ok' | 'note' | 'attention';
 
 export interface Finding {
-  readonly id: 'coverage' | 'topic';
+  /** `picture-<paragraph>` for one picture in doubt. */
+  readonly id: 'coverage' | 'topic' | 'pictures' | `picture-${string}`;
   readonly tone: FindingTone;
   /** Plain words, one or two sentences. */
   readonly text: string;
 }
 
+/** A finding in a few words. */
+export type FindingChip = Pick<Finding, 'text' | 'tone'>;
+
 /**
- * What the revision's facts say, in plain words, in the order an operator reads them: coverage, then topic. They inform the read and
+ * What the revision's facts say, in plain words, in the order an operator reads them: coverage, topic, then the pictures. They inform the read and
  * decide nothing. Pure.
  */
 export function findingsOf(review: ReviewShow): readonly Finding[] {
@@ -26,6 +31,7 @@ export function findingsOf(review: ReviewShow): readonly Finding[] {
     review.topic === null
       ? { id: 'topic', tone: 'note', text: 'Topic: none attributed yet.' }
       : { id: 'topic', tone: 'ok', text: `Topic: ${review.topic}.` },
+    ...pictureFindingsOf(review),
   ];
 }
 
@@ -53,7 +59,7 @@ export function refusalWords(reason: ReviewReleaseResult['reason'] | ReviewRejec
 }
 
 /** The chip of a list row and of the folded facts: whether the gate would let it out. */
-export function coverageChip(coverage: ReviewShow['coverage']): { readonly text: string; readonly tone: FindingTone } {
+export function coverageChip(coverage: ReviewShow['coverage']): FindingChip {
   return coverage === 'mapped'
     ? { text: 'Coverage: mapped', tone: 'ok' }
     : { text: 'Coverage: not mapped', tone: 'attention' };

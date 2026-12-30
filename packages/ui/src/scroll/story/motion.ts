@@ -21,6 +21,13 @@ export interface Motion {
   readonly scrolled: (top: number) => void;
   /** Goes to where the page is, without a way in between: after opening at a place, and for a reader who wants stills. */
   readonly settle: () => void;
+  /**
+   * A clock has begun to call `step`, until the function it gets back is called. It may stop when all has arrived: `wake` tells it when
+   * there is something to do again. Without a clock the slider moves the picture at once.
+   */
+  readonly clocked: (wake: () => void) => () => void;
+  /** Nothing is on its way: time alone changes only what moves for ever. */
+  readonly arrived: () => boolean;
   /** Time has passed. */
   readonly step: (seconds: number) => void;
   /** The thumb takes the slider between the shares, moves it by a part of its way, and lets go: it goes to the end that is nearer. */
@@ -59,6 +66,7 @@ export function createMotion(coverGround: number): Motion {
   let share = 0;
   /** Where the reader has put the slider, until the paragraph is left. `grabbed` is where the thumb took it, while it holds it. */
   let pulled: { readonly to: number; readonly grabbed: number | null } | null = null;
+  let wakeClock: (() => void) | null = null;
 
   const wanted = (): number => (laid === null ? 0 : positionAt(laid.page, top));
   const now = (): Look => {
@@ -80,14 +88,16 @@ export function createMotion(coverGround: number): Motion {
   };
   const shareRow = (): number | undefined =>
     laid === null ? undefined : [...laid.shares].find((index) => shareOpacity(position, index) > 0);
+  const wantedShare = (index: number | undefined): number =>
+    index === undefined ? 0 : (pulled?.to ?? shareGoal(position, index));
   const followShare = (soft: number | null): void => {
     const index = shareRow();
+    const to = wantedShare(index);
     if (index === undefined) {
-      share = 0;
+      share = to;
       pulled = null;
       return;
     }
-    const to = pulled?.to ?? shareGoal(position, index);
     share = soft === null || typeof pulled?.grabbed === 'number' ? to : towards(share, to, soft);
   };
   const settle = (): void => {
@@ -95,16 +105,30 @@ export function createMotion(coverGround: number): Motion {
     followShare(null);
     tell();
   };
+  const pull = (next: typeof pulled): void => {
+    pulled = next;
+    if (wakeClock === null) settle();
+    else wakeClock();
+  };
 
   return {
     lay(page, shape, shares) {
       laid = { page, shape, shares };
       tell();
+      wakeClock?.();
     },
     scrolled(next) {
       top = next;
+      wakeClock?.();
     },
     settle,
+    clocked(wake) {
+      wakeClock = wake;
+      return () => {
+        wakeClock = null;
+      };
+    },
+    arrived: () => position === wanted() && share === wantedShare(shareRow()),
     step(seconds) {
       const passed = Math.min(LONGEST_STEP, seconds);
       const to = wanted();
@@ -114,16 +138,16 @@ export function createMotion(coverGround: number): Motion {
       tell();
     },
     holdShare() {
-      pulled = { to: share, grabbed: share };
+      pull({ to: share, grabbed: share });
     },
     moveShare(by) {
-      if (typeof pulled?.grabbed === 'number') pulled = { to: clamp(pulled.grabbed + by), grabbed: pulled.grabbed };
+      if (typeof pulled?.grabbed === 'number') pull({ to: clamp(pulled.grabbed + by), grabbed: pulled.grabbed });
     },
     dropShare() {
-      if (pulled !== null) pulled = { to: Math.round(pulled.to), grabbed: null };
+      if (pulled !== null) pull({ to: Math.round(pulled.to), grabbed: null });
     },
     sendShare(end) {
-      pulled = { to: end, grabbed: null };
+      pull({ to: end, grabbed: null });
     },
     now,
     position: wanted,
