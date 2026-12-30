@@ -40,6 +40,7 @@ function listener(caller: Caller | undefined, options: { readonly broken?: boole
         if (options.broken) throw new Error('CI: this socket cannot be written to');
         heard.push(hint.revision === undefined ? event : `${event}:${String(hint.revision)}`);
       },
+      join: () => undefined,
       leave: () => heard.push('left'),
       disconnect: () => heard.push('disconnected'),
     },
@@ -96,6 +97,7 @@ function world(listeners: readonly Listener[]) {
     readRoomMembersAmong,
     single,
     without,
+    readStanding,
     forgetStandings,
     holdCast,
     tellTyping,
@@ -263,6 +265,55 @@ describe('feature control on a socket (D-522)', () => {
     expect(changed.heard).toEqual(['scope_resync', 'scope_resync']);
     expect(stranger.heard).toEqual([]);
     expect(forgetStandings).toHaveBeenCalledTimes(3);
+  });
+
+  it('tells the others when one answer cannot be read, and asks for that one again', async () => {
+    vi.useFakeTimers();
+    try {
+      const [first, unreadable, last] = [listener(callerFor()), listener(callerFor()), listener(callerFor())];
+      const { gateway, readStanding, logged } = world([first, unreadable, last]);
+      const read = readStanding.getMockImplementation()!;
+      let broken = true;
+      readStanding.mockImplementation((accountId) =>
+        broken && accountId === unreadable.caller?.accountId
+          ? Promise.reject(new Error('CI: unreadable'))
+          : read(accountId),
+      );
+      gateway.onFeaturesChanged();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([first, unreadable, last].map(({ heard }) => heard.length)).toEqual([1, 0, 1]);
+      expect(logged).toEqual(['realtime.relay_failed:RELAY_FAILED']);
+      // Still unreadable: asked again, and nobody hears it twice.
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([first, unreadable, last].map(({ heard }) => heard.length)).toEqual([1, 0, 1]);
+      broken = false;
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([first, unreadable, last].map(({ heard }) => heard)).toEqual(Array(3).fill(['scope_resync']));
+      const asked = readStanding.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(readStanding).toHaveBeenCalledTimes(asked);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives nobody without Talk an inbox hint or the inbox’s number, and keeps their socket for later', async () => {
+    const [has, hasNot] = [listener(callerFor()), listener(callerFor())];
+    const { relay, gateway, without, single } = world([has, hasNot]);
+    const answers = ((...asked: unknown[]) =>
+      Promise.resolve(typeof asked[0] === 'string' ? { active: true, privacyEpoch: 1, revision: 5 } : true)) as never;
+    single.mockImplementation(answers);
+    Object.assign(gateway, { readInboxRevision: () => Promise.resolve(41) });
+    without.set(hasNot.caller?.accountId ?? '', ['talk']);
+    const inbox = (listening: Listener) => ({ scope: { kind: 'inbox', id: listening.caller?.universeId } });
+    await relay({ ...notice(9), scope: { kind: 'inbox', id: randomUUID() } });
+    expect([has.heard, hasNot.heard]).toEqual([['scope_changed:9'], []]);
+    expect(await gateway.subscribe(has.socket as never, inbox(has))).toEqual({ ok: true, revision: 41 });
+    expect(await gateway.subscribe(hasNot.socket as never, inbox(hasNot))).toEqual({ ok: true, revision: 0 });
+    expect(hasNot.heard).toEqual([]);
+    // The hints of their own universe go on.
+    await relay({ ...notice(10), scope: { kind: 'universe', id: randomUUID() } });
+    expect(hasNot.heard).toEqual(['scope_changed:10']);
   });
 
   it('answers typing the same with and without the feature, and does nothing without it', async () => {
