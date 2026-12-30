@@ -22,6 +22,7 @@ export interface PanelLook {
   /** The column of the switch for everybody. */
   readonly everybody: string;
   readonly switchOff: string;
+  readonly knob: string;
   /** The knob of a switch of the group Admin, which is always on. */
   readonly fixedKnob: string;
   readonly on: { readonly fill: string; readonly ink: string };
@@ -45,7 +46,8 @@ const looks: Readonly<Record<'daylight' | 'sky', PanelLook>> = {
     onChosen: universe.paper,
     everybody: talkThemes.daylight.group.selected,
     switchOff: light.rule,
-    fixedKnob: universe.paper,
+    knob: talkThemes.daylight.input.fill,
+    fixedKnob: talkThemes.daylight.input.fill,
     on: { fill: light.hypotheticalGround, ink: universe.ink },
     coming: { fill: light.highlight, ink: universe.ink },
     bar: universe.ink,
@@ -64,6 +66,7 @@ const looks: Readonly<Record<'daylight' | 'sky', PanelLook>> = {
     onChosen: universe.ink,
     everybody: talkThemes.sky.selected,
     switchOff: dark.muted,
+    knob: universe.paper,
     fixedKnob: universe.ink,
     on: { fill: dark.hypotheticalGround, ink: universe.label },
     coming: { fill: dark.highlight, ink: universe.label },

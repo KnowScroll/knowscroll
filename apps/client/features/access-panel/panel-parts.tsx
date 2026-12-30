@@ -54,6 +54,7 @@ export function PanelButton({
       style={[
         styles.button,
         { backgroundColor: paint.fill, borderColor: paint.edge },
+        kind === 'danger' ? styles.bare : null,
         disabled ? styles.disabled : null,
         focus.style,
       ]}
@@ -111,7 +112,7 @@ export function PanelSwitch({
       <View
         style={[
           styles.knob,
-          { backgroundColor: kind === 'always' ? look.fixedKnob : universe.paper },
+          { backgroundColor: kind === 'always' ? look.fixedKnob : look.knob },
           on ? styles.knobOn : null,
         ]}
       />
@@ -242,6 +243,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     cursor: 'pointer' as const,
   },
+  /** Without an edge, so its words stand nearer to the end of the row. */
+  bare: { paddingHorizontal: spacing[3] },
   disabled: { opacity: opacity.disabled },
   switch: { width: TRACK.width, height: target.minimum, justifyContent: 'center', borderRadius: radius.pill },
   track: { height: TRACK.height, borderRadius: radius.pill },

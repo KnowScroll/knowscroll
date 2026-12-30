@@ -48,7 +48,7 @@ export function overviewOf(part: Partial<AccessOverview> = {}): AccessOverview {
       feature({ feature: 'rooms' }),
     ],
     groups: [
-      { groupId: 'admin', name: 'Admin', people: 1 },
+      { groupId: 'admin', name: 'admin', people: 1 },
       { groupId: FRIENDS, name: 'Friends', people: 0 },
       { groupId: TESTERS, name: 'Testers', people: 2 },
     ],

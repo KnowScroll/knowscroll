@@ -1,6 +1,7 @@
+import { FEATURE_NAMES } from '@knowscroll/contracts';
 import { chooseMark, chooseOthers, emptyDraft, flip, viewOf } from './access-edit';
-import { draftWords, entryWords, listed, putBackWords, refusalWords, savedBy, whenWords } from './access-words';
-import { FRIENDS, ME, TESTERS, asha, entryOf, me, overviewOf, ravi } from './access-fixtures';
+import { draftWords, entryWords, putBackWords, refusalWords, savedBy, whenWords } from './access-words';
+import { FRIENDS, TESTERS, asha, entryOf, overviewOf, person, ravi } from './access-fixtures';
 
 const saved = overviewOf();
 
@@ -71,19 +72,33 @@ describe('a line of the history', () => {
   });
 
   it('says who saved it, and when', () => {
-    expect(savedBy(entryOf(1, [], { by: { kind: 'admin', person: me } }), ME)).toBe('You');
-    expect(savedBy(entryOf(1, [], { by: { kind: 'admin', person: ravi } }), ME)).toBe('Ravi');
-    expect(savedBy(entryOf(1, [], { by: { kind: 'admin', person: null } }), ME)).toBe('A deleted account');
-    expect(savedBy(entryOf(1, [], { by: { kind: 'server', name: 'root' } }), ME)).toBe('On the server');
+    expect(savedBy(entryOf(1, [], { by: { kind: 'admin', person: ravi } }))).toBe('Ravi');
+    expect(savedBy(entryOf(1, [], { by: { kind: 'admin', person: null } }))).toBe('A deleted account');
+    expect(savedBy(entryOf(1, [], { by: { kind: 'server', name: 'root' } }))).toBe('On the server');
     const now = new Date(2026, 11, 30);
-    expect(whenWords(new Date(2026, 11, 18, 21, 4).toISOString(), now)).toBe('18 December at 21:04');
+    expect(whenWords(new Date(2026, 11, 18, 21, 4).toISOString(), now)).toBe('18 December, 21:04');
     expect(whenWords(new Date(2025, 11, 18, 21, 4).toISOString(), now)).toContain('2025');
   });
 });
 
-it('counts names from the fifth on', () => {
-  expect(listed(['A', 'B', 'C', 'D'])).toBe('A, B, C and D');
-  expect(listed(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 others');
+it('counts the people of a long list, and names every part', () => {
+  const to = { groupId: 'admin', groupName: 'admin', before: false, after: true };
+  const five = ['Ana', 'Bo', 'Cy', 'Di', 'Ed'].map((name, at) => person(20 + at, name));
+  expect(
+    entryWords(
+      entryOf(
+        1,
+        five.map((one) => ({ thing: 'member', person: one, ...to })),
+      ),
+    ),
+  ).toBe('Ana, Bo, Cy and 2 others added to Admin');
+  const everybody = FEATURE_NAMES.map((feature) => ({
+    thing: 'feature_everybody' as const,
+    feature,
+    before: true,
+    after: false,
+  }));
+  expect(entryWords(entryOf(1, everybody))).toBe('Reels, Universe, Talk, Threads and Rooms no longer for everybody');
 });
 
 it('names the group a refusal is about', () => {

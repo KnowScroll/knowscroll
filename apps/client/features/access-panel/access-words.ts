@@ -9,7 +9,7 @@ import {
   type FeatureName,
   type WithoutFeature,
 } from '@knowscroll/contracts';
-import type { AccessDraft, AccessView } from './access-edit';
+import { nameOfGroup, type AccessDraft, type AccessView } from './access-edit';
 
 /** Every sentence of the panel that is put together from an answer. Pure. */
 
@@ -26,11 +26,12 @@ const storedName = (feature: string): string =>
 
 export const many = (count: number): string => (count === 1 ? '1 person' : `${String(count)} people`);
 
-/** `Asha`, `Asha and Ravi`, `Asha, Ravi and Mina`; from the fourth on they are counted. */
-export function listed(names: readonly string[]): string {
-  const shown = names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} others`] : names;
-  return shown.length < 2 ? (shown[0] ?? '') : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1) ?? ''}`;
-}
+/** `Asha`, `Asha and Ravi`, `Asha, Ravi and Mina`. */
+const listed = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
+/** Many people are not all named: `Asha, Ravi, Mina and 9 others`. */
+const listedPeople = (names: readonly string[]): string =>
+  listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} others`] : names);
 
 export const personName = (person: AccessPerson | null): string =>
   person === null ? 'a deleted account' : (person.profile?.name ?? person.maskedAddress ?? 'an account without a name');
@@ -112,7 +113,7 @@ function groupWords(item: Extract<AccessHistoryItem, { thing: 'group' }>): strin
 function together<Item>(items: readonly Item[], keyOf: (item: Item) => string, nameOf: (item: Item) => string) {
   const names = new Map<string, string[]>();
   for (const item of items) names.set(keyOf(item), [...(names.get(keyOf(item)) ?? []), nameOf(item)]);
-  return [...names].map(([key, all]) => ({ key, names: listed(all) }));
+  return [...names].map(([key, all]) => ({ key, names: all }));
 }
 
 function featureWords(items: readonly AccessHistoryItem[]): readonly string[] {
@@ -125,7 +126,7 @@ function featureWords(items: readonly AccessHistoryItem[]): readonly string[] {
       given,
       ({ to, on }) => `${on ? 'for' : 'no longer for'} ${to}`,
       ({ feature }) => storedName(feature),
-    ).map(({ key, names }) => `${names} ${key}`),
+    ).map(({ key, names }) => `${listed(names)} ${key}`),
     ...items.flatMap((item) =>
       item.thing === 'feature_others'
         ? [othersWords(item.feature, item.after)]
@@ -139,31 +140,31 @@ function featureWords(items: readonly AccessHistoryItem[]): readonly string[] {
 function memberWords(items: readonly AccessHistoryItem[]): readonly string[] {
   return together(
     items.flatMap((item) => (item.thing === 'member' ? [item] : [])),
-    ({ after, groupName }) => `${after ? 'added to' : 'removed from'} ${groupName}`,
+    ({ after, groupId, groupName }) => `${after ? 'added to' : 'removed from'} ${nameOfGroup(groupId, groupName)}`,
     ({ person }) => personName(person),
-  ).map(({ key, names }) => `${names} ${key}`);
+  ).map(({ key, names }) => `${listedPeople(names)} ${key}`);
 }
 
-export function savedBy({ by }: AccessHistoryEntry, ownAccountId: string): string {
-  if (by.kind === 'server') return 'On the server';
-  return by.person?.accountId === ownAccountId ? 'You' : capital(personName(by.person));
-}
+export const savedBy = ({ by }: AccessHistoryEntry): string =>
+  by.kind === 'server' ? 'On the server' : capital(personName(by.person));
 
-/** `18 December at 21:04`, in the time of this device; another year is named. */
+/** `18 December, 21:04`, in the time of this device; another year is named. */
 export function whenWords(iso: string, now = new Date()): string {
   const at = new Date(iso);
-  return at.toLocaleString('en-GB', {
+  const day = at.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
     ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }),
-    hour: '2-digit',
-    minute: '2-digit',
   });
+  return `${day}, ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** What others saved while this admin was choosing, newest first. */
 export function betweenWords(entries: readonly AccessHistoryEntry[], ownAccountId: string): string {
-  const shown = entries.slice(0, 3).map((entry) => `${savedBy(entry, ownAccountId)}: ${entryWords(entry)}`);
+  const shown = entries.slice(0, 3).map((entry) => {
+    const own = entry.by.kind === 'admin' && entry.by.person?.accountId === ownAccountId;
+    return `${own ? 'You' : savedBy(entry)}: ${entryWords(entry)}`;
+  });
   const more = entries.length - shown.length;
   return `Saved in between. ${shown.join('. ')}.${more > 0 ? ` And ${String(more)} more, in History.` : ''}`;
 }

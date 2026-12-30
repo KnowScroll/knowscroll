@@ -39,7 +39,7 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
                     {words}
                   </Text>
                   <Text variant="rowLine" color={look.quiet}>
-                    {`${savedBy(entry, scope.account.accountId)}, ${whenWords(entry.savedAt)}`}
+                    {`${savedBy(entry)}, ${whenWords(entry.savedAt)}`}
                   </Text>
                 </View>
                 <PanelButton

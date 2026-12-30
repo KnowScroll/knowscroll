@@ -436,7 +436,10 @@ export function PeoplePage({
           {groups}
         </ScrollView>
       )}
-      <View key={group.groupId} style={[styles.panel, { backgroundColor: look.card, borderColor: look.edge }]}>
+      <View
+        key={group.groupId}
+        style={[styles.panel, wide ? styles.panelWide : null, { backgroundColor: look.card, borderColor: look.edge }]}
+      >
         <GroupHead view={view} group={group} editing={editing} />
         <Sees view={view} group={group} />
         <AddPerson scope={scope} group={group} view={view} editing={editing} />
@@ -453,7 +456,8 @@ const styles = StyleSheet.create({
   groupRow: { gap: spacing['1.5'], alignItems: 'flex-start' },
   groupButton: { paddingVertical: spacing['3.5'], paddingHorizontal: spacing[4], borderRadius: 18 },
   newGroup: { minWidth: 230, gap: spacing[1] },
-  panel: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 24, paddingVertical: spacing[5], paddingHorizontal: 22 },
+  panelWide: { flex: 1, minWidth: 0 },
+  panel: { borderWidth: 1, borderRadius: 24, paddingVertical: spacing[5], paddingHorizontal: 22 },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   headName: { flexGrow: 1, flexShrink: 1 },
   headForm: { gap: spacing[2] },

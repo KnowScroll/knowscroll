@@ -32,7 +32,7 @@ const OTHERS = [
 ] as const;
 
 /** The least width of the grid's columns: the part's name, a group (or everybody), and what the others see. */
-const COLUMN = { name: 150, group: 78, everybody: 90, others: 166 } as const;
+const COLUMN = { name: 150, group: 78, everybody: 90, others: 190 } as const;
 const CARDS_UP_TO = 820;
 
 /** The grid needs a wide window, and more of it for every group and for larger text. Without the room, each part is a card. */
@@ -222,7 +222,7 @@ function AlwaysOn({ style }: { readonly style: React.ComponentProps<typeof View>
         Always on
       </Text>
       {ALWAYS_ON.map((part) => (
-        <Text key={part} variant="bubble" color={look.quiet}>
+        <Text key={part} variant="notice" color={look.quiet}>
           {part}
         </Text>
       ))}
@@ -265,10 +265,11 @@ const styles = StyleSheet.create({
   name: { flexGrow: 1.5, flexBasis: COLUMN.name, paddingLeft: 22 },
   group: { flexGrow: 1, flexBasis: COLUMN.group },
   everybody: { flexGrow: 1, flexBasis: COLUMN.everybody },
-  others: { flexGrow: 1.2, flexBasis: COLUMN.others },
+  others: { flexBasis: COLUMN.others },
   always: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'baseline',
     rowGap: spacing['1.5'],
     columnGap: 18,
     paddingVertical: spacing[4],

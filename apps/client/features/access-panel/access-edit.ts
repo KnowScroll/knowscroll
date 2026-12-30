@@ -1,4 +1,5 @@
 import {
+  ADMIN_GROUP_ID,
   byFeature,
   FEATURE_NAMES,
   FEATURE_NEEDS,
@@ -53,6 +54,9 @@ export interface AccessView {
 /** Whom a switch gives a feature to: one group, or everybody. */
 export type Audience = { readonly groupId: string } | 'everybody';
 
+/** The built-in group is stored under its ID. */
+export const nameOfGroup = (groupId: string, stored: string): string => (groupId === ADMIN_GROUP_ID ? 'Admin' : stored);
+
 const ofFeature = (change: AccessChange): boolean => change.thing.startsWith('feature_');
 
 /** What the panel shows: what is saved, with the draft laid over it. */
@@ -67,7 +71,7 @@ export function viewOf(saved: AccessOverview, draft: AccessDraft): AccessView {
       0,
     );
   const kept = saved.groups.flatMap((group) => {
-    const name = names.has(group.groupId) ? names.get(group.groupId) : group.name;
+    const name = names.has(group.groupId) ? names.get(group.groupId) : nameOfGroup(group.groupId, group.name);
     return name === null || name === undefined
       ? []
       : [{ groupId: group.groupId, name, people: group.people + joined(group.groupId), made: false }];
