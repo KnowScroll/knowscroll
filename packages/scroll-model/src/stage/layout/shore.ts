@@ -1,5 +1,5 @@
 import type { MapPlace, MapStage } from '../language.js';
-import { coastAt, isAcross, isDry, OPPOSITE, OUTWARD, shoreline, SIDE_OF, type CoastSide } from './coast.js';
+import { coastAt, isAcross, isInWater, OPPOSITE, OUTWARD, shoreline, SIDE_OF, type CoastSide } from './coast.js';
 import type { Bay, MapSpot } from './frame.js';
 
 type Land = MapStage['land'];
@@ -19,16 +19,19 @@ const SHIPS: Readonly<Record<CoastSide, readonly MapSpot[]>> = {
     { x: 14, y: 22 },
   ],
   east: [
-    { x: 44, y: -12 },
-    { x: 53, y: -1 },
-    { x: 43, y: 10 },
+    { x: 47, y: -12 },
+    { x: 56, y: -1 },
+    { x: 46, y: 10 },
   ],
   west: [
-    { x: -44, y: -12 },
-    { x: -53, y: -1 },
-    { x: -43, y: 10 },
+    { x: -47, y: -12 },
+    { x: -56, y: -1 },
+    { x: -46, y: 10 },
   ],
 };
+
+/** Half of a hull. */
+const HULL = 7;
 
 /** What the sea does for one place. */
 export interface Shore {
@@ -64,8 +67,16 @@ function groundOf(side: CoastSide, on: PlaceOnLand, bays: readonly Bay[]): numbe
   );
   return Math.min(houses.out, ...toWater);
 }
-const isAfloat = (land: Land, { spot, scale }: PlaceOnLand, ships: readonly MapSpot[], bays: readonly Bay[]): boolean =>
-  ships.every(({ x, y }) => !isDry(land, { x: spot.x + x * scale, y: spot.y + y * scale }, bays));
+/** Both ends of a hull lie in the water. */
+const isAfloat = (
+  side: CoastSide,
+  { spot, scale }: PlaceOnLand,
+  ships: readonly MapSpot[],
+  bays: readonly Bay[],
+): boolean =>
+  ships.every(({ x, y }) =>
+    [-HULL, HULL].every((end) => isInWater(side, { x: spot.x + (x + end) * scale, y: spot.y + y * scale }, bays)),
+  );
 
 const isAtTheSea = ({ place }: PlaceOnLand): boolean => place.as === 'port' || place.as === 'lighthouse';
 const shipsOf = ({ place, scale }: PlaceOnLand, side: CoastSide): Pick<Shore, 'ships' | 'nameLower'> =>
@@ -101,9 +112,6 @@ function shoresOfTown(side: CoastSide, town: PlaceOnLand, bays: readonly Bay[]):
   return baysTo(side, town.spot, houses.along, houses.out).map((bay) => ({ ships: [], nameLower: 0, bay }));
 }
 
-/** Nobody sees so narrow a strip of ground go. */
-const NOT_SEEN = 2;
-
 /**
  * The sea comes to every port, wherever its direction puts it: nothing on the map has to move for it. It cannot come where it would take the ground
  * of another place, or the water of another port, or when the port lies on the far side of its land. Such a port has no ships, because they would
@@ -123,8 +131,8 @@ export function shoresOf(land: Land, places: readonly PlaceOnLand[]): ReadonlyMa
       const after = [...bays, bay];
       return others.every(
         (other) =>
-          groundOf(side, other, after) >= groundOf(side, other, bays) - NOT_SEEN &&
-          isAfloat(land, other, shores.get(other.id)?.ships ?? [], after),
+          groundOf(side, other, after) >= groundOf(side, other, bays) &&
+          isAfloat(side, other, shores.get(other.id)?.ships ?? [], after),
       );
     });
     if (shore === undefined) return;

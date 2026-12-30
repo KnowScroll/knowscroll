@@ -1,6 +1,6 @@
 import { coastOf, ISLAND, LAND, type MapFrame } from '@knowscroll/scroll-model/stage';
 import { cuts, curve, dot, gouge, type Spot } from '../pen/marks.js';
-import { series, TAU } from '../pen/numbers.js';
+import { mix, series, TAU } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import type { MapColours } from './colours.js';
 
@@ -30,8 +30,9 @@ export function groundOf(land: Land, { land: dry, sea }: MapColours): string {
 
 /** The outline of the dry land, or nothing where there is only sea. */
 function outlineOf(land: Land, bays: MapFrame['bays']): readonly Spot[] {
-  const down = Array.from({ length: 34 }, (_, index) => SHEET.top + (index * SHEET.height) / 33);
-  const across = Array.from({ length: 30 }, (_, index) => LEFT + (index * (RIGHT - LEFT)) / 29);
+  const between = (from: number, to: number, steps: number): readonly number[] =>
+    Array.from({ length: steps + 1 }, (_, index) => mix(from, to, index / steps));
+  const [down, across] = [between(SHEET.top, BOTTOM, 99), between(LEFT, RIGHT, 87)];
   const coast = (coastOf(land, bays, { across, down }) ?? []).map(({ x, y }): Spot => [x, y]);
   switch (land) {
     case 'inland':
@@ -131,7 +132,9 @@ const waves = (pen: Pen, colour: string): void => {
 
 /** The land without anything that people built on it. It never changes while a map is seen, so it is drawn once. */
 export function drawLand(pen: Pen, { land, bays, light }: MapFrame, colours: MapColours): void {
-  const name = `land ${land} ${light} ${bays.map(({ along, line }) => `${along.toFixed(1)}:${line.toFixed(1)}`).join(' ')}`;
+  // The drawing is kept under this name for the next map: whatever changes the coast has to be in it.
+  const coast = bays.map((bay) => [bay.along, bay.half, bay.back, bay.line].map((part) => part.toFixed(1)).join(':'));
+  const name = `land ${land} ${light} ${coast.join(' ')}`;
   pen.sprite(name, SHEET, 1.1, (sheet) => {
     sheet.beginPath();
     sheet.rect(SHEET.left, SHEET.top, SHEET.width, SHEET.height);

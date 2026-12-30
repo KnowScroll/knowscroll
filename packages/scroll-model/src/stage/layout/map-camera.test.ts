@@ -47,6 +47,22 @@ describe('the camera of a map', () => {
     for (const { text, x, size } of names) expect(across(x - (wordWidth(text) * size) / 2)).toBeGreaterThanOrEqual(0);
   });
 
+  it.each(['city', 'mills'] as const)('leaves room at the sides for the wide ground of a %s', (as) => {
+    // Short names, so that only the blocks can ask for the room.
+    const places: Record<string, MapPlace> = {
+      one: { name: 'Bor', where: 'west', as },
+      two: { name: 'Ur', where: 'east', as },
+    };
+    const { camera, places: laid } = mapAt(prepareMap(mapOf(places, [{ p: 'p1', show: ['one', 'two'] }]), 'one'), 0);
+    const HALF_OF_ISLET = 56;
+    for (const { x, scale } of laid)
+      for (const aside of [-HALF_OF_ISLET, HALF_OF_ISLET]) {
+        const across = STAGE_WIDTH / 2 + (x + aside * scale - camera.x) * camera.zoom;
+        expect(across).toBeGreaterThanOrEqual(-4);
+        expect(across).toBeLessThanOrEqual(STAGE_WIDTH + 4);
+      }
+  });
+
   it('never cuts off a name, and never shows where the land ends', () => {
     const place = fc.record({
       name: fc.constantFrom('Rome', 'Philadelphia', 'Flannan Isles', 'Bor'),

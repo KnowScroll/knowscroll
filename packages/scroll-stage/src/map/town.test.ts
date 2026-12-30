@@ -8,9 +8,11 @@ interface Asked {
   readonly where: string;
   readonly as: string;
   readonly far?: boolean;
+  /** Another town, that way. */
+  readonly town?: string;
 }
-/** Everything a map with one place is made of, and what its land looks like. */
-function drawnOf({ land, where, as, far = false }: Asked) {
+/** Everything such a map is made of, and what its land looks like. `known` are the drawings that were made before it. */
+function drawnOf({ land, where, as, far = false, town }: Asked, known: KnownSprites = new Map()) {
   const staging = Staging.parse({
     language: 'stage-language.v1',
     thread: 'one',
@@ -20,12 +22,14 @@ function drawnOf({ land, where, as, far = false }: Asked) {
         kind: 'map',
         land,
         light: 'day',
-        places: { one: { name: 'Alexandria', where, as, far } },
-        beats: [{ p: 'p1', show: ['one'] }],
+        places: {
+          one: { name: 'Alexandria', where, as, far },
+          ...(town === undefined ? {} : { two: { name: 'Bath', where: town, as: 'town' } }),
+        },
+        beats: [{ p: 'p1', show: town === undefined ? ['one'] : ['one', 'two'] }],
       },
     ],
   });
-  const known: KnownSprites = new Map();
   const pen = new CheckingPen(known);
   drawPicture(pen, pictureAt(prepareStaging(staging), 1), { above: 380, titleEnds: 300, time: 0, more: null });
   expect(pen.finish()).toEqual([]);
@@ -51,6 +55,14 @@ describe('a port', () => {
       expect(port?.[0]).not.toBe(town?.[0]);
     },
   );
+
+  it('never gets the coast of the map before it, where the bay was wider', () => {
+    // The pen says it when two lands that differ have one name.
+    const known: KnownSprites = new Map();
+    drawnOf({ land: 'coast-north', where: 'middle', as: 'port' }, known);
+    drawnOf({ land: 'coast-north', where: 'middle', as: 'port', town: 'north-east' }, known);
+    expect([...known.keys()].filter((key) => key.startsWith('land '))).toHaveLength(2);
+  });
 
   it('stands on its land and on no islet, also when it lies far out', () => {
     const fillsOf = (as: string, far: boolean): number =>

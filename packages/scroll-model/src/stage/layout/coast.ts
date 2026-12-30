@@ -69,6 +69,10 @@ export function coastOf(
     );
 }
 
+/** Whether a spot lies past the line of the coast. */
+export const isInWater = (side: CoastSide, { x, y }: MapSpot, bays: readonly Bay[]): boolean =>
+  isAcross(side) ? OUTWARD[side] * (y - coastAt(side, x, bays)) > 0 : OUTWARD[side] * (x - coastAt(side, y, bays)) > 0;
+
 /** Whether a spot lies on dry land, with a little ground around it. */
 export function isDry(land: Land, { x, y }: MapSpot, bays: readonly Bay[]): boolean {
   switch (land) {

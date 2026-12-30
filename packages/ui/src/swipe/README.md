@@ -12,6 +12,7 @@ What a finger does on a cover, on a Scroll and on a Reel (D-531). One set of rul
 | `pair.ts`                                   | The picture and the one beside it, and how they slide together                                                                 |
 | `change.ts`, `last-left.ts`                 | One picture makes room for the next: when that one is asked for, what happens when it is late, and which side it comes in from |
 | `teller.ts`                                 | The word beside the picture and the meter of a pull                                                                            |
+| `one-timer.ts` | One timer that the word and the wait share: whichever comes last ends the other. |
 | `driver.ts`                                 | Joins all of these: what a finger, a key or a new picture does                                                                 |
 | `listen.web.ts`, `page-under-finger.web.ts` | The browser's fingers, and what lies under them                                                                                |
 | `swipe-frame(.web).tsx`                     | The frame a screen puts around what moves. Android's fingers are in the native file                                            |

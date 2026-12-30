@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapPlace, MapStage } from '../language.js';
 import { DIRECTIONS, type Direction } from '../places.js';
-import { isDry } from './coast.js';
-import type { MapFrame } from './frame.js';
+import { isDry, isInWater, SIDE_OF } from './coast.js';
+import type { MapFrame, MapSpot } from './frame.js';
 import { MIDDLE_OF_MAP } from './map-camera.js';
 import { mapAt, prepareMap } from './map.js';
 import { STAGE_WIDTH, wordWidth } from './measure.js';
@@ -48,17 +48,10 @@ const placeOf = (map: MapFrame, id: string): MapFrame['places'][number] => {
   if (place === undefined) throw new Error(`no ${id}`);
   return place;
 };
-/** `isDry` wants some ground around a spot. In the water is only what lies past the line of the coast. */
-const isInTheSea = ({ land, bays }: MapFrame, { x, y }: { readonly x: number; readonly y: number }): boolean => {
-  const inland = {
-    'coast-north': [0, 9],
-    'coast-south': [0, -9],
-    'coast-east': [-7, 0],
-    'coast-west': [7, 0],
-  } as const;
-  if (!(land in inland)) throw new Error('no coast');
-  const [aside, down] = inland[land as keyof typeof inland];
-  return !isDry(land, { x: x + aside, y: y + down }, bays);
+const isInTheSea = ({ land, bays }: MapFrame, spot: MapSpot): boolean => {
+  const side = SIDE_OF[land];
+  if (side === null) throw new Error('no coast');
+  return isInWater(side, spot, bays);
 };
 const shipsOf = ({ x, y, scale, ships }: MapFrame['places'][number]) =>
   ships.map((ship) => ({ x: x + ship.x * scale, y: y + ship.y * scale, scale }));
@@ -79,7 +72,7 @@ describe('a port on a coast', () => {
       if (ships.length > 0) ports += 1;
       for (const { x, y, scale } of ships)
         for (const hull of [-7, 0, 7])
-          expect(isDry(map.land, { x: x + hull * scale, y }, map.bays), JSON.stringify(asked)).toBe(false);
+          expect(isInTheSea(map, { x: x + hull * scale, y }), JSON.stringify(asked)).toBe(true);
       if (map.bays.length === 0) continue;
       const { x, y, scale } = placeOf(map, 'here');
       for (const aside of [-20, 0, 20])
@@ -116,6 +109,23 @@ describe('a port on a coast', () => {
     }
   });
 
+  it('has both ends of every hull in the water beside any neighbour', () => {
+    const kinds = ['port', 'lighthouse', 'city', 'town'] as const;
+    for (const land of COASTS)
+      for (const pair of pairs)
+        for (const other of kinds)
+          for (const thread of THREADS) {
+            const map = mapOf({ land, ...pair, other, thread, thereFar: true });
+            for (const id of THREADS)
+              for (const { x, y, scale } of shipsOf(placeOf(map, id)))
+                for (const end of [-7, 7])
+                  expect(
+                    isInTheSea(map, { x: x + end * scale, y }),
+                    `${land} ${JSON.stringify(pair)} ${other} ${thread}`,
+                  ).toBe(true);
+          }
+  });
+
   it('keeps its water when the land comes out to a neighbour that lies far', () => {
     for (const [land, here, there, other] of [
       ['coast-west', 'south-west', 'west', 'lighthouse'],
@@ -124,7 +134,7 @@ describe('a port on a coast', () => {
       const map = mapOf({ land, here, there, other, thereFar: true });
       const ships = shipsOf(placeOf(map, 'here'));
       expect(ships).toHaveLength(3);
-      for (const ship of ships) expect(isDry(land, ship, map.bays)).toBe(false);
+      for (const ship of ships) expect(isInTheSea(map, ship)).toBe(true);
     }
   });
 
