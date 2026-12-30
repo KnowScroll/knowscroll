@@ -1,3 +1,4 @@
+import { standingValues } from './access.js';
 import { catalogueOf } from './catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import type { PgBoss } from 'pg-boss';
@@ -75,6 +76,7 @@ export function realSupply(
     [READ_EXPLORATION_SNAPSHOT, options.readExploration],
     ...identityScopeOwnerProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
     ...experienceEvidenceReadProviders().map((provider) => [provider.provide, provider.useValue] as const),
   ]);
   values.set(SUPPLY_PORTS, buildFromProviders(providers, SUPPLY_PORTS, values));

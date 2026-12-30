@@ -38,8 +38,6 @@ export const READ_OWN_FACET_SCROLLS = Symbol('geography.readFacetScrolls');
 export const PUBLISH_GEOGRAPHY_DELTA = Symbol('geography.publishDelta');
 export const SETTLE_QUIET = Symbol('geography.settleQuiet');
 export const SWEEP_QUIET = Symbol('geography.sweepQuiet');
-/** `MaterialGeographyChange` that does nothing for a person without the Universe. */
-export const MATERIAL_CHANGE_WITH_UNIVERSE = Symbol('geography.materialChangeWithUniverse');
 /** `MayBuildMap`. */
 export const MAY_BUILD_MAP = Symbol('geography.mayBuildMap');
 export const BUILD_WAITING_MAPS = Symbol('geography.buildWaitingMaps');

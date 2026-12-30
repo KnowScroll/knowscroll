@@ -83,11 +83,14 @@ export function scopeGuard(options: {
 /**
  * Express middleware right after `scopeGuard`: a route of a feature that the admitted person does not have (`routeFeatures`, D-522)
  * answers the 404 of a route that does not exist. A path the contract does not have goes on and finds no handler.
+ *
+ * It asks for the person's features on every route, also one that is always on: the handler may ask for them again inside the personal
+ * lock (is a Reel allowed, may a map be built), and then the answer is there. Only a route that needs a feature waits for a yes.
  */
-export function featureGate(options: { readonly readStanding: ReadStanding; readonly logEvent: LogEvent }) {
+function featureGate(options: { readonly readStanding: ReadStanding; readonly logEvent: LogEvent }) {
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
-    const needs = featuresOfPath(request.path);
-    if (needs === undefined || needs.length === 0) {
+    const needs = featuresOfPath(request.path) ?? [];
+    if (needs.length === 0 && !admitted.has(request)) {
       next();
       return;
     }
@@ -96,12 +99,28 @@ export function featureGate(options: { readonly readStanding: ReadStanding; read
       const standing = await options.readStanding(admittedCaller(request).accountId, { pool: true });
       has = needs.every((feature) => standing.features[feature] === 'on');
     } catch (error) {
-      sendFailure(response, error, options.logEvent);
-      return;
+      if (needs.length > 0) {
+        sendFailure(response, error, options.logEvent);
+        return;
+      }
+      has = true;
     }
     if (has) next();
     else refuse(response, 'NOT_FOUND');
   };
+}
+
+/** Puts both checks before the handlers, in their order. A process mounts them only through this, so none can be left out alone. */
+export function mountGuards(
+  app: { use(middleware: ReturnType<typeof scopeGuard>): unknown },
+  options: {
+    readonly callers: AuthenticatedCallers;
+    readonly readStanding: ReadStanding;
+    readonly logEvent: LogEvent;
+  },
+): void {
+  app.use(scopeGuard(options));
+  app.use(featureGate(options));
 }
 
 /** The caller the scope guard admitted for this request; throws (500) if the guard did not run. */

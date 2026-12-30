@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { makeEnqueueJob } from '@knowscroll/backend/infrastructure/jobs';
 import { fencePersonalRecording, makeWithPersonalScope } from '@knowscroll/backend/infrastructure/postgres';
 import { RECORDING_REASONING_HARNESS } from '@knowscroll/backend/reasoning';
@@ -63,6 +64,7 @@ export function workerParts(world: GeographyWorld, composerPolicy: 'v0' | 'v1' |
       ...composerProviders({ isOperator: () => false }, composerPolicy),
       ...contentProviders(),
     ].map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
   ]);
   const prepareBuffer = buildRecursively(
     composerBufferWorkerProviders({ withPersonalScope: SCOPE, workerConfig: WORKER_CONFIG }),

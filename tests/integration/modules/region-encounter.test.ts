@@ -1,4 +1,5 @@
 /** Authored CI mappings/geography only. No live semantic approval, model call or formation. */
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -96,6 +97,7 @@ describe('current canonical Region navigation (real PostgreSQL, Actions only)', 
         ),
       ],
       ...contentProviders().map((x) => [x.provide, x.useValue] as const),
+      ...standingValues(database.db),
       ...composerProviders({ isOperator: () => false }).map((x) => [x.provide, x.useValue] as const),
       ...identityScopeOwnerProviders().map((x) => [x.provide, x.useValue] as const),
     ]);
