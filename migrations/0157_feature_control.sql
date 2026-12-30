@@ -17,7 +17,9 @@
 -- Retention and erasure: a membership goes with the account and stays on "Clear exploration" (it says what the person may use, not what
 --   they explored). The history stays; deleting an account empties its account columns, and that is the only update it allows.
 -- Locking: a save locks `access.head`, then the accounts it adds (FOR SHARE), then writes. Account deletion never locks `access.head`.
--- Rollout: additive. The five features of today go to everybody, so nothing changes for anybody. An older process ignores the tables.
+-- Rollout: additive. The five features of today go to everybody, so nothing changes for anybody. An older process ignores the tables,
+--   and its account deletion does not name them: the references to an account then do the same work (cascade, set null), so going back
+--   one release never stops a deletion.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
@@ -39,7 +41,7 @@ create table access.changes (
   saved_at timestamptz not null default now(),
   -- An admin's save has the account until it is deleted; a command on the server has the shell user's name.
   actor_kind text not null check (actor_kind in ('admin', 'server')),
-  actor_account_id uuid references identity.accounts(id) on delete restrict,
+  actor_account_id uuid references identity.accounts(id) on delete set null,
   actor_name text check (char_length(actor_name) between 1 and 64),
   puts_back integer references access.changes(revision) on delete restrict,
   check ((actor_kind = 'server') = (actor_name is not null)),
@@ -48,7 +50,7 @@ create table access.changes (
 
 create table access.members (
   group_id text not null references access.groups(group_id) on delete restrict,
-  account_id uuid not null references identity.accounts(id) on delete restrict,
+  account_id uuid not null references identity.accounts(id) on delete cascade,
   added_at timestamptz not null default now(),
   added_in integer not null references access.changes(revision) on delete restrict,
   primary key (group_id, account_id)
@@ -80,7 +82,7 @@ create table access.change_items (
   -- No reference: the group may be deleted later, and its name at the time of the change stays readable.
   group_id text,
   group_name text,
-  account_id uuid references identity.accounts(id) on delete restrict,
+  account_id uuid references identity.accounts(id) on delete set null,
   -- 'on' and 'off', a word, a group's name, or null where there was no group or is none any more.
   before text,
   after text,

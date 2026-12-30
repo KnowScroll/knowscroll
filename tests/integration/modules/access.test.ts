@@ -157,6 +157,19 @@ describe('feature control (real database)', () => {
     });
   });
 
+  it('warns that putting back a new group takes away what was done with it since', async () => {
+    const helpers = randomUUID();
+    const made = await saved(group(helpers, 'Helpers'));
+    const filled = await saved(member(helpers, ravi));
+    const given = await saved({ thing: 'feature_group', feature: 'talk', groupId: helpers, to: true });
+    await saved(group(randomUUID(), 'Another'));
+    expect(await access.putBack(asha.accountId, made.revision)).toMatchObject({
+      status: 'saved',
+      laterChanges: [given.revision, filled.revision],
+    });
+    expect((await access.read.overview()).groups.map(({ groupId }) => groupId)).not.toContain(helpers);
+  });
+
   it('brings a deleted group back with its people and features, without those whose account is closed', async () => {
     const family = randomUUID();
     await saved(group(family, 'Family'), member(family, ravi), member(family, mina), {
@@ -249,6 +262,22 @@ describe('feature control (real database)', () => {
     await expect(sql`update access.change_items set after = 'x', account_id = null`.execute(db)).rejects.toThrow(
       'ACCESS_HISTORY_ONLY_GROWS',
     );
+  });
+
+  it('lets a release that does not know these tables delete an account, and keeps the history without the person', async () => {
+    const gone = await seedPerson(database.db);
+    await saved(member(ADMIN_GROUP_ID, gone));
+    const own = await access.change(gone.accountId, group(randomUUID(), 'Theirs'));
+    if (own.status !== 'saved') throw new Error(own.status);
+    const { db } = database;
+    await db.deleteFrom('identity.universes').where('account_id', '=', gone.accountId).execute();
+    await db.deleteFrom('identity.accounts').where('id', '=', gone.accountId).execute();
+    const { entries } = await access.read.history(asha.authority, { before: null, limit: 2 });
+    expect(entries).toMatchObject([
+      { revision: own.revision, by: { kind: 'admin', person: null }, items: [{ thing: 'group', after: 'Theirs' }] },
+      { items: [{ thing: 'member', person: null, before: false, after: true }] },
+    ]);
+    expect((await access.report()).admins).toBe(1);
   });
 
   it('shows a stored feature that the code no longer has as removed', async () => {
