@@ -31,7 +31,7 @@ export interface AccessTransaction {
   }): Promise<readonly SavedChange[]>;
   /** The saves after `revision` that changed one of the things it changed, newest first. */
   laterChangesOfSameThings(revision: number): Promise<readonly number[]>;
-  /** Stores what a plan changed, adds it to the history, and tells every API process after commit. */
+  /** Stores what a plan changed and adds it to the history. Returns the new revision. */
   save(change: {
     readonly after: AccessState;
     readonly items: readonly ChangedItem[];
