@@ -14,6 +14,19 @@ const withPages = (over: Readonly<Record<number, string>>): ToldStory => ({
 });
 const textsOf = ({ story }: ToldStory): string[] => story.paragraphs.map((each) => ('text' in each ? each.text : ''));
 
+describe('a doubt about words that nobody changed', () => {
+  it('stays when a later check lets them pass', async () => {
+    const { ask, asked } = scripted({ pages: {} }, allGood);
+    const story = { ...STORY, title: 'They were afraid of the lamp' };
+    const milder: typeof ask = (step, request) =>
+      ask(step, step.includes('refitted') ? { ...request, user: request.user.replaceAll('afraid', 'there') } : request);
+    const { told: now, verdicts } = await finishStory(milder, research, { ...TOLD, story }, STAGED, MANY);
+    expect(asked).toContain('facts-refitted');
+    expect(now.story.title).toBe(story.title);
+    expect(verdicts['p1']).toMatchObject({ verdict: 'false', why: expect.stringContaining('were afraid') as string });
+  });
+});
+
 describe('a page that gets its old words back in the last hand', () => {
   it('brings back the page that went, when only that one named somebody, and what is wrong further on is still found', async () => {
     const named = `${filler(4)} Henry Winstanley came.`;

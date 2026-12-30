@@ -1,4 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
+import { sentencesOf } from './fact-check.js';
 import { followWords } from './follow-words.js';
 import { pagesOf, type Page } from './pages.js';
 import { withRepeats, type Seen, type Verdict, type Verdicts } from './picture-check.js';
@@ -17,15 +18,36 @@ export interface Book {
   readonly doubts: Doubts;
 }
 
-/** What the checks of the facts found wrong and nobody could take out, by the page it stands on. One page can have several. */
-export type Doubts = Readonly<Record<string, readonly string[]>>;
+/** What the checks of the facts found wrong in one sentence. */
+export interface Doubt {
+  readonly sentence: string;
+  readonly found: string;
+}
+/** The doubts that nobody could take out, by the page they stand on. One page can have several. */
+export type Doubts = Readonly<Record<string, readonly Doubt[]>>;
+const eachOnce = (doubts: readonly Doubt[]): readonly Doubt[] => [
+  ...new Map(doubts.map((doubt) => [JSON.stringify([doubt.sentence, doubt.found]), doubt])).values(),
+];
 export const bothDoubts = (one: Doubts, other: Doubts): Doubts =>
   Object.fromEntries(
     [...new Set([...Object.keys(one), ...Object.keys(other)])].map((id) => [
       id,
-      [...new Set([...(one[id] ?? []), ...(other[id] ?? [])])],
+      eachOnce([...(one[id] ?? []), ...(other[id] ?? [])]),
     ]),
   );
+
+/** The doubts whose sentence is still told, on the page where it stands. That one more check lets such a sentence pass proves nothing. */
+function stillTold(story: WrittenStory, pages: readonly Page[], doubts: Doubts): Doubts {
+  const sentences = sentencesOf(story);
+  return Object.fromEntries(
+    pages.flatMap(({ id }, page) => {
+      // The title and the line under it stand on the first page.
+      const told = sentences.flatMap(({ at, text }) => ((typeof at === 'number' ? at : 0) === page ? [text] : []));
+      const left = (doubts[id] ?? []).filter(({ sentence }) => told.includes(sentence));
+      return left.length === 0 ? [] : [[id, left] as const];
+    }),
+  );
+}
 
 /** The same book in other words. `left` names the pages it still has by their old ids. Null when its pictures cannot follow. */
 export function retold(book: Book, story: WrittenStory, left: readonly string[]): Book | null {
@@ -46,15 +68,15 @@ export function retold(book: Book, story: WrittenStory, left: readonly string[])
     seen: moved(book.seen),
     verdicts: moved(book.verdicts),
     sketched: moved(book.sketched),
-    doubts: moved(book.doubts),
+    doubts: stillTold(story, pages, moved(book.doubts)),
   };
 }
 
 /** Whoever releases the story reads so much about one page, and no more. */
 const WHY_LETTERS = 2_000;
 /** What is wrong with the picture stands before what is wrong with the words. */
-function inDoubt(picture: Verdict | undefined, doubts: readonly string[]): Verdict {
-  const found = doubts.join(' ');
+function inDoubt(picture: Verdict | undefined, doubts: readonly Doubt[]): Verdict {
+  const found = doubts.map((doubt) => doubt.found).join(' ');
   const why =
     picture === undefined || picture.verdict === 'good'
       ? `The words are in doubt, not the picture: ${found}`

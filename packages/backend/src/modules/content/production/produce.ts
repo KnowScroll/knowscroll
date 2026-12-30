@@ -26,6 +26,7 @@ import { storeHeld, takesRevision } from './store-held.js';
 import { productionStore, storyLockOf, type ProductionRow, type ProductionStage } from './store.js';
 import type { ClosingRun, ProduceScrollResult, RoleReceipt } from './types.js';
 import { makeStoryStage, type StoryArmDependencies, type StoryStageOperations } from './story-making/story-stage.js';
+import { bundleOf } from './story-making/story-steps.js';
 import { STORY_REQUEST_BOUND } from './topics.js';
 
 export interface ProduceScrollDependencies {
@@ -81,9 +82,13 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
     return current.kind === 'entered' ? summary(current.value) : scopeRefused(row.id);
   }
 
-  /** Closes the reasoning runs a job used, in the transaction that ends it. */
-  async function closeRuns(scope: ProductionScopeTx, runs: readonly ClosingRun[]): Promise<void> {
+  /**
+   * Closes the reasoning runs a job used, in the transaction that ends it. What is still open then are questions of an earlier delivery that this
+   * one asked in other words, or had no need to ask.
+   */
+  async function closeRuns(scope: ProductionScopeTx, jobId: string, runs: readonly ClosingRun[]): Promise<void> {
     for (const run of runs) await deps.harness.closeProductionRun(scope, run);
+    await deps.harness.cancelLeftRuns(scope, bundleOf(jobId));
   }
 
   /**
@@ -103,7 +108,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       const current = await store.lock(tx, row.id);
       if (current.state !== expectedStage) return summary(current);
       // An attempt of unknown outcome keeps its run open, so nothing resends it.
-      if (state !== 'unknown') await closeRuns(scope, runs);
+      if (state !== 'unknown') await closeRuns(scope, row.id, runs);
       await store.finish(tx, row.id, expectedStage, state, [
         ...receipts,
         ...codes.slice(0, 32).map((code) => ({ role: 'checks' as const, kind: state, code })),
@@ -192,7 +197,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       return inAdmissionTransaction(tx, async (admissionTx) => {
         const asset = await admission.lockAsset(admissionTx, subject.identity.assetId);
         if (!takesRevision(asset, row.target_revision)) {
-          await closeRuns(scope, [{ runId: writerRunId, state: 'failed' }, ...alsoClose]);
+          await closeRuns(scope, row.id, [{ runId: writerRunId, state: 'failed' }, ...alsoClose]);
           await store.finish(tx, row.id, 'writer', 'rejected', [
             ...receipts,
             { role: 'checks', kind: 'rejected', code: 'asset_conflict' },
@@ -207,7 +212,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
           async () => {
             // The job names the run only now that publication has completed.
             if (writerRunId !== current.writer_run_id) await store.useWriterRun(tx, row.id, writerRunId);
-            await closeRuns(scope, alsoClose);
+            await closeRuns(scope, row.id, alsoClose);
             await storeHeld({ admission, jobs: store }, tx, admissionTx, {
               job: row,
               assetId: subject.identity.assetId,

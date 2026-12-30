@@ -107,6 +107,9 @@ const MOST_LOST = 2;
 /** What the provider says about the question itself. The same question gets the same answer, however often it is asked. */
 const WRONG_QUESTION = /^(?:HTTP_4(?:00|13|22)(?:_|$)|REQUEST_|PICTURE_MISSING$)/u;
 
+/** How the context of every run of a job begins. By this the ones that nobody asks for any more are found when the job ends. */
+export const bundleOf = (jobId: string): string => `story:${jobId}:`;
+
 /** The name of a try among the runs of a job. The first two have the names they always had, so that a story under way keeps its answers. */
 const tryName = (number: number): string => (number === 1 ? '' : number === 2 ? ':again' : `:again-${String(number)}`);
 
@@ -146,6 +149,12 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
   const answered: AskedStep[] = [];
   const opened = new Map<string, ClosingRun>();
   const lost = new Set<string>();
+  /**
+   * The runs that gave an earlier delivery nothing. They are closed with the job, and take no room from its questions: a provider that was away,
+   * or a model that has changed, is no fault of the story.
+   */
+  const past = new Map<string, ClosingRun>();
+  const left = (): number => STORY_REQUEST_BOUND - opened.size - lost.size;
 
   /**
    * One question. A story is some eighty questions, and neither a lost answer nor an hour without the provider may throw the others away. So a
@@ -166,10 +175,9 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
     for (let number = 1; ; number += 1) {
       const runId =
         step === 'plan' && number === 1 ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${tryName(number)}`);
-      if (!opened.has(runId) && !lost.has(runId) && opened.size + lost.size >= STORY_REQUEST_BOUND)
-        throw new BoundReached();
+      if (!opened.has(runId) && !lost.has(runId) && left() <= 0) throw new BoundReached();
       if (await job.usedUp(runId)) {
-        opened.set(runId, { runId, state: 'failed' });
+        if (!opened.has(runId)) past.set(runId, { runId, state: 'failed' });
         continue;
       }
       const pause = WAITS_MS[lostHere + failedHere - 1];
@@ -196,7 +204,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
             ...role,
           },
           context: {
-            bundleRef: `story:${job.id}:${step}`,
+            bundleRef: `${bundleOf(job.id)}${step}`,
             items: items.map((text, index) => ({
               ref: `${step}:${String(index + 1)}`,
               kind: 'story_step',
@@ -216,7 +224,11 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       // An earlier delivery asked this in other bytes: a photograph differs by a few dots, or the model has changed since. Its answer is not given back.
       const inOtherBytes = outcome.kind === 'refused' && outcome.reason === 'request_mismatch';
       const wasLost = outcome.kind === 'unknown' || (inOtherBytes && (await job.lost(runId)));
-      if (inOtherBytes && !wasLost) continue;
+      if (inOtherBytes && !wasLost) {
+        opened.delete(runId);
+        past.set(runId, { runId, state: 'failed' });
+        continue;
+      }
       if (wasLost) {
         opened.delete(runId);
         lost.add(runId);
@@ -254,8 +266,8 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       return output?.text ?? '';
     },
     answered: () => answered,
-    opened: () => [...opened.values()],
-    left: () => STORY_REQUEST_BOUND - opened.size - lost.size,
+    opened: () => [...opened.values(), ...past.values()],
+    left,
   };
 }
 

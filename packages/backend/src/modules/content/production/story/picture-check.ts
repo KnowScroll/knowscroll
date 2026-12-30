@@ -165,18 +165,20 @@ export function readVerdicts(reply: string, asked: readonly string[]): StepResul
   return { ok: false, faults: [{ at: missing.join(', '), problem: 'this picture has no verdict' }] };
 }
 
-const countOf = (verdicts: Verdicts, ...kinds: readonly Verdict['verdict'][]): number =>
-  Object.values(verdicts).filter(({ verdict }) => kinds.includes(verdict)).length;
+/** Nobody may see such a picture beside these words. A weak one only says too little. */
+export const isWrong = ({ verdict }: Verdict): boolean => verdict === 'false' || verdict === 'unreadable';
+export const isWeak = ({ verdict }: Verdict): boolean => verdict === 'weak';
+const countOf = (verdicts: Verdicts, is: (verdict: Verdict) => boolean): number =>
+  Object.values(verdicts).filter(is).length;
 
 /** The rule a Scroll is shown by: nothing false, nothing unreadable, and at most two weak pictures. */
 const WEAK_ALLOWED = 2;
-/** How many pictures would have to be gone or right before a story is publishable. */
-export const tooManyBy = (verdicts: Verdicts): number =>
-  countOf(verdicts, 'false', 'unreadable') + Math.max(0, countOf(verdicts, 'weak') - WEAK_ALLOWED);
-export const arePublishable = (verdicts: Verdicts): boolean => tooManyBy(verdicts) === 0;
+/** How many weak pictures a story has beyond the ones it may have. */
+export const weakBeyond = (verdicts: Verdicts): number => Math.max(0, countOf(verdicts, isWeak) - WEAK_ALLOWED);
+export const arePublishable = (verdicts: Verdicts): boolean =>
+  countOf(verdicts, isWrong) === 0 && weakBeyond(verdicts) === 0;
 /** Smaller is better: of two stagings the one with fewer false pictures is kept, whatever else changed. */
-export const badness = (verdicts: Verdicts): number =>
-  countOf(verdicts, 'false', 'unreadable') * 10 + countOf(verdicts, 'weak');
+export const badness = (verdicts: Verdicts): number => countOf(verdicts, isWrong) * 10 + countOf(verdicts, isWeak);
 
 /** What the eye found, in the words and at the places a repair understands. */
 export function pictureFaults(staging: Staging, seen: Seen, verdicts: Verdicts): readonly Fault[] {

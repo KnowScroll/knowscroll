@@ -71,11 +71,12 @@ function pictureWriter(ask: Ask, input: StageWriterInput): WritePictures {
     return askOnce(ask, {
       name,
       request,
-      read: (answer, isLast) => {
-        const read = readPictures(answer, input, isLast ? 'drawable' : slips);
+      read: (answer) => {
+        const read = readPictures(answer, input, slips);
         slips = 'none';
         return read;
       },
+      settle: (answer) => readPictures(answer, input, 'drawable'),
       mend: (answer, faults) => askToMendPictures(input, answer, faults),
       lay: layPictures,
       ...how,

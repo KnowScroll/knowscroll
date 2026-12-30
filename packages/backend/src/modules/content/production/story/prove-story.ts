@@ -1,6 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { EvidencePassage } from '../evidence.js';
-import { askOnce, NoVerdict, type Answered, type Ask } from './ask.js';
+import { allOf, askOnce, NoVerdict, type Answered, type Ask } from './ask.js';
 import { askExpertAgain, askForExpert, readExpert, together } from './expert-read.js';
 import { askForFacts, askToMendFacts, factFaults, readFacts, sentencesOf, type Unproven } from './fact-check.js';
 import type { StepResult } from './step.js';
@@ -42,7 +42,7 @@ async function examine(ask: Ask, name: string, story: WrittenStory, input: Story
     });
     return verdictOf(step, answered);
   });
-  const found = await Promise.all([facts, ...experts]);
+  const found = await allOf([facts, ...experts]);
   return { unproven: together(...found), ...wordFaults(story, input) };
 }
 

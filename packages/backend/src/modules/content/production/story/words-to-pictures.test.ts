@@ -16,7 +16,7 @@ const story: WrittenStory = {
   ],
 };
 const ALL = new Set(pagesOf(story).map(({ id }) => id));
-const FIT: FitTask = { round: 'fit', may: ALL, mayGo: ALL, mustGo: 0 };
+const FIT: FitTask = { round: 'fit', may: ALL, mayGo: ALL, mustGo: new Set(), leastGone: 0 };
 const read = (pages: object, more: object = {}, strictly = true, task: Partial<FitTask> = {}) =>
   readFit(JSON.stringify({ pages, ...more }), story, { ...FIT, ...task }, strictly);
 const problems = (result: ReturnType<typeof read>): string =>
@@ -76,15 +76,21 @@ describe('the last hand on the words', () => {
     expect(result.ok ? result.value.story.paragraphs.slice(3, 5) : []).toMatchObject([{ text: 'Page 0.' }, right]);
   });
   it('takes out as many pages as have to go, and only the ones that may', () => {
-    const task = { mayGo: new Set(['p4', 'p6', 'p7']), mustGo: 2 };
+    const task = { mayGo: new Set(['p4', 'p6', 'p7']), leastGone: 2 };
     expect(problems(read({ p4: null }, {}, true, task))).toContain('1 pages went; at least 2 have to');
     expect(problems(read({ p4: null, p5: null, p6: null }, {}, true, task))).toBe('this page stays');
     expect(read({ p4: null, p6: null }, {}, true, task)).toMatchObject({
       ok: true,
       value: { left: ['p1', 'p2', 'p3', 'p5', 'p7', 'p8', 'p9', 'p10'] },
     });
-    // At last one page fewer is better than none.
-    expect(read({ p4: null, p5: null }, {}, false, task)).toMatchObject({ value: { left: { length: 9 } } });
+    // The words that such an answer has for the other pages belong to a story that did not come about.
+    expect(read({ p4: null, p5: null }, {}, false, task)).toMatchObject({ ok: false });
+  });
+  it('keeps no page that is wrong for one that only says too little', () => {
+    const task = { mayGo: new Set(['p4', 'p6', 'p7']), mustGo: new Set(['p4']), leastGone: 2 };
+    expect(problems(read({ p6: null, p7: null }, {}, true, task))).toBe('this page has to go: answer null for it');
+    expect(read({ p6: null, p7: null }, {}, false, task)).toMatchObject({ ok: false });
+    expect(read({ p4: null, p7: null }, {}, true, task)).toMatchObject({ ok: true, value: { left: { length: 8 } } });
   });
   it('understands an answer whose last bracket is missing, and a title that stands in the wrong place', () => {
     const reply = '{"pages": {"p4": {"text": "It is dark."}, "dek": "A steamer passed in the night."}';

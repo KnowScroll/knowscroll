@@ -12,7 +12,7 @@ import { heavyWords } from './word-faults.js';
  * The last hand on the words. A picture is stiff: it shows what our box of drawings holds. Words are not. So when the pictures are finished,
  * each page is told again as the moment that its picture shows.
  */
-export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v5';
+export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v6';
 
 const LEAST_PAGES = STORY_LIMITS.paragraphs.least;
 
@@ -70,19 +70,31 @@ export interface FittingInput extends StoryWriterInput {
  * eight pages that are right is better than one with eleven of which three are not.
  */
 export type FitRound = 'fit' | 'refit' | 'shorten';
-/** What the reply may do. `may` names the pages whose words may change and `mayGo` the ones that may go; at least `mustGo` of these have to. */
+/**
+ * What the reply may do. `may` names the pages whose words may change and `mayGo` the ones that may go. Of these the ones in `mustGo` have to,
+ * and `leastGone` in all.
+ */
 export interface FitTask {
   readonly round: FitRound;
   readonly may: ReadonlySet<string>;
   readonly mayGo: ReadonlySet<string>;
-  readonly mustGo: number;
+  readonly mustGo: ReadonlySet<string>;
+  readonly leastGone: number;
 }
 const STILL_WRONG = `
 
 These words were fitted to their pictures once. The pages with a "wrong" still do not fit. Change only these. Tell of such a page the one thing that its picture does show; when that is nothing that the story needs, answer null for it.`;
-const TOO_MANY_WRONG = ({ mayGo, mustGo }: FitTask): string => `
+function whatGoes({ mayGo, mustGo, leastGone }: FitTask): string {
+  const others = [...mayGo].filter((id) => !mustGo.has(id)).join(', ');
+  const more = String(leastGone - mustGo.size);
+  const wrong = `These pages go: ${[...mustGo].join(', ')}.`;
+  if (leastGone === mustGo.size) return wrong;
+  if (mustGo.size === 0) return `At least ${more} of these pages go, the ones that the story needs least: ${others}.`;
+  return `${wrong} At least ${more} of these go too, the ones that the story needs least: ${others}.`;
+}
+const TOO_MANY_WRONG = (task: FitTask): string => `
 
-These words were fitted to their pictures twice, and too many pages still have a "wrong". Now the story gets shorter. At least ${String(mustGo)} of these pages go: ${[...mayGo].join(', ')}. Answer null for the ones that the story needs least, and first of all for the ones that are false or unreadable. No other page goes. Then read what is left as somebody who never saw them. When a page needs something that went (who somebody is, what a thing is, why it happens), say it there in half a sentence: only for that may a page get longer. Change nothing else.`;
+These words were fitted to their pictures twice, and too many pages still have a "wrong". Now the story gets shorter. ${whatGoes(task)} Answer null for each page that goes. No other page goes. Then read what is left as somebody who never saw them. When a page needs something that went (who somebody is, what a thing is, why it happens), say it there in half a sentence: only for that may a page get longer. Change nothing else.`;
 function taskLines(task: FitTask): string {
   switch (task.round) {
     case 'fit':
@@ -159,15 +171,22 @@ function leftOf(pages: readonly Page[], said: ReadonlyMap<string, Said>): readon
   return pages.filter((page) => said.get(page.id) !== 'goes');
 }
 
-function faultsOf(pages: readonly Page[], said: ReadonlyMap<string, Said>, mustGo: number): readonly Fault[] {
+function faultsOf(
+  pages: readonly Page[],
+  said: ReadonlyMap<string, Said>,
+  { mustGo, leastGone }: FitTask,
+): readonly Fault[] {
   const left = leftOf(pages, said);
   const gone = pages.length - left.length;
   return [
-    ...(gone < mustGo
+    ...left
+      .filter(({ id }) => mustGo.has(id))
+      .map(({ id }) => ({ at: `pages.${id}`, problem: 'this page has to go: answer null for it' })),
+    ...(gone < leastGone
       ? [
           {
             at: 'pages',
-            problem: `${String(gone)} pages went; at least ${String(mustGo)} have to: answer null for them`,
+            problem: `${String(gone)} pages went; at least ${String(leastGone)} have to: answer null for them`,
           },
         ]
       : []),
@@ -188,22 +207,22 @@ function faultsOf(pages: readonly Page[], said: ReadonlyMap<string, Said>, mustG
   ];
 }
 
-const withoutItsFaults = (pages: readonly Page[], said: ReadonlyMap<string, Said>): ReadonlyMap<string, Said> => {
+function withoutItsFaults(
+  pages: readonly Page[],
+  said: ReadonlyMap<string, Said>,
+  task: FitTask,
+): ReadonlyMap<string, Said> {
   const sound = new Map([...said].filter(([, each]) => typeof each !== 'object' || !('problem' in each)));
-  // Where too many pages would go, or the wrong ones, none goes.
-  return faultsOf(pages, sound, 0).length === 0 ? sound : new Map([...sound].filter(([, each]) => each !== 'goes'));
-};
+  // Where too many pages would go, or too few, or the wrong ones, none goes.
+  return faultsOf(pages, sound, task).length === 0 ? sound : new Map([...sound].filter(([, each]) => each !== 'goes'));
+}
 
 /**
  * The story with the words of the reply. `strictly`, everything wrong is told, for a repair. Otherwise a page keeps its old words where its
  * new ones are no good, so that one bad page does not cost the others. A quotation goes or stays as it is.
  */
-export function readFit(
-  reply: string,
-  story: WrittenStory,
-  { may, mayGo, mustGo }: FitTask,
-  strictly: boolean,
-): StepResult<Fitted> {
+export function readFit(reply: string, story: WrittenStory, task: FitTask, strictly: boolean): StepResult<Fitted> {
+  const { may, mayGo } = task;
   const json = readJsonReply(reply);
   if (!json.ok) return json;
   const parsed = Reply.safeParse(json.value);
@@ -217,10 +236,12 @@ export function readFit(
       return [[page.id, saidOf(page, value, mayGo)]];
     }),
   );
-  const faults = faultsOf(pages, all, mustGo);
+  const faults = faultsOf(pages, all, task);
   if (strictly && faults.length > 0) return { ok: false, faults };
-  const said = withoutItsFaults(pages, all);
+  const said = withoutItsFaults(pages, all, task);
   const left = leftOf(pages, said);
+  // Its other words were written for a story without the pages that had to go.
+  if (pages.length - left.length < task.leastGone) return { ok: false, faults };
   const paragraphs = story.paragraphs.flatMap((paragraph, index) => {
     const now = said.get(pages[index]?.id ?? '');
     if (now === 'goes') return [];

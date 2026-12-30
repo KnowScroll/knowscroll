@@ -53,6 +53,8 @@ export type ProductionRunAccounting =
 /** Named read port, callable only with a live production capability at the run's current generation. */
 export type ReadProductionRunAccounting = (scope: ProductionScopeTx, runId: string) => Promise<ProductionRunAccounting>;
 
+export type CancelLeftRuns = (scope: ProductionScopeTx, bundlePrefix: string) => Promise<number>;
+
 /** Same execution engine and configured transport, with a separately enabled nonpersonal boundary. */
 export interface ProductionReasoningHarness {
   /** At most 32 attempt identities and reported usage, under the current root; no private payload fields. */
@@ -63,4 +65,9 @@ export interface ProductionReasoningHarness {
     scope: ProductionScopeTx,
     run: { readonly runId: string; readonly state: 'completed' | 'failed' | 'cancelled' },
   ): Promise<'closed' | 'not_open'>;
+  /**
+   * Cancels, in the transaction that ends a job, every run of it that is still open: the ones whose context bundle begins with this. One with an
+   * attempt whose end nobody knows (`reserved`, `dispatched`, `unknown`) stays open. Returns how many it cancelled.
+   */
+  readonly cancelLeftRuns: CancelLeftRuns;
 }

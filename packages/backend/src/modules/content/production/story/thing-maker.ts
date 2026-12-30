@@ -71,7 +71,9 @@ const refused = (problem: string): StepResult<Drawing> => ({ ok: false, faults: 
 /** What a program drew, as it is kept, or what is wrong with it. */
 export function readThing(recorded: Recorded, { id, thing, thread }: ThingToMake): StepResult<Drawing> {
   if (recorded.kind === 'stopped') return refused(`it stops: ${recorded.why}`);
-  const marks = toStillMarks(replay(recorded.pictures[0] ?? []));
+  const drawn = replay(recorded.pictures[0] ?? []);
+  if (drawn.tooMuch !== null) return refused(drawn.tooMuch);
+  const marks = toStillMarks(drawn);
   if (marks.length < LEAST_MARKS) return refused('there is next to nothing on the sheet');
   if (marks.length > MARKS_OF_THING)
     return refused(`it draws ${String(marks.length)} shapes; at most ${String(MARKS_OF_THING)}, so make it simpler`);

@@ -1,5 +1,5 @@
 import { SKETCH_SHEET } from '@knowscroll/scroll-model/stage';
-import { askOnce, NoVerdict, type Ask } from '../ask.js';
+import { allOf, askOnce, NoVerdict, type Ask } from '../ask.js';
 import { readVerdicts, type Verdicts } from '../picture-check.js';
 import type { StoryToShow } from '../stage-writer.js';
 import { askedAgain, type StepRequest, type StepResult } from '../step.js';
@@ -93,7 +93,7 @@ export async function checkSketches(
 ): Promise<Verdicts> {
   const pages = Object.entries(sketched);
   const sketches = [...new Set(pages.map(([, { sketch }]) => sketch))];
-  const verdicts = await Promise.all(
+  const verdicts = await allOf(
     sketches.map(async (sketch, index) => {
       const drawn = pages.filter(([, each]) => each.sketch === sketch);
       const request = askWhetherSketchIsRight(story, drawn, drawn[0]?.[1].program ?? '');

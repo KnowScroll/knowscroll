@@ -125,6 +125,24 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
     expect(await openRuns()).toBe(0);
   });
 
+  it('leaves no run open when the pictures are described in other words after a stop', async () => {
+    const first = maker((user) =>
+      stepOf(user).startsWith('right-fitted') ? { kind: 'server_error' } : answerWithNewThing(user),
+    );
+    expect(await first.make()).toMatchObject({ outcome: 'paused' });
+    const text = Array.from({ length: 14 }, (_, page) => `p${String(page + 1)} | a black carriage | nothing`).join(
+      '\n',
+    );
+    const second = maker(answerWithNewThing, { eye: { kind: 'success', text } });
+    expect(await second.make(true)).toMatchObject({ outcome: 'published' });
+    // The questions after the new look are new ones, and nobody asks for the answers of the old ones again.
+    expect(second.asked.filter((step) => first.asked.includes(step) && !step.startsWith('seen-'))).not.toEqual([]);
+    expect(await openRuns()).toBe(0);
+    const { rows } = await sql<{ state: string }>`
+      select distinct state from reasoning.production_runs order by state`.execute(database.db);
+    expect(rows.map(({ state }) => state)).toEqual(['cancelled', 'completed', 'failed']);
+  });
+
   it('counts a look whose answer was lost, although the photograph is another when it goes on', async () => {
     const blind = maker(answerWithNewThing, { eye: { kind: 'timeout_after_dispatch' } });
     const stop = new AbortController();

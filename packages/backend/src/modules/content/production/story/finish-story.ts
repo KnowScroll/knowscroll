@@ -6,7 +6,7 @@ import { comparedAgain, isNewIn } from './compare-again.js';
 import { fitted, mayGoFrom } from './fit-words.js';
 import { chosenFor, type StoryResearch, type ToldStory } from './make-story.js';
 import { pagesOf } from './pages.js';
-import { arePublishable, badness, type Verdict, type Verdicts } from './picture-check.js';
+import { arePublishable, badness, isWrong, type Verdicts } from './picture-check.js';
 import type { StagedPages } from './stage-story.js';
 import type { StoryPlan } from './story-plan.js';
 import { joined, STORY_LIMITS, type WrittenStory } from './story-writer.js';
@@ -49,7 +49,7 @@ async function fittedAndCompared({ ask, research, plan, left, isRight }: Making,
 
 /** Eight pages that are right are a better story than eleven of which three are not: the ones it needs least go, and their neighbours are put right. */
 async function shortened({ ask, research, plan, left, isRight }: Making, book: Book): Promise<Book> {
-  if (mayGoFrom(book).mustGo === 0 || left() < ROOM.lastHand) return book;
+  if (mayGoFrom(book).leastGone === 0 || left() < ROOM.lastHand) return book;
   return orAsBefore(book, async () => {
     const fit = await fitted(ask, research, plan, book, 'shorten');
     const compared = await comparedAgain(ask, plan, fit.after, 'shortened', isNewIn(fit.before));
@@ -58,7 +58,6 @@ async function shortened({ ask, research, plan, left, isRight }: Making, book: B
   });
 }
 
-const isWrong = ({ verdict }: Verdict): boolean => verdict === 'false' || verdict === 'unreadable';
 /** What may stand under one picture when the other one was wrong. It is long for a page, and better than something false. */
 const MOST_WORDS_OF_TWO = 70;
 

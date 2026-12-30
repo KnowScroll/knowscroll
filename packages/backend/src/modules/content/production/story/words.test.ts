@@ -110,6 +110,15 @@ describe('the words step', () => {
     const mended = readWords(layWords(before, JSON.stringify({ paragraphs: { 0: good } })));
     expect(mended).toMatchObject({ ok: true, value: { paragraphs: { 0: good, 1: { text: filler(0) } } } });
   });
+  it('keeps what a repaired paragraph showed and rested on, when the repair says nothing of it', () => {
+    const before = JSON.stringify(story(good));
+    const text = 'The lamp was dark that night.';
+    const mended = readWords(layWords(before, JSON.stringify({ paragraphs: { 0: { text, strong: [] } } })));
+    expect(mended).toMatchObject({
+      ok: true,
+      value: { paragraphs: { 0: { text, cites: good.cites, see: good.see } } },
+    });
+  });
   it('knows a small number in either writing, and no copy in a long name', () => {
     expect(wrongFigures('It ticked five times a second.', ['It runs at 5 ticks per second.'])).toEqual([]);
     expect(wrongFigures('It ticked five times a second.', ['It runs at 5.5 ticks per second.'])).toEqual(['five']);

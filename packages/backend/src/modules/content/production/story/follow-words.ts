@@ -1,6 +1,7 @@
 import { checkStaging, saysNumber, saysWords } from '@knowscroll/scroll-model/admission';
 import type { Course, SceneBeat, Staging } from '@knowscroll/scroll-model/stage';
 import type { Page } from './pages.js';
+import { withHolds } from './stage-fit.js';
 
 /** The pictures of a story whose words have changed since: pages went, ids moved up, a number is not said any more. */
 type Stage = Staging['stages'][number];
@@ -24,7 +25,7 @@ function withoutHeld(stage: Scene, gone: ReadonlySet<string>): readonly SceneBea
   });
 }
 
-/** What changed in a picture that goes has still happened when the next one is seen. */
+/** What changed in a picture that goes has still happened when the next one is seen. Two equal ones that stood on both sides of it are one that stays. */
 function sceneWithout(stage: Scene, gone: ReadonlySet<string>): Scene {
   let passed: Pick<SceneBeat, 'now' | 'light' | 'weather'> = {};
   const beats = withoutHeld(stage, gone).flatMap((beat): SceneBeat[] => {
@@ -38,7 +39,7 @@ function sceneWithout(stage: Scene, gone: ReadonlySet<string>): Scene {
     passed = gone.has(beat.p) ? changed : {};
     return gone.has(beat.p) ? [] : [{ ...beat, ...changed }];
   });
-  return { ...stage, beats };
+  return withHolds({ ...stage, beats });
 }
 
 /** A course that says "as in the third picture" says so of a place that may have moved up, or of a picture that is gone. */

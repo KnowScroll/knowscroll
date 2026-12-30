@@ -1,4 +1,4 @@
-import type { Ask } from './ask.js';
+import { allOf, type Ask } from './ask.js';
 import type { Book } from './book.js';
 import { comparePictures } from './compare-pictures.js';
 import type { Page } from './pages.js';
@@ -21,7 +21,7 @@ export async function comparedAgain(
   const fresh = pages.filter((page) => !page.quote && isNew(page)).map(({ id }) => id);
   const asked = fresh.filter((id) => !(id in book.sketched));
   const sketched = Object.fromEntries(Object.entries(book.sketched).filter(([id]) => fresh.includes(id)));
-  const [compared, checked] = await Promise.all([
+  const [compared, checked] = await allOf([
     comparePictures(ask, `right-${round}`, { input, staging: book.staging, asked, seen: book.seen }, READERS),
     checkSketches(ask, `right-sketch-${round}`, input, sketched),
   ]);

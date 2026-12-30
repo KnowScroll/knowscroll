@@ -231,13 +231,13 @@ const Mend = z.strictObject({
 /** A whole new list, or only the places that change. */
 const layOver = (old: readonly unknown[], changes: z.infer<typeof Changes> | undefined): readonly unknown[] =>
   Array.isArray(changes) ? changes : old.map((each, index) => changes?.[String(index)] ?? each);
-const Seen = z.looseObject({ see: z.string() });
-/** A paragraph that was put right and says nothing new about what there is to see, still shows what it showed. */
-function stillSeen(old: readonly unknown[], now: readonly unknown[]): readonly unknown[] {
+const Kept = z.object({ see: z.string(), cites: z.array(z.string()) }).partial();
+/** A paragraph that was put right and says nothing new about what there is to see, or what it rests on, still has what it had. */
+function withWhatItHad(old: readonly unknown[], now: readonly unknown[]): readonly unknown[] {
   if (now.length !== old.length) return now;
   return now.map((each, index) => {
-    const before = Seen.safeParse(old[index]);
-    return before.success && typeof each === 'object' && each !== null ? { see: before.data.see, ...each } : each;
+    const before = Kept.safeParse(old[index]);
+    return before.success && typeof each === 'object' && each !== null ? { ...before.data, ...each } : each;
   });
 }
 
@@ -250,7 +250,7 @@ export function layWords(before: string, reply: string): string {
   return JSON.stringify({
     ...base.data,
     ...rest,
-    paragraphs: stillSeen(base.data.paragraphs, layOver(base.data.paragraphs, paragraphs)),
+    paragraphs: withWhatItHad(base.data.paragraphs, layOver(base.data.paragraphs, paragraphs)),
     questions: layOver(base.data.questions, questions),
   });
 }

@@ -110,6 +110,9 @@ itself fails `schema-structure.test.ts`, instead of silently masking every path.
   once and `not_open` after (that is the applier's idempotency token; the run's fence is recorded
   for audit only). A run admitted at one privacy epoch answers `run_mismatch` under another: it never
   continues, and never returns output, across a reset.
+- **A job of many runs closes what is left of them** (production only): `cancelLeftRuns(scope, bundlePrefix)`
+  cancels every run still admitted whose `bundleRef` begins with the prefix, in the transaction that ends
+  the job. A run with a `reserved`, `dispatched` or `unknown` attempt stays open.
 - **Queue settings for a job that calls `propose`.** A job's `expireInSeconds` must exceed everything
   one delivery can do: per attempt the quota preflight (10 s) plus the request deadline
   (`KS_MINIMAX_REQUEST_TIMEOUT_MS`, default 240 s, at most 300 s) plus the database waits (each

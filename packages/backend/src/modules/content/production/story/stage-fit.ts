@@ -68,7 +68,7 @@ const samePicture = (one: SceneBeat, other: SceneBeat): boolean =>
   JSON.stringify({ ...one, p: '' }) === JSON.stringify({ ...other, p: '' });
 
 /** A picture asked for twice in a row is the picture that stays, and `hold` says so. The writer is told that every page has a picture of its own. */
-const withHolds = (stage: SceneStage): SceneStage => ({
+export const withHolds = (stage: SceneStage): SceneStage => ({
   ...stage,
   beats: stage.beats.map((beat, index): SceneBeat => {
     const before = stage.beats[index - 1];

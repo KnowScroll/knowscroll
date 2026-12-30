@@ -187,6 +187,43 @@ describe('the first pictures of a story whose words are proven', () => {
     });
   });
 
+  /** The second picture closer, sent as nothing but what changed. */
+  const CLOSER = mend('close');
+  const nobody = JSON.stringify({
+    stages: {
+      0: {
+        beats: [
+          { p: 'p1', shot: 'alone', main: 'lamp' },
+          { p: 'p2', shot: 'alone', main: 'nobody' },
+        ],
+      },
+    },
+  });
+  const repaired = async (...answers: readonly string[]) => {
+    const { ask, eyes, asked, requests } = scripted({
+      pictures: STILL,
+      ...Object.fromEntries(REPAIRS.map((step, at) => [step, answers[at] ?? '{}'])),
+      'right-0': GOOD,
+    });
+    return { made: await stageStory(ask, eyes, TOLD), asked, requests };
+  };
+
+  it('take a repair that says only what changed, also after one that nobody could read', async () => {
+    const { made, asked, requests } = await repaired('', CLOSER);
+    expect(made).toMatchObject({ staging: { stages: [{ beats: [{ shot: 'alone' }, { shot: 'close' }] }] } });
+    expect(asked.slice(0, 4)).toEqual(['pictures', ...REPAIRS.slice(0, 2), 'right-0']);
+    // The one that is no answer is dropped, and the same is asked once more.
+    expect(requests.get('pictures-mended-again')).toBe(requests.get('pictures-mended'));
+  });
+
+  it.each([
+    ['cannot be read', ''],
+    ['breaks something else', nobody],
+  ])('are the ones that could be drawn, when the last repair %s', async (_, last) => {
+    const { made } = await repaired('{}', '{}', '{}', last);
+    expect(made).toMatchObject({ kind: 'staged', staging: { stages: [{ beats: [{ p: 'p1' }, { p: 'p2' }] }] } });
+  });
+
   it('may leave out a year, which nothing but the check of it needs', async () => {
     const story = { ...TOLD.story, title: 'The lamp of 1900' };
     const { ask, eyes, requests } = scripted({

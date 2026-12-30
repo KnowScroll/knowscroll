@@ -1,5 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, NoVerdict, type Ask } from './ask.js';
+import { allOf, askOnce, NoVerdict, type Ask } from './ask.js';
 import { askedAgain } from './step.js';
 import { askWhetherRight, readVerdicts, worseOf, type Seen, type Verdicts } from './picture-check.js';
 import type { Reader } from './picture-readers.js';
@@ -24,7 +24,7 @@ export async function comparePictures(
   readers: readonly Reader[],
 ): Promise<Verdicts> {
   if (asked.length === 0) return {};
-  const verdicts = await Promise.all(
+  const verdicts = await allOf(
     readers.map(async (reader) => {
       const request = askWhetherRight(input, staging, asked, seen, reader);
       const { result } = await askOnce(ask, {

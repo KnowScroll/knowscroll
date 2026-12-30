@@ -45,8 +45,10 @@ import { askingInPlainWords, type PlainQuestion } from './plain-words.js';
 import { makeAttemptLedger } from './postgres-ledger.js';
 import { makeProductionAttemptLedger } from './postgres-production-ledger.js';
 import { makeRejectedAnswerReader } from './postgres-rejected-answers.js';
+import { cancelLeftRuns } from './cancel-left-runs.js';
 import { readProductionRunAccounting } from './production-accounting.js';
 import type {
+  CancelLeftRuns,
   ReadProductionRunAccounting,
   ProductionAuthority,
   ProductionReasoningHarness,
@@ -292,6 +294,7 @@ export function personalRecordingReasoningProviders(
 /** Production execution ports plus one deliberately payload-free accounting read. */
 type ProductionHarnessPorts = ExecutionPorts<ProductionAuthority, ProductionScopeTx> & {
   readonly readProductionRunAccounting: ReadProductionRunAccounting;
+  readonly cancelLeftRuns: CancelLeftRuns;
 };
 
 /** Concrete production wiring; no provider or storage selection is available to role modules. */
@@ -308,6 +311,7 @@ export function postgresProductionHarnessPorts(options: {
 }): ProductionHarnessPorts {
   return {
     readProductionRunAccounting,
+    cancelLeftRuns,
     withScope: options.withProductionScope,
     authorityHolds: makeProductionAuthorityHolds(options.db, options.enabled, options.scopeId),
     scopeId: (authority) => authority.scopeId,
@@ -330,6 +334,7 @@ export function makeProductionReasoningHarness(ports: ProductionHarnessPorts): P
     readProductionRunAccounting: ports.readProductionRunAccounting,
     proposeProduction: (input, signal) => engine.propose(input, signal),
     closeProductionRun: (scope, run) => engine.closeRun(scope, run),
+    cancelLeftRuns: ports.cancelLeftRuns,
   };
 }
 

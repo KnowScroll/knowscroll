@@ -43,6 +43,16 @@ describe('pictures that follow their words', () => {
     ]);
   });
 
+  it('stay one picture when the page between two equal ones goes', () => {
+    const pages = [page('p1', 'It burns.'), page('p2', 'It still burns.')];
+    const held = [alone('p1'), { p: 'p2', shot: 'hold' }];
+    const beatsOf = (staging: Staging, ...left: string[]) =>
+      followWords(staging, left, { title: 'The lamp', pages })?.stages[0]?.beats;
+    expect(beatsOf(scene(alone('p1'), inHand('p2'), alone('p3')), 'p1', 'p3')).toEqual(held);
+    const andOn = scene(alone('p1'), inHand('p2'), alone('p3'), { p: 'p4', shot: 'hold' });
+    expect(beatsOf(andOn, 'p1', 'p4')).toEqual(held);
+  });
+
   it('lose a number and a name that nobody says any more', () => {
     const label = { on: 'lamp', text: 'Eilean Mor' };
     const staging = scene(alone('p1', { number: '15', label }), inHand('p2', { number: '1900' }));

@@ -3,7 +3,7 @@ import { askOnce, type Ask } from './ask.js';
 import { bothDoubts, retold, verdictsOf, type Book } from './book.js';
 import { chosenFor, type StoryResearch } from './make-story.js';
 import { paragraphIds } from './pages.js';
-import { tooManyBy, type Verdict } from './picture-check.js';
+import { isWeak, isWrong, weakBeyond, type Verdict } from './picture-check.js';
 import { cutAndReadAgain, mendUntilProven } from './prove-story.js';
 import { doubtsAbout, doubtsOf, isInFrame, withOldWords } from './safe-words.js';
 import type { StoryPlan } from './story-plan.js';
@@ -22,17 +22,26 @@ export interface Fitted {
   readonly from: readonly string[];
 }
 
-/** The pages that a story with too many bad pictures may lose, and how many of them have to go. Its first and its last page stay. */
-export function mayGoFrom(book: Book): Pick<FitTask, 'mayGo' | 'mustGo'> {
+type Going = Pick<FitTask, 'mayGo' | 'mustGo' | 'leastGone'>;
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The pages that a story with too many bad pictures may lose, and which of them have to go: every one whose picture is wrong, and as many weak
+ * ones as it has too many. Its first and its last page stay.
+ */
+export function mayGoFrom(book: Book): Going {
   const verdicts = verdictsOf(book);
-  const between = book.pages.slice(1, -1).filter(({ id }) => wrongIn(verdicts[id]) !== '');
-  const mayGo = new Set(between.map(({ id }) => id));
+  const between = new Set(book.pages.slice(1, -1).map(({ id }) => id));
+  const pagesThatAre = (is: (verdict: Verdict) => boolean): string[] =>
+    Object.entries(verdicts).flatMap(([id, verdict]) => (is(verdict) ? [id] : []));
+  const [wrong, weak] = [pagesThatAre(isWrong), pagesThatAre(isWeak).filter((id) => between.has(id))];
+  const tooWeak = weakBeyond(verdicts);
+  const leastGone = wrong.length + tooWeak;
   const spare = book.pages.length - STORY_LIMITS.paragraphs.least;
-  const staysWrong = tooManyBy(Object.fromEntries(Object.entries(verdicts).filter(([id]) => !mayGo.has(id)))) > 0;
-  const tooMany = tooManyBy(verdicts);
   // A page that goes and leaves the story unfit to be released all the same is only lost.
-  const isCure = !staysWrong && tooMany <= Math.min(between.length, spare);
-  return { mayGo, mustGo: isCure ? tooMany : 0 };
+  const isCure = wrong.every((id) => between.has(id)) && tooWeak <= weak.length && leastGone <= spare;
+  if (!isCure) return { mayGo: NONE, mustGo: NONE, leastGone: 0 };
+  return { mayGo: new Set([...wrong, ...(tooWeak === 0 ? [] : weak)]), mustGo: new Set(wrong), leastGone };
 }
 
 /** What each round may change. */
@@ -40,9 +49,9 @@ function taskOf(round: FitRound, book: Book, wrong: ReadonlySet<string>): FitTas
   const all = new Set(book.pages.map(({ id }) => id));
   switch (round) {
     case 'fit':
-      return { round, may: all, mayGo: wrong, mustGo: 0 };
+      return { round, may: all, mayGo: wrong, mustGo: NONE, leastGone: 0 };
     case 'refit':
-      return { round, may: wrong, mayGo: wrong, mustGo: 0 };
+      return { round, may: wrong, mayGo: wrong, mustGo: NONE, leastGone: 0 };
     case 'shorten':
       return { round, may: all, ...mayGoFrom(book) };
   }
@@ -72,13 +81,13 @@ export async function fitted(
   const task = taskOf(round, book, new Set(drawn.flatMap(({ page, wrong }) => (wrong === '' ? [] : [page.id]))));
   const chosen = chosenFor(plan, research);
   const input = { ...chosen, story, drawn };
-  const { answer, result } = await askOnce(ask, {
+  const { result: fit } = await askOnce(ask, {
     name: round,
     request: askForFit(input, task),
     read: (reply) => readFit(reply, story, task, true),
+    settle: (reply) => readFit(reply, story, task, false),
     mend: (reply, faults) => askToMendFit(input, task, reply, faults),
   });
-  const fit = result.ok ? result : readFit(answer, story, task, false);
   if (!fit.ok) return unchanged(book);
   const { left: offered } = fit.value;
   const proven = await mendUntilProven(ask, fit.value.story, chosen, research.passages, PROVEN[round]);
@@ -97,6 +106,7 @@ export async function fitted(
   const found = [doubtsAbout(story, offered, proven.refused), doubtsAbout(story, left, refused)];
   const before = { ...book, doubts: found.reduce(bothDoubts, book.doubts) };
   if (now === null) return unchanged(before);
-  const after = { ...now, doubts: doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story)) };
+  const inFrame = doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story));
+  const after = { ...now, doubts: bothDoubts(now.doubts, inFrame) };
   return { before, after, from: kept.map((id) => left[ids.indexOf(id)] ?? '') };
 }

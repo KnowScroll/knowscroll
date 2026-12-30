@@ -51,7 +51,7 @@ export const doubtsOf = (unproven: readonly Unproven[], ids: readonly string[]):
   unproven
     .map(({ sentence, words, problem }): Doubts => {
       const page = typeof sentence.at === 'number' ? ids[sentence.at] : ids[0];
-      return { [page ?? 'p1']: [`"${words}": ${problem}`] };
+      return { [page ?? 'p1']: [{ sentence: sentence.text, found: `"${words}": ${problem}` }] };
     })
     .reduce(bothDoubts, {});
 

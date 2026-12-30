@@ -180,7 +180,9 @@ describe('the last hand on a story', () => {
       { pages: { p6: null, p7: { text: anew, cites: ['e1'] } } },
     );
     const { told: now, verdicts } = await finishStory(ask, research, TOLD, STAGED, MANY);
-    expect(requests.get('shorten')).toContain('At least 1 of these pages go: p4, p6, p8.');
+    expect(requests.get('shorten')).toContain(
+      'At least 1 of these pages go, the ones that the story needs least: p4, p6, p8.',
+    );
     expect(asked).toContain('facts-shortened');
     // Its words are new, so its picture is compared with them once more, and nothing else is.
     expect(requests.get('right-shortened')).toContain('One verdict for each of: p6.');

@@ -1,5 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import { NoVerdict, type Ask, type QuestionsLeft } from './ask.js';
+import { allOf, NoVerdict, type Ask, type QuestionsLeft } from './ask.js';
 import { comparePictures } from './compare-pictures.js';
 import {
   askWhatIsSeen,
@@ -63,7 +63,7 @@ export async function lookAt(
   const batches = Array.from({ length: Math.ceil(toSee.length / STILLS_AT_ONCE) }, (_, index) =>
     toSee.slice(index * STILLS_AT_ONCE, (index + 1) * STILLS_AT_ONCE),
   );
-  const parts = await Promise.all(batches.map((batch, index) => seeOnce(eyes, `seen-${name}-${String(index)}`, batch)));
+  const parts = await allOf(batches.map((batch, index) => seeOnce(eyes, `seen-${name}-${String(index)}`, batch)));
   const seen: Seen = parts.reduce((all, each) => ({ ...all, ...each }), {});
   const asked = fresh.map(({ paragraph }) => paragraph);
   const verdicts = await comparePictures(ask, `right-${name}`, { input, staging, asked, seen }, readers);
