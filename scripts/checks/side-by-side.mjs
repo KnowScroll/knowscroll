@@ -1,9 +1,10 @@
 /**
  * Runs checks side by side, within the cores and the memory given, and shows the output of each one in one piece.
  *
- * A check is `{ name, command, gigabytes, writes }`: `gigabytes` is the memory it may take (1 if not said), and
- * `writes` marks one that puts files into the working tree for a while. Such a check runs alone, after all the
- * others, because they would read its files. Every check runs even after a failure, so one run shows every finding.
+ * A check is `{ name, command, cores, gigabytes, writes }`: `cores` and `gigabytes` are what it may take (1 if not
+ * said), and `writes` marks one that puts files into the working tree for a while. Such a check runs alone, after
+ * all the others, because they would read its files. Every check runs even after a failure, so one run shows every
+ * finding.
  */
 import { spawn } from 'node:child_process';
 
@@ -12,15 +13,16 @@ const onGitHub = Boolean(process.env.GITHUB_ACTIONS);
 /** The checks to start now, given those that run. Pure. */
 export function next({ waiting, running, cores, gigabytes }) {
   const chosen = [];
-  const size = (check) => check.gigabytes ?? 1;
-  let free = gigabytes - running.reduce((sum, check) => sum + size(check), 0);
+  const fits = (check) => {
+    const active = [...running, ...chosen, check];
+    const taken = (what) => active.reduce((sum, one) => sum + (one[what] ?? 1), 0);
+    return active.length === 1 || (taken('cores') <= cores && taken('gigabytes') <= gigabytes);
+  };
   for (const check of waiting) {
-    const active = running.length + chosen.length;
-    if (active > 0 && (active >= cores || size(check) > free)) continue;
-    if (check.writes && (active > 0 || waiting.some((other) => !other.writes))) continue;
+    if (!fits(check)) continue;
+    if (check.writes && (running.length + chosen.length > 0 || waiting.some((other) => !other.writes))) continue;
     if ([...running, ...chosen].some((other) => other.writes)) break;
     chosen.push(check);
-    free -= size(check);
   }
   return chosen;
 }

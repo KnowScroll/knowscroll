@@ -14,6 +14,12 @@ test('starts checks in order, as many as the cores and the memory allow', () => 
   assert.equal(names(next({ waiting: [large, last], running: [small, tiny], ...machine })), '1');
 });
 
+test('counts the cores a check takes', () => {
+  const [wide, narrow, last] = [{ name: 'wide', cores: 2 }, { name: 'narrow' }, { name: 'last' }];
+  assert.equal(names(next({ waiting: [wide, narrow, last], running: [], ...machine })), 'wide narrow');
+  assert.equal(names(next({ waiting: [wide, narrow], running: [last, narrow], ...machine })), 'narrow');
+});
+
 test('a check larger than the machine runs on its own instead of never', () => {
   const huge = { name: 'huge', gigabytes: 40 };
   assert.equal(names(next({ waiting: [huge, { name: 'a' }], running: [], ...machine })), 'huge');

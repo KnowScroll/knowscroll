@@ -1,0 +1,127 @@
+/**
+ * `pnpm check:changed`: runs here what CI will run for a pull request with the changes of this checkout,
+ * committed or not, and says what it leaves to CI. `decide.mjs` chooses, as it does in CI, and the commands
+ * are read from checks.yml, so the two cannot drift apart.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { availableParallelism, loadavg, totalmem } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+import { decide } from './decide.mjs';
+import { runSideBySide } from './side-by-side.mjs';
+import { staticChecks } from './static.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+/** Test workers of one check. */
+const WORKERS = 2;
+
+/** The steps of a job of checks.yml that run a command. */
+export function stepsOf(workflow, job) {
+  const start = workflow.indexOf(`\n  ${job}:\n`);
+  if (start < 0) throw new Error(`checks.yml has no job ${job}`);
+  const [text] = workflow.slice(start + 1).split(/\n(?= {2}\S)/);
+  return text
+    .split(/\n {6}- /)
+    .slice(1)
+    .flatMap((step) => {
+      const run = /^ {8}run: (?:\|\n((?:(?: {10}.*)?\n?)+)|(.*))/m.exec(step);
+      if (!run) return [];
+      return {
+        name: /^name: (.*)/.exec(step)?.[1],
+        condition: /^ {8}if: (.*)/m.exec(step)?.[1],
+        run: (run[1] ?? run[2]).replace(/^ {10}/gm, '').trim(),
+      };
+    });
+}
+
+function step(workflow, job, name) {
+  const found = stepsOf(workflow, job).find((candidate) => candidate.name?.startsWith(name));
+  if (!found) throw new Error(`the job ${job} of checks.yml has no step "${name}"`);
+  return found.run;
+}
+
+const tests = (name, command, gigabytes) => ({ name, command, cores: WORKERS, gigabytes });
+const bash = (script) => ['bash', '-eo', 'pipefail', '-c', script];
+
+const unitSteps = (workflow, job) =>
+  stepsOf(workflow, job)
+    .filter(({ condition }) => condition === "matrix.part == 'unit'")
+    .map(({ name, run }) => tests(name, bash(name.includes('jest') ? `${run} --maxWorkers=${WORKERS}` : run), 2));
+
+/** What to run here, and what is left to CI with the reason, for the outputs of `decide`. */
+export function localChecks(outputs, workflow, { database }) {
+  if (outputs.static === 'format') return { run: staticChecks('text'), left: [] };
+  const run = [...staticChecks('others')];
+  const left = [];
+
+  if (outputs.backend === 'scans') {
+    const command = ['pnpm', '--filter', '@knowscroll/backend', 'exec', 'vitest', 'run', ...outputs.scans.split(' ')];
+    run.push(tests('backend tests that read the whole repository', command, 2));
+  } else if (outputs.backend !== 'skip') {
+    run.push(...unitSteps(workflow, 'backend-tests'));
+    if (database) {
+      const command = ['pnpm', '--filter', '@knowscroll/integration-tests', 'test'];
+      run.push(tests('integration tests', command, 3));
+    } else left.push(['integration tests', 'KS_TEST_DATABASE_URL names no disposable PostgreSQL']);
+  }
+
+  const builds = [];
+  if (outputs.client !== 'skip') {
+    builds.push(step(workflow, 'client-build', 'Build the packages the web export bundles'));
+    builds.push(step(workflow, 'client-build', 'Web export'));
+    left.push(['the gallery export', 'the web export here bundles nearly the same code']);
+    // With a matrix of its own, CI runs only the component tests related to the change.
+    if (!outputs.client_matrix) run.push(...unitSteps(workflow, 'client-tests'));
+    const files = outputs.component_files ? ['--findRelatedTests', ...outputs.component_files.split(' ')] : [];
+    const command = ['pnpm', '--filter', '@knowscroll/client', 'test', `--maxWorkers=${WORKERS}`, ...files];
+    run.push(tests('component tests', command, 3));
+    if (outputs.e2e !== 'skip') left.push(['browser tests', 'too long for one machine']);
+  }
+  if (outputs.build !== 'skip') {
+    builds.push(step(workflow, 'build', 'Build packages, API and worker'));
+    left.push(['the deployed release, started', 'needs a database and minutes']);
+  }
+  // One after another: they write the same dist folders. The export goes first, because it must do with the few
+  // packages its own step builds.
+  if (builds.length > 0) run.push({ name: 'builds', command: bash(builds.join('\n')), cores: 2, gigabytes: 3 });
+  if (outputs.simulation !== 'skip') left.push(['simulation', 'needs a database and minutes']);
+  return { run: [...run, ...staticChecks('lint')], left };
+}
+
+function changes() {
+  const list = (...args) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\0')
+      .filter(Boolean);
+  const base = execFileSync('git', ['merge-base', 'HEAD', 'origin/dev'], { cwd: root, encoding: 'utf8' }).trim();
+  const added = list('ls-files', '-z', '--others', '--exclude-standard');
+  return {
+    base,
+    files: [...list('diff', '--no-renames', '--name-only', '-z', base), ...added],
+    tracked: [...list('ls-files', '-z'), ...added].filter((path) => existsSync(root + path)),
+  };
+}
+
+async function main() {
+  const { base, files, tracked } = changes();
+  if (files.length === 0) return console.log(`nothing changed since ${base.slice(0, 9)}`);
+  const { level, why, outputs } = decide({ files, tracked, read: (path) => readFileSync(root + path, 'utf8') });
+  const workflow = readFileSync(`${root}.github/workflows/checks.yml`, 'utf8');
+  const { run, left } = localChecks(outputs, workflow, { database: Boolean(process.env.KS_TEST_DATABASE_URL) });
+  console.log(`${files.length} files changed since ${base.slice(0, 9)} of dev. CI runs: ${level}`);
+  for (const line of why) console.log(`  ${line}`);
+  console.log(`\nLeft to CI:${left.length === 0 ? ' nothing' : ''}`);
+  for (const [what, reason] of left) console.log(`  ${what}: ${reason}`);
+  console.log(`\nRunning ${run.length} checks here.`);
+  const cores = availableParallelism();
+  if (loadavg()[0] > cores) {
+    console.log(`This machine is busy (load ${loadavg()[0].toFixed(0)} on ${cores} cores): a test may run out of time.`);
+  }
+  process.env.VITEST_MAX_WORKERS = String(WORKERS);
+  // Half of the machine stays free for whoever sits at it.
+  const failed = await runSideBySide(run, { cores: cores / 2, gigabytes: totalmem() / 2 ** 30 / 2, cwd: root });
+  if (failed.length > 0) process.exitCode = 1;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

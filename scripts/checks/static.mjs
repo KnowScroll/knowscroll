@@ -30,7 +30,7 @@ const TEXT = [
   { name: 'format', command: ['pnpm', 'format:check'] },
   {
     name: 'tests of the checks themselves',
-    command: ['node', '--test', ...['plan', 'side-by-side', 'static'].map((name) => `scripts/checks/${name}.test.mjs`)],
+    command: ['node', '--test', ...['plan', 'side-by-side', 'static', 'changed'].map((name) => `scripts/checks/${name}.test.mjs`)],
   },
   { name: 'format and lint in the pre-commit hook', command: ['node', '--test', '.githooks/staged-tools.test.mjs'] },
 ];
