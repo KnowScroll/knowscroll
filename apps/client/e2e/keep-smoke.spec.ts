@@ -231,8 +231,8 @@ for (const kind of ['scroll', 'reel'] as const) {
     expect(f.calls.filter((c) => c.path.endsWith('/keep/place'))).toHaveLength(0);
     await page.getByRole('button', { name: 'Resume where you left off' }).click();
     await expect(page.getByTestId('encounter-explore')).toBeVisible();
+    await expect.poll(() => f.calls.filter((c) => c.path.endsWith('/experience/activate'))).toHaveLength(1);
     expect(f.calls.filter((c) => c.path.endsWith('/keep/place'))).toHaveLength(0);
-    expect(f.calls.filter((c) => c.path.endsWith('/experience/activate'))).toHaveLength(1);
     expect(f.calls.find((c) => c.path.endsWith('/experience/open'))?.body.target).toMatchObject({ kind: 'return' });
     if (kind === 'scroll') {
       await expect(reader(page)).toBeVisible();
