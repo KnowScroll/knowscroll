@@ -170,7 +170,7 @@ describe('the installed API and worker with every feature off', () => {
   it('opens a Reel by its address only for the other person', async () => {
     const target = { kind: 'reel' as const, assetId: reelId };
     const refused = await open(without, target);
-    expect({ status: refused.status, body: await refused.json() }).toMatchObject({
+    expect({ status: refused.status, body: (await refused.json()) as unknown }).toMatchObject({
       status: 404,
       body: { code: 'ASSET_NOT_FOUND' },
     });
