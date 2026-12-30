@@ -4,10 +4,11 @@ Playwright browser tests over the two web exports, `dist/` and `dist-gallery/`. 
 
 ## Easy to break here
 
-- Tests of one file may run on different machines. No test may depend on another test: give each its own page and data.
+- Two tests run at the same time on one machine, and tests of one file may run on different machines. No test may depend on another test: give each its own page and data.
 - A new `*.spec.ts` runs without being listed, against the production export. Name a spec of the gallery export in `gallerySpecs` in `playwright.config.ts`.
 - The answers come from authored HTTP fixtures. A pass says nothing about dev or a real provider.
-- One worker, no retries, and `test.only` is refused. Fix a flaky test; do not add retries.
+- No retries, and `test.only` is refused. Fix a flaky test; do not add retries.
+- A test shares its machine, so nothing may need the browser to be fast. Wait for what the screen says, not for a moment of an animation.
 - No fixed waits. Wait with `expect(...)`, `expect.poll` or `waitForResponse`. `node scripts/fixed-waits.mjs` refuses new ones.
 - Use a browser only for what needs one. Put logic in a unit test.
 - The production export must not carry gallery or developer markers.

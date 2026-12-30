@@ -4,7 +4,7 @@
  *
  *   node e2e/split.mjs run 3/8          run the third of eight parts (what checks.yml does)
  *   node e2e/split.mjs plan 8           show what each of eight parts would hold
- *   node e2e/split.mjs size 420 8       the parts for about 420 seconds each, at most 8, as JSON
+ *   node e2e/split.mjs size 420 8       the parts that take about 420 seconds each, at most 8, as JSON
  *   node e2e/split.mjs record <log...>  rewrite times.json from the browser job logs of a run
  *
  * KS_E2E_SPECS, a list of spec file names, limits all of these to those files (a pull request's choice,
@@ -38,42 +38,48 @@ function playwright(args, report, output = 'inherit') {
 function listed(args, report) {
   // Its standard output would name every test again; load errors are in the report.
   const run = playwright([...args, '--list', '--reporter=json'], report, 'ignore');
-  if (run.status !== 0) throw new Error(`playwright --list failed: ${JSON.stringify(run.report().errors)}`);
-  return testsOf(run.report());
+  const listing = run.report();
+  if (run.status !== 0) throw new Error(`playwright --list failed: ${JSON.stringify(listing.errors)}`);
+  return { tests: testsOf(listing), workers: listing.config.workers };
 }
 
 const recorded = () => JSON.parse(readFileSync(here('times.json'), 'utf8'));
 const scratch = () => mkdtempSync(join(tmpdir(), 'ks-e2e-split-'));
 
-/** The tests this run is about: all that Playwright lists, or those of KS_E2E_SPECS. */
-function chosenTests(folder) {
-  const tests = listed([], join(folder, 'all.json'));
+/** The tests this run is about (all that Playwright lists, or those of KS_E2E_SPECS), and the config's workers. */
+function chosen(folder) {
+  const { tests, workers } = listed([], join(folder, 'all.json'));
   if (tests.length === 0) throw new Error('playwright lists no test');
-  return only(tests, (process.env.KS_E2E_SPECS ?? '').split(/\s+/).filter(Boolean));
+  return { tests: only(tests, (process.env.KS_E2E_SPECS ?? '').split(/\s+/).filter(Boolean)), workers };
 }
 
+/** The parts, and one line about each: its share of the recorded time on the config's workers. */
 function partsFor(count, folder) {
-  const tests = chosenTests(folder);
-  return { tests, parts: plan(tests, recorded(), count) };
+  const { tests, workers } = chosen(folder);
+  const parts = plan(tests, recorded(), count);
+  const minutes = (part) => (part.seconds / workers / 60).toFixed(1);
+  const summary = parts.map(
+    (part, index) =>
+      `part ${index + 1}: ${part.tests.length} tests, about ${minutes(part)} minutes on ${workers} workers`,
+  );
+  return { tests, parts, summary: summary.join('\n') };
 }
-
-const summary = (part, index) =>
-  `part ${index + 1}: ${part.tests.length} tests, ${(part.seconds / 60).toFixed(1)} recorded minutes`;
 
 function run(shard) {
   const [, index, count] = /^(\d+)\/(\d+)$/.exec(shard)?.map(Number) ?? [];
   if (!(index >= 1 && index <= count)) throw new Error(`not a part: ${shard}`);
   const folder = scratch();
-  const { tests, parts } = partsFor(count, folder);
+  const { tests, parts, summary } = partsFor(count, folder);
   const part = parts[index - 1];
-  console.log(parts.map(summary).join('\n'));
+  console.log(summary);
   console.log(`this machine runs part ${index} of ${count}: ${part.tests.length} of ${tests.length} tests`);
   // Playwright refuses an empty list, and `plan` has already checked that the other parts hold every test.
   if (part.tests.length === 0) return 0;
 
   const list = join(folder, 'part.txt');
   writeFileSync(list, `${part.lines.join('\n')}\n`);
-  assertSameTests(part.tests, listed([`--test-list=${list}`], join(folder, 'part.json')), 'the list file selects');
+  const selected = listed([`--test-list=${list}`], join(folder, 'part.json'));
+  assertSameTests(part.tests, selected.tests, 'the list file selects');
 
   const result = playwright([`--test-list=${list}`, '--reporter=list,json'], join(folder, 'result.json'));
   const ran = testsOf(result.report()).filter((test) => test.ran);
@@ -85,13 +91,14 @@ function run(shard) {
 function main([command, ...args]) {
   if (command === 'run') return run(args[0]);
   if (command === 'plan') {
-    console.log(partsFor(Number(args[0]), scratch()).parts.map(summary).join('\n'));
+    console.log(partsFor(Number(args[0]), scratch()).summary);
     return 0;
   }
   if (command === 'size') {
     const [seconds, most] = args.map(Number);
     if (!(seconds > 0 && most >= 1)) throw new Error(`not a size: ${args.join(' ')}`);
-    const count = machinesFor(chosenTests(scratch()), recorded(), seconds, most);
+    const { tests, workers } = chosen(scratch());
+    const count = machinesFor(tests, recorded(), workers, seconds, most);
     console.log(JSON.stringify(Array.from({ length: count }, (_, index) => index + 1)));
     return 0;
   }
