@@ -1,7 +1,5 @@
 import { lockKeepPositionTarget } from './keep-position-target.js';
 import { LOCK_KEEP_POSITION_TARGET } from '../public.js';
-import { lockCurrentEncounters } from './current-encounters.js';
-import { LOCK_CURRENT_ENCOUNTERS } from '../public.js';
 import type { Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
@@ -12,9 +10,6 @@ import type { TopicGrowthLock } from '../production/grow-topics.js';
 import { makeImportEditorialScroll } from '../application/import-editorial-scroll.js';
 import { makeEnqueueScrollProduction } from './enqueue-production.js';
 import {
-  READ_DISCOVERY_CANDIDATES,
-  READ_EXACT_ENCOUNTER,
-  READ_OFFER_ENCOUNTER,
   READ_CONTINUATIONS,
   READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
@@ -31,15 +26,12 @@ import {
   RESOLVE_SNIPPET_ANCHOR,
   READ_ENCOUNTER_ATTRIBUTION,
   FIND_ASSET_FOR_ACTION,
-  FIND_OPENABLE_ASSET,
   READ_SCROLL_READING_FACTS,
   READ_SCROLL_PLAY_FACTS,
   READ_SCROLL_ASK_FACTS,
   READ_SCROLL_QUICK_ANSWER_FACTS,
   READ_ADMITTED_COVERAGE_MAPPING,
   LOCK_CURRENT_COVERAGE_AUTHORITIES,
-  READ_REGION_ENCOUNTER_CANDIDATES,
-  LOCK_REGION_ENCOUNTER_CANDIDATES,
   RENDER_SCROLL,
   CHOOSE_SCROLL_RECIPE,
   READ_SCROLL_PRODUCTION,
@@ -56,8 +48,6 @@ import {
   ENQUEUE_SCROLL_PRODUCTION,
   READ_PLAY_LEVEL,
   READ_LIBRARY_PASSAGES,
-  READ_LIBRARY_REELS,
-  READ_REEL_FOR_SCROLL,
   ORDER_REEL_FOR_RECIPE,
   READ_RELEASED_FACET_SCROLLS,
   READ_LIBRARY_FINDS,
@@ -72,9 +62,6 @@ import {
   type ReadRevisionTopics,
 } from '../public.js';
 import {
-  readDiscoveryCandidates,
-  readExactEncounter,
-  readOfferEncounter,
   readContinuations,
   resolveContinuityLink,
   readEncounterTopics,
@@ -93,7 +80,7 @@ import { makeReadPublicContent, readShareableContent } from './shareable-content
 import { admitEditorialCoverage } from './editorial-coverage.js';
 import { compileEditorialSourceFile, parseEditorialSourceFile } from './editorial-sources.js';
 import { recipeOfEditorialSourceV3 } from './scroll-compiler-v3.js';
-import { findAssetForAction, findOpenableAsset, makeAdmissionStore, readScrollReadingFacts } from './postgres-store.js';
+import { findAssetForAction, makeAdmissionStore, readScrollReadingFacts } from './postgres-store.js';
 import {
   makeCheckAssetAudience,
   makeReadMadeToOrderProduction,
@@ -107,11 +94,8 @@ import { readContentSequence, readContentSequences, readSeriesTotal } from './co
 import { resolveSnippetAnchor, validateSnippetAnchor } from './snippet-anchors.js';
 import { chooseScrollRecipe, chooseScrollRecipeIn, readScrollProduction } from './production-state.js';
 import { readGapRecipes, readRecipeStates, readReleasedCoverage } from './gap-reads.js';
-import { readRegionEncounterCandidates, lockRegionEncounterCandidates } from './region-candidates.js';
 import { makeCatalogue } from './catalogue-store.js';
 import { makeReadLibraryPassages } from './library-passages.js';
-import { readLibraryReels } from './library-reels.js';
-import { readReelForScroll } from './reel-for-scroll.js';
 import { composeReelOrders } from './cutroom-v2/compose.js';
 import { readReleasedFacetScrolls } from './facet-scrolls.js';
 import { makeReadLibraryFinds } from './library-finds.js';
@@ -141,16 +125,13 @@ export function reelOrderProviders(tokens: {
 /**
  * Reusable outer wiring (blueprint §22): content's scope-bound read ports, used inside a personal
  * transaction by experience and evidence. Composition roots only.
+ *
+ * The nine reads that can hand out a Reel are not here: `gatedReelProviders()` is the only place that binds them, so a process that
+ * leaves it out does not start, and none can give a Reel to a person without the feature by the order of two lines (D-522).
  */
 export function contentProviders() {
   return [
-    { provide: READ_REGION_ENCOUNTER_CANDIDATES, useValue: readRegionEncounterCandidates },
-    { provide: LOCK_REGION_ENCOUNTER_CANDIDATES, useValue: lockRegionEncounterCandidates },
     { provide: LOCK_KEEP_POSITION_TARGET, useValue: lockKeepPositionTarget },
-    { provide: LOCK_CURRENT_ENCOUNTERS, useValue: lockCurrentEncounters },
-    { provide: READ_DISCOVERY_CANDIDATES, useValue: readDiscoveryCandidates },
-    { provide: READ_EXACT_ENCOUNTER, useValue: readExactEncounter },
-    { provide: READ_OFFER_ENCOUNTER, useValue: readOfferEncounter },
     { provide: READ_CONTINUATIONS, useValue: readContinuations },
     { provide: READ_NEXT_LINKS, useValue: readNextLinks },
     { provide: READ_SERIES_TOTAL, useValue: readSeriesTotal },
@@ -159,8 +140,6 @@ export function contentProviders() {
     { provide: READ_SAVED_METADATA, useValue: readSavedMetadata },
     { provide: READ_SAVED_PAGE_METADATA, useValue: readSavedPageMetadata },
     { provide: READ_SHAREABLE_CONTENT, useValue: readShareableContent },
-    { provide: READ_LIBRARY_REELS, useValue: readLibraryReels },
-    { provide: READ_REEL_FOR_SCROLL, useValue: readReelForScroll },
     { provide: READ_RELEASED_FACET_SCROLLS, useValue: readReleasedFacetScrolls },
     { provide: READ_CONTENT_SEQUENCE, useValue: readContentSequence },
     { provide: READ_CONTENT_SEQUENCES, useValue: readContentSequences },
@@ -169,7 +148,6 @@ export function contentProviders() {
     { provide: READ_ENCOUNTER_ATTRIBUTION, useValue: readEncounterAttribution },
     { provide: READ_PLAY_LEVEL, useValue: readPlayLevel },
     { provide: FIND_ASSET_FOR_ACTION, useValue: findAssetForAction },
-    { provide: FIND_OPENABLE_ASSET, useValue: findOpenableAsset },
     { provide: RECORD_MADE_TO_ORDER_SCROLL, useValue: recordMadeToOrderScroll },
     { provide: READ_SCROLL_SOURCE_PAGES, useValue: readScrollSourcePages },
     { provide: READ_MADE_TO_ORDER_PRODUCTION_IN, useValue: readMadeToOrderProductionIn },

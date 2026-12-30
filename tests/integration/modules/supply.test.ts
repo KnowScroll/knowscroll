@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { identityScopeOwnerProviders } from '@knowscroll/backend/modules/identity/nest-providers';
@@ -83,6 +84,7 @@ describe('Supply private demand foundation (real PostgreSQL, authored CI content
       [READ_EXPLORATION_SNAPSHOT, content.readExploration],
       ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
+      ...standingValues(database.db),
       ...experienceEvidenceReadProviders().map((p) => [p.provide, p.useValue] as const),
     ]);
     const get = <T>(token: symbol): T => {

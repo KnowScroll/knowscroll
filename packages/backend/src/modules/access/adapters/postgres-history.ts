@@ -88,13 +88,15 @@ function actorOf(row: ChangeRow): SavedChange['actor'] {
     : { kind: 'server', name: row.actor_name };
 }
 
+/** Putting back a save that made a group takes the group away, so everything that was done with it since goes too. */
 export async function readLaterChangesOfSameThings(db: Kysely<Database>, revision: number): Promise<readonly number[]> {
   const rows = await sql<{ revision: number }>`
     select distinct later.revision
     from access.change_items item
-    join access.change_items later on later.revision > item.revision and later.thing = item.thing
-      and later.feature is not distinct from item.feature and later.group_id is not distinct from item.group_id
-      and later.account_id is not distinct from item.account_id
+    join access.change_items later on later.revision > item.revision and (
+      (later.thing = item.thing and later.feature is not distinct from item.feature
+        and later.group_id is not distinct from item.group_id and later.account_id is not distinct from item.account_id)
+      or (item.thing = 'group' and item.before is null and later.group_id = item.group_id))
     where item.revision = ${revision}
     order by later.revision desc`.execute(db);
   return rows.rows.map((row) => row.revision);

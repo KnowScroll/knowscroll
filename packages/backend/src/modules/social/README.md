@@ -374,6 +374,8 @@ No model is called. _Implemented; runtime-verified (dev, 1 and 2 Nov, journeys-v
 
 ### Somebody without Talk (D-522)
 
+A link that is private to a conversation answers as one that is not there, so it names no conversation. A public link opens as before.
+
 A friend's message to them is stored and counted as unread like any other, and it waits until they have Talk. Nothing claims that it was
 read, and the sender's answers are the same as for any friend who has not opened the chat, so nobody can tell who has which feature.
 

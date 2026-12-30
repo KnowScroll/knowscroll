@@ -1,0 +1,186 @@
+/**
+ * The installed API and worker for somebody without any feature (feature control, D-522), beside somebody with all of them: the second
+ * person shows that each thing would have been there. Real processes, real PostgreSQL, no model.
+ */
+import { randomUUID } from 'node:crypto';
+import { isContractProcedure } from '@orpc/contract';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FEATURE_NAMES, apiContract, featuresOfPath, type OpenExposureRequest } from '@knowscroll/contracts';
+import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
+import { importEditorialScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
+import { giveOnlyTo } from '../support/access.js';
+import type { FixturePerson } from '../support/fixtures.js';
+import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
+import { recordingPerson } from '../support/recording-person.js';
+import { createMigratedDatabase } from '../support/release-database.js';
+import { starterSource, textCapabilities } from '../support/scroll.js';
+import { seedReel } from '../support/thread-fixtures.js';
+
+interface Route {
+  readonly path: string;
+  readonly method: string;
+}
+
+function routesIn(contract: unknown): Route[] {
+  if (!isContractProcedure(contract)) return Object.values(contract as object).flatMap(routesIn);
+  const { path = '', method = 'POST' } = contract['~orpc'].route;
+  return [{ path, method }];
+}
+
+describe('the installed API and worker with every feature off', () => {
+  let database: Awaited<ReturnType<typeof createMigratedDatabase>>;
+  let handle: DatabaseHandle<Database>;
+  let api: ReleaseProcess;
+  let worker: ReleaseProcess;
+  let origin: string;
+  let without: FixturePerson;
+  let withAll: FixturePerson;
+  let scrollId: string;
+  let reelId: string;
+
+  beforeAll(async () => {
+    database = await createMigratedDatabase('features_off');
+    handle = createDatabase<Database>(
+      { url: database.url, applicationName: 'ci-features-off', poolMax: 5, statementTimeoutMs: 15_000 },
+      { onIdleClientError: () => undefined },
+    );
+    const imported = await importEditorialScrollUseCase(handle.db)(starterSource());
+    if (imported.kind !== 'imported') throw new Error('CI Scroll refused');
+    scrollId = imported.assetId;
+    reelId = (await seedReel(handle.db)).assetId;
+    without = await recordingPerson(handle);
+    withAll = await recordingPerson(handle);
+    await giveOnlyTo(handle.db, FEATURE_NAMES, [withAll]);
+
+    origin = `http://127.0.0.1:${await freePort()}`;
+    const shared = {
+      NODE_ENV: 'test',
+      KS_WORLD: 'ci',
+      DATABASE_URL: database.url,
+      KS_REASONING_PROVIDER: 'none',
+      KS_SHUTDOWN_GRACE_SECONDS: '10',
+    };
+    api = startReleaseProcess('api', 'main', {
+      ...shared,
+      PORT: new URL(origin).port,
+      KS_PUBLIC_ORIGIN: origin,
+      KS_AUTH_ADAPTER: 'test-bearer',
+      KS_MAIL_SENDER: 'fixture',
+      AGENTMAIL_API_KEY: 'fixture-not-a-key',
+      AGENTMAIL_INBOX_ID: 'fixture@agentmail.invalid',
+    });
+    worker = startReleaseProcess('worker', 'main', shared);
+    await Promise.all([api.waitForEvent('process.started'), worker.waitForEvent('process.started')]);
+    await waitForHttp(`${origin}/health`);
+  });
+
+  afterAll(async () => {
+    try {
+      expect(await worker.stop()).toBe(0);
+      expect(await api.stop()).toBe(0);
+    } finally {
+      await handle.close();
+      await database.drop();
+    }
+  });
+
+  const send = (person: FixturePerson, path: string, body: unknown, method = 'POST') =>
+    fetch(origin + path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer test.${person.accountId}`,
+        'x-ks-scope': `${person.accountId}:1`,
+      },
+      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+    });
+
+  const open = (person: FixturePerson, target: { kind: 'reel' | 'scroll'; assetId: string }) =>
+    send(person, '/v1/experience/open', {
+      commandId: randomUUID(),
+      target,
+      origin: { kind: 'direct' },
+      capabilities: { ...textCapabilities, documentSchemas: ['scroll-document.v1', 'reel-document.v1'] },
+    } satisfies OpenExposureRequest);
+
+  /** Opens the Scroll, reads one second of it and waits until the worker has made activity of that. */
+  async function read(person: FixturePerson): Promise<void> {
+    const opened = await open(person, { kind: 'scroll', assetId: scrollId });
+    expect(opened.status).toBe(200);
+    const { exposureId, assetRevision } = (await opened.json()) as { exposureId: string; assetRevision: number };
+    const sessionId = randomUUID();
+    const activation = { commandId: sessionId, exposureId, recordingGeneration: 1 };
+    expect((await send(person, '/v1/experience/activate', activation)).status).toBe(200);
+    const batch = await send(person, '/v1/observations/recording-batch', {
+      version: 'observation-batch.v2',
+      recordingGeneration: 1,
+      instrumentationVersion: 1,
+      events: [
+        {
+          schemaVersion: 'interaction.v1',
+          eventId: randomUUID(),
+          sessionId,
+          exposureId,
+          assetId: scrollId,
+          assetRevision,
+          deviceSequence: 1,
+          occurredAt: new Date().toISOString(),
+          kind: 'scroll.active_dwell',
+          payload: { activeIntervalsMs: [[0, 1_000]] },
+        },
+      ],
+    });
+    expect(await batch.json()).toMatchObject({ result: 'processed', accepted: 1 });
+    await expect
+      .poll(
+        async () =>
+          (
+            await handle.db
+              .selectFrom('identity.universes')
+              .select('revision')
+              .where('id', '=', person.universeId)
+              .executeTakeFirstOrThrow()
+          ).revision,
+        { timeout: 20_000 },
+      )
+      .toBeGreaterThan(1);
+  }
+
+  const mapStateOf = (person: FixturePerson) =>
+    handle.db
+      .selectFrom('geography.state')
+      .select('desired_revision')
+      .where('universe_id', '=', person.universeId)
+      .execute();
+
+  it('answers every route of a feature as one that does not exist, and none of them to the other person', async () => {
+    const routes = routesIn(apiContract).filter(({ path }) => (featuresOfPath(path) ?? []).length > 0);
+    expect(routes.length).toBeGreaterThan(100);
+    const unknown = await (await send(without, '/v1/social/no-such-route', {})).text();
+    const open: string[] = [];
+    const closed: string[] = [];
+    for (const { path, method } of routes) {
+      const [off, on] = [await send(without, path, {}, method), await send(withAll, path, {}, method)];
+      if (off.status !== 404 || (await off.text()) !== unknown) open.push(`${path} ${String(off.status)}`);
+      if (on.status === 404) closed.push(path);
+    }
+    expect({ open, closed }).toEqual({ open: [], closed: [] });
+  });
+
+  it('opens a Reel by its address only for the other person', async () => {
+    const target = { kind: 'reel' as const, assetId: reelId };
+    const refused = await open(without, target);
+    expect({ status: refused.status, body: (await refused.json()) as unknown }).toMatchObject({
+      status: 404,
+      body: { code: 'ASSET_NOT_FOUND' },
+    });
+    expect((await open(withAll, target)).status).toBe(200);
+  });
+
+  it('asks for a map only when the other person reads', async () => {
+    await read(without);
+    await read(withAll);
+    await expect.poll(() => mapStateOf(withAll), { timeout: 20_000 }).toHaveLength(1);
+    expect(await mapStateOf(without)).toEqual([]);
+  });
+});

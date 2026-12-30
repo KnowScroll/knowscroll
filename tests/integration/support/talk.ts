@@ -43,6 +43,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     fenceOwn: access.fenceOwnAccount,
     now: () => clock.now,
   };
+  const readOwnStanding = ownStandingReader(standingReaderFor(db));
   const threadDeps = {
     ...deps,
     readContent: readShareableContent,
@@ -53,7 +54,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     resolveSnippet: resolveSnippetAnchor,
     readCallFacts: readScrollPlayFacts,
     fenceRecording: fencePersonalRecording,
-    readOwnStanding: ownStandingReader(standingReaderFor(db)),
+    readOwnStanding,
   };
   return {
     clock,
@@ -65,6 +66,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
       readPublicContent: makeReadPublicContent(db),
       readCallFacts: readScrollPlayFacts,
       fenceRecording: fencePersonalRecording,
+      readOwnStanding,
     }),
     threads: threadUseCases(threadDeps),
     search: searchTalk(threadDeps),

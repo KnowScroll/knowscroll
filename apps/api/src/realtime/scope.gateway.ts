@@ -84,6 +84,9 @@ const TYPING_FLOOR_MS = ROOM_TYPING_HINT_MS - 1_000;
 /** The same for writing in a direct conversation (`FRIEND_TYPING_HINT_MS`), whichever conversation it names. */
 const FRIEND_TYPING_FLOOR_MS = FRIEND_TYPING_HINT_MS - 1_000;
 
+/** How long after a failed look the people it missed are looked at again, when feature control was saved. */
+const TELL_AGAIN_AFTER_MS = 5_000;
+
 /** One cache entry per session, scope and epoch; a room's ID cannot collide with a universe's. */
 function cacheKey(caller: Caller, scope: ScopeRef): string {
   return `${caller.accountId}:${caller.sessionId}:${scope.id}:${caller.privacyEpoch}`;
@@ -112,14 +115,15 @@ function cacheKey(caller: Caller, scope: ScopeRef): string {
  *   gateway forgets every cached authorisation and closes every socket's connection before it
  *   relays anything again: each client reconnects and authenticates again (validating its
  *   session), then resubscribes and refetches;
- * - what belongs to a feature is done only for a person who has it (D-522): room hints and room typing need Rooms, typing in
- *   a direct conversation needs Talk on both sides. When feature control is saved, only the sockets of people whose answer
- *   changed are told to refetch.
+ * - what belongs to a feature is done only for a person who has it (D-522): room hints and room typing need Rooms, inbox hints and
+ *   the inbox's number need Talk, typing in a direct conversation needs Talk on both sides. When feature control is saved, only the
+ *   sockets of people whose answer changed are told to refetch.
  */
 @WebSocketGateway({ path: SOCKET_PATH, serveClient: false })
 export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
   @WebSocketServer() private server!: Server;
   private readonly authorisations = new Map<string, { readonly result: Authorisation; readonly at: number }>();
+  private tellAgain: NodeJS.Timeout | undefined;
 
   constructor(
     @Inject(CALLERS) private readonly callers: SocketCallers,
@@ -225,9 +229,10 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
       }
       this.remember(cacheKey(caller, request.data.scope), 'ok');
       // `universe` and `inbox` are both named by the caller's own universe, so one access check covers either.
-      const revision =
-        request.data.scope.kind === 'inbox' ? await this.readInboxRevision(caller.accountId) : access.revision;
-      return { ok: true, revision };
+      if (request.data.scope.kind === 'universe') return { ok: true, revision: access.revision };
+      // Without Talk the inbox is as it is for somebody who never had a message. The socket stays, for the day they have Talk.
+      const talks = await this.has(caller.accountId, 'talk');
+      return { ok: true, revision: talks ? await this.readInboxRevision(caller.accountId) : 0 };
     } catch (error) {
       await socket.leave(name);
       this.logEvent('realtime.subscription_refused', { reasonCode: 'UNAVAILABLE', error });
@@ -369,22 +374,33 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
   /** Relay sink: feature control was saved. */
   onFeaturesChanged(): void {
     this.forgetStandings();
-    this.tellChangedPeople().catch((error: unknown) =>
-      this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error }),
-    );
+    void this.tellChangedPeople();
   }
 
-  /** Asks the app of everybody whose answer is not the one it was last told to refetch everything. */
+  /**
+   * Asks the app of everybody whose answer is not the one it was last told to refetch everything. A person whose answer cannot be read
+   * never keeps the others from theirs, and is asked about again a little later.
+   */
   private async tellChangedPeople(): Promise<void> {
+    clearTimeout(this.tellAgain);
     const hint: ScopeResyncHint = { reason: 'features_changed' };
+    const failures: unknown[] = [];
     for (const socket of this.server.sockets.sockets.values()) {
       const admission = socket.data as Admission;
       if (admission.caller === undefined) continue;
-      const standing = await this.readStanding(admission.caller.accountId, { pool: true });
-      if (isDeepStrictEqual(standing, admission.standing)) continue;
-      admission.standing = standing;
-      socket.emit(socketEvents.scopeResync, hint);
+      try {
+        const standing = await this.readStanding(admission.caller.accountId, { pool: true });
+        if (isDeepStrictEqual(standing, admission.standing)) continue;
+        admission.standing = standing;
+        socket.emit(socketEvents.scopeResync, hint);
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (failures.length === 0) return;
+    this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error: failures[0] });
+    clearTimeout(this.tellAgain);
+    this.tellAgain = setTimeout(() => void this.tellChangedPeople(), TELL_AGAIN_AFTER_MS).unref();
   }
 
   /**
@@ -415,7 +431,12 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     }
     for (const socket of sockets) {
       const caller = callerOf(socket);
-      this.answerSocket(socket, notice, caller && (await this.authorise(caller, { kind, id })));
+      try {
+        if (caller !== undefined && kind === 'inbox' && !(await this.has(caller.accountId, 'talk'))) continue;
+        this.answerSocket(socket, notice, caller && (await this.authorise(caller, { kind, id })));
+      } catch (error) {
+        this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error });
+      }
     }
   }
 

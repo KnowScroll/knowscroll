@@ -147,7 +147,13 @@ async function feedRow(
   };
 }
 
-const watchOf = async (p: RoomPorts, lock: RoomLock, now: Date): Promise<RoomChannelWatch | undefined> => {
+const watchOf = async (
+  p: RoomPorts,
+  scope: PersonalScopeTx,
+  lock: RoomLock,
+  now: Date,
+): Promise<RoomChannelWatch | undefined> => {
+  if (!(await p.hasFeature(scope, 'reels'))) return undefined;
   const session = await liveSession(p, lock, now);
   return session === undefined ? undefined : { sessionId: session.sessionId, title: session.title, live: true };
 };
@@ -187,7 +193,7 @@ async function listFor(p: RoomPorts, scope: PersonalScopeTx, entered: EnteredRoo
     ),
     debateCloses(p, lock, shown, now),
     feedRow(p, scope, entered, viewer),
-    watchOf(p, lock, now),
+    watchOf(p, scope, lock, now),
   ]);
   const rows = shown.map((row, index) => {
     const summary = summaries[index]!;

@@ -10,7 +10,8 @@ import type { LogEvent } from '@knowscroll/backend/infrastructure/observability'
 export interface RequestContext {
   readonly requestId: string;
   problemCode?: string;
-  readonly problemFamily?:
+  /** Whose closed list of problems the answer comes from. The feature gate takes it away: a route that is not there has no list. */
+  problemFamily?:
     | 'keep-place'
     | 'keep-remove'
     | 'privacy-clear'

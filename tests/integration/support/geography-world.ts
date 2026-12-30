@@ -43,7 +43,6 @@ import {
 import { personalContextProviders } from '@knowscroll/backend/modules/personal-context/nest-providers';
 import {
   GEOGRAPHY_MATERIAL_CHANGE,
-  MATERIAL_CHANGE_WITH_UNIVERSE,
   MAY_BUILD_MAP,
   GEOGRAPHY_APPLIED,
   REQUEST_CARTOGRAPHY,
@@ -67,7 +66,6 @@ import {
 } from '@knowscroll/backend/modules/geography';
 import {
   geographyProviders,
-  universeGateProviders,
   GEOGRAPHY_PORTS,
   geographyStore,
   makeRunCartographer,
@@ -124,7 +122,6 @@ export async function geographyWorld(
     providers = [
       ...sceneAppliedProviders({ enqueueJob: ENQUEUE }),
       ...geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
-      ...universeGateProviders(),
     ];
   const values = new Map<symbol, unknown>([
     [CATALOGUE, catalogueOf(database.db)],
@@ -150,8 +147,7 @@ export async function geographyWorld(
     return value as T;
   };
   const base = { ...get<GeographyPorts>(GEOGRAPHY_PORTS), mayBuild: get<MayBuildMap>(MAY_BUILD_MAP) };
-  get<MaterialGeographyChange>(GEOGRAPHY_MATERIAL_CHANGE);
-  hooks.material = get<MaterialGeographyChange>(MATERIAL_CHANGE_WITH_UNIVERSE);
+  hooks.material = get<MaterialGeographyChange>(GEOGRAPHY_MATERIAL_CHANGE);
   const request = get<RequestCartography>(REQUEST_CARTOGRAPHY),
     read = get<ReadOwnGeography>(READ_OWN_GEOGRAPHY),
     deltas = get<ReadOwnDeltas>(READ_OWN_DELTAS),

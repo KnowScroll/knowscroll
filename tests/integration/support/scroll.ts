@@ -1,3 +1,4 @@
+import type { ReadStanding } from '@knowscroll/backend/modules/access';
 import { standingValues } from './access.js';
 import { catalogueOf } from './catalogue.js';
 import {
@@ -172,6 +173,8 @@ export const baselineCapabilities = {
 export async function scrollUseCases(
   database: TestDatabase<Database>,
   options: {
+    /** What feature control answers from; the tables, unless a test brings the cache of the API. */
+    readonly readStanding?: ReadStanding;
     readonly wrapEnqueue?: (enqueue: EnqueueJob) => EnqueueJob;
     readonly wrapScope?: (scope: WithPersonalScope) => WithPersonalScope;
     readonly activityNow?: () => Date;
@@ -248,7 +251,7 @@ export async function scrollUseCases(
     ...(options.activityDerived ? [[ACTIVITY_CONTEXT_EFFECT, options.activityDerived] as [symbol, unknown]] : []),
     ...identityScopeOwnerProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
-    ...standingValues(database.db),
+    ...standingValues(database.db, options.readStanding),
     ...experienceReads.flatMap((provider) =>
       provider.useValue === undefined ? [] : [[provider.provide, provider.useValue] as const],
     ),

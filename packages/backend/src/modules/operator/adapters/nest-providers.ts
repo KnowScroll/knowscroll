@@ -75,7 +75,7 @@ export function canaryPortsFor(deps: {
   };
 }
 
-/** Who may open which door, with the world's operator entries. */
+/** Who may open which door, with the world's operator entries. `readStanding` reads the tables, so whoever lost admin is out at once. */
 export const mayOpenFor =
   (operatorAccounts: readonly string[]) =>
   (readAddress: ReadAccountAddress, readStanding: ReadStanding): MayOpen =>

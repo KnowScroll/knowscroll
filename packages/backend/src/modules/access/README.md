@@ -24,13 +24,16 @@ one small answer for one person. Everything else in the product only reads that 
 5. The change, its items and the tables are written in the same transaction. `look` does the same without writing.
 
 Putting back a saved change is a save with the old values of that change only. `laterChanges` names the later saves that touched the
-same things. Somebody whose account is closed since is left out.
+same things. If the change made a group, putting it back takes the group away, so every later save with that group counts too.
+Somebody whose account is closed since is left out.
 
 ## Entry points
 
 | Port or command | What it does |
 | --- | --- |
-| `READ_STANDING` | The answer for one account, read now, on the pool or inside an open personal scope. An unreadable answer is an error. |
+| `READ_STANDING` | The answer for one account. The worker reads the tables; the API answers from one picture of all settings, a few seconds old at most and forgotten at a save. An unreadable answer is an error. |
+| `READ_OWN_STANDING` | The same for the person whose scope is open, asked once in a transaction however many reads need it. |
+| `READ_STANDING_NOW` | Always the tables: whether somebody may open the panel or an operator screen. An admin who was removed is out at once. |
 | `SAVE_ACCESS` | `look` and `save` for an admin. Every save is checked to be by an admin inside its transaction. |
 | `READ_ACCESS` | Overview, people of a group, finding somebody, history. The caller has checked that it is an admin. |
 | `ACCESS_PEOPLE` | Bound by the composition root: names from Social, addresses from Identity. An address is looked up or shown masked, never stored. |
@@ -47,8 +50,18 @@ same things. Somebody whose account is closed since is left out.
 
 Lock order of a save: `access.head`, then the accounts it adds (shared), then its rows. Account deletion never takes `access.head`.
 
-Account deletion removes the memberships and empties the account in the history. Clear exploration keeps everything. The export names
+Account deletion removes the memberships and empties the account in the history; the references of the tables do the same when an older
+release, which does not know them, deletes an account. Clear exploration keeps everything. The export names
 the person's groups. If the only admin deletes their account, nobody can open the panel until `grant-admin` runs.
+
+## Accepted on purpose
+
+- When the notice of a save is lost, a feature can stay open for up to 5 seconds more. A video link that was already given out works
+  until it ends, 60 seconds at most.
+- A card with the title of a Reel that a friend sent stays in the message; the Reel does not open.
+- A command that is sent again gets its old answer, also without the feature. Somebody who has the exact reference of a Reel they kept
+  can still remove it: it is their own thing.
+- A Scroll that was made for a thread stays readable by its address for the members of the thread.
 
 Tests: `domain/changes.test.ts`, `application/sights.test.ts`, `packages/contracts/src/access.test.ts` (every possible setting), and
 `tests/integration/modules/access.test.ts`.

@@ -2,7 +2,6 @@ import {
   geographyProviders,
   cartographerWorkerProviders,
   quietSweepProviders,
-  universeGateProviders,
   waitingMapProviders,
 } from '@knowscroll/backend/modules/geography/nest-providers';
 import { READ_WAITING_UNIVERSES } from '@knowscroll/backend/modules/personal-context';
@@ -34,7 +33,6 @@ import { ENQUEUE_JOB, DATABASE, LOG_EVENT, WITH_PERSONAL_SCOPE, WORKER_CONFIG, P
 
 export const geographyWiring: Provider[] = [
   ...geographyProviders({ withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB }),
-  ...universeGateProviders(),
 ];
 
 export const cartographyWiring: Provider[] = [

@@ -14,7 +14,7 @@ import { apiSecurityHeaders, noStoreForAuth, originGuard, sessionCookieName } fr
 import { bodyErrorMiddleware, requireJsonBodies } from './http/problems.js';
 import type { AuthenticatedCallers } from './http/callers.js';
 import { requestContextMiddleware } from './http/request-context.js';
-import { featureGate, scopeGuard } from './http/scope-guard.js';
+import { mountGuards } from './http/scope-guard.js';
 import { ScopeGateway } from './realtime/scope.gateway.js';
 import { CALLERS } from './tokens.js';
 
@@ -94,8 +94,11 @@ async function main(): Promise<void> {
       app.useBodyParser('json', { limit: config.bodyLimitBytes });
       app.use(bodyErrorMiddleware(logEvent));
       // Every /v1 route: an authenticated caller whose scope claim matches, before any handler; then a person who has its feature.
-      app.use(scopeGuard({ callers: app.get<AuthenticatedCallers>(CALLERS), logEvent }));
-      app.use(featureGate({ readStanding: app.get<ReadStanding>(READ_STANDING), logEvent }));
+      mountGuards(app, {
+        callers: app.get<AuthenticatedCallers>(CALLERS),
+        readStanding: app.get<ReadStanding>(READ_STANDING),
+        logEvent,
+      });
       await app.init();
       target.gateway = app.get(ScopeGateway);
       await relay.start();

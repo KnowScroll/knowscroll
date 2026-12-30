@@ -6,6 +6,8 @@ export type { ReadAccess } from './application/read-access.js';
 
 /** `ReadStanding`. The API keeps the answers for some seconds; a worker reads the tables. */
 export const READ_STANDING = Symbol('access.readStanding');
+/** `ReadStanding`, read from the tables each time: who may open an admin's door is never answered from what the API keeps. */
+export const READ_STANDING_NOW = Symbol('access.readStandingNow');
 /** `ReadOwnStanding`. */
 export const READ_OWN_STANDING = Symbol('access.readOwnStanding');
 /** `ReadStandings`. */

@@ -40,7 +40,7 @@ import {
   CHECK_GEOGRAPHY_RECORDING_RUN,
   type RecordingReasoningHarness,
 } from '../../../reasoning/public.js';
-import { READ_STANDINGS, type ReadStandings } from '../../access/public.js';
+import { READ_OWN_STANDING, READ_STANDINGS, type ReadOwnStanding, type ReadStandings } from '../../access/public.js';
 import type { WorkerConfig } from '../../../infrastructure/config/index.js';
 import { transactionOf, advanceScopeRevision } from '../../../infrastructure/postgres/personal-scope.js';
 import { uuidv7 } from '../../../infrastructure/ids/index.js';
@@ -164,10 +164,11 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
   return [
     {
       provide: READ_OWN_REGION_CONSTRAINT,
-      inject: [CHECK_PERSONAL_OWNER_ACTIVE, CATALOGUE],
-      useFactory: (ownerActive: CheckPersonalOwnerActive, catalogue: Catalogue) =>
+      inject: [CHECK_PERSONAL_OWNER_ACTIVE, CATALOGUE, MAY_BUILD_MAP],
+      useFactory: (ownerActive: CheckPersonalOwnerActive, catalogue: Catalogue, hasUniverse: MayBuildMap) =>
         makeReadOwnRegionConstraint({
           catalogue,
+          hasUniverse,
           ownerActive,
           state: (scope) => geographyStore.state(scope),
           object: readRegionPlace,
@@ -394,9 +395,17 @@ export function geographyProviders(t: { readonly withPersonalScope: symbol; read
       useFactory: (p: GeographyPorts) => makeReadGeographyChangedSystems(p),
     },
     {
+      provide: MAY_BUILD_MAP,
+      inject: [READ_OWN_STANDING],
+      useFactory:
+        (readOwnStanding: ReadOwnStanding): MayBuildMap =>
+        async (scope) =>
+          (await readOwnStanding(scope)).features.universe === 'on',
+    },
+    {
       provide: GEOGRAPHY_MATERIAL_CHANGE,
-      inject: [GEOGRAPHY_PORTS],
-      useFactory: (p: GeographyPorts) => makeGeographyMaterialChange(p),
+      inject: [GEOGRAPHY_PORTS, MAY_BUILD_MAP],
+      useFactory: (p: GeographyPorts, mayBuild: MayBuildMap) => makeGeographyMaterialChange({ ...p, mayBuild }),
     },
     {
       provide: REQUEST_CARTOGRAPHY,
@@ -469,18 +478,19 @@ export function waitingMapProviders(t: { readonly workerConfig: symbol }) {
   return [
     {
       provide: BUILD_WAITING_MAPS,
-      inject: [GEOGRAPHY_PORTS, t.workerConfig, READ_WAITING_UNIVERSES, READ_STANDINGS],
+      inject: [GEOGRAPHY_PORTS, t.workerConfig, READ_WAITING_UNIVERSES, READ_STANDINGS, MAY_BUILD_MAP],
       useFactory: (
         base: GeographyPorts,
         config: WorkerConfig,
         readWaiting: ReadWaitingUniverses,
         readStandings: ReadStandings,
+        mayBuild: MayBuildMap,
       ): BuildWaitingMaps =>
         makeBuildWaitingMaps({
           enabled: () => config.cartographerEnabled,
           readWaiting,
           readStandings,
-          start: makeStartWaitingMap(base),
+          start: makeStartWaitingMap({ ...base, mayBuild }),
         }),
     },
   ];
@@ -506,7 +516,6 @@ export function quietSweepProviders(t: {
 }
 export { makeRunCartographer } from '../application/run.js';
 export { makeSettleQuiet, makeSweepQuiet } from '../application/quiet.js';
-export { universeGateProviders } from './universe-gate.js';
 export { makeBuildWaitingMaps, makeStartWaitingMap } from '../application/waiting-maps.js';
 export { quietSweepStore } from './quiet-store.js';
 export { makeBackfillGroups } from '../application/backfill-groups.js';

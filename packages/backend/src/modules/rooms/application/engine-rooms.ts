@@ -74,6 +74,14 @@ export interface OpenEngineRoom {
   readonly memberAccountIds: readonly string[];
 }
 
+/** An engine room that can still rest, lapse or be deleted, with its current members. */
+export interface LivingEngineRoom {
+  readonly roomId: string;
+  readonly status: 'forming' | 'open' | 'resting';
+  /** None while the room is forming. */
+  readonly memberAccountIds: readonly string[];
+}
+
 /**
  * What the matchmaker and the operator may do to an engine room's life (v6 5.3), with no personal scope: the rows are the room's, and no
  * person's. Every method is safe to run twice and at the same time as itself: each changes a room only from the status it expects, under
@@ -92,6 +100,10 @@ export interface EngineLifecycle {
   deleteForming(roomId: string, now: Date): Promise<'deleted' | 'not_forming'>;
   /** Deletes the rooms still `forming` that were created before `createdBefore` (their invitations are long over, or never went out). Returns their IDs. */
   deleteStaleForming(input: { readonly createdBefore: Date; readonly now: Date }): Promise<readonly string[]>;
+  /** Every engine room that is `forming`, `open` or `resting`. */
+  living(): Promise<readonly LivingEngineRoom[]>;
+  /** Starts at `now` whatever these rooms wait for: how long they are quiet, how long they rest, how long they form. Their status stays. */
+  restartClocks(roomIds: readonly string[], now: Date): Promise<void>;
   /** Rests every open engine room that has been quiet for `RULES.engine.restAfterDays`. Returns their IDs. */
   restQuiet(input: { readonly now: Date }): Promise<readonly string[]>;
   /** Deletes every resting engine room that has rested for `deleteAfterDays`. Returns their IDs. */

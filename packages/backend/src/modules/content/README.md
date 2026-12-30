@@ -920,10 +920,10 @@ fixtures. Missing authorized facts remain unknown/unavailable.
 
 ### Somebody without Reels (D-522)
 
-`gatedReelProviders` (`adapters/reels-gate.ts`) binds the reads that can answer with a Reel again, each asking who reads first. Without Reels the
+`gatedReelProviders` (`adapters/reels-gate.ts`) binds the nine reads that can answer with a Reel, each asking who reads first. Without Reels the
 declared capabilities lose `reel-document.v1`, also those stored on a session or an exposure, so an open session stops offering Reels at the
 next move and has them again when the person does. There is no Reel by its address, none to watch together and none to a Scroll. Nothing
-stored changes. A composition root spreads it after `contentProviders()`.
+stored changes. `contentProviders()` does not have these reads: a process without `gatedReelProviders()` does not start, and the order of the two does not matter.
 
 ### Library series and related moves
 

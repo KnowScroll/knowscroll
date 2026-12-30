@@ -120,6 +120,22 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
       return new Map(rows.rows.map((row): [string, number] => [row.room_id, Number(row.waiting)]));
     },
 
+    async waitingPeople(now) {
+      const rows = await sql<{ room_id: string; people: string[] }>`
+        select room_id, array_agg(account_id::text) as people from matchmaker.invites
+        where expires_at > ${now} and (answer is null or answer = 'yes') and joined_at is null
+        group by room_id`.execute(db);
+      return new Map(rows.rows.map((row) => [row.room_id, row.people]));
+    },
+
+    async keepWaiting(roomIds, now, until) {
+      if (roomIds.length === 0) return;
+      await sql`
+        update matchmaker.invites set expires_at = ${until}
+        where room_id = any(${[...roomIds]}::uuid[]) and expires_at > ${now}
+          and (answer is null or answer = 'yes') and joined_at is null`.execute(db);
+    },
+
     async invitedTo(roomId) {
       const rows = await db
         .selectFrom('matchmaker.invites')

@@ -119,20 +119,63 @@ describe('the map of somebody who gets the Universe later (real PostgreSQL)', ()
     expect(await buildWaitingMaps()).toEqual({ started: 1 });
   });
 
-  it('a finished run starts no other for somebody who lost the Universe meanwhile', async () => {
+  /** Somebody with one run queued and more to read after it, and the switch of an admin. */
+  async function withQueuedRun() {
     const { database, fixture, observe } = world;
-    const person = await seedPerson(database.db);
-    const admin = await seedPerson(database.db);
+    const [person, admin] = [await seedPerson(database.db), await seedPerson(database.db)];
     await access().grantAdmin(admin.accountId);
     await observe(person, await fixture(undefined, topic, [facet]));
     const { activeRunId } = await world.state(person);
     // Read during the run: normally the run that ends starts the next one.
     await observe(person, await fixture(undefined, topic, [otherFacet]));
-    await access().change(admin.accountId, { thing: 'feature_everybody', feature: 'universe', to: false });
-    const { run } = world.runner(person, () => ({ kind: 'server_error', status: 503 }));
-    await run(await world.job(person, activeRunId!), signal());
+    const universe = async (to: boolean) => {
+      const saved = await access().change(admin.accountId, { thing: 'feature_everybody', feature: 'universe', to });
+      expect(saved.status).toBe('saved');
+    };
+    return { person, job: await world.job(person, activeRunId!), universe };
+  }
+
+  it('a queued run asks again when it starts: it ends without a model call, and the map comes with the Universe', async () => {
+    const { person, job, universe } = await withQueuedRun();
+    await universe(false);
+    const { run, model } = world.runner(person);
+    await run(job, signal());
+    expect(model.calls).toHaveLength(0);
+    expect((await world.state(person)).activeRunId).toBeUndefined();
+    expect(await mapOf(person)).toEqual([]);
+    // The same wake again finds nothing to do.
+    await run(job, signal());
+    expect(await runsOf(person)).toHaveLength(1);
+
+    await universe(true);
+    expect(await buildWaitingMaps()).toEqual({ started: 1 });
+    await finishMap(person);
+    expect((await mapOf(person)).map(({ place }) => place.split(':')[0])).toContain('star');
+  });
+
+  it('a run that was under way starts no other for somebody who lost the Universe meanwhile', async () => {
+    const { person, job, universe } = await withQueuedRun();
+    const { run } = world.runner(person, async () => {
+      await universe(false);
+      return { kind: 'server_error', status: 503 };
+    });
+    await run(job, signal());
     expect((await world.state(person)).activeRunId).toBeUndefined();
     expect(await runsOf(person)).toHaveLength(1);
-    await access().change(admin.accountId, { thing: 'feature_everybody', feature: 'universe', to: true });
+    await universe(true);
+  });
+
+  it('the job starts nobody who lost the Universe after it made its list', async () => {
+    const { person, job, universe } = await withQueuedRun();
+    await universe(false);
+    await world.runner(person).run(job, signal());
+    const readWaiting = waitingUniversesReaderFor(world.database.db);
+    const waiting = await readWaiting({ after: null, limit: 200 });
+    const own = waiting.find(({ accountId }) => accountId === person.accountId);
+    expect(own).toBeDefined();
+    expect(await makeStartWaitingMap(world.base)(own!)).toBe(false);
+    expect(await runsOf(person)).toHaveLength(1);
+    await universe(true);
+    expect(await makeStartWaitingMap(world.base)(own!)).toBe(true);
   });
 });

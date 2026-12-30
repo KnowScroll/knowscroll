@@ -22,10 +22,11 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { experienceBufferSourceProviders, readMetUnitIds } from '@knowscroll/backend/modules/experience/nest-providers';
 import { READ_COMPOSER_CONTEXT, READ_INTEREST_CONTEXT } from '@knowscroll/backend/modules/personal-context';
+import { standingCacheFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { RECORDING_REASONING_HARNESS } from '@knowscroll/backend/reasoning';
 import type { NavigationOutcome } from '@knowscroll/contracts';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
-import { giveOnlyTo, giveToEverybody, standingValues } from '../support/access.js';
+import { countingAccessReads, giveOnlyTo, giveToEverybody, standingValues } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
@@ -385,6 +386,35 @@ describe('a vertical move is a new topic in the same format (real PostgreSQL, la
         expect.arrayContaining([expect.toBeOneOf(reelIds)]),
       );
       await giveToEverybody(database.db, ['reels']);
+    });
+
+    it('costs a move no question under the personal lock, and one when the picture of the API is gone', async () => {
+      // Two counts over one database: what the personal transactions ask, and what the picture asks outside them.
+      const [locked, outside] = [countingAccessReads(database.db), countingAccessReads(database.db)];
+      const picture = standingCacheFor(outside.db);
+      const api = await scrollUseCases({ ...database, db: locked.db }, { buffers: true, readStanding: picture.read });
+      const person = await seedPerson(database.db);
+      try {
+        // As every request does: the guard asks first, on the pool.
+        await picture.read(person.accountId, { pool: true });
+        const first = outside.asked.count;
+        expect(first).toBeGreaterThan(0);
+        for (let requests = 0; requests < 3; requests++) {
+          await picture.read(person.accountId, { pool: true });
+          ready(await nextSubject(person, await standOn(person, reels[0]!, api), 'reel', 'next', api));
+        }
+        expect({ locked: locked.asked.count, outside: outside.asked.count - first }).toEqual({ locked: 0, outside: 0 });
+
+        const stand = await standOn(person, reels[0]!, api);
+        picture.forget();
+        ready(await nextSubject(person, stand, 'reel', 'next', api));
+        // A move is two transactions. Each asks its own, in its own connection, and only once however many reads need the answer.
+        expect(locked.asked.count).toBeGreaterThan(0);
+        expect(locked.asked.count).toBeLessThanOrEqual(2);
+        expect(outside.asked.count).toBe(first);
+      } finally {
+        await api.close();
+      }
     });
 
     it('cannot open a Reel by its address', async () => {

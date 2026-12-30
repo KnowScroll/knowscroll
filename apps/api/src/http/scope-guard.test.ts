@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { byFeature, type FeatureName } from '@knowscroll/contracts';
 import type { ReadStanding } from '@knowscroll/backend/modules/access';
 import type { AuthenticatedCallers, Caller } from './callers.js';
-import { admittedCaller, featureGate, requiresScope, scopeGuard } from './scope-guard.js';
+import { admittedCaller, mountGuards, requiresScope, scopeGuard } from './scope-guard.js';
 
 const caller: Caller = {
   accountId: '0199a000-0000-7000-8000-00000000000a',
@@ -127,16 +127,23 @@ describe('the feature gate (D-522)', () => {
     );
     return read;
   };
-  /** The two middlewares in the order of `main.ts`. */
+  /** Everything `main.ts` mounts. */
   const through = (readStanding: ReadStanding): ReturnType<typeof scopeGuard> => {
-    const guard = scopeGuard({ callers: callers(() => Promise.resolve(caller)), logEvent: () => undefined });
-    const gate = featureGate({ readStanding, logEvent: () => undefined });
+    const mounted: ReturnType<typeof scopeGuard>[] = [];
+    mountGuards(
+      { use: (middleware) => mounted.push(middleware) },
+      { callers: callers(() => Promise.resolve(caller)), readStanding, logEvent: () => undefined },
+    );
     return async (request, response, next) => {
-      let admitted = false;
-      await guard(request, response, () => {
-        admitted = true;
-      });
-      if (admitted) await gate(request, response, next);
+      let goesOn = true;
+      for (const middleware of mounted) {
+        if (!goesOn) return;
+        goesOn = false;
+        await middleware(request, response, () => {
+          goesOn = true;
+        });
+      }
+      if (goesOn) next();
     };
   };
   const headers = { 'x-ks-scope': claim };
@@ -159,7 +166,16 @@ describe('the feature gate (D-522)', () => {
     },
   );
 
-  it('does not ask for a route that is always on, whatever the person has', async () => {
+  it('wants every feature of a route that needs two', async () => {
+    for (const missing of ['rooms', 'reels'] as const)
+      expect(await run(through(without(missing)), '/v1/rooms/watch/join', headers), missing).toMatchObject({
+        status: 404,
+        next: false,
+      });
+    expect((await run(through(without()), '/v1/rooms/watch/join', headers)).next).toBe(true);
+  });
+
+  it('lets everybody through to a route that is always on, and has asked by then', async () => {
     const nothing = without('reels', 'universe', 'talk', 'threads', 'rooms');
     for (const path of [
       '/v1/experience/navigate',
@@ -168,7 +184,10 @@ describe('the feature gate (D-522)', () => {
       '/v1/account/access',
     ])
       expect((await run(through(nothing), path, headers)).next, path).toBe(true);
-    expect(nothing.asked).toBe(0);
+    expect(nothing.asked).toBe(4);
+    // Nobody is admitted to a route without a scope, so there is nobody to ask for.
+    await run(through(nothing), '/health');
+    expect(nothing.asked).toBe(4);
   });
 
   it('never guesses: an unreadable answer is the error the guard gives', async () => {
@@ -178,6 +197,8 @@ describe('the feature gate (D-522)', () => {
       body: { code: 'INTERNAL' },
       next: false,
     });
+    // A route that needs no feature does not wait for the answer.
+    expect((await run(through(broken), '/v1/saved', headers)).next).toBe(true);
     // Whoever is not admitted is told that, and nothing about features.
     expect(await run(through(broken), '/v1/rooms/list')).toMatchObject({ status: 409 });
   });

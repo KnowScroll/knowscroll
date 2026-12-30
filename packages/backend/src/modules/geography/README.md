@@ -160,8 +160,9 @@ Runs written before #674 may say `coverage_unavailable`, which covered the six c
 ## Somebody without the Universe
 
 Feature control (D-522, [access](../access/README.md)) can leave a person without the Universe. Their reading is still kept and its topics are
-still marked dirty, but `MATERIAL_CHANGE_WITH_UNIVERSE` stands before `GEOGRAPHY_MATERIAL_CHANGE`: no run starts, so no model is asked and no
-scene is drawn. A run that is already going finishes and starts no other (`MAY_BUILD_MAP`). The places they have stay stored. The quiet sweep goes on, by rules only.
+still marked dirty, but `GEOGRAPHY_MATERIAL_CHANGE` asks `MAY_BUILD_MAP` first: no run starts, so no model is asked and no scene is drawn. A run
+that waits in the queue asks again when it starts and ends there (`without_universe`); one that is already going finishes and starts no other. A
+move that was bound to a region ends as when that region is gone. The places they have stay stored. The quiet sweep goes on, by rules only.
 
 When they get the Universe, `geography.build-waiting-maps` starts a run for each person whose marked topics wait, and that run starts the next
 until none is left. The API queues it in the transaction of the save; it also runs every 15 minutes, which finds a save made by a command on

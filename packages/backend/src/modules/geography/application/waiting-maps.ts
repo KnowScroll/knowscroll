@@ -1,6 +1,6 @@
 import type { ReadStandings } from '../../access/public.js';
 import type { ReadWaitingUniverses, WaitingUniverse } from '../../personal-context/public.js';
-import type { GeographyPorts } from './ports.js';
+import type { GeographyPorts, MayBuildMap } from './ports.js';
 import { continueCartography } from './request.js';
 
 /** How many universes one look finds. */
@@ -53,7 +53,7 @@ export function makeStartWaitingMap(
     | 'enqueueRetirement'
     | 'now'
     | 'readDirty'
-  >,
+  > & { readonly mayBuild: MayBuildMap },
 ): (person: WaitingUniverse) => Promise<boolean> {
   return async ({ universeId, privacyEpoch, recordingGeneration }) => {
     const authority = {
@@ -63,6 +63,8 @@ export function makeStartWaitingMap(
     } as const;
     const entered = await p.withScope(authority, async (scope) => {
       if ((await p.fenceOwn(scope)).kind !== 'active') return false;
+      // The list this person came from may be old by now.
+      if (!(await p.mayBuild(scope))) return false;
       const gate = await p.fenceRecording(scope, recordingGeneration);
       if (gate.kind !== 'recording') return false;
       const state = await p.store.state(scope);

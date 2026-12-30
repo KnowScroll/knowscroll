@@ -102,7 +102,7 @@ const TOKENS = {
   findOpenableAsset: FIND_OPENABLE_ASSET,
 } as const satisfies Record<keyof ReelReads, symbol>;
 
-/** Binds the gated reads in place of Content's own. Goes after `contentProviders()`: Nest keeps the last provider of a token. */
+/** The only providers of these nine reads: there is no binding of them without the gate, so their place in a list does not matter. */
 export function gatedReelProviders() {
   return (Object.keys(TOKENS) as (keyof ReelReads)[]).map((read) => ({
     provide: TOKENS[read],
