@@ -122,7 +122,8 @@ class Sheet {
   /** What would be too much if these were drawn as well. A path that is inked twice counts twice. */
   private excessWith(paths: readonly Path[]): string | null {
     this.corners += paths.reduce((sum, path) => sum + path.length, 0);
-    if (this.marks.length >= MOST.marks) return `it draws more than ${String(MOST.marks)} shapes; make it much simpler`;
+    if (this.marks.length >= MOST.marks)
+      return `it draws more than ${String(MOST.marks)} shapes; a hundred is plenty, so make it simpler`;
     if (paths.some((path) => path.length > MOST.inPath))
       return `one of its lines has more than ${String(MOST.inPath)} corners; draw it with far fewer`;
     if (this.corners > MOST.corners)
