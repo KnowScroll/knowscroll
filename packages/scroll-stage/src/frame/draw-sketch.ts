@@ -14,15 +14,20 @@ const IN_PICTURE = { left: 0, right: STAGE_WIDTH, top: -STAGE_WIDTH, bottom: 0 }
 /** A name this far under the title of a cover does not touch it. */
 const NAME_ROOM = 24;
 
+const HALF_WAY = STAGE_WIDTH / 2;
+/** Half the height of the small sheet, for a word of size 1. */
+const NAME_SHEET = 12 / 17;
+
 /** A word on a small sheet of paper, so that it reads on any drawing. */
 export function drawName(pen: Pen, name: PlacedWords): void {
   const half = (wordWidth(name.text) * name.size) / 2 + 9;
   const middle = name.y - name.size * 0.35;
+  const tall = name.size * NAME_SHEET;
   const sheet = (grow: number): readonly Spot[] => [
-    [name.x - half - grow, middle - 12 - grow],
-    [name.x + half + grow, middle - 12 - grow],
-    [name.x + half + grow, middle + 12 + grow],
-    [name.x - half - grow, middle + 12 + grow],
+    [name.x - half - grow, middle - tall - grow],
+    [name.x + half + grow, middle - tall - grow],
+    [name.x + half + grow, middle + tall + grow],
+    [name.x - half - grow, middle + tall + grow],
   ];
   pen.save();
   pen.fade(name.alpha);
@@ -36,8 +41,15 @@ export function drawSketch(pen: Pen, frame: SketchFrame, view: FrameView): void 
   const sheet = SHEETS[frame.sheet];
   drawSheet(pen, sheet, view);
   drawWords(pen, frame.number, sheet.number);
+  const { size } = frame;
+  pen.save();
+  pen.translate(HALF_WAY * (1 - size), 0);
+  pen.scale(size);
   for (const mark of frame.marks) inkMark(pen, mark, IN_PICTURE);
-  drawTitlePaper(pen, sheet, frame.titled, view);
+  pen.restore();
+  drawTitlePaper(pen, sheet.wash, frame.titled, view);
   const under = frame.titled === 0 || view.titleEnds === null ? Infinity : view.titleEnds - NAME_ROOM;
-  for (const name of frame.names) if (-name.y < under) drawName(pen, name);
+  for (const { x, y, ...name } of frame.names)
+    if (-y * size < under)
+      drawName(pen, { ...name, x: HALF_WAY + (x - HALF_WAY) * size, y: y * size, size: name.size * size });
 }

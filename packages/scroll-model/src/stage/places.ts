@@ -63,7 +63,8 @@ export const PLACES = {
   hall: {
     setting: 'indoors',
     words: 'in a great hall',
-    behind: 'columns and tall windows: a palace, a parliament, a court, a ball',
+    behind:
+      'columns and tall windows: a palace, a parliament, a court or a ball in Europe or America, and nowhere else',
   },
   factory: {
     setting: 'indoors',

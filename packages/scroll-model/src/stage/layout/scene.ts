@@ -203,6 +203,7 @@ export function sceneAt(scene: PreparedScene, position: number, slide: number): 
     number: swap(before, after, share, (moment, alpha) => bigNumber(moment.beat.number, alpha)),
     hushed: mix(before.composition.hushed ? 1 : 0, after.composition.hushed ? 1 : 0, share),
     share: swap(before, after, share, (moment, alpha) => shareOf(moment, slide, alpha)),
+    titled: 0,
   };
 }
 

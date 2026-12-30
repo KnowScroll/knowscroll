@@ -1,6 +1,7 @@
-import { pictureAt, prepareStaging, Staging, STAGE_LANGUAGE_VERSION } from '@knowscroll/scroll-model/stage';
+import { pictureAt, prepareStaging, Staging, STAGE_LANGUAGE_VERSION, type Stage } from '@knowscroll/scroll-model/stage';
 import { expect, test } from 'vitest';
 import { SvgPen } from '../pen/svg-pen.js';
+import { CheckingPen } from '../test-support/checking-pen.js';
 import { MORE_ART } from '../things/more.js';
 import { needsMoreThings } from '../things/more-names.js';
 import { canDrawPicture, drawPicture } from './draw-picture.js';
@@ -28,6 +29,23 @@ const draw = (position: number, more: typeof MORE_ART | null) => {
   drawPicture(pen, pictureAt(both, position), { above: 380, titleEnds: null, time: 0, more });
   return pen.toString(390, 440, 380);
 };
+
+test.each(['office', 'workshop', 'factory', 'room'])(
+  'no edge of the ceiling runs through the title of a cover in the %s',
+  (place) => {
+    const room = prepareStaging({
+      ...stagingOf('coach'),
+      stages: stagingOf('coach').stages.map((stage) => ({ ...stage, place }) as Stage),
+    });
+    const paper = (position: number) => {
+      const pen = new CheckingPen();
+      drawPicture(pen, pictureAt(room, position), { above: 480, titleEnds: 300, time: 0, more: MORE_ART });
+      expect(pen.finish()).toEqual([]);
+      return pen.marks.filter((mark) => mark.startsWith('haze') && mark.includes('-300.00')).length;
+    };
+    expect([paper(0), paper(0.75), paper(1)]).toEqual([1, 1, 0]);
+  },
+);
 
 test('only a staging with an object or a machine in it needs their file', () => {
   expect(needsMoreThings(stagingOf('coach'))).toBe(false);

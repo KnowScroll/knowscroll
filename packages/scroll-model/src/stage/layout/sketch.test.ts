@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SketchStage } from '../language.js';
+import { SKETCH_SHEET } from '../marks.js';
 import type { SketchDrawing } from '../sketch.js';
+import { STAGE_WIDTH, THINGS_HEIGHT } from './measure.js';
 import { pictureAt, prepareStaging } from './picture.js';
 import { prepareSketch, sketchAt } from './sketch.js';
 import { wayBetween, type Path } from './sketch-way.js';
@@ -56,20 +58,51 @@ describe('a sketch while somebody reads', () => {
 });
 
 describe('a sketch on the cover', () => {
-  it('leaves the place of the title free until the title has gone', () => {
-    const drawing: SketchDrawing = { marks: [{ ink: 'fill', tone: 'ink', courses: [[box(100)]] }], names: [[]] };
+  const coversOf = (marks: SketchDrawing['marks']) => {
     const staging = prepareStaging({
       language: 'stage-language.v1',
       thread: 'plate',
       colour: 'yellow',
       drawings: [],
-      stages: [sketch(drawing)],
+      stages: [sketch({ marks, names: [[]] })],
     });
-    const titled = [0, 0.75, 1].map((position) => {
+    return [0, 0.75, 1].map((position) => {
       const { under } = pictureAt(staging, position);
-      return under.kind === 'sketch' ? under.titled : undefined;
+      if (under.kind !== 'sketch') throw new Error('no sketch');
+      return under;
     });
-    expect(titled).toEqual([1, expect.closeTo(0.5), 0]);
+  };
+  const boxAt = (top: number): SketchDrawing['marks'][number] => ({ ink: 'fill', tone: 'ink', courses: [[box(top)]] });
+
+  it('leaves the place of the title free until the title has gone', () => {
+    expect(coversOf([boxAt(100)]).map(({ titled }) => titled)).toEqual([1, expect.closeTo(0.5), 0]);
+  });
+
+  it('stands under the title whole, as high as the things of a scene, and is as large as it was drawn when the title has gone', () => {
+    const [cover, between, first] = coversOf([boxAt(20)]).map(({ size }) => size);
+    // The box begins 10 under the upper edge of the sheet, which is 346 above the ground.
+    expect(336 * (cover ?? 0)).toBeCloseTo(THINGS_HEIGHT - 12);
+    expect(between).toBeGreaterThan(cover ?? 1);
+    expect(between).toBeLessThan(1);
+    expect(first).toBe(1);
+  });
+
+  it('is not made smaller for what stands low, or for a wall that goes on past the upper edge', () => {
+    const wall: SketchDrawing['marks'][number] = { ink: 'fill', tone: 'sand', courses: [[box(0)]] };
+    expect(coversOf([boxAt(200), wall]).map(({ size }) => size)).toEqual([1, 1, 1]);
+  });
+
+  it('still reaches both sides of the picture when it is as small as it can be', () => {
+    const ground: SketchDrawing['marks'][number] = {
+      ink: 'line',
+      tone: 'ink',
+      width: 3,
+      courses: [[[0, 3, 2 * SKETCH_SHEET.width, 3]]],
+    };
+    const [cover] = coversOf([ground]);
+    const ends = cover?.marks[0]?.paths[0]?.map(([x]) => STAGE_WIDTH / 2 + (x - STAGE_WIDTH / 2) * cover.size) ?? [];
+    expect(ends[0]).toBeLessThan(0);
+    expect(ends[1]).toBeGreaterThan(STAGE_WIDTH);
   });
 });
 

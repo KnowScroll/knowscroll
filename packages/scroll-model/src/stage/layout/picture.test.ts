@@ -283,7 +283,7 @@ describe('the reading position', () => {
     const first = pictureAt(staging, 1);
     if (first.under.kind !== 'scene') throw new Error('not a scene');
     const sky = { ...first.under.sky, risen: 0 };
-    expect(pictureAt(staging, 0)).toEqual({ ...first, under: { ...first.under, sky } });
+    expect(pictureAt(staging, 0)).toEqual({ ...first, under: { ...first.under, titled: 1, sky } });
     expect(pictureAt(staging, 0.95)).toEqual(first);
   });
   it('tears the paper only between two stages', () => {

@@ -67,6 +67,26 @@ describe('the drawing of a sketch', () => {
     expect(paperUnder(null)).toEqual([]);
     expect(paperUnder(330)).not.toEqual(paperUnder(286));
   });
+  it('draws a cover smaller, names and all, when its drawing would reach into the title', () => {
+    const drawn = (position: number) => {
+      const pen = new CheckingPen();
+      const { under, ...rest } = pictureAt(staged('ink', 'paper'), position, 0);
+      if (under.kind !== 'sketch') throw new Error('no sketch');
+      drawPicture(pen, { under, ...rest }, VIEW);
+      const [x, y] =
+        pen.marks
+          .find((mark) => mark.startsWith('text plate'))
+          ?.split(' ')
+          .slice(2)
+          .map(Number) ?? [];
+      return { size: under.size, x: x ?? 0, y: y ?? 0 };
+    };
+    const [cover, first] = [drawn(0), drawn(1)];
+    expect(cover.size).toBeLessThan(1);
+    expect(first.size).toBe(1);
+    expect(cover.x - 206).toBeCloseTo((first.x - 206) * cover.size, 1);
+    expect(cover.y).toBeCloseTo(first.y * cover.size, 1);
+  });
   it('puts the colour of the story in the place of yellow', () => {
     const pen = new CheckingPen();
     drawPicture(pen, { ...pictureAt(staged('thread', 'paper'), 1, 0), colour: 'red' }, VIEW);

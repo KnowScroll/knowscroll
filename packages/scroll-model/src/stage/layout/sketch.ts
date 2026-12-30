@@ -2,19 +2,21 @@ import type { SketchBeat, SketchStage } from '../language.js';
 import { SKETCH_SHEET } from '../marks.js';
 import { pathsAt, type SketchMark, type SketchName } from '../sketch.js';
 import type { PlacedWords, SketchFrame, SketchMarkFrame } from './frame.js';
-import { clamp, ease, mix, STAGE_WIDTH } from './measure.js';
+import { clamp, ease, mix, STAGE_WIDTH, THINGS_HEIGHT } from './measure.js';
 import { wayBetween, type Path, type Way } from './sketch-way.js';
 import { bigNumber, LABEL_SIZE, NAME_SIDE, nameWidth, swap } from './words.js';
 
 /** The upper edge of the sheet in the picture. */
 const TOP = -346;
 /** What reaches the edge of the sheet goes on past the edge of the picture: water, skin and ground have no end there. */
-const PAST = { side: 40, above: 900, below: 20 } as const;
+const PAST = { side: 60, above: 900, below: 20 } as const;
 const NEAR_EDGE = 1;
 /** Half the height of the small sheet a name stands on, and from its middle to the foot of the letters. */
 const NAME_HALF = 13.5;
 const FOOT_OF_WORD = 6;
 const NAMES_APART = 4;
+/** On a cover a sketch reaches as high as the things of a scene do, less the edge of the paper that lies under the title. */
+const COVER_HEIGHT = THINGS_HEIGHT - 12;
 
 interface MarkInTime {
   readonly mark: SketchMark;
@@ -31,6 +33,8 @@ export interface PreparedSketch {
   readonly sheet: SketchStage['sheet'];
   readonly marks: readonly MarkInTime[];
   readonly moments: readonly Moment[];
+  /** How large it is drawn on a cover, so that all of it stands under the title. */
+  readonly coverSize: number;
 }
 
 const across = (x: number): number =>
@@ -72,6 +76,17 @@ function placeNames(names: readonly SketchName[]): readonly PlacedWords[] {
   return placed.map(({ text, x, y }) => ({ text, x, y: y + FOOT_OF_WORD, size: LABEL_SIZE, alpha: 1 }));
 }
 
+/** How high the first picture reaches above the ground. What goes on past the upper edge, a wall or a cord, has no top of its own. */
+function heightOf(marks: readonly MarkInTime[]): number {
+  const heights = marks.flatMap(({ mark, paths }) =>
+    (paths[0] ?? []).map((path) => {
+      const top = path.reduce((highest, [, y]) => Math.min(highest, y), 0);
+      return top < TOP ? 0 : -top + (mark.ink === 'line' ? mark.width / 2 : 0);
+    }),
+  );
+  return heights.reduce((one, other) => Math.max(one, other), 1);
+}
+
 export function prepareSketch(stage: SketchStage): PreparedSketch {
   const marks = stage.drawing.marks.map((mark): MarkInTime => {
     const paths = stage.beats.map((_, beat) => pathsAt(mark, beat)?.map(onStage) ?? null);
@@ -79,7 +94,7 @@ export function prepareSketch(stage: SketchStage): PreparedSketch {
     return { mark, paths, ways };
   });
   const moments = stage.beats.map((beat, index) => ({ beat, names: placeNames(stage.drawing.names[index] ?? []) }));
-  return { sheet: stage.sheet, marks, moments };
+  return { sheet: stage.sheet, marks, moments, coverSize: Math.min(1, COVER_HEIGHT / heightOf(marks)) };
 }
 
 /** One mark on its way. What leaves is gone before what comes is whole, so that two states of one part are never seen as two parts. */
@@ -111,7 +126,8 @@ function markAt(
   return null;
 }
 
-export function sketchAt(sketch: PreparedSketch, position: number): SketchFrame {
+/** `titled` is 1 while the title of a cover stands over it, and 0 when the title has gone. */
+export function sketchAt(sketch: PreparedSketch, position: number, titled = 0): SketchFrame {
   const last = sketch.moments.length - 1;
   const inside = clamp(position, 0, last);
   const index = Math.min(Math.floor(inside), last);
@@ -125,7 +141,8 @@ export function sketchAt(sketch: PreparedSketch, position: number): SketchFrame 
     marks: sketch.marks.flatMap((mark, order) => markAt(mark, order, index, share) ?? []),
     names: namesBetween(before.names, after.names, before === after ? 0 : share),
     number: swap(before, after, share, ({ beat }, alpha) => bigNumber(beat.number, alpha)),
-    titled: 0,
+    titled,
+    size: mix(1, sketch.coverSize, titled),
   };
 }
 

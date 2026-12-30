@@ -89,6 +89,8 @@ export interface SceneFrame {
   readonly hushed: number;
   /** A hundred people, some of them inside the light. */
   readonly share: { readonly part: Between<number>; readonly inside: 'light' | 'town'; readonly alpha: number } | null;
+  /** 1 while the title of the cover stands over the picture, 0 once it has gone. A wall is bare up there until then. */
+  readonly titled: number;
 }
 
 export type MapTraveller = NonNullable<MapBeat['travel']>['by'];
@@ -159,6 +161,8 @@ export interface SketchFrame {
   readonly number: PlacedWords | null;
   /** 1 while the title of the cover stands over the drawing, 0 once it has gone. What reaches up there is out of sight until then. */
   readonly titled: number;
+  /** How large it is drawn, from the middle of the ground: 1 but for a cover, where all of it stands under the title. */
+  readonly size: number;
 }
 
 export type StageFrame = SceneFrame | MapFrame | SketchFrame;

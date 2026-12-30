@@ -22,6 +22,7 @@ import { drawSupport } from './draw-support.js';
 import { drawThing, ROLLING_SPEED } from './draw-thing.js';
 import { drawWeatherBefore, drawWeatherBehind, smokiness } from './draw-weather.js';
 import { drawWords } from './draw-words.js';
+import { drawTitlePaper } from './sheet.js';
 import type { FrameView } from './view.js';
 
 /** Draws in the old light and then, over it, in the new one, while the light changes. */
@@ -101,8 +102,9 @@ export function drawScene(pen: Pen, frame: SceneFrame, view: FrameView): void {
   });
   drawBackdrop(pen, frame, view, placeView);
   throughCamera(pen, frame, () => inLight(pen, frame.light, (light) => art.scenery?.(pen, placeView(light))));
-  // The number hangs before the shelves and the roofs, and behind the things of the story.
   const wall = settingOf(frame.place) === 'indoors' ? palette.wall : undefined;
+  if (wall !== undefined) drawTitlePaper(pen, wall, frame.titled, view);
+  // The number hangs before the shelves and the roofs, and behind the things of the story.
   drawWords(pen, frame.number, palette.number, wall);
   throughCamera(pen, frame, () => {
     for (const support of frame.supports) drawSupport(pen, support);

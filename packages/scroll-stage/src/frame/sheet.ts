@@ -22,21 +22,19 @@ const rgbOf = (colour: string): Rgb => {
   const part = (at: number): number => Number.parseInt(colour.slice(at, at + 2), 16);
   return [part(1), part(3), part(5)];
 };
-/** So far under the last words of a cover the drawing has come out of the paper whole. */
-const COMES_OUT = 40;
+/**
+ * So far under the last words of a cover the drawing has come out of the paper whole. The drawing itself stands lower than that; only what
+ * goes on past the upper edge, a wall or a cord, comes out of the paper here.
+ */
+const COMES_OUT = 12;
 
-/** Lays paper over the top of a drawing while the title of the cover stands there, so that no line runs through a letter. */
-export function drawTitlePaper(
-  pen: Pen,
-  { wash }: SheetColours,
-  titled: number,
-  { above, titleEnds }: FrameView,
-): void {
+/** Lays the plain paper or wall over the top of a picture while the title of the cover stands there, so that no line runs through a letter. */
+export function drawTitlePaper(pen: Pen, colour: string, titled: number, { above, titleEnds }: FrameView): void {
   if (titled === 0 || titleEnds === null) return;
   pen.save();
   pen.fade(titled);
-  paintAcross(pen, wash, -above - 2, above + 2 - titleEnds);
-  pen.haze(-PAST_EDGE, -titleEnds, STAGE_WIDTH + 2 * PAST_EDGE, COMES_OUT, rgbOf(wash), -1);
+  paintAcross(pen, colour, -above - 2, above + 2 - titleEnds);
+  pen.haze(-PAST_EDGE, -titleEnds, STAGE_WIDTH + 2 * PAST_EDGE, COMES_OUT, rgbOf(colour), -1);
   pen.restore();
 }
 

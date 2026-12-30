@@ -39,14 +39,14 @@ export function prepareStaging(staging: Staging): PreparedStaging {
   return { stages, beats: first, colour: staging.colour };
 }
 
-function frameOf(stage: PreparedStage, position: number, slide: number): StageFrame {
+function frameOf(stage: PreparedStage, position: number, slide: number, titled = 0): StageFrame {
   switch (stage.kind) {
     case 'scene':
       return sceneAt(stage.scene, position, slide);
     case 'map':
       return mapAt(stage.map, position);
     case 'sketch':
-      return sketchAt(stage.sketch, position);
+      return sketchAt(stage.sketch, position, titled);
   }
 }
 
@@ -55,20 +55,23 @@ const TEAR = { from: 0.22, to: 0.8 } as const;
 
 /**
  * On the cover the title stands where a big number would, or the moon, and where a sketch may reach that was drawn for the whole sheet.
- * They come when the title has gone.
+ * They come when the title has gone, and the sketch grows to its full size.
  */
 const TITLE_GOES = { from: 0.55, to: 0.95 } as const;
-function underTitle(frame: StageFrame, position: number): StageFrame {
-  if (position >= TITLE_GOES.to) return frame;
-  const here = clamp((position - TITLE_GOES.from) / (TITLE_GOES.to - TITLE_GOES.from), 0, 1);
+/** 1 while the title of the cover stands over the picture, 0 when it has gone. */
+const titledAt = (position: number): number =>
+  1 - clamp((position - TITLE_GOES.from) / (TITLE_GOES.to - TITLE_GOES.from), 0, 1);
+
+function underTitle(frame: StageFrame, titled: number): StageFrame {
+  if (titled === 0) return frame;
+  const here = 1 - titled;
   const number = frame.number === null || here === 0 ? null : { ...frame.number, alpha: frame.number.alpha * here };
   switch (frame.kind) {
     case 'scene':
-      return { ...frame, number, sky: { ...frame.sky, risen: frame.sky.risen * here } };
+      return { ...frame, number, titled, sky: { ...frame.sky, risen: frame.sky.risen * here } };
     case 'map':
-      return { ...frame, number };
     case 'sketch':
-      return { ...frame, number, titled: 1 - here };
+      return { ...frame, number };
   }
 }
 
@@ -83,7 +86,8 @@ export function pictureAt(staging: PreparedStaging, position: number, slide = 0)
   if (stage === undefined) throw new Error('a staging without stages');
   const inside = beat - stage.first;
   const { colour } = staging;
-  const under = underTitle(frameOf(stage.stage, inside, slide), position);
+  const titled = titledAt(position);
+  const under = underTitle(frameOf(stage.stage, inside, slide, titled), titled);
   const next = staging.stages[at + 1];
   const leaving = inside - (stage.beats - 1);
   if (next === undefined || leaving <= TEAR.from) return { colour, under, over: null };

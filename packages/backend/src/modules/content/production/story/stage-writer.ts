@@ -18,7 +18,7 @@ import { tidyStage, withPlainIds } from './stage-tidy.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The step after the words: what stands on the stage while each page is read. The words may still be fitted to what the pictures show. */
-export const STAGE_WRITER_VERSION = 'stage-writer.v11';
+export const STAGE_WRITER_VERSION = 'stage-writer.v12';
 
 /** How high the knee of a grown-up is, who is 46 high. */
 const KNEE = 14;
