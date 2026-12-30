@@ -259,7 +259,10 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
     { label: 'simulation-cartographer-fixture' },
   );
   const runCartographer = buildRecursively(
-    cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
+    [
+      ...geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
+      ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
+    ],
     RUN_CARTOGRAPHER,
     new Map<symbol, unknown>([
       ...standingValues(database.db),
