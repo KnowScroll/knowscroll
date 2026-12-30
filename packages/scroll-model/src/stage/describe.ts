@@ -90,10 +90,19 @@ function inState(
   return `${named}${named.includes(',') ? ',' : ''} ${seen}`;
 }
 
+/** "the face of ", for a close look at a part. Of somebody who lies or bends all is shown (`layout/compose.ts`). */
+function partIn(stage: SceneStage, beat: SceneBeat, { states }: Known): string {
+  if (beat.shot !== 'close' || beat.part === undefined) return '';
+  const thing = stage.things[beat.main];
+  const entry: ThingEntry | undefined = thing !== undefined && 'is' in thing ? THINGS[thing.is] : undefined;
+  return (states.get(beat.main) ?? '') in (entry?.wideWhen ?? {}) ? '' : `the ${spoken(beat.part)} of `;
+}
+
 function describeSceneBeat(
   stage: SceneStage,
   beat: SceneBeat,
   shown: ReadonlySet<string>,
+  known: Known,
   name: (id: string) => string,
 ): string {
   switch (beat.shot) {
@@ -110,7 +119,7 @@ function describeSceneBeat(
     case 'line-up':
       return list(beat.things.map(name));
     case 'close':
-      return `close up, ${beat.part === undefined ? '' : `the ${spoken(beat.part)} of `}${name(beat.main)}`;
+      return `close up, ${partIn(stage, beat, known)}${name(beat.main)}`;
     case 'in-hand':
       return `${name(beat.main)}, in an open hand`;
     case 'share':
@@ -135,12 +144,12 @@ function describeScene(stage: SceneStage, staging: Staging): readonly string[] {
   return stage.beats.map((beat, index) => {
     light = beat.light ?? light;
     weather = beat.weather ?? weather;
-    const what = describeSceneBeat(stage, beat, visible[index] ?? new Set(), (id) =>
-      nameThing(id, stage.things[id], staging, known[index] ?? NOTHING_KNOWN),
-    );
+    const now = known[index] ?? NOTHING_KNOWN;
+    const name = (id: string): string => nameThing(id, stage.things[id], staging, now);
+    const what = describeSceneBeat(stage, beat, visible[index] ?? new Set(), now, name);
     const { words } = PLACES[stage.place];
     const moon = light === 'night' && stage.moon === 'full' ? ' under a full moon' : '';
-    const written = writtenIn(beat, (id) => nameThing(id, stage.things[id], staging, known[index] ?? NOTHING_KNOWN));
+    const written = writtenIn(beat, name);
     return `${words[0]?.toUpperCase() ?? ''}${words.slice(1)} ${LIGHT[light]}${WEATHER[weather]}${moon}: ${what}.${written}`;
   });
 }
@@ -199,9 +208,13 @@ export function castOfPictures(staging: Staging): Readonly<Record<string, string
           const isPerson = thing !== undefined && 'is' in thing && PEOPLE.includes(thing.is);
           return nameThing(id, thing, staging, { counts, states: isPerson ? NOTHING_KNOWN.states : states });
         });
-        const near = beat.shot === 'close' && beat.part !== undefined ? `the ${spoken(beat.part)} of ` : '';
         const said = beat.number === undefined ? '' : `, with ${beat.number}`;
-        return [[beat.p, `${near}${list(names.toSorted())} ${PLACES[stage.place].words}${said}`]];
+        return [
+          [
+            beat.p,
+            `${partIn(stage, beat, { states, counts })}${list(names.toSorted())} ${PLACES[stage.place].words}${said}`,
+          ],
+        ];
       });
     }),
   );
