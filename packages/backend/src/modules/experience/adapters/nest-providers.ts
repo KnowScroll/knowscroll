@@ -5,9 +5,10 @@ import { hasActivatedExposure, readVisitedAssets } from './visited-assets.js';
 import { HAS_ACTIVATED_EXPOSURE, READ_VISITED_ASSETS } from '../public.js';
 import { CHECK_REQUEST_SOURCE } from '../public.js';
 import type { Kysely } from 'kysely';
+import { READ_OWN_STANDING, type ReadOwnStanding } from '../../access/public.js';
 import {
-  READ_SAVED_METADATA,
-  type ReadSavedMetadata,
+  READ_SAVED_PAGE_METADATA,
+  type ReadSavedPageMetadata,
   READ_ENCOUNTER_ATTRIBUTION,
   type ReadEncounterAttribution,
   FIND_ASSET_FOR_ACTION,
@@ -44,7 +45,7 @@ import {
 } from '../../../infrastructure/receipts/index.js';
 import { makeActivateExposure } from '../application/activate-exposure.js';
 import { makeApplyAction } from '../application/apply-action.js';
-import { gateFindAsset, gateSavedMetadata, holdsOne } from './audience-gate.js';
+import { gateFindAsset, gateSavedPageMetadata, holdsOne } from './audience-gate.js';
 import { hydratedSaved } from './saved-store.js';
 import { makeApplyEncounterAction } from '../application/encounter-action.js';
 import { makeCommitAction, makeRecordLegacyAction, makeEnqueueActionEvidence, readChannels } from './action-store.js';
@@ -201,9 +202,13 @@ export function experienceProviders(
     },
     {
       provide: LIST_SAVED,
-      inject: [tokens.withPersonalScope, READ_SAVED_METADATA, CHECK_ASSET_AUDIENCE],
-      useFactory: (withScope: WithPersonalScope, metadata: ReadSavedMetadata, audience: CheckAssetAudience) =>
-        hydratedSaved(withScope, gateSavedMetadata(metadata, audience)),
+      inject: [tokens.withPersonalScope, READ_SAVED_PAGE_METADATA, CHECK_ASSET_AUDIENCE, READ_OWN_STANDING],
+      useFactory: (
+        withScope: WithPersonalScope,
+        metadata: ReadSavedPageMetadata,
+        audience: CheckAssetAudience,
+        readOwnStanding: ReadOwnStanding,
+      ) => hydratedSaved(withScope, gateSavedPageMetadata(metadata, audience), readOwnStanding),
     },
     {
       provide: OPEN_EXPOSURE,

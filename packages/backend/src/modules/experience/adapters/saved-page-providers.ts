@@ -1,3 +1,4 @@
+import type { ReadOwnStanding } from '../../access/public.js';
 import type { FenceOwnAccount, WithPersonalScope } from '../../identity/public.js';
 import { makeSavedPage, type SavedCursorCodec } from '../application/saved-page.js';
 import type { CheckAssetAudience, ReadSavedPageMetadata } from '../../content/public.js';
@@ -10,6 +11,7 @@ export function savedPageUseCase(deps: {
   readonly fenceOwn: FenceOwnAccount;
   readonly codec: SavedCursorCodec;
   readonly metadata: ReadSavedPageMetadata;
+  readonly readOwnStanding: ReadOwnStanding;
   /** Content's audience check: a Scroll ordered for a thread shows only to those still in it. */
   readonly audience: CheckAssetAudience;
 }) {

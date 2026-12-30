@@ -1,3 +1,4 @@
+import { standingValues } from './access.js';
 import { catalogueOf } from './catalogue.js';
 import {
   FENCE_OWN_ACCOUNT,
@@ -247,6 +248,7 @@ export async function scrollUseCases(
     ...(options.activityDerived ? [[ACTIVITY_CONTEXT_EFFECT, options.activityDerived] as [symbol, unknown]] : []),
     ...identityScopeOwnerProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
     ...experienceReads.flatMap((provider) =>
       provider.useValue === undefined ? [] : [[provider.provide, provider.useValue] as const],
     ),

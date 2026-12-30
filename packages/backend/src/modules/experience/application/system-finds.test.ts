@@ -1,3 +1,4 @@
+import { byFeature } from '@knowscroll/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { LibraryFindSource } from '../../content/public.js';
 import type { ReadOwnSystemTopic } from '../../geography/public.js';
@@ -22,7 +23,7 @@ const find = (n: number, kind: 'reel' | 'scroll'): LibraryFindSource => ({
 });
 type Topic = Awaited<ReturnType<ReadOwnSystemTopic>>;
 
-function fixture(over: Partial<SystemFindsPorts> & { topics?: Topic[] } = {}) {
+function fixture(over: Partial<SystemFindsPorts> & { topics?: Topic[]; reels?: 'on' | 'hidden' } = {}) {
   const topics = [...(over.topics ?? [])];
   const withPersonalScope: WithPersonalScope = (_authority, work) =>
     work(scope).then((value) => ({ kind: 'entered', value }));
@@ -39,6 +40,11 @@ function fixture(over: Partial<SystemFindsPorts> & { topics?: Topic[] } = {}) {
     readSystemTopic,
     readFinds,
     readWithheld,
+    readOwnStanding: () =>
+      Promise.resolve({
+        admin: false,
+        features: byFeature((name) => (name === 'reels' ? (over.reels ?? 'on') : 'on')),
+      }),
     ...(over.readFinds ? { readFinds: over.readFinds } : {}),
     ...(over.readWithheld ? { readWithheld: over.readWithheld } : {}),
   };
@@ -95,6 +101,12 @@ describe('a system’s Reels and Scrolls (#697)', () => {
       status: 'unavailable',
       reason: 'temporarily_unavailable',
     });
+  });
+
+  it('gives Scrolls only to somebody without Reels', async () => {
+    const result = await fixture({ reels: 'hidden' }).read(authority, input);
+    if (result.kind !== 'read' || result.finds.status !== 'ready') throw new Error('expected finds');
+    expect(result.finds.finds.map((shown) => shown.kind)).toEqual(['scroll', 'scroll']);
   });
 
   it('answers not_on_map for a system that is not the person’s own, without reading the library', async () => {

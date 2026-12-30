@@ -918,6 +918,13 @@ versions remain retained; only explicit active links authorize continuation, nev
 explanation, and contradictory immutable link replay refuses. There are no runtime relationship
 fixtures. Missing authorized facts remain unknown/unavailable.
 
+### Somebody without Reels (D-522)
+
+`gatedReelProviders` (`adapters/reels-gate.ts`) binds the reads that can answer with a Reel again, each asking who reads first. Without Reels the
+declared capabilities lose `reel-document.v1`, also those stored on a session or an exposure, so an open session stops offering Reels at the
+next move and has them again when the person does. There is no Reel by its address, none to watch together and none to a Scroll. Nothing
+stored changes. A composition root spreads it after `contentProviders()`.
+
 ### Library series and related moves
 
 Status: implemented, CI-tested against real PostgreSQL, browser-checked locally (D-059).

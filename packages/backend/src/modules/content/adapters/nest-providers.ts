@@ -401,6 +401,7 @@ export const topicGrowthLock = (db: Kysely<Database>): TopicGrowthLock => ({
   exclusively: (work) => withSessionLock(db, 'content.grow-topics', work),
 });
 export { readLibraryReels } from './library-reels.js';
+export { gatedReelProviders } from './reels-gate.js';
 export { readReleasedFacetScrolls } from './facet-scrolls.js';
 export { makeReadLibraryFinds } from './library-finds.js';
 export { makeCutroomReelImporter, type CutroomImportSettings } from './import-cutroom-reel.js';
