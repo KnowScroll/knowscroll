@@ -10,16 +10,16 @@ keep_packages() {
     (cd "$1" && sha256sum /dev/null *.deb > SHA256SUMS)
 }
 
-# packages_fit <folder>: the set is whole and this machine can take it. Changes nothing: after a
-# failed dpkg, apt would refuse to install anything.
-packages_fit() {
-  local packages=("$1"/*.deb)
-  [ -f "$1/SHA256SUMS" ] && (cd "$1" && sha256sum --check --strict --quiet SHA256SUMS) &&
-    { [ "${#packages[@]}" -eq 0 ] || sudo dpkg --dry-run --install --refuse-downgrade "${packages[@]}"; }
+# packages_whole <folder>: nothing is missing or damaged.
+packages_whole() {
+  [ -f "$1/SHA256SUMS" ] && (cd "$1" && sha256sum --check --strict --quiet SHA256SUMS)
 }
 
-# install_packages <folder>: with dpkg and not apt, which would look at the network first.
+# install_packages <folder>: without a list of the archive, apt needs no network and knows only these
+# files. When they do not fit this machine it refuses before it changes anything. dpkg would stop half
+# way, and after that apt installs nothing more.
 install_packages() {
   local packages=("$1"/*.deb)
-  [ "${#packages[@]}" -eq 0 ] || sudo dpkg --install --refuse-downgrade "${packages[@]}"
+  [ "${#packages[@]}" -eq 0 ] ||
+    sudo apt-get -o Dir::State::Lists="$(mktemp -d)" install --yes --no-remove --no-install-recommends "${packages[@]}"
 }

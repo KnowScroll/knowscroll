@@ -18,7 +18,7 @@ starts() {
 }
 
 from_folder() {
-  packages_fit "$folder" && starts && install_packages "$folder"
+  packages_whole "$folder" && starts && install_packages "$folder"
 }
 
 # Playwright never downloads a browser again whose folder it finds, whole or not.

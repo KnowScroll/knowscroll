@@ -34,7 +34,7 @@ from_github() {
 }
 
 if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-  { packages_fit "$folder" && install_packages "$folder"; } || from_ubuntu || from_github
+  { packages_whole "$folder" && install_packages "$folder"; } || from_ubuntu || from_github
 fi
 ffmpeg -version
 ffprobe -version
