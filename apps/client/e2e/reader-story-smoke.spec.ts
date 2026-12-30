@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { encounterFixture, id, readCover, type EncounterFixtureOptions } from './encounter-fixture';
-import { atRest } from './story-page';
+import { atRest, sample } from './story-page';
 
 /**
  * A `scroll-document.v4` in the production export over labelled HTTP fixtures (no backend): its cover in Explore, opening it, reading
@@ -170,6 +170,24 @@ test.describe('with a finger', () => {
     await expect(page.getByTestId('story-top')).toHaveCSS('opacity', '1');
     await expect(page.getByTestId('story-next')).not.toBeInViewport();
   });
+});
+
+test('with reduced motion the slider between two shares answers a key and a click at once', async ({ page }) => {
+  await serve(page, { direct: { parts: 1 }, devicePreferences: { motion: 'reduce' } });
+  const compared = sample.staging.stages
+    .flatMap((stage) => (stage.kind === 'scene' ? stage.beats : []))
+    .find((beat) => beat.shot === 'share' && beat.then !== undefined);
+  await page.goto(`/scroll/${id(300)}?anchor=${compared!.p}`);
+  await expect(paragraph(page, compared!.p)).toBeInViewport({ ratio: 1 });
+  const slider = page.getByRole('slider');
+  const knob = () => slider.evaluate((node) => new DOMMatrix(getComputedStyle(node.lastElementChild!).transform).e);
+  const end = await knob();
+  expect(end).toBeGreaterThan(50);
+  await slider.press('ArrowLeft');
+  expect(await knob()).toBe(0);
+  const { width, height } = (await slider.boundingBox())!;
+  await slider.click({ position: { x: width - 20, y: height / 2 } });
+  expect(await knob()).toBe(end);
 });
 
 test('at the end are the actions and the edge of the next cover, and it leads there', async ({ page }) => {

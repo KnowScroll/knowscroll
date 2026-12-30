@@ -6,6 +6,7 @@ import type { Motion } from './motion';
 export function useClock(motion: Motion, _page: RefObject<unknown>, running: boolean): void {
   useEffect(() => {
     if (!running) return undefined;
+    const leave = motion.clocked();
     let asked = 0;
     let last = 0;
     const frame = (now: number) => {
@@ -14,6 +15,9 @@ export function useClock(motion: Motion, _page: RefObject<unknown>, running: boo
       last = now;
     };
     asked = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(asked);
+    return () => {
+      leave();
+      cancelAnimationFrame(asked);
+    };
   }, [motion, running]);
 }

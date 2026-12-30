@@ -13,12 +13,13 @@ const page = pageOf(
 );
 function open() {
   const motion = createMotion(553);
+  const stopClock = motion.clocked();
   motion.lay(page, shape, new Set([2]));
   const go = (position: number) => motion.scrolled(scrolledAt(page, position));
   const wait = (seconds: number) => {
     for (let passed = 0; passed < seconds; passed += 1 / 60) motion.step(1 / 60);
   };
-  return { motion, go, wait };
+  return { motion, go, wait, stopClock };
 }
 
 test('the picture follows the page softly and arrives', () => {
@@ -73,6 +74,20 @@ test('a reader who wants stills gets each picture at once and no time passes', (
   go(2);
   motion.settle();
   expect(seen.at(-1)).toMatchObject({ position: 2, time: 0 });
+});
+
+test('without a clock the slider moves the picture at once, as far as it is pulled and then to the nearer end', () => {
+  const { motion, go, stopClock } = open();
+  stopClock();
+  const seen: number[] = [];
+  go(3);
+  motion.settle();
+  motion.follow(({ share }) => seen.push(share));
+  motion.sendShare(0);
+  motion.holdShare();
+  motion.moveShare(0.7);
+  motion.dropShare();
+  expect(seen).toEqual([1, 0, 0, 0.7, 1]);
 });
 
 test('the next cover is seen at the end and nowhere else', () => {

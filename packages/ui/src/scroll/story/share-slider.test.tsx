@@ -1,7 +1,8 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { DisplayProvider } from '../../display/display';
 import { frameOf } from './frame';
-import { createMotion } from './motion';
+import { createMotion, type Motion } from './motion';
+import { pageOf, scrolledAt } from './page';
 import { ShareSlider } from './share-slider';
 
 /** One finger that went down at 100, 300, as the touch events of a phone tell it. */
@@ -31,6 +32,18 @@ const touch = (x: number, y: number, at: number, before = { x: 100, y: 300 }) =>
 type Handler = (event: object) => unknown;
 type Handlers = Readonly<Record<string, Handler>>;
 
+const pair = { from: { label: '1801', words: '1801, 17%' }, to: { label: '1891', words: '1891, 54%' } };
+
+async function draw(motion: Motion) {
+  await render(
+    <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
+      <ShareSlider pair={pair} index={0} frame={frameOf(360, 692)} motion={motion} />
+    </DisplayProvider>,
+  );
+  const slider = screen.getByTestId('story-share', { includeHiddenElements: true });
+  return { tap: slider.props as Handlers, pull: slider.parent!.props as Handlers };
+}
+
 async function setup() {
   const share = {
     holdShare: jest.fn(),
@@ -38,18 +51,7 @@ async function setup() {
     dropShare: jest.fn(),
     sendShare: jest.fn(),
   };
-  await render(
-    <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
-      <ShareSlider
-        pair={{ from: { label: '1801', words: '1801, 17%' }, to: { label: '1891', words: '1891, 54%' } }}
-        index={0}
-        frame={frameOf(360, 692)}
-        motion={{ ...createMotion(300), ...share }}
-      />
-    </DisplayProvider>,
-  );
-  const slider = screen.getByTestId('story-share', { includeHiddenElements: true });
-  return { share, tap: slider.props as Handlers, pull: slider.parent!.props as Handlers };
+  return { share, ...(await draw({ ...createMotion(300), ...share })) };
 }
 
 it('sends the knob to the end that a tap is nearer to, and the page may still take that finger to scroll', async () => {
@@ -87,4 +89,36 @@ it('takes the finger only when it goes sideways, and then keeps it from the page
   });
   expect([share.holdShare, share.dropShare, share.sendShare].map((each) => each.mock.calls.length)).toEqual([1, 1, 0]);
   expect(share.moveShare.mock.calls.at(-1)?.[0]).toBeGreaterThan(0);
+});
+
+it('moves the picture for a reader who wants stills, who has no clock: by a tap, a pull and the gestures of a screen reader', async () => {
+  const motion = createMotion(300);
+  const shape = { height: 692, unit: 360 / 412, beside: false, safeBottom: 0, peek: 0 };
+  const page = pageOf([{ kind: 'told', height: 114, shares: true, card: 0 }], shape);
+  motion.lay(page, shape, new Set([0]));
+  motion.scrolled(scrolledAt(page, 1));
+  motion.settle();
+  let shown = -1;
+  motion.follow(({ share }) => (shown = share));
+  const { tap, pull } = await draw(motion);
+  expect(shown).toBe(1);
+  await act(() => {
+    tap.onResponderRelease?.(touch(20, 300, 40));
+  });
+  expect(shown).toBe(0);
+  await act(() => {
+    pull.onStartShouldSetResponderCapture?.(touch(100, 300, 0));
+    pull.onResponderGrant?.(touch(112, 300, 16));
+    pull.onResponderMove?.(touch(240, 300, 32, { x: 112, y: 300 }));
+  });
+  expect(shown).toBeGreaterThan(0.5);
+  expect(shown).toBeLessThan(1);
+  await act(() => {
+    pull.onResponderRelease?.(touch(240, 300, 48));
+  });
+  expect(shown).toBe(1);
+  await act(() => {
+    tap.onAccessibilityAction?.({ nativeEvent: { actionName: 'decrement' } });
+  });
+  expect(shown).toBe(0);
 });

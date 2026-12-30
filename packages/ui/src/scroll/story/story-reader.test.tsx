@@ -5,6 +5,7 @@ import { AppState, Text } from 'react-native';
 import { DisplayProvider } from '../../display/display';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import type { createLate as createLateType } from './late';
+import { sharesOf } from './shares';
 import { StoryCover } from './story-cover';
 import { StoryReader, type StoryReaderProps } from './story-reader';
 import type { ReaderHandle } from '../reader/reader-commands';
@@ -145,6 +146,18 @@ it('says that the reader is on the cover, which is no paragraph, and otherwise w
   await waitFor(() => expect(handleRef.current!.capture()).toEqual({ kind: 'paragraph', stopId: lastId }));
   await fireEvent.scroll(page(), scrolledTo(0));
   await waitFor(() => expect(handleRef.current!.capture()).toEqual({ kind: 'cover' }));
+});
+
+it('moves the slider between two shares at once for a reader who wants stills', async () => {
+  const [index] = sharesOf(scroll).keys();
+  await show({ initialStopId: scroll.paragraphs[index!]!.id });
+  const picture = () => JSON.stringify(screen.toJSON());
+  const slider = () => screen.getAllByTestId('story-share', { includeHiddenElements: true })[0]!;
+  const second = picture();
+  await fireEvent(slider(), 'responderRelease', { nativeEvent: { locationX: 0 } });
+  await waitFor(() => expect(picture()).not.toBe(second));
+  await fireEvent(slider(), 'responderRelease', { nativeEvent: { locationX: 360 } });
+  await waitFor(() => expect(picture()).toBe(second));
 });
 
 it('offers what comes next, or what the screen puts at the end instead', async () => {
