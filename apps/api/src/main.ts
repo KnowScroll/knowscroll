@@ -8,12 +8,13 @@ import { runProcess } from '@knowscroll/backend/infrastructure/lifecycle';
 import { ScopeNoticeRelay, type ScopeNotice, type ScopeNoticeSink } from '@knowscroll/backend/infrastructure/notices';
 import { FrameworkLogAdapter, createEventLog } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
+import { READ_STANDING, type ReadStanding } from '@knowscroll/backend/modules/access';
 import { AppModule } from './app.module.js';
 import { apiSecurityHeaders, noStoreForAuth, originGuard, sessionCookieName } from './http/auth-credentials.js';
 import { bodyErrorMiddleware, requireJsonBodies } from './http/problems.js';
 import type { AuthenticatedCallers } from './http/callers.js';
 import { requestContextMiddleware } from './http/request-context.js';
-import { scopeGuard } from './http/scope-guard.js';
+import { featureGate, scopeGuard } from './http/scope-guard.js';
 import { ScopeGateway } from './realtime/scope.gateway.js';
 import { CALLERS } from './tokens.js';
 
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
         onResync: (reason) => target.gateway?.onResync(reason),
         onAccessRevoked: (accountId) => target.gateway?.onAccessRevoked(accountId),
         onFriendTyping: (notice) => target.gateway?.onFriendTyping(notice),
+        onFeaturesChanged: () => target.gateway?.onFeaturesChanged(),
       };
       const relay = new ScopeNoticeRelay({ database: config.database, sink, logEvent });
       const app = await NestFactory.create<NestExpressApplication>(
@@ -91,8 +93,9 @@ async function main(): Promise<void> {
       app.use(requireJsonBodies());
       app.useBodyParser('json', { limit: config.bodyLimitBytes });
       app.use(bodyErrorMiddleware(logEvent));
-      // Every /v1 route: an authenticated caller whose scope claim matches, before any handler.
+      // Every /v1 route: an authenticated caller whose scope claim matches, before any handler; then a person who has its feature.
       app.use(scopeGuard({ callers: app.get<AuthenticatedCallers>(CALLERS), logEvent }));
+      app.use(featureGate({ readStanding: app.get<ReadStanding>(READ_STANDING), logEvent }));
       await app.init();
       target.gateway = app.get(ScopeGateway);
       await relay.start();

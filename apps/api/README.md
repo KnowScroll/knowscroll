@@ -47,7 +47,7 @@ revisions), `GET /v1/operator/review/{assetId}/{revision}` (one to read: the sto
 part cites and what the checks said) and `POST …/release` and `POST …/reject` (the review gate's own decisions, as `content
 release` and `content reject`). Each answers the same 404 to an account that is not an operator and to a revision that is not
 held, and a malformed asset or revision is a 400 only for an operator. The controller calls the Content module's
-`OperatorReview` (token `OPERATOR_REVIEW`, wired in `src/modules/content.ts` with `IS_OPERATOR` and the world from `API_CONFIG`: only operator worlds review), which checks the operator
+`OperatorReview` (token `OPERATOR_REVIEW`, wired in `src/modules/content.ts` with `MAY_OPEN` and the world from `API_CONFIG`: only operator worlds review), which checks the operator
 itself on every call, and logs `content.review_decided` (recipe key, outcome, revision, a refusal's code) for a decision.
 See the content README, "The review gate".
 It also serves `GET /v1/operator/reels` (#913): the cutroom-v2 Reel orders with their attempts, cost, verdict, publish and coverage codes and the published Reel, read from the two ledger tables, newest 200 orders first. Read-only; the same 404 for anyone who is not an operator.
@@ -87,6 +87,8 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/http/auth.controller.ts` | `/auth/sign-in` (202 for every well-formed address), `/auth/redeem` (web: sets the HttpOnly SameSite=Lax session cookie, origin required; native: the bearer token once; a session the device still presents is revoked: account switch), `/auth/session`, `/auth/sign-out` (revokes and drops the account's sockets, clears the cookie) |
 | `src/http/auth-credentials.ts` | Credentials from headers (bearer wins over the cookie), the session cookie's attributes, `originGuard` (cookie-authenticated POST/PUT/PATCH/DELETE must carry `Origin: KS_PUBLIC_ORIGIN`; any foreign `Origin` is refused, 403 `ORIGIN_NOT_ALLOWED`), `noStoreForAuth`, the client address behind Caddy |
 | `src/http/auth-rate-limit.ts` | In-process limits of the sign-in routes per client address and per process (the per-address link limit is identity's, in the database) |
+| `src/http/scope-guard.ts` | `scopeGuard` admits the caller of every `/v1` route; `featureGate` right after it answers 404 for a route of a feature that this person does not have (D-522, `routeFeatures` in contracts). An answer that cannot be read is the guard's own error, never a yes |
+| `src/http/access.controller.ts` | `GET /v1/account/access` (what the signed-in person may use) and the panel of feature control under `/v1/operator/access`, for members of `admin` only: the operator list of the world does not open it, and it works in every world |
 | `src/http/problems.ts` | The one outcome → HTTP mapping: oRPC errors, Nest exceptions and body-parser errors become `application/problem+json`; lock waits, timeouts, deadlocks and serialisation failures become a 503 with `Retry-After`, logged once as `http.retryable_failure` with their code; unexpected errors are logged once and answered with `INTERNAL` |
 | `src/http/request-context.ts` | Server-generated request ID (`x-request-id`) and `http.request_completed` with the route template |
 | `src/http/visibility.controller.ts` | `GET/POST /v1/social/visibility`, `GET/POST /v1/social/presence/preference`, `GET/POST /v1/social/read-receipts` (the SEEN switch, D-150), `GET/POST /v1/social/typing` (the typing switch, D-507) and `POST /v1/social/visits/read` over `VISIBILITY_USE_CASES`: private/no-store, every answer parsed again and bound to the caller's account and epoch (and a visit answer to the person asked for). A refused visit is the one `unavailable` snapshot, never a problem that says why (D-047) |
@@ -105,7 +107,7 @@ Routes: `GET /health` (release identity and relay state), `POST /auth/sign-in`, 
 `POST /v1/content/requests`, `GET /v1/content/requests/{requestId}`, `POST /v1/content/requests/cancel`, `POST /v1/content/requests/retry`
 and the dev-only `GET /v1/diagnostics/exposures/{id}/evidence` (404 outside `dev`, `stage`, `ci`, `local`). Request pipeline:
 request context → `Cache-Control: no-store` under `/auth` → origin guard (403) → JSON-only bodies
-(415 otherwise) → size-limited JSON parser (413) → body error handler → session/scope guard → Nest routes → oRPC handler
+(415 otherwise) → size-limited JSON parser (413) → body error handler → session/scope guard → feature gate → Nest routes → oRPC handler
 → problem encoder.
 
 The strict `observation-batch.v2` intake mounts the shared recording contract at

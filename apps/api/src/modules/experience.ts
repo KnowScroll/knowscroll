@@ -1,3 +1,4 @@
+import { READ_OWN_STANDING, type ReadOwnStanding } from '@knowscroll/backend/modules/access';
 import type { Provider } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
@@ -75,11 +76,19 @@ export const experienceWiring: Provider[] = [
   },
   {
     provide: READ_SAVED_PAGE,
-    inject: [WITH_PERSONAL_SCOPE, FENCE_OWN_ACCOUNT, READ_SAVED_PAGE_METADATA, CHECK_ASSET_AUDIENCE, API_CONFIG],
+    inject: [
+      WITH_PERSONAL_SCOPE,
+      FENCE_OWN_ACCOUNT,
+      READ_SAVED_PAGE_METADATA,
+      READ_OWN_STANDING,
+      CHECK_ASSET_AUDIENCE,
+      API_CONFIG,
+    ],
     useFactory: (
       withScope: WithPersonalScope,
       fenceOwn: FenceOwnAccount,
       metadata: ReadSavedPageMetadata,
+      readOwnStanding: ReadOwnStanding,
       audience: CheckAssetAudience,
       config: ApiConfig,
     ) =>
@@ -87,6 +96,7 @@ export const experienceWiring: Provider[] = [
         withScope,
         fenceOwn,
         metadata,
+        readOwnStanding,
         audience,
         codec: savedCursors(`${config.world}:${config.identity.publicOrigin}`),
       }),

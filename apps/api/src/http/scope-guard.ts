@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/server';
 import type { NextFunction, Request, Response } from 'express';
-import { UNSCOPED_V1_ROUTES, problemDetails, type ProblemCode } from '@knowscroll/contracts';
+import { UNSCOPED_V1_ROUTES, featuresOfPath, problemDetails, type ProblemCode } from '@knowscroll/contracts';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
+import type { ReadStanding } from '@knowscroll/backend/modules/access';
 import { scopeClaimMatches, scopeClaimOfRequest, type AuthenticatedCallers, type Caller } from './callers.js';
 import { problemFromOrpcError, sendProblem } from './problems.js';
 import { currentRequest } from './request-context.js';
@@ -34,6 +35,11 @@ function refuse(response: Response, code: ProblemCode): void {
   sendProblem(response, details);
 }
 
+/** A check that could not be made answers like any handler's failure (retryable 503 or `INTERNAL`), and is never taken for a yes. */
+function sendFailure(response: Response, error: unknown, logEvent: LogEvent): void {
+  sendProblem(response, problemFromOrpcError(new ORPCError('INTERNAL_SERVER_ERROR', { cause: error }), logEvent));
+}
+
 /**
  * Express middleware before the controllers: for each `/v1` request it resolves
  * the caller from the credential (`UNAUTHENTICATED`, 401, when there is none) and requires the
@@ -58,10 +64,7 @@ export function scopeGuard(options: {
     try {
       caller = await options.callers.resolve(request.headers);
     } catch (error) {
-      sendProblem(
-        response,
-        problemFromOrpcError(new ORPCError('INTERNAL_SERVER_ERROR', { cause: error }), options.logEvent),
-      );
+      sendFailure(response, error, options.logEvent);
       return;
     }
     if (caller === undefined) {
@@ -74,6 +77,30 @@ export function scopeGuard(options: {
     }
     admitted.set(request, caller);
     next();
+  };
+}
+
+/**
+ * Express middleware right after `scopeGuard`: a route of a feature that the admitted person does not have (`routeFeatures`, D-522)
+ * answers the 404 of a route that does not exist. A path the contract does not have goes on and finds no handler.
+ */
+export function featureGate(options: { readonly readStanding: ReadStanding; readonly logEvent: LogEvent }) {
+  return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+    const needs = featuresOfPath(request.path);
+    if (needs === undefined || needs.length === 0) {
+      next();
+      return;
+    }
+    let has: boolean;
+    try {
+      const standing = await options.readStanding(admittedCaller(request).accountId, { pool: true });
+      has = needs.every((feature) => standing.features[feature] === 'on');
+    } catch (error) {
+      sendFailure(response, error, options.logEvent);
+      return;
+    }
+    if (has) next();
+    else refuse(response, 'NOT_FOUND');
   };
 }
 

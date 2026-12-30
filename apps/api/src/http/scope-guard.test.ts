@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it } from 'vitest';
+import { byFeature, type FeatureName } from '@knowscroll/contracts';
+import type { ReadStanding } from '@knowscroll/backend/modules/access';
 import type { AuthenticatedCallers, Caller } from './callers.js';
-import { admittedCaller, requiresScope, scopeGuard } from './scope-guard.js';
+import { admittedCaller, featureGate, requiresScope, scopeGuard } from './scope-guard.js';
 
 const caller: Caller = {
   accountId: '0199a000-0000-7000-8000-00000000000a',
@@ -108,5 +110,75 @@ describe('the scope guard (re-review N3)', () => {
       body: { code: 'SERVICE_UNAVAILABLE' },
       next: false,
     });
+  });
+});
+
+describe('the feature gate (D-522)', () => {
+  const without = (...missing: FeatureName[]): ReadStanding & { asked: number } => {
+    const read = Object.assign(
+      () => {
+        read.asked += 1;
+        return Promise.resolve({
+          admin: false,
+          features: byFeature((feature) => (missing.includes(feature) ? 'coming' : 'on')),
+        });
+      },
+      { asked: 0 },
+    );
+    return read;
+  };
+  /** The two middlewares in the order of `main.ts`. */
+  const through = (readStanding: ReadStanding): ReturnType<typeof scopeGuard> => {
+    const guard = scopeGuard({ callers: callers(() => Promise.resolve(caller)), logEvent: () => undefined });
+    const gate = featureGate({ readStanding, logEvent: () => undefined });
+    return async (request, response, next) => {
+      let admitted = false;
+      await guard(request, response, () => {
+        admitted = true;
+      });
+      if (admitted) await gate(request, response, next);
+    };
+  };
+  const headers = { 'x-ks-scope': claim };
+
+  it.each([
+    ['reels', '/v1/media/grants'],
+    ['universe', '/v1/universe/geography/read'],
+    ['talk', '/v1/social/conversations/inbox'],
+    ['threads', '/v1/social/threads/inbox'],
+    ['rooms', '/v1/rooms/list'],
+  ] as const)(
+    'answers the 404 of an unknown route without %s, and lets everybody else through',
+    async (feature, path) => {
+      expect(await run(through(without(feature)), path, headers)).toMatchObject({
+        status: 404,
+        body: { code: 'NOT_FOUND' },
+        next: false,
+      });
+      expect(await run(through(without()), path, headers)).toMatchObject({ next: true });
+    },
+  );
+
+  it('does not ask for a route that is always on, whatever the person has', async () => {
+    const nothing = without('reels', 'universe', 'talk', 'threads', 'rooms');
+    for (const path of [
+      '/v1/experience/navigate',
+      '/v1/social/content-shares/create',
+      '/v1/saved',
+      '/v1/account/access',
+    ])
+      expect((await run(through(nothing), path, headers)).next, path).toBe(true);
+    expect(nothing.asked).toBe(0);
+  });
+
+  it('never guesses: an unreadable answer is the error the guard gives', async () => {
+    const broken: ReadStanding = () => Promise.reject(new Error('CI: unreadable'));
+    expect(await run(through(broken), '/v1/rooms/list', headers)).toMatchObject({
+      status: 500,
+      body: { code: 'INTERNAL' },
+      next: false,
+    });
+    // Whoever is not admitted is told that, and nothing about features.
+    expect(await run(through(broken), '/v1/rooms/list')).toMatchObject({ status: 409 });
   });
 });

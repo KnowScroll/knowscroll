@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Inject } from '@nestjs/common';
 import {
   ConnectedSocket,
@@ -17,6 +18,7 @@ import {
   SubscribeScopeRequestSchema,
   socketEvents,
   type ConversationTyping,
+  type FeatureName,
   type FriendTyping,
   type PresenceHeartbeatAck,
   type ScopeChangedHint,
@@ -28,6 +30,7 @@ import {
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
 import type { ScopeNotice, ScopeNoticeSink, TypingNotice } from '@knowscroll/backend/infrastructure/notices';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
+import { FORGET_STANDINGS, READ_STANDING, type ReadStanding, type Standing } from '@knowscroll/backend/modules/access';
 import { READ_UNIVERSE_ACCESS, type ReadUniverseAccess } from '@knowscroll/backend/modules/identity';
 import {
   HOLD_CAST,
@@ -46,15 +49,21 @@ import {
   type TellTyping,
 } from '@knowscroll/backend/modules/social';
 import { API_CONFIG, CALLERS, LOG_EVENT } from '../tokens.js';
-import { cookieValue, sessionCookieName } from '../http/auth-credentials.js';
+import { cookieValue, sessionCookieName, type CredentialHeaders } from '../http/auth-credentials.js';
 import { authorityOf, scopeClaimMatches, type Caller, type SocketCallers } from '../http/callers.js';
 
 function room(scope: ScopeRef): string {
   return `scope:${scope.kind}:${scope.id}`;
 }
 
+/** What a connection keeps: who opened it, and what that person's app was last told it may use. */
+interface Admission {
+  caller?: Caller;
+  standing?: Standing;
+}
+
 function callerOf(socket: { readonly data: unknown }): Caller | undefined {
-  return (socket.data as { caller?: Caller } | undefined)?.caller;
+  return (socket.data as Admission | undefined)?.caller;
 }
 
 /** The scopes named by the caller's own universe. A `room` scope is authorised for all its listeners together. */
@@ -102,7 +111,10 @@ function cacheKey(caller: Caller, scope: ScopeRef): string {
  * - when the relay reconnects, notices sent meanwhile (revocations included) are lost, so the
  *   gateway forgets every cached authorisation and closes every socket's connection before it
  *   relays anything again: each client reconnects and authenticates again (validating its
- *   session), then resubscribes and refetches.
+ *   session), then resubscribes and refetches;
+ * - what belongs to a feature is done only for a person who has it (D-522): room hints and room typing need Rooms, typing in
+ *   a direct conversation needs Talk on both sides. When feature control is saved, only the sockets of people whose answer
+ *   changed are told to refetch.
  */
 @WebSocketGateway({ path: SOCKET_PATH, serveClient: false })
 export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
@@ -118,6 +130,8 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     @Inject(RECORD_HEARTBEAT) private readonly recordHeartbeat: RecordHeartbeat,
     @Inject(HOLD_CAST) private readonly holdCast: HoldCast,
     @Inject(TELL_TYPING) private readonly tellTyping: TellTyping,
+    @Inject(READ_STANDING) private readonly readStanding: ReadStanding,
+    @Inject(FORGET_STANDINGS) private readonly forgetStandings: () => void,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(LOG_EVENT) private readonly logEvent: LogEvent,
   ) {}
@@ -140,8 +154,8 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
         return;
       }
       const scope: unknown = (socket.handshake.auth as { scope?: unknown }).scope;
-      this.callers.resolve(typeof token === 'string' ? { authorization: `Bearer ${token}` } : { cookie }).then(
-        (caller) => {
+      this.admit(typeof token === 'string' ? { authorization: `Bearer ${token}` } : { cookie }).then(
+        ({ caller, standing }) => {
           if (caller === undefined) {
             this.logEvent('realtime.connection_refused', { reasonCode: 'UNAUTHENTICATED' });
             next(new Error('UNAUTHENTICATED'));
@@ -154,7 +168,7 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
             next(new Error('SCOPE_MISMATCH'));
             return;
           }
-          (socket.data as { caller?: Caller }).caller = caller;
+          Object.assign(socket.data as Admission, { caller, standing });
           next();
         },
         (error: unknown) => {
@@ -163,6 +177,15 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
         },
       );
     });
+  }
+
+  private async admit(headers: CredentialHeaders): Promise<Admission> {
+    const caller = await this.callers.resolve(headers);
+    return caller === undefined ? {} : { caller, standing: await this.readStanding(caller.accountId, { pool: true }) };
+  }
+
+  private async has(accountId: string, feature: FeatureName): Promise<boolean> {
+    return (await this.readStanding(accountId, { pool: true })).features[feature] === 'on';
   }
 
   @SubscribeMessage(socketEvents.subscribeScope)
@@ -184,7 +207,10 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
       if (request.data.scope.kind === 'room') {
         // A room's hints go to current members only. The ack carries no revision to catch up from: a room hint says
         // that something changed, and the subscriber rereads.
-        if (!(await this.readRoomMembership(caller.accountId, request.data.scope.id))) {
+        if (
+          !(await this.has(caller.accountId, 'rooms')) ||
+          !(await this.readRoomMembership(caller.accountId, request.data.scope.id))
+        ) {
           await socket.leave(name);
           this.logEvent('realtime.subscription_refused', { reasonCode: 'FORBIDDEN' });
           return { ok: false, code: 'FORBIDDEN' };
@@ -253,7 +279,8 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     if (data.lastTypingAt !== undefined && now - data.lastTypingAt < TYPING_FLOOR_MS) return { ok: true };
     data.lastTypingAt = now;
     try {
-      if (await this.callers.sessionValid(caller)) await this.holdCast({ accountId: caller.accountId, ...hint.data });
+      if ((await this.has(caller.accountId, 'rooms')) && (await this.callers.sessionValid(caller)))
+        await this.holdCast({ accountId: caller.accountId, ...hint.data });
     } catch (error) {
       this.logEvent('realtime.typing_failed', { reasonCode: 'UNAVAILABLE', error });
     }
@@ -284,7 +311,8 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
   }
 
   private async tellFriend(caller: Caller, conversation: ConversationTyping['conversation']): Promise<void> {
-    if (await this.callers.sessionValid(caller)) await this.tellTyping(authorityOf(caller), conversation);
+    if ((await this.has(caller.accountId, 'talk')) && (await this.callers.sessionValid(caller)))
+      await this.tellTyping(authorityOf(caller), conversation);
   }
 
   @SubscribeMessage(socketEvents.unsubscribeScope)
@@ -310,6 +338,7 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
    * reconnects, which re-validates its session, and then resubscribes and refetches.
    */
   onResync(reason: 'listening' | 'reconnected'): void {
+    this.forgetStandings();
     if (reason === 'listening') {
       const hint: ScopeResyncHint = { reason };
       this.server.emit(socketEvents.scopeResync, hint);
@@ -335,6 +364,27 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     this.relayTyping(notice).catch((error: unknown) =>
       this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error }),
     );
+  }
+
+  /** Relay sink: feature control was saved. */
+  onFeaturesChanged(): void {
+    this.forgetStandings();
+    this.tellChangedPeople().catch((error: unknown) =>
+      this.logEvent('realtime.relay_failed', { reasonCode: 'RELAY_FAILED', error }),
+    );
+  }
+
+  /** Asks the app of everybody whose answer is not the one it was last told to refetch everything. */
+  private async tellChangedPeople(): Promise<void> {
+    const hint: ScopeResyncHint = { reason: 'features_changed' };
+    for (const socket of this.server.sockets.sockets.values()) {
+      const admission = socket.data as Admission;
+      if (admission.caller === undefined) continue;
+      const standing = await this.readStanding(admission.caller.accountId, { pool: true });
+      if (isDeepStrictEqual(standing, admission.standing)) continue;
+      admission.standing = standing;
+      socket.emit(socketEvents.scopeResync, hint);
+    }
   }
 
   /**
@@ -408,13 +458,17 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     const signal: FriendTyping = { conversationId };
     for (const socket of await this.server.in(room(scope)).fetchSockets()) {
       const caller = callerOf(socket);
-      if (caller !== undefined && (await this.authorise(caller, scope)) === 'ok')
+      if (
+        caller !== undefined &&
+        (await this.has(caller.accountId, 'talk')) &&
+        (await this.authorise(caller, scope)) === 'ok'
+      )
         socket.emit(socketEvents.friendTyping, signal);
     }
   }
 
   /**
-   * Who of a room's listeners may hear one hint: session validity first, then membership, each read once for all of them. A
+   * Who of a room's listeners may hear one hint: session validity first, then Rooms and membership, each read once for all of them. A
    * membership changes when the maker or the operator removes someone, so nothing here is remembered: the next hint asks
    * again, and a removed member gets no further hint. A read that fails rejects, and then nobody hears the hint.
    */
@@ -425,8 +479,10 @@ export class ScopeGateway implements OnGatewayInit, ScopeNoticeSink {
     const callers = listeners.filter((caller) => caller !== undefined);
     if (callers.length === 0) return new Map();
     const signedIn = await this.callers.signedIn(callers);
-    const accounts = new Set([...signedIn].map((caller) => caller.accountId));
-    const members = accounts.size === 0 ? new Set<string>() : await this.readRoomMembersAmong([...accounts], roomId);
+    const accounts: string[] = [];
+    for (const accountId of new Set([...signedIn].map((caller) => caller.accountId)))
+      if (await this.has(accountId, 'rooms')) accounts.push(accountId);
+    const members = accounts.length === 0 ? new Set<string>() : await this.readRoomMembersAmong(accounts, roomId);
     return new Map(
       callers.map((caller) => {
         if (!signedIn.has(caller)) return [caller, 'session_invalid'];

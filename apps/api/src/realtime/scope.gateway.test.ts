@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
 import type { ScopeNotice } from '@knowscroll/backend/infrastructure/notices';
+import { byFeature, type FeatureName } from '@knowscroll/contracts';
 import type { Caller } from '../http/callers.js';
 import { ScopeGateway } from './scope.gateway.js';
 
@@ -58,6 +59,15 @@ function world(listeners: readonly Listener[]) {
   );
   const single = vi.fn(() => Promise.reject(new Error('CI: a room hint asks for all its listeners together')));
   const unused = () => Promise.reject(new Error('CI: not part of a room hint'));
+  const without = new Map<string, readonly FeatureName[]>();
+  const readStanding = vi.fn((accountId: string) =>
+    Promise.resolve({
+      admin: false,
+      features: byFeature((feature) => (without.get(accountId)?.includes(feature) === true ? 'coming' : 'on')),
+    }),
+  );
+  const forgetStandings = vi.fn();
+  const [holdCast, tellTyping] = [vi.fn(() => Promise.resolve()), vi.fn(() => Promise.resolve())];
   const logged: string[] = [];
   const gateway = new ScopeGateway(
     { resolve: unused, sessionValid: single, signedIn },
@@ -66,13 +76,18 @@ function world(listeners: readonly Listener[]) {
     single,
     readRoomMembersAmong,
     unused,
-    unused,
-    unused,
+    holdCast,
+    tellTyping,
+    readStanding,
+    forgetStandings,
     { socketAuthorisationCacheMs: 30_000 } as ApiConfig,
     (event, fields) => logged.push(`${event}:${String((fields as { reasonCode?: string }).reasonCode)}`),
   );
   Object.assign(gateway, {
-    server: { in: () => ({ fetchSockets: () => Promise.resolve(listeners.map(({ socket }) => socket)) }) },
+    server: {
+      in: () => ({ fetchSockets: () => Promise.resolve(listeners.map(({ socket }) => socket)) }),
+      sockets: { sockets: new Map(listeners.map(({ socket }, n) => [String(n), socket])) },
+    },
   });
   return {
     live,
@@ -80,6 +95,11 @@ function world(listeners: readonly Listener[]) {
     signedIn,
     readRoomMembersAmong,
     single,
+    without,
+    forgetStandings,
+    holdCast,
+    tellTyping,
+    gateway,
     logged,
     /** Relays the notices as the LISTEN relay does, and returns when everything they caused has happened. */
     relay: async (...notices: ScopeNotice[]) => {
@@ -212,5 +232,66 @@ describe('a room hint', () => {
     await room.relay(notice());
     expect(signedOut.heard).toEqual(['disconnected']);
     expect(room.readRoomMembersAmong).not.toHaveBeenCalled();
+  });
+});
+
+describe('feature control on a socket (D-522)', () => {
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('gives a room hint to nobody without Rooms, though they are still a member', async () => {
+    const [has, hasNot] = [listener(callerFor()), listener(callerFor())];
+    const { relay, without } = world([has, hasNot]);
+    without.set(hasNot.caller?.accountId ?? '', ['rooms']);
+    await relay(notice(4));
+    expect(has.heard).toEqual(['scope_changed:4']);
+    expect(hasNot.heard).toEqual(['left', 'scope_revoked']);
+  });
+
+  it('asks only the people whose answer changed to refetch, once for each change', async () => {
+    const [same, changed, stranger] = [listener(callerFor()), listener(callerFor()), listener(undefined)];
+    const { gateway, without, forgetStandings } = world([same, changed, stranger]);
+    gateway.onFeaturesChanged();
+    await settled();
+    // Nothing was told to these sockets before, so the first answer is news to both.
+    expect([same.heard, changed.heard]).toEqual([['scope_resync'], ['scope_resync']]);
+    without.set(changed.caller?.accountId ?? '', ['talk']);
+    gateway.onFeaturesChanged();
+    await settled();
+    gateway.onFeaturesChanged();
+    await settled();
+    expect(same.heard).toEqual(['scope_resync']);
+    expect(changed.heard).toEqual(['scope_resync', 'scope_resync']);
+    expect(stranger.heard).toEqual([]);
+    expect(forgetStandings).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers typing the same with and without the feature, and does nothing without it', async () => {
+    const [writer, silenced] = [listener(callerFor()), listener(callerFor())];
+    const { gateway, without, single, holdCast, tellTyping } = world([writer, silenced]);
+    single.mockImplementation((() => Promise.resolve(true)) as never);
+    without.set(silenced.caller?.accountId ?? '', ['talk', 'rooms']);
+    const room = { roomId, discussionId: randomUUID() };
+    const conversation = {
+      conversation: { conversationId: randomUUID(), membershipId: randomUUID(), membershipRevision: 1 },
+    };
+    for (const { socket } of [writer, silenced]) {
+      expect(await gateway.typing(socket as never, room)).toEqual({ ok: true });
+      expect(gateway.conversationTyping(socket as never, conversation)).toEqual({ ok: true });
+    }
+    await settled();
+    expect(holdCast.mock.calls).toEqual([[expect.objectContaining({ accountId: writer.caller?.accountId })]]);
+    expect(tellTyping).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers typing to nobody without Talk', async () => {
+    const [has, hasNot] = [listener(callerFor()), listener(callerFor())];
+    const { gateway, without, single } = world([has, hasNot]);
+    single.mockImplementation(((accountId: unknown) =>
+      Promise.resolve(typeof accountId === 'string' ? { active: true, privacyEpoch: 1, revision: 0 } : true)) as never);
+    without.set(hasNot.caller?.accountId ?? '', ['talk']);
+    gateway.onFriendTyping({ v: 1, universeId: randomUUID(), conversationId: randomUUID() });
+    await settled();
+    expect(has.heard).toEqual(['friend_typing']);
+    expect(hasNot.heard).toEqual([]);
   });
 });
