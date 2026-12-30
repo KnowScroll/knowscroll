@@ -25,7 +25,7 @@ function withoutHeld(stage: Scene, gone: ReadonlySet<string>): readonly SceneBea
   });
 }
 
-/** What changed in a picture that goes has still happened when the next one is seen. Two equal ones that stood on both sides of it are one that stays. */
+/** What changed in a picture that goes has still happened when the next one is seen. */
 function sceneWithout(stage: Scene, gone: ReadonlySet<string>): Scene {
   let passed: Pick<SceneBeat, 'now' | 'light' | 'weather'> = {};
   const beats = withoutHeld(stage, gone).flatMap((beat): SceneBeat[] => {
@@ -39,7 +39,7 @@ function sceneWithout(stage: Scene, gone: ReadonlySet<string>): Scene {
     passed = gone.has(beat.p) ? changed : {};
     return gone.has(beat.p) ? [] : [{ ...beat, ...changed }];
   });
-  return withHolds({ ...stage, beats });
+  return { ...stage, beats };
 }
 
 /** A course that says "as in the third picture" says so of a place that may have moved up, or of a picture that is gone. */
@@ -102,13 +102,14 @@ function wordsLeft(
 function inWordsOf(stage: Stage, pages: ReadonlyMap<string, Page>, whole: string): Stage {
   switch (stage.kind) {
     case 'scene':
-      return {
+      // Two pictures that only a page between them, a number or a name told apart are one that stays.
+      return withHolds({
         ...stage,
         beats: stage.beats.map(({ number, label, ...beat }) => ({
           ...beat,
           ...wordsLeft({ number, label }, pages.get(beat.p), whole),
         })),
-      };
+      });
     case 'map':
       return {
         ...stage,

@@ -280,7 +280,8 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
   it('ends as unknown when the second answer is lost too', async () => {
     const lost = maker((user) => (stepOf(user) === 'edit' ? { kind: 'timeout_after_dispatch' } : answerOfStory(user)));
     expect(await lost.make()).toMatchObject({ outcome: 'unknown' });
-    expect(await openRuns()).toBeGreaterThan(0);
+    // The two whose answer was lost, and no other.
+    expect(await openRuns()).toBe(2);
   });
 
   it('asks nothing in a second delivery while the first one works, and nothing after it', async () => {

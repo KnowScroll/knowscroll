@@ -99,7 +99,7 @@ export function makeStoryStage(
           codes: [stop.code],
         };
       case 'unknown':
-        return ops.end(row, 'unknown', [stop.code], [], []);
+        return ops.end(row, 'unknown', [stop.code], [], steps.opened());
       case 'failed':
         return ops.end(row, 'rejected', [stop.code], [], steps.opened());
     }

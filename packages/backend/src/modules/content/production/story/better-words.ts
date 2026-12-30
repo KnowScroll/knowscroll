@@ -1,4 +1,4 @@
-import { bothDoubts, retold, verdictsOf, type Book } from './book.js';
+import { bothDoubts, retold, stillTold, verdictsOf, type Book } from './book.js';
 import type { Fitted } from './fit-words.js';
 import { withPagesBack } from './mix-words.js';
 import { badness, isHarder, type Verdict } from './picture-check.js';
@@ -51,8 +51,7 @@ export function withBetterWords(
         return value === undefined ? [] : [[id, value] as const];
       }),
     );
-  // A doubt about the new title stands on the first page, whichever words that has.
-  const doubts = bothDoubts(known(book.doubts, judged.doubts), judged.doubts);
+  const doubts = stillTold(story, book.pages, bothDoubts(book.doubts, judged.doubts));
   const mix = { ...book, verdicts: known(book.verdicts, judged.verdicts), doubts };
   return badness(verdictsOf(mix)) < badness(verdictsOf(judged)) ? mix : judged;
 }

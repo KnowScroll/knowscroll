@@ -3,7 +3,7 @@ import { MANCHESTER_PARTS } from '../../../../../../scroll-model/src/scroll/test
 import { MORE_REPAIRS } from './ask.js';
 import { readPictures } from './stage-writer.js';
 import { stageStory } from './stage-story.js';
-import { TOLD, staging, GOOD, FALSE, scripted } from './stage-story.fixture.js';
+import { TOLD, staging, GOOD, FALSE, scripted, WITH_OIL_LAMP } from './stage-story.fixture.js';
 
 describe('the approved story', () => {
   it('passes every rule for pictures as it is, so a new rule that refuses it is seen here first', () => {
@@ -166,6 +166,23 @@ describe('staging a story', () => {
     });
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged', verdicts: { p2: { verdict: 'good' } } });
     expect(asked).toContain('pictures-seen-1-mended');
+  });
+
+  it('lays a repair over the answer also when it says "make": null', async () => {
+    const { stages } = JSON.parse(staging('lamp', 'dark')) as { readonly stages: readonly object[] };
+    const change = { stages: { 0: stages[0] } };
+    const { ask, eyes } = scripted({
+      pictures: WITH_OIL_LAMP,
+      'thing-oil-lamp': '-',
+      'thing-oil-lamp-mended': '-',
+      'thing-oil-lamp-mended-again': '-',
+      // Nobody could draw the lamp, so the pictures have to do without it.
+      'pictures-without': JSON.stringify({ ...change, make: null }),
+      'pictures-without-mended': JSON.stringify(change),
+      'pictures-without-mended-again': JSON.stringify(change),
+      'right-0': GOOD,
+    });
+    expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'staged' });
   });
 
   it('mends what cannot be drawn four times, and then says what stayed wrong', async () => {

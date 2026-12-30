@@ -84,7 +84,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
 
   /**
    * Closes the reasoning runs a job used, in the transaction that ends it. What is still open then are questions of an earlier delivery that this
-   * one asked in other words, or had no need to ask.
+   * one asked in other words, or had no need to ask. A run whose answer was lost stays open, so that nothing sends it again.
    */
   async function closeRuns(scope: ProductionScopeTx, jobId: string, runs: readonly ClosingRun[]): Promise<void> {
     for (const run of runs) await deps.harness.closeProductionRun(scope, run);
@@ -107,8 +107,7 @@ export function makeProduceScroll(deps: ProduceScrollDependencies) {
       const tx = productionTransactionOf(scope);
       const current = await store.lock(tx, row.id);
       if (current.state !== expectedStage) return summary(current);
-      // An attempt of unknown outcome keeps its run open, so nothing resends it.
-      if (state !== 'unknown') await closeRuns(scope, row.id, runs);
+      await closeRuns(scope, row.id, runs);
       await store.finish(tx, row.id, expectedStage, state, [
         ...receipts,
         ...codes.slice(0, 32).map((code) => ({ role: 'checks' as const, kind: state, code })),

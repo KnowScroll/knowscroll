@@ -36,15 +36,16 @@ export const bothDoubts = (one: Doubts, other: Doubts): Doubts =>
     ]),
   );
 
-/** The doubts whose sentence is still told, on the page where it stands. That one more check lets such a sentence pass proves nothing. */
-function stillTold(story: WrittenStory, pages: readonly Page[], doubts: Doubts): Doubts {
+/** The doubts whose sentence is still told, each on the page where it stands now. That one more check lets such a sentence pass proves nothing. */
+export function stillTold(story: WrittenStory, pages: readonly Page[], doubts: Doubts): Doubts {
   const sentences = sentencesOf(story);
+  const all = eachOnce(Object.values(doubts).flat());
   return Object.fromEntries(
     pages.flatMap(({ id }, page) => {
       // The title and the line under it stand on the first page.
       const told = sentences.flatMap(({ at, text }) => ((typeof at === 'number' ? at : 0) === page ? [text] : []));
-      const left = (doubts[id] ?? []).filter(({ sentence }) => told.includes(sentence));
-      return left.length === 0 ? [] : [[id, left] as const];
+      const here = all.filter(({ sentence }) => told.includes(sentence));
+      return here.length === 0 ? [] : [[id, here] as const];
     }),
   );
 }
@@ -68,7 +69,7 @@ export function retold(book: Book, story: WrittenStory, left: readonly string[])
     seen: moved(book.seen),
     verdicts: moved(book.verdicts),
     sketched: moved(book.sketched),
-    doubts: stillTold(story, pages, moved(book.doubts)),
+    doubts: stillTold(story, pages, book.doubts),
   };
 }
 

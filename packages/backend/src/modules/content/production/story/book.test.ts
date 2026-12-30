@@ -62,6 +62,20 @@ describe('what is in doubt on one page', () => {
     const same = retold(before, story, IDS);
     expect(same?.doubts).toEqual(inWords);
   });
+  it('goes with its sentence to another page, also when its own page is gone', () => {
+    const ran = 'They ran away.';
+    const story = { ...STORY, paragraphs: STORY.paragraphs.map((each, at) => (at === 3 ? told(3, ran) : each)) };
+    const before = book({}, { story, pages: pagesOf(story), doubts: doubtsOf([found(3, ran)], IDS) });
+    const paragraphs = story.paragraphs.flatMap((each, at) =>
+      at === 3 ? [] : [at === 5 ? told(5, `Nobody came. ${ran}`) : each],
+    );
+    const after = retold(
+      before,
+      { ...story, paragraphs },
+      IDS.filter((id) => id !== 'p4'),
+    );
+    expect(Object.keys(after?.doubts ?? {})).toEqual(['p5']);
+  });
 });
 
 describe('a story with too many bad pictures', () => {

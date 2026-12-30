@@ -53,6 +53,18 @@ describe('pictures that follow their words', () => {
     expect(beatsOf(andOn, 'p1', 'p4')).toEqual(held);
   });
 
+  it('stay one picture when all that told them apart was a number or a name that is gone', () => {
+    const pages = [page('p1', 'It burns.'), page('p2', 'It still burns.'), page('p3', 'Out.')];
+    for (const more of [{ number: '1900' }, { label: { on: 'lamp', text: 'Eilean Mor' } }]) {
+      const staging = scene(alone('p1'), alone('p2', more), inHand('p3'));
+      expect(followWords(staging, ['p1', 'p2', 'p3'], { title: 'The lamp', pages })?.stages[0]?.beats).toEqual([
+        alone('p1'),
+        { p: 'p2', shot: 'hold' },
+        inHand('p3'),
+      ]);
+    }
+  });
+
   it('lose a number and a name that nobody says any more', () => {
     const label = { on: 'lamp', text: 'Eilean Mor' };
     const staging = scene(alone('p1', { number: '15', label }), inHand('p2', { number: '1900' }));

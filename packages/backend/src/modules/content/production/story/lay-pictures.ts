@@ -5,7 +5,8 @@ const Fields = z.record(z.string(), z.unknown());
 /** What can be read of an answer before it is judged, and of a repair, which sends only what it changes. */
 const Loose = z.looseObject({
   stages: z.union([z.array(z.unknown()), Fields]).optional(),
-  make: Fields.optional(),
+  /** Some answer null when nothing has to be made any more. */
+  make: Fields.nullish(),
 });
 
 /** One thing sent alone is that thing put right. What the beats still show, and were not sent again, is still there. */
