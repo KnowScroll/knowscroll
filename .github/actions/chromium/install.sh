@@ -18,7 +18,7 @@ starts() {
 from_folder() {
   local packages=("$folder"/*.deb)
   [ "${#packages[@]}" -gt 0 ] &&
-    sudo apt-get install --yes --no-install-recommends --no-download "${packages[@]}" &&
+    sudo dpkg --install --refuse-downgrade "${packages[@]}" &&
     starts
 }
 

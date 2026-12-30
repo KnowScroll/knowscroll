@@ -5,10 +5,11 @@ set -euo pipefail
 folder=$1
 shopt -s nullglob
 
+# dpkg and not apt: the folder holds every package this needs, and apt would look at the network first.
 from_folder() {
   local packages=("$folder"/*.deb)
   [ "${#packages[@]}" -gt 0 ] &&
-    sudo apt-get install --yes --no-install-recommends --no-download "${packages[@]}"
+    sudo dpkg --install --refuse-downgrade "${packages[@]}"
 }
 
 from_ubuntu() {
