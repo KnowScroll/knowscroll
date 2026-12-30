@@ -53,7 +53,7 @@ const runsOf = async (workflow, query) =>
   (await gh(`${REPOSITORY}/actions/workflows/${workflow}/runs?per_page=50&${query}`)).workflow_runs;
 
 /** A run with the jobs of its latest attempt. */
-export async function withJobs({ id, status, conclusion }) {
+async function withJobs({ id, status, conclusion }) {
   const { total_count: total, jobs } = await gh(`${REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100`);
   if (total > jobs.length) throw new Error(`run ${id} has more than ${jobs.length} jobs`);
   return {
@@ -81,8 +81,9 @@ async function readQueueRun(number, base) {
   return newest ? withJobs(newest) : null;
 }
 
+/** Deploys by a push and by hand: one started by hand can replace a waiting one. */
 async function readDeploys(mergedAt) {
-  const runs = await runsOf('deploy.yml', `event=push&branch=dev&created=${encodeURIComponent(`>=${mergedAt}`)}`);
+  const runs = await runsOf('deploy.yml', `branch=dev&created=${encodeURIComponent(`>=${mergedAt}`)}`);
   const [newest, ...older] = runs;
   return newest ? [await withJobs(newest), ...older.map(({ id, status, conclusion }) => ({ id, status, conclusion }))] : [];
 }

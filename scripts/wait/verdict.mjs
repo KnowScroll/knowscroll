@@ -60,7 +60,8 @@ function readQueue({ pull, queueRun }, since) {
     if (queueRun && FAILED.includes(queueRun.conclusion)) return end('RED', `merge queue: ${firstFailure(queueRun)}`);
     return end('REMOVED', `the merge queue dropped it: ${removal.reason}`);
   }
-  return wait('someone to queue it', 3, end('NOT_QUEUED', 'the checks are green and nobody queued it'));
+  const before = removal ? `; at ${removal.at} the queue had dropped it: ${removal.reason}` : '';
+  return wait('someone to queue it', 3, end('NOT_QUEUED', `the checks are green and it is not in the queue${before}`));
 }
 
 function readDeploy({ pull, deploys, served }) {
@@ -69,6 +70,7 @@ function readDeploy({ pull, deploys, served }) {
   const [newest] = deploys;
   if (!newest) return wait('a deploy to start', 5, end('NO_RUN', 'no deploy started after the merge'));
   if (deploys.some(({ status }) => status !== 'completed')) return wait('the deploy');
+  if (newest.conclusion === 'cancelled') return wait('the deploy that replaces a cancelled one', 5, end('DEPLOY_FAILED', firstFailure(newest)));
   if (newest.conclusion !== 'success') return end('DEPLOY_FAILED', firstFailure(newest));
   const behind = served.filter(({ holdsMerge }) => !holdsMerge).map(({ host, commit }) => `${host}: ${commit}`);
   return wait('dev to serve the merge', 5, end('UNKNOWN', `the deploy passed, but ${behind.join(', ')}`));

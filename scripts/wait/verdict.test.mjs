@@ -119,7 +119,9 @@ test('out of the queue: failed there, dropped, already merged, or an old story',
   isOver(read('merged', { pull: removed('failed_checks'), queueRun: GREEN }), 'REMOVED', /failed_checks/);
   isOver(read('merged', { pull: removed('manual'), queueRun: null }), 'REMOVED', /manual/);
   isWaiting(read('merged', { pull: removed('merged') }), /show the merge/, 'UNKNOWN');
-  isWaiting(read('merged', { pull: removed('failed_checks', '2026-12-24T05:00:00Z') }), /queue it/, 'NOT_QUEUED');
+  const old = read('merged', { pull: removed('failed_checks', '2026-12-24T05:00:00Z') });
+  isWaiting(old, /queue it/, 'NOT_QUEUED');
+  assert.match(old.then.detail, /2026-12-24T05:00:00Z the queue had dropped it: failed_checks/);
 });
 
 test('from merged to live', () => {
@@ -135,12 +137,12 @@ test('from merged to live', () => {
   isWaiting(live([deploy('success')], MERGE, HEAD), /dev to serve/, 'UNKNOWN');
   isOver(live([broken], HEAD, HEAD), 'DEPLOY_FAILED', /deploy, step "Check it from outside", run 9/);
   isWaiting(live([deploy(null), broken], HEAD, HEAD), /the deploy$/);
-  isOver(live([deploy('cancelled')], HEAD, HEAD), 'DEPLOY_FAILED', /cancelled/);
+  isWaiting(live([deploy('cancelled')], HEAD, HEAD), /replaces a cancelled one/, 'DEPLOY_FAILED');
   isOver(read('live', { pull: { ...merged, base: 'stage' } }), 'BLOCKED', /stage, not dev/);
 });
 
 /** Plays `looks`, one each half minute and the last one for ever, and counts the minutes. An Error is a look that failed. */
-async function play(looks, { until = 'green', maxMinutes = 90 } = {}) {
+async function play(looks, { until = 'green', maxMinutes = 90, asleep = 0 } = {}) {
   let time = Date.parse(SINCE);
   let turn = 0;
   const said = [];
@@ -153,7 +155,7 @@ async function play(looks, { until = 'green', maxMinutes = 90 } = {}) {
         return { pull: pullOf(), run: GREEN, ...next };
       },
       now: () => time,
-      pause: async (milliseconds) => void (time += milliseconds),
+      pause: async (milliseconds) => void (time += milliseconds + asleep),
       say: (text) => said.push(text),
     },
   );
@@ -172,6 +174,11 @@ test('patience is counted for one reason at a time', async () => {
   assert.deepEqual(await play([none]).then(({ word, minutes }) => [word, minutes]), ['NO_RUN', 5]);
   const late = await play([...Array(9).fill(none), open, {}]);
   assert.equal(late.word, 'GREEN');
+});
+
+test('a laptop that sleeps between two looks does not use up the patience', async () => {
+  const none = { run: null };
+  assert.equal((await play([none, none, none, {}], { maxMinutes: 600, asleep: 60 * 60_000 })).word, 'GREEN');
 });
 
 test('the time limit names what is open', async () => {
