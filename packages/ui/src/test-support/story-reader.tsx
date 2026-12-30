@@ -3,7 +3,8 @@ import { readScroll } from '@knowscroll/scroll-model';
 import manchester from '@knowscroll/scroll-model/fixtures/manchester.json';
 import { Text } from 'react-native';
 import { DisplayProvider } from '../display/display';
-import { StoryReader, type StoryReaderProps } from '../scroll/story/story-reader';
+import { StoryReader } from '../scroll/story/story-reader';
+import type { StoryReaderProps } from '../scroll/story/story-reader.types';
 
 /** The reader as a phone draws it: React Native views, and the picture as one SVG. A test file mocks `story/stage/load-stage` by itself. */
 const read = readScroll(manchester);

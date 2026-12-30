@@ -15,17 +15,11 @@ const ZOOMED = ['--ks-swipe-screen', '--ks-swipe-page'] as const;
 
 const fingerOf = (event: PointerEvent): Finger => ({ x: event.clientX, y: event.clientY, at: event.timeStamp });
 
-/**
- * Web: hands the fingers on the frame to the driver. Pointer events say where a finger is; one touch event is needed besides,
- * because only `touchmove` can keep a page still that is pulled past its end.
- */
-export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () => Listening): () => void {
+/** The pointer events of one finger. A second finger, or one the browser takes, ends the swipe. */
+function followFinger(root: HTMLElement, driver: SwipeDriver, listening: () => Listening) {
   let pointer: number | undefined;
   /** A swipe that ends on a button is not a press of it. */
   let swallowsClick = false;
-  const wheel = createWheel();
-  const stop = new AbortController();
-  const { signal } = stop;
 
   const letGo = () => {
     pointer = undefined;
@@ -77,15 +71,28 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
   const lost = (event: PointerEvent) => {
     if (event.target === root) cancel(event);
   };
-  const hold = (event: TouchEvent) => {
-    if (event.cancelable && event.touches.length === 1 && driver.holdsPage()) event.preventDefault();
-  };
   const click = (event: MouseEvent) => {
     // `detail` is 0 for the click of a key.
     if (!swallowsClick || event.detail === 0) return;
     swallowsClick = false;
     event.preventDefault();
     event.stopPropagation();
+  };
+  return { down, move, up, cancel, lost, click };
+}
+
+/**
+ * Web: hands the fingers on the frame to the driver. Pointer events say where a finger is; one touch event is needed besides,
+ * because only `touchmove` can keep a page still that is pulled past its end.
+ */
+export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () => Listening): () => void {
+  const finger = followFinger(root, driver, listening);
+  const wheel = createWheel();
+  const stop = new AbortController();
+  const { signal } = stop;
+
+  const hold = (event: TouchEvent) => {
+    if (event.cancelable && event.touches.length === 1 && driver.holdsPage()) event.preventDefault();
   };
   const roll = (event: WheelEvent) => {
     // With Ctrl it is a zoom.
@@ -103,13 +110,13 @@ export function listenTo(root: HTMLElement, driver: SwipeDriver, listening: () =
     }
   };
 
-  root.addEventListener('pointerdown', down, { signal });
-  root.addEventListener('pointermove', move, { signal });
-  root.addEventListener('pointerup', up, { signal });
-  root.addEventListener('pointercancel', cancel, { signal });
-  root.addEventListener('lostpointercapture', lost, { signal });
+  root.addEventListener('pointerdown', finger.down, { signal });
+  root.addEventListener('pointermove', finger.move, { signal });
+  root.addEventListener('pointerup', finger.up, { signal });
+  root.addEventListener('pointercancel', finger.cancel, { signal });
+  root.addEventListener('lostpointercapture', finger.lost, { signal });
   root.addEventListener('touchmove', hold, { signal, passive: false });
-  root.addEventListener('click', click, { signal, capture: true });
+  root.addEventListener('click', finger.click, { signal, capture: true });
   // Whoever reads on, with the wheel or a key, needs no hint.
   root.addEventListener('wheel', driver.leaveBe, { signal, passive: true });
   window.addEventListener('keydown', driver.leaveBe, { signal, capture: true });
