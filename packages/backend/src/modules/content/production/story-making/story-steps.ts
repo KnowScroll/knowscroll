@@ -19,6 +19,7 @@ import {
   SKETCH_WRITER_VERSION,
   THING_MAKER_VERSION,
   WORDS_TO_PICTURES_VERSION,
+  BoundReached,
   type Ask,
   type Eyes,
   type LookRequest,
@@ -166,7 +167,7 @@ export function makeStorySteps(models: StoryModels, job: StoryJob, signal: Abort
       const runId =
         step === 'plan' && number === 1 ? job.planRunId : stableUuid(`${job.id}:${step}:${asked}${tryName(number)}`);
       if (!opened.has(runId) && !lost.has(runId) && opened.size + lost.size >= STORY_REQUEST_BOUND)
-        throw new StoryStopped('failed', 'request_bound');
+        throw new BoundReached();
       if (await job.usedUp(runId)) {
         opened.set(runId, { runId, state: 'failed' });
         continue;

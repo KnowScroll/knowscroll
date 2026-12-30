@@ -65,9 +65,11 @@ describe('a picture that comes again', () => {
     expect(checked.p2).toEqual(good);
     expect(checked.p3?.why).toContain('the picture of p2 again');
   });
-  it('is no fault where the making says that it stays', () => {
+  it('is one that stays from the page before, too', () => {
     const pictures = staging(both('p1', {}), { p: 'p2', shot: 'hold' });
-    expect(withRepeats(pictures, { p1: good })).toEqual({ p1: good });
+    const checked = withRepeats(pictures, { p1: good, p2: good });
+    expect(checked).toMatchObject({ p1: good, p2: { verdict: 'weak' } });
+    expect(checked.p2?.why).toContain('the picture of p1 again');
   });
 });
 

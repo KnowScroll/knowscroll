@@ -1,6 +1,6 @@
 import { describeStaging } from '@knowscroll/scroll-model/stage';
 import { askOnce, type Ask } from './ask.js';
-import { retold, verdictsOf, type Book } from './book.js';
+import { bothDoubts, retold, verdictsOf, type Book } from './book.js';
 import { chosenFor, type StoryResearch } from './make-story.js';
 import { paragraphIds } from './pages.js';
 import { tooManyBy, type Verdict } from './picture-check.js';
@@ -26,11 +26,13 @@ export interface Fitted {
 export function mayGoFrom(book: Book): Pick<FitTask, 'mayGo' | 'mustGo'> {
   const verdicts = verdictsOf(book);
   const between = book.pages.slice(1, -1).filter(({ id }) => wrongIn(verdicts[id]) !== '');
+  const mayGo = new Set(between.map(({ id }) => id));
   const spare = book.pages.length - STORY_LIMITS.paragraphs.least;
-  return {
-    mayGo: new Set(between.map(({ id }) => id)),
-    mustGo: Math.max(0, Math.min(tooManyBy(verdicts), between.length, spare)),
-  };
+  const staysWrong = tooManyBy(Object.fromEntries(Object.entries(verdicts).filter(([id]) => !mayGo.has(id)))) > 0;
+  const tooMany = tooManyBy(verdicts);
+  // A page that goes and leaves the story unfit to be released all the same is only lost.
+  const isCure = !staysWrong && tooMany <= Math.min(between.length, spare);
+  return { mayGo, mustGo: isCure ? tooMany : 0 };
 }
 
 /** What each round may change. */
@@ -87,11 +89,13 @@ export async function fitted(
   const judged = { story: safe.story, unproven: safe.unproven.filter((each) => !isInFrame(each)), truth };
   const cut = await cutAndReadAgain(ask, judged, chosen, research.passages, PROVEN[round]);
   const ids = paragraphIds(safe.story);
-  const whole = cut.ok ? retold(book, safe.story, left) : null;
-  const kept = cut.ok ? cut.value.kept.map((at) => ids[at] ?? '') : [];
-  const now = cut.ok && whole !== null ? retold(whole, cut.value.story, kept) : null;
-  // The check read the old words too, wherever they had not changed. What it found there does not go away when the new ones are dropped.
-  const before = { ...book, doubts: { ...book.doubts, ...doubtsAbout(story, offered, proven.refused) } };
+  const { result: shorter, refused } = cut;
+  const whole = shorter.ok ? retold(book, safe.story, left) : null;
+  const kept = shorter.ok ? shorter.value.kept.map((at) => ids[at] ?? '') : [];
+  const now = shorter.ok && whole !== null ? retold(whole, shorter.value.story, kept) : null;
+  // The checks read the old words too, wherever they had not changed. What they found there does not go away when the new ones are dropped.
+  const found = [doubtsAbout(story, offered, proven.refused), doubtsAbout(story, left, refused)];
+  const before = { ...book, doubts: found.reduce(bothDoubts, book.doubts) };
   if (now === null) return unchanged(before);
   const after = { ...now, doubts: doubtsOf(safe.unproven.filter(isInFrame), paragraphIds(now.story)) };
   return { before, after, from: kept.map((id) => left[ids.indexOf(id)] ?? '') };

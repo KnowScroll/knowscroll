@@ -166,6 +166,12 @@ export function cutToProven({ story, unproven, truth }: Judged): StepResult<Shor
   return { ok: false, faults: [...truth, ...factFaults(unproven), tooShort] };
 }
 
+/** What is left after a cut, and what the reading of it refused, at the places the story had before the cut. */
+export interface CutAndRead {
+  readonly result: StepResult<Shorter>;
+  readonly refused: readonly Unproven[];
+}
+
 /**
  * The same, and when a whole paragraph went, what is left is read once more: "he" at the head of the next one may be somebody else now. What is
  * found then is cut as well.
@@ -176,12 +182,18 @@ export async function cutAndReadAgain(
   input: StoryWriterInput,
   research: readonly EvidencePassage[],
   words: keyof typeof ROUNDS,
-): Promise<StepResult<Shorter>> {
+): Promise<CutAndRead> {
   const cut = cutToProven(judged);
-  if (!cut.ok || cut.value.kept.length === judged.story.paragraphs.length) return cut;
+  if (!cut.ok || cut.value.kept.length === judged.story.paragraphs.length) return { result: cut, refused: [] };
   const { story, kept } = cut.value;
   const { unproven, truth } = await examine(ask, ROUNDS[words].afterCut, story, { ...input, passages: research });
+  const placeBefore = (at: number): number => kept[at] ?? at;
+  const refused = unproven.map((each): Unproven => {
+    const { at } = each.sentence;
+    return typeof at === 'number' ? { ...each, sentence: { ...each.sentence, at: placeBefore(at) } } : each;
+  });
   const again = cutToProven({ story, unproven, truth });
-  if (!again.ok) return again;
-  return { ok: true, value: { story: again.value.story, kept: again.value.kept.map((at) => kept[at] ?? at) } };
+  if (!again.ok) return { result: again, refused };
+  const value = { story: again.value.story, kept: again.value.kept.map(placeBefore) };
+  return { result: { ok: true, value }, refused };
 }

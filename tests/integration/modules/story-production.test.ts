@@ -3,7 +3,10 @@ import { sql } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { produceScrollJob } from '@knowscroll/backend/modules/content';
 import { makeReviewGate, makeSharePictures } from '@knowscroll/backend/modules/content/nest-providers';
-import { STORY_PLAN_VERSION } from '../../../packages/backend/src/modules/content/production/story/index.js';
+import {
+  BoundReached,
+  STORY_PLAN_VERSION,
+} from '../../../packages/backend/src/modules/content/production/story/index.js';
 import { RECIPES } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { signal, silent } from '../support/fixture-model.js';
@@ -146,6 +149,32 @@ describe('making a story (CI fixture model, real PostgreSQL)', () => {
       stepOf(user).startsWith('facts') ? { kind: 'success', text: '{"sentences": []}' } : answerOfStory(user),
     );
     expect(await make()).toMatchObject({ outcome: 'rejected', codes: ['story_check_unreadable'] });
+    expect(await openRuns()).toBe(0);
+  });
+
+  /** The bound, met at the first question of this step. */
+  const boundAt = (step: string): Parameters<typeof fixtureStoryWorker>[1] => ({
+    harness: (harness) => ({
+      ...harness,
+      proposeProduction: (request, stop) =>
+        request.context.bundleRef.endsWith(`:${step}`)
+          ? Promise.reject(new BoundReached())
+          : harness.proposeProduction(request, stop),
+    }),
+  });
+
+  it('stores what it has when its questions run out in the last hand', async () => {
+    const { make, asked } = maker(undefined, boundAt('fit'));
+    expect(await make()).toMatchObject({ outcome: 'published' });
+    expect(asked).toContain('pictures');
+    expect(await openRuns()).toBe(0);
+  });
+
+  it('ends a story whose questions run out before it has its pictures', async () => {
+    expect(await maker(undefined, boundAt('pictures')).make()).toMatchObject({
+      outcome: 'rejected',
+      codes: ['request_bound'],
+    });
     expect(await openRuns()).toBe(0);
   });
 

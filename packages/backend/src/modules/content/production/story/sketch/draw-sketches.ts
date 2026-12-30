@@ -1,7 +1,7 @@
 import { SCROLL_SIZE } from '@knowscroll/scroll-model';
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import type { SketchDrawing, SketchStage, Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, ROOM, type Ask } from '../ask.js';
+import { askOnce, orAsBefore, ROOM, type Ask } from '../ask.js';
 import type { Eyes, Looked } from '../look-at-pictures.js';
 import { badness, pictureFaults } from '../picture-check.js';
 import type { StoryToShow } from '../stage-writer.js';
@@ -73,8 +73,11 @@ async function drawSketch(
   const asked = askedOf(stage);
   const first = await write(name);
   if (!first.result.ok) return { asked, drawn: null, faults: first.result.faults };
-  const looked = await check(first.answer, first.result.value, `${name}-0`);
-  let best = { answer: first.answer, drawing: first.result.value, looked };
+  const drawing = first.result.value;
+  const looked = await orAsBefore(null, () => check(first.answer, drawing, `${name}-0`));
+  if (looked === null)
+    return { asked, drawn: null, faults: [{ at: 'the sketch', problem: 'nobody could say whether it is right' }] };
+  let best = { answer: first.answer, drawing, looked };
   for (const round of REPAIRS) {
     if (badness(best.looked.verdicts) <= GOOD_ENOUGH || eyes.questionsLeft() < ROOM.pictures) break;
     const faults = pictureFaults(alone(best.drawing), best.looked.seen, best.looked.verdicts).map((fault, index) => ({
@@ -83,9 +86,10 @@ async function drawSketch(
     }));
     const next = await write(`${name}-seen-${round}`, askToMendSketch(wanted, programOf(best.answer), faults));
     if (!next.result.ok) continue;
-    const again = await check(next.answer, next.result.value, `${name}-${round}`);
-    if (badness(again.verdicts) < badness(best.looked.verdicts))
-      best = { answer: next.answer, drawing: next.result.value, looked: again };
+    const drawing = next.result.value;
+    const again = await orAsBefore(null, () => check(next.answer, drawing, `${name}-${round}`));
+    if (again !== null && badness(again.verdicts) < badness(best.looked.verdicts))
+      best = { answer: next.answer, drawing, looked: again };
   }
   return {
     asked,

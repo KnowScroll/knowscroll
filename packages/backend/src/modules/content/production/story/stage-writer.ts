@@ -240,10 +240,12 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
     text.whole,
     input.pages,
   );
-  const faults = [...(checked.ok ? [] : checked.faults), ...withoutYear(reply.stages, text.whole)];
+  const faults = [...(checked.ok ? [] : checked.faults)];
+  if (slips !== 'drawable') faults.push(...withoutYear(reply.stages, text.whole));
   if (checked.ok && slips === 'all') faults.push(...frameFaults(checked.staging));
-  if (checked.ok && slips !== 'none' && input.sketches === 'of-things') faults.push(...sketchedPeople(checked.staging));
-  if (checked.ok) faults.push(...heldPictures(checked.staging));
+  if (checked.ok && (slips === 'all' || slips === 'people') && input.sketches === 'of-things')
+    faults.push(...sketchedPeople(checked.staging));
+  if (checked.ok && slips !== 'drawable') faults.push(...heldPictures(checked.staging));
   return checked.ok && faults.length === 0
     ? { ok: true, value: { staging: checked.staging, wanted } }
     : { ok: false, faults };
@@ -251,9 +253,10 @@ function judge(reply: StageReply, input: StageWriterInput, slips: Slips): StepRe
 
 /**
  * What is worth telling, and no reason to lose a story when it stays: that the yellow thing does not open or close it, and that people are
- * sketched. Of the first a writer is told once for a story, of the second in every round, because each can bring new sketches.
+ * sketched. Of the first a writer is told once for a story, of the second in every round, because each can bring new sketches. With `drawable`
+ * the last repair is over: a picture that comes twice and a scene without its year can be drawn, and whoever compares the pictures sees them.
  */
-export type Slips = 'all' | 'people' | 'none';
+export type Slips = 'all' | 'people' | 'none' | 'drawable';
 
 export function readPictures(reply: string, input: StageWriterInput, slips: Slips = 'all'): StepResult<WrittenStaging> {
   const json = readJsonReply(reply);

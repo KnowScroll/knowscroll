@@ -1,6 +1,6 @@
 import type { Fault } from '@knowscroll/scroll-model/admission';
 import { STAGE_LANGUAGE_VERSION, type Drawing, type PlaceName, type Staging } from '@knowscroll/scroll-model/stage';
-import { askOnce, type Ask } from './ask.js';
+import { askOnce, orAsBefore, ROOM, type Ask } from './ask.js';
 import { lookAt, type Eyes } from './look-at-pictures.js';
 import { arePublishable } from './picture-check.js';
 import { drawSketches, undrawn, type MadeSketch } from './sketch/draw-sketches.js';
@@ -43,7 +43,7 @@ export interface MadeThing {
   readonly problem: string | null;
 }
 
-/** Draws one thing, and shows it to somebody who was not told what it is. Drawn again at most twice; the last one stays. */
+/** Draws one thing, and shows it to somebody who was not told what it is. Drawn again at most twice, and not when few questions are left; the last one stays. */
 async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake): Promise<MadeThing> {
   const { id } = asked;
   const { words } = asked.thing;
@@ -68,10 +68,14 @@ async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake)
   let drawing = made.result.value;
   let takenFor = '';
   for (const round of ['1', '2', '3']) {
-    const { seen, verdicts } = await lookAt(ask, eyes, what, alone(drawing), `${name}-${round}`, null, ['fair']);
+    const looked = await orAsBefore(null, () =>
+      lookAt(ask, eyes, what, alone(drawing), `${name}-${round}`, null, ['fair']),
+    );
+    if (looked === null) return { id, words, drawing, problem: 'nobody could say what it is' };
+    const { seen, verdicts } = looked;
     if (arePublishable(verdicts)) return { id, words, drawing, problem: null };
     takenFor = seen.p1?.see ?? '';
-    if (round === '3') break;
+    if (round === '3' || eyes.questionsLeft() < ROOM.pictures) break;
     const problem = `Somebody who was not told what it is saw: "${takenFor}" ${verdicts.p1?.why ?? ''} Draw what makes it itself, larger and simpler.`;
     const again = await make(
       `thing-${name}-seen-${round}`,
@@ -81,7 +85,7 @@ async function drawThing(ask: Ask, eyes: Eyes, name: string, asked: ThingToMake)
     made = again;
     drawing = again.result.value;
   }
-  const problem = `it was drawn three times, and people still take it for: "${takenFor}"`;
+  const problem = `people take it for: "${takenFor}"`;
   return { id, words, drawing, problem };
 }
 

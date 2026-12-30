@@ -79,6 +79,6 @@ export async function tellStory(
   const edited = await writeStory(ask, chosen);
   if (!edited.ok) return failed('edit', edited.faults);
   const proven = await mendUntilProven(ask, edited.value, chosen, research.passages, 'edited');
-  const right = await cutAndReadAgain(ask, proven, chosen, research.passages, 'edited');
+  const { result: right } = await cutAndReadAgain(ask, proven, chosen, research.passages, 'edited');
   return right.ok ? { kind: 'told', plan, story: right.value.story } : failed('facts', right.faults);
 }

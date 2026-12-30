@@ -8,7 +8,7 @@ import type { StoryPlan } from './story-plan.js';
 import { faultLines, readJsonReply, type StepRequest, type StepResult } from './step.js';
 
 /** The second step: the words. Pictures come after, so the text has to stand without them. */
-export const STORY_WRITER_VERSION = 'story-writer.v14';
+export const STORY_WRITER_VERSION = 'story-writer.v15';
 
 export const STORY_LIMITS = {
   /** Asked for; what still passes without a repair; and what may be left when a repair did not help and lines were cut. */
@@ -105,7 +105,7 @@ THE SHAPE
 - A paragraph tells what its picture shows, and has the "see" of its beat. It was chosen because it can be drawn, so keep it, and tell that.
 - What somebody thought, wanted, doubted, was told or was called never has a page of its own, and neither has what it would cost them. It is a sentence in the paragraph of the moment that can be seen: "He had written to two hundred doctors. Nobody had answered."
 - The first two paragraphs give a name, a place, and something happening that cannot stay as it is. No background before them.
-- Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again. A paragraph begins with somebody who does something, seldom with a date, and tells of one day only.
+- Every paragraph makes the next one necessary. Between two of them the reader feels "but" or "so", never "and also". Read only the first words of your paragraphs in a row: if it sounds like a list of dates, begin again. A paragraph begins with somebody who does something, seldom with a date, and tells of one moment: two dates only when both belong to it, the day the ship was due and the day it came.
 - What the person wants, and what they lose if it fails, is clear by the fourth paragraph.
 - When something has to be explained, it happens before the reader's eyes, step by step, in two to four short paragraphs, at the moment the story needs it, as things a person could see: "The key goes in, and its teeth push four pins up." No word that a fourteen-year-old would have to look up, unless the story is about that word.
 - End on the thread, changed. Not on a summary, a lesson, a prize or a thought about today.

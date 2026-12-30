@@ -1,5 +1,5 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import type { Ask, QuestionsLeft } from './ask.js';
+import { NoVerdict, type Ask, type QuestionsLeft } from './ask.js';
 import { comparePictures } from './compare-pictures.js';
 import {
   askWhatIsSeen,
@@ -41,7 +41,7 @@ async function seeOnce(eyes: Eyes, step: string, stills: readonly Still[]): Prom
     const seen = readSeen(await eyes.look(name, askWhatIsSeen(stills)), stills);
     if (seen !== null) return seen;
   }
-  throw new Error(`the model that looks did not say what is in the pictures of ${step}`);
+  throw new NoVerdict(`the model that looks did not say what is in the pictures of ${step}`);
 }
 
 /** Looks at every picture that is new, has the readers compare it with its words, and keeps what was said about the others. */

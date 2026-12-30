@@ -1,6 +1,6 @@
 import type { Staging } from '@knowscroll/scroll-model/stage';
-import { NoVerdict, ROOM, type Ask, type QuestionsLeft } from './ask.js';
-import { withBetterWords } from './better-words.js';
+import { orAsBefore, ROOM, type Ask, type QuestionsLeft } from './ask.js';
+import { readAgain, withBetterWords } from './better-words.js';
 import { retold, verdictsOf, type Book } from './book.js';
 import { comparedAgain, isNewIn } from './compare-again.js';
 import { fitted, mayGoFrom } from './fit-words.js';
@@ -20,16 +20,6 @@ export interface FinishedStory {
   readonly verdicts: Verdicts;
 }
 
-/** The book before this step was proven and has its verdicts. A check that nobody can read is no reason to lose it. */
-async function orAsBefore(book: Book, step: () => Promise<Book>): Promise<Book> {
-  try {
-    return await step();
-  } catch (error) {
-    if (error instanceof NoVerdict) return book;
-    throw error;
-  }
-}
-
 /** What every part of the last hand works with. `isRight` is what code can know of the truth of the words. */
 interface Making {
   readonly ask: Ask;
@@ -43,8 +33,11 @@ interface Making {
 async function fittedAndCompared({ ask, research, plan, left, isRight }: Making, drawn: Book): Promise<Book> {
   if (left() < ROOM.lastHand) return drawn;
   const once = await orAsBefore(drawn, async () => {
-    const fit = await fitted(ask, research, plan, drawn, 'fit');
-    return withBetterWords(fit, await comparedAgain(ask, plan, fit.after, 'fitted'), isRight);
+    const first = await fitted(ask, research, plan, drawn, 'fit');
+    const compared = await comparedAgain(ask, plan, first.after, 'fitted');
+    const fit = readAgain(first, compared);
+    const now = withBetterWords(fit, compared, isRight);
+    return badness(verdictsOf(now)) <= badness(verdictsOf(fit.before)) ? now : fit.before;
   });
   if (arePublishable(verdictsOf(once)) || left() < ROOM.lastHand) return once;
   return orAsBefore(once, async () => {

@@ -1,3 +1,4 @@
+import { bothDoubts, type Doubts } from './book.js';
 import { sentencesOf, type Unproven } from './fact-check.js';
 import { paragraphIds } from './pages.js';
 import { withPagesBack } from './mix-words.js';
@@ -46,20 +47,16 @@ export function withOldWords(
 export const isInFrame = ({ sentence }: Unproven): boolean => typeof sentence.at !== 'number';
 
 /** What is wrong and stays, by the page it stands on, for whoever reviews the story. The title and the line under it stand on the first. */
-export const doubtsOf = (unproven: readonly Unproven[], ids: readonly string[]): Readonly<Record<string, string>> =>
-  Object.fromEntries(
-    unproven.map(({ sentence, words, problem }) => [
-      (typeof sentence.at === 'number' ? ids[sentence.at] : ids[0]) ?? 'p1',
-      `The words are in doubt, not the picture: "${words}": ${problem}`,
-    ]),
-  );
+export const doubtsOf = (unproven: readonly Unproven[], ids: readonly string[]): Doubts =>
+  unproven
+    .map(({ sentence, words, problem }): Doubts => {
+      const page = typeof sentence.at === 'number' ? ids[sentence.at] : ids[0];
+      return { [page ?? 'p1']: [`"${words}": ${problem}`] };
+    })
+    .reduce(bothDoubts, {});
 
 /** The findings about a changed story that hold for the story as it was before too, by the pages of that one. */
-export function doubtsAbout(
-  old: WrittenStory,
-  left: readonly string[],
-  unproven: readonly Unproven[],
-): Readonly<Record<string, string>> {
+export function doubtsAbout(old: WrittenStory, left: readonly string[], unproven: readonly Unproven[]): Doubts {
   const ids = paragraphIds(old);
   return doubtsOf(stillIn(old, movedTo(ids, left, unproven)), ids);
 }

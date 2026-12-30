@@ -66,6 +66,10 @@ describe('the last hand on the words', () => {
     ]);
     expect(last).toMatchObject({ value: { left: { length: 10 } } });
   });
+  it('lets a page rest on what it rested on when nothing else is said', () => {
+    const last = read({ p4: { text: 'It is dark.' }, p5: { text: 'It is over.', cites: [] } });
+    expect(last.ok ? last.value.story.paragraphs.slice(3, 5).map(({ cites }) => cites) : []).toEqual([['e1'], []]);
+  });
   it('changes no page that it was not asked to change', () => {
     const right = { text: 'It is dark.' };
     const result = read({ p4: right, p5: right }, {}, true, { may: new Set(['p5']) });

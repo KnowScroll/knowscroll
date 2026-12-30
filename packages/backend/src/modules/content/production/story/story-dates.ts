@@ -34,7 +34,7 @@ const BEGINS = new RegExp(
   'u',
 );
 
-/** How many a whole story may have, and how many of its paragraphs may begin with one after another. */
+/** How many a whole story may have, and how many of its paragraphs may begin with one after another. The writer is asked for five at most. */
 export const MOST_DATES = 7;
 /** Two can be one moment: the day the ship was due and the day it came. */
 export const MOST_DATES_ON_A_PAGE = 2;

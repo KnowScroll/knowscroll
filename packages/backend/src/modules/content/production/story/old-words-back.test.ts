@@ -26,6 +26,42 @@ describe('a page that gets its old words back in the last hand', () => {
     expect(Object.values(verdicts)).toEqual(Array.from({ length: 9 }, GOOD));
   });
 
+  it('has them back when the new ones make a weak picture a false one', async () => {
+    const fit = { pages: { p2: { text: 'The lamp was dark.', cites: ['e1'] } } };
+    const { ask } = scripted(fit, (ids) => ({ ...allGood(ids), p2: wrong }));
+    const before = { ...STAGED, verdicts: { ...STAGED.verdicts, p2: weak, p5: GOOD() } };
+    const { told: now, verdicts } = await finishStory(ask, research, TOLD, before, MANY);
+    expect(textsOf(now)).toEqual(textsOf(TOLD));
+    expect(verdicts['p2']).toEqual(weak);
+  });
+
+  it('does not get them back because the readers were harder on other pages this time', async () => {
+    const text = 'The lamp was dark.';
+    const { ask } = scripted({ pages: { p5: { text, cites: ['e1'] } } }, (ids) => ({
+      ...allGood(ids),
+      p2: weak,
+      p3: weak,
+    }));
+    const before = { ...STAGED, verdicts: { ...STAGED.verdicts, p5: weak } };
+    const { told: now, verdicts } = await finishStory(ask, research, TOLD, before, MANY);
+    expect(textsOf(now)[4]).toBe(text);
+    expect(verdicts).toMatchObject({ p2: weak, p3: weak, p5: GOOD() });
+  });
+
+  it('keeps what the reading after a cut found, when the cut comes to nothing', async () => {
+    const { ask, asked } = scripted({ pages: {} }, allGood);
+    const story = { ...withPages({ 6: 'They were afraid.' }).story, title: 'The cold lamp' };
+    // Only when a page went does the check stumble over the title.
+    const later: typeof ask = (step, request) =>
+      ask(step, step === 'facts-fitted-cut' ? { ...request, user: request.user.replace('cold', 'afraid') } : request);
+    const { told: now, verdicts } = await finishStory(later, research, { ...TOLD, story }, STAGED, () =>
+      asked.includes('right-fitted') ? 5 : MANY(),
+    );
+    expect(asked).toContain('facts-fitted-cut');
+    expect(now.story.title).toBe('The cold lamp');
+    expect(verdicts['p1']).toMatchObject({ verdict: 'false', why: expect.stringContaining('were afraid') as string });
+  });
+
   /** The third page goes and gives its name to the fifth, which also takes the ships of the sixth. */
   const given = withPages({ 2: `${filler(2)} Henry Winstanley came.`, 5: `${filler(5)} Both ships went down.` });
   const fit = {

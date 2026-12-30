@@ -11,6 +11,7 @@ import {
   finishStory,
   stageStory,
   tellStory,
+  BoundReached,
   type Ask,
   type Eyes,
   type FinishedStory,
@@ -133,7 +134,8 @@ export function makeStoryStage(
       if (broken instanceof StoryStopped) return stopped(row, broken, steps);
       // Chrome or the database: nothing is known about the story, and the job stays open.
       if (broken !== undefined) throw error;
-      return ops.end(row, 'rejected', ['story_check_unreadable'], [], steps.opened());
+      const code = error instanceof BoundReached ? 'request_bound' : 'story_check_unreadable';
+      return ops.end(row, 'rejected', [code], [], steps.opened());
     }
     if (made.kind === 'refused') return ops.end(row, 'rejected', [made.code], [], steps.opened());
     const { told, staging, verdicts } = made.finished;
@@ -198,7 +200,8 @@ function watching() {
         try {
           return await does(...args);
         } catch (error) {
-          broken ??= error;
+          // At the bound the chain goes on with what it has.
+          if (!(error instanceof BoundReached)) broken ??= error;
           throw error;
         }
       },

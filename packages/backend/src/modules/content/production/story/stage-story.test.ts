@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MANCHESTER_PARTS } from '../../../../../../scroll-model/src/scroll/test-support/manchester.js';
+import { MORE_REPAIRS } from './ask.js';
 import { readPictures } from './stage-writer.js';
 import { stageStory } from './stage-story.js';
 import { TOLD, staging, GOOD, FALSE, scripted } from './stage-story.fixture.js';
@@ -167,14 +168,11 @@ describe('staging a story', () => {
     expect(asked).toContain('pictures-seen-1-mended');
   });
 
-  it('mends what the code refuses twice, and then says what stayed wrong', async () => {
+  it('mends what cannot be drawn four times, and then says what stayed wrong', async () => {
     const wrong = staging('torch', 'dark');
-    const { ask, eyes, asked } = scripted({
-      pictures: wrong,
-      'pictures-mended': wrong,
-      'pictures-mended-again': wrong,
-    });
+    const steps = ['pictures', ...MORE_REPAIRS.map((again) => `pictures-${again}`)];
+    const { ask, eyes, asked } = scripted(Object.fromEntries(steps.map((step) => [step, wrong])));
     expect(await stageStory(ask, eyes, TOLD)).toMatchObject({ kind: 'failed', step: 'pictures' });
-    expect(asked).toEqual(['pictures', 'pictures-mended', 'pictures-mended-again']);
+    expect(asked).toEqual(steps);
   });
 });

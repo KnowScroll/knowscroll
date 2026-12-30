@@ -7,10 +7,27 @@ type Stage = Staging['stages'][number];
 type Scene = Extract<Stage, { kind: 'scene' }>;
 type Sketch = Extract<Stage, { kind: 'sketch' }>;
 
+/** A page that holds the picture of one that goes is the first to show it now. */
+function withoutHeld(stage: Scene, gone: ReadonlySet<string>): readonly SceneBeat[] {
+  let shown: SceneBeat | null = null;
+  return stage.beats.map((beat) => {
+    if (beat.shot === 'quote') return beat;
+    if (beat.shot !== 'hold') {
+      shown = beat;
+      return beat;
+    }
+    if (shown === null || gone.has(beat.p) || !gone.has(shown.p)) return beat;
+    const { number: _number, label: _label, now: _now, light: _light, weather: _weather, ...picture } = shown;
+    const { shot: _shot, ...own } = beat;
+    shown = { ...picture, ...own };
+    return shown;
+  });
+}
+
 /** What changed in a picture that goes has still happened when the next one is seen. */
 function sceneWithout(stage: Scene, gone: ReadonlySet<string>): Scene {
   let passed: Pick<SceneBeat, 'now' | 'light' | 'weather'> = {};
-  const beats = stage.beats.flatMap((beat): SceneBeat[] => {
+  const beats = withoutHeld(stage, gone).flatMap((beat): SceneBeat[] => {
     const { now, light = passed.light, weather = passed.weather } = beat;
     const all = { ...passed.now, ...now };
     const changed = {

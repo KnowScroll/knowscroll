@@ -32,6 +32,17 @@ describe('pictures that follow their words', () => {
     ]);
   });
 
+  it('stay on the page that held them when the first one goes', () => {
+    const held = { p: 'p3', shot: 'hold', now: { lamp: 'dark' } };
+    const staging = scene(alone('p1'), inHand('p2', { light: 'night', number: '1900' }), held, alone('p4'));
+    const pages = [page('p1', 'It burns.'), page('p2', 'It is dark.'), page('p3', 'Still dark.')];
+    expect(followWords(staging, ['p1', 'p3', 'p4'], { title: 'The lamp', pages })?.stages[0]?.beats).toEqual([
+      alone('p1'),
+      inHand('p2', { now: { lamp: 'dark' }, light: 'night' }),
+      alone('p3'),
+    ]);
+  });
+
   it('lose a number and a name that nobody says any more', () => {
     const label = { on: 'lamp', text: 'Eilean Mor' };
     const staging = scene(alone('p1', { number: '15', label }), inHand('p2', { number: '1900' }));

@@ -70,12 +70,27 @@ export type Verdicts = Readonly<Record<string, Verdict>>;
 
 const hardness = (verdict: Verdict | undefined): number =>
   verdict === undefined ? -1 : VERDICTS.indexOf(verdict.verdict);
+export const isHarder = (one: Verdict | undefined, other: Verdict | undefined): boolean =>
+  hardness(one) > hardness(other);
 /** Picture by picture the harder of two verdicts. */
 export const worseOf = (one: Verdicts, other: Verdicts): Verdicts => ({
   ...one,
-  ...Object.fromEntries(Object.entries(other).filter(([id, verdict]) => hardness(verdict) > hardness(one[id]))),
+  ...Object.fromEntries(Object.entries(other).filter(([id, verdict]) => isHarder(verdict, one[id]))),
 });
 
+/** The pictures that stay from the page before, and the page they were drawn for. */
+const heldIn = (staging: Staging): readonly (readonly [string, string])[] =>
+  staging.stages.flatMap((stage) => {
+    if (stage.kind !== 'scene') return [];
+    let shown = '';
+    return stage.beats.flatMap(({ p, shot }) => {
+      if (shot === 'hold') return [[p, shown] as const];
+      if (shot !== 'quote') shown = p;
+      return [];
+    });
+  });
+
+const AGAIN = 'Show the one thing that this page tells of and no page before it, or let the thing change its state.';
 /**
  * The verdicts, and what code sees better than a model: a picture that holds the same things in the same place as one before it tells the
  * reader nothing new, however well it fits its page. Only the first picture may come again, in the second half: many a story comes back to where it began.
@@ -85,23 +100,18 @@ export function withRepeats(staging: Staging, verdicts: Verdicts): Verdicts {
   const beats = staging.stages.flatMap((stage) => stage.beats.map(({ p }) => p));
   const comesBack = (id: string, before: string): boolean =>
     before === beats[0] && beats.indexOf(id) >= beats.length / 2;
-  const repeats = Object.entries(castOfPictures(staging)).flatMap(([id, cast]): [string, Verdict][] => {
+  const repeats = Object.entries(castOfPictures(staging)).flatMap(([id, cast]) => {
     const before = firstWith.get(cast);
     if (before === undefined) firstWith.set(cast, id);
-    return before === undefined || comesBack(id, before) || verdicts[id]?.verdict !== 'good'
+    return before === undefined || comesBack(id, before)
       ? []
-      : [
-          [
-            id,
-            {
-              verdict: 'weak',
-              why: `It is the picture of ${before} again: ${cast}.`,
-              do: 'Show the one thing that this page tells of and no page before it, or let the thing change its state.',
-            },
-          ],
-        ];
+      : [[id, `the picture of ${before} again: ${cast}`] as const];
   });
-  return { ...verdicts, ...Object.fromEntries(repeats) };
+  const held = heldIn(staging).map(([id, before]) => [id, `the picture of ${before} again`] as const);
+  const weak = [...repeats, ...held].flatMap(([id, what]): [string, Verdict][] =>
+    verdicts[id]?.verdict === 'good' ? [[id, { verdict: 'weak', why: `It is ${what}.`, do: AGAIN }]] : [],
+  );
+  return { ...verdicts, ...Object.fromEntries(weak) };
 }
 
 /** What stands in the backdrop of each picture. It is no part of what a reader hears, but a church behind a geyser is part of what they see. */

@@ -12,7 +12,7 @@ import { heavyWords } from './word-faults.js';
  * The last hand on the words. A picture is stiff: it shows what our box of drawings holds. Words are not. So when the pictures are finished,
  * each page is told again as the moment that its picture shows.
  */
-export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v4';
+export const WORDS_TO_PICTURES_VERSION = 'words-to-pictures.v5';
 
 const LEAST_PAGES = STORY_LIMITS.paragraphs.least;
 
@@ -34,7 +34,7 @@ THEN READ ALL OF IT, from the title to the last line, as somebody who knows noth
 - It is one story: something happens to someone, and each page makes the next one necessary. Where two pages do not hang together, put it right with a word or two.
 - Every "he", "she", "it", "they" and "there" points to somebody or something named just before. Lines were cut from this text, so some of them point at the wrong one: say the name.
 - Nothing is told twice. How it ends stands at the end. The last page ends on the thread of the plan.
-- No page gets longer than it was, and most get shorter. Bring in nothing new from the passages, no name, no date and no number, unless the picture shows it. A page that fits already stays as it is: leave it out of your answer.
+- Most pages get shorter, and none gets longer but by the half sentence that it takes over from a page that went. Bring in nothing new from the passages, no name, no date and no number, unless the picture shows it. A page that fits already stays as it is: leave it out of your answer.
 - Plain words of one or two syllables that a friend would use across a table, 10 to 35 of them in a paragraph. Told in the past tense; how a thing always works is told in the present.
 
 ${TRUTH_RULES}
@@ -114,10 +114,11 @@ export function askToMendFit(input: FittingInput, task: FitTask, reply: string, 
 const Told = z.object({
   text: z.string().min(1).max(SCROLL_SIZE.paragraphLetters),
   strong: z.array(z.string()).default([]),
+  /** Missing, the page rests on what it rested on. */
   cites: z
     .array(z.string().regex(/^e\d{1,3}$/u))
     .max(6)
-    .default([]),
+    .optional(),
 });
 /** Some send a list with the one paragraph in it. */
 const ToldPage = z.preprocess((page) => (Array.isArray(page) && page.length === 1 ? (page[0] as unknown) : page), Told);
@@ -240,6 +241,6 @@ export function readFit(
 }
 
 const toldAs = (
-  { see }: WrittenStory['paragraphs'][number],
-  { text, strong, cites }: ToldPage,
+  { see, cites: before }: WrittenStory['paragraphs'][number],
+  { text, strong, cites = before }: ToldPage,
 ): WrittenStory['paragraphs'][number] => ({ text, strong: strongIn(text, strong), cites, see });
