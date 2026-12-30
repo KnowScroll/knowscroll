@@ -1,6 +1,6 @@
-import { STAGE_WIDTH, type SketchFrame } from '@knowscroll/scroll-model/stage';
+import { STAGE_WIDTH, THINGS_HEIGHT, type SketchFrame } from '@knowscroll/scroll-model/stage';
 import { cuts } from '../pen/marks.js';
-import { chance } from '../pen/numbers.js';
+import { chance, clamp, mix } from '../pen/numbers.js';
 import { PAST_EDGE, paintAcross } from '../pen/paint-across.js';
 import type { Pen, Rgb } from '../pen/pen.js';
 import type { FrameView } from './view.js';
@@ -27,6 +27,15 @@ const rgbOf = (colour: string): Rgb => {
  * goes on past the upper edge, a wall or a cord, comes out of the paper here.
  */
 const COMES_OUT = 12;
+
+/** Below this nobody would know the drawing any more. A title that leaves so little is one in very large letters. */
+const LEAST_SIZE = 0.5;
+/** The layout counts on a title that ends above the things of a scene. Under a longer one a drawing is this much smaller again. */
+export function sizeUnderTitle(titled: number, { titleEnds }: FrameView): number {
+  if (titled === 0 || titleEnds === null) return 1;
+  const room = (titleEnds - COMES_OUT) / (THINGS_HEIGHT - COMES_OUT);
+  return mix(1, clamp(room, LEAST_SIZE, 1), titled);
+}
 
 /** Lays the plain paper or wall over the top of a picture while the title of the cover stands there, so that no line runs through a letter. */
 export function drawTitlePaper(pen: Pen, colour: string, titled: number, { above, titleEnds }: FrameView): void {

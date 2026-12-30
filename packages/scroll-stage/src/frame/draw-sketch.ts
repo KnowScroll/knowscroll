@@ -5,7 +5,7 @@ import { seedOf } from '../pen/numbers.js';
 import type { Pen } from '../pen/pen.js';
 import { INK, PAPER } from '../pen/tones.js';
 import { drawWords } from './draw-words.js';
-import { drawSheet, drawTitlePaper, SHEETS } from './sheet.js';
+import { drawSheet, drawTitlePaper, SHEETS, sizeUnderTitle } from './sheet.js';
 import type { FrameView } from './view.js';
 
 /** What lies outside the picture needs no cuts. */
@@ -41,7 +41,7 @@ export function drawSketch(pen: Pen, frame: SketchFrame, view: FrameView): void 
   const sheet = SHEETS[frame.sheet];
   drawSheet(pen, sheet, view);
   drawWords(pen, frame.number, sheet.number);
-  const { size } = frame;
+  const size = frame.size * sizeUnderTitle(frame.titled, view);
   pen.save();
   pen.translate(HALF_WAY * (1 - size), 0);
   pen.scale(size);

@@ -22,9 +22,9 @@ const MAP = staged({
   beats: [{ p: 'p1', show: ['one', 'two'] }],
 });
 /** Everything the picture is made of at this reading position, in words. 0 is the cover, at 1 its title has gone. */
-function drawn(staging: ReturnType<typeof staged>, position: number): readonly string[] {
+function drawn(staging: ReturnType<typeof staged>, position: number, titleEnds = TITLE_ENDS): readonly string[] {
   const pen = new CheckingPen();
-  drawPicture(pen, pictureAt(staging, position), { above: 480, titleEnds: TITLE_ENDS, time: 0, more: MORE_ART });
+  drawPicture(pen, pictureAt(staging, position), { above: 480, titleEnds, time: 0, more: MORE_ART });
   expect(pen.finish()).toEqual([]);
   return pen.marks;
 }
@@ -43,14 +43,17 @@ describe('what stands under the title of a cover', () => {
     expect([written(0), written(0.75), written(1)]).toEqual([false, true, true]);
   });
   it('draws a share smaller from the middle of the ground, and at its full size when the title has gone', () => {
-    const sizeAt = (at: number): number =>
+    const sizeAt = (at: number, titleEnds?: number): number =>
       Number(
-        drawn(SHARE, at)
+        drawn(SHARE, at, titleEnds)
           .find((mark) => mark.startsWith('scale'))
           ?.split(' ')[1],
       );
     expect(sizeAt(0)).toBeLessThan(sizeAt(0.75));
     expect(sizeAt(0.75)).toBeLessThan(1);
     expect(sizeAt(1)).toBe(1);
+    // And smaller again under a title that is longer than most.
+    expect(sizeAt(0, 256)).toBeLessThan(sizeAt(0));
+    expect(sizeAt(1, 256)).toBe(1);
   });
 });

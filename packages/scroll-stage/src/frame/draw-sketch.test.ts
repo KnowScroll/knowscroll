@@ -87,6 +87,24 @@ describe('the drawing of a sketch', () => {
     expect(cover.x - 206).toBeCloseTo((first.x - 206) * cover.size, 1);
     expect(cover.y).toBeCloseTo(first.y * cover.size, 1);
   });
+  it('keeps all of its drawing under a title that is longer than most', () => {
+    /** The upper edge of the block, which is the highest thing of the picture, and where the title ends. */
+    const topUnder = (titleEnds: number) => {
+      const pen = new CheckingPen();
+      drawPicture(pen, pictureAt(staged('ink', 'paper'), 0, 0), { ...VIEW, titleEnds });
+      const size = Number(
+        pen.marks
+          .find((mark) => mark.startsWith('scale'))
+          ?.split(' ')
+          .at(1),
+      );
+      return size * (346 - 40);
+    };
+    expect(topUnder(300)).toBeCloseTo(274, -1);
+    for (const titleEnds of [280, 256, 230]) expect(topUnder(titleEnds)).toBeLessThan(titleEnds - 10);
+    // In very large letters it ends below the middle of the picture. The drawing gets no smaller than somebody can make out.
+    expect(topUnder(20)).toBeGreaterThan(130);
+  });
   it('puts the colour of the story in the place of yellow', () => {
     const pen = new CheckingPen();
     drawPicture(pen, { ...pictureAt(staged('thread', 'paper'), 1, 0), colour: 'red' }, VIEW);

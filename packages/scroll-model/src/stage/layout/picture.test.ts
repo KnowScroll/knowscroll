@@ -288,13 +288,22 @@ describe('where the layout puts things', () => {
         },
       ],
     });
-    expect(sceneAt(Staging.parse(night({})), 1).sky).toEqual({ sun: true, moon: 'full', risen: 1 });
-    expect(sceneAt(Staging.parse(night({})), 0).sky).toEqual({ sun: true, moon: 'full', risen: 0 });
+    expect(sceneAt(Staging.parse(night({})), 1).sky).toEqual({
+      sun: true,
+      moon: 'full',
+      risen: 1,
+      world: true,
+    });
+    expect(sceneAt(Staging.parse(night({})), 0).sky).toMatchObject({ moon: 'full', risen: 0 });
     expect(sceneAt(Staging.parse(night({ other: { is: 'moon' } })), 1).sky).toEqual({
       sun: false,
       moon: 'none',
       risen: 0,
+      world: true,
     });
+    // The edge of a world under a whole one would be a second world.
+    for (const is of ['earth', 'planet'])
+      expect(sceneAt(Staging.parse(night({ other: { is } })), 1).sky).toMatchObject({ sun: true, world: false });
   });
 
   it('puts what cannot float on dry ground', () => {

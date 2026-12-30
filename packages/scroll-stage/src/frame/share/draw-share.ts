@@ -6,7 +6,7 @@ import type { Pen } from '../../pen/pen.js';
 import { INK, PAPER, type Tones, YELLOW_RGB } from '../../pen/tones.js';
 import { drawPerson } from '../../things/person/index.js';
 import { castOfYear, type When } from '../cast-of-year.js';
-import { drawTitlePaper } from '../sheet.js';
+import { drawTitlePaper, sizeUnderTitle } from '../sheet.js';
 import type { FrameView } from '../view.js';
 import { between, MIDDLE, type Place, placesFor, reachOf } from './places.js';
 import { drawLight, drawTownBefore, drawTownBehind } from './town.js';
@@ -118,7 +118,7 @@ export function drawShare(
 ): void {
   const { above, time } = view;
   const { titled } = frame;
-  const size = mix(1, sizeOnCover(HEIGHT), titled);
+  const size = mix(1, sizeOnCover(HEIGHT), titled) * sizeUnderTitle(titled, view);
   const cast = castOfYear(MEMBERS, frame);
   const walked = ease(0, 1, part.share);
   const from = reachOf(part.from);

@@ -143,7 +143,7 @@ function placeCell(place: PlaceName, light: Light, time: number): Cell {
   const view = {
     light,
     palette: PALETTES[light],
-    sky: { sun: true, moon: 'crescent' as const, risen: 1 },
+    sky: { sun: true, moon: 'crescent' as const, risen: 1, world: true },
     pan: 60,
     time,
     above: 412,

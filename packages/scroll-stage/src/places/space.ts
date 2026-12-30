@@ -69,7 +69,8 @@ function stars(pen: Pen, { light, time, above }: PlaceView): void {
 }
 
 /** The curve of a world far below. */
-function world(pen: Pen, { light, time, pan }: PlaceView): void {
+function world(pen: Pen, { light, time, pan, sky }: PlaceView): void {
+  if (!sky.world) return;
   const { sea, land, air } = WORLD[light];
   const centre = { x: STAGE_WIDTH / 2, y: 646 };
   const radius = 690;

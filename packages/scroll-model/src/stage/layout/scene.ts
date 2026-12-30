@@ -70,13 +70,14 @@ export function prepareScene(stage: SceneStage, drawings: readonly Drawing[], th
   return { stage, kinds, thread, sky: skyOf(stage), time: timeOf(stage), moments };
 }
 
-/** Two moons in one sky would be false, and so would a sun in the sky beside the one the story shows. */
+/** Two moons in one sky would be false, and so would a sun in the sky beside the one the story shows, or the edge of a world under a whole one. */
 function skyOf({ moon, things }: SceneStage): SceneFrame['sky'] {
-  const shows = (name: 'sun' | 'moon'): boolean =>
+  const shows = (name: 'sun' | 'moon' | 'earth' | 'planet'): boolean =>
     Object.values(things).some((thing) => 'is' in thing && thing.is === name);
+  const world = !shows('earth') && !shows('planet');
   return shows('sun') || shows('moon')
-    ? { sun: false, moon: 'none', risen: 0 }
-    : { sun: true, moon, risen: moon === 'none' ? 0 : 1 };
+    ? { sun: false, moon: 'none', risen: 0, world }
+    : { sun: true, moon, risen: moon === 'none' ? 0 : 1, world };
 }
 
 const between = <T>(from: T, to: T, share: number): Between<T> => ({ from, to, share });
