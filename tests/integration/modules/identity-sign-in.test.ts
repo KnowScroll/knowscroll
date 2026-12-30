@@ -539,6 +539,7 @@ describe('sign-in, sessions and operator links (real database)', () => {
         onResync: () => undefined,
         onAccessRevoked: (id) => relayed.push(id),
         onFriendTyping: () => undefined,
+        onFeaturesChanged: () => undefined,
       },
       logEvent: silent,
     });

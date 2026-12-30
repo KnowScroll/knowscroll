@@ -53,6 +53,7 @@ describe('exact Saved membership removal (real scoped PG/pg-boss)', () => {
         onResync: () => undefined,
         onAccessRevoked: () => undefined,
         onFriendTyping: () => undefined,
+        onFeaturesChanged: () => undefined,
       },
       logEvent: () => undefined,
     });
