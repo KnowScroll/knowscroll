@@ -4,7 +4,7 @@ import { AppState, Text } from 'react-native';
 import type { createLate as createLateType } from './late';
 import { sharesOf } from './shares';
 import { StoryCover } from './story-cover';
-import { sampleScroll as scroll, scrolledTo, showReader } from '../../test-support/story-reader';
+import { readerWith, sampleScroll as scroll, scrolledTo, showReader } from '../../test-support/story-reader';
 import type { ReaderHandle } from '../reader/reader-commands';
 
 // Jest has no `import()`, so the drawings of a phone are handed over directly.
@@ -140,6 +140,14 @@ it('says when the picture is pale at the top, where a phone shows its clock over
   await act(() => screen.unmount());
   await showReader({ onPaleTop, initialStopId: lastId });
   await waitFor(() => expect(onPaleTop).toHaveBeenLastCalledWith(false));
+});
+
+it('stays there to be asked for the place while the screen draws again with new functions', async () => {
+  const handleRef = jest.fn();
+  await showReader({ handleRef, onTextVersion: () => undefined });
+  handleRef.mockClear();
+  await screen.rerender(readerWith({ handleRef, onTextVersion: () => undefined }));
+  expect(handleRef).not.toHaveBeenCalled();
 });
 
 it('starts with the pictures in words where the person had asked for it, and tells of every change', async () => {

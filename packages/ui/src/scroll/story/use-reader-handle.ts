@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useState, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import type { Scroll } from '@knowscroll/scroll-model';
 import type { ReaderHandle } from '../reader/reader-commands';
 
@@ -10,10 +10,16 @@ export interface TextVersion {
 /** Whether the pictures are in words too. The screen is told, because it may have to build the reader again. */
 export function useTextVersion(starts: boolean, onChange: ((on: boolean) => void) | undefined): TextVersion {
   const [on, setOn] = useState(starts);
+  // A screen may hand over a new function with every draw. If the handle changed with it, React would take the handle away for a moment, and
+  // that is the moment in which a screen that puts the reader down asks it where the person is.
+  const tell = useRef(onChange);
+  useLayoutEffect(() => {
+    tell.current = onChange;
+  }, [onChange]);
   const toggle = useCallback(() => {
     setOn(!on);
-    onChange?.(!on);
-  }, [on, onChange]);
+    tell.current?.(!on);
+  }, [on]);
   return { on, toggle };
 }
 

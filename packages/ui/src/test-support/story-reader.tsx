@@ -20,8 +20,8 @@ export const scrolledTo = (y: number) => ({
   },
 });
 
-export async function showReader(more: Partial<StoryReaderProps> = {}, reducedMotion = true) {
-  await render(
+export function readerWith(more: Partial<StoryReaderProps> = {}, reducedMotion = true) {
+  return (
     <DisplayProvider value={{ reducedMotion, textScale: 1 }}>
       <StoryReader
         scroll={sampleScroll}
@@ -34,7 +34,11 @@ export async function showReader(more: Partial<StoryReaderProps> = {}, reducedMo
         insets={{ top: 24, bottom: 16 }}
         {...more}
       />
-    </DisplayProvider>,
+    </DisplayProvider>
   );
+}
+
+export async function showReader(more: Partial<StoryReaderProps> = {}, reducedMotion = true) {
+  await render(readerWith(more, reducedMotion));
   await fireEvent(screen.getByTestId('story-reader'), 'layout', phoneOf(692));
 }
