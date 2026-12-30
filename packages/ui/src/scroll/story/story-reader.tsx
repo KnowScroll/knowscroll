@@ -207,7 +207,13 @@ export function StoryReader(props: StoryReaderProps) {
                 </View>
               </Pinned>
               <View style={[styles.cover, { height: coverRoom(frame.height) }]}>
-                <CoverWords text={cover} picture={scroll.staging} frame={frame} motion={motion} />
+                <CoverWords
+                  text={cover}
+                  picture={scroll.staging}
+                  frame={frame}
+                  motion={motion}
+                  seen={!paused && paragraph === null}
+                />
               </View>
               {scroll.paragraphs.map((each, index) => {
                 const placed = page.rows[index];

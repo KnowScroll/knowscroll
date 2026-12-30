@@ -41,7 +41,7 @@ export function StoryCover({ title, dek, foot, picture, paused, safeTop, open, n
     <View ref={page} {...measure} testID="story-cover" style={styles.page}>
       <View {...tapProps(open.onPress)} style={styles.tap}>
         <PictureLayer staging={picture} frame={frame} titleEnds={titleEndsAt(text, frame, textScale)} motion={motion} />
-        <CoverWords text={text} picture={picture} frame={frame} motion={motion} />
+        <CoverWords text={text} picture={picture} frame={frame} motion={motion} seen={!paused} />
       </View>
       <MissingPicture staging={picture} motion={motion} />
       <View style={[styles.row, { top: safeTop + story.controls.inset }]}>

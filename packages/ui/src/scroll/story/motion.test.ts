@@ -13,13 +13,14 @@ const page = pageOf(
 );
 function open() {
   const motion = createMotion(553);
-  const stopClock = motion.clocked();
+  const wake = jest.fn();
+  const stopClock = motion.clocked(wake);
   motion.lay(page, shape, new Set([2]));
   const go = (position: number) => motion.scrolled(scrolledAt(page, position));
   const wait = (seconds: number) => {
     for (let passed = 0; passed < seconds; passed += 1 / 60) motion.step(1 / 60);
   };
-  return { motion, go, wait, stopClock };
+  return { motion, go, wait, wake, stopClock };
 }
 
 test('the picture follows the page softly and arrives', () => {
@@ -88,6 +89,33 @@ test('without a clock the slider moves the picture at once, as far as it is pull
   motion.moveShare(0.7);
   motion.dropShare();
   expect(seen).toEqual([1, 0, 0, 0.7, 1]);
+});
+
+test('it has arrived when neither the picture nor a share is on its way, and wakes its clock when there is more to do', () => {
+  const { motion, go, wait, wake } = open();
+  const woken = (what: () => void) => {
+    wake.mockClear();
+    what();
+    return wake.mock.calls.length > 0;
+  };
+  expect(motion.arrived()).toBe(true);
+  expect(woken(() => go(3))).toBe(true);
+  expect(motion.arrived()).toBe(false);
+  // The picture is there before the share, which walks slowly.
+  wait(0.8);
+  expect(motion.now().position).toBe(3);
+  expect(motion.arrived()).toBe(false);
+  wait(3);
+  expect(motion.arrived()).toBe(true);
+  expect(woken(() => motion.sendShare(0))).toBe(true);
+  expect(motion.arrived()).toBe(false);
+  wait(1);
+  expect(motion.arrived()).toBe(true);
+  expect(woken(() => motion.holdShare())).toBe(true);
+  expect(woken(() => motion.moveShare(0.3))).toBe(true);
+  wait(0.1);
+  expect(motion.arrived()).toBe(true);
+  expect(woken(() => motion.lay(page, { ...shape, height: 600 }, new Set([2])))).toBe(true);
 });
 
 test('the next cover is seen at the end and nowhere else', () => {
