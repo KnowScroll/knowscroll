@@ -27,8 +27,9 @@ export function parseAccessCommand(args: readonly string[]): Command | undefined
     return undefined;
   }
   const { email, account } = parsed.values;
-  if (parsed.positionals.length !== 1) return undefined;
-  switch (parsed.positionals[0]) {
+  const [name, ...more] = parsed.positionals;
+  if (name === undefined || more.length > 0) return undefined;
+  switch (name) {
     case 'report':
       return email === undefined && account === undefined ? { name: 'report' } : undefined;
     case 'grant-admin':
