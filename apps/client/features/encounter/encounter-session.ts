@@ -271,6 +271,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     if (busy || !valid() || !work) return;
     busy = true;
     const current = work;
+    const offeredBefore = current.outcome !== undefined;
     try {
       if (current.keep && (current.keep.mode === 'resume' || current.keep.selected) && !current.outcome) {
         const fresh =
@@ -407,11 +408,12 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         }
       }
       if (current.keep && valid() && work === current) publish({ phase: 'keep_blocked', covers: undefined });
-      else if (current.fromCover && valid() && work === current && spentOffer(error)) {
-        // The cover outlived its offer: its Scroll is asked for by name, and others come when that is refused too. Never "path changed".
-        const { fromCover, coverReport } = current;
+      else if (coverOf(current) && valid() && work === current && spentOffer(error)) {
         work = undefined;
-        instead = () => (coverReport ? openByName(fromCover) : moreAfter(fromCover));
+        instead = afterRefusal(
+          coverOf(current)!,
+          current.fromCover === undefined ? 'more' : offeredBefore ? 'old' : 'new',
+        );
       } else fail(error);
     } finally {
       busy = false;
@@ -446,6 +448,15 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
    */
   function spentOffer(error: unknown) {
     return apiProblem(error)?.code === 'OFFER_UNAVAILABLE';
+  }
+  /**
+   * What is done when the server refuses the offer of a cover, or of what came after the last one. Never "Your path changed": an old offer has
+   * outlived its time, so its Scroll is asked for by name; a new one is gone, so others come. No Scroll was left and the Reel that came is
+   * refused: the last cover is there again, and the person asks for more or not.
+   */
+  function afterRefusal(cover: CoverHand, offer: 'old' | 'new' | 'more'): () => void {
+    if (offer === 'more') return () => toCover({ hand: cover, index: cover.index });
+    return offer === 'old' ? () => openByName(cover) : () => moreAfter(cover);
   }
   /** Shows the Scroll offers of a system-chosen move as covers; the entry on screen is put down, not left. */
   function dealHand(outcome: ReadyOutcome, offers: readonly CoveredOffer[], { commandFields, deal }: Work) {
@@ -489,12 +500,13 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     const hand = hands.find(entry.fromCover.handId);
     return hand && { hand, index: entry.fromCover.index };
   }
-  /** The cover that Back leads to from what is on screen: also from the page that says that nothing more is ready. */
+  /** On the page that says that nothing more is ready: the hand after which that was so. */
+  const stoppedAfter = () =>
+    state.phase === 'exhausted' || state.phase === 'pending' ? state.stoppedAfter : undefined;
+  /** The cover that Back leads to from what is on screen. */
   function coverToReturnTo(): ReturnType<typeof coverBefore> {
-    const { phase, stoppedAfter } = state;
-    if ((phase === 'exhausted' || phase === 'pending') && stoppedAfter)
-      return { hand: stoppedAfter, index: stoppedAfter.index };
-    return coverBefore(history.current());
+    const hand = stoppedAfter();
+    return hand ? { hand, index: hand.index } : coverBefore(history.current());
   }
   /** The cover after the one this Scroll was opened from: it can be shown without asking the server. */
   function coverAfter(entry: EncounterEntry): ReturnType<typeof coverBefore> {
@@ -511,7 +523,13 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     checkpoint.release();
     contextSerial += 1;
     actions.giveUp();
-    publish({ phase: 'covers', outcome: undefined, covers: hands.turnTo(hand, index) });
+    // After many Scrolls the entry they were dealt over is forgotten: then nothing lies behind these covers.
+    const known = history.list().some(({ exposureId }) => exposureId === hand.origin);
+    publish({
+      phase: 'covers',
+      outcome: undefined,
+      covers: hands.turnTo(known ? hand : hands.withNothingBehind(hand), index),
+    });
     clockCover();
     return true;
   }
@@ -524,6 +542,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
    */
   function toTopicPage() {
     if (!onFirstScroll()) return false;
+    actions.giveUp();
     const hand = hands.last();
     if (hand === undefined || hands.isOld(hand)) return deal('over_nothing');
     history.park();
@@ -609,7 +628,10 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     return true;
   };
   const open = (target: OpenTarget, how: Pick<Work, 'keep' | 'choose'> = {}) => {
-    if (target.kind === 'discover' && !how.choose && !how.keep) return deal('over_entry');
+    if (target.kind === 'discover' && !how.choose && !how.keep) {
+      const hand = stoppedAfter();
+      return hand ? moreAfter(hand) : deal('over_entry');
+    }
     if (!free()) return false;
     regionOrigin = undefined;
     begin(openCommand(target), how);

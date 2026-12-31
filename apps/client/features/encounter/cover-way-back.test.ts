@@ -258,6 +258,35 @@ it('goes back to the last cover when nothing more is ready', async () => {
   expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 2 } });
 });
 
+it('joins what comes later to the covers before it, when nothing more was ready for a while', async () => {
+  const h = await explore();
+  await h.down(2);
+  h.withdrawAll();
+  h.session.nextCover();
+  await h.inPhase('exhausted');
+  h.withdrawAll(false);
+  h.session.open({ kind: 'discover' });
+  await h.inPhase('covers');
+  expect(h.covers()).toMatchObject({ index: 3 });
+  h.up(3);
+});
+
+it('leads out of the covers, and never to nothing, after more Scrolls than it remembers', async () => {
+  const h = await explore();
+  for (let read = 0; read < 22; read += 1) {
+    h.session.openCover();
+    await h.inPhase('active');
+    h.session.navigate({ mode: 'vertical', direction: 'next' });
+    await h.inPhase('covers');
+  }
+  let steps = 0;
+  for (; h.session.canBack(); steps += 1) expect(h.session.back()).toBe(true);
+  // Twenty Scrolls, each with its cover.
+  expect(steps).toBe(40);
+  expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 0 } });
+  expect(h.session.previousCover()).toBe(false);
+});
+
 it('asks for a Scroll by name when the server refuses its offer', async () => {
   const h = await explore();
   const { assetId, assetRevision } = h.covers().offers[0]!;
@@ -265,6 +294,21 @@ it('asks for a Scroll by name when the server refuses its offer', async () => {
   h.session.openCover();
   await h.inPhase('active');
   expect(h.sent('open').at(-1)!.body.target).toEqual({ kind: 'return', assetId, assetRevision });
+  expect(h.session.getState().entry!.offer.assetId).toBe(assetId);
+});
+
+it('asks for a Scroll by name again when that offer grew old without internet', async () => {
+  const h = await explore();
+  await h.down(3);
+  h.up(3);
+  const { assetId } = h.covers().offers[0]!;
+  h.setActivationFailure(true);
+  h.session.openCover();
+  await h.inPhase('offline');
+  h.setActivationFailure(false);
+  h.refuseOffers();
+  h.session.retry();
+  await h.inPhase('active');
   expect(h.session.getState().entry!.offer.assetId).toBe(assetId);
 });
 
@@ -284,14 +328,17 @@ it('keeps every cover when a Scroll could not be opened, and is gone when it is 
   expect(h.covers().offers.slice(0, 6)).toEqual(offers);
 });
 
-it('asks once, and not again and again, when the Reel after the last cover is refused', async () => {
+it('shows the last cover again, and asks no more by itself, when the Reel after it is refused', async () => {
   const h = await explore();
   await h.down(2);
   h.setOffers(['reel']);
   h.setActivationProblem('OFFER_UNAVAILABLE');
   h.session.nextCover();
-  await h.inPhase('stale');
+  await waitFor(() => expect(h.sent('activate')).toHaveLength(1));
+  await h.inPhase('covers');
+  expect(h.covers().index).toBe(2);
   expect(h.sent('activate')).toHaveLength(1);
+  h.up(2);
 });
 
 it('opens the next cover after a Like that failed in the Scroll before', async () => {
@@ -306,4 +353,29 @@ it('opens the next cover after a Like that failed in the Scroll before', async (
   await h.down(1);
   expect(h.session.openCover()).toBe(true);
   await h.inPhase('active');
+});
+
+it('opens the next cover also when the person left before the Like failed', async () => {
+  const h = await explore();
+  h.session.openCover();
+  await h.inPhase('active');
+  h.setActionFailure(true);
+  h.session.act('like');
+  h.session.back();
+  await waitFor(() => expect(h.calls.filter(({ path }) => path === '/v1/actions')).toHaveLength(1));
+  await waitFor(() => expect(h.session.openCover()).toBe(true));
+  expect(h.session.getState().actionFailed).toBe(false);
+});
+
+it('opens a cover after a Like that failed in a Scroll from Keep', async () => {
+  const h = await explore();
+  const { assetId, assetRevision } = h.covers().offers[0]!;
+  h.session.openKept({ assetId, assetRevision }, 'top');
+  await h.inPhase('active');
+  h.setActionFailure(true);
+  h.session.act('like');
+  await waitFor(() => expect(h.session.getState()).toMatchObject({ actionFailed: true, actionPending: false }));
+  expect(h.session.back()).toBe(true);
+  expect(h.session.getState()).toMatchObject({ phase: 'covers', actionFailed: false });
+  expect(h.session.openCover()).toBe(true);
 });

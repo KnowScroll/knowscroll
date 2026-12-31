@@ -24,6 +24,8 @@ export function createEntryActions(host: EntryActionsHost) {
   const { scope, newId, valid, current, moving, publish } = host;
   let action: { readonly input: ApplyActionRequest; readonly entry: EncounterEntry } | undefined;
   let actionRunning = false;
+  /** The person left while the command was being sent. When it fails, nobody is there to ask for it again. */
+  let left = false;
 
   async function run() {
     const pending = action;
@@ -46,7 +48,7 @@ export function createEntryActions(host: EntryActionsHost) {
         result.kind !== input.kind
       )
         throw new Error('action_lineage');
-      if (action === pending) action = undefined;
+      action = undefined;
       entry.context = {
         ...entry.context,
         actions:
@@ -62,9 +64,11 @@ export function createEntryActions(host: EntryActionsHost) {
     } catch {
       if (!valid()) return;
       entry.context = { ...entry.context, actions: before };
-      publish({ actionFailed: action === pending }); // Unknown outcome retains exactly the same command for retry.
+      if (left) action = undefined;
+      publish({ actionFailed: !left }); // Unknown outcome retains exactly the same command for retry.
     } finally {
       actionRunning = false;
+      left = false;
       if (valid()) publish({ actionPending: false });
     }
   }
@@ -94,19 +98,24 @@ export function createEntryActions(host: EntryActionsHost) {
           };
         })
         .catch(() => {
-          if (valid()) publish({ actionFailed: true });
+          if (valid()) publish({ actionFailed: !left });
         })
         .finally(() => {
           actionRunning = false;
           if (action && valid()) void run();
+          else left = false;
         });
     },
     retry() {
       void run();
     },
-    /** The person left the page that shows it and its retry. What the server made of it is seen when the entry opens again. */
+    /**
+     * The person left the page that shows a failure and its retry. A command on its way still goes; what the server made of it is seen when the
+     * entry opens again.
+     */
     giveUp() {
-      action = undefined;
+      if (actionRunning) left = true;
+      else action = undefined;
       publish({ actionFailed: false });
     },
     end() {

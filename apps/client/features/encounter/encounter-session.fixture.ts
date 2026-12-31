@@ -348,12 +348,13 @@ export function harness() {
       gone.add(assetId);
     },
     /** Nothing that this person has not seen is left. */
-    withdrawAll: () => {
-      nothingLeft = true;
+    withdrawAll: (gone = true) => {
+      nothingLeft = gone;
     },
-    /** The offers that were dealt are past their life for the server; a Scroll that is asked for by name still opens. */
+    /** Every offer there is now is past its life for the server; a Scroll that is asked for by name from now on opens. */
     refuseOffers: () => {
       refusesDealt = true;
+      byName.clear();
     },
     setOutcome: (value: typeof outcomeStatus) => {
       outcomeStatus = value;
