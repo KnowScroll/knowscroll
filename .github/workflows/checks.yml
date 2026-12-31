@@ -183,15 +183,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: What a pull request's plan chooses (every browser spec is in an area)
@@ -261,44 +253,14 @@ jobs:
       KS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Media fixture tooling (no provider calls)
         if: matrix.part != 'repository scans'
         # Fail visibly on a stalled package mirror or lock before any test is claimed to run.
         timeout-minutes: 10
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            # The runner's Azure mirror has repeatedly stalled before tests can start.
-            # Keep Ubuntu signature verification and use its official archive over HTTPS.
-            if test -f /etc/apt/apt-mirrors.txt; then
-              printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-            fi
-            if ! { sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update --error-on=any &&
-                   sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes --no-install-recommends ffmpeg; }; then
-              # Runners have lost DNS for every *.ubuntu.com host for hours (#674, 2026-11-11). Fall back to
-              # a pinned static build from GitHub, verified by its published SHA-256, installed where the
-              # tests expect the system tools (/usr/bin).
-              echo "::warning::Ubuntu archive unreachable; using the pinned static ffmpeg build"
-              build=ffmpeg-n8.1.3-34-ga35157abb9-linux64-gpl-8.1
-              curl --fail --location --retry 3 --silent --show-error --output "$RUNNER_TEMP/$build.tar.xz" \
-                "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-09-12-42/$build.tar.xz"
-              echo "23c6279d9f10afbcc273082256ae2073495595ab53fbcd729a5a93913b3fdd75  $RUNNER_TEMP/$build.tar.xz" | sha256sum --check --strict
-              tar --extract --xz --file "$RUNNER_TEMP/$build.tar.xz" --directory "$RUNNER_TEMP"
-              sudo install --mode 0755 "$RUNNER_TEMP/$build/bin/ffmpeg" "$RUNNER_TEMP/$build/bin/ffprobe" /usr/bin/
-            fi
-          fi
-          ffmpeg -version
-          ffprobe -version
+        uses: ./.github/actions/ffmpeg
       - name: PostgreSQL server version
         if: matrix.part != 'repository scans'
         run: psql "$KS_TEST_DATABASE_URL" --no-psqlrc --tuples-only --command 'select version()'
@@ -374,15 +336,7 @@ jobs:
       KS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Algorithm simulation lab and its gate (small mode, fixture library, synthetic readers, real modules, real PostgreSQL)
@@ -432,43 +386,13 @@ jobs:
       KS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Media fixture tooling (no provider calls)
         # Fail visibly on a stalled package mirror or lock before any test is claimed to run.
         timeout-minutes: 10
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            # The runner's Azure mirror has repeatedly stalled before tests can start.
-            # Keep Ubuntu signature verification and use its official archive over HTTPS.
-            if test -f /etc/apt/apt-mirrors.txt; then
-              printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-            fi
-            if ! { sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update --error-on=any &&
-                   sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes --no-install-recommends ffmpeg; }; then
-              # Runners have lost DNS for every *.ubuntu.com host for hours (#674, 2026-11-11). Fall back to
-              # a pinned static build from GitHub, verified by its published SHA-256, installed where the
-              # tests expect the system tools (/usr/bin).
-              echo "::warning::Ubuntu archive unreachable; using the pinned static ffmpeg build"
-              build=ffmpeg-n8.1.3-34-ga35157abb9-linux64-gpl-8.1
-              curl --fail --location --retry 3 --silent --show-error --output "$RUNNER_TEMP/$build.tar.xz" \
-                "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-09-12-42/$build.tar.xz"
-              echo "23c6279d9f10afbcc273082256ae2073495595ab53fbcd729a5a93913b3fdd75  $RUNNER_TEMP/$build.tar.xz" | sha256sum --check --strict
-              tar --extract --xz --file "$RUNNER_TEMP/$build.tar.xz" --directory "$RUNNER_TEMP"
-              sudo install --mode 0755 "$RUNNER_TEMP/$build/bin/ffmpeg" "$RUNNER_TEMP/$build/bin/ffprobe" /usr/bin/
-            fi
-          fi
-          ffmpeg -version
-          ffprobe -version
+        uses: ./.github/actions/ffmpeg
       - name: Build packages, API and worker (nest build)
         run: pnpm --filter '!@knowscroll/client' --filter '!@knowscroll/integration-tests' build
       - name: Deploy release trees (pnpm deploy --prod, from the lockfile)
@@ -500,15 +424,7 @@ jobs:
       shards: ${{ steps.size.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       # The export bundles @knowscroll/contracts and the @knowscroll/scroll-model it re-exports from
@@ -573,15 +489,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.client_matrix || '[{"part":"unit"},{"part":"components 1 of 3","shard":"1/3"},{"part":"components 2 of 3","shard":"2/3"},{"part":"components 3 of 3","shard":"3/3"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Unit tests (design tokens, client core)
@@ -616,15 +524,7 @@ jobs:
         shard: ${{ fromJSON(needs.client-build.outputs.shards || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.23.0
-          cache: pnpm
+      - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       # The specs import @knowscroll/contracts and @knowscroll/scroll-model, which resolve to dist/.
@@ -637,13 +537,9 @@ jobs:
           path: apps/client
       - name: The exports are in place
         run: test -f apps/client/dist/index.html && test -f apps/client/dist-gallery/index.html
-      # The browser is installed here only; nothing installs it on a developer machine.
-      - name: Install Chromium for the web smoke
-        # Without the Ubuntu archive (#674, 2026-11-11) --with-deps cannot fetch packages; the runner
-        # image already carries Chromium's libraries, so install the browser alone and let the smoke decide.
-        run: |
-          pnpm --filter @knowscroll/client exec playwright install --with-deps chromium ||
-            { echo "::warning::system dependencies unavailable; installing Chromium alone"; pnpm --filter @knowscroll/client exec playwright install chromium; }
+      - name: Chromium for the web smoke
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
       - name: Web smoke over the exports, one part (keyboard, links, titles, sheet, no gallery in production)
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -697,15 +593,9 @@ jobs:
       KS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # .npmrc puts the pnpm store under ${KS_DEV_ROOT}; on runners that is the job's temp folder.
-      - name: Point KS_DEV_ROOT at the runner's temp folder
-        run: echo "KS_DEV_ROOT=$RUNNER_TEMP/ks-dev" >> "$GITHUB_ENV"
-      # The pnpm version comes from package.json `packageManager` (pnpm@10.34.7).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: ./.github/actions/workspace
         with:
-          node-version: 22.23.0
-          cache: pnpm
+          store: none
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Build packages, API and worker (nest build), as the build job does
