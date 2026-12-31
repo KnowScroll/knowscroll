@@ -27,6 +27,57 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccessChangeItems {
+  account_id: string | null;
+  after: string | null;
+  before: string | null;
+  feature: string | null;
+  group_id: string | null;
+  group_name: string | null;
+  item_no: number;
+  revision: number;
+  thing: string;
+}
+
+export interface AccessChanges {
+  actor_account_id: string | null;
+  actor_kind: string;
+  actor_name: string | null;
+  puts_back: number | null;
+  revision: number;
+  saved_at: Generated<Timestamp>;
+}
+
+export interface AccessFeatureGroups {
+  feature: string;
+  group_id: string;
+}
+
+export interface AccessFeatures {
+  everybody: boolean;
+  feature: string;
+  mark: string;
+  others: string;
+  since: Generated<Timestamp>;
+}
+
+export interface AccessGroups {
+  group_id: string;
+  name: string;
+}
+
+export interface AccessHead {
+  only_row: Generated<boolean>;
+  revision: number;
+}
+
+export interface AccessMembers {
+  account_id: string;
+  added_at: Generated<Timestamp>;
+  added_in: number;
+  group_id: string;
+}
+
 export interface ComposerBuffers {
   assessments: Json | null;
   decision_id: string;
@@ -2808,6 +2859,13 @@ export interface SupplyWork {
 }
 
 export interface DB {
+  "access.change_items": AccessChangeItems;
+  "access.changes": AccessChanges;
+  "access.feature_groups": AccessFeatureGroups;
+  "access.features": AccessFeatures;
+  "access.groups": AccessGroups;
+  "access.head": AccessHead;
+  "access.members": AccessMembers;
   "composer.buffers": ComposerBuffers;
   "composer.decisions": ComposerDecisions;
   "composer.jev_assessments": ComposerJevAssessments;
