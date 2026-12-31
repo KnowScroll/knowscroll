@@ -322,7 +322,6 @@ function FormationDrawing({
             r={low ? 26 : 24}
             geometry={geometry}
             seed={seed}
-            low
           />
         ) : null}
       </Svg>

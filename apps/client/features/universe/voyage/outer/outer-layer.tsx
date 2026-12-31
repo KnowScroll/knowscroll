@@ -24,7 +24,6 @@ import {
   INITIAL_GAP,
   layoutField,
   TITLE_ROOM,
-  type Bands,
   type Disc,
   type DecorationSpot,
   type FriendSpot,
@@ -164,10 +163,6 @@ export interface OuterLayerProps {
    * `web/`), so the layer only draws the friends round it and the name under it. Default on.
    */
   readonly ownBubble?: boolean;
-  /** The stage's bands, when this screen lets go of its chips here. */
-  readonly bands?: Bands;
-  /** The title's top, in px. Default: 14 above the free band's top, as the prototype hangs it. */
-  readonly titleTop?: number;
   /** Draw the title and the line under it. Off where the screen's header says them (the Universe's). Default on. */
   readonly words?: boolean;
   /**
@@ -260,8 +255,6 @@ export function OuterLayer({
   onRetry,
   ownWeb = true,
   ownBubble = true,
-  bands,
-  titleTop,
   words = true,
   onBubbles,
   keepOff,
@@ -274,13 +267,12 @@ export function OuterLayer({
             viewport,
             universe: { x: universe.x, y: universe.y, radiusPx: universe.radiusPx },
             pan,
-            ...(bands === undefined ? {} : { bands }),
             ...(keepOff === undefined ? {} : { keepOff }),
           }),
-    [universe, friends, viewport, pan, bands, keepOff],
+    [universe, friends, viewport, pan, keepOff],
   );
   const fade = universe === null ? 0 : reducedMotion ? (universe.fade > 0 ? 1 : 0) : universe.fade;
-  const top = titleTop ?? (layout === null ? 0 : layout.band.top - 14);
+  const top = layout === null ? 0 : layout.band.top - 14;
   const names = useMemo(() => {
     if (layout === null) return null;
     const blockers = blockersOf(

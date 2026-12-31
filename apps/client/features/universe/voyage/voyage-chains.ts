@@ -302,17 +302,17 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
     const pose = rigPose({ focus, frame: CENTRED, ...size });
     return { id: groupId, link: { distance: distanceOf(pose), point: pose.target } };
   };
-  /** The links above a star, or above a cluster: its cluster (if asked), its supercluster, then the universe. */
-  const above = (clusterId: string, withCluster: boolean) => {
+  /** The links above a star, or above a cluster: its cluster, its supercluster, then the universe. */
+  const above = (clusterId: string) => {
     const cluster = groupLink(clusterId);
     const supercluster = groupLink(places.groups?.superclusterOf(clusterId) ?? '');
-    const links = [...(withCluster && cluster ? [cluster] : []), ...(supercluster ? [supercluster] : [])];
+    const links = [...(cluster ? [cluster] : []), ...(supercluster ? [supercluster] : [])];
     return { ids: links.map((entry) => entry.id), chain: links.map((entry) => entry.link) };
   };
   if ((target.stop === 'supercluster' || target.stop === 'cluster') && target.groupId) {
     const groups =
       target.stop === 'cluster'
-        ? above(target.groupId, true)
+        ? above(target.groupId)
         : { ids: [target.groupId], chain: [groupLink(target.groupId)?.link].filter((link) => link !== undefined) };
     if (groups.chain.length > 0) {
       const chain = increasing([...groups.chain, universeLink]);
@@ -342,7 +342,7 @@ export function chainOf(target: VoyageTarget, places: ChainPlaces, size: ViewSiz
   const systemLink = { distance: distanceOf(system) * STAR_DISTANCE_SCALE, point: system.target };
   // A grouped star sits in its cluster and supercluster, so a flight between stars of two groups climbs to the group they share.
   const membership = places.groups?.of(target.systemId);
-  const groups = membership === undefined ? { ids: [], chain: [] } : above(membership.cluster, true);
+  const groups = membership === undefined ? { ids: [], chain: [] } : above(membership.cluster);
   if (places.galaxies?.has(target.systemId) === true) {
     // A galaxy's own links stand between its cluster's and the universe's: the heart (the black hole), the topic's star at its
     // slot, a facet's planet by that star, all inside the galaxy.
