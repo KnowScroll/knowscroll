@@ -79,7 +79,7 @@ export function cameraAt(t: number, scene: EnterPlanetScene): CameraPose {
   const distance = logLerp(start, end, e);
   const position = add(scene.planet, scale(direction, distance));
   // At the end the camera looks a little below the planet's centre, which puts the planet where the globe is.
-  const forward = scale(normalize(sub(scene.planet, position)), 1);
+  const forward = normalize(sub(scene.planet, position));
   const up = normalize(sub([0, 1, 0], scale(forward, dot([0, 1, 0], forward))));
   const finalTarget = sub(scene.planet, scale(up, lookBelow));
   const target = mix(scene.from.target, finalTarget, smootherstep(1.35 * x));

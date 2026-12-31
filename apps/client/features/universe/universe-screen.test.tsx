@@ -238,10 +238,6 @@ it('searches and toggles Lately without leaving the map, and none of it is a com
   await fireEvent.changeText(screen.getByLabelText('Search your universe'), 'planet 3');
   await fireEvent.press(screen.getByRole('button', { name: /CI planet 3, planet/ }));
   expect(screen.getByRole('header', { name: 'CI planet 3' })).toBeOnTheScreen();
-  await fireEvent.changeText(
-    screen.queryByLabelText('Search your universe') ?? screen.getByRole('header', { name: 'CI planet 3' }),
-    'x',
-  );
   expect(h.calls.every((p) => universeRead(p) || p === '/v1/experience/region/preview')).toBe(true);
   await act(() => h.scope.end());
   await v.unmount();

@@ -154,7 +154,6 @@ describe('where the ship parks on a desktop', () => {
 
   it('is where a finger takes it: the ship drawn at 0.8 of the height is picked up, an empty 0.675 is not', () => {
     const { session } = recordingSession();
-    const lines: string[] = [];
     const controller = createVoyageController({
       session,
       view: { kind: 'universe' },
@@ -167,7 +166,6 @@ describe('where the ship parks on a desktop', () => {
       reducedMotion: false,
       universeFocus: {} as VoyageInputs['universeFocus'],
       systemFocus: () => undefined,
-      onGesture: (line) => lines.push(line),
     });
     const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
     const grant = (x: number, y: number) =>

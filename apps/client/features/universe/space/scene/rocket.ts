@@ -134,11 +134,8 @@ export function makeRocket(context: SceneContext, light: THREE.Vector3): Rocket 
       group.scale.setScalar(Math.max(pose.size, 1e-4));
       // A calm flicker (about 3.5 per cent); the flame grows with thrust.
       const flicker = 1 + 0.035 * Math.sin(t * 13) + 0.015 * Math.sin(t * 21);
-      for (const [part, length] of [
-        [outer, 1],
-        [core, 1],
-      ] as const) {
-        part.scale.set(flicker, Math.max(pose.heat, 0.05) * flicker * length, flicker);
+      for (const part of [outer, core]) {
+        part.scale.set(flicker, Math.max(pose.heat, 0.05) * flicker, flicker);
         (part.material as THREE.ShaderMaterial).uniforms['strength']!.value = pose.heat;
       }
     },

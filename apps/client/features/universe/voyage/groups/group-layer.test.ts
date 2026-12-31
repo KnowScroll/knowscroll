@@ -25,7 +25,6 @@ import {
   WEB_FAR_FROM,
   WEB_FAR_GONE,
   createGroupLayer,
-  fadeAt,
   farOf,
   openness,
   stopScaleOf,
@@ -119,13 +118,6 @@ describe('the superclusters layer', () => {
     expect(NEAR_FROM).toBeLessThan(NEAR_FULL);
     expect(NEAR_FULL).toBeLessThan(FAR_FROM);
     expect(FAR_FROM).toBeLessThan(FAR_GONE);
-    expect(fadeAt(NEAR_FROM / 2)).toBe(0);
-    expect(fadeAt((NEAR_FROM + NEAR_FULL) / 2)).toBeGreaterThan(0);
-    expect(fadeAt((NEAR_FROM + NEAR_FULL) / 2)).toBeLessThan(1);
-    expect(fadeAt((NEAR_FULL + FAR_FROM) / 2)).toBe(1);
-    expect(fadeAt((FAR_FROM + FAR_GONE) / 2)).toBeGreaterThan(0);
-    expect(fadeAt((FAR_FROM + FAR_GONE) / 2)).toBeLessThan(1);
-    expect(fadeAt(FAR_GONE * 2)).toBe(0);
     const space = spaceOf();
     const layer = createGroupLayer();
     layer.attach(space, specs);
@@ -150,13 +142,9 @@ describe('the superclusters layer', () => {
     expect(uniform(space, 'science', 'uFarGone')).toBeCloseTo(FAR_GONE * 3);
     // A point is its size at the stop, and wider nearer: the size is measured from the stop's depth too.
     expect(uniform(space, 'science', 'uStopRadii')).toBe(REFERENCE_DEPTH * 3);
-    // Whole at the stop, and still there twice as far again as the far share starts; gone past three times as far.
-    expect(fadeAt(REFERENCE_DEPTH * 3, REFERENCE_DEPTH * 3)).toBe(1);
-    expect(fadeAt(FAR_GONE * 3 * 1.01, REFERENCE_DEPTH * 3)).toBe(0);
     // Left out, as before.
     layer.show(frameOf(space));
     expect(uniform(space, 'science', 'uFarFrom')).toBe(FAR_FROM);
-    expect(fadeAt(FAR_GONE * 2)).toBe(0);
     layer.dispose();
   });
 

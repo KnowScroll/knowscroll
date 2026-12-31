@@ -242,8 +242,6 @@ describe('the planet’s map (the new look)', () => {
     session.focus(SYSTEM);
     session.showOverlay('planet-map');
     expect(session.getState().overlay).toBeNull();
-    session.setForeground(false);
-    session.focus(PLANET);
     h.scope.end();
   });
 });

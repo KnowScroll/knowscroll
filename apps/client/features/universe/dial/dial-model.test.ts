@@ -69,7 +69,7 @@ describe('the orbit dial’s systems, from reads the Universe already holds', ()
     expect(ml.planets.map((planet) => planet.name)).toEqual(['Attention', 'Inference & serving']);
     expect(ml.planets[1]).toMatchObject({ type: 'ocean', rings: true, hueShift: 12, regions: 2 });
     // No look: the plain colour set of its palette, no ring, teal haze.
-    expect(ml.planets[0]).toMatchObject({ type: 'lush', rings: false, moon: false, regions: 0 });
+    expect(ml.planets[0]).toMatchObject({ type: 'lush', rings: false, regions: 0 });
     expect(systems.find((system) => system.id === 's-climate')!.haze).toBe('teal');
   });
 
@@ -139,7 +139,7 @@ describe('filters and search narrow the wheel and never change what exists', () 
     const ml = systems.find((system) => system.id === 's-ml')!;
     // A planet carries one number for its regions, the formed ones: no list of regions and no count of what is left.
     expect(Object.keys(ml.planets[1]!).sort()).toEqual(
-      ['here', 'hueShift', 'hypothetical', 'id', 'moon', 'name', 'quiet', 'regions', 'rings', 'type'].sort(),
+      ['here', 'hueShift', 'hypothetical', 'id', 'name', 'regions', 'rings', 'type'].sort(),
     );
     expect(ml.planets[1]!.regions).toBe(index.regions.get('p-inf')!.length);
     expect(searchPlanets(places, systems, ml, 'deployment', true).here).toEqual([]);

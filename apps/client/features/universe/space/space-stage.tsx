@@ -11,7 +11,7 @@ import { chromeAt as systemChrome } from '../animation/enter-system';
 import type { UniverseAnimation } from '../animation/use-universe-animation';
 import { useFrameTimeRecorder } from '../frame-rate/frame-rate-readout';
 import type { SpaceCameraSpec } from './space-renderer';
-import type { SpaceChoice, SpaceFailure } from './space-surface';
+import type { SpaceFailure } from './space-surface';
 import { SpaceView, type SpaceOverlayInfo } from './space-view';
 
 /**
@@ -112,13 +112,6 @@ export function SpaceStage({
   );
 
   const recordFrame = useFrameTimeRecorder();
-  const choose = useCallback(
-    (choice: SpaceChoice) => {
-      if (choice.kind === 'station') onStation?.(choice.id);
-      else void session.focus(choice.id);
-    },
-    [session, onStation],
-  );
   return (
     <SpaceView
       {...(recordFrame ? { onFrameTime: recordFrame } : {})}
@@ -128,7 +121,6 @@ export function SpaceStage({
       highlightId={state.selectedId}
       overlay={overlay}
       fallback={(reason) => <Unavailable reason={reason} onUnavailable={onUnavailable} />}
-      onChoose={choose}
       onDetail={onDetail}
     />
   );
@@ -142,11 +134,11 @@ export const DETAIL_REPORT_MS = 150;
  * camera has settled for a moment, so a pan through thousands of systems asks for the planets of the ones it stops at.
  */
 function useDetailReport(session: SceneProps['session']): (systemIds: readonly string[]) => void {
-  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; ids: readonly string[] } | undefined>(undefined);
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const first = useRef(true);
   useEffect(
     () => () => {
-      if (pending.current !== undefined) clearTimeout(pending.current.timer);
+      if (pending.current !== undefined) clearTimeout(pending.current);
       pending.current = undefined;
     },
     [],
@@ -158,14 +150,11 @@ function useDetailReport(session: SceneProps['session']): (systemIds: readonly s
         session.setDetail(systemIds);
         return;
       }
-      if (pending.current !== undefined) clearTimeout(pending.current.timer);
-      pending.current = {
-        ids: systemIds,
-        timer: setTimeout(() => {
-          pending.current = undefined;
-          session.setDetail(systemIds);
-        }, DETAIL_REPORT_MS),
-      };
+      if (pending.current !== undefined) clearTimeout(pending.current);
+      pending.current = setTimeout(() => {
+        pending.current = undefined;
+        session.setDetail(systemIds);
+      }, DETAIL_REPORT_MS);
     },
     [session],
   );

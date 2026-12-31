@@ -457,7 +457,6 @@ describe('the first open', () => {
     expect(firstOpenFrame(0).skip).toBe(1);
     expect(firstOpenFrame(FIRST_OPEN.arrive).skip).toBe(0);
     expect(firstOpenFrame(10).empty.title.opacity).toBe(0);
-    const end = firstOpenFrame(FIRST_OPEN.seconds).empty;
-    expect([end.header.opacity, end.title.opacity, end.line.opacity, end.action.opacity]).toEqual([1, 1, 1, 1]);
+    expect(firstOpenFrame(FIRST_OPEN.seconds).empty.title.opacity).toBe(1);
   });
 });

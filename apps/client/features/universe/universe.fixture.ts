@@ -263,7 +263,6 @@ export function sceneFixture(
     const own = selection.kind === 'system' ? [bySystem(selection.systemId)] : systems;
     const found = own.flatMap((system) => (system ? [system] : []));
     return {
-      known: selection.kind === 'universe' || found.length === 1,
       objects: found.flatMap((system) => system.objects).sort((a, b) => (a.id < b.id ? -1 : 1)),
       routes: found.flatMap((system) => system.routes),
       looks: found.flatMap((system) => system.looks),

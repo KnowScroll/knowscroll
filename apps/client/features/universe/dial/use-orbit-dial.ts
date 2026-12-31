@@ -86,7 +86,6 @@ export function useOrbitDial(input: {
 
   return {
     words: dialWords(star),
-    all,
     shown,
     system,
     systemAt,

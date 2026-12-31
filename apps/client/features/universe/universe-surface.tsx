@@ -596,7 +596,7 @@ export function UniverseSurface({
 const styles = StyleSheet.create({
   ground: { flex: 1, backgroundColor: space.s0 },
   stageHost: { flex: 1, overflow: 'hidden' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: layout.topControlsInset, gap: spacing[2] },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: spacing[2] },
   status: { alignItems: 'flex-end' },
   /** The map stays in view under the search card, dimmed (U08). */
   searchDim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2,3,8,0.5)' },
@@ -605,7 +605,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: layout.topControlsInset,
     gap: spacing[3],
   },
   zoomControls: { position: 'absolute', top: 104, right: spacing[4], gap: spacing[2], zIndex: layer.mediaOverlay },

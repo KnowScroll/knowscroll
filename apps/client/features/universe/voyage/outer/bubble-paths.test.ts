@@ -19,7 +19,7 @@ describe('the bubble as paths', () => {
   });
 
   it('keeps a dot at least 0.9 px wide on a small bubble and scales the web with the radius', () => {
-    expect(bubblePaths('ravi', 30).dot).toBeGreaterThanOrEqual(0.9);
+    expect(Number(/h([\d.]+)v/.exec(bubblePaths('ravi', 30).paths[0])![1])).toBeGreaterThanOrEqual(0.9);
     const small = bubblePaths('ravi', 30).paths[1];
     const large = bubblePaths('ravi', 90).paths[1];
     const reach = (d: string): number =>
