@@ -57,6 +57,11 @@ export function harness() {
   const served = new Map<number, EncounterOffer>();
   const servedOffer = (n: number) => served.get(n) ?? offer(n);
   let outcomeStatus: 'ready' | 'pending' | 'exhausted' = 'ready';
+  let dealsOn = false;
+  let deals = 0;
+  /** The revision that the session had when each offer was made; kept only while it deals on. */
+  const offeredAt = new Map<number, number>();
+  const gone = new Set<string>();
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const batches: RecordingObservationBatchRequest[] = [];
   const store = memoryStore();
@@ -86,6 +91,29 @@ export function harness() {
         ? { status: 'pending', reason: 'buffer_preparing' }
         : { status: 'exhausted', reason: 'no_eligible_content' }),
   });
+  /** An open while the fixture deals on (`setDealsOn`). */
+  const dealOn = (commandId: string, target: { kind: string; assetId?: string }): NavigationOutcome => {
+    revision += 1;
+    const session = { commandId, sessionId: outcomeSessionId, intentRevision: revision, revision, replayed: false };
+    const decisionId = id(5000 + revision);
+    if (target.kind === 'return') {
+      if (gone.has(target.assetId!))
+        return { ...session, decisionId, status: 'exhausted', reason: 'return_unavailable' };
+      const n = Number(target.assetId!.slice(-12)) - 300;
+      offeredAt.set(n, revision);
+      return {
+        ...session,
+        decisionId,
+        status: 'ready',
+        offer: { ...servedOffer(n), relation: { kind: 'return' } },
+        bufferedOffers: [],
+      };
+    }
+    selected = 20 * deals++;
+    const { offer, bufferedOffers } = offersOf();
+    for (const { offerId } of [offer, ...bufferedOffers]) offeredAt.set(Number(offerId.slice(-12)) - 100, revision);
+    return { ...session, decisionId, status: 'ready', offer, bufferedOffers };
+  };
   const context = (n: number): ExposureContextResponse => ({
     exposureId: id(n + 400),
     assetId: servedOffer(n).assetId,
@@ -129,6 +157,7 @@ export function harness() {
       calls.push({ path, body });
       if (path === '/v1/experience/open') {
         if (openFailure) throw new Error('Unknown open outcome');
+        if (dealsOn) return json(dealOn(String(body.commandId), body.target as { kind: string; assetId?: string }));
         return json(outcome(String(body.commandId)));
       }
       if (path === '/v1/experience/navigate') {
@@ -145,6 +174,7 @@ export function harness() {
         if (activationProblem) return problem(activationProblem);
         // The fixture activates whichever of the ranked offers the request names.
         const picked = Number((body.target as { offerId: string }).offerId.slice(-12)) - 100;
+        if (dealsOn && offeredAt.get(picked) !== revision) return problem('INTENT_REVISION_STALE');
         if (picked !== selected) selected = picked;
         return json({
           commandId: body.commandId,
@@ -298,6 +328,17 @@ export function harness() {
       const made = offer(n, spec);
       served.set(n, made);
       return made;
+    },
+    /**
+     * As the server does it: every open moves the session on and deals others, an offer opens only until the next one, and a Scroll that
+     * is asked for by name comes alone.
+     */
+    setDealsOn: () => {
+      dealsOn = true;
+    },
+    /** This Scroll cannot be had by name any more. */
+    withdraw: (assetId: string) => {
+      gone.add(assetId);
     },
     setOutcome: (value: typeof outcomeStatus) => {
       outcomeStatus = value;

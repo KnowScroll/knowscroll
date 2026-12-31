@@ -405,6 +405,28 @@ describe('cover outcomes (real PostgreSQL, labelled CI fixtures)', () => {
       }
     });
 
+    it('opens a cover of an earlier hand by the name of its Scroll, and goes on from there with others (D-541)', async () => {
+      const p = await recordingPerson(database);
+      const first = await w.open(p);
+      const second = ready(await w.more(p, first));
+      // Its own offer is a hand too old.
+      expect(await w.activate(p, first, first.offer)).toMatchObject({ kind: 'refused', code: 'INTENT_REVISION_STALE' });
+      const { assetId, assetRevision } = first.offer;
+      const byName = ready(
+        await c.navigate(p.authority, {
+          commandId: randomUUID(),
+          target: { kind: 'return', assetId, assetRevision },
+          session: { sessionId: second.sessionId, expectedIntentRevision: second.intentRevision },
+          capabilities: scrollCapabilities,
+        }),
+      );
+      expect(byName).toMatchObject({ offer: { assetId, assetRevision }, bufferedOffers: [] });
+      expect(await w.activate(p, byName, byName.offer)).toMatchObject({ kind: 'accepted' });
+      const third = ready(await w.more(p, byName));
+      const seen = [...handOf(first), ...handOf(second)].map((offer) => offer.assetId);
+      for (const offer of handOf(third)) if (offer.assetId !== assetId) expect(seen).not.toContain(offer.assetId);
+    });
+
     it('replays the same more-covers command as it was, with the same hand', async () => {
       const p = await recordingPerson(database);
       const first = await w.open(p);

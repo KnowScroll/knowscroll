@@ -201,12 +201,14 @@ export function ReelEncounter({
     session.mount(entry);
     return () => session.park(entry);
   }, [entry, session, playable]);
+  const cover = session.coverBefore(entry);
+  const before = cover ? cover.hand.offers[cover.index] : state.trail.at(-2)?.offer;
   return (
     <ReelSwipe
       itemKey={entry.exposureId}
       before={session.canBack() ? 'topic-before' : undefined}
       // From a planet, Back goes to the planet, and only its word is right.
-      titleBefore={session.regionOriginOf(entry) === undefined ? state.trail.at(-2)?.offer.metadata.title : undefined}
+      titleBefore={session.regionOriginOf(entry) === undefined ? before?.metadata.title : undefined}
       continuations={reelContinuations(entry.context.continuations)}
       enabled={playable}
       leans={hint === null}

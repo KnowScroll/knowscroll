@@ -38,8 +38,8 @@ const cover = (page: Page) => onScreen(page, 'story-cover');
 const coverTitle = (page: Page, n: number) =>
   cover(page).getByRole('heading', { level: 1, name: `CI encounter fixture ${String(n)}` });
 /** What a screen reader hears as the covers change; the cover itself has the same title. */
-const position = (page: Page, of: number) =>
-  page.getByText(new RegExp(`^Cover ${String(of)} of ${String(HAND)}: CI encounter fixture`));
+const position = (page: Page, of: number, all = HAND) =>
+  page.getByText(new RegExp(`^Cover ${String(of)} of ${String(all)}: CI encounter fixture`));
 const readerTitle = (page: Page, n: number) =>
   title(page).and(
     page.getByRole('heading', { level: 1, name: `CI encounter fixture ${String(n)}`, includeHidden: true }),
@@ -95,7 +95,7 @@ test('Explore arrives on a cover and opens nothing; it asked for covers', async 
   });
 });
 
-test('↓, J and the button turn to the next cover, ↑ and K back; after the last, one more open deals a new hand', async ({
+test('↓, J and the button turn to the next cover, ↑ and K back; after the last, one more open brings more', async ({
   page,
 }) => {
   const { commands } = await openCovers(page);
@@ -118,14 +118,38 @@ test('↓, J and the button turn to the next cover, ↑ and K back; after the la
   expect(opens(commands)).toHaveLength(1);
   await page.keyboard.press('ArrowDown');
   await expect(coverTitle(page, 4)).toBeVisible();
-  await expect(position(page, 1)).toBeAttached();
-  // The next hand is a new open of discovery that resumes the session, and nothing was activated to get there.
+  await expect(position(page, 4, 2 * HAND)).toBeAttached();
+  // More covers are a new open of discovery that resumes the session, and nothing was activated to get there.
   expect(opens(commands)).toHaveLength(2);
   expect(opens(commands)[1]?.body.target).toEqual({ kind: 'discover' });
   expect(activations(commands)).toHaveLength(0);
-  // The new hand is a hand like the first: its second cover is the fifth Scroll.
   await page.keyboard.press('ArrowDown');
   await expect(coverTitle(page, 5)).toBeVisible();
+  // The way back up goes on through the covers that were there before (D-541).
+  for (const before of [4, 3, 2, 1]) {
+    await page.keyboard.press('ArrowUp');
+    await expect(coverTitle(page, before)).toBeVisible();
+  }
+  await expect(onScreen(page, 'story-cover-previous')).toHaveCount(0);
+  expect(opens(commands)).toHaveLength(2);
+});
+
+test('a cover from before the last ones still opens, and Back returns to it', async ({ page }) => {
+  const { commands } = await openCovers(page);
+  for (const next of [2, 3, 4]) {
+    await page.keyboard.press('ArrowDown');
+    await expect(coverTitle(page, next)).toBeVisible();
+  }
+  for (const before of [3, 2]) {
+    await page.keyboard.press('ArrowUp');
+    await expect(coverTitle(page, before)).toBeVisible();
+  }
+  await onScreen(page, 'story-cover-read').click();
+  await expect(readerTitle(page, 2)).toBeVisible();
+  // Its own offer went with the newer ones, so the Scroll is asked for by name.
+  expect(opens(commands).at(-1)?.body.target).toMatchObject({ kind: 'return', assetId: id(301) });
+  await page.goBack();
+  await expect(coverTitle(page, 2)).toBeVisible();
 });
 
 test('Read opens the shown cover with one activation, in the reader; Back returns to that cover and Back again leaves the covers', async ({

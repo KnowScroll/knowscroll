@@ -8,7 +8,7 @@ export interface OfferCoverProps {
   readonly scope: AccountScope;
   readonly session: EncounterSession;
   readonly hand: CoverHand;
-  /** Which cover of the hand. */
+  /** Which of its covers. */
   readonly index: number;
   /** Nothing in it moves while something lies over it, and while it is only on its way in. */
   readonly paused: boolean;
@@ -23,6 +23,7 @@ export function OfferCover({ scope, session, hand, index, paused, onPaleTop }: O
   const insets = useSafeAreaInsets();
   const offer = hand.offers[index]!;
   const following = hand.offers[index + 1];
+  const before = index > 0 ? 'Previous cover' : hand.origin === undefined ? undefined : 'The one before';
   // A Scroll read part of the way before opens where it was left, so its cover says Continue.
   const continues = readResume(scope, offer.assetId, offer.assetRevision)?.kind === 'scroll';
   return (
@@ -43,7 +44,7 @@ export function OfferCover({ scope, session, hand, index, paused, onPaleTop }: O
         label: following ? `Next cover: ${following.metadata.title}` : 'More covers',
         onPress: () => session.nextCover(),
       }}
-      previous={index > 0 ? { label: 'Previous cover', onPress: () => session.previousCover() } : undefined}
+      previous={before === undefined ? undefined : { label: before, onPress: () => session.previousCover() }}
     />
   );
 }

@@ -1851,7 +1851,7 @@ describe('covers in Explore (#747)', () => {
     expect((commands(h, '/activate')[0]!.body.target as { offerId: string }).offerId).toBe(offer(11, 'cover').offerId);
   });
 
-  it('moves within the hand without a request, and asks for another hand only after the last cover', async () => {
+  it('moves within the hand without a request, and asks for more covers only after the last one', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
     expect(h.session.previousCover()).toBe(false);
@@ -1867,9 +1867,10 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.nextCover()).toBe(true);
     await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
     await waitFor(() => expect(h.session.getState().phase).toBe('covers'));
+    // They join the ones before them: the way back up goes on through both.
     const next = h.session.getState().covers!;
-    expect(next.id).not.toBe(hand.id);
-    expect(next.index).toBe(0);
+    expect(next).toMatchObject({ id: hand.id, index: 3 });
+    expect(next.offers).toHaveLength(6);
     expect(commands(h, '/open')[1]!.body.target).toEqual({ kind: 'discover' });
     expect(commands(h, '/activate')).toHaveLength(0);
   });
@@ -2042,7 +2043,7 @@ describe('covers in Explore (#747)', () => {
     expect(h.calls).toHaveLength(before);
   });
 
-  it('goes back from a Scroll to the entry before it, not to a spent hand', async () => {
+  it('goes back from a Scroll to its cover, however long it was read', async () => {
     const { h, entry } = await activeThenCovers();
     h.session.navigate({ mode: 'vertical', direction: 'next' });
     await waitForPhase(h.session, 'covers');
@@ -2050,6 +2051,8 @@ describe('covers in Explore (#747)', () => {
     await waitForPhase(h.session, 'active');
     fifteenMinutesLater();
     expect(h.session.canBack()).toBe(true);
+    expect(h.session.back()).toBe(true);
+    expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 0 } });
     expect(h.session.back()).toBe(true);
     expect(h.session.getState().phase).toBe('active');
     expect(h.session.getState().entry).toBe(entry);
@@ -2085,15 +2088,15 @@ describe('covers in Explore (#747)', () => {
     expect(h.session.getState().covers!.id).not.toBe(hand.id);
   });
 
-  it('replaces a hand past its life when a cover is opened, instead of activating a spent offer', async () => {
+  it('asks for the Scroll of a cover by name when its offer is past its life', async () => {
     const h = coverHarness();
-    const hand = await dealt(h);
+    h.setDealsOn();
+    const { assetId, assetRevision } = (await dealt(h)).offers[0]!;
     fifteenMinutesLater();
     expect(h.session.openCover()).toBe(true);
-    await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
-    await waitForPhase(h.session, 'covers');
-    expect(commands(h, '/activate')).toHaveLength(0);
-    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+    await waitForPhase(h.session, 'active');
+    expect(commands(h, '/open')[1]!.body.target).toEqual({ kind: 'return', assetId, assetRevision });
+    expect(h.session.getState().entry!.offer.assetId).toBe(assetId);
   });
 
   it('opens a cover just inside the hand’s life', async () => {
@@ -2107,7 +2110,7 @@ describe('covers in Explore (#747)', () => {
     expect(commands(h, '/open')).toHaveLength(1);
   });
 
-  it('replaces a spent hand on screen when the person comes back to the app', async () => {
+  it('shows new covers after the spent ones when the person comes back to the app', async () => {
     const h = coverHarness();
     const hand = await dealt(h);
     h.session.setForeground(false);
@@ -2115,11 +2118,11 @@ describe('covers in Explore (#747)', () => {
     h.session.setForeground(true);
     await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
     await waitForPhase(h.session, 'covers');
-    expect(h.session.getState().covers!.id).not.toBe(hand.id);
+    expect(h.session.getState().covers).toMatchObject({ id: hand.id, index: 3 });
     expect(commands(h, '/activate')).toHaveLength(0);
   });
 
-  it('answers an offer the server refuses as unavailable by dealing a fresh hand, never the stale screen', async () => {
+  it('answers an offer the server refuses as unavailable with other covers, never the stale screen', async () => {
     {
       const h = coverHarness();
       const hand = await dealt(h);
@@ -2128,11 +2131,11 @@ describe('covers in Explore (#747)', () => {
       h.session.openCover();
       await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
       await waitForPhase(h.session, 'covers');
-      await waitFor(() => expect(h.session.getState().covers!.id).not.toBe(hand.id));
+      await waitFor(() => expect(h.session.getState().covers).toMatchObject({ id: hand.id, index: 3 }));
       expect(commands(h, '/activate')).toHaveLength(1);
       expect(phases).not.toContain('stale');
       expect(h.session.getState().entry).toBeUndefined();
-      // The new hand opens normally once the server accepts.
+      // The new ones open normally once the server accepts.
       h.setActivationProblem(undefined);
       h.session.openCover();
       await waitForPhase(h.session, 'active');
@@ -2265,11 +2268,9 @@ describe('cover passes and cover time (#748)', () => {
     await waitForPhase(h.session, 'covers');
     expect(commands(h, '/open')).toHaveLength(2);
     const more = bodyOf(h, '/open', 1);
-    expect(more.after).toEqual({ decisionId: hand.outcome.decisionId, format: 'scroll' });
-    expect(more.session).toEqual({
-      sessionId: hand.outcome.sessionId,
-      expectedIntentRevision: hand.outcome.intentRevision,
-    });
+    const { decisionId, sessionId, intentRevision } = hand.deals[0]!.outcome;
+    expect(more.after).toEqual({ decisionId, format: 'scroll' });
+    expect(more.session).toEqual({ sessionId, expectedIntentRevision: intentRevision });
     expect(more.passes).toEqual([
       { offerId: hand.offers[0]!.offerId, onScreen: 'over_5s', way: 'next_cover' },
       { offerId: hand.offers[1]!.offerId, onScreen: 'under_1_5s', way: 'next_cover' },
@@ -2300,7 +2301,7 @@ describe('cover passes and cover time (#748)', () => {
     h.session.nextCover();
     await waitForPhase(h.session, 'covers');
     const more = bodyOf(h, '/open', 1);
-    expect(more.after).toEqual({ decisionId: hand.outcome.decisionId, format: 'scroll' });
+    expect(more.after).toEqual({ decisionId: hand.deals[0]!.outcome.decisionId, format: 'scroll' });
     expect(more.passes).toBeUndefined();
     now += 2_000;
     h.session.openCover();

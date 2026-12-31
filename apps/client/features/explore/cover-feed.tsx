@@ -11,9 +11,10 @@ import { coverBeside, OfferCover } from './offer-cover';
 import { OpeningLine } from './opening-line';
 
 /**
- * Explore's hand of covers (#745): one Scroll at a time, opened only when the person taps it. Turning to the next
- * cover, asking for more and going back are all moves of the encounter session; this view draws the cover in a frame
- * that follows the finger (D-531) and binds the web's keys to the same moves. A cover swiped past is not opened.
+ * Explore's covers (#745): one Scroll at a time, opened only when the person taps it. Turning to the next cover, asking
+ * for more and going back are all moves of the encounter session; this view draws the cover in a frame that follows the
+ * finger (D-531) and binds the web's keys to the same moves. A cover swiped past is not opened, and it stays there to go
+ * back to; before the first of them comes what they were dealt over (D-541).
  */
 export function CoverFeed({
   scope,
@@ -44,6 +45,7 @@ export function CoverFeed({
   const [paleTop, setPaleTop] = useState(false);
   useStatusIcons(paleTop ? 'dark' : 'light');
   const drawn = { scope, session, hand };
+  const under = hand.origin === undefined ? undefined : state.entry?.offer.metadata.title;
   return (
     <View
       ref={root}
@@ -55,7 +57,7 @@ export function CoverFeed({
       {height > metrics.bottom ? (
         <SwipeFrame
           ref={swipe}
-          ways={waysOf({ on: 'cover', hasBefore: hand.index > 0 })}
+          ways={waysOf({ on: 'cover', hasBefore: hand.index > 0 || hand.origin !== undefined })}
           itemKey={offer.offerId}
           enabled={moves}
           onMove={(move) => (move === 'topic-before' ? session.previousCover() : session.nextCover())}
@@ -64,7 +66,11 @@ export function CoverFeed({
               key: 'more',
               draw: () => <ComingPanel title="Something new" />,
             },
-            down: coverBeside({ ...drawn, index: hand.index - 1 }),
+            down:
+              coverBeside({ ...drawn, index: hand.index - 1 }) ??
+              (under === undefined
+                ? undefined
+                : { key: 'under', draw: () => <ComingPanel title={under} wordsAt="foot" foot={metrics.bottom} /> }),
           }}
           swapsInPlace
           wheelTurns

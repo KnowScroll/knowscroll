@@ -57,7 +57,8 @@ export async function loadEntry(
     position: fromKeep ? undefined : readResume(scope, offer.assetId, offer.assetRevision),
     ...(fromKeep ? { keepOrigin: true } : {}),
     ...(fromCover ? { fromCover } : {}),
-    restored: offer.relation.kind === 'return',
+    // A Scroll asked for by name from its cover in the feed opens like any other from there.
+    restored: offer.relation.kind === 'return' && fromCover === undefined,
     started: false,
     suspended: false,
     disposed: false,

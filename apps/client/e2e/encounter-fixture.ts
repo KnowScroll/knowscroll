@@ -434,13 +434,18 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
     if (path === '/v1/experience/open' || path === '/v1/experience/navigate') {
       commands.push({ path, body });
       const intent = body.intent as { mode?: string; direction?: string } | undefined;
+      const target = body.target as { kind?: string; assetId?: string } | undefined;
       const newHand =
-        handSize !== undefined &&
-        (path.endsWith('/open') ? (body.target as { kind?: string }).kind === 'discover' : intent?.mode === 'vertical');
+        handSize !== undefined && (path.endsWith('/open') ? target?.kind === 'discover' : intent?.mode === 'vertical');
+      // A Scroll of an earlier hand, asked for by name: it comes alone.
+      const byName = handSize !== undefined && target?.kind === 'return';
       if (newHand) {
         // A new hand: the Scrolls after the last one dealt, so every offer is distinct across hands.
         current = dealt * handSize;
         dealt += 1;
+        intentRevision += 1;
+      } else if (byName) {
+        current = Number(target.assetId?.slice(-12)) - 300;
         intentRevision += 1;
       } else if (path.endsWith('/navigate')) {
         const before = current;
@@ -463,7 +468,7 @@ export async function encounterFixture(page: Page, kind: 'scroll' | 'reel', opti
           replayed: false,
           status: 'ready',
           offer: offer(current),
-          bufferedOffers: buffered(),
+          bufferedOffers: byName ? [] : buffered(),
         },
       });
       return;
