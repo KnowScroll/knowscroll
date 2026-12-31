@@ -59,8 +59,8 @@ interface Sprite {
 /** A sheet larger than this is not worth its memory: 2,048 by 2,048 device pixels. */
 const LARGEST_SHEET = 2048;
 /**
- * From this size on the border is made of copies of the letters. A browser draws the outline of very large letters on a slow way of its own:
- * the first frame with such a number took 50 ms on a slowed phone, with copies it takes 33.
+ * From this size on the border is made of copies of the letters. A browser draws the outline of very large letters on a slow way of its own,
+ * and the first frame with such a number took two to three times as long as the frames around it.
  */
 const LARGE_LETTERS = 50;
 /** The outer ring is the border; the inner one closes the gap that a thin part of a letter leaves. */

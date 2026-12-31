@@ -47,6 +47,26 @@ test.each(['office', 'workshop', 'factory', 'room'])(
   },
 );
 
+test('a number in a room is one drawing with its border, and outside it has none', () => {
+  const sheetsOfNumbers = (is: 'coach' | 'table') => {
+    const staging = stagingOf(is);
+    const [stage] = staging.stages;
+    if (stage?.kind !== 'scene') throw new Error('a scene was asked for');
+    const numbered = { ...stage, beats: stage.beats.map((beat) => ({ ...beat, number: '38,100' })) };
+    const pen = new CheckingPen();
+    drawPicture(pen, pictureAt(prepareStaging({ ...staging, stages: [numbered] }), 1), {
+      above: 480,
+      titleEnds: null,
+      time: 0,
+      more: MORE_ART,
+    });
+    expect(pen.finish()).toEqual([]);
+    return pen.marks.filter((mark) => mark.startsWith('sprite') && mark.includes('number 38,100')).length;
+  };
+  expect(sheetsOfNumbers('table')).toBe(1);
+  expect(sheetsOfNumbers('coach')).toBe(0);
+});
+
 test('only a staging with an object or a machine in it needs their file', () => {
   expect(needsMoreThings(stagingOf('coach'))).toBe(false);
   expect(needsMoreThings(stagingOf('coach', 'table'))).toBe(true);

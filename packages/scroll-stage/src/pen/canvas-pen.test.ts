@@ -28,7 +28,7 @@ describe('words with a border', () => {
     ]);
   });
 
-  it('never asks for the outline of a large number: a browser needs 50 ms for its first frame', () => {
+  it('never asks for the outline of a large number: a browser is slow with its first frame', () => {
     const { drawn, pen } = paper();
     pen.text('38,100', 200, 100, { ...style, size: 90 });
     const number = drawn.at(-1);

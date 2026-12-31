@@ -139,7 +139,7 @@ export function evidencePassages(
 
 /**
  * How many evidence passages one frozen page gives the writer: the count a recipe's page pool is made of. A recipe's pool is the
- * sum over its pages, as `evidencePassages` offers them, which the source checker keeps between 6 and 63. Unlike
+ * sum over its pages, as `evidencePassages` offers them, of which the source checker wants at least 6. Unlike
  * `evidencePassages` it never throws and does not verify the page: the caller holds frozen research the job already verified.
  */
 export function evidencePassageCount(page: { readonly passages: readonly { readonly text: string }[] }): number {
