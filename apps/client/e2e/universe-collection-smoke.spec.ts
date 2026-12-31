@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
 
@@ -85,6 +86,7 @@ async function openUniverse(
     if (path === '/v1/rooms/stations') return route.fulfill({ json: world.reply(path, body) });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
   return { world, calls };

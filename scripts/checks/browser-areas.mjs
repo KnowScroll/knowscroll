@@ -89,6 +89,7 @@ export const AREAS = {
 export const EVERY_SCREEN = [
   'a11y-',
   'appearance-',
+  'features-',
   'first-load-',
   'gallery-smoke',
   'keyboard-',

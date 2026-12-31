@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
@@ -71,4 +72,5 @@ export async function signedInAccount(page: Page) {
       });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
 
@@ -125,6 +126,7 @@ async function openUniverse(page: Page, options: Options = {}): Promise<Written>
       });
     return route.fulfill({ json: world.reply(path, body) });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   return written;
 }
