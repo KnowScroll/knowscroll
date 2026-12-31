@@ -866,9 +866,11 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     navigate,
     /**
      * E08 "Something different": asks for a fresh subject and, when the feed offers more than one,
-     * stops at the offers so the person picks. With a single offer it opens it as before.
+     * stops at the offers so the person picks. With a single offer it opens it as before. After covers, covers come: they are the choice.
      */
     chooseDirection() {
+      const hand = stoppedAfter();
+      if (hand) return moreAfter(hand);
       return open({ kind: 'discover' }, { choose: { back: { phase: state.phase, outcome: state.outcome } } });
     },
     /** Opens the picked offer; the others stay unactivated and unrecorded. */

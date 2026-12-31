@@ -261,14 +261,26 @@ it('goes back to the last cover when nothing more is ready', async () => {
 it('joins what comes later to the covers before it, when nothing more was ready for a while', async () => {
   const h = await explore();
   await h.down(2);
-  h.withdrawAll();
-  h.session.nextCover();
-  await h.inPhase('exhausted');
+  const nothingComes = async () => {
+    h.withdrawAll();
+    h.session.nextCover();
+    await h.inPhase('exhausted');
+  };
+  await nothingComes();
   h.withdrawAll(false);
   h.session.open({ kind: 'discover' });
   await h.inPhase('covers');
   expect(h.covers()).toMatchObject({ index: 3 });
-  h.up(3);
+  await h.down(2);
+  await nothingComes();
+  // "Another subject", first still in vain.
+  h.session.chooseDirection();
+  await h.inPhase('exhausted');
+  h.withdrawAll(false);
+  h.session.chooseDirection();
+  await h.inPhase('covers');
+  expect(h.covers()).toMatchObject({ index: 6 });
+  h.up(6);
 });
 
 it('leads out of the covers, and never to nothing, after more Scrolls than it remembers', async () => {
