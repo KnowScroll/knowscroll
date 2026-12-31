@@ -175,7 +175,7 @@ export interface RoomFeedState {
   readonly window: RoomFeedWindow;
   readonly offline: boolean;
   readonly working: boolean;
-  /** The last change (to the memory) was refused; the screen says so and shows how it stands. */
+  /** The server refused the last vote or mute; cleared when the next change starts. */
   readonly refused: boolean;
 }
 

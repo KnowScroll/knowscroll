@@ -222,7 +222,7 @@ export function createSkySceneSession(options: ReadOptions): UniverseSceneSessio
     })();
   };
 
-  /** Starts the loads the wanted systems need, a couple at a time. Nothing waits for the sky read in flight. */
+  /** Starts the loads the wanted systems need, a couple at a time; none while the sky is being read. */
   const pump = () => {
     if (!active || ended || !scope.active || running || !map.data || map.data.kind !== 'map') return;
     for (const id of effectiveWanted(map)) {
