@@ -41,6 +41,9 @@ async function run(
     setHeader() {
       return response;
     },
+    removeHeader() {
+      return response;
+    },
     end(body: string) {
       sent.body = body;
     },

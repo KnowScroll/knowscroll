@@ -365,7 +365,7 @@ export { coverOutcomesPruneProviders } from './cover-outcomes-prune-providers.js
 
 export { notInterestedProviders, notInterestedUseCases } from './not-interested-providers.js';
 
-export { savedPageUseCase } from './saved-page-providers.js';
+export { savedPageProviders, savedPageUseCase } from './saved-page-providers.js';
 
 // Owning factory seams for Actions fixtures; activation permits cannot be minted here.
 export { makeRegionEncounters } from '../application/region-encounter.js';
