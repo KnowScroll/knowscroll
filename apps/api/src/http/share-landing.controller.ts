@@ -18,8 +18,8 @@ import { socialProblem } from './social-problems.js';
  * `POST /s/preview` is the JSON preview (public metadata only, no credentials considered).
  * `GET /s/:token` is the landing page: a small server-rendered HTML page for the web. A person
  * with a session sees a private link they belong to; everyone else sees public metadata or an
- * honest unavailable page. `GET /s/:token/picture` is the picture other apps show beside the link (D-533), to exactly those who may
- * see the page: the same token decides each time, so a stopped link and a withdrawn Scroll have none. None of them creates a receipt, joins anything or records consumption.
+ * honest unavailable page. `GET /s/:token/picture` is the picture on it, which other apps show beside the link too (D-533), to exactly
+ * those who may see the page: the same token decides each time, so a stopped link and a withdrawn Scroll have none. None of them creates a receipt, joins anything or records consumption.
  * The token is the only secret in the path; it is never logged (the route template is) and the
  * page sends no referrer and is never cached or indexed.
  */
@@ -49,7 +49,7 @@ export class ShareLandingController {
     response.setHeader('x-robots-tag', 'noindex, nofollow');
     response.setHeader(
       'content-security-policy',
-      "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
     let caller: Caller | undefined;
     let state: LandingState;
@@ -57,7 +57,7 @@ export class ShareLandingController {
     try {
       caller = await this.callers.resolve(request.headers);
       state = await this.stateOf(token, caller);
-      if (state.kind === 'public' && (await this.pictures.has(servedRevision(state.content))))
+      if ('content' in state && (await this.pictures.has(servedRevision(state.content))))
         picture = `${this.config.identity.publicOrigin}/s/${token}/picture`;
     } catch (error) {
       this.logEvent('http.retryable_failure', { reasonCode: 'landing_failed', error });

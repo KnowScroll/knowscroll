@@ -394,9 +394,11 @@ describe('conversations, live hints and share links over the installed API (disp
       const picture = (token: string, headers: Record<string, string> = {}) =>
         fetch(`${origin}/s/${token}/picture`, { headers });
       const { token, shareId } = await pictured('A cover to see');
-      expect(await (await landing(token)).text()).toContain(
-        `<meta property="og:image" content="${origin}/s/${token}/picture">`,
-      );
+      const page = await landing(token);
+      const html = await page.text();
+      expect(html).toContain(`<meta property="og:image" content="${origin}/s/${token}/picture">`);
+      expect(html).toContain(`<img src="${origin}/s/${token}/picture"`);
+      expect(page.headers.get('content-security-policy')).toContain("img-src 'self'");
       const shown = await picture(token);
       expect([shown.status, shown.headers.get('content-type'), shown.headers.get('cache-control')]).toEqual([
         200,
@@ -414,6 +416,9 @@ describe('conversations, live hints and share links over the installed API (disp
       const ours = await pictured('For the two of us', { kind: 'conversation', conversation: aRef });
       expect((await picture(ours.token)).status).toBe(404);
       expect((await picture(ours.token, cookieHeaders(b))).status).toBe(200);
+      expect(await (await landing(ours.token, cookieHeaders(b))).text()).toContain(
+        `<img src="${origin}/s/${ours.token}/picture"`,
+      );
 
       // Nothing to show: made before there were pictures, or no link at all.
       const plain = await link(a, 'No picture');

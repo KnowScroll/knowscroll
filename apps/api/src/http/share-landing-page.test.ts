@@ -56,6 +56,23 @@ describe('share landing page', () => {
     expect(renderLanding(available, { signedIn: false })).not.toMatch(/og:image|twitter:card/);
   });
 
+  it('shows the picture as the heading of the page, with the title for who does not see it, also in a conversation', () => {
+    const picture = 'https://knowscroll.test/s/token/picture';
+    const heading = `<h1 class="cover"><img src="${picture}" width="1200" height="630" alt="Why long prompts cost more"></h1>`;
+    const inTalk: LandingState = {
+      ...corrected,
+      kind: 'conversation',
+      conversation: { conversationId: assetId, membershipId: otherId, membershipRevision: 3 },
+    };
+    for (const state of [corrected, inTalk]) {
+      const html = renderLanding(state, { signedIn: true, picture });
+      expect(html).toContain(heading);
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      expect(html).not.toContain('<div class="poster"');
+    }
+    expect(renderLanding(inTalk, { signedIn: true, picture })).not.toMatch(/og:|twitter:/);
+  });
+
   it('serves the revision a visitor reads now', () => {
     expect(servedRevision({ status: 'available', target, metadata })).toEqual(target);
     expect(
