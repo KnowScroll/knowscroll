@@ -48,16 +48,15 @@ describe('exact Saved membership removal (real scoped PG/pg-boss)', () => {
       if ((await c.boss.getQueue(q.name)) === null) await c.boss.createQueue(q.name);
     relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: {
-        onNotice: (n) => notices.push(n),
-        onResync: () => undefined,
-        onAccessRevoked: () => undefined,
-        onFriendTyping: () => undefined,
-        onFeaturesChanged: () => undefined,
-      },
       logEvent: () => undefined,
     });
-    await relay.start();
+    await relay.start({
+      onNotice: (n) => notices.push(n),
+      onResync: () => undefined,
+      onAccessRevoked: () => undefined,
+      onFriendTyping: () => undefined,
+      onFeaturesChanged: () => undefined,
+    });
   });
   afterAll(async () => {
     await relay?.stop();

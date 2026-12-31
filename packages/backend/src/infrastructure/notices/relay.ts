@@ -30,7 +30,6 @@ export type RelayState = 'listening' | 'reconnecting';
 
 export interface ScopeNoticeRelayOptions {
   readonly database: DatabaseSettings;
-  readonly sink: ScopeNoticeSink;
   readonly logEvent: LogEvent;
   /** First reconnect delay; doubles up to `maxReconnectDelayMs`. */
   readonly reconnectDelayMs?: number;
@@ -49,6 +48,7 @@ export interface ScopeNoticeRelayOptions {
  * sink to resynchronise, because notices sent while it was away are gone for good.
  */
 export class ScopeNoticeRelay {
+  private sink: ScopeNoticeSink | undefined;
   private client: pg.Client | undefined;
   private stopped = true;
   private reconnectTimer: NodeJS.Timeout | undefined;
@@ -64,8 +64,9 @@ export class ScopeNoticeRelay {
     return this.client === undefined ? 'reconnecting' : 'listening';
   }
 
-  /** Starts connecting; resolves once the first LISTEN succeeded (retrying until then). */
-  async start(): Promise<void> {
+  /** Starts connecting; resolves once the first LISTEN succeeded (retrying until then). Everything heard goes to this sink. */
+  async start(sink: ScopeNoticeSink): Promise<void> {
+    this.sink = sink;
     this.stopped = false;
     let resolve!: () => void;
     const promise = new Promise<void>((done) => {
@@ -154,8 +155,9 @@ export class ScopeNoticeRelay {
 
   /** Hands one call to the sink. A sink fault is logged and never disturbs the connection. */
   private toSink(call: (sink: ScopeNoticeSink) => void): void {
+    if (this.sink === undefined) return;
     try {
-      call(this.options.sink);
+      call(this.sink);
     } catch (error) {
       this.options.logEvent('relay.sink_failed', { reasonCode: 'sink_threw', error });
     }
