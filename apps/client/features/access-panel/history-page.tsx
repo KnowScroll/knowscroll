@@ -14,8 +14,7 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
   const look = usePanelLook();
   const history = useInfiniteQuery(historyQuery(scope));
   const entries = history.data?.pages.flatMap((page) => page.entries);
-  // Putting something back would throw away what the admin has not saved.
-  const choosing = editing.wish?.kind === 'draft';
+  const { putBack } = editing;
   return (
     <>
       {entries === undefined ? (
@@ -38,14 +37,14 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
                     {entryWords(entry)}
                   </Text>
                   <Text variant="rowLine" color={look.quiet}>
-                    {`${savedBy(entry)}, ${whenWords(entry.savedAt)}`}
+                    {`${savedBy(entry, scope.account.accountId)}, ${whenWords(entry.savedAt)}`}
                   </Text>
                 </View>
                 <PanelButton
                   label="Put back"
                   name={`Put back: ${changeWords(entry)}`}
-                  disabled={choosing || editing.saving}
-                  onPress={() => editing.putBack(entry, entries.slice(0, index))}
+                  disabled={putBack === undefined}
+                  onPress={putBack && (() => putBack({ entry, newer: entries.slice(0, index) }))}
                 />
               </View>
             );
@@ -66,7 +65,9 @@ export function HistoryPage({ scope, editing }: { readonly scope: AccountScope; 
           />
         </View>
       ) : null}
-      {choosing ? <PanelNote>Save or cancel your changes before you put something back.</PanelNote> : null}
+      {editing.wish?.kind === 'draft' ? (
+        <PanelNote>Save or cancel your changes before you put something back.</PanelNote>
+      ) : null}
       <PanelNote>
         Nothing is deleted when a part is switched off. Messages, places and saved things come back when it is switched
         on.

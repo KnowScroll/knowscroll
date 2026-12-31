@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
 import { opacity, radius, spacing, target, universe } from '@knowscroll/design-tokens';
 import { spaceActivates, Spinner, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
+import { useTakesLostFocus } from './panel-focus';
 import { usePanelLook, type PanelLook } from './panel-look';
 
 export type PanelButtonKind = 'main' | 'plain' | 'danger' | 'save' | 'cancel';
@@ -28,6 +29,7 @@ export function PanelButton({
   kind = 'plain',
   disabled = false,
   busy = false,
+  focusTurn = 0,
   onPress,
 }: {
   readonly label: string;
@@ -36,26 +38,32 @@ export function PanelButton({
   readonly kind?: PanelButtonKind;
   readonly disabled?: boolean;
   readonly busy?: boolean;
-  readonly onPress: () => void;
+  /** A new number brings a lost focus to this button. */
+  readonly focusTurn?: number;
+  readonly onPress: (() => void) | undefined;
 }) {
+  const place = useRef<HostInstance>(null);
+  useTakesLostFocus(place, focusTurn);
   const look = usePanelLook();
   const paint = paintOf(kind, look);
   const focus = useFocusRing(kind === 'save' || kind === 'cancel' ? 'onDark' : 'onLight');
   const inert = disabled || busy;
   return (
     <Pressable
+      ref={place}
       {...focus.props}
       accessibilityRole="button"
       accessibilityLabel={name}
+      // Not `disabled`: the browser would take the focus away from the button that was just pressed.
       aria-disabled={inert}
       aria-busy={busy}
-      disabled={inert}
-      onPress={onPress}
+      onPress={inert ? undefined : onPress}
       style={[
         styles.button,
         { backgroundColor: paint.fill, borderColor: paint.edge },
         kind === 'danger' ? styles.bare : null,
         disabled ? styles.disabled : null,
+        inert ? styles.inert : null,
         focus.style,
       ]}
     >
@@ -269,6 +277,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
   },
+  inert: { cursor: 'auto' as const },
   notRead: { gap: spacing[3], alignItems: 'flex-start', paddingVertical: spacing[3] },
   note: { marginVertical: spacing['3.5'], marginHorizontal: spacing[1], maxWidth: 660 },
 });

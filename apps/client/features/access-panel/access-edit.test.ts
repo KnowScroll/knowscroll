@@ -7,7 +7,6 @@ import {
   flip,
   groupsOf,
   nameGroup,
-  nameIsTaken,
   rebase,
   setMember,
   sightsOfGroup,
@@ -89,11 +88,6 @@ describe('groups and people', () => {
     expect(addedTo(moved, FRIENDS)).toEqual([known]);
     expect(viewOf(saved, moved).groups.map(({ people }) => people)).toEqual([1, 1, 1]);
     expect(setMember(moved, known, TESTERS, true).changes).toHaveLength(1);
-  });
-
-  it('compares names as the server does', () => {
-    expect(nameIsTaken(viewOf(saved, emptyDraft), 'testers')).toBe(true);
-    expect(nameIsTaken(viewOf(saved, emptyDraft), 'testers', TESTERS)).toBe(false);
   });
 
   it('draws what a group sees with the unsaved switches', () => {

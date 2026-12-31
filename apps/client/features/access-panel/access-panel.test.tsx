@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createAccountScope, memoryStore } from '@knowscroll/client-core';
 import {
@@ -19,6 +19,19 @@ import AccessPanel from './access-panel';
 import { FRIENDS, ME, TESTERS, asha, entryOf, me, overviewOf, ravi, withFeature } from './access-fixtures';
 
 /** The panel over a labelled fixture `fetch`: no network and no API. What the server decides is tested where it is decided. */
+
+type Repeat = { readonly repeat: () => void };
+const mockRouter = { canGoBack: jest.fn(() => true), back: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
+const mockGuard = { on: false, leave: (_: Repeat) => {} };
+// What the router does with the guard is in the browser test; here a way out is `mockGuard.leave`.
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  usePreventRemove: (on: boolean, leave: (_: Repeat) => void) => Object.assign(mockGuard, { on, leave }),
+}));
+
+jest.mock('../../platform/command-id', () => ({
+  newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
+}));
 
 const problem = (code: string, status: number) => ({
   type: `tag:knowscroll,2026:problem:${code}`,
@@ -61,8 +74,10 @@ class Answers {
     impact: [],
     laterChanges: [],
   });
-  /** Until this is done, no preview is answered. */
+  /** Until these are done, no preview, no save and no look-up is answered. */
   counted: Promise<void> = Promise.resolve();
+  stored: Promise<void> = Promise.resolve();
+  found: Promise<void> = Promise.resolve();
   readonly saves: SaveAccess[] = [];
 
   async to(request: Request): Promise<Response> {
@@ -74,6 +89,7 @@ class Answers {
       case '/people':
         return json(200, GroupPeopleSchema.parse(this.peopleOf(body as ReadGroupPeople)));
       case '/people/find':
+        await this.found;
         return json(
           200,
           FoundAccessPersonSchema.parse(
@@ -82,8 +98,11 @@ class Answers {
               : { status: 'nobody' },
           ),
         );
-      case '/history':
-        return json(200, AccessHistorySchema.parse({ entries: this.history, next: null }));
+      case '/history': {
+        const { before, limit } = body as { before: number | null; limit: number };
+        const entries = this.history.filter(({ revision }) => before === null || revision < before).slice(0, limit);
+        return json(200, AccessHistorySchema.parse({ entries, next: null }));
+      }
       case '/preview': {
         await this.counted;
         const answer = this.preview(body as SaveAccess);
@@ -93,6 +112,7 @@ class Answers {
       }
       case '/save': {
         this.saves.push(body as SaveAccess);
+        await this.stored;
         const answer = this.save(body as SaveAccess);
         return answer === 'fails'
           ? json(503, problem('UNAVAILABLE', 503))
@@ -104,8 +124,21 @@ class Answers {
   }
 }
 
+/** Something from outside the screen, and what the screen does with it. */
+const happens = (what: () => void) => act(() => Promise.resolve(what()));
+
+/** A promise and the way to end it. */
+function held() {
+  let end = () => {};
+  const promise = new Promise<void>((resolve) => (end = resolve));
+  return { promise, end: () => happens(() => end()) };
+}
+
 let ended: (() => void) | undefined;
-afterEach(() => ended?.());
+afterEach(() => {
+  ended?.();
+  onlineManager.setOnline(true);
+});
 
 async function open(answers: Answers, page?: 'People' | 'History') {
   const scope = createAccountScope({
@@ -198,13 +231,97 @@ describe('switches', () => {
     await open(answers);
     await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
     await saveIsReady();
-    let count = () => undefined as void;
-    answers.counted = new Promise((resolve) => (count = resolve));
+    const count = held();
+    answers.counted = count.promise;
     await press(screen.getByRole('switch', { name: 'Reels for everybody' }));
     // The sentence stays where it is until the new one is there, and Save waits for it.
     expect(bar().getByText('2 people will see Rooms.')).toBeOnTheScreen();
     expect(bar().getByRole('button', { name: 'Save' })).toBeDisabled();
-    count();
+    await count.end();
+    await saveIsReady();
+  });
+
+  it('changes nothing and saves nothing a second time while a save is on its way', async () => {
+    const answers = new Answers();
+    const saving = held();
+    answers.stored = saving.promise;
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await press(screen.getByRole('switch', { name: 'Reels for Friends' }));
+    expect(screen.getByRole('switch', { name: 'Reels for Friends' })).not.toBeChecked();
+    await press(bar().getByRole('button', { name: 'Cancel' }));
+    expect(roomsForTesters()).toBeChecked();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await press(button('People'));
+    await press(await screen.findByRole('button', { name: 'Add to Admin' }));
+    await press(button('History'));
+    await press(await screen.findByRole('button', { name: 'Put back: Talk for Testers' }));
+    expect(bar().queryByText(/^Will be undone/u)).toBeNull();
+    answers.overview = withFeature({ ...overviewOf(), revision: 8 }, 'rooms', { groupIds: [TESTERS] });
+    await saving.end();
+    await waitFor(() => expect(screen.queryByTestId('access-bar')).toBeNull());
+    expect(answers.saves).toHaveLength(1);
+  });
+
+  it('cannot put a change back while a save of another put back is on its way', async () => {
+    const answers = new Answers();
+    const saving = held();
+    answers.stored = saving.promise;
+    answers.history = [
+      entryOf(8, [{ thing: 'feature_others', feature: 'rooms', before: 'coming', after: 'hidden' }]),
+      ...answers.history,
+    ];
+    await open(answers, 'History');
+    await press(await screen.findByRole('button', { name: 'Put back: Talk for Testers' }));
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await press(button('Put back: Without Rooms: nothing shown'));
+    expect(bar().getByText(/^Will be undone: Talk for Testers/u)).toBeOnTheScreen();
+    await saving.end();
+  });
+
+  it('keeps the edit when a save gets no answer, and says so', async () => {
+    const answers = new Answers();
+    answers.save = () => 'fails';
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    expect(await bar().findByText('KnowScroll did not answer. Your changes are still here.')).toBeOnTheScreen();
+    expect(roomsForTesters()).toBeChecked();
+    await waitFor(() => expect(bar().getByRole('button', { name: 'Save again' })).toBeEnabled());
+  });
+
+  it('does not say only "Saved." while the page still shows what was there before', async () => {
+    const answers = new Answers();
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    // The save is revision 8; what is read is still 7.
+    await press(bar().getByRole('button', { name: 'Save' }));
+    expect(await bar().findByText(/^Saved\. But this page could not be read again/u)).toBeOnTheScreen();
+    expect(screen.queryByText('Saved.')).toBeNull();
+    // The switches stay as they were saved, and there is nothing left that leaving would lose.
+    expect(roomsForTesters()).toBeChecked();
+    expect(mockGuard.on).toBe(false);
+    answers.overview = withFeature({ ...overviewOf(), revision: 8 }, 'rooms', { groupIds: [TESTERS] });
+    await press(bar().getByRole('button', { name: 'Read again' }));
+    expect(await screen.findByText('Saved.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('access-bar')).toBeNull();
+    expect(roomsForTesters()).toBeChecked();
+  });
+
+  it('says that the device is offline instead of counting without end', async () => {
+    const answers = new Answers();
+    await open(answers);
+    const rooms = await screen.findByRole('switch', { name: 'Rooms for Testers' });
+    await happens(() => onlineManager.setOnline(false));
+    await press(rooms);
+    expect(await bar().findByText(/^You are offline\./u)).toBeOnTheScreen();
+    expect(bar().getByRole('button', { name: 'Save' })).toBeDisabled();
+    await happens(() => onlineManager.setOnline(true));
     await saveIsReady();
   });
 
@@ -247,6 +364,31 @@ describe('when somebody else saved first', () => {
     await press(bar().getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(answers.saves).toHaveLength(2));
     expect(answers.saves[1]?.seenRevision).toBe(8);
+  });
+
+  it('names a second save too that lands before what is saved now is read', async () => {
+    const answers = new Answers();
+    const second = entryOf(9, [
+      { thing: 'member', groupId: FRIENDS, groupName: 'Friends', person: asha, before: false, after: true },
+    ]);
+    answers.history = [second, theirs, ...answers.history];
+    answers.save = ({ seenRevision }) =>
+      seenRevision === 9
+        ? { status: 'saved', revision: 10, impact: [], laterChanges: [] }
+        : { status: 'stale', revision: 8, changes: [theirs] };
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    answers.overview = withFeature({ ...overviewOf(), revision: 9 }, 'reels', { groupIds: [FRIENDS] });
+    await press(bar().getByRole('button', { name: 'Save' }));
+    expect(
+      await bar().findByText(
+        'Saved in between. Ravi: Asha added to Friends. Ravi: Reels for Friends. 2 people will see Rooms.',
+      ),
+    ).toBeOnTheScreen();
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(answers.saves[1]?.seenRevision).toBe(9));
   });
 
   it('finds out after a lost answer that the save went through, and has nothing left to save', async () => {
@@ -323,6 +465,76 @@ describe('people', () => {
     expect(answers.saves).toEqual([]);
   });
 
+  it('does not list somebody who was taken out, and says what that does to an admin', async () => {
+    const answers = new Answers();
+    answers.overview = {
+      ...overviewOf(),
+      groups: overviewOf().groups.map((group) => (group.groupId === 'admin' ? { ...group, people: 2 } : group)),
+    };
+    answers.people = { admin: pageOf([me, asha]) };
+    answers.preview = () => ({ status: 'ready', impact: [], laterChanges: [] });
+    await open(answers, 'People');
+    await press(await screen.findByRole('button', { name: 'Remove Mina' }));
+    expect(screen.queryByText('@mina')).toBeNull();
+    expect(screen.getByText('Last admin')).toBeOnTheScreen();
+    expect(await bar().findByText('You stop being an admin: after Save you cannot come back in.')).toBeOnTheScreen();
+  });
+
+  it('saves only after a look-up has ended, so the person is in the save', async () => {
+    const answers = new Answers();
+    const looking = held();
+    answers.found = looking.promise;
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    await press(button('People'));
+    await press(await screen.findByRole('button', { name: /^Friends/u }));
+    await fireEvent.changeText(screen.getByLabelText('Add somebody by name or e-mail'), '@asha');
+    await press(button('Add to Friends'));
+    await press(bar().getByRole('button', { name: 'Save' }));
+    expect(answers.saves).toEqual([]);
+    await looking.end();
+    expect(await screen.findByText('Asha is added. Save to make it real.')).toBeOnTheScreen();
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(answers.saves[0]?.edit).toMatchObject({
+        changes: [
+          { thing: 'feature_group' },
+          { thing: 'member', groupId: FRIENDS, accountId: asha.accountId, to: true },
+        ],
+      }),
+    );
+  });
+
+  it('adds nobody after Cancel, and says nothing of it', async () => {
+    const answers = new Answers();
+    const looking = held();
+    answers.found = looking.promise;
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await press(button('People'));
+    await press(await screen.findByRole('button', { name: /^Friends/u }));
+    await fireEvent.changeText(screen.getByLabelText('Add somebody by name or e-mail'), '@asha');
+    await press(button('Add to Friends'));
+    await press(bar().getByRole('button', { name: 'Cancel' }));
+    await looking.end();
+    expect(screen.queryByTestId('access-bar')).toBeNull();
+    expect(screen.queryByText(/^Asha is/u)).toBeNull();
+    expect(screen.queryByText('@asha, also in Testers')).toBeNull();
+  });
+
+  it('chooses no other group when the open one is gone', async () => {
+    await open(new Answers(), 'People');
+    await fireEvent.changeText(await screen.findByLabelText('Name of a new group'), 'Press');
+    await press(button('Make the group'));
+    expect(screen.getByRole('header', { name: 'Press' })).toBeOnTheScreen();
+    await press(bar().getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('This group is gone. Choose a group.')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Add somebody by name or e-mail')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Admin/u })).toHaveProp('aria-pressed', false);
+  });
+
   it('reads a long group page by page, and searches in all of it', async () => {
     const answers = new Answers();
     const next = { addedAt: '2026-12-01T10:00:00.000Z', accountId: asha.accountId };
@@ -364,7 +576,12 @@ describe('people', () => {
     await fireEvent.changeText(name, 'friends');
     await press(button('Rename'));
     expect(screen.getByText('There is already a group called friends.')).toBeOnTheScreen();
-    await fireEvent.changeText(name, 'First testers');
+    // Its own name in other letters is free.
+    await fireEvent.changeText(name, 'testers');
+    await press(button('Rename'));
+    expect(screen.getByRole('header', { name: 'testers' })).toBeOnTheScreen();
+    await press(button('Rename testers'));
+    await fireEvent.changeText(screen.getByLabelText('New name of testers'), 'First testers');
     await press(button('Rename'));
     expect(screen.getByRole('header', { name: 'First testers' })).toBeOnTheScreen();
     await press(button('Delete First testers'));
@@ -387,7 +604,7 @@ describe('history', () => {
     await press(await screen.findByRole('button', { name: 'Put back: Talk for Testers' }));
     expect(
       await bar().findByText(
-        'Put back: Talk for Testers. 2 people will lose Talk. This also replaces what was changed later: Talk no longer for Testers.',
+        'Will be undone: Talk for Testers. 2 people will lose Talk. This also replaces what was changed later: Talk no longer for Testers.',
       ),
     ).toBeOnTheScreen();
     expect(answers.saves).toEqual([]);
@@ -402,6 +619,61 @@ describe('history', () => {
     await press(button('History'));
     expect(await screen.findByRole('button', { name: 'Put back: Talk for Testers' })).toBeDisabled();
   });
+});
+
+describe('the way out', () => {
+  it('goes back, or to the account when there is nothing before it', async () => {
+    await open(new Answers());
+    await press(await screen.findByRole('button', { name: 'Back to account' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    mockRouter.canGoBack.mockReturnValueOnce(false);
+    await press(button('Back to account'));
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/account');
+  });
+
+  it('asks before an edit is lost, and only then', async () => {
+    await open(new Answers());
+    await screen.findByRole('switch', { name: 'Rooms for Testers' });
+    expect(mockGuard.on).toBe(false);
+    await press(roomsForTesters());
+    expect(mockGuard.on).toBe(true);
+    const repeat = jest.fn();
+    await happens(() => mockGuard.leave({ repeat }));
+    expect(bar().getByText('You have changes that are not saved. If you leave now, they are lost.')).toBeOnTheScreen();
+    await press(bar().getByRole('button', { name: 'Stay' }));
+    expect(repeat).not.toHaveBeenCalled();
+    expect(roomsForTesters()).toBeChecked();
+    await saveIsReady();
+    await happens(() => mockGuard.leave({ repeat }));
+    await press(bar().getByRole('button', { name: 'Leave without saving' }));
+    expect(repeat).toHaveBeenCalledTimes(1);
+    expect(mockGuard.on).toBe(false);
+    expect(roomsForTesters()).not.toBeChecked();
+  });
+});
+
+it('says that it is reading, and that it cannot while the device is offline', async () => {
+  const answers = new Answers();
+  await happens(() => onlineManager.setOnline(false));
+  await open(answers);
+  expect(screen.getByText("Can't reach KnowScroll")).toBeOnTheScreen();
+  await happens(() => onlineManager.setOnline(true));
+  expect(await screen.findByRole('switch', { name: 'Rooms for Testers' })).toBeOnTheScreen();
+});
+
+it('shows the title and Back before the first answer', async () => {
+  const answers = new Answers();
+  const reading = held();
+  const to = answers.to.bind(answers);
+  answers.to = async (request) => {
+    await reading.promise;
+    return to(request);
+  };
+  await open(answers);
+  expect(screen.getByLabelText('Loading who sees what')).toBeOnTheScreen();
+  expect(button('Back to account')).toBeOnTheScreen();
+  await reading.end();
+  expect(await screen.findByRole('switch', { name: 'Rooms for Testers' })).toBeOnTheScreen();
 });
 
 it('is a page that does not exist for somebody who stopped being an admin', async () => {

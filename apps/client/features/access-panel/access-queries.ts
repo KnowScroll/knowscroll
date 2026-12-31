@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiProblem, type AccountScope } from '@knowscroll/client-core';
-import type { AccessEdit, AccessHistoryEntry, GroupPeople } from '@knowscroll/contracts';
+import type { AccessEdit, AccessPreview, GroupPeople } from '@knowscroll/contracts';
 
 /** The reads of the panel. They live here and not in client-core, which every person's browser loads. */
 
@@ -38,6 +38,9 @@ export const historyQuery = (scope: AccountScope) =>
     staleTime: 0,
   });
 
+/** Somebody else saved first. */
+export type StaleAnswer = Extract<AccessPreview, { status: 'stale' }>;
+
 /**
  * What a save would do now, asked again for every change of the wish and never kept. While the new numbers are on their way the
  * last ones of the same round stay, so the bar does not jump. A round ends when the admin saves or cancels.
@@ -48,14 +51,14 @@ export function previewQuery(
   round: string,
   seenRevision: number,
   edit: AccessEdit | undefined,
-  onStale: (between: readonly AccessHistoryEntry[]) => Promise<void>,
+  onStale: (answer: StaleAnswer) => Promise<void>,
 ) {
   const roundKey = scope.queryKey('operator', 'access', 'preview', round);
   return queryOptions({
     queryKey: [...roundKey, seenRevision, edit === undefined ? '' : JSON.stringify(edit)],
     queryFn: async ({ signal }) => {
       const answer = await scope.api.operator.access.preview({ seenRevision, edit: edit! }, { signal });
-      if (answer.status === 'stale') await onStale(answer.changes);
+      if (answer.status === 'stale') await onStale(answer);
       return answer;
     },
     enabled: edit !== undefined,
