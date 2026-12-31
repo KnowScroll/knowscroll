@@ -50,6 +50,15 @@ Every library package's `exports` map has three conditions:
 - Builds (`tsconfig.build.json` clears `customConditions`) and Node at runtime read `types` /
   `default`, i.e. each package's own `dist/`. `pnpm -r build` builds in dependency order.
 
+## What is kept between runs
+
+- **Typecheck:** `tsconfig.tsbuildinfo` beside each `tsconfig.json`. Deleting it only costs time. Builds keep nothing: `tsc` would
+  not repair a `dist` that a stopped build left half written.
+- **Web export:** Metro's transformed files, in `metro-cache` under the temporary folder, shared by all checkouts.
+  `apps/client/metro.config.js` says what they depend on. After changing a file in `node_modules` by hand, add `--clear`.
+
+CI starts on empty machines, so a release is always built from nothing.
+
 ## Release trees (contract with the release tooling)
 
 After `pnpm --filter '!@knowscroll/client' --filter '!@knowscroll/integration-tests' build`:

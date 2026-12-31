@@ -298,13 +298,10 @@ test('a required job skips only when a plan that succeeded said so', () => {
     const condition = new RegExp(`\n  ${job}:\n(?:    .*\n)*?    if: (.*)\n`).exec(workflow)[1];
     assert.ok(condition.includes(`!(needs.plan.result == 'success' && needs.plan.outputs.${job} == 'skip')`), job);
   }
-  // `static` always runs; on the word of such a plan it leaves out its steps after the format check.
-  const fromStatic = workflow.slice(workflow.indexOf('\n  static:\n') + 1);
-  const steps = [...fromStatic.slice(0, fromStatic.indexOf('\n\n')).matchAll(/\n {8}if: (.*)/g)];
-  assert.ok(steps.length > 0, 'static');
-  for (const [, condition] of steps) {
-    assert.equal(condition, "${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}");
-  }
+  // The static checks always run; on the word of such a plan they are those of a change of text.
+  const matrix = /\n  static-parts:\n(?:    .*\n)*? {8}part: (.*)\n/.exec(workflow)[1];
+  const text = "needs.plan.result == 'success' && needs.plan.outputs.static == 'format'";
+  assert.equal(matrix, `\${{ fromJSON(${text} && '["text"]' || '["lint","others"]') }}`);
 });
 
 // The shell around the decision, on a throwaway repository.
@@ -378,7 +375,7 @@ test('writes no output, so everything runs, on any error and wherever no queue f
   assert.equal(runPlan(directory).outputs, '');
 });
 
-// The two required gates of checks.yml, run as bash over the results a run can give them.
+// The required gates of checks.yml, run as bash over the results a run can give them.
 function gate(name, env) {
   const workflow = real.read('.github/workflows/checks.yml');
   const job = workflow.slice(workflow.indexOf(`\n  ${name}:\n`));
@@ -411,6 +408,9 @@ test('a gate passes a skipped part only when a plan that succeeded said to skip 
     assert.ok(!backend(plan, parts, choice), `${plan} ${parts} ${choice}`);
   }
 
+  assert.ok(gate('static', { PARTS: 'success' }));
+  for (const result of ['skipped', 'failure', 'cancelled', '']) assert.ok(!gate('static', { PARTS: result }), result);
+
   const all = { PLAN: 'success', BUILD: 'success', TESTS: 'success', SMOKE: 'success', CLIENT: '', E2E: '' };
   const skipped = { ...all, BUILD: 'skipped', TESTS: 'skipped', SMOKE: 'skipped', CLIENT: 'skip', E2E: 'skip' };
   assert.ok(gate('client', all));
@@ -423,4 +423,28 @@ test('a gate passes a skipped part only when a plan that succeeded said to skip 
     assert.ok(!gate('client', { ...skipped, [part]: 'failure' }), part);
     assert.ok(!gate('client', { ...skipped, PLAN: 'failure' }), part);
   }
+});
+
+test('what checks.yml reads from a cache, only caches.yml saves, under the same paths', () => {
+  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const pathsIn = (text) =>
+    [...text.matchAll(/\n( +)path: (?:\|\n((?:\1  .*\n)+)|(.*)\n)/g)].map((match) => lines(match[2] ?? match[3]));
+  const tracked = (pattern) => real.tracked.filter((path) => pattern.test(path));
+  const actions = tracked(/^\.github\/actions\/[\w-]+\/action\.yml$/);
+  assert.deepEqual(pathsIn(real.read('.github/workflows/caches.yml')).sort(), actions.map(real.read).flatMap(pathsIn).sort());
+
+  const saves = (path) => /actions\/cache(\/save)?@|setup-gradle@|\n +cache: /.test(real.read(path));
+  // native.yml and the v1 path of deploy.yml keep caches of their own, under the keys of those actions.
+  assert.deepEqual([...actions, ...tracked(/^\.github\/workflows\/.*\.ya?ml$/)].filter(saves).sort(), [
+    '.github/workflows/caches.yml',
+    '.github/workflows/deploy.yml',
+    '.github/workflows/native.yml',
+  ]);
+});
+
+test('the job that builds the release uses no saved package', () => {
+  const workflow = real.read('.github/workflows/checks.yml');
+  const job = workflow.slice(workflow.indexOf('\n  release:\n') + 1).split(/\n(?= {2}\S)/)[0];
+  assert.match(job, /uses: \.\/\.github\/actions\/workspace\n +with:\n +store: none\n/);
+  assert.doesNotMatch(job, /actions\/cache/);
 });
