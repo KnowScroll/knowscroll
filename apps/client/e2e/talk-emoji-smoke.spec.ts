@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPair, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
 
