@@ -24,6 +24,7 @@ export type Part =
   | 'share:challenge'
   | 'button:your_universe'
   | 'button:visit'
+  | 'button:visitors'
   | 'button:format'
   | 'button:talk'
   | 'start:thread'
@@ -32,6 +33,7 @@ export type Part =
   | 'play:reels'
   | 'keep:reels'
   | 'ask:format'
+  | 'words:reel'
   | 'read:chats'
   | 'read:threads'
   | 'read:rooms'
@@ -58,13 +60,22 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
   reels: {
     screens: ['/reel/[assetId]'],
     ground: space.s0,
-    parts: ['button:format', 'keys:format', 'keys:video', 'list:reels', 'play:reels', 'keep:reels', 'ask:format'],
+    parts: [
+      'button:format',
+      'keys:format',
+      'keys:video',
+      'list:reels',
+      'play:reels',
+      'keep:reels',
+      'ask:format',
+      'words:reel',
+    ],
   },
   universe: {
     tab: 'universe',
     screens: ['/universe', '/visit/[handle]'],
     ground: space.s0,
-    parts: ['button:your_universe', 'button:visit', 'keys:universe'],
+    parts: ['button:your_universe', 'button:visit', 'button:visitors', 'keys:universe'],
   },
   talk: {
     tab: 'conversations',

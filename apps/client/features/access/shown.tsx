@@ -26,6 +26,9 @@ export function useIsGone(part: Part): boolean {
   return !useShows()(part) && status === 'known';
 }
 
+/** What a sentence calls the things a person opens here. */
+export const useFormatWords = (): string => (useShows()('words:reel') ? 'Reel or Scroll' : 'Scroll');
+
 /** Draws its children only while their part is there. */
 export function Shown({ part, children }: { readonly part: Part; readonly children: ReactNode }) {
   return useShows()(part) ? children : null;

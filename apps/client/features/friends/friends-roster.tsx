@@ -9,6 +9,7 @@ import type {
 } from '@knowscroll/client-core';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, RowLink, Text, useFocusRing } from '@knowscroll/ui';
+import { Shown } from '../access/shown';
 import { BlockedRow, FriendRow, IncomingCard, SentRow, type PairCommand } from './friend-rows';
 
 export interface FriendsRosterProps {
@@ -222,17 +223,19 @@ export function FriendsLinks({
 }) {
   return (
     <View>
-      <RowLink label="Who can visit your universe" href="/account/privacy/visibility" onPress={onOpenVisibility}>
-        <View style={styles.link}>
-          <View style={styles.foldText}>
-            <Text variant="ui">Who can visit your universe</Text>
-            <Text variant="meta" color={content.ink2}>
-              Choose who can visit, and what they see
-            </Text>
+      <Shown part="button:visitors">
+        <RowLink label="Who can visit your universe" href="/account/privacy/visibility" onPress={onOpenVisibility}>
+          <View style={styles.link}>
+            <View style={styles.foldText}>
+              <Text variant="ui">Who can visit your universe</Text>
+              <Text variant="meta" color={content.ink2}>
+                Choose who can visit, and what they see
+              </Text>
+            </View>
+            <Icon name="forward" size={18} />
           </View>
-          <Icon name="forward" size={18} />
-        </View>
-      </RowLink>
+        </RowLink>
+      </Shown>
       <RowLink label="Your public profile" onPress={onEditProfile}>
         <View style={styles.link}>
           <View style={styles.foldText}>

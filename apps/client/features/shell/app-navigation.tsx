@@ -45,12 +45,8 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
   // Talk's navigation stands on Talk's ground: the dark sky, or Daylight (D-154, D-503).
   const talkTone = useTalkTheme().name === 'sky' ? 'space' : 'daylight';
   const waits = useTabWaits();
-  const tone =
-    routeName === 'universe' || (active !== null && waits(active))
-      ? 'space'
-      : routeName === 'conversations'
-        ? talkTone
-        : 'paper';
+  const inSpace = routeName === 'universe' || (active !== null && waits(active));
+  const tone = inSpace ? 'space' : routeName === 'conversations' ? talkTone : 'paper';
   const select = (destination: Destination) => {
     const route = state.routes.find((candidate) => candidate.name === destination);
     if (route !== undefined) navigateToTab(route.key);
@@ -64,7 +60,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
         active={active}
         accountCurrent={routeName === 'account'}
         tone={tone}
-        mark={routeName === 'universe' ? 'dot' : 'accent'}
+        mark={inSpace ? 'dot' : 'accent'}
         insets={insets}
         unread={unread}
         onSelect={select}
@@ -77,7 +73,7 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
       onSelect={select}
       tone={tone}
       unread={unread}
-      mark={routeName === 'universe' ? 'glass' : 'accent'}
+      mark={inSpace ? 'glass' : 'accent'}
       insets={insets}
     />
   );

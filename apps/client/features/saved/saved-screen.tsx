@@ -6,7 +6,7 @@ import { spacing } from '@knowscroll/design-tokens';
 import { Button, ErrorState, Skeleton, StateBlock } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
-import { useShows } from '../access/shown';
+import { useFormatWords, useShows } from '../access/shown';
 import { SignedInRequests } from '../requests/requests-screen';
 import { readResume } from '../encounter/encounter-history';
 import { encounterSessionFor } from '../encounter/use-encounter-session';
@@ -28,6 +28,7 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
   );
   const page = useSyncExternalStore(pages.subscribe, pages.getState, pages.getState);
   const { filter, selected } = page;
+  const formats = useFormatWords();
   const kinds = useShows()('keep:reels') ? (['all', 'reel', 'scroll'] as const) : (['all'] as const);
   const router = useRouter();
   const removal = savedRemovalFor(scope, newCommandId);
@@ -119,7 +120,7 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
                   page.page?.continuation.status === 'more'
                     ? 'Continue to look through the rest.'
                     : firstVisit
-                      ? 'Tap Save on any Reel or Scroll and it lands here, with your place kept.'
+                      ? `Tap Save on any ${formats} and it lands here, with your place kept.`
                       : 'Try another filter, or go back to the newest.'
                 }
                 actions={

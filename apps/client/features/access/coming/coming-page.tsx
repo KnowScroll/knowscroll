@@ -40,6 +40,7 @@ export function ComingPage({ scene, title, line, go, open, onIn, onGone }: Comin
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { breakpoint, reducedMotion } = useDisplay();
+  const railed = usesRail(breakpoint);
   const looked = useIsFocused();
   const active = useAppActive();
   const [light] = useState(createLight);
@@ -101,15 +102,15 @@ export function ComingPage({ scene, title, line, go, open, onIn, onGone }: Comin
         pointerEvents="box-none"
         style={[
           styles.words,
-          { bottom: insets.bottom + (usesRail(breakpoint) ? spacing[12] : layout.tabBarSlot + spacing[2]) },
+          { bottom: insets.bottom + (railed ? spacing[12] : layout.tabBarSlot + spacing[2]) },
           wordsStyle,
         ]}
       >
-        <Text variant="page" color={space.label} heading={1}>
+        <Text variant="page" color={space.label} heading={1} style={railed ? undefined : styles.title}>
           {title}
         </Text>
         {line === undefined ? null : (
-          <Text variant="captionMedia" color={space.label} style={styles.line}>
+          <Text variant="bubble" color={space.label2} style={styles.line}>
             {line}
           </Text>
         )}
@@ -134,6 +135,8 @@ const styles = StyleSheet.create({
   // The finger moves the light, not the page.
   held: { touchAction: 'none' },
   words: { position: 'absolute', left: 26, right: 26, pointerEvents: 'box-none' },
-  line: { marginTop: spacing[3], maxWidth: 270 },
+  // Narrow enough that no title leaves one word alone on its second line.
+  title: { maxWidth: 280 },
+  line: { marginTop: spacing[3], maxWidth: 308 },
   go: { marginTop: spacing[5], alignSelf: 'flex-start' },
 });
