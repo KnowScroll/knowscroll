@@ -172,12 +172,10 @@ interface Def {
   readonly element?: z.ZodType;
   readonly innerType?: z.ZodType;
   readonly in?: z.ZodType;
-  readonly out?: z.ZodType;
   readonly left?: z.ZodType;
   readonly right?: z.ZodType;
   readonly valueType?: z.ZodType;
   readonly items?: readonly z.ZodType[];
-  readonly entries?: unknown;
 }
 const LEAVES = new Set(['string', 'number', 'int', 'boolean', 'literal', 'enum', 'null', 'undefined', 'date', 'any']);
 /**
