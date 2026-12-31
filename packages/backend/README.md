@@ -55,6 +55,7 @@ account and queues work, and the worker calls the registry's erasers. Follow the
 | Notices | In-app notices for room mentions and what a person is told | [README](src/modules/notices/README.md) |
 | Play | Private call results, sparks and landmarks | [README](src/modules/play/README.md) |
 | Feedback | Abuse reports and content-error reports | [README](src/modules/feedback/README.md) |
+| Access | Which people have which features, and who may open the panel | [README](src/modules/access/README.md) |
 | Operator | Allowlisted diagnostic reads | [README](src/modules/operator/README.md) |
 
 This is an ownership map of the current source, not a list of enabled features in a world.

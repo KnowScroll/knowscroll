@@ -11,6 +11,7 @@ import {
 import { clearCoreTransactionOf, markCurrentClearRemovalVerified } from './infrastructure/postgres/privacy-scope.js';
 import type { CheckAssetAudience } from './modules/content/public.js';
 import type { AccountDeletionTx, ClearCoreTx, PersonalScopeTx } from './modules/identity/public.js';
+import { accessErasure } from './modules/access/adapters/erasure.js';
 import { composerErasure } from './modules/composer/adapters/erasure.js';
 import { evidenceErasure } from './modules/evidence/adapters/erasure.js';
 import { experienceErasure } from './modules/experience/adapters/erasure.js';
@@ -68,6 +69,8 @@ const moduleErasures = [
   composerErasure,
   reasoningErasure,
   receiptsErasure,
+  // Feature control refers to accounts and nothing refers to it.
+  accessErasure,
   identityErasure,
 ];
 

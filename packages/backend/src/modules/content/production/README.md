@@ -186,7 +186,7 @@ provenance is reachable through content's client-facing read ports.
 
 A recipe whose key starts with `gen-` lives in `content.recipes` and becomes a story like a recipe of the code: `subjectOf` reads its row, the key alone
 gives the production version and the request bound, and its Scroll is held for review, attributed to its planet and given coverage. The columns
-`scroll_v2` and `scroll_v3` hold the plans of older rows; nothing reads them, and a new row leaves both empty (0159).
+`scroll_v2` and `scroll_v3` hold the plans of older rows; nothing reads them, and a new row leaves both empty (0160).
 `store.create` moves the recipe from `checked` to `queued` with the job row, and `store.finish` moves it to `produced` with the stored Scroll.
 
 `propose-recipes.ts` and `recipe-brief.ts` are the proposing step. The role `content.recipe-brief` (version `recipe-brief.v3`, which asks for a person, a thing or a place it happens to and for nothing of the form, background class, one

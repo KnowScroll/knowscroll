@@ -15,6 +15,7 @@ import { makeComposerStore } from '@knowscroll/backend/modules/composer/nest-pro
 import { fixtureComposerSnapshot, seedComposerBuffer } from '../support/composer.js';
 import { makeWithPersonalScope, transactionOf, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeAttemptLedger } from '@knowscroll/backend/reasoning/nest-providers';
+import { seedAccess } from '../support/access.js';
 import { type TestDatabase } from '../support/database.js';
 import { evidenceUseCase } from '../support/evidence.js';
 import { experienceUseCases } from '../support/experience.js';
@@ -831,6 +832,7 @@ export async function everyStoreSeeder(
         })
         .execute();
     });
+    await seedAccess(database.db, person.accountId);
   };
   return {
     seed,

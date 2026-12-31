@@ -89,6 +89,7 @@ uses the same command. Runtime variables:
 | `pnpm format` / `pnpm format:check` | Prettier over workspace code and config (`.prettierignore` limits it to what the workspace owns) |
 | `pnpm lint` | ESLint with typescript-eslint type information, zero warnings. `scripts/lint.mjs` runs it in parts, one process each with a 6 GB heap, so typed linting fits its memory as the code grows; every file is linted once, and a new folder falls into the last part |
 | `pnpm typecheck` | `tsc` per package |
+| `pnpm check:changed` | before a push: what CI will run for your changes, at most three processes at once; it says what it leaves to CI |
 | `pnpm boundaries` | dependency-cruiser rules (`.dependency-cruiser.cjs`) |
 | `pnpm boundaries:probe` | writes deliberately forbidden imports, checks each is rejected by the expected rule, removes them |
 | `pnpm boundaries:manifests` | every `@knowscroll/*` import in production code is a declared `dependencies` entry |

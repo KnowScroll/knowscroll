@@ -458,4 +458,6 @@ is left. Run it with the new binary: the previous one reads the topic as always 
 
 0155 adds inviting a friend into a thread that has already started (#1041, Talk v-3 PR 9, D-510). `social.conversation_members` gains `invited_at` and `invited_after_sequence`: when a friend was invited, and the thread's newest message then, for the line "Ravi invited Kenji" and for the day and the order of their invitation. Both are empty for everybody who was there from the start and for direct conversations; a check keeps them together. Nothing is backfilled. It is additive: an older process leaves both empty and reads neither.
 
-0160 adds the picture a public link shows in other apps (#1130, D-533). `content.share_pictures` holds one JPEG for each made revision. Additive; a revision without a row has a link page without a picture.
+0157 adds feature control (#1132, D-522). The schema `access` holds groups, who is in them, who each feature goes to, and a history that only grows. The five features of today start with everybody, so nothing changes for anybody. Additive; an older process ignores it.
+
+0161 adds the picture a public link shows in other apps (#1130, D-533). `content.share_pictures` holds one JPEG for each made revision. Additive; a revision without a row has a link page without a picture.

@@ -209,12 +209,13 @@ export const migrationRegistry: readonly { readonly name: string; readonly sha25
   { name: '0154_typing_switch', sha256: 'fc0a3260fae5c49170a68720ba40faa1cc9aa40c20b4efd4af5d03a99619a2a5' },
   { name: '0155_thread_invites', sha256: 'f361ac3e6224e1433106313f220878e263b10b576995bd3151872495f7a21b32' },
   { name: '0156_emoji_reactions', sha256: '97295bd748533d73f9449ee394a678492be1eec8e01ef9693902dc9e97ba39ff' },
-  { name: '0157_paragraph_maps', sha256: '950654151af2eb17ae52cd8610af5bb0272d71865582c1f9f042d033267f5c30' },
-  { name: '0158_picture_checks', sha256: '20fc62cc4091ad76fa3d99c6fa872d4fde79bf489713d50c13402a78740fcb3c' },
-  { name: '0159_recipe_without_plan', sha256: '1e4e83e75906f7ac9c4534089d498616c07147d12b1835aec35092fe6a223385' },
-  { name: '0160_share_pictures', sha256: '0979717703354549997f65b7c436c512c1bc6929e0e7e2c4c106a1c415dd063b' },
+  { name: '0157_feature_control', sha256: '337d91f7dde0a61add8beb05c1acd10c7fce6793b459230053d4e85078d425c8' },
+  { name: '0158_paragraph_maps', sha256: '950654151af2eb17ae52cd8610af5bb0272d71865582c1f9f042d033267f5c30' },
+  { name: '0159_picture_checks', sha256: '20fc62cc4091ad76fa3d99c6fa872d4fde79bf489713d50c13402a78740fcb3c' },
+  { name: '0160_recipe_without_plan', sha256: '1e4e83e75906f7ac9c4534089d498616c07147d12b1835aec35092fe6a223385' },
+  { name: '0161_share_pictures', sha256: '0979717703354549997f65b7c436c512c1bc6929e0e7e2c4c106a1c415dd063b' },
   {
-    name: '0161_withdrawal_by_operator',
+    name: '0162_withdrawal_by_operator',
     sha256: 'c9725de64530d4853def5a1818e93dd5e2b53f19b4e4002d7c843bd1b4fd0435',
   },
 ];
