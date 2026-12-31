@@ -1,4 +1,4 @@
-import type { ContentThreadRef, ThreadMessage, ThreadSummary } from '@knowscroll/contracts';
+import type { ContentThreadRef, SnippetCard, ThreadMessage, ThreadSummary } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { talkFailure } from './talk-failure';
 import { formatRange } from './thread-snippets';
@@ -66,9 +66,7 @@ export async function threadsHolding(
 const kindWord = (kind: 'reel' | 'scroll') => (kind === 'reel' ? 'Reel' : 'Scroll');
 
 /** A snippet as one line of words: "a moment of a Reel · 0:18–0:31", "a passage of a Scroll". */
-function describeSnippet(message: Extract<ThreadMessage, { status: 'available' }>): string {
-  if (message.body.kind !== 'snippet') return '';
-  const snippet = message.body.snippet;
+function describeSnippet(snippet: SnippetCard): string {
   switch (snippet.kind) {
     case 'reel_range':
       return `a moment of a Reel · ${formatRange(snippet.startMs, snippet.endMs)}`;
@@ -85,12 +83,12 @@ export function describeThreadMessage(message: ThreadMessage, ownPersonId: strin
   const mine = message.author.personId === ownPersonId;
   const who = mine ? 'You' : message.author.displayName;
   if (message.body.kind === 'text') return `${who}: ${message.body.text}`;
-  return `${who} shared ${describeSnippet(message)}`;
+  return `${who} shared ${describeSnippet(message.body.snippet)}`;
 }
 
 /** The words of a thread message where its author is named beside them, as in a banner. */
 export function threadMessageWords(message: Extract<ThreadMessage, { status: 'available' }>): string {
-  return message.body.kind === 'text' ? message.body.text : `Shared ${describeSnippet(message)}`;
+  return message.body.kind === 'text' ? message.body.text : `Shared ${describeSnippet(message.body.snippet)}`;
 }
 
 /** What a Talk row for a thread shows: plain words only, never a count of people or a score. */

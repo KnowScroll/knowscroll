@@ -20,14 +20,12 @@ type Ready = Extract<RoomFeed, { status: 'ready' }>;
 
 // --- Words (pure) ---------------------------------------------------------------------------
 
-const metadataOf = (content: ConversationContentProjection | undefined) =>
-  content === undefined
-    ? undefined
-    : content.status === 'available'
-      ? content.metadata
-      : content.status === 'corrected'
-        ? content.current.metadata
-        : undefined;
+const metadataOf = (content: ConversationContentProjection) =>
+  content.status === 'available'
+    ? content.metadata
+    : content.status === 'corrected'
+      ? content.current.metadata
+      : undefined;
 
 /** The Reel or Scroll a post is about, as a card; none for a member's post that cites a source. */
 export const postCard = (post: RoomFeedPost): ConversationContentProjection | undefined =>
