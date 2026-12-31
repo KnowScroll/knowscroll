@@ -186,6 +186,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

@@ -42,6 +42,10 @@ test('runs every check, and names each one that failed, was stopped or could not
   const lines = [];
   const failed = await runSideBySide(checks, { ...machine, cwd: process.cwd(), log: (line) => lines.push(line) });
   assert.deepEqual(failed.sort(), ['fails', 'is not installed', 'is stopped']);
-  for (const { name } of checks) assert.equal(lines.filter((line) => line.includes(`  ${name} (`)).length, 1, name);
+  for (const { name } of checks) {
+    assert.equal(lines.filter((line) => line.includes(`  ${name} (`)).length, 1, name);
+    // If the run is stopped, its log still says which check hung.
+    assert.ok(lines.includes(`starts  ${name}`), name);
+  }
   assert.match(lines.join('\n'), /why it failed/);
 });

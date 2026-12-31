@@ -58,6 +58,7 @@ export async function runSideBySide(checks, { cores, gigabytes, cwd, log = conso
   while (waiting.length + running.size > 0) {
     for (const check of next({ waiting, running: [...running.keys()], cores, gigabytes })) {
       waiting.splice(waiting.indexOf(check), 1);
+      log(`starts  ${check.name}`);
       running.set(
         check,
         start(check, cwd).then((result) => ({ check, result })),
