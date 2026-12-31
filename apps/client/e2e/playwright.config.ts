@@ -37,7 +37,8 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list']],
   outputDir: process.env.KS_E2E_OUTPUT_DIR ?? '../test-results',
-  // Recording a trace of every test takes about a quarter of the time of the whole run, and CI keeps no trace: there the log says what failed.
+  // Recording a trace of every test takes about a quarter of the time of the whole run. CI records none: it keeps the error
+  // and the page of each failed test (`e2e-failures-…`, an artifact of the run).
   use: { ...devices['Desktop Chrome'], trace: process.env.CI ? 'off' : 'retain-on-failure' },
   projects: [
     { name: 'production', testIgnore: gallerySpecs, use: { baseURL: `http://127.0.0.1:${production}` } },
