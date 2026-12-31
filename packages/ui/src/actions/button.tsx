@@ -98,8 +98,6 @@ export interface ButtonProps {
   readonly size?: ButtonSize;
   readonly icon?: IconName;
   readonly iconPosition?: 'leading' | 'trailing';
-  /** The icon's own colour, where the design colours it apart from the label (the Ask sparkle is blue). */
-  readonly iconColor?: string;
   readonly disabled?: boolean;
   /** A command in flight: the spinner arc and a verb-ing label replace the label; presses are ignored. */
   readonly busy?: boolean;
@@ -139,7 +137,6 @@ export function Button({
   size = 'md',
   icon,
   iconPosition = 'leading',
-  iconColor,
   disabled = false,
   busy = false,
   busyLabel,
@@ -165,7 +162,7 @@ export function Button({
   const iconElement = busy ? (
     <Spinner size={iconSize} color={look.foreground} />
   ) : icon === undefined ? null : (
-    <Icon name={icon} size={iconSize} color={iconColor ?? look.foreground} />
+    <Icon name={icon} size={iconSize} color={look.foreground} />
   );
 
   return (

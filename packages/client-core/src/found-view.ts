@@ -24,12 +24,12 @@ export function peopleOfThread({ people, ownPersonId }: Pick<ThreadSummary, 'peo
   return others.length === 0 ? 'only you' : joinNames(['you', ...others]);
 }
 
-function foundDay(at: Date, now: Date, locale?: string): string {
+function foundDay(at: Date, now: Date): string {
   const days = daysBefore(at, now);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  if (days < 7) return at.toLocaleDateString(locale, { weekday: 'short' });
-  const month = at.toLocaleDateString(locale, { month: 'short' });
+  if (days < 7) return at.toLocaleDateString(undefined, { weekday: 'short' });
+  const month = at.toLocaleDateString(undefined, { month: 'short' });
   const date = `${String(at.getDate())} ${month}`;
   return at.getFullYear() === now.getFullYear() ? date : `${date} ${String(at.getFullYear())}`;
 }
