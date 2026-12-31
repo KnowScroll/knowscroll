@@ -74,8 +74,8 @@ interface StarTiming {
 interface Timing {
   readonly seconds: number;
   readonly beats: readonly { readonly stage: MomentStage; readonly from: number }[];
-  /** Keyframes of the camera's share of the way from the star stop (0) to the galaxy stop (1), smooth between. */
-  readonly camera: readonly (readonly [at: number, share: number])[];
+  /** When the camera goes from the star stop to the galaxy stop. */
+  readonly camera: Span;
   readonly lean: Span;
   readonly dim: Span;
   readonly names: Span;
@@ -136,11 +136,7 @@ function timingOf(planets: readonly MomentPlanet[]): Timing {
       { stage: 'form', from: fall1 + 0.4 },
       { stage: 'settle', from: seconds - 1 },
     ],
-    camera: [
-      [0, 0],
-      [fall0 - 0.3, 0],
-      [seconds - 0.3, 1],
-    ],
+    camera: [fall0 - 0.3, seconds - 0.3],
     lean: [fall1, fall1 + 2.2],
     dim: [fall1 + 0.2, fall1 + 2.2],
     names: [seconds - 0.9, seconds - 0.1],
@@ -165,7 +161,6 @@ function timingOf(planets: readonly MomentPlanet[]): Timing {
   };
 }
 
-/** Plans a moment. */
 export function planMoment(input: MomentInput): MomentPlan {
   const timing = timingOf(input.planets);
   return {
@@ -253,19 +248,6 @@ export function createMomentState(count: number): Mutable<MomentState> {
     stars: Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0, planet: 1, glow: 0, star: 0, flare: 1 })),
     caption: { line: 0, opacity: 0 },
   };
-}
-
-/** The camera's share at `seconds`: smooth between keyframes, held before the first and after the last. */
-function cameraAt(keys: Timing['camera'], seconds: number): number {
-  const first = keys[0]!;
-  if (seconds <= first[0]) return first[1];
-  for (let index = 1; index < keys.length; index += 1) {
-    const to = keys[index]!;
-    if (seconds > to[0]) continue;
-    const from = keys[index - 1]!;
-    return lerp(from[1], to[1], smooth(from[0], to[0], seconds));
-  }
-  return keys[keys.length - 1]![1];
 }
 
 /** The sun's disc, bloom, glow and haze. It draws in as it falls and flashes where it goes. */
@@ -377,7 +359,7 @@ function fillState(plan: MomentPlan, seconds: number, sceneSeconds: number, out:
   out.seconds = seconds;
   out.stage = stageAt(timing, seconds);
   out.done = seconds >= timing.seconds;
-  out.camera = cameraAt(timing.camera, seconds);
+  out.camera = win(timing.camera, seconds);
   out.lean = win(timing.lean, seconds);
   out.look.dim = win(timing.dim, seconds);
   out.look.names = win(timing.names, seconds);

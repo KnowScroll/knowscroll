@@ -1,7 +1,7 @@
 // Run with `node --test scripts/checks/plan.test.mjs`. CI runs it in the `static` job.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -12,7 +12,10 @@ import { decide, packageSides, sideOf, TEXT_READ_BY_TESTS } from './decide.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const real = {
-  tracked: execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean),
+  // With the files that are not committed yet, so a test here sees what CI will see after the push.
+  tracked: execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter((path) => path && existsSync(join(root, path))),
   read: (path) => readFileSync(join(root, path), 'utf8'),
 };
 

@@ -23,7 +23,6 @@ export function starColour(accent: RoomSwatch | undefined): readonly [number, nu
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
-/** The distance from a point to a segment. */
 function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax;
   const dy = by - ay;

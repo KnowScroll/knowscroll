@@ -41,7 +41,7 @@ export function advanceClock(clock: FrameClock, nowMs: number): { readonly draw:
   if (clock.lastDrawMs === null) return { draw: true, clock: { t: clock.t, lastDrawMs: nowMs } };
   const elapsedMs = nowMs - clock.lastDrawMs;
   if (elapsedMs < FRAME_INTERVAL_MS - VSYNC_JITTER_MS) return { draw: false, clock };
-  const stepSeconds = Math.min(Math.max(elapsedMs, 0) / 1000, MAX_STEP_SECONDS);
+  const stepSeconds = Math.min(elapsedMs / 1000, MAX_STEP_SECONDS);
   return { draw: true, clock: { t: clock.t + stepSeconds, lastDrawMs: nowMs } };
 }
 

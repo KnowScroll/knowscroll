@@ -8,6 +8,7 @@ import { placeTargets } from './rail-stops';
 import { DOLLY_SHARE, FAR_SCALE, NEAR_SCALE } from './ship-depth';
 import type { GroupOnScreen, VoyageControl } from './voyage-control';
 import { createVoyageController, type VoyageInputs } from './voyage-controller';
+import { fingersOn } from './voyage-touch.fixture';
 
 /**
  * A ship dragged to a supercluster at the web or to a cluster at a supercluster is drawn into it, and flies there as the
@@ -43,42 +44,6 @@ const read: GroupsRead = {
 const SHIP = { x: 195, y: 570 };
 const spot = (id: string, x: number, y: number, radiusPx = 30): GroupOnScreen => ({ id, x, y, radiusPx });
 const supercluster = (id: string): GroupStop => ({ level: 'supercluster', id });
-
-interface Touch {
-  readonly id: number;
-  readonly x: number;
-  readonly y: number;
-}
-function touchEvent(down: readonly Touch[], time: number) {
-  const touchBank: object[] = [];
-  for (const touch of down)
-    touchBank[touch.id] = {
-      touchActive: true,
-      startPageX: touch.x,
-      startPageY: touch.y,
-      startTimeStamp: time,
-      currentPageX: touch.x,
-      currentPageY: touch.y,
-      currentTimeStamp: time,
-      previousPageX: touch.x,
-      previousPageY: touch.y,
-      previousTimeStamp: time,
-    };
-  return {
-    nativeEvent: {
-      touches: down.map((touch) => ({ identifier: String(touch.id), pageX: touch.x, pageY: touch.y })),
-      changedTouches: [],
-      pageX: down[0]?.x ?? 0,
-      pageY: down[0]?.y ?? 0,
-    },
-    touchHistory: {
-      touchBank,
-      numberActiveTouches: down.length,
-      indexOfSingleActiveTouch: down.length === 1 ? down[0]!.id : -1,
-      mostRecentTimeStamp: time,
-    },
-  } as never;
-}
 
 /** A stage at the web or a supercluster, with the real outer store, so what a flight to a group does shows in it. */
 function stageAt(stop: Extract<Stop, 'web' | 'supercluster' | 'cluster'>, options: { reducedMotion?: boolean } = {}) {
@@ -116,23 +81,7 @@ function stageAt(stop: Extract<Stop, 'web' | 'supercluster' | 'cluster'>, option
   const controller = createVoyageController(inputs);
   controller.setAnchors([]);
   const syncAt = (at: Stop) => controller.sync({ ...inputs, target: { ...inputs.target, stop: at } });
-  const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
-  let time = 0;
-  let granted = false;
-  const fingers = (phase: 'start' | 'move' | 'end', down: readonly Touch[]) => {
-    time += 16;
-    const event = touchEvent(down, time);
-    if (phase === 'start' && !granted) {
-      granted = true;
-      handlers['onResponderGrant']!(event);
-    } else if (phase === 'start') handlers['onResponderStart']!(event);
-    else if (phase === 'move') handlers['onResponderMove']!(event);
-    else {
-      handlers['onResponderEnd']!(event);
-      handlers['onResponderRelease']!(event);
-      granted = false;
-    }
-  };
+  const fingers = fingersOn(controller);
   let groups: { superclusters: GroupOnScreen[]; clusters: GroupOnScreen[] } = { superclusters: [], clusters: [] };
   const frames = (count: number, flying = false) => {
     let drawnShip: ReturnType<NonNullable<VoyageControl['afterFrame']>> | undefined;

@@ -70,8 +70,6 @@ describe('the keys the voyage takes from the whole page (#932)', () => {
     expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBe('w');
     expect(stageKeyOf({ key: 'w', target: elsewhere }, scope)).toBeNull();
     expect(stageKeyOf({ key: 'w', target: null }, scope)).toBeNull();
-    // A dialog elsewhere (a hidden screen kept mounted) is not in this element's tree, so it does not block.
-    expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBe('w');
     dialogs = {};
     expect(stageKeyOf({ key: 'w', target: inside }, scope)).toBeNull();
   });

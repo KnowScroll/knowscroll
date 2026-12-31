@@ -6,7 +6,7 @@
  *     node scripts/checks/static.mjs text      what a change of text alone needs
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism, totalmem } from 'node:os';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,23 +30,31 @@ const TEXT = [
   { name: 'format', command: ['pnpm', 'format:check'] },
   {
     name: 'tests of the checks themselves',
-    command: ['node', '--test', ...['plan', 'side-by-side', 'static'].map((name) => `scripts/checks/${name}.test.mjs`)],
+    command: ['node', '--test', ...['plan', 'side-by-side', 'static', 'changed'].map((name) => `scripts/checks/${name}.test.mjs`)],
   },
   { name: 'format and lint in the pre-commit hook', command: ['node', '--test', '.githooks/staged-tools.test.mjs'] },
 ];
 
 const lint = () =>
-  lintParts().map(({ name, command }) => ({ name: `lint: ${name}`, command, gigabytes: LINT_GIGABYTES[name] ?? 2 }));
+  lintParts().map(({ name, folders, command }) => ({
+    name: `lint: ${name}`,
+    folders,
+    command,
+    gigabytes: LINT_GIGABYTES[name] ?? 2,
+  }));
 
 /**
  * Every package with a `typecheck` script, as `pnpm typecheck` finds them, the largest first. They read each
  * other's source and no build, so they need no order.
  */
 function types() {
-  const manifests = execFileSync('git', ['ls-files', '-z', '*/package.json'], { cwd: root, encoding: 'utf8' });
+  const manifests = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '*/package.json'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
   const packages = manifests
     .split('\0')
-    .filter((path) => path && JSON.parse(readFileSync(root + path, 'utf8')).scripts?.typecheck)
+    .filter((path) => path && existsSync(root + path) && JSON.parse(readFileSync(root + path, 'utf8')).scripts?.typecheck)
     .map((path) => posix.dirname(path))
     .map((path) => ({
       name: `types: ${path}`,

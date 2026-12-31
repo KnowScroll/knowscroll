@@ -86,7 +86,7 @@ export function createSkyBend(): SkyBend {
       // The planet the camera is at is drawn as its globe, which sets the painted body aside: the globe is its place.
       const globe = anchor.kind === 'planet' && anchor.id === frame.target.planetId ? frame.globe : null;
       if (globe !== null) {
-        masses.push({ id: anchor.id, kind: 'planet', systemId: anchor.systemId, ...globe });
+        masses.push({ id: anchor.id, kind: 'planet', ...globe });
         continue;
       }
       if (!drawn(anchor.object)) continue;
@@ -111,10 +111,10 @@ export function createSkyBend(): SkyBend {
         const glow = HALO_REACH * own;
         const reach = orbit > 0 ? (withheld ? Math.max(orbit, glow) : orbit) : glow;
         const at = project(camera, reach, frame.size);
-        if (at !== null) masses.push({ id: anchor.id, kind: 'system', systemId: anchor.systemId, ...at });
+        if (at !== null) masses.push({ id: anchor.id, kind: 'system', ...at });
       } else {
         const at = project(camera, anchor.radius * own, frame.size);
-        if (at !== null) masses.push({ id: anchor.id, kind: 'planet', systemId: anchor.systemId, ...at });
+        if (at !== null) masses.push({ id: anchor.id, kind: 'planet', ...at });
       }
     }
     return masses;

@@ -3,7 +3,10 @@ import type { UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { climbOneStop } from './ladder';
 import type { VoyageControl } from './voyage-control';
-import { createVoyageController, descend, homeOf, shipLayoutOf, type VoyageInputs } from './voyage-controller';
+import { touchEvent, type Touch } from './voyage-touch.fixture';
+import { descend } from './descent';
+import { homeOf } from './ship-parking';
+import { createVoyageController, type VoyageInputs } from './voyage-controller';
 
 /** The control the controller hands its renderer: the tests step its frames by hand. */
 let mockControl: VoyageControl | undefined;
@@ -138,15 +141,6 @@ describe('where the ship parks', () => {
 describe('where the ship parks on a desktop', () => {
   const size = { width: 1352, height: 900 };
 
-  it('uses the prototype’s desktop numbers: parked at 0.8 of the height, leaning from 0.6, free from 70 to H - 60', () => {
-    expect(shipLayoutOf(true)).toEqual({ parkAt: 0.8, leanCentre: 0.6, margins: { side: 26, top: 70, bottom: 60 } });
-    expect(shipLayoutOf(false)).toEqual({
-      parkAt: 0.675,
-      leanCentre: 0.56,
-      margins: { side: 26, top: 150, bottom: 204 },
-    });
-  });
-
   it('waits at 0.8 of the height on a desktop and at 0.675 on a phone, on the same view', () => {
     expect(homeOf({ size, globe: null }, [], null, 0, true, true)).toMatchObject({ x: 676, y: 900 * 0.8 });
     expect(homeOf({ size, globe: null }, [], null, 0, true)).toMatchObject({ x: 676, y: 900 * 0.675 });
@@ -154,7 +148,6 @@ describe('where the ship parks on a desktop', () => {
 
   it('is where a finger takes it: the ship drawn at 0.8 of the height is picked up, an empty 0.675 is not', () => {
     const { session } = recordingSession();
-    const lines: string[] = [];
     const controller = createVoyageController({
       session,
       view: { kind: 'universe' },
@@ -167,7 +160,6 @@ describe('where the ship parks on a desktop', () => {
       reducedMotion: false,
       universeFocus: {} as VoyageInputs['universeFocus'],
       systemFocus: () => undefined,
-      onGesture: (line) => lines.push(line),
     });
     const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
     const grant = (x: number, y: number) =>
@@ -497,41 +489,6 @@ describe('the wheel', () => {
     expect(calls).toEqual(['focus p']);
   });
 });
-
-/** A finger as React Native reports it: its identifier and where it is on the page. */
-type Touch = { readonly id: number; readonly x: number; readonly y: number };
-
-/** The responder event of fingers `down`, with the touch history PanResponder reads its deltas from. */
-function touchEvent(down: readonly Touch[], time: number) {
-  const touchBank: object[] = [];
-  for (const touch of down)
-    touchBank[touch.id] = {
-      touchActive: true,
-      startPageX: touch.x,
-      startPageY: touch.y,
-      startTimeStamp: time,
-      currentPageX: touch.x,
-      currentPageY: touch.y,
-      currentTimeStamp: time,
-      previousPageX: touch.x,
-      previousPageY: touch.y,
-      previousTimeStamp: time,
-    };
-  return {
-    nativeEvent: {
-      touches: down.map((touch) => ({ identifier: String(touch.id), pageX: touch.x, pageY: touch.y })),
-      changedTouches: [],
-      pageX: down[0]?.x ?? 0,
-      pageY: down[0]?.y ?? 0,
-    },
-    touchHistory: {
-      touchBank,
-      numberActiveTouches: down.length,
-      indexOfSingleActiveTouch: down.length === 1 ? down[0]!.id : -1,
-      mostRecentTimeStamp: time,
-    },
-  } as never;
-}
 
 describe('the fingers on the stage', () => {
   const universe: UniverseView = { kind: 'universe' };

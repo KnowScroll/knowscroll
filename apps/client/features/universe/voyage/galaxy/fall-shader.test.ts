@@ -1,4 +1,3 @@
-import { CROSSING_FRAGMENT } from '../../crossing/crossing-shader';
 import {
   flatPlunge,
   flatWanted,
@@ -82,10 +81,6 @@ describe('the shader alone, in the crossing stage', () => {
       flash: 0,
       shake: { x: 0, y: 0 },
     });
-  });
-
-  it('is the crossing shader that is drawn: one fragment shader, nothing new', () => {
-    expect(CROSSING_FRAGMENT).toContain('uTwist');
   });
 });
 

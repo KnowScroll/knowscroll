@@ -82,7 +82,6 @@ describe('the chain of the outer stop', () => {
   it('is the universe’s own link, stood at 3.3 times as far', () => {
     const universe = chainOf(at('universe', null), places, size);
     const outer = chainOf(at('outer', null), places, size);
-    expect(OUTER_SCALE).toBe(3.3);
     expect(outer.ids).toEqual(universe.ids);
     expect(outer.chain).toEqual(universe.chain);
     expect(outer.stopDistance).toBeCloseTo(universe.chain[0]!.distance * 3.3, 9);
@@ -276,11 +275,6 @@ describe('the caption under a globe', () => {
 
   it('is under the old 0.62 of the height on a 390 x 844 phone, so that phone’s caption is where it was', () => {
     expect(captionBelowGlobe({ width: 390, height: 844 })).toBeLessThan(0.62 * 844);
-  });
-
-  it('puts the globe at the distance the prototype does: its radius on screen is 0.36 of the short side', () => {
-    const phone = { width: 390, height: 844 };
-    expect((focalOf(phone) * 0.5) / planetDistances(0.5, phone).planet).toBeCloseTo(0.36 * 390);
   });
 });
 

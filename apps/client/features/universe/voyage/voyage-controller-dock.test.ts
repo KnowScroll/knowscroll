@@ -93,7 +93,7 @@ describe('docking at a station', () => {
     frames(2);
     expect(opened).toEqual([]);
     const drawn = mockControl!.afterFrame?.({ dt: 1 / 30, flying: false, globe: null, size: SIZE, programs: 0 });
-    // It leaves its parking spot (195, 570) for the station's side, up and to the right of (120, 300).
+    // It leaves its parking spot (195, 570) for the station's side, up and to the right of (150, 500).
     expect(drawn!.y).toBeLessThan(560);
   });
 

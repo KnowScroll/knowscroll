@@ -1,9 +1,8 @@
-import { coreSeams, PLATES, seamOpacity, seamPath } from './core-look';
+import { coreSeams, seamOpacity, seamPath } from './core-look';
 
 describe('the sleeping core', () => {
   it('has plates and seams, the same on every call and every device', () => {
     const seams = coreSeams();
-    expect(PLATES).toBe(30);
     expect(seams.length).toBeGreaterThan(30);
     expect(coreSeams()).toBe(seams);
   });

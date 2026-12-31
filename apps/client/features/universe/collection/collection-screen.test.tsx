@@ -31,7 +31,6 @@ jest.mock('../space/space-canvas', () => ({
 jest.mock('../space/load-space-renderer', () => ({
   loadSpaceRenderer: () => jest.requireActual<typeof FakeGpu>('../space/fake-space-gpu').fakeGpu.load(),
 }));
-const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 jest.mock('../../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: { status: 'signed_in', scope: mockScope } }),
@@ -42,14 +41,13 @@ jest.mock('expo-router', () => {
   return {
     useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
     useIsFocused: () => true,
-    useRouter: () => ({ navigate: mockNavigate, push: mockPush, canGoBack: () => false }),
+    useRouter: () => ({ navigate: jest.fn(), push: mockPush, canGoBack: () => false }),
     useLocalSearchParams: () => ({}),
   };
 });
 jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
 beforeEach(() => {
   resetFakeGpu();
-  mockNavigate.mockReset();
   mockPush.mockReset();
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });

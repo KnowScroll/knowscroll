@@ -35,7 +35,6 @@ export const SETTLED_SECONDS = 4;
 
 /** The steps that take time before you are inside, in order. */
 export const TIMED_STEPS = ['in', 'edge', 'pull', 'dive', 'plunge'] as const;
-const TIMED = TIMED_STEPS;
 export type TimedStep = (typeof TIMED_STEPS)[number];
 const FIXED_SECONDS: Readonly<Record<Exclude<TimedStep, 'in'>, number>> = {
   edge: EDGE_SECONDS,
@@ -93,7 +92,7 @@ export function stepSeconds(run: Pick<FallRun, 'plan'>, step: TimedStep): number
 
 /** The time from the start of the fall to the first moment inside. */
 function totalBeforeInside(run: Pick<FallRun, 'plan'>): number {
-  return TIMED.reduce((sum, step) => sum + stepSeconds(run, step), 0);
+  return TIMED_STEPS.reduce((sum, step) => sum + stepSeconds(run, step), 0);
 }
 
 const elapsedAt = (run: FallRun, t: number): number => Math.max(0, t - run.startedAt + run.skipped);
@@ -108,7 +107,7 @@ export function momentAt(run: FallRun, t: number): FallMoment {
   }
   if (run.reducedMotion) return { step: 'inside', seconds: SETTLED_SECONDS, q: 1 };
   let left = elapsedAt(run, t);
-  for (const step of TIMED) {
+  for (const step of TIMED_STEPS) {
     const length = stepSeconds(run, step);
     if (left < length) return { step, seconds: left, q: left / length };
     left -= length;
@@ -165,7 +164,10 @@ export function runAt(
       ? settled
       : { ...settled, startedAt: t - q * JET_SECONDS, leave: { startedAt: t - q * JET_SECONDS, to } };
   }
-  const before = TIMED.slice(0, TIMED.indexOf(step)).reduce((sum, each) => sum + stepSeconds(base, each), 0);
+  const before = TIMED_STEPS.slice(0, TIMED_STEPS.indexOf(step)).reduce(
+    (sum, each) => sum + stepSeconds(base, each),
+    0,
+  );
   return { ...base, skipped: before + q * stepSeconds(base, step) };
 }
 

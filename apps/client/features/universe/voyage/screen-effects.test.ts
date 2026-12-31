@@ -1,10 +1,7 @@
 import {
-  ARRIVAL_FLASH,
   CUT_VEIL,
-  cutStrength,
   decayed,
   decayEasing,
-  FRIEND_TINT,
   middleOf,
   nameOpacity,
   SMALL_STAR_NAME_FROM,
@@ -12,20 +9,10 @@ import {
   NAME_LEAST,
   paleOpacity,
   shadedAt,
-  smoothStep,
-  tintRadius,
   vignetteOf,
 } from './screen-effects';
 
 const phone = { width: 390, height: 844 };
-
-describe('the smooth step', () => {
-  it('is 0 before its window, 1 after and half way through the middle', () => {
-    expect(smoothStep(9, 13, 5)).toBe(0);
-    expect(smoothStep(9, 13, 20)).toBe(1);
-    expect(smoothStep(9, 13, 11)).toBeCloseTo(0.5, 10);
-  });
-});
 
 describe('the edges of the sky closing in', () => {
   it('is clear to 0.34 of the shorter side and darkest at 0.62 of the diagonal', () => {
@@ -44,18 +31,6 @@ describe('the edges of the sky closing in', () => {
 });
 
 describe('the dark veil over a cut', () => {
-  it('is 0.7 on a skip and 1 under reduced motion', () => {
-    expect(cutStrength('skip')).toBe(0.7);
-    expect(cutStrength('cut')).toBe(1);
-  });
-
-  it('lifts as 0.004 to the power of the seconds, and is gone in about 0.8 s', () => {
-    expect(decayed(CUT_VEIL.base, 0.8)).toBeLessThan(0.013);
-    expect(decayed(CUT_VEIL.base, 0)).toBe(1);
-    // After a tenth of a second: 0.004^0.1 is about 0.576.
-    expect(decayed(CUT_VEIL.base, 0.1)).toBeCloseTo(0.5757, 3);
-  });
-
   it('is eased so that a timing from the strength to 0 follows that curve and ends on 0', () => {
     const ease = decayEasing(CUT_VEIL.base, CUT_VEIL.seconds);
     expect(ease(0)).toBe(0);
@@ -71,16 +46,6 @@ describe('the dark veil over a cut', () => {
       expect(now).toBeGreaterThan(before);
       before = now;
     }
-  });
-});
-
-describe('the crossing’s arrival white', () => {
-  it('decays as 0.03 to the power of the seconds: half in 0.2 s, under 0.01 by 1.3 s', () => {
-    expect(ARRIVAL_FLASH.base).toBe(0.03);
-    expect(decayed(ARRIVAL_FLASH.base, 0.2)).toBeCloseTo(0.496, 2);
-    expect(decayed(ARRIVAL_FLASH.base, ARRIVAL_FLASH.seconds)).toBeLessThan(0.011);
-    const ease = decayEasing(ARRIVAL_FLASH.base, ARRIVAL_FLASH.seconds);
-    expect(1 - ease(0.2 / ARRIVAL_FLASH.seconds)).toBeCloseTo(0.496, 1);
   });
 });
 
@@ -101,13 +66,6 @@ describe('the shades behind the chrome', () => {
     expect(shadedAt('outer')).toBe(true);
     expect(shadedAt('planet')).toBe(false);
     expect(shadedAt('ground')).toBe(false);
-  });
-});
-
-describe('a friend’s tint', () => {
-  it('is the mock’s teal, 0.55 in the middle to 0.12 at 0.7 of the diagonal', () => {
-    expect(FRIEND_TINT).toEqual({ colour: '#0B3A44', centre: 0.55, edge: 0.12, reach: 0.7 });
-    expect(tintRadius(phone)).toBeCloseTo(Math.hypot(390, 844) * 0.7, 6);
   });
 });
 

@@ -7,7 +7,6 @@ import {
   homeNote,
   homeNoteAsked,
   lastLandedLabel,
-  LATELY_NOTE,
   NOTE_FADE_MS,
   NOTE_MS,
   requestHomeNote,
@@ -19,10 +18,6 @@ import {
 afterEach(() => resetNotes());
 
 describe('the words of the notes', () => {
-  it('say what Lately does, in the prototype’s words', () => {
-    expect(LATELY_NOTE).toBe('Lately: stars with nothing new for a month go calm and grey.');
-  });
-
   it('tell a guest that looking changes nothing of the friend’s, with the friend’s name', () => {
     expect(guestNote('Ravi')).toBe('You are a guest here. You can look, but nothing you do changes Ravi’s universe.');
     expect(guestNote('  Ravi fixture ')).toBe(

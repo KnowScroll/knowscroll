@@ -313,18 +313,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sub: { marginTop: 2 },
-  systemHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: spacing['2.5'],
-    paddingTop: 26,
-    paddingBottom: 10,
-    paddingHorizontal: 4,
-  },
-  first: { paddingTop: 20 },
-  systemName: { flexShrink: 1, minHeight: 44, justifyContent: 'center' },
-  systemTitle: { fontSize: 23, lineHeight: 27 },
   label: {
     flexDirection: 'row',
     justifyContent: 'space-between',
