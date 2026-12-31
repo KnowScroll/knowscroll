@@ -146,6 +146,8 @@ jobs:
         run: |
           node --test scripts/fixed-waits.test.mjs
           node scripts/fixed-waits.mjs
+      - name: The waiter for pull requests never says green too early
+        run: node --test scripts/wait/verdict.test.mjs
       - name: Server deploy tool decisions (ks plan, release tree and backup script tests)
         run: node --test ops/vps/tool/plan.test.ts ops/vps/tool/tree.test.ts ops/vps/backup/scripts.test.ts
       - name: v2.1 design export matches its recorded SHA-256 list
