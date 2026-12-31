@@ -271,7 +271,6 @@ export function sceneFixture(
   };
   /** The room stations this map's reads answer with; a test pushes some to see them drawn. */
   const stations: RoomStation[] = [];
-  const stationsOf = () => stations;
   /**
    * What the person's play reads answer with: nothing earned, no Orbit days and nothing to resume, until a test
    * sets some. `planets` names the topic of each planet, as Geography does.
@@ -361,7 +360,7 @@ export function sceneFixture(
           readId: body.readId,
           scope: { accountId: fixtureAccount.accountId, privacyEpoch: 1 },
           status: 'ready',
-          stations: stationsOf(),
+          stations,
         };
       if (path.endsWith('/geography/read')) {
         const asked = (body.selection ?? { kind: 'universe' }) as

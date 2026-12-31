@@ -10,12 +10,11 @@ import {
   type ViewProps,
 } from 'react-native';
 import { TapRing, usePlayerValue, useFeedValue } from './animation/animated';
-import { chromeAt as systemChrome } from './animation/enter-system';
-import { chromeAt as planetChrome, skyAt } from './animation/enter-planet';
-import { enterWorldFrame } from './animation/enter-world';
+import { tapRingAt } from './animation/easing';
+import { skyAt } from './animation/enter-planet';
 import { crossFadeAt } from './animation/step-up';
 import { GlobeLayer, WorldLayers } from './animation/planet-layers';
-import type { StepAnimation, UniverseAnimation } from './animation/use-universe-animation';
+import type { UniverseAnimation } from './animation/use-universe-animation';
 import { globePlacement } from './planet/planet-globe';
 import { PlanetStage } from './planet/planet-stage';
 import { SpaceStage } from './space/space-stage';
@@ -413,6 +412,9 @@ const worldSceneOf = (size: Size) => ({ screen: size, globe: globeOf(size) });
 
 type FeedRead = NonNullable<Parameters<typeof useFeedValue>[1]>;
 
+const tapOpacityAt = (t: number): number => tapRingAt(t).opacity;
+const tapScaleAt = (t: number): number => tapRingAt(t).scale;
+
 /**
  * The one ring that opens and fades where the tap that started an animation touched (design: "Tap ring"). It
  * follows the tapped body: the system or planet the renderer projects each frame, or the globe.
@@ -420,29 +422,14 @@ type FeedRead = NonNullable<Parameters<typeof useFeedValue>[1]>;
 function TapRingLayer({ animation, size }: { animation: UniverseAnimation; size: Size }) {
   const kind = animation.active?.kind;
   const { width, height } = size;
-  const opacity = usePlayerValue(
-    animation.player,
-    useMemo(() => (t: number) => tapRingAt(kind, { width, height }, t).opacity, [kind, width, height]),
-    0,
-  );
-  const scale = usePlayerValue(
-    animation.player,
-    useMemo(() => (t: number) => tapRingAt(kind, { width, height }, t).scale, [kind, width, height]),
-    1,
-  );
+  const opacity = usePlayerValue(animation.player, tapOpacityAt, 0);
+  const scale = usePlayerValue(animation.player, tapScaleAt, 1);
   const globe = globeOf({ width, height });
   const readX = useMemo<FeedRead>(() => (frame) => (frame.planet ?? frame.system)?.x, []);
   const readY = useMemo<FeedRead>(() => (frame) => (frame.planet ?? frame.system)?.y, []);
   const x = useFeedValue(animation.feed, readX, kind === 'enter-world' ? globe.x : width / 2);
   const y = useFeedValue(animation.feed, readY, kind === 'enter-world' ? globe.y : height / 2);
   return <TapRing x={x} y={y} opacity={opacity} scale={scale} />;
-}
-
-/** The tap ring of an animation at `t`: opacity and scale. */
-function tapRingAt(kind: StepAnimation['kind'] | undefined, size: Size, t: number): { opacity: number; scale: number } {
-  if (kind === 'enter-system') return systemChrome(t).tapRing;
-  if (kind === 'enter-planet' || kind === 'enter-planet-rings') return planetChrome(t).tapRing;
-  return enterWorldFrame(t, worldSceneOf(size)).tapRing;
 }
 
 const styles = StyleSheet.create({ stage: { flex: 1, overflow: 'hidden' } });

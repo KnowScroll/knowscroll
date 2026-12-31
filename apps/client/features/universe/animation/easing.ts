@@ -21,6 +21,12 @@ export function smootherstep(value: number): number {
 /** Ease-out cubic of a value scaled to 0..1: things that appear. */
 export const easeOut = (value: number): number => 1 - Math.pow(1 - clamp01(value), 3);
 
+/** The one ring that opens and fades where the tap that started an animation touched (design: "Tap ring", 0.5 to 0.6 s). */
+export function tapRingAt(t: number): { opacity: number; scale: number } {
+  const ring = clamp01(t / 0.6);
+  return { opacity: t < 0.6 ? 0.9 * (1 - ring) : 0, scale: 1 + 2.2 * easeOut(ring) };
+}
+
 /**
  * A distance that shrinks a lot moves on a log curve, d0 * (d1 / d0)^e, so speed feels even from far to
  * near. Both distances must be positive.

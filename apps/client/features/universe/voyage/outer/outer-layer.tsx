@@ -142,7 +142,7 @@ export interface OuterLayerProps {
   } | null;
   /** The field's offset in px. It moves everything in the layer, your universe included. */
   readonly pan: Point;
-  /** Every friend, in the order they take their places (`orderFriends`); the layer draws the ones in view, at most ten. */
+  /** Every friend, in the order they take their places; the layer draws the ones in view, at most ten. */
   readonly friends: readonly OuterFriend[];
   readonly viewport: Viewport;
   /** Friend buttons are mounted only while true, so a half-made pinch or a flight never starts a film. */

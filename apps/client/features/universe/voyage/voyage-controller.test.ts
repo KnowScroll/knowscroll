@@ -4,7 +4,9 @@ import type { UniverseMapSession } from '../universe-session';
 import { climbOneStop } from './ladder';
 import type { VoyageControl } from './voyage-control';
 import { touchEvent, type Touch } from './voyage-touch.fixture';
-import { createVoyageController, descend, homeOf, type VoyageInputs } from './voyage-controller';
+import { descend } from './descent';
+import { homeOf } from './ship-parking';
+import { createVoyageController, type VoyageInputs } from './voyage-controller';
 
 /** The control the controller hands its renderer: the tests step its frames by hand. */
 let mockControl: VoyageControl | undefined;

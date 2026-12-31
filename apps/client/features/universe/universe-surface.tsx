@@ -403,7 +403,7 @@ export function UniverseSurface({
           </StageRoomContext>
           {friendScrim}
           {/* The empty universe's core and sparks, over the sky and under the header and the rest of the chrome. */}
-          {emptySky && !simple ? (
+          {emptySky ? (
             <EmptySky
               reducedMotion={state.reducedMotion}
               bottomInset={bottomInset}

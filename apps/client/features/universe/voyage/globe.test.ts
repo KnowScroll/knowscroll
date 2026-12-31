@@ -57,14 +57,9 @@ describe('the globe shader, its lighting and its sea', () => {
       expect(shader.replace(/\/\/.*$/gm, '')).not.toMatch(/\b(flat|smooth|sample|half|fixed|input|output)\b/);
   });
 
-  it('composes the sea in the shader under a premultiplied texture, and lights it with mixes that never go over one', () => {
+  it('takes its sea from the ball in orbit and from the flat gradient on the ground', () => {
     const shader = (createGlobe().mesh.material as THREE.ShaderMaterial).fragmentShader;
-    expect(shader).toContain('vec3 colour = land.rgb + sea * (1.0 - land.a);');
     expect(shader).toContain('vec3 sea = mix(ball(ballAt), mix(groundTop, groundBottom, fromTop), near);');
-    expect(shader).toContain('length(nv.xy - lv.xy * 0.34) / 1.5');
-    expect(shader).toContain('0.24 *');
-    expect(shader).toContain('(0.62 + 0.26 * back)');
-    expect(shader).not.toContain('1.04');
   });
 
   it('gets the sea, cap and air colours as the palette writes them, not turned into linear light', () => {

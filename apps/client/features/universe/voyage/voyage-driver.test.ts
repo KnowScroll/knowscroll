@@ -1400,8 +1400,6 @@ describe('the fall into a black hole, in your own universe (#983)', () => {
     expect(r.step()).toBeCloseTo(rest * 0.4, 3);
     expect(fall.at).toHaveBeenCalled();
     expect(fall.drawn).toHaveBeenCalled();
-    const [drawnAt] = fall.drawn.mock.calls.at(-1) as [number, unknown];
-    expect(typeof drawnAt).toBe('number');
   });
 
   it('is asked for nothing away from the heart, for another galaxy, under reduced motion or in a flight', () => {

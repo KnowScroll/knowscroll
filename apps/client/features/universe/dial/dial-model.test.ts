@@ -126,11 +126,9 @@ describe('filters and search narrow the wheel and never change what exists', () 
 
   it('planet search looks in the current system first, and Everywhere widens it', () => {
     const current = systems.find((system) => system.id === 's-ml');
-    const near = searchPlanets(places, systems, current, 'en', false);
-    expect(near.here.map((match) => match.planet.name)).toEqual(['Attention', 'Inference & serving']);
-    expect(near.elsewhere).toEqual([]);
-    const wide = searchPlanets(places, systems, current, 'en', true);
-    expect(wide.elsewhere.map((match) => `${match.planet.name} in ${match.system.name}`)).toEqual([
+    const found = searchPlanets(places, systems, current, 'en');
+    expect(found.here.map((match) => match.planet.name)).toEqual(['Attention', 'Inference & serving']);
+    expect(found.elsewhere.map((match) => `${match.planet.name} in ${match.system.name}`)).toEqual([
       'Energy in Climate',
     ]);
   });
@@ -142,6 +140,6 @@ describe('filters and search narrow the wheel and never change what exists', () 
       ['here', 'hueShift', 'hypothetical', 'id', 'name', 'regions', 'rings', 'type'].sort(),
     );
     expect(ml.planets[1]!.regions).toBe(index.regions.get('p-inf')!.length);
-    expect(searchPlanets(places, systems, ml, 'deployment', true).here).toEqual([]);
+    expect(searchPlanets(places, systems, ml, 'deployment').here).toEqual([]);
   });
 });

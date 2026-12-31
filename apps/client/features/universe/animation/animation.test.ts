@@ -1,6 +1,6 @@
 import { FIELD_OF_VIEW, rigPose, type CameraPose } from '../space/camera-rig';
 import type { FrameScheduler } from '../space/render-loop';
-import { clamp01, easeOut, logLerp, smootherstep, smoothstep } from './easing';
+import { clamp01, easeOut, logLerp, smootherstep, smoothstep, tapRingAt } from './easing';
 import {
   cameraAt as enterPlanetCameraAt,
   ENTER_PLANET,
@@ -280,9 +280,9 @@ describe('entering a system', () => {
   });
 
   it('shows one tap ring that opens and fades inside 0.6 s', () => {
-    expect(enterSystemFrame(0, scene).chrome.tapRing.opacity).toBeCloseTo(0.9, 6);
-    expect(enterSystemFrame(0.3, scene).chrome.tapRing.scale).toBeGreaterThan(2);
-    expect(enterSystemFrame(0.6, scene).chrome.tapRing.opacity).toBe(0);
+    expect(tapRingAt(0).opacity).toBeCloseTo(0.9, 6);
+    expect(tapRingAt(0.3).scale).toBeGreaterThan(2);
+    expect(tapRingAt(0.6).opacity).toBe(0);
   });
 });
 

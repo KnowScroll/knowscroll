@@ -138,15 +138,14 @@ export interface PlanetMatch {
 }
 
 /**
- * Planets matching a typed name (O4): the current system's first, and with `everywhere` the planets
- * of every system. The rest of the planets stay on the dial, faded.
+ * Planets matching a typed name (O4): the current system’s, and apart from them those of the other
+ * systems. The rest of the planets stay on the dial, faded.
  */
 export function searchPlanets(
   places: readonly UniversePlace[],
   systems: readonly DialSystem[],
   current: DialSystem | undefined,
   query: string,
-  everywhere: boolean,
 ): { readonly here: readonly PlanetMatch[]; readonly elsewhere: readonly PlanetMatch[] } {
   const owner = new Map(
     systems.flatMap((system) => system.planets.map((planet) => [planet.id, { planet, system }] as const)),
@@ -159,5 +158,5 @@ export function searchPlanets(
     });
   const here = found.filter((match) => match.system.id === current?.id);
   const elsewhere = found.filter((match) => match.system.id !== current?.id);
-  return { here, elsewhere: everywhere ? elsewhere : [] };
+  return { here, elsewhere };
 }

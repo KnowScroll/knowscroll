@@ -3,7 +3,8 @@ import type { UniverseMapSession } from '../universe-session';
 import { createOuterStop, type OuterStop } from './outer/outer-stop';
 import { fingersOn } from './voyage-touch.fixture';
 import type { UniverseOnScreen, VoyageControl } from './voyage-control';
-import { createVoyageController, homeOf, type VoyageInputs } from './voyage-controller';
+import { homeOf } from './ship-parking';
+import { createVoyageController, type VoyageInputs } from './voyage-controller';
 
 /** The control the controller hands its renderer: the tests step its frames by hand. */
 let mockControl: VoyageControl | undefined;

@@ -72,14 +72,12 @@ void main(){ vec3 col = mix(c0, c1, smoothstep(0.0, 0.8, vU)); gl_FragColor = ve
 /** Builds the rocket, hidden, with its light at `light` (up and to the left of the camera, so it always reads). */
 export function makeRocket(context: SceneContext, light: THREE.Vector3): Rocket {
   const group = new THREE.Group();
-  const body = new THREE.Group();
-  group.add(body);
   const lathe = (points: readonly [number, number][]) =>
     new THREE.LatheGeometry(
       points.map(([x, y]) => new THREE.Vector2(x, y)),
       28,
     );
-  body.add(
+  group.add(
     new THREE.Mesh(
       lathe([
         [0, -0.38],
@@ -94,31 +92,31 @@ export function makeRocket(context: SceneContext, light: THREE.Vector3): Rocket 
   );
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.22, 24), paint(ORANGE, context, light));
   nose.position.y = 0.4;
-  body.add(nose);
+  group.add(nose);
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.03, 10, 28), paint(ORANGE, context, light));
   band.rotation.x = Math.PI / 2;
   band.position.y = -0.1;
-  body.add(band);
+  group.add(band);
   for (let fin = 0; fin < 3; fin += 1) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.17), paint(ORANGE, context, light));
     const angle = (fin * Math.PI * 2) / 3;
     mesh.position.set(Math.cos(angle) * 0.2, -0.27, Math.sin(angle) * 0.2);
     mesh.rotation.y = -angle;
-    body.add(mesh);
+    group.add(mesh);
   }
   const window = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), paint(BLUE, context, light));
   window.position.set(0, 0.14, 0.17);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 20), paint(CREAM, context, light));
   rim.position.copy(window.position);
-  body.add(window, rim);
+  group.add(window, rim);
   const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.07, 18), paint(NOZZLE, context, light));
   nozzle.position.y = -0.42;
-  body.add(nozzle);
+  group.add(nozzle);
   // Two short cones out of the nozzle, no trail: an outer flame orange to pink, a hot core white to yellow.
   const outer = flame(0.1, 0.72, new THREE.Color(1, 0.55, 0.15), new THREE.Color(1, 0.6, 0.75));
   const core = flame(0.062, 0.4, new THREE.Color(1, 1, 1), new THREE.Color(1, 0.85, 0.3));
   for (const part of [outer, core]) part.position.y = -0.45;
-  body.add(outer, core);
+  group.add(outer, core);
   group.visible = false;
 
   const up = new THREE.Vector3(0, 1, 0);
