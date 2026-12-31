@@ -62,6 +62,8 @@ const compositionRoots = [
   '^apps/worker/src/journey-operator\\.ts$',
   // The reconciliation marks every topic with support dirty through Personal Context's adapter (#674, D-416).
   '^apps/worker/src/geography-operator\\.ts$',
+  // The access commands make an admin of feature control and report who has each feature (#1132, D-522).
+  '^apps/worker/src/access-operator\\.ts$',
   // The rooms operator writes an engine room's cast and hides a message, removes a person or closes the room (D-051, v6 5.2).
   '^apps/worker/src/rooms-operator\\.ts$',
   '^apps/worker/src/matchmaker-operator\\.ts$',
