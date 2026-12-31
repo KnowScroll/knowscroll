@@ -84,11 +84,16 @@ export function CoverFeed({
       <View style={styles.announcer} accessibilityLiveRegion="polite">
         <Text variant="uiS">{`Cover ${String(hand.index + 1)} of ${String(hand.offers.length)}: ${offer.metadata.title}`}</Text>
       </View>
-      {waiting ? (
-        <OpeningLine label={state.phase === 'activating' ? 'Opening the Scroll' : 'Finding more covers'} />
-      ) : null}
+      {waiting ? <OpeningLine label={waitingFor(state)} /> : null}
     </View>
   );
+}
+
+/** After the last Scroll a Reel comes, and it opens at once. */
+function waitingFor({ phase, outcome }: EncounterState): string {
+  if (phase !== 'activating') return 'Finding more covers';
+  const reel = outcome?.status === 'ready' && outcome.offer.metadata.kind === 'reel';
+  return reel ? 'Opening a Reel' : 'Opening the Scroll';
 }
 
 const styles = StyleSheet.create({

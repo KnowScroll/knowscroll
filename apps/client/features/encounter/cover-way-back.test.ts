@@ -4,6 +4,7 @@ import { harness, type OfferSpec } from './encounter-session.fixture';
 /** The way back over the covers of Explore (D-541), over a labelled CI fixture that deals on as the server does. */
 const live: ReturnType<typeof harness>[] = [];
 afterEach(() => {
+  jest.restoreAllMocks();
   for (const h of live.splice(0)) h.scope.end();
 });
 const COVERS: OfferSpec[] = ['cover', 'cover', 'cover'];
@@ -29,9 +30,13 @@ async function explore(first: OfferSpec[] = COVERS) {
     for (let step = 0; step < times; step += 1) expect(h.session.previousCover()).toBe(true);
   };
   const sent = (path: string) => h.calls.filter((call) => call.path === `/v1/experience/${path}`);
+  const told = () =>
+    h.calls
+      .flatMap(({ body }) => (body.passes as { offerId: string }[] | undefined) ?? [])
+      .map(({ offerId }) => offerId);
   h.session.open({ kind: 'discover' });
   await inPhase(first[0] === 'cover' ? 'covers' : 'active');
-  return { ...h, inPhase, covers, upTitle, down, up, sent };
+  return { ...h, inPhase, covers, upTitle, down, up, sent, told };
 }
 
 it('goes back through every cover that was shown, and down again, without asking for anything', async () => {
@@ -161,11 +166,144 @@ it('tells once that a cover was passed, also when the person comes by again', as
   await h.down(3);
   h.up(3);
   await h.down(6);
-  const told = h.sent('open').flatMap(({ body }) => (body.passes as { offerId: string }[] | undefined) ?? []);
-  expect(told.map(({ offerId }) => offerId)).toEqual(
+  expect(h.told()).toEqual(
     h
       .covers()
       .offers.slice(0, 6)
       .map(({ offerId }) => offerId),
   );
+});
+
+it('tells once that a cover was passed, also when it was told as another one opened', async () => {
+  const h = await explore();
+  await h.down(1);
+  h.session.openCover();
+  await h.inPhase('active');
+  h.session.back();
+  h.up(1);
+  await h.down(3);
+  expect(h.told()).toEqual([0, 2].map((index) => h.covers().offers[index]!.offerId));
+});
+
+it('never tells that a cover was passed once its Scroll was opened by name', async () => {
+  const h = await explore();
+  await h.down(3);
+  h.up(1);
+  h.session.openCover();
+  await h.inPhase('active');
+  h.session.goToCoverAfter(h.session.getState().entry!);
+  const { offerId } = h.covers().offers[3]!;
+  h.session.openCover();
+  await h.inPhase('active');
+  h.session.back();
+  await h.down(3);
+  expect(h.told()).not.toContain(offerId);
+});
+
+it('tells of a cover that was first seen on the way back', async () => {
+  const h = await explore();
+  const start = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+  h.session.setForeground(false);
+  clock.mockReturnValue(start + 15 * 60_000);
+  h.session.setForeground(true);
+  await waitFor(() => expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 3 } }));
+  h.up(2);
+  await h.down(5);
+  expect(h.told()).toEqual(expect.arrayContaining([1, 2].map((index) => h.covers().offers[index]!.offerId)));
+});
+
+it('goes back from the next subject to the Scroll that was read, to its cover, and to every cover before', async () => {
+  const h = await explore();
+  await h.down(2);
+  const last = h.upTitle();
+  h.session.openCover();
+  await h.inPhase('active');
+  const scroll = h.session.getState().entry!;
+  h.session.navigate({ mode: 'vertical', direction: 'next' });
+  await h.inPhase('covers');
+  expect(h.session.previousCover()).toBe(true);
+  expect(h.session.getState().entry).toBe(scroll);
+  expect(h.session.back()).toBe(true);
+  expect(h.upTitle()).toBe(last);
+  h.up(2);
+  expect(h.covers().index).toBe(0);
+  expect(h.session.canBack()).toBe(false);
+});
+
+it('goes back from covers over a Reel to the Reel, and from there to the last cover before it', async () => {
+  const h = await explore();
+  await h.down(2);
+  const last = h.upTitle();
+  h.setOffers(['reel']);
+  h.session.nextCover();
+  await h.inPhase('active');
+  h.setOffers(COVERS);
+  h.session.navigate({ mode: 'vertical', direction: 'next' });
+  await h.inPhase('covers');
+  h.up(1);
+  expect(h.session.getState().entry!.kind).toBe('reel');
+  expect(h.session.back()).toBe(true);
+  expect(h.upTitle()).toBe(last);
+});
+
+it('goes back to the last cover when nothing more is ready', async () => {
+  const h = await explore();
+  await h.down(2);
+  h.withdrawAll();
+  h.session.nextCover();
+  await h.inPhase('exhausted');
+  expect(h.session.canBack()).toBe(true);
+  expect(h.session.back()).toBe(true);
+  expect(h.session.getState()).toMatchObject({ phase: 'covers', covers: { index: 2 } });
+});
+
+it('asks for a Scroll by name when the server refuses its offer', async () => {
+  const h = await explore();
+  const { assetId, assetRevision } = h.covers().offers[0]!;
+  h.refuseOffers();
+  h.session.openCover();
+  await h.inPhase('active');
+  expect(h.sent('open').at(-1)!.body.target).toEqual({ kind: 'return', assetId, assetRevision });
+  expect(h.session.getState().entry!.offer.assetId).toBe(assetId);
+});
+
+it('keeps every cover when a Scroll could not be opened, and is gone when it is tried again', async () => {
+  const h = await explore();
+  await h.down(4);
+  h.up(4);
+  const { offers } = h.covers();
+  h.setOpenFailure(true);
+  h.session.openCover();
+  await h.inPhase('offline');
+  h.setOpenFailure(false);
+  h.withdraw(offers[0]!.assetId);
+  h.session.retry();
+  await h.inPhase('covers');
+  expect(h.covers()).toMatchObject({ index: 6 });
+  expect(h.covers().offers.slice(0, 6)).toEqual(offers);
+});
+
+it('asks once, and not again and again, when the Reel after the last cover is refused', async () => {
+  const h = await explore();
+  await h.down(2);
+  h.setOffers(['reel']);
+  h.setActivationProblem('OFFER_UNAVAILABLE');
+  h.session.nextCover();
+  await h.inPhase('stale');
+  expect(h.sent('activate')).toHaveLength(1);
+});
+
+it('opens the next cover after a Like that failed in the Scroll before', async () => {
+  const h = await explore();
+  h.session.openCover();
+  await h.inPhase('active');
+  h.setActionFailure(true);
+  h.session.act('like');
+  await waitFor(() => expect(h.session.getState()).toMatchObject({ actionFailed: true, actionPending: false }));
+  h.session.back();
+  expect(h.session.getState().actionFailed).toBe(false);
+  await h.down(1);
+  expect(h.session.openCover()).toBe(true);
+  await h.inPhase('active');
 });

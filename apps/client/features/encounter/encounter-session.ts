@@ -75,6 +75,8 @@ export interface EncounterState {
   readonly choices?: readonly EncounterOffer[];
   /** The hand of Scroll covers on screen (#745), or none. Nothing in it is opened until the person taps a cover. */
   readonly covers?: CoverHand;
+  /** While nothing more is ready: the covers after which that was so. Back leads to them. */
+  readonly stoppedAfter?: CoverHand | undefined;
   readonly actionPending?: boolean;
   readonly actionFailed?: boolean;
   /** The ready Reel or Scroll the person asked for and opened from its notice; the encounter says so (E07). */
@@ -111,8 +113,8 @@ interface Work {
    * hand: over the entry on screen, or over nothing, as the first page there is.
    */
   deal?: 'over_entry' | 'over_nothing' | { readonly hand: CoverHand };
-  /** Opening this cover of a hand; or what came instead of more covers, after this one. */
-  fromCover?: NonNullable<EncounterEntry['fromCover']>;
+  /** Opening the cover that is up in this hand. */
+  fromCover?: CoverHand;
   /** What opening it reports: how long its cover was on screen, and covers passed before it. */
   coverReport?: { readonly coverMs: number; readonly passes: readonly CoverPass[] };
   uncertain?: boolean;
@@ -129,9 +131,13 @@ interface Work {
 /** Phases a Scroll keeps the screen through: read, or left while the next one opens. */
 const SCROLL_ON_SCREEN: ReadonlySet<EncounterPhase> = new Set(['active', 'opening', 'ready_offer', 'activating']);
 
+/** The cover an entry comes from: the one that was opened, or the last one, when no Scroll was left and a Reel came after it. */
+const coverOf = (work: Work | undefined): CoverHand | undefined =>
+  work?.fromCover ?? (typeof work?.deal === 'object' ? work.deal.hand : undefined);
+const placeOf = (hand: CoverHand) => ({ handId: hand.id, index: hand.index });
 const originOf = (work: Work | undefined): EntryOrigin => ({
   fromKeep: work?.keep !== undefined,
-  ...(work?.fromCover ? { fromCover: work.fromCover } : {}),
+  ...(coverOf(work) ? { fromCover: placeOf(coverOf(work)!) } : {}),
   // Both the offer's original producer and activation must belong to this generation.
   ...(work?.commandFields?.recordingGeneration !== undefined &&
   work.activationBody?.recordingGeneration === work.commandFields.recordingGeneration
@@ -159,8 +165,8 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   let latestSession: { sessionId: string; intentRevision: number } | undefined;
   /** The last decision that offered anything. "More covers" goes on from it, while nothing else moved the session on. */
   let latestDecision: ReadyOutcome | undefined;
-  /** A cover's offer turned out spent: once the failed open has unwound, a fresh hand is dealt. */
-  let redealAfterRun = false;
+  /** What is done in place of an open that the server refused. It starts once that open has unwound. */
+  let instead: (() => void) | undefined;
   let contextSerial = 0;
   const valid = () => live && scope.active;
   const publish = (patch: Partial<EncounterState> = {}) => {
@@ -299,12 +305,13 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (outcome.status !== 'ready') {
         current.keep?.handle?.release();
         work = undefined;
+        const { fromCover, deal } = current;
         // The Scroll of an earlier cover is gone since: others come in its place.
-        if (current.fromCover) {
-          redealAfterRun = true;
-          return;
+        if (fromCover) instead = () => moreAfter(fromCover);
+        else {
+          const stoppedAfter = typeof deal === 'object' ? deal.hand : undefined;
+          publish({ phase: outcome.status, outcome, covers: undefined, stoppedAfter });
         }
-        publish({ phase: outcome.status, outcome, covers: undefined });
         return;
       }
       publish({ phase: 'ready_offer', outcome });
@@ -317,8 +324,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
         dealHand(outcome, covered, current);
         return;
       }
-      // No Scroll was left, so a Reel came after the last cover: Back from it leads to that cover.
-      if (typeof current.deal === 'object') current.fromCover = placeOf(current.deal.hand);
       // Prepared offers cannot activate while the tab/app is backgrounded.
       if (!foreground) return;
       history.park();
@@ -403,16 +408,16 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       }
       if (current.keep && valid() && work === current) publish({ phase: 'keep_blocked', covers: undefined });
       else if (current.fromCover && valid() && work === current && spentOffer(error)) {
-        // The cover outlived its offer (or the session moved on in another tab): deal a fresh hand, never "path changed".
+        // The cover outlived its offer: its Scroll is asked for by name, and others come when that is refused too. Never "path changed".
+        const { fromCover, coverReport } = current;
         work = undefined;
-        redealAfterRun = true;
+        instead = () => (coverReport ? openByName(fromCover) : moreAfter(fromCover));
       } else fail(error);
     } finally {
       busy = false;
-      if (redealAfterRun) {
-        redealAfterRun = false;
-        moreCovers();
-      }
+      const next = instead;
+      instead = undefined;
+      next?.();
     }
   }
   /**
@@ -442,7 +447,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   function spentOffer(error: unknown) {
     return apiProblem(error)?.code === 'OFFER_UNAVAILABLE';
   }
-  const placeOf = (hand: CoverHand) => ({ handId: hand.id, index: hand.index });
   /** Shows the Scroll offers of a system-chosen move as covers; the entry on screen is put down, not left. */
   function dealHand(outcome: ReadyOutcome, offers: readonly CoveredOffer[], { commandFields, deal }: Work) {
     work = undefined;
@@ -481,10 +485,16 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   function coverBefore(
     entry: EncounterEntry | undefined,
   ): { readonly hand: CoverHand; readonly index: number } | undefined {
-    const hand = hands.last();
-    return hand !== undefined && entry?.fromCover?.handId === hand.id
-      ? { hand, index: entry.fromCover.index }
-      : undefined;
+    if (!entry?.fromCover) return undefined;
+    const hand = hands.find(entry.fromCover.handId);
+    return hand && { hand, index: entry.fromCover.index };
+  }
+  /** The cover that Back leads to from what is on screen: also from the page that says that nothing more is ready. */
+  function coverToReturnTo(): ReturnType<typeof coverBefore> {
+    const { phase, stoppedAfter } = state;
+    if ((phase === 'exhausted' || phase === 'pending') && stoppedAfter)
+      return { hand: stoppedAfter, index: stoppedAfter.index };
+    return coverBefore(history.current());
   }
   /** The cover after the one this Scroll was opened from: it can be shown without asking the server. */
   function coverAfter(entry: EncounterEntry): ReturnType<typeof coverBefore> {
@@ -493,13 +503,14 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     const index = before.index + 1;
     return index < before.hand.offers.length ? { hand: before.hand, index } : undefined;
   }
-  /** To a cover from the entry that was opened from it or came after it, with the rest of its hand. */
+  /** To a cover from what came after it, with the rest of its hand. */
   function toCover({ hand, index }: NonNullable<ReturnType<typeof coverBefore>>) {
     // Step back over the Scroll to the entry the hand was dealt over, so leaving the covers later lands there.
     if (hand.origin !== undefined && history.list().at(-2)?.exposureId === hand.origin) history.back();
     else history.park();
     checkpoint.release();
     contextSerial += 1;
+    actions.giveUp();
     publish({ phase: 'covers', outcome: undefined, covers: hands.turnTo(hand, index) });
     clockCover();
     return true;
@@ -508,8 +519,8 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
   const onFirstScroll = () =>
     history.current()?.kind === 'scroll' && SCROLL_ON_SCREEN.has(state.phase) && state.covers === undefined;
   /**
-   * Back from the first Scroll: the covers. The hand it was opened from is often gone (a move to a new subject deals another one), so
-   * these are the last covers dealt, or fresh ones. Nothing lies behind them: Back must not lead into the Scroll that was just left.
+   * Back from a first Scroll that did not come from a cover (from Keep, a link): the last covers dealt, or fresh ones. Nothing lies behind
+   * them: Back must not lead into the Scroll that was just left.
    */
   function toTopicPage() {
     if (!onFirstScroll()) return false;
@@ -523,19 +534,24 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     return true;
   }
   /**
-   * More covers after the ones on screen, without opening any of them (#748): the request names the session's last decision, so
-   * the server deals Scrolls this session has not dealt, and carries the covers passed since the last report. `way` is how
-   * the cover on screen was left, when moving on passes it.
+   * More covers after these, without opening any of them (#748): the request names the session's last decision, so the server
+   * deals Scrolls this session has not dealt, and carries the covers passed since the last report.
    */
-  function moreCovers(way?: CoverPass['way']) {
-    if (!free()) return false;
-    const shown = state.covers;
-    if (way) hands.pass(shown, way);
-    else hands.stopClock();
-    if (!shown) return deal('over_entry');
+  function moreAfter(hand: CoverHand) {
     const goesOn = latestDecision !== undefined && latestDecision.intentRevision === latestSession?.intentRevision;
     const after = goesOn ? { decisionId: latestDecision!.decisionId, format: 'scroll' as const } : undefined;
-    return deal({ hand: shown }, after && { after, passes: hands.takePasses() });
+    return deal({ hand }, after && { after, passes: hands.takePasses() });
+  }
+  /** More covers after the ones on screen. `way` is how the one that is up was left. */
+  function moreCovers(shown: CoverHand, way: CoverPass['way']) {
+    if (!free()) return false;
+    hands.pass(shown, way);
+    return moreAfter(shown);
+  }
+  /** Opens the Scroll of a cover without its offer. */
+  function openByName(hand: CoverHand) {
+    const { assetId, assetRevision } = hand.offers[hand.index]!;
+    begin(openCommand({ kind: 'return', assetId, assetRevision }), { fromCover: hand });
   }
   const begin = (
     command: Work['command'],
@@ -855,8 +871,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       const picked = shown.offers[shown.index]!;
       hands.openShown(shown);
       if (!hands.canOpen(shown, latestSession)) {
-        const { assetId, assetRevision } = picked;
-        begin(openCommand({ kind: 'return', assetId, assetRevision }), { fromCover: placeOf(shown) });
+        openByName(shown);
         return true;
       }
       const { outcome, commandFields } = dealOf(shown);
@@ -866,7 +881,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       begin(() => Promise.resolve(outcome), {
         outcome: { ...outcome, offer: picked, bufferedOffers: others },
         ...(commandFields ? { commandFields } : {}),
-        fromCover: placeOf(shown),
+        fromCover: shown,
         coverReport: { coverMs, passes: hands.takePasses() },
       });
       return true;
@@ -875,7 +890,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     nextCover() {
       const shown = state.covers;
       if (!shown || shown !== hands.last()) return false;
-      return shown.index < shown.offers.length - 1 ? showCover(shown.index + 1) : moreCovers('more_covers');
+      return shown.index < shown.offers.length - 1 ? showCover(shown.index + 1) : moreCovers(shown, 'more_covers');
     },
     /** The one before: a cover, or, before the first of them, the Reel or Scroll that they were dealt over. */
     previousCover() {
@@ -895,8 +910,6 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (after) toCover(after);
       else navigate({ mode: 'vertical', direction: 'next' });
     },
-    /** More covers after the last one, the cover on screen passed by asking. */
-    moreCovers: () => moreCovers('more_covers'),
     requests,
     openRequest(mode: RequestMode = 'topic', anchor?: AskAnchor) {
       if (!valid() || state.phase !== 'active' || busy || work || actions.running()) return;
@@ -984,7 +997,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       // Re-entering the route resumes a prepared offer, never an uncertain command automatically.
       if (value && work && !busy && state.phase === 'ready_offer') void run();
       // A person who comes back to old covers finds new ones after them.
-      if (returning && state.covers && !work && !busy && hands.isOld(state.covers)) moreCovers('left');
+      if (returning && state.covers && !work && !busy && hands.isOld(state.covers)) moreCovers(state.covers, 'left');
     },
     bindSurface(entry: EncounterEntry, surface: NonNullable<EncounterEntry['surface']>) {
       if (valid() && !entry.disposed && foreground && history.current() === entry) {
@@ -1017,7 +1030,14 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     done() {
       requests.visible(false);
       history.park();
-      publish({ phase: 'exhausted', outcome: undefined, overlay: false, overlayOwner: undefined, covers: undefined });
+      publish({
+        phase: 'exhausted',
+        outcome: undefined,
+        overlay: false,
+        overlayOwner: undefined,
+        covers: undefined,
+        stoppedAfter: undefined,
+      });
     },
     back() {
       if (!valid()) return false;
@@ -1049,7 +1069,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       }
       if (work || busy) return false;
       if (state.covers) return leaveCovers();
-      const cover = coverBefore(history.current());
+      const cover = coverToReturnTo();
       if (cover) return toCover(cover);
       if (!history.back()) return toTopicPage();
       checkpoint.release();
@@ -1107,7 +1127,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       if (state.choices !== undefined) return true;
       // On covers, Back is Explore's only when there is an entry the hand was dealt over to return to.
       if (state.covers !== undefined) return state.covers.origin !== undefined;
-      if (coverBefore(history.current())) return true;
+      if (coverToReturnTo()) return true;
       return (regionOrigin ? !regionOrigin.returned : history.canBack()) || onFirstScroll();
     },
     end,

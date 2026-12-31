@@ -46,7 +46,7 @@ export function createEntryActions(host: EntryActionsHost) {
         result.kind !== input.kind
       )
         throw new Error('action_lineage');
-      action = undefined;
+      if (action === pending) action = undefined;
       entry.context = {
         ...entry.context,
         actions:
@@ -62,7 +62,7 @@ export function createEntryActions(host: EntryActionsHost) {
     } catch {
       if (!valid()) return;
       entry.context = { ...entry.context, actions: before };
-      publish({ actionFailed: true }); // Unknown outcome retains exactly the same command for retry.
+      publish({ actionFailed: action === pending }); // Unknown outcome retains exactly the same command for retry.
     } finally {
       actionRunning = false;
       if (valid()) publish({ actionPending: false });
@@ -103,6 +103,11 @@ export function createEntryActions(host: EntryActionsHost) {
     },
     retry() {
       void run();
+    },
+    /** The person left the page that shows it and its retry. What the server made of it is seen when the entry opens again. */
+    giveUp() {
+      action = undefined;
+      publish({ actionFailed: false });
     },
     end() {
       action = undefined;

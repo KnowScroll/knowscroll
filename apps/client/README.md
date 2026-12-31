@@ -201,7 +201,7 @@ so nothing is recorded, until Read, a tap on the cover or Enter opens the one sh
 arrow button turn to the next cover and ↑ or K to the one before; after the last, the next move asks for more (a new
 discover), and they join the ones before them. Before the first cover comes the Reel or Scroll that the covers were dealt over
 (D-541). A cover whose offer can no longer be opened (more covers were dealt since, or it is past its life) opens by the name
-of its Scroll. Back from a Scroll opened from a cover returns to that cover; Back from the covers
+of its Scroll. Back from a Scroll opened from a cover returns to that cover, also when other covers were dealt over the Scroll since; Back from the covers
 returns to the entry they were dealt over, and with none (the first thing dealt) it is the browser's. A Reel offer, an offer without a `cover` and a move the
 person names (a Part, a related link, the format switch, Keep, a region) open at once. The client declares
 `offer-cover.v3` in `capabilities.documentSchemas`, and the server sends a cover only to a client that does: the title, the line

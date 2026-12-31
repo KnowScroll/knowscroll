@@ -1994,27 +1994,35 @@ describe('covers in Explore (#747)', () => {
     return { h, first };
   }
 
-  it('goes on from the first Scroll to the covers when its own hand is gone, and never back into that Scroll', async () => {
-    const { h } = await backOnFirstScroll();
+  it('goes on from the first Scroll to its own cover, and never back into that Scroll', async () => {
+    const { h, first } = await backOnFirstScroll();
     const before = h.calls.length;
     expect(h.session.canBack()).toBe(true);
     expect(h.session.back()).toBe(true);
     expect(h.session.getState().phase).toBe('covers');
     expect(h.calls).toHaveLength(before);
-    // They are the first page there is: from here Back leaves Explore.
+    expect(h.session.getState().covers).toMatchObject({ id: first.fromCover!.handId, index: 0 });
+    // Nothing lies behind it: from here Back leaves Explore.
     expect(h.session.canBack()).toBe(false);
     expect(h.session.back()).toBe(false);
   });
 
-  it('asks for fresh covers when the last hand is spent too', async () => {
-    const { h } = await backOnFirstScroll();
-    const opens = commands(h, '/open').length;
-    fifteenMinutesLater();
-    expect(h.session.back()).toBe(true);
-    await waitForPhase(h.session, 'covers');
-    expect(commands(h, '/open')).toHaveLength(opens + 1);
-    expect(h.session.getState().covers!.origin).toBeUndefined();
-    expect(h.session.canBack()).toBe(false);
+  it('goes from a first Scroll that no cover led to back to the last covers, or to fresh ones when those are spent', async () => {
+    for (const spent of [false, true]) {
+      const h = coverHarness();
+      const { id } = await dealt(h);
+      h.session.openKept({ assetId: offer(0, 'cover').assetId, assetRevision: offer(0, 'cover').assetRevision }, 'top');
+      await waitForPhase(h.session, 'active');
+      const opens = commands(h, '/open').length;
+      if (spent) fifteenMinutesLater();
+      expect(h.session.canBack()).toBe(true);
+      expect(h.session.back()).toBe(true);
+      await waitForPhase(h.session, 'covers');
+      expect(commands(h, '/open')).toHaveLength(spent ? opens + 1 : opens);
+      expect(h.session.getState().covers!.id === id).toBe(!spent);
+      expect(h.session.getState().covers!.origin).toBeUndefined();
+      expect(h.session.canBack()).toBe(false);
+    }
   });
 
   it('returns from a Scroll opened from a cover to that cover, then to the entry the covers were dealt over', async () => {
@@ -2122,24 +2130,29 @@ describe('covers in Explore (#747)', () => {
     expect(commands(h, '/activate')).toHaveLength(0);
   });
 
-  it('answers an offer the server refuses as unavailable with other covers, never the stale screen', async () => {
+  it('answers an offer the server refuses, and its Scroll by name too, with other covers, never the stale screen', async () => {
     {
       const h = coverHarness();
       const hand = await dealt(h);
       const phases = phasesOf(h);
       h.setActivationProblem('OFFER_UNAVAILABLE');
       h.session.openCover();
-      await waitFor(() => expect(commands(h, '/open')).toHaveLength(2));
+      await waitFor(() => expect(commands(h, '/open')).toHaveLength(3));
       await waitForPhase(h.session, 'covers');
+      expect(commands(h, '/open').map(({ body }) => (body.target as { kind: string }).kind)).toEqual([
+        'discover',
+        'return',
+        'discover',
+      ]);
       await waitFor(() => expect(h.session.getState().covers).toMatchObject({ id: hand.id, index: 3 }));
-      expect(commands(h, '/activate')).toHaveLength(1);
+      expect(commands(h, '/activate')).toHaveLength(2);
       expect(phases).not.toContain('stale');
       expect(h.session.getState().entry).toBeUndefined();
       // The new ones open normally once the server accepts.
       h.setActivationProblem(undefined);
       h.session.openCover();
       await waitForPhase(h.session, 'active');
-      expect(commands(h, '/activate')).toHaveLength(2);
+      expect(commands(h, '/activate')).toHaveLength(3);
     }
   });
 

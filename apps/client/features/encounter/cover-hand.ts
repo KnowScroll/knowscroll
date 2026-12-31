@@ -61,17 +61,20 @@ export function coveredOffers({ offer, bufferedOffers }: ReadyOutcome): readonly
 }
 
 /**
- * The covers of one session: the hand on screen or the last one that was, how long each cover was on screen, and the covers passed but not yet
+ * The covers of one session: its hands and which of them is up, how long each cover was on screen, and the covers passed but not yet
  * reported. It sends and publishes nothing; the session decides when a cover is shown, left or opened.
  */
 export function createCoverHands(newId: () => string) {
-  /** It outlives its screen, so Back from the Scroll of a cover can return to it. */
-  let hand: CoverHand | undefined;
+  /** Every hand outlives its screen, so Back from the Scroll of a cover can return to it, also from a later hand. */
+  const hands = new Map<string, CoverHand>();
+  let last: CoverHand | undefined;
   /** How long each cover of the session has been on screen, by offer, and since when the one showing now has been. */
   const coverTime = new Map<string, number>();
   let coverShownSince: { readonly offerId: string; readonly at: number } | undefined;
   /** Covers moved past and not yet reported; they go with the next open of a cover or request for more (#748). */
   const pendingPasses = new Map<string, CoverPass>();
+  /** Covers that were opened or reported: to pass them on the way back says nothing new. */
+  const settled = new Set<string>();
 
   function stopClock() {
     if (!coverShownSince) return;
@@ -79,8 +82,15 @@ export function createCoverHands(newId: () => string) {
     coverTime.set(offerId, (coverTime.get(offerId) ?? 0) + Math.max(0, Date.now() - at));
     coverShownSince = undefined;
   }
+  function show(hand: CoverHand) {
+    hands.set(hand.id, hand);
+    last = hand;
+    return hand;
+  }
   return {
-    last: () => hand,
+    /** The hand on screen, or the last one that was. */
+    last: () => last,
+    find: (id: string) => hands.get(id),
     /** A new hand over an entry, or over nothing; or more covers that join the hand they were asked from. The first of them is up. */
     deal(
       { outcome, offers, commandFields }: Pick<CoverDeal, 'outcome' | 'commandFields'> & Pick<CoverHand, 'offers'>,
@@ -90,27 +100,22 @@ export function createCoverHands(newId: () => string) {
       const origin = 'hand' in onto ? onto.hand.origin : onto.origin;
       const from = before?.offers.length ?? 0;
       const deal: CoverDeal = { from, outcome, dealtAt: Date.now(), ...(commandFields ? { commandFields } : {}) };
-      hand = {
+      // Time kept for the covers before these is no longer needed once nothing waits to report it.
+      for (const offerId of [...coverTime.keys()]) if (!pendingPasses.has(offerId)) coverTime.delete(offerId);
+      return show({
         id: before?.id ?? newId(),
         offers: [...(before?.offers ?? []), ...offers],
         index: from,
         ...(origin === undefined ? {} : { origin }),
         deals: [...(before?.deals ?? []), deal],
-      };
-      // Time kept for the covers before these is no longer needed once nothing waits to report it.
-      for (const offerId of [...coverTime.keys()]) if (!pendingPasses.has(offerId)) coverTime.delete(offerId);
-      return hand;
+      });
     },
     /** The same hand with another of its covers up. */
-    turnTo(from: CoverHand, index: number): CoverHand {
-      hand = { ...from, index };
-      return hand;
-    },
+    turnTo: (from: CoverHand, index: number): CoverHand => show({ ...from, index }),
     /** The same hand as the first page there is: Back leads out of Explore from it. */
     withNothingBehind(from: CoverHand): CoverHand {
       const { origin: _origin, ...alone } = from;
-      hand = alone;
-      return hand;
+      return show(alone);
     },
     /** Starts the clock of the cover on screen now, if one is; the one before it stops. */
     startClock(shown: CoverHand | undefined) {
@@ -119,26 +124,28 @@ export function createCoverHands(newId: () => string) {
     },
     stopClock,
     timeOnScreen: (offerId: string) => coverTime.get(offerId) ?? 0,
-    /**
-     * The cover on screen was moved past without being opened: a pass, reported with the next open or request for more. To come to a cover
-     * of an earlier deal the person passed it once already, and that was told.
-     */
+    /** The cover on screen was moved past without being opened: a pass, reported with the next open or request for more. */
     pass(shown: CoverHand | undefined, way: CoverPass['way']) {
       if (!shown) return;
       stopClock();
-      if (shown.index < shown.deals.at(-1)!.from) return;
       const offerId = shown.offers[shown.index]!.offerId;
+      if (settled.has(offerId)) return;
       pendingPasses.set(offerId, { offerId, onScreen: onScreenBand(coverTime.get(offerId) ?? 0), way });
     },
     /** The cover on screen is being opened: it is not a pass, also when it was passed before the person came back to it. */
     openShown(shown: CoverHand) {
       stopClock();
-      pendingPasses.delete(shown.offers[shown.index]!.offerId);
+      const { offerId } = shown.offers[shown.index]!;
+      pendingPasses.delete(offerId);
+      settled.add(offerId);
     },
     /** The passes one request carries, taken from the pending ones. */
     takePasses(): CoverPass[] {
       const taken = [...pendingPasses.values()].slice(0, PASSES_PER_REQUEST);
-      for (const pass of taken) pendingPasses.delete(pass.offerId);
+      for (const { offerId } of taken) {
+        pendingPasses.delete(offerId);
+        settled.add(offerId);
+      }
       return taken;
     },
     /** Whether the offer of the cover that is up can still be opened: nothing was asked of the server since it was dealt, and it has life left. */
@@ -153,10 +160,12 @@ export function createCoverHands(newId: () => string) {
     /** The last covers of the hand are so old that the person gets others in their place when they come to them again. */
     isOld: (candidate: CoverHand) => !fresh(candidate.deals.at(-1)!),
     end() {
-      hand = undefined;
+      hands.clear();
+      last = undefined;
       coverShownSince = undefined;
       coverTime.clear();
       pendingPasses.clear();
+      settled.clear();
     },
   };
 }

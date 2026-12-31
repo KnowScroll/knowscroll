@@ -32,7 +32,7 @@ export type EncounterEntry = {
   started: boolean;
   suspended: boolean;
   disposed: boolean;
-  /** Opened from this cover of a hand, or come after it: Back returns to that cover while the hand is the last one. */
+  /** Opened from this cover of a hand, or come after it: Back returns to that cover. */
   fromCover?: { readonly handId: string; readonly index: number };
   /** Bound only while the actual renderer is mounted. Capture happens before pause/unmount. */
   surface?: { capture(): CapturedPlace | undefined; pause(): void };

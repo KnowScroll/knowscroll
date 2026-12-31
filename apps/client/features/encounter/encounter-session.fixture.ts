@@ -61,7 +61,10 @@ export function harness() {
   let deals = 0;
   /** The revision that the session had when each offer was made; kept only while it deals on. */
   const offeredAt = new Map<number, number>();
+  const byName = new Set<number>();
   const gone = new Set<string>();
+  let nothingLeft = false;
+  let refusesDealt = false;
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const batches: RecordingObservationBatchRequest[] = [];
   const store = memoryStore();
@@ -101,6 +104,7 @@ export function harness() {
         return { ...session, decisionId, status: 'exhausted', reason: 'return_unavailable' };
       const n = Number(target.assetId!.slice(-12)) - 300;
       offeredAt.set(n, revision);
+      byName.add(n);
       return {
         ...session,
         decisionId,
@@ -109,6 +113,7 @@ export function harness() {
         bufferedOffers: [],
       };
     }
+    if (nothingLeft) return { ...session, decisionId, status: 'exhausted', reason: 'no_eligible_content' };
     selected = 20 * deals++;
     const { offer, bufferedOffers } = offersOf();
     for (const { offerId } of [offer, ...bufferedOffers]) offeredAt.set(Number(offerId.slice(-12)) - 100, revision);
@@ -165,6 +170,7 @@ export function harness() {
           revision += 1;
           return problem('INTENT_REVISION_STALE');
         }
+        if (dealsOn) return json(dealOn(String(body.commandId), { kind: 'discover' }));
         selected += 1;
         revision += 1;
         return json(outcome(String(body.commandId)));
@@ -175,6 +181,7 @@ export function harness() {
         // The fixture activates whichever of the ranked offers the request names.
         const picked = Number((body.target as { offerId: string }).offerId.slice(-12)) - 100;
         if (dealsOn && offeredAt.get(picked) !== revision) return problem('INTENT_REVISION_STALE');
+        if (refusesDealt && !byName.has(picked)) return problem('OFFER_UNAVAILABLE');
         if (picked !== selected) selected = picked;
         return json({
           commandId: body.commandId,
@@ -339,6 +346,14 @@ export function harness() {
     /** This Scroll cannot be had by name any more. */
     withdraw: (assetId: string) => {
       gone.add(assetId);
+    },
+    /** Nothing that this person has not seen is left. */
+    withdrawAll: () => {
+      nothingLeft = true;
+    },
+    /** The offers that were dealt are past their life for the server; a Scroll that is asked for by name still opens. */
+    refuseOffers: () => {
+      refusesDealt = true;
     },
     setOutcome: (value: typeof outcomeStatus) => {
       outcomeStatus = value;
