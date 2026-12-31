@@ -37,6 +37,7 @@ const EVERYBODYS = [
   '/gallery-space',
   '/gallery-talk',
   '/operator',
+  '/operator/access',
   '/operator/reels',
   '/operator/review',
   '/operator/review/[assetId]/[revision]',

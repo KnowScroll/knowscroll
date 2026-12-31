@@ -16,6 +16,8 @@ const MAY_KNOW_FEATURES: Readonly<Record<string, string>> = {
   'features/access/coming-in-talk.tsx': 'rooms and threads have no tab: Talk says that they are coming',
   'features/access/coming/closed-screen.tsx': 'a Reel link leads to its Scroll',
   'features/access/coming/coming-words.ts': 'the words for each feature',
+  'features/access-panel/': 'the panel switches the features themselves',
+  'features/account/account-screen.tsx': 'the door to the panel, for admins',
 };
 const ASKS = /account-access'|\bFeatureName\b|\bFeatureSight|\bfeatureOf\w+|\bFEATURE_\w+/;
 
@@ -29,6 +31,7 @@ it('only the listed files ask which features a person has', () => {
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     .filter((file) => ASKS.test(readFileSync(join(client, file), 'utf8')))
     .map((file) => file.split(sep).join('/'))
+    .map((file) => Object.keys(MAY_KNOW_FEATURES).find((own) => own.endsWith('/') && file.startsWith(own)) ?? file)
     .sort();
-  expect(found).toEqual(Object.keys(MAY_KNOW_FEATURES).sort());
+  expect([...new Set(found)]).toEqual(Object.keys(MAY_KNOW_FEATURES).sort());
 });

@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, destinations, Icon, IconButton, StateBlock } from '@knowscroll/ui';
+import { useAccountAccess } from '../../providers/account-access';
 import { useAccountScope } from '../../providers/account-scope';
 import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
@@ -42,6 +43,14 @@ export function previousTab(state: TabsState | undefined): string {
   return 'Explore';
 }
 
+/** The door to the panel of feature control (#1132). Nobody but an admin sees that there is one. */
+function AdminRow() {
+  const access = useAccountAccess();
+  return access.status === 'known' && access.admin ? (
+    <SettingsRow title="Who sees what" description="Which part of the app goes to whom" href="/operator/access" />
+  ) : null;
+}
+
 /** Signed in: who, where, the settings that exist, and the way out of this device. */
 function SignedIn({ email }: { readonly email: string }) {
   const { state, manager } = useAccountScope();
@@ -70,6 +79,7 @@ function SignedIn({ email }: { readonly email: string }) {
         description="Every key the app listens to, and where"
         onPress={() => setKeys(true)}
       />
+      <AdminRow />
       <KeyboardMapSheet visible={keys} onClose={() => setKeys(false)} />
       {failed ? (
         <Banner kind="offline" lead="Not signed out." message="We couldn't reach KnowScroll. Try again." />
