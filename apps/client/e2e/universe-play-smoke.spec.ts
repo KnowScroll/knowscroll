@@ -223,12 +223,14 @@ test.describe('a desktop, 1440 x 900', () => {
     await expect(hints).toContainText('stir the dust');
     const before = await centreOf(planetButton(page, 3));
     await page.getByTestId('voyage-stage').focus();
-    // The sun is let go 0.7 s after the last press, and its planets trail it on springs: the key is pressed on, as a held
-    // key repeats, until they have come along, however few frames a busy machine draws in that time.
+    for (let press = 0; press < 4; press += 1) await page.keyboard.press('l');
+    // The keys let go of the sun 0.7 s after the last press, and its planets trail it on springs, a step for each frame drawn.
+    // A press there and one back keep it held where it is, so the planets come along however few frames a busy machine draws.
     await expect
       .poll(
         async () => {
           await page.keyboard.press('l');
+          await page.keyboard.press('j');
           return (await centreOf(planetButton(page, 3))).x - before.x;
         },
         { intervals: [100] },
