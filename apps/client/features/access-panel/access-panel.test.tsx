@@ -624,7 +624,9 @@ describe('history', () => {
 describe('the way out', () => {
   it('goes back, or to the account when there is nothing before it', async () => {
     await open(new Answers());
-    await press(await screen.findByRole('button', { name: 'Back to account' }));
+    // The page that is still reading has a Back of its own, which is gone when the answer comes.
+    await screen.findByRole('switch', { name: 'Rooms for Testers' });
+    await press(button('Back to account'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     mockRouter.canGoBack.mockReturnValueOnce(false);
     await press(button('Back to account'));

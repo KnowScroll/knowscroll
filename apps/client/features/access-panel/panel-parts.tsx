@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
 import { opacity, radius, spacing, target, universe } from '@knowscroll/design-tokens';
 import { spaceActivates, Spinner, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
-import { useTakesLostFocus } from './panel-focus';
+import { takeLostFocus, useTakesLostFocus } from './panel-focus';
 import { usePanelLook, type PanelLook } from './panel-look';
 
 export type PanelButtonKind = 'main' | 'plain' | 'danger' | 'save' | 'cancel';
@@ -48,22 +48,31 @@ export function PanelButton({
   const paint = paintOf(kind, look);
   const focus = useFocusRing(kind === 'save' || kind === 'cancel' ? 'onDark' : 'onLight');
   const inert = disabled || busy;
+  // A browser takes the focus from a button that cannot be pressed for a moment. The one that was pressed gets it back.
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (inert || !pressed.current) return;
+    pressed.current = false;
+    takeLostFocus(place.current);
+  }, [inert]);
   return (
     <Pressable
       ref={place}
       {...focus.props}
       accessibilityRole="button"
       accessibilityLabel={name}
-      // Not `disabled`: the browser would take the focus away from the button that was just pressed.
       aria-disabled={inert}
       aria-busy={busy}
-      onPress={inert ? undefined : onPress}
+      disabled={inert}
+      onPress={() => {
+        pressed.current = true;
+        onPress?.();
+      }}
       style={[
         styles.button,
         { backgroundColor: paint.fill, borderColor: paint.edge },
         kind === 'danger' ? styles.bare : null,
         disabled ? styles.disabled : null,
-        inert ? styles.inert : null,
         focus.style,
       ]}
     >
@@ -277,7 +286,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
   },
-  inert: { cursor: 'auto' as const },
   notRead: { gap: spacing[3], alignItems: 'flex-start', paddingVertical: spacing[3] },
   note: { marginVertical: spacing['3.5'], marginHorizontal: spacing[1], maxWidth: 660 },
 });

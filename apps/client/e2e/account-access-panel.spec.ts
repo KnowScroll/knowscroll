@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { TESTERS, asha, entryOf, me, overviewOf, ravi, withFeature } from '../features/access-panel/access-fixtures';
+import {
+  FRIENDS,
+  TESTERS,
+  asha,
+  entryOf,
+  me,
+  overviewOf,
+  ravi,
+  withFeature,
+} from '../features/access-panel/access-fixtures';
 import { signedInAccount } from './account-fixture';
 
 /**
@@ -16,7 +25,11 @@ const refused = { type: 'tag:knowscroll,2026:problem:NOT_FOUND', title: 'NOT_FOU
 
 async function serve(page: Page, admin: boolean) {
   await signedInAccount(page);
-  let overview = overviewOf();
+  // The longest name a group can have, without a space to break at.
+  const long = 'W'.repeat(24);
+  let overview = overviewOf({
+    groups: overviewOf().groups.map((group) => (group.groupId === FRIENDS ? { ...group, name: long } : group)),
+  });
   const people = (...list: (typeof me)[]) => ({
     revision: overview.revision,
     total: list.length,
@@ -119,12 +132,93 @@ for (const { name, viewport, preferences } of [
     await expect(page.getByText('Talk for Testers')).toBeVisible();
     await expectGoodPage(page);
 
+    await page.getByRole('button', { name: 'Features' }).click();
+    await others.focus();
+    // The first press gets no answer: the keyboard stays on the button, which is off for a moment while it asks.
+    await page.route('**/v1/operator/access/save', (route) => route.abort(), { times: 1 });
     await save.focus();
     await page.keyboard.press('Enter');
+    const again = page.getByRole('button', { name: 'Save again' });
+    await expect(again).toBeEnabled();
+    await expect(again).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('access-bar')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Features' }).click();
     await expect(rooms).toBeChecked();
+    // The button is gone; the keyboard goes on where it was before.
+    await expect(others).toBeFocused();
   });
+
+test('an unsaved edit is not lost without a question, by Back in the page, in the browser, or a reload', async ({
+  page,
+}) => {
+  await serve(page, true);
+  await start(page, desktop, { appearance: 'light' });
+  await page.goto('/account');
+  await page.getByRole('link', { name: 'Who sees what' }).click();
+  const rooms = page.getByRole('switch', { name: 'Rooms for Testers' });
+  const back = page.getByRole('button', { name: 'Back to account' });
+  const question = page.getByText('You have changes that are not saved. If you leave now, they are lost.');
+  const stay = page.getByRole('button', { name: 'Stay' });
+  await rooms.click();
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(stay).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(question).toHaveCount(0);
+  await expect(back).toBeFocused();
+
+  for (let times = 0; times < 2; times += 1) {
+    await page.goBack();
+    await expect(question).toBeVisible();
+    await expect(page).toHaveURL(/\/operator\/access$/u);
+    await stay.click();
+    await expect(rooms).toBeChecked();
+  }
+
+  const asked = page.waitForEvent('dialog');
+  // Not `page.reload()`, which waits for a page that never comes when the answer is no.
+  await page.evaluate(() => void setTimeout(() => window.location.reload()));
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await expect(rooms).toBeChecked();
+
+  await back.click();
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
+  await expect(page).toHaveURL(/\/account$/u);
+  await expect(page.getByRole('link', { name: 'Who sees what' })).toBeVisible();
+});
+
+test('the keyboard goes on at a sensible place when what it was on is gone', async ({ page }) => {
+  await serve(page, true);
+  await start(page, desktop, { appearance: 'light' });
+  await page.goto('/operator/access');
+  await page.getByRole('button', { name: 'People' }).click();
+  await page.getByRole('button', { name: /^Testers/u }).click();
+  const press = async (name: string) => {
+    await page.getByRole('button', { name, exact: true }).focus();
+    await page.keyboard.press('Enter');
+  };
+  const focused = page.locator(':focus');
+  await press('Rename Testers');
+  await press('Keep the name');
+  await expect(focused).toHaveAccessibleName('Rename Testers');
+  await press('Delete Testers');
+  await press('Keep it');
+  await expect(focused).toHaveAccessibleName('Delete Testers');
+  await press('Remove Asha');
+  await expect(focused).toContainText('@ravi');
+  await press('Remove Ravi');
+  await expect(focused).toHaveText('Nobody yet. Add the first person above.');
+  await press('Cancel');
+  await expect(page.getByTestId('access-bar')).toHaveCount(0);
+  await press('Delete Testers');
+  await press('Delete the group');
+  await expect(focused).toHaveText('This group is gone. Choose a group.');
+});
 
 test('somebody who is not an admin finds no door, no page and no file of it', async ({ page }) => {
   const asked: string[] = [];
