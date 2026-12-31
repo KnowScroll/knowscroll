@@ -167,6 +167,27 @@ export default defineConfig(
     rules: { 'no-restricted-imports': ['error', { paths: [admissionImportPath, ...networkImportPaths] }] },
   },
   {
+    // It replaces the rule's options again, so it keeps both lists too.
+    files: ['apps/client/e2e/**/*.ts'],
+    ignores: ['apps/client/e2e/axe.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            admissionImportPath,
+            ...networkImportPaths,
+            {
+              name: '@axe-core/playwright',
+              message:
+                "Take AxeBuilder from './axe': it waits for fades, or axe reads half-faded text as low contrast.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Command-line check scripts and the web smoke's static server report to the terminal.
     files: ['tests/integration/boundaries/*.mjs', 'apps/client/e2e/*.mjs'],
     rules: { 'no-console': 'off' },
