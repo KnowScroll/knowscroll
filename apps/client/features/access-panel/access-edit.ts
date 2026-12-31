@@ -107,8 +107,7 @@ export function viewOf(saved: AccessOverview, draft: AccessDraft): AccessView {
       everybody: view.everybody,
       groupIds: groups.flatMap(({ groupId }) => (view.groupIds.has(groupId) ? [groupId] : [])),
       others: view.others,
-      // A mark is about a finished release; the server drops it when the feature is taken back from everybody.
-      mark: view.everybody ? view.mark : 'undecided',
+      mark: view.mark,
     };
   });
   return { features, groups };
@@ -128,6 +127,7 @@ function withFeatures(saved: AccessOverview, draft: AccessDraft, wanted: readonl
       ),
       ...(was.everybody === everybody ? [] : [{ thing: 'feature_everybody', feature, to: everybody } as const]),
       ...(was.others === others ? [] : [{ thing: 'feature_others', feature, to: others } as const]),
+      // The server drops a mark with the feature that is taken back from everybody, and refuses one that is sent.
       ...(!everybody || was.mark === mark ? [] : [{ thing: 'feature_mark', feature, to: mark } as const]),
     ];
   });

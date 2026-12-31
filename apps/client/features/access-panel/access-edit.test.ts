@@ -52,6 +52,9 @@ describe('one switch', () => {
     const hidden = chooseOthers(saved, emptyDraft, 'talk', 'hidden');
     expect(hidden.changes).toHaveLength(1);
     expect(chooseOthers(saved, hidden, 'talk', 'coming').changes).toEqual([]);
+    const marked = withFeature(saved, 'universe', { mark: 'remove' });
+    const away = flip(marked, emptyDraft, 'universe', 'everybody');
+    expect(flip(marked, away, 'universe', 'everybody').changes).toEqual([]);
   });
 
   it('sends no mark for a feature that is taken back from everybody', () => {
@@ -104,7 +107,8 @@ describe('after somebody else saved', () => {
   it('drops what they already did and what was for a group they deleted, and keeps the rest', () => {
     const known = { person: asha, savedGroupIds: [] };
     let wish = flip(saved, emptyDraft, 'reels', testers);
-    wish = flip(saved, wish, 'reels', friends);
+    wish = setMember(flip(saved, wish, 'reels', friends), known, FRIENDS, true);
+    wish = nameGroup(saved, wish, FRIENDS, 'Old friends');
     wish = nameGroup(saved, wish, MADE, 'Family');
     wish = setMember(wish, known, MADE, true);
     wish = setMember(wish, known, TESTERS, true);

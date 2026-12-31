@@ -61,6 +61,8 @@ class Answers {
     impact: [],
     laterChanges: [],
   });
+  /** Until this is done, no preview is answered. */
+  counted: Promise<void> = Promise.resolve();
   readonly saves: SaveAccess[] = [];
 
   async to(request: Request): Promise<Response> {
@@ -83,6 +85,7 @@ class Answers {
       case '/history':
         return json(200, AccessHistorySchema.parse({ entries: this.history, next: null }));
       case '/preview': {
+        await this.counted;
         const answer = this.preview(body as SaveAccess);
         return answer === 'fails'
           ? json(503, problem('UNAVAILABLE', 503))
@@ -190,6 +193,21 @@ describe('switches', () => {
     expect(roomsForTesters()).not.toBeChecked();
   }, 20_000);
 
+  it('cannot be saved on the numbers of the change before', async () => {
+    const answers = new Answers();
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    let count = () => undefined as void;
+    answers.counted = new Promise((resolve) => (count = resolve));
+    await press(screen.getByRole('switch', { name: 'Reels for everybody' }));
+    // The sentence stays where it is until the new one is there, and Save waits for it.
+    expect(bar().getByText('2 people will see Rooms.')).toBeOnTheScreen();
+    expect(bar().getByRole('button', { name: 'Save' })).toBeDisabled();
+    count();
+    await saveIsReady();
+  });
+
   it('says what the server refuses and does not offer to save it', async () => {
     const answers = new Answers();
     answers.preview = () => ({
@@ -272,7 +290,11 @@ describe('when somebody else saved first', () => {
     await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
     await saveIsReady();
     answers.overview = withFeature({ ...overviewOf(), revision: 8 }, 'reels', { groupIds: [FRIENDS] });
-    await act(() => scope.queryClient.refetchQueries({ queryKey: scope.queryKey('operator', 'access', 'saved') }));
+    await act(async () => {
+      await scope.queryClient.refetchQueries({ queryKey: scope.queryKey('operator', 'access', 'saved') });
+      // The queries tell the screen in the next turn.
+      await new Promise((resolve) => setTimeout(resolve));
+    });
     // The edit still names the revision it was made on, so the server can say what happened in between.
     await saveIsReady();
     await press(bar().getByRole('button', { name: 'Save' }));

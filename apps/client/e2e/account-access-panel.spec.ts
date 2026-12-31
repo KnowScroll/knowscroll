@@ -127,17 +127,23 @@ for (const { name, viewport, preferences } of [
   });
 
 test('somebody who is not an admin finds no door, no page and no file of it', async ({ page }) => {
-  const files: string[] = [];
-  page.on('request', (request) => files.push(new URL(request.url()).pathname));
+  const asked: string[] = [];
+  const code: Promise<string>[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    asked.push(pathname);
+    if (pathname.endsWith('.js')) code.push(response.text());
+  });
   await serve(page, false);
   await start(page, desktop, { appearance: 'light' });
   await page.goto('/account');
   await expect(page.getByRole('link', { name: 'Notifications' }).first()).toBeVisible();
-  await expect.poll(() => files.includes('/v1/account/access')).toBe(true);
+  await expect.poll(() => asked.includes('/v1/account/access')).toBe(true);
   await expect(page.getByText('Who sees what')).toHaveCount(0);
   await page.goto('/operator/access');
   await expect(page.getByText("This page isn't here")).toBeVisible();
   await expect(page.getByText('Who sees what')).toHaveCount(0);
-  expect(files.filter((path) => path.includes('access-panel'))).toEqual([]);
-  expect(files.filter((path) => path.startsWith('/v1/operator'))).toEqual([]);
+  expect(asked.filter((path) => path.startsWith('/v1/operator'))).toEqual([]);
+  // Words that only the panel has, whatever its file is called.
+  expect((await Promise.all(code)).some((text) => text.includes('Name of a new group'))).toBe(false);
 });
