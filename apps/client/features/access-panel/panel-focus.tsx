@@ -8,8 +8,11 @@ import { Platform, View, type HostInstance, type StyleProp, type ViewStyle } fro
 
 const focusIsLost = (): boolean => document.activeElement === null || document.activeElement === document.body;
 
-export function takeLostFocus(place: HostInstance | null): void {
-  if (Platform.OS === 'web' && focusIsLost()) (place as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+/** The first of the places that is still on the page takes it. */
+export function takeLostFocus(...places: readonly (HostInstance | null)[]): void {
+  if (Platform.OS !== 'web') return;
+  for (const place of places)
+    if (focusIsLost()) (place as unknown as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
 /** Takes the focus when it is lost and `turn` is a new number; 0 is no turn. */

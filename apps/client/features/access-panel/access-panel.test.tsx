@@ -89,7 +89,10 @@ class Answers {
       case '/people':
         return json(200, GroupPeopleSchema.parse(this.peopleOf(body as ReadGroupPeople)));
       case '/people/find':
-        await this.found;
+        await Promise.race([
+          this.found,
+          new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('ended')))),
+        ]);
         return json(
           200,
           FoundAccessPersonSchema.parse(
@@ -524,6 +527,26 @@ describe('people', () => {
     expect(screen.queryByText('@asha, also in Testers')).toBeNull();
   });
 
+  it('ends a look-up that gets no answer, so somebody can be added again', async () => {
+    const answers = new Answers();
+    answers.found = held().promise;
+    await open(answers, 'People');
+    await fireEvent.changeText(screen.getByLabelText('Add somebody by name or e-mail'), '@asha');
+    jest.useFakeTimers();
+    try {
+      await press(button('Add to Admin'));
+      await act(() => jest.advanceTimersByTimeAsync(9_000));
+      expect(button('Add to Admin')).toBeDisabled();
+      await act(() => jest.advanceTimersByTimeAsync(1_000));
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await screen.findByText('KnowScroll could not look this up. Try again.')).toBeOnTheScreen();
+    answers.found = Promise.resolve();
+    await press(button('Add to Admin'));
+    expect(await screen.findByText('Asha is added. Save to make it real.')).toBeOnTheScreen();
+  });
+
   it('chooses no other group when the open one is gone', async () => {
     await open(new Answers(), 'People');
     await fireEvent.changeText(await screen.findByLabelText('Name of a new group'), 'Press');
@@ -651,6 +674,24 @@ describe('the way out', () => {
     expect(repeat).toHaveBeenCalledTimes(1);
     expect(mockGuard.on).toBe(false);
     expect(roomsForTesters()).not.toBeChecked();
+  });
+
+  it('does not say that a save on its way is lost', async () => {
+    const answers = new Answers();
+    const storing = held();
+    answers.stored = storing.promise;
+    await open(answers);
+    await press(await screen.findByRole('switch', { name: 'Rooms for Testers' }));
+    await saveIsReady();
+    await press(bar().getByRole('button', { name: 'Save' }));
+    const repeat = jest.fn();
+    await happens(() => mockGuard.leave({ repeat }));
+    expect(
+      bar().getByText('Your changes are being saved. If you leave now, you do not see whether it worked.'),
+    ).toBeOnTheScreen();
+    await press(bar().getByRole('button', { name: 'Leave' }));
+    expect(repeat).toHaveBeenCalledTimes(1);
+    await storing.end();
   });
 });
 

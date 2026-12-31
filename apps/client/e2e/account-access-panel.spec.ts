@@ -28,7 +28,9 @@ async function serve(page: Page, admin: boolean) {
   // The longest name a group can have, without a space to break at.
   const long = 'W'.repeat(24);
   let overview = overviewOf({
-    groups: overviewOf().groups.map((group) => (group.groupId === FRIENDS ? { ...group, name: long } : group)),
+    groups: overviewOf().groups.map((group) =>
+      group.groupId === FRIENDS ? { ...group, name: long, people: 1 } : group,
+    ),
   });
   const people = (...list: (typeof me)[]) => ({
     revision: overview.revision,
@@ -200,6 +202,20 @@ test('an unsaved edit is not lost without a question, by Back in the page, in th
   await expect(page.getByRole('link', { name: 'Who sees what' })).toBeVisible();
 });
 
+test('a long name without a space stays inside the bar', async ({ page }) => {
+  await serve(page, true);
+  await start(page, phone, { appearance: 'light', textSize: 'largest' });
+  await page.goto('/operator/access');
+  await page.getByRole('button', { name: 'People' }).click();
+  await page.getByRole('button', { name: /^W{24}/u }).click();
+  await page.getByRole('button', { name: /^Delete W/u }).click();
+  await page.getByRole('button', { name: 'Delete the group' }).click();
+  const bar = page.getByTestId('access-bar');
+  await expect(bar).toContainText('W'.repeat(24));
+  expect(await bar.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('the keyboard goes on at a sensible place when what it was on is gone', async ({ page }) => {
   await serve(page, true);
   await start(page, desktop, { appearance: 'light' });
@@ -227,6 +243,7 @@ test('the keyboard goes on at a sensible place when what it was on is gone', asy
   await press('Delete the group');
   await expect(focused).toHaveText('This group is gone. Choose a group.');
   await press('Cancel');
+  await expect(focused).toHaveAccessibleName('People');
 
   // On a phone the groups are one row, and the open one can be far along it.
   await page.setViewportSize(phone);

@@ -51,16 +51,29 @@ function wishWords(
 }
 
 /** Asks before the way out that would lose the edit. It takes the focus from the Back that was pressed. */
-function LeaveQuestion({ onStay, onLeave }: { readonly onStay: () => void; readonly onLeave: () => void }) {
+function LeaveQuestion({
+  saving,
+  onStay,
+  onLeave,
+}: {
+  /** The save is on its way, and leaving does not stop it. */
+  readonly saving: boolean;
+  readonly onStay: () => void;
+  readonly onLeave: () => void;
+}) {
   const place = useRef<HostInstance>(null);
   useEffect(() => {
     if (Platform.OS === 'web') place.current?.focus();
   }, []);
   return (
     <View ref={place} tabIndex={-1} style={[styles.bar, noOutline]}>
-      <Words>You have changes that are not saved. If you leave now, they are lost.</Words>
+      <Words>
+        {saving
+          ? 'Your changes are being saved. If you leave now, you do not see whether it worked.'
+          : 'You have changes that are not saved. If you leave now, they are lost.'}
+      </Words>
       <View style={styles.buttons}>
-        <PanelButton kind="cancel" label="Leave" name="Leave without saving" onPress={onLeave} />
+        <PanelButton kind="cancel" label="Leave" name={saving ? undefined : 'Leave without saving'} onPress={onLeave} />
         <PanelButton kind="save" label="Stay" onPress={onStay} />
       </View>
     </View>
@@ -100,6 +113,7 @@ export function SaveBar({
   leaving,
   onStay,
   lastPlace,
+  tabPlace,
   onHeight,
 }: {
   readonly editing: AccessEditing;
@@ -108,6 +122,8 @@ export function SaveBar({
   readonly onStay: () => void;
   /** Where the focus goes back to when the bar or its question closes. */
   readonly lastPlace: RefObject<HostInstance | null>;
+  /** The open page's tab. The focus goes there when its last place went away with the edit. */
+  readonly tabPlace: RefObject<HostInstance | null>;
   /** How much of the page the bar covers. */
   readonly onHeight: (height: number) => void;
 }) {
@@ -117,13 +133,14 @@ export function SaveBar({
   const shown = leaving !== undefined ? 'question' : wish !== undefined || between.length > 0 ? 'edit' : 'nothing';
   const before = useRef(shown);
   useEffect(() => {
-    if (before.current !== 'nothing' && shown !== before.current) takeLostFocus(lastPlace.current);
+    if (before.current !== 'nothing' && shown !== before.current) takeLostFocus(lastPlace.current, tabPlace.current);
     before.current = shown;
-  }, [shown, lastPlace]);
+  }, [shown, lastPlace, tabPlace]);
   let bar: ReactNode = null;
   if (leaving !== undefined)
     bar = (
       <LeaveQuestion
+        saving={phase === 'saving'}
         onStay={onStay}
         onLeave={() => {
           cancel?.();
@@ -185,6 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     boxShadow: '0px 14px 40px 0px rgba(21,48,42,0.32)',
   },
-  words: { flexGrow: 1, flexShrink: 1, flexBasis: 260, fontWeight: '500' },
+  // Without the 0 a long name with no space in it is wider than the bar.
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, fontWeight: '500' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[4] },
 });
