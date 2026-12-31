@@ -1,0 +1,31 @@
+name: chromium
+description: >-
+  The Chromium of the pinned Playwright, with the fonts and libraries Playwright asks for, as `dev`
+  saved them this month or else downloaded. Needs the installed workspace. It saves nothing:
+  caches.yml does. Give the step a time limit, for a stalled download. Nothing installs a browser on a
+  developer machine.
+outputs:
+  key:
+    description: The name this browser is saved under; the newest of the month is read
+    value: ${{ steps.version.outputs.month }}${{ github.run_id }}
+  downloaded:
+    description: '`true` when all of it was downloaded just now and can be saved'
+    value: ${{ steps.install.outputs.downloaded }}
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: |
+        version=$(pnpm --filter @knowscroll/client exec playwright --version | grep -Eo '[0-9]+(\.[0-9]+)+')
+        echo "month=chromium-playwright-$version-$ImageOS-$(date -u +%Y-%m)-" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ${{ runner.temp }}/chromium-packages
+        key: ${{ steps.version.outputs.month }}${{ github.run_id }}
+        restore-keys: ${{ steps.version.outputs.month }}
+    - id: install
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/install.sh" "$RUNNER_TEMP/chromium-packages"'

@@ -277,7 +277,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../scripts/build-cutroom-wire.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --incremental",
     "test": "vitest run",
     "db:types": "kysely-codegen --config-file kysely-codegen.json",
     "db:types:verify": "kysely-codegen --config-file kysely-codegen.json --verify"
