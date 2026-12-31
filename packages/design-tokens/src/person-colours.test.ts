@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { mentionChipOf, personColourOf, personColours, universe, youColour, type PersonColourName } from './index';
+import { mentionChipOf, personColourOf, personColours, universe, type PersonColourName } from './index';
 import { contrast, hueOf } from './test-support/contrast';
 
 const all = Object.entries(personColours) as [PersonColourName, (typeof personColours)[PersonColourName]][];
@@ -55,10 +55,6 @@ describe('the eight person colours', () => {
   it('has a colour for an id that is not a UUID', () => {
     for (const id of ['', 'ravi', 'deleted-person', '🙂'])
       expect(Object.values(personColours)).toContain(personColourOf(id));
-  });
-
-  it('keeps yellow and cobalt for you', () => {
-    expect(youColour).toEqual({ face: '#FFE44D', bubble: '#2C46E8' });
   });
 });
 

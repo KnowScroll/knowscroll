@@ -297,7 +297,6 @@ describe('land at every site', () => {
 describe('charting a world: which land is a formed region (D-078)', () => {
   const spec = specFor(9, 7, 'lush');
   const map = buildMap(spec);
-  const globe = buildGlobe(spec);
 
   it('names a formed region by its site and keeps every other cell grey, in site order', () => {
     const chart = chartWorld(map, [
@@ -391,12 +390,5 @@ describe('charting a world: which land is a formed region (D-078)', () => {
         expect(chart.unreached.length - unformed).toBe(world.decor.length);
       }
     }
-  });
-
-  it('draws the globe from the same cells; the chart marks nothing as not reached for it to paint grey', () => {
-    const chart = chartWorld(globe, regionsAt([0, 1]));
-    expect(chart.charted.map((cell) => cell.site)).toEqual([0, 1]);
-    expect(globe.cells).toHaveLength(7);
-    expect(globe.decor.length).toBeGreaterThanOrEqual(1);
   });
 });

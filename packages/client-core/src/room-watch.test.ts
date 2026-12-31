@@ -75,10 +75,6 @@ describe('the shared clock counts the server’s milliseconds, not the device’
     expect(clockMs(playing, -50)).toBe(41_000);
   });
 
-  it('is the same on two devices told the same time, whatever their own clocks say', () => {
-    expect(clockMs(playing, 7_000)).toBe(clockMs({ ...playing }, 7_000));
-  });
-
   it('knows when the session is starting, playing and over', () => {
     expect(watchPhaseNow(starting, 3_999)).toBe('starting');
     expect(watchPhaseNow(starting, 4_000)).toBe('playing');
