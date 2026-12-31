@@ -357,6 +357,8 @@ test('on a desktop, the keys work from the options button: R replies, E opens th
   await page.keyboard.press('e');
   await expect(page.getByRole('dialog', { name: 'Message options' })).toBeVisible();
   await shot(page, 'dm-desktop-menu');
+  // The menu takes the keyboard once it is open: a Tab before that is not its own.
+  await expect(page.getByTestId('hold-menu')).toBeFocused();
   // No reaction is marked until the keyboard goes to one.
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('react-spark')).toBeFocused();

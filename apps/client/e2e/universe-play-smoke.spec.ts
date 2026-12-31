@@ -226,10 +226,13 @@ test.describe('a desktop, 1440 x 900', () => {
     // The sun is let go 0.7 s after the last press, and its planets trail it on springs: the key is pressed on, as a held
     // key repeats, until they have come along, however few frames a busy machine draws in that time.
     await expect
-      .poll(async () => {
-        await page.keyboard.press('l');
-        return (await centreOf(planetButton(page, 3))).x - before.x;
-      })
+      .poll(
+        async () => {
+          await page.keyboard.press('l');
+          return (await centreOf(planetButton(page, 3))).x - before.x;
+        },
+        { intervals: [100] },
+      )
       .toBeGreaterThan(40);
   });
 
