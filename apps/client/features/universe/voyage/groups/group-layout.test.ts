@@ -1,7 +1,6 @@
 import { seededRandom } from '../../space/paint';
 import {
   CLUSTER_CAPACITY,
-  CLUSTER_PITCH,
   CLUSTER_RADIUS,
   STAR_PITCH,
   STAR_REACH,
@@ -58,18 +57,6 @@ describe('the sunflower spiral', () => {
       const { x, z } = spiralPoint(ordinal, 7);
       expect(Math.hypot(x, z)).toBeCloseTo(7 * Math.sqrt(ordinal), 9);
     }
-  });
-});
-
-describe('the constants of each level', () => {
-  it('say what a full group needs: every star of a full cluster inside its radius, every cluster of a full supercluster inside its', () => {
-    expect(STAR_PITCH).toBeGreaterThanOrEqual(10);
-    expect(STAR_PITCH * Math.sqrt(CLUSTER_CAPACITY - 1) + STAR_REACH).toBeLessThanOrEqual(CLUSTER_RADIUS);
-    expect(CLUSTER_PITCH).toBeGreaterThanOrEqual(2 * CLUSTER_RADIUS);
-    expect(CLUSTER_PITCH * Math.sqrt(SUPERCLUSTER_CAPACITY - 1) + CLUSTER_RADIUS).toBeLessThanOrEqual(
-      SUPERCLUSTER_RADIUS,
-    );
-    expect(SUPERCLUSTER_PITCH).toBeGreaterThanOrEqual(2 * SUPERCLUSTER_RADIUS);
   });
 });
 

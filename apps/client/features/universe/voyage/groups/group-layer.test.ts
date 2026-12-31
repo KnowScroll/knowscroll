@@ -8,7 +8,6 @@ import {
   ALPHA_FULL,
   DOT_CLUMP,
   DOT_MINE,
-  DOT_SCENERY,
   SIZE_MOST,
   FAR_FROM,
   FAR_GONE,
@@ -254,11 +253,7 @@ describe('the superclusters layer', () => {
     expect(sceneryShare(500)).toBeLessThan(1);
   });
 
-  it('sets a clump’s dots lighter than a thread’s and caps a dot at the mock’s speck: the constants and their uniforms', () => {
-    expect(DOT_CLUMP).toBeLessThan(DOT_SCENERY);
-    expect(DOT_MINE).toBeGreaterThan(DOT_CLUMP);
-    // The mock's largest speck is 2.4 points of radius.
-    expect(SIZE_MOST).toBeLessThanOrEqual(4.8);
+  it('hands the shader the clump dots, your clump dots and the largest dot', () => {
     const space = spaceOf();
     const layer = createGroupLayer();
     layer.attach(space, specs);

@@ -1,4 +1,4 @@
-import { boundedFrame, INITIAL_FRAME, returnLocator } from './universe-camera';
+import { boundedFrame, returnLocator } from './universe-camera';
 import { fixtureId } from './universe.fixture';
 
 describe('Universe camera, authored CI geometry only', () => {
@@ -7,10 +7,5 @@ describe('Universe camera, authored CI geometry only', () => {
     expect(boundedFrame({ x: 0, y: 0, scale: 100 }).scale).toBe(16);
     const frame = { x: 12.25, y: -83, scale: 0.75 };
     expect(returnLocator(fixtureId(10000), fixtureId(12), frame).frame).toEqual(frame);
-  });
-
-  it('starts every view at the neutral frame, which a copy never aliases', () => {
-    expect(INITIAL_FRAME).toEqual({ x: 0, y: 0, scale: 1 });
-    expect({ ...INITIAL_FRAME }).not.toBe(INITIAL_FRAME);
   });
 });

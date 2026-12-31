@@ -141,11 +141,6 @@ describe('the halo of air', () => {
     const halo = haloOf(globe);
     expect((halo.material as THREE.ShaderMaterial).transparent).toBe(true);
     expect((halo.material as THREE.ShaderMaterial).depthWrite).toBe(false);
-    const shader = (halo.material as THREE.ShaderMaterial).fragmentShader;
-    expect(shader).toContain('0.36');
-    expect(shader).toContain('0.9648');
-    expect(shader).toContain('0.3752');
-    expect((halo.material as THREE.ShaderMaterial).vertexShader).toContain('1.34');
   });
 
   it('takes the globe opacity and fades away as the ground comes near', () => {

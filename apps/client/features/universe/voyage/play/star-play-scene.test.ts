@@ -53,7 +53,6 @@ describe('the play at a star, in the scene', () => {
     createStarPlayScene().apply(space, size, play({ x: 40, y: 0 }));
     const after = screenOf(space, worldOf(sun));
     expect(after.x - before.x).toBeCloseTo(40, 0);
-    expect(Math.abs(after.x - before.x - 40)).toBeLessThan(1);
     expect(Math.abs(after.y - before.y)).toBeLessThan(1);
   });
 

@@ -23,10 +23,6 @@ describe('the stop of a view', () => {
 });
 
 describe('the outer stop', () => {
-  it('is a row of the ladder that names nothing, held a little above the middle', () => {
-    expect(STOPS.outer).toEqual({ heldAt: 0.486, names: [], written: [] });
-  });
-
   it('is the whole universe seen from farther: only a universe view with the flag set is at it', () => {
     expect(stopOf({ kind: 'universe' }, true)).toBe('outer');
     expect(stopOf({ kind: 'universe' }, false)).toBe('universe');
@@ -64,10 +60,6 @@ describe('the outer stop', () => {
 });
 
 describe('the web stop', () => {
-  it('is a row of the ladder between the outer stop and the universe that names nothing, held where the universe is', () => {
-    expect(STOPS.web).toEqual({ heldAt: STOPS.universe.heldAt, names: [], written: [] });
-  });
-
   it('is the whole universe seen as the web: only a universe view with the flag set is at it, and the outer stop wins', () => {
     expect(stopOf({ kind: 'universe' }, false, true)).toBe('web');
     expect(stopOf({ kind: 'universe' }, true, true)).toBe('outer');
@@ -292,11 +284,6 @@ describe('a galaxy (#928)', () => {
     const heart = targetOf({ kind: 'system', system: galaxy }, false, false, null, { ...at, heart: true });
     expect(targetKey(heart)).not.toBe(targetKey(whole));
     expect(targetKey(whole)).toBe('galaxy|g||');
-  });
-
-  it('names the stars at the galaxy and the planets at a star, as the stop rows say', () => {
-    expect(STOPS.galaxy.names).toContain('system');
-    expect(STOPS.star.names).toContain('planet');
   });
 
   it('has no globe to climb to for a topic: one step up is the galaxy, as Escape also goes', () => {

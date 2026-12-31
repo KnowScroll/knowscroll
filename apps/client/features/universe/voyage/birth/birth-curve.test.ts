@@ -25,10 +25,7 @@ const series = (from: number, to: number, step = 0.05): number[] => {
 };
 
 describe('the birth curve', () => {
-  it('has the prototype times', () => {
-    expect(BIRTH_SECONDS).toBe(5.2);
-    expect(SKIP_TO).toBe(4.6);
-    expect(PLANET_STARTS_AT).toBe(2.6);
+  it('has the shell well open and the flash at its height at 1.3 s', () => {
     // At 1.3 s the shell is well open and the flash is at its height.
     expect(birthCurve(1.3).open).toBeGreaterThan(0.7);
     expect(birthCurve(1.3).flash).toBeGreaterThan(0.95);

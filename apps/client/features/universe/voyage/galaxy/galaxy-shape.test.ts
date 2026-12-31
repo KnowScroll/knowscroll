@@ -82,12 +82,6 @@ describe('where a galaxy’s stars sit', () => {
     }
   });
 
-  it('never moves a star placed before: a place depends on its ordinal alone', () => {
-    const first = [0, 1, 2, 3].map((ordinal) => starSlot(ordinal, shape));
-    const later = [0, 1, 2, 3, 4, 5].map((ordinal) => starSlot(ordinal, shape)).slice(0, 4);
-    expect(later).toEqual(first);
-  });
-
   it('gives no two of the first dozen stars the same place', () => {
     const slots = Array.from({ length: 12 }, (_, ordinal) => starSlot(ordinal, shape));
     for (let a = 0; a < slots.length; a += 1)

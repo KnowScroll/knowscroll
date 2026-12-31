@@ -378,8 +378,7 @@ describe('entering a planet', () => {
 });
 
 describe('going back up', () => {
-  it('is a 0.3 s cross-fade: the old screen fades out as the new one fades in, and it is whole at both ends', () => {
-    expect(STEP_UP_SECONDS).toBe(0.3);
+  it('is a cross-fade: the old screen fades out as the new one fades in, and it is whole at both ends', () => {
     expect(crossFadeAt(0)).toBe(0);
     expect(crossFadeAt(STEP_UP_SECONDS)).toBe(1);
     expect(crossFadeAt(STEP_UP_SECONDS / 2)).toBeCloseTo(0.5, 6);

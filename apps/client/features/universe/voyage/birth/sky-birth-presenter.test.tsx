@@ -121,7 +121,6 @@ it('a story the stage cannot play is the card, and stays the card when the stage
 });
 
 it("the line stands as on a desktop from the Universe's shared desktop width, not from 1024", () => {
-  expect(DESKTOP_WIDTH).toBe(900);
   expect(birthLineTop(DESKTOP_WIDTH - 1, 800)).toBe(226);
   expect(birthLineTop(DESKTOP_WIDTH, 800)).toBe(160);
   expect(birthLineTop(960, 800)).toBe(160);

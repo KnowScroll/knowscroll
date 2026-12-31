@@ -2,7 +2,7 @@ import { Button, Text } from '@knowscroll/ui';
 import { GlassSheet, SheetAction } from '../glass-sheet';
 
 /** The sheet's words. A spark has no title and no count yet: it says what it is, and that opening it is how a universe begins. */
-export const SPARK_KICKER = 'A spark';
+const SPARK_KICKER = 'A spark';
 export const SPARK_LINE = 'An invitation, not something you have. Opening it is how your universe begins.';
 
 /**

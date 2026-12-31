@@ -24,8 +24,8 @@ import { SparkSheet } from './spark-sheet';
  * the third points at the sparks, and says nothing counted that is not on screen: there are always three.
  */
 export const EMPTY_TITLE = 'Your universe starts quiet.';
-export const EMPTY_LINE = 'It takes shape from what you watch and read.';
-export const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
+const EMPTY_LINE = 'It takes shape from what you watch and read.';
+const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
 /** What each spark is called for a screen reader. The three are alike: none has a title yet. */
 export const SPARK_NAME = 'A spark';
 

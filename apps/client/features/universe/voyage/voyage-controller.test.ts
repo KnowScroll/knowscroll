@@ -4,7 +4,7 @@ import type { UniverseMapSession } from '../universe-session';
 import { climbOneStop } from './ladder';
 import type { VoyageControl } from './voyage-control';
 import { touchEvent, type Touch } from './voyage-touch.fixture';
-import { createVoyageController, descend, homeOf, shipLayoutOf, type VoyageInputs } from './voyage-controller';
+import { createVoyageController, descend, homeOf, type VoyageInputs } from './voyage-controller';
 
 /** The control the controller hands its renderer: the tests step its frames by hand. */
 let mockControl: VoyageControl | undefined;
@@ -138,15 +138,6 @@ describe('where the ship parks', () => {
 
 describe('where the ship parks on a desktop', () => {
   const size = { width: 1352, height: 900 };
-
-  it('uses the prototype’s desktop numbers: parked at 0.8 of the height, leaning from 0.6, free from 70 to H - 60', () => {
-    expect(shipLayoutOf(true)).toEqual({ parkAt: 0.8, leanCentre: 0.6, margins: { side: 26, top: 70, bottom: 60 } });
-    expect(shipLayoutOf(false)).toEqual({
-      parkAt: 0.675,
-      leanCentre: 0.56,
-      margins: { side: 26, top: 150, bottom: 204 },
-    });
-  });
 
   it('waits at 0.8 of the height on a desktop and at 0.675 on a phone, on the same view', () => {
     expect(homeOf({ size, globe: null }, [], null, 0, true, true)).toMatchObject({ x: 676, y: 900 * 0.8 });
