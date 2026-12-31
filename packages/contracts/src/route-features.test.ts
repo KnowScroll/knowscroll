@@ -168,6 +168,7 @@ const EXACTLY: Readonly<Record<string, readonly string[]>> = {
     '/v1/experience/keep/remove',
     '/v1/experience/navigate',
     '/v1/experience/open',
+    '/v1/experience/reels/{assetId}/scroll',
     '/v1/experience/resume/read',
     '/v1/feedback/abuse-reports',
     '/v1/feedback/content-errors',

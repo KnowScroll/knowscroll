@@ -101,6 +101,8 @@ export const routeFeatures: Belongs<typeof apiContract> = {
     exposureDocument: 'always on',
     exposureContext: 'always on',
     resume: 'always on',
+    // For somebody without Reels who opens the link of one: it names a Scroll, never the Reel.
+    scrollOfReel: 'always on',
   },
   media: 'reels',
   geography: 'universe',

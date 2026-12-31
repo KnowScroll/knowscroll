@@ -11,6 +11,7 @@ import { makeImportEditorialScroll } from '../application/import-editorial-scrol
 import { makeEnqueueScrollProduction } from './enqueue-production.js';
 import {
   READ_CONTINUATIONS,
+  FIND_SCROLL_OF_REEL,
   READ_NEXT_LINKS,
   READ_SERIES_TOTAL,
   RESOLVE_CONTINUITY_LINK,
@@ -72,6 +73,7 @@ import {
   readPlayLevel,
 } from './discovery-store.js';
 import { readNextLinks } from './continuity-sql.js';
+import { findScrollOfReel } from './scroll-of-reel.js';
 import { makeRenderScroll } from './render-scroll.js';
 import { readScrollPlayFacts } from './scroll-play-facts.js';
 import { readScrollAskFacts } from './scroll-ask-facts.js';
@@ -134,6 +136,7 @@ export function contentProviders() {
     { provide: LOCK_KEEP_POSITION_TARGET, useValue: lockKeepPositionTarget },
     { provide: READ_CONTINUATIONS, useValue: readContinuations },
     { provide: READ_NEXT_LINKS, useValue: readNextLinks },
+    { provide: FIND_SCROLL_OF_REEL, useValue: findScrollOfReel },
     { provide: READ_SERIES_TOTAL, useValue: readSeriesTotal },
     { provide: RESOLVE_CONTINUITY_LINK, useValue: resolveContinuityLink },
     { provide: READ_ENCOUNTER_TOPICS, useValue: readEncounterTopics },

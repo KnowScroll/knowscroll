@@ -468,3 +468,15 @@ export const readResumeContract = oc
   .route({ method: 'POST', path: '/v1/experience/resume/read', successStatus: 200, tags: ['experience'] })
   .input(ReadResumeRequestSchema)
   .output(ResumeResponseSchema);
+
+/** The Scroll that explains the same thing as a Reel, for a person who has no Reels (feature control, D-522); null when there is none. */
+export const ScrollOfReelResponseSchema = z.strictObject({
+  scroll: z.strictObject({ assetId: AssetIdSchema }).nullable(),
+});
+export type ScrollOfReelResponse = z.infer<typeof ScrollOfReelResponseSchema>;
+
+/** `GET /v1/experience/reels/{assetId}/scroll`: a read of shared content. It opens, writes and enqueues nothing. */
+export const readScrollOfReelContract = oc
+  .route({ method: 'GET', path: '/v1/experience/reels/{assetId}/scroll', successStatus: 200, tags: ['experience'] })
+  .input(z.strictObject({ assetId: AssetIdSchema }))
+  .output(ScrollOfReelResponseSchema);
