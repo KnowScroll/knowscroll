@@ -165,7 +165,6 @@ function timingOf(planets: readonly MomentPlanet[]): Timing {
   };
 }
 
-/** Plans a moment. */
 export function planMoment(input: MomentInput): MomentPlan {
   const timing = timingOf(input.planets);
   return {

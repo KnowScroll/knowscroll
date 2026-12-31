@@ -36,7 +36,6 @@ export interface GalaxyWorld extends GalaxySubject {
   readonly neighbours: readonly SpaceSystemDefinition[];
 }
 
-/** One frame. */
 export interface GalaxyFrame {
   /** Scene time, seconds: planets' orbits, the suns' pulse, the hole's knots, the points' twinkle. */
   readonly t: number;

@@ -145,7 +145,6 @@ describe('placing a groups read', () => {
             spots[a]![1].radius + spots[b]![1].radius,
           );
     };
-    // Clusters of one supercluster, a full one's twelve, and then the superclusters themselves.
     for (const supercluster of FULL.superclusters)
       apart([...placed.clusters].filter(([id]) => id.startsWith(`${supercluster.id}C`)));
     apart([...placed.superclusters]);
@@ -185,7 +184,6 @@ describe('placing a groups read', () => {
 });
 
 describe('append-only (a property over seeded random readings)', () => {
-  /** A random reading: 1 to 6 superclusters of 1 to 12 clusters of 1 to 24 stars, listed in a random interleaving. */
   function random(seed: string): Reading {
     const next = seededRandom(seed);
     const pick = (count: number) => Math.floor(next() * count);

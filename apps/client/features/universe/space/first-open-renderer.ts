@@ -81,7 +81,6 @@ void main(){ float r = length(vUv * 2.0 - 1.0); float g = exp(-pow((r - .84) / .
 const HEAD_VERTEX = /* glsl */ `attribute vec3 color; uniform float pr; varying vec3 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(60.0 / -mv.z, 1.5, 5.0) * pr; gl_Position = projectionMatrix * mv; }`;
 const HEAD_FRAGMENT = /* glsl */ `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vC * smoothstep(.5, .1, d), 1.0); }`;
 
-/** A Points object over per-point attributes (3-wide unless the name says otherwise). */
 function pointsOf(count: number, attributes: Record<string, Float32Array>, material: THREE.Material): THREE.Points {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));

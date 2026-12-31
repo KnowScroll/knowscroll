@@ -51,7 +51,6 @@ export interface GalaxySubject {
   readonly before?: SpaceSystemDefinition;
 }
 
-/** One frame of one galaxy. */
 export interface GalaxySceneFrame {
   /** Scene time, seconds: planets' orbits, the suns' pulse, the hole's knots, the points' twinkle. */
   readonly t: number;

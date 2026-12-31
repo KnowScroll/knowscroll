@@ -165,8 +165,6 @@ const GROW_SMALLEST = 1e-3;
 /** The haze under a sun reaches this many times its system's outermost orbit (at least 1), in scene units. */
 export const HALO_REACH = 2.2;
 
-/** Angular speed of a planet: inner planets turn faster. */
-
 export interface SystemBuild {
   readonly built: Built;
   readonly sun: BuiltSun;

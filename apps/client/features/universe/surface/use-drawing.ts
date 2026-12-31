@@ -33,7 +33,6 @@ export function useDrawing({
   readonly index: UniverseIndex;
   readonly looks: readonly SceneLook[] | undefined;
 }) {
-  // A planet in view: what its globe and map are drawn from, which also gives the plain list its order.
   const planet = view.kind === 'planet' ? view.planet : undefined;
   const { palette } = usePlanetPlan(planet, index, looks);
   // The whole tab is the two plain lists: by the setting, because 3D failed, or for one planet whose world cannot be drawn.

@@ -272,7 +272,6 @@ export function FlatPlanet({
         : null,
     [chart, names, fontUnits, focusId, hereCell, scale],
   );
-  // In a region's own map the dot stands on the region's own point, which may be past the seam, where the crop is.
   const layer = useRef<ComponentRef<typeof View>>(null);
   /** The region a tap at (`x`, `y`) points of the drawing chooses, if any. */
   const chooseAt = (x: number, y: number) => {
@@ -294,6 +293,7 @@ export function FlatPlanet({
     else if (Number.isFinite(pageX) && Number.isFinite(pageY))
       layer.current?.measureInWindow((left, top) => chooseAt(pageX - left, pageY - top));
   };
+  // In a region's own map the dot stands on the region's own point, which may be past the seam, where the crop is.
   const herePoint = useMemo(() => {
     if (hereCell === undefined) return undefined;
     const point = plan === null ? centreOfCell(hereCell, BAND_WIDTH) : plan.marker;

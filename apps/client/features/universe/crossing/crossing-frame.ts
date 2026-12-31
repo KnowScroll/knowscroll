@@ -149,7 +149,7 @@ export interface CrossingFrameOptions {
   readonly reducedMotion?: boolean;
 }
 
-/** Half the width of a mono capital (DM Mono is 0.6 em wide, plus the 1 px spacing) and of a display letter, as an estimate. */
+/** The width of a line, as an estimate: a mono capital is 0.6 em wide (DM Mono) plus the 1 px spacing, a display letter 0.55 em. */
 function estimatedWidth(text: string, size: number, mono: boolean): number {
   return mono ? text.length * (size * 0.6 + 1) : text.length * size * 0.55;
 }

@@ -104,7 +104,7 @@ export const nameOfGroup = (groups: GroupIndex, id: string): string | undefined 
 
 /**
  * Where a person with groups is when nothing says otherwise: the supercluster of the star they were last at, else of the
- * newest star. Null only for a read with no star (which {@link indexGroups} already calls "no groups").
+ * newest star.
  */
 export function homeGroup(groups: GroupIndex, lastSystemId: string | null | undefined): GroupStop {
   const own = lastSystemId === null || lastSystemId === undefined ? undefined : groups.starIn.get(lastSystemId);
