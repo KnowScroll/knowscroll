@@ -41,7 +41,6 @@ function paintWorldTexture(input: WorldTextureInput): WorldTexture {
 const paint = (overrides: Partial<WorldTextureInput> = {}) =>
   paintWorldTexture({ world, chart, palette, width: WIDTH, height: HEIGHT, ...overrides });
 
-/** The band row of a latitude in radians, kept within the band: the inverse of `latitudeOfBandY`. */
 let standardTexture: WorldTexture | undefined;
 let cloudlessTexture: WorldTexture | undefined;
 /** The texture of the usual input, painted once for the tests that only read it. */

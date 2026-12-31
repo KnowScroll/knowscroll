@@ -360,7 +360,9 @@ export function UniverseStage({
             />
           </LeavingFade>
         ) : null}
-        {step !== undefined && step.kind !== 'step-up' ? <TapRingLayer animation={animation} size={size} /> : null}
+        {step !== undefined && step.kind !== 'step-up' ? (
+          <TapRingLayer key={step.kind} animation={animation} size={size} />
+        ) : null}
       </View>
     </View>
   );
