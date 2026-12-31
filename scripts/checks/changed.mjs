@@ -51,8 +51,23 @@ const unitSteps = (workflow, job) =>
     .filter(({ condition }) => condition === "matrix.part == 'unit'")
     .map(({ name, run }) => tests(name, bash(name.includes('jest') ? `${run} --maxWorkers=${WORKERS}` : run), 2));
 
+/** The tests of the repository's own scripts and lists, which CI runs for every change. */
+const integrityChecks = (workflow) =>
+  stepsOf(workflow, 'integrity')
+    .filter(({ run }) => run.split('\n').every((line) => /^node (--test |scripts\/)/.test(line)))
+    .map(({ name, run }) => ({ name, command: bash(run) }));
+
 /** Settings that decide what lint finds in files that did not change. */
 const LINT_SETTINGS = /^(eslint\.config\.js|tsconfig\.base\.json|pnpm-lock\.yaml|scripts\/lint\.mjs)$/;
+
+/** Settings that decide how files are formatted that did not change. */
+const FORMAT_SETTINGS = /(^|\/)(\.prettierrc.*|prettier\.config\..*|\.prettierignore|\.editorconfig|package\.json|pnpm-lock\.yaml)$/;
+
+/** Prettier reads one file at a time, so the changed files are enough, unless a setting changed. */
+function formatOf(check, files, present) {
+  if (check.name !== 'format' || files.some((file) => FORMAT_SETTINGS.test(file)) || present.length === 0) return check;
+  return { ...check, command: ['pnpm', 'exec', 'prettier', '--check', '--ignore-unknown', ...present] };
+}
 
 /** The lint parts that hold a changed file; all of them when a setting changed. */
 function lintOf(files) {
@@ -67,10 +82,13 @@ function lintOf(files) {
 }
 
 /** What to run here, and what is left to CI with the reason, for the outputs of `decide`. */
-export function localChecks(outputs, workflow, { files, database }) {
-  if (outputs.static === 'format') return { run: staticChecks('text'), left: [] };
-  const run = staticChecks('others').filter((check) => !check.writes);
-  const left = [['the probes of the lint and import rules', 'they put files into the working tree']];
+export function localChecks(outputs, workflow, { files, present, database }) {
+  const reading = (part) => staticChecks(part).map((check) => formatOf(check, files, present));
+  const integrity = integrityChecks(workflow);
+  const left = [['the recorded checksums of design files and vendored schemas', 'they are never edited here']];
+  if (outputs.static === 'format') return { run: [...reading('text'), ...integrity], left };
+  const run = [...reading('others').filter((check) => !check.writes), ...integrity];
+  left.push(['the probes of the lint and import rules', 'they put files into the working tree']);
 
   if (outputs.backend === 'scans') {
     const command = ['pnpm', '--filter', '@knowscroll/backend', 'exec', 'vitest', 'run', ...outputs.scans.split(' ')];
@@ -131,6 +149,7 @@ async function main() {
   const workflow = readFileSync(`${root}.github/workflows/checks.yml`, 'utf8');
   const { run, left } = localChecks(outputs, workflow, {
     files,
+    present: files.filter((file) => existsSync(root + file)),
     database: Boolean(process.env.KS_TEST_DATABASE_URL),
   });
   console.log(`${files.length} files changed since ${base.slice(0, 9)} of dev. CI runs: ${level}`);

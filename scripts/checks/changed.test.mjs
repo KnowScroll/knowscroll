@@ -7,8 +7,8 @@ import { lintParts } from '../lint.mjs';
 import { localChecks, stepsOf } from './changed.mjs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
-const local = (outputs, { files = ['eslint.config.js'], database = false } = {}) => {
-  const { run, left } = localChecks(outputs, workflow, { files, database });
+const local = (outputs, { files = ['eslint.config.js'], present = files, database = false } = {}) => {
+  const { run, left } = localChecks(outputs, workflow, { files, present, database });
   return { names: run.map((check) => check.name), text: JSON.stringify(run), left: left.map(([what]) => what) };
 };
 
@@ -22,10 +22,15 @@ test('reads one-line and longer commands of a job, and stops at its end', () => 
   assert.throws(() => stepsOf(text, 'three'));
 });
 
-test('text alone runs the checks of text and leaves nothing', () => {
-  const { names, left } = local({ static: 'format', backend: 'skip', client: 'skip' });
-  assert.equal(names.length, 3);
-  assert.deepEqual(left, []);
+const CHECKSUMS = 'the recorded checksums of design files and vendored schemas';
+
+test('text alone runs the checks of text and of the repository itself', () => {
+  const { names, text, left } = local({ static: 'format', backend: 'skip', client: 'skip' }, { files: ['docs/a.md'] });
+  assert.ok(names.includes('format'));
+  for (const part of ['scripts/issue-context/', '.githooks/hooks.test.mjs', 'node scripts/fixed-waits.mjs'])
+    assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /sha256sum|eslint|tsc/);
+  assert.deepEqual(left, [CHECKSUMS]);
 });
 
 test('everything runs all that needs no database and no browser, and names the rest', () => {
@@ -43,6 +48,7 @@ test('everything runs all that needs no database and no browser, and names the r
     assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /"writes"/);
   assert.deepEqual(left, [
+    CHECKSUMS,
     'the probes of the lint and import rules',
     'integration tests',
     'the gallery export',
@@ -73,7 +79,15 @@ test('one side alone runs only its own tests and builds', () => {
   assert.match(client.text, /"--findRelatedTests","features\/a\.tsx","features\/b\.tsx"/);
   assert.match(client.text, /"vitest","run","src\/a\.test\.ts"/);
   assert.doesNotMatch(client.text, /client-core test|worker test/);
-  assert.deepEqual(client.left, ['the probes of the lint and import rules', 'the gallery export', 'browser tests']);
+  assert.deepEqual(client.left, [CHECKSUMS, 'the probes of the lint and import rules', 'the gallery export', 'browser tests']);
+});
+
+test('format reads the files that changed and are still there, and all of them when a setting changed', () => {
+  const format = (files, present = files) => local({ static: 'format' }, { files, present }).text;
+  assert.match(format(['docs/a.md', 'docs/gone.md'], ['docs/a.md']), /"prettier","--check","--ignore-unknown","docs\/a\.md"\]/);
+  for (const setting of ['.prettierrc.json', 'apps/client/package.json', '.prettierignore'])
+    assert.match(format(['docs/a.md', setting]), /"pnpm","format:check"/, setting);
+  assert.match(format(['docs/gone.md'], []), /"pnpm","format:check"/);
 });
 
 test('lint runs where files changed, and everywhere when its settings did', () => {
