@@ -227,7 +227,11 @@ test('the keyboard goes on at a sensible place when what it was on is gone', asy
   await press('Delete the group');
   await expect(focused).toHaveText('This group is gone. Choose a group.');
   await press('Cancel');
+
+  // On a phone the groups are one row, and the open one can be far along it.
   await page.setViewportSize(phone);
+  await page.goto('/operator/access');
+  await page.getByRole('button', { name: 'People' }).click();
   const admin = page.getByRole('button', { name: /^Admin/u });
   await page.getByLabel('Name of a new group').fill('Press');
   await press('Make the group');
