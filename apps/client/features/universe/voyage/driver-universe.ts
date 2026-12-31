@@ -82,7 +82,7 @@ export function createDriverUniverse(control: VoyageControl) {
         control.web === true || seesUniverse(control.target.stop) || seesUniverse(leaving?.stop ?? null)
           ? chainOf(UNIVERSE_TARGET, places, size)
           : null;
-      const webRest = control.web === true && universe !== null ? chainOf(WEB_TARGET, places, size).stopDistance : null;
+      const webRest = control.web === true ? chainOf(WEB_TARGET, places, size).stopDistance : null;
       const look =
         universe === null || webRest === null
           ? null

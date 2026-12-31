@@ -134,12 +134,9 @@ export interface FirstOpenFrame {
   /** The stars of the sky switch on at the bang. */
   readonly sky: number;
   readonly warp: number;
-  /** The empty state rises in over the last second and a half (an account with no places). */
+  /** The empty state rises in at the end (an account with no places). */
   readonly empty: {
-    readonly header: { opacity: number; offset: number };
     readonly title: { opacity: number; offset: number };
-    readonly line: { opacity: number; offset: number };
-    readonly action: { opacity: number; offset: number };
   };
 }
 
@@ -161,10 +158,7 @@ export function firstOpenFrame(rawT: number): FirstOpenFrame {
     sky: smoothstep(bang + 0.05, bang + 1.8, t),
     warp: warpAt(t),
     empty: {
-      header: rise(t, rising, rising + 0.6, -8),
       title: rise(t, rising + 0.2, rising + 0.8, 10),
-      line: rise(t, rising + 0.35, rising + 0.95, 10),
-      action: rise(t, rising + 0.5, rising + 1.1, 10),
     },
   };
 }

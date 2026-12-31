@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { SceneLook } from '@knowscroll/scene-core';
-import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
+import { content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, Icon, IconButton, Text } from '@knowscroll/ui';
 import type { UniverseIndex } from '../universe-layout';
 import { countOf } from '../universe-lists';
+import { searchFieldStyles } from '../search-field-styles';
 import type { UniverseMapSession } from '../universe-session';
 import { PlanetDisc, SunDisc } from './dial-art';
 import { DIAL_FILTERS, type DialSystem } from './dial-model';
@@ -24,8 +25,8 @@ export function DialTop({
   if (dial.searching) {
     const label = dial.searching === 'systems' ? dial.words.searchField : 'Search your planets';
     return (
-      <View style={styles.bar}>
-        <View style={styles.field}>
+      <View style={searchFieldStyles.bar}>
+        <View style={searchFieldStyles.field}>
           <Icon name="search" size={20} color={content.ink} />
           <TextInput
             autoFocus
@@ -36,7 +37,7 @@ export function DialTop({
             placeholder={label}
             placeholderTextColor={content.ink2}
             autoCorrect={false}
-            style={styles.input}
+            style={searchFieldStyles.input}
           />
           {dial.query ? (
             <IconButton icon="close" label="Clear search" variant="plain" onPress={() => dial.setQuery('')} />
@@ -310,21 +311,6 @@ const styles = StyleSheet.create({
     backgroundColor: space.control,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[2] },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  field: {
-    flex: 1,
-    minHeight: target.comfortable,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingLeft: spacing[4],
-    paddingRight: spacing[1],
-    borderRadius: radius.pill,
-    backgroundColor: content.paper,
-    borderWidth: borderWidth.regular,
-    borderColor: space.focus,
-  },
-  input: { flex: 1, minHeight: target.comfortable, color: content.ink, fontSize: 16, outlineStyle: 'none' as never },
   // The sun's haze is wider than the wheel is tall: the button is the wheel's height and clips it, so its box never reaches the header.
   sunItem: { alignItems: 'center', justifyContent: 'center', minWidth: 96, minHeight: 64, overflow: 'hidden' },
   centre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2] },

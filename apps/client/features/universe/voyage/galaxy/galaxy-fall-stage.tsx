@@ -173,9 +173,9 @@ export function GalaxyFallStage({
   const { run: fallRun } = fall;
 
   // What the driver and the door ask of the fall at each moment, answered from the latest render (a frame never renders the stage).
-  const latest = useRef({ fall, at, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince });
+  const latest = useRef({ fall, at, resting, blocked, momentUp, reducedMotion, flashSince: fall.flashSince });
   useEffect(() => {
-    latest.current = { fall, at, resting, blocked, momentUp, reducedMotion, galaxy, flashSince: fall.flashSince };
+    latest.current = { fall, at, resting, blocked, momentUp, reducedMotion, flashSince: fall.flashSince };
   });
 
   /** Begins now (the camera rests at the heart and a frame has been drawn there). */

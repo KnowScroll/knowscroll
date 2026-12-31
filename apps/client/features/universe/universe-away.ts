@@ -6,7 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * After this long away the new look greets you with "While you were away". It is its own rule, apart from `ABSENCE_MS`
  * (three days), which only frames the camera on everything; both read the `seenAt` the Universe stored.
  */
-export const AWAY_MS = 14 * DAY_MS;
+const AWAY_MS = 14 * DAY_MS;
 
 /** The one key this rule keeps on the device, in the account's scope: purged with it, never sent anywhere. */
 const SHOWN_KEY = 'universe.away.v1';

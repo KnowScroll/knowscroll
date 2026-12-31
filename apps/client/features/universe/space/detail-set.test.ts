@@ -1,5 +1,4 @@
 import {
-  ANCHOR_CAP,
   chooseDetail,
   DETAIL_HOLD,
   DETAIL_MAX,
@@ -135,6 +134,5 @@ describe('the screen an anchor must be on', () => {
 
   it('ranks by distance from the middle', () => {
     expect(fromMiddle({ x: 0.5, y: 0 })).toBeLessThan(fromMiddle({ x: 0.5, y: 0.5 }));
-    expect(ANCHOR_CAP).toBe(160);
   });
 });

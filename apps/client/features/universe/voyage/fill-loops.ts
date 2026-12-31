@@ -228,7 +228,6 @@ function stampDisc(
     }
 }
 
-/** Walks one edge in half-pixel steps, stamping a disc at each; an edge nowhere near the range is skipped. */
 function stampEdge(
   cover: Uint8Array,
   target: PixelTarget,

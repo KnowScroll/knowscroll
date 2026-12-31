@@ -70,17 +70,13 @@ export interface SpiralPoints {
  * The prototype's spiral (`DEEPW.spiral`): 14 in 100 points in a round bulge at the middle, 20 loose in the disc, the
  * rest strung along the arms, more scattered near the middle; the disc thins toward the rim. Seeded by the name.
  */
-export function spiralPoints(
-  name: string,
-  shape: Pick<GalaxyShape, 'arms' | 'wind'>,
-  count = GALAXY_POINTS,
-): SpiralPoints {
+export function spiralPoints(name: string, shape: Pick<GalaxyShape, 'arms' | 'wind'>): SpiralPoints {
   const random = seededRandom(`g${name}`);
   const gauss = (): number => (random() + random() + random() + random() - 2) * 0.87;
-  const positions = new Float32Array(count * 3);
-  const colours = new Uint8Array(count);
-  const sizes = new Float32Array(count);
-  for (let index = 0; index < count; index += 1) {
+  const positions = new Float32Array(GALAXY_POINTS * 3);
+  const colours = new Uint8Array(GALAXY_POINTS);
+  const sizes = new Float32Array(GALAXY_POINTS);
+  for (let index = 0; index < GALAXY_POINTS; index += 1) {
     const u = random();
     const bulge = u < 0.14;
     const loose = !bulge && u < 0.34;
@@ -111,13 +107,13 @@ export const CORE_SPREAD = 0.02;
  * the hole it is the field of stars its lens bends into arcs. Seeded by the name; the same sizes and colour indices as
  * {@link spiralPoints}, so the same drawing code takes it.
  */
-export function corePoints(name: string, count = CORE_POINTS): SpiralPoints {
+export function corePoints(name: string): SpiralPoints {
   const random = seededRandom(`core${name}`);
   const gauss = (): number => (random() + random() + random() + random() - 2) * 0.87;
-  const positions = new Float32Array(count * 3);
-  const colours = new Uint8Array(count);
-  const sizes = new Float32Array(count);
-  for (let index = 0; index < count; index += 1) {
+  const positions = new Float32Array(CORE_POINTS * 3);
+  const colours = new Uint8Array(CORE_POINTS);
+  const sizes = new Float32Array(CORE_POINTS);
+  for (let index = 0; index < CORE_POINTS; index += 1) {
     // Not nearer the middle than the hole's rim (0.006), so none sits behind it for good.
     const direction = [gauss(), gauss() * 0.7, gauss()];
     const length = Math.hypot(...direction) || 1;

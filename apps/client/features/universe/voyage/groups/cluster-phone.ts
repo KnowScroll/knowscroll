@@ -10,7 +10,7 @@ import { smooth } from '../../space/paint';
 /** A phone is this wide or less (a 440 point stage); the change is gone by a tablet's width. */
 const PHONE_UP_TO = 440;
 const TABLET_FROM = 700;
-/** How far into a tablet's width a stage is: 0 on a phone, 1 on a tablet or wider; smooth between. */
+/** How much of a phone a stage is: 1 on a phone, 0 on a tablet or wider; smooth between. */
 const phoneness = (width: number): number => 1 - smooth(PHONE_UP_TO, TABLET_FROM, width);
 
 /** The cluster's scenery (the smudges round its stars, the rest of the structure, the threads' dots) keeps this share of its light on a phone. */

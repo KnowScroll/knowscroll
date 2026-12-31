@@ -3,7 +3,7 @@ import type { UniverseMapSession } from '../universe-session';
 import { placeGroups } from './groups/group-layout';
 import { indexGroups, type GroupsRead } from './groups/group-view';
 import type { GalaxyFallRun, HeartOnScreen } from './voyage-control';
-import { descentOf } from './voyage-controller';
+import { descentOf } from './descent';
 import type { VoyageTarget } from './ladder';
 import { createOuterStop } from './outer/outer-stop';
 import type { VoyageControl } from './voyage-control';

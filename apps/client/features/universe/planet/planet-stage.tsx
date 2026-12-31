@@ -41,7 +41,7 @@ export function PlanetStage({
   readonly visitor?: boolean;
   /** The world could not be drawn: the screen shows the plain list of regions instead. */
   readonly onRefused: (planetId: string) => void;
-  /** The map is arriving from the globe: its names come in on this opacity and its clouds when `clouds` is true. */
+  /** The map is arriving from the globe: its names and its clouds come in on these two opacities. */
   readonly arrival?: { readonly names: Animated.Value; readonly clouds: Animated.Value };
   /** The landmarks standing on this planet (D-089). Never given on a friend's universe. */
   readonly landmarks?: readonly CollectionLandmark[];
