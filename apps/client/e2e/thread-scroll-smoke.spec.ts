@@ -107,6 +107,8 @@ test('Read opens a v2 Scroll in the thread; finishing it tells the thread, and a
   await expect.poll(() => world.placeOf('asha')).toMatchObject({ part: 2, state: 'on' });
   await asha.page.getByRole('button', { name: 'Back to thread' }).click();
   await expect(asha.page.getByTestId('chat-face')).toBeVisible();
+  // The thread shows a moment before the address is its own, and a reload goes to the address.
+  await expect(asha.page).not.toHaveURL(/\/read\//);
   await asha.page.reload();
   await expect(asha.page.getByTestId('chat-face')).toBeVisible();
   await expect(asha.page.getByTestId('call-card')).toContainText('CALLED · BEFORE PART 2');
