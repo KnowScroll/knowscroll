@@ -1,0 +1,53 @@
+# Saves what checks.yml reads and never saves itself: the pnpm store, the browser of the web smoke, and
+# ffmpeg. It runs the same actions and saves what was not there yet. A cache is found only under the
+# same key and the same `path` lines as in those actions. A saved cache cannot be overwritten, so the
+# browser and ffmpeg carry the number of the run in their key and the newest is read: when a kept set
+# does not work, the next push to `dev` replaces it. (native.yml and the v1 path of deploy.yml keep
+# caches of their own, under other keys.)
+#
+# A run reads the caches of its own branch and of `dev`, never those of a pull request, so nothing a
+# pull request saves can reach `dev`. A workflow of its own, because a push to `dev` usually skips the
+# jobs of checks.yml, and because deploy.yml waits for `checks`, which a failure here must not stop.
+name: caches
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+jobs:
+  workspace:
+    name: pnpm store and Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: workspace
+        uses: ./.github/actions/workspace
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.workspace.outputs.hit != 'true'
+        with:
+          path: ${{ runner.temp }}/ks-dev/pnpm-store
+          key: ${{ steps.workspace.outputs.key }}
+      - id: chromium
+        uses: ./.github/actions/chromium
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.chromium.outputs.downloaded == 'true'
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ${{ runner.temp }}/chromium-packages
+          key: ${{ steps.chromium.outputs.key }}
+  ffmpeg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: ffmpeg
+        uses: ./.github/actions/ffmpeg
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.ffmpeg.outputs.downloaded == 'true'
+        with:
+          path: ${{ runner.temp }}/ffmpeg-packages
+          key: ${{ steps.ffmpeg.outputs.key }}

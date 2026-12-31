@@ -429,3 +429,27 @@ test('a gate passes a skipped part only when a plan that succeeded said to skip 
     assert.ok(!gate('client', { ...skipped, PLAN: 'failure' }), part);
   }
 });
+
+test('what checks.yml reads from a cache, only caches.yml saves, under the same paths', () => {
+  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const pathsIn = (text) =>
+    [...text.matchAll(/\n( +)path: (?:\|\n((?:\1  .*\n)+)|(.*)\n)/g)].map((match) => lines(match[2] ?? match[3]));
+  const tracked = (pattern) => real.tracked.filter((path) => pattern.test(path));
+  const actions = tracked(/^\.github\/actions\/[\w-]+\/action\.yml$/);
+  assert.deepEqual(pathsIn(real.read('.github/workflows/caches.yml')).sort(), actions.map(real.read).flatMap(pathsIn).sort());
+
+  const saves = (path) => /actions\/cache(\/save)?@|setup-gradle@|\n +cache: /.test(real.read(path));
+  // native.yml and the v1 path of deploy.yml keep caches of their own, under the keys of those actions.
+  assert.deepEqual([...actions, ...tracked(/^\.github\/workflows\/.*\.ya?ml$/)].filter(saves).sort(), [
+    '.github/workflows/caches.yml',
+    '.github/workflows/deploy.yml',
+    '.github/workflows/native.yml',
+  ]);
+});
+
+test('the job that builds the release uses no saved package', () => {
+  const workflow = real.read('.github/workflows/checks.yml');
+  const job = workflow.slice(workflow.indexOf('\n  release:\n') + 1).split(/\n(?= {2}\S)/)[0];
+  assert.match(job, /uses: \.\/\.github\/actions\/workspace\n +with:\n +store: none\n/);
+  assert.doesNotMatch(job, /actions\/cache/);
+});

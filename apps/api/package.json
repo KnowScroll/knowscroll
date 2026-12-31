@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "nest build",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --incremental",
     "start": "node dist/main.js",
     "migrate": "node dist/migrate.js",
     "test": "vitest run"
