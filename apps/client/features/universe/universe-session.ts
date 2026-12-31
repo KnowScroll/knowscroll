@@ -556,14 +556,10 @@ export function createUniverseViewSession(
       // Browser Back observes this view, not intermediate controller/preview callbacks.
       // Hiding the story and focusing its real target must not briefly remove its marker
       // (which would queue history.back before the new camera history was committed).
-      notificationDepth++;
-      try {
+      asOneStep(() => {
         const fact = formation.dismiss(expected);
         if (fact) focus(fact.sequence.kind === 'planet' ? fact.sequence.planetId : fact.targets[0]!.objectId);
-      } finally {
-        notificationDepth--;
-        if (!notificationDepth) publish({});
-      }
+      });
     },
     focus,
     back,

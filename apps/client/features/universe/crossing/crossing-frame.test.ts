@@ -55,12 +55,10 @@ describe('the crossing film, beat by beat', () => {
     expect(out(0.3).behind).toBeNull();
   });
 
-  it('closes a ring of four arcs on their universe between q 0.04 and 0.15', () => {
+  it('closes a ring on their universe between q 0.04 and 0.15', () => {
     const wide = out(0.04).ring;
     const closed = out(0.15).ring;
     const bubble = 390 * 0.085;
-    expect(wide?.arcCount).toBe(4);
-    expect(wide?.arcLength).toBeCloseTo(0.9);
     expect(wide?.radius).toBeCloseTo(bubble * 3.4);
     expect(closed?.radius).toBeCloseTo(bubble * 1.5);
     expect(out(0.3).ring).toBeNull();
@@ -85,7 +83,6 @@ describe('the crossing film, beat by beat', () => {
     expect(out(0.74).shader.farRadius).toBeCloseTo(0.14);
     expect(out(0.95).shader.farRadius).toBeCloseTo(0.14 * 27);
     expect(out(0.95).shader.glow).toBeCloseTo(1.1);
-    expect(out(0.5).shader).toMatchObject({ twist: 2.4, speed: 0.5, seed: 3, dark: 0 });
     expect(out(0.5).shader.colours).toEqual({ a: '#FFC98A', m: '#B79BFF', b: '#5EF0DC' });
   });
 

@@ -16,7 +16,7 @@ export interface Seam {
 }
 
 /** How many plates the sphere has, and how finely each seam is walked. */
-export const PLATES = 30;
+const PLATES = 30;
 const SEAM_STEPS = 360;
 /** A seam is walked only while the point is this far round to the front (z of the sphere), so it never meets the rim edge-on. */
 const FRONT = 0.02;

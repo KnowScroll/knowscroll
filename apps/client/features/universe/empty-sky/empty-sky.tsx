@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, G, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { highlightRing, layout, space, spacing, target } from '@knowscroll/design-tokens';
 import { Text, useFocusRing } from '@knowscroll/ui';
+import { follow, useClock } from '../loop-clock';
 import { CORE_COLOURS, seamOpacity, seamPath } from './core-look';
 import { SPECK_PERIOD_MS, SPECKS, speckColour, speckFrames, speckRadius, speckStill } from './core-dust';
 import {
@@ -23,8 +24,8 @@ import { SparkSheet } from './spark-sheet';
  * the third points at the sparks, and says nothing counted that is not on screen: there are always three.
  */
 export const EMPTY_TITLE = 'Your universe starts quiet.';
-export const EMPTY_LINE = 'It takes shape from what you watch and read.';
-export const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
+const EMPTY_LINE = 'It takes shape from what you watch and read.';
+const EMPTY_NUDGE = 'Three sparks are drifting nearby: tap one.';
 /** What each spark is called for a screen reader. The three are alike: none has a title yet. */
 export const SPARK_NAME = 'A spark';
 
@@ -34,36 +35,6 @@ const HIDDEN = {
   importantForAccessibility: 'no-hide-descendants',
   accessibilityElementsHidden: true,
 } as const;
-
-/** A native animation runs on the UI thread; the web has none. */
-const NATIVE = Platform.OS !== 'web';
-const linearly = (turn: number): number => turn;
-
-/** A clock that counts 0 to 1 once every `period` ms while `running`; none while it is not (reduced motion draws a still frame). */
-function useClock(period: number, running: boolean): Animated.Value | null {
-  const [clock] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!running) return;
-    const loop = Animated.loop(
-      Animated.timing(clock, { toValue: 1, duration: period, easing: linearly, useNativeDriver: NATIVE }),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-      clock.setValue(0);
-    };
-  }, [clock, period, running]);
-  return running ? clock : null;
-}
-
-const follow = (
-  clock: Animated.Value | null,
-  frames: Keyframes,
-  still: number,
-): Animated.AnimatedInterpolation<number> | number =>
-  clock === null
-    ? still
-    : clock.interpolate({ inputRange: [...frames.inputRange], outputRange: [...frames.outputRange] });
 
 /** The core's seams breathe a little: lit a touch brighter and dimmer than at rest, once a turn. */
 const SEAM_BREATH: Keyframes = {

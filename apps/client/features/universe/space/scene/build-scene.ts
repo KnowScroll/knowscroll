@@ -165,8 +165,6 @@ const GROW_SMALLEST = 1e-3;
 /** The haze under a sun reaches this many times its system's outermost orbit (at least 1), in scene units. */
 export const HALO_REACH = 2.2;
 
-/** Angular speed of a planet: inner planets turn faster. */
-
 export interface SystemBuild {
   readonly built: Built;
   readonly sun: BuiltSun;
@@ -361,7 +359,7 @@ export function createSceneContext(
  * Releases the geometries and materials of everything under `root`. Textures are released by whoever tracked them.
  * Every sprite of three.js shares one four-corner geometry: it is released with the whole scene, not with one system.
  */
-function disposeTree(root: THREE.Object3D, wholeScene = false): void {
+export function disposeTree(root: THREE.Object3D, wholeScene = false): void {
   root.traverse((node) => {
     const drawable = node as Partial<THREE.Mesh>;
     if (wholeScene || !(node as THREE.Sprite).isSprite) drawable.geometry?.dispose();

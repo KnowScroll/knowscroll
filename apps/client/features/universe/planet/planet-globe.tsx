@@ -1,4 +1,4 @@
-import { memo, useId } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
@@ -79,7 +79,7 @@ function Land({ world, chart, palette }: { world: GlobeWorld; chart: Chart; pale
 }
 
 /** Soft horizontal bands of a gas giant, as flat wavy shapes. */
-function GasBands({ bands }: { bands: readonly string[] }) {
+export function GasBands({ bands }: { bands: readonly string[] }) {
   return (
     <>
       {Array.from({ length: 9 }, (_, row) => {
@@ -115,6 +115,27 @@ function Name({ x, y, text, ink }: { x: number; y: number; text: string; ink: st
   );
 }
 
+/** One copy of the band's drawing, laid down twice side by side, so it can turn without a seam. */
+function TwiceRound({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  const id = unique(useId());
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${BAND * 2} ${BAND_HEIGHT}`}>
+      <Defs>
+        {[0, 1].map((index) => (
+          <ClipPath key={index} id={`${id}${index}`}>
+            <Rect x={index * BAND} y={0} width={BAND} height={BAND_HEIGHT} />
+          </ClipPath>
+        ))}
+      </Defs>
+      {[0, 1].map((index) => (
+        <G key={index} clipPath={`url(#${id}${index})`}>
+          <G transform={`translate(${index * BAND} 0)`}>{children}</G>
+        </G>
+      ))}
+    </Svg>
+  );
+}
+
 /**
  * The land band, drawn twice side by side so it can turn without a seam, with the names of the
  * regions that have formed. Decoration: it is hidden from assistive technology, whose way to the
@@ -137,38 +158,22 @@ const Surface = memo(function Surface({
   width: number;
   height: number;
 }) {
-  const id = unique(useId());
-  const copy = (index: 0 | 1) => (
-    <G key={index} clipPath={`url(#${id}${index})`}>
-      <G transform={`translate(${index * BAND} 0)`}>
-        <Land world={world} chart={chart} palette={palette} />
-        {markers.map((marker) => (
-          <LandmarkMark key={marker.key} at={marker.at} tier={marker.tier} />
-        ))}
-        {chart.charted.map((cell) => (
-          <Name
-            key={cell.objectId}
-            x={cell.label.x}
-            y={cell.label.y}
-            text={labels.get(cell.objectId) ?? ''}
-            ink={palette.ink}
-          />
-        ))}
-      </G>
-    </G>
-  );
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${BAND * 2} ${BAND_HEIGHT}`}>
-      <Defs>
-        {[0, 1].map((index) => (
-          <ClipPath key={index} id={`${id}${index}`}>
-            <Rect x={index * BAND} y={0} width={BAND} height={BAND_HEIGHT} />
-          </ClipPath>
-        ))}
-      </Defs>
-      {copy(0)}
-      {copy(1)}
-    </Svg>
+    <TwiceRound width={width} height={height}>
+      <Land world={world} chart={chart} palette={palette} />
+      {markers.map((marker) => (
+        <LandmarkMark key={marker.key} at={marker.at} tier={marker.tier} />
+      ))}
+      {chart.charted.map((cell) => (
+        <Name
+          key={cell.objectId}
+          x={cell.label.x}
+          y={cell.label.y}
+          text={labels.get(cell.objectId) ?? ''}
+          ink={palette.ink}
+        />
+      ))}
+    </TwiceRound>
   );
 });
 
@@ -184,34 +189,18 @@ const Clouds = memo(function Clouds({
   width: number;
   height: number;
 }) {
-  const id = unique(useId());
   const { body, middle, core } = world.clouds;
   const bodyPath = loopsToPath(body);
   const middlePath = loopsToPath(middle);
   const corePath = loopsToPath(core);
-  const copy = (index: 0 | 1) => (
-    <G key={index} clipPath={`url(#${id}${index})`}>
-      <G transform={`translate(${index * BAND} 0)`}>
-        <Path d={bodyPath} fill="#06182a" opacity={0.22} fillRule="evenodd" transform="translate(4 7)" />
-        <Path d={bodyPath} fill={palette.cloud[1]} opacity={0.9} fillRule="evenodd" transform="translate(0 2)" />
-        <Path d={bodyPath} fill={palette.cloud[0]} fillRule="evenodd" />
-        <Path d={middlePath} fill="#f6f9fd" fillRule="evenodd" transform="translate(-0.6 -1)" />
-        <Path d={corePath} fill="#ffffff" fillRule="evenodd" transform="translate(-1.2 -2)" />
-      </G>
-    </G>
-  );
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${BAND * 2} ${BAND_HEIGHT}`}>
-      <Defs>
-        {[0, 1].map((index) => (
-          <ClipPath key={index} id={`${id}${index}`}>
-            <Rect x={index * BAND} y={0} width={BAND} height={BAND_HEIGHT} />
-          </ClipPath>
-        ))}
-      </Defs>
-      {copy(0)}
-      {copy(1)}
-    </Svg>
+    <TwiceRound width={width} height={height}>
+      <Path d={bodyPath} fill="#06182a" opacity={0.22} fillRule="evenodd" transform="translate(4 7)" />
+      <Path d={bodyPath} fill={palette.cloud[1]} opacity={0.9} fillRule="evenodd" transform="translate(0 2)" />
+      <Path d={bodyPath} fill={palette.cloud[0]} fillRule="evenodd" />
+      <Path d={middlePath} fill="#f6f9fd" fillRule="evenodd" transform="translate(-0.6 -1)" />
+      <Path d={corePath} fill="#ffffff" fillRule="evenodd" transform="translate(-1.2 -2)" />
+    </TwiceRound>
   );
 });
 

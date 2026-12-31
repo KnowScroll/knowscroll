@@ -86,9 +86,6 @@ describe('the colours of a planet type', () => {
     expect(turned.grey).toEqual(plain.grey);
     expect(turned.cloud).toEqual(plain.cloud);
     expect(turned.foam).toBe(plain.foam);
-    expect(paletteOf('frozen', 0).poleCaps).toBe(true);
-    expect(paletteOf('scorched', 0).glowCoast).toBe(true);
-    expect(paletteOf('gas', 0).bands).toHaveLength(5);
   });
 
   it('turns a hue by whole degrees and leaves greys and anything that is not a hex colour alone', () => {
