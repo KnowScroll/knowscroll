@@ -56,6 +56,14 @@ describe('a sketch while somebody reads', () => {
   it('lets what reaches the edge of the sheet go on past the edge of the picture', () => {
     expect(at(1).marks[1]?.paths[0]?.[0]?.[0]).toBeLessThan(-20);
   });
+
+  it('leaves a star at the edge as small as it is', () => {
+    const star = [560, 1, 569, 1, 569, 10, 560, 10];
+    const [path] =
+      framesOf({ marks: [{ ink: 'fill', tone: 'pale', courses: [[star]] }], names: [[]] })(0).marks[0]?.paths ?? [];
+    const heights = (path ?? []).map(([, y]) => y);
+    expect(Math.max(...heights) - Math.min(...heights)).toBe(4.5);
+  });
 });
 
 describe('a sketch on the cover', () => {

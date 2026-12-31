@@ -11,6 +11,8 @@ const TOP = -346;
 /** What reaches the edge of the sheet goes on past the edge of the picture: water, skin and ground have no end there. */
 const PAST = { side: 60, above: 900, below: 20 } as const;
 const NEAR_EDGE = 1;
+/** Something this small has its own end, even at the edge: a star is a star and not the foot of a long line. */
+const DOT = 6;
 /** Half the height of the small sheet a name stands on, and from its middle to the foot of the letters. */
 const NAME_HALF = 13.5;
 const FOOT_OF_WORD = 6;
@@ -40,10 +42,14 @@ const down = (y: number): number =>
   y <= NEAR_EDGE ? TOP - PAST.above : y >= SKETCH_SHEET.height - NEAR_EDGE ? PAST.below : TOP + y;
 
 function onStage(path: readonly number[]): Path {
-  return Array.from({ length: Math.floor(path.length / 2) }, (_, index) => [
-    across((path[index * 2] ?? 0) / 2),
-    down((path[index * 2 + 1] ?? 0) / 2),
-  ]);
+  const spots = Array.from(
+    { length: Math.floor(path.length / 2) },
+    (_, index) => [(path[index * 2] ?? 0) / 2, (path[index * 2 + 1] ?? 0) / 2] as const,
+  );
+  const extent = (of: readonly number[]): number => Math.max(...of) - Math.min(...of);
+  if (extent(spots.map(([x]) => x)) <= DOT && extent(spots.map(([, y]) => y)) <= DOT)
+    return spots.map(([x, y]) => [x, TOP + y]);
+  return spots.map(([x, y]) => [across(x), down(y)]);
 }
 
 /** What has no end still goes on past both sides when the drawing is made smaller under a long title. */
