@@ -85,13 +85,13 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
       return rows.rows.map((row) => row.room_id);
     },
 
-    async readyRooms({ now, openAt, limit }) {
+    async readyRooms({ now, openAt, limit, hidden }) {
       // Only a room nobody is in yet (the other yeses came in the same moment). A yes counts while its invitation lasts; the one whose
       // scope opens the room has not lapsed, and is the first to have answered.
       const rows = await sql<{ room_id: string; universe_id: string; account_id: string; privacy_epoch: number }>`
         with ready as (
           select said.room_id from matchmaker.invites said
-          where said.answer = 'yes' and said.expires_at > ${now}
+          where said.answer = 'yes' and said.expires_at > ${now} and said.room_id <> all(${[...hidden]}::uuid[])
           group by said.room_id
           having count(*) >= ${openAt} and not exists (
             select 1 from matchmaker.invites inside where inside.room_id = said.room_id and inside.joined_at is not null)

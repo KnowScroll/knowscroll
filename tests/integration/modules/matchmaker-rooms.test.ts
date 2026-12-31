@@ -880,6 +880,30 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect(await invitesOf(forming.roomId)).toHaveLength(4);
     });
 
+    it('a hundred older hidden rooms do not keep a room that is short of people from its new person', async () => {
+      const { hidden, seen } = await twoRooms();
+      const copies = await sql<{ room_id: string }>`
+        insert into rooms.rooms select (jsonb_populate_record(room, jsonb_build_object(
+            'room_id', copy.id, 'slug', 'engine-' || replace(copy.id::text, '-', ''), 'created_at', ${new Date(0)}::timestamptz))).*
+        from rooms.rooms room, (select gen_random_uuid() as id from generate_series(1, 100)) copy
+        where room.room_id = ${hidden.roomId}::uuid returning room_id`.execute(db());
+      await sql`insert into rooms.members (room_id, account_id, joined_at)
+        select id, ${hidden.people[0]!.accountId}::uuid, ${START} from unnest(${copies.rows.map((row) => row.room_id)}::uuid[]) id`.execute(
+        db(),
+      );
+      // Nobody else is still being asked into the room that is seen, so it has a free place.
+      await db()
+        .updateTable('matchmaker.invites')
+        .set({ sent_at: new Date(START.getTime() - DAY), expires_at: new Date(START.getTime() - 1) })
+        .where('room_id', '=', seen.roomId)
+        .where('joined_at', 'is', null)
+        .execute();
+      const newcomer = await matching.reader({ planets: [PLANET] });
+      await giveOnlyTo(db(), ['rooms'], [...seen.people, newcomer]);
+      expect((await rooms.settle()).toppedUp).toBe(1);
+      expect((await invitesOf(seen.roomId)).map((invite) => invite.account_id)).toContain(newcomer.accountId);
+    });
+
     it('an invitation to somebody who has Rooms ends after its three days, and the others of the hidden room wait', async () => {
       const { people, roomId } = await openRoom();
       await giveOnlyTo(db(), ['rooms'], [people[2]!]);
