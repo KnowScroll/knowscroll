@@ -1,5 +1,6 @@
 import type { TalkSearchHit, ThreadSummary } from '@knowscroll/contracts';
 import { joinNames } from './party-lines';
+import { daysBefore } from './talk-format';
 import { threadTitleOf } from './thread-inbox';
 import { spokenEmoji, tidyCut } from './emoji/emoji-pieces';
 
@@ -24,8 +25,7 @@ export function peopleOfThread({ people, ownPersonId }: Pick<ThreadSummary, 'peo
 }
 
 function foundDay(at: Date, now: Date, locale?: string): string {
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+  const days = daysBefore(at, now);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return at.toLocaleDateString(locale, { weekday: 'short' });

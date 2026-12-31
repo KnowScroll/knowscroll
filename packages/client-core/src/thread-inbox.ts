@@ -101,21 +101,20 @@ export interface ThreadRowView {
   readonly at: Date;
 }
 
+/** What a thread was started on, as it reads now; nothing once it is gone. */
+const rootMetadata = (root: ThreadSummary['root']) =>
+  root.status === 'available' ? root.metadata : root.status === 'corrected' ? root.current.metadata : undefined;
+
 /** What a thread is called: by its own name, or else by what it was started on. */
 export function threadTitleOf(item: Pick<ThreadSummary, 'name' | 'root'>): string {
-  if (item.name !== undefined) return item.name;
-  if (item.root.status === 'available') return item.root.metadata.title;
-  if (item.root.status === 'corrected') return item.root.current.metadata.title;
-  return 'Shared thread';
+  return item.name ?? rootMetadata(item.root)?.title ?? 'Shared thread';
 }
 
 export function threadRowView(item: ThreadSummary): ThreadRowView {
   const invited = item.state === 'invited';
   const inviter = item.people[0]?.displayName ?? 'A friend';
-  const content =
-    item.root.status === 'available' || item.root.status === 'corrected'
-      ? kindWord((item.root.status === 'available' ? item.root.metadata : item.root.current.metadata).kind)
-      : 'content';
+  const metadata = rootMetadata(item.root);
+  const content = metadata === undefined ? 'content' : kindWord(metadata.kind);
   const subtitle = invited
     ? `${inviter} invited you to explore a ${content}`
     : item.lastMessage === undefined
@@ -148,12 +147,7 @@ export interface InvitationCardView {
  */
 export function invitationCardView(item: ThreadSummary): InvitationCardView {
   const inviter = item.people[0]?.displayName ?? 'A friend';
-  const metadata =
-    item.root.status === 'available'
-      ? item.root.metadata
-      : item.root.status === 'corrected'
-        ? item.root.current.metadata
-        : undefined;
+  const metadata = rootMetadata(item.root);
   const title = item.name ?? metadata?.title ?? 'A thread';
   if (metadata === undefined)
     return { inviter, title, detail: undefined, words: `${inviter} invited you to this thread.`, kind: undefined };

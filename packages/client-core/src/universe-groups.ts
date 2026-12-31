@@ -1,6 +1,6 @@
 import { PlaceGroupsV2Schema, type PlaceGroupsV2 } from '@knowscroll/contracts';
-import { apiProblem } from './api-client';
 import type { AccountScope } from './account-scope';
+import { readFailureReason } from './read-failure';
 
 /** The read as the device asks for it (`universe-place-groups.v2`, #975): the groups, and the subjects that became the person's galaxies. */
 export type PlaceGroups = PlaceGroupsV2;
@@ -11,14 +11,6 @@ export type PlaceGroupsRead =
       readonly status: 'unavailable';
       readonly reason: 'network' | 'authority' | 'invalid' | 'temporarily_unavailable';
     };
-
-const AUTHORITY_CODES = [
-  'UNAUTHENTICATED',
-  'FORBIDDEN',
-  'SCOPE_MISMATCH',
-  'PRIVACY_EPOCH_CHANGED',
-  'UNIVERSE_UNAVAILABLE',
-];
 
 /**
  * Reads the person's own superclusters and clusters (`POST /v1/universe/places/groups/read`, #871): which cluster each of
@@ -46,12 +38,6 @@ export async function readPlaceGroups(scope: AccountScope, signal?: AbortSignal)
       return { status: 'unavailable', reason: 'invalid' };
     return { status: 'ready', groups: parsed.data };
   } catch (error) {
-    const problem = apiProblem(error);
-    if (problem)
-      return {
-        status: 'unavailable',
-        reason: AUTHORITY_CODES.includes(problem.code) ? 'authority' : 'temporarily_unavailable',
-      };
-    return { status: 'unavailable', reason: error instanceof TypeError ? 'network' : 'invalid' };
+    return { status: 'unavailable', reason: readFailureReason(error) };
   }
 }
