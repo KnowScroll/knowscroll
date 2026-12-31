@@ -59,8 +59,8 @@ const TopicSubject = z.discriminatedUnion('kind', [
  * explanation's other representation; the backend checks that `to` differs from the source.
  * Caller input grants no rights, shareability, budget or provider permission.
  *
- * This prerequisite declares topic and variant only. Series/related commissioning requires a
- * future Content-owned admitted declaration and consumer-facing revision; never invent a Part.
+ * Series/related commissioning requires a future Content-owned admitted declaration and
+ * consumer-facing revision; never invent a Part.
  * Canonical capabilities/session schemas retain their own existing validation semantics.
  */
 export const CreateContentRequestSchema = z.strictObject({
