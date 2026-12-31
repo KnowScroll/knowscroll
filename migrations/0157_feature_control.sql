@@ -17,9 +17,10 @@
 -- Retention and erasure: a membership goes with the account and stays on "Clear exploration" (it says what the person may use, not what
 --   they explored). The history stays; deleting an account empties its account columns, and that is the only update it allows.
 -- Locking: a save locks `access.head`, then the accounts it adds (FOR SHARE), then writes. Account deletion never locks `access.head`.
--- Rollout: additive. The five features of today go to everybody, so nothing changes for anybody. An older process ignores the tables,
---   and its account deletion does not name them: the references to an account then do the same work (cascade, set null), so going back
---   one release never stops a deletion.
+-- Rollout: additive. The five features of today go to everybody, so nothing changes for anybody. An older process never reads the
+--   tables, and its account deletion does not name them: the references to an account then do the same work (cascade, set null). But its
+--   "Clear exploration" refuses a schema with account tables it does not know (CLEAR_INVENTORY_UNVERIFIED), as after every migration
+--   that adds one, and it is tried again three times at most. `ks rollback` therefore refuses an older release here: go forward.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
