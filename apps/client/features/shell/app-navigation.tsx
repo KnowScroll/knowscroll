@@ -2,16 +2,14 @@ import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { StyleSheet, View } from 'react-native';
 import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
-import { NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
+import { destinations, NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 
 type NavigationTone = 'paper' | 'space' | 'daylight';
 
-const destinationRoutes: readonly Destination[] = ['explore', 'universe', 'conversations', 'saved'];
-
 function asDestination(routeName: string | undefined): Destination | null {
-  return destinationRoutes.find((destination) => destination === routeName) ?? null;
+  return destinations.find(({ id }) => id === routeName)?.id ?? null;
 }
 
 /** Whether this display navigates with a side rail instead of the floating tab bar (V01). */

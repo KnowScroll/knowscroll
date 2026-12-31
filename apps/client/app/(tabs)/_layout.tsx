@@ -1,6 +1,6 @@
 import Tabs from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDisplay } from '@knowscroll/ui';
+import { destinations, useDisplay } from '@knowscroll/ui';
 import { AppNavigation, railWidth, usesRail } from '../../features/shell/app-navigation';
 import { screenLoadLayout } from '../../platform/screen-load-boundary';
 
@@ -29,10 +29,9 @@ export default function TabsLayout() {
         sceneStyle: railed ? { marginLeft: railWidth(breakpoint) + insets.left } : undefined,
       }}
     >
-      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
-      <Tabs.Screen name="universe" options={{ title: 'Universe' }} />
-      <Tabs.Screen name="conversations" options={{ title: 'Talk' }} />
-      <Tabs.Screen name="saved" options={{ title: 'Keep' }} />
+      {destinations.map(({ id, label }) => (
+        <Tabs.Screen key={id} name={id} options={{ title: label }} />
+      ))}
       {/* Not a tab: the bar draws only the four destinations; the avatar opens this route. */}
       <Tabs.Screen name="account" options={{ title: 'You' }} />
     </Tabs>

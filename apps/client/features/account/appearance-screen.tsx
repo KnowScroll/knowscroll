@@ -27,9 +27,6 @@ const APPEARANCE_CHOICES: readonly {
   },
 ];
 
-/** The name of an appearance, for the Account row that leads here. */
-export const appearanceLabel: Readonly<Record<Appearance, string>> = { light: 'Light', dark: 'Dark' };
-
 /**
  * A small picture of the appearance, drawn with its own fixed values so both previews show what
  * they name whichever one is in force: a page, a line of text and a message of yours.

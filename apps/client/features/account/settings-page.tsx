@@ -5,20 +5,10 @@ import { content, radius, spacing, target } from '@knowscroll/design-tokens';
 import { IconButton, Text, useDisplay, useFocusRing } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
+import { SETTINGS_PAGES, type SettingsPageEntry } from './settings-pages';
 
-/** The pages of the settings list (D05 `.sn`), in the order the design draws them. */
-const SETTINGS_PAGES = [
-  { id: 'account', title: 'Account', href: '/account' },
-  { id: 'requests', title: 'Your requests', href: '/account/requests' },
-  { id: 'friends', title: 'Friends & visibility', href: '/friends' },
-  { id: 'appearance', title: 'Appearance', href: '/account/appearance' },
-  { id: 'notifications', title: 'Notifications', href: '/account/notifications' },
-  { id: 'matching', title: 'Matching', href: '/account/matching' },
-  { id: 'accessibility', title: 'Accessibility & playback', href: '/account/accessibility' },
-  { id: 'privacy', title: 'Privacy & history', href: '/account/privacy' },
-] as const satisfies readonly { readonly id: string; readonly title: string; readonly href: Href }[];
-
-export type SettingsPageId = (typeof SETTINGS_PAGES)[number]['id'];
+/** What the list beside a page marks as open: one of the settings, or the account itself, which is first. */
+export type SettingsPageId = 'account' | SettingsPageEntry['id'];
 
 function SettingsLink({ title, href }: { readonly title: string; readonly href: Href }) {
   const focus = useFocusRing('onLight');
@@ -31,6 +21,8 @@ function SettingsLink({ title, href }: { readonly title: string; readonly href: 
   );
 }
 
+const ACCOUNT = { id: 'account', title: 'Account', href: '/account' } as const;
+
 /** The settings list beside the cards on desktops (D05 `.sn`); the page being shown is marked. */
 export function SettingsNav({ current }: { readonly current: SettingsPageId }) {
   const { state } = useAccountScope();
@@ -39,7 +31,7 @@ export function SettingsNav({ current }: { readonly current: SettingsPageId }) {
       <Text variant="heading" heading={2}>
         Settings
       </Text>
-      {SETTINGS_PAGES.map((page) =>
+      {[ACCOUNT, ...SETTINGS_PAGES].map((page) =>
         page.id === current ? (
           <View key={page.id} aria-current="page" style={[styles.navItem, styles.navCurrent]}>
             <Text variant="bodyS" color={content.paper}>

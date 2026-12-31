@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, IconButton, StateBlock } from '@knowscroll/ui';
+import { Banner, Button, destinations, Icon, IconButton, StateBlock } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
 import { DeletionReceiptPanel } from './deletion-receipt-panel';
@@ -10,7 +10,7 @@ import { IdentityCard } from './identity-card';
 import { SessionsList } from './sessions-list';
 import { KeyboardMapSheet } from '../shell/keyboard-map';
 import { useDevicePreferences } from '../../providers/device-preferences';
-import { appearanceLabel } from './appearance-screen';
+import { SETTINGS_PAGES } from './settings-pages';
 import { SettingsActionRow, SettingsLabel, SettingsRow } from './settings-parts';
 
 function PersonTile() {
@@ -20,13 +20,6 @@ function PersonTile() {
     </View>
   );
 }
-
-const tabNames: Readonly<Record<string, string>> = {
-  explore: 'Explore',
-  universe: 'Universe',
-  conversations: 'Talk',
-  saved: 'Keep',
-};
 
 interface TabsState {
   readonly routes: readonly { readonly key: string; readonly name: string }[];
@@ -42,7 +35,7 @@ export function previousTab(state: TabsState | undefined): string {
   const history = state?.history ?? [];
   for (let index = history.length - 2; index >= 0; index -= 1) {
     const route = state?.routes.find((candidate) => candidate.key === history[index]?.key);
-    const name = route === undefined ? undefined : tabNames[route.name];
+    const name = destinations.find(({ id }) => id === route?.name)?.label;
     if (name !== undefined) return name;
   }
   return 'Explore';
@@ -67,29 +60,9 @@ function SignedIn({ email }: { readonly email: string }) {
       {state.status === 'signed_in' ? <IdentityCard scope={state.scope} email={email} /> : null}
       {state.status === 'signed_in' ? <SessionsList scope={state.scope} /> : null}
       <SettingsLabel>Settings</SettingsLabel>
-      <SettingsRow title="Your requests" description="What you asked KnowScroll to make" href="/account/requests" />
-      <SettingsRow
-        title="Friends & visibility"
-        description="Who you know, and who can visit your universe"
-        href="/friends"
-      />
-      <SettingsRow
-        title="Appearance"
-        description={`Light or dark · ${appearanceLabel[preferences.appearance]}`}
-        href="/account/appearance"
-      />
-      <SettingsRow title="Notifications" description="What KnowScroll tells you about" href="/account/notifications" />
-      <SettingsRow title="Matching" description="Meet readers in small rooms" href="/account/matching" />
-      <SettingsRow
-        title="Accessibility & playback"
-        description="Motion, text size, sound"
-        href="/account/accessibility"
-      />
-      <SettingsRow
-        title="Privacy & history"
-        description="Recording, export, clear exploration, delete"
-        href="/account/privacy"
-      />
+      {SETTINGS_PAGES.map(({ id, title, description, href }) => (
+        <SettingsRow key={id} title={title} description={description(preferences)} href={href} />
+      ))}
       <SettingsActionRow
         title="Keyboard shortcuts"
         description="Every key the app listens to, and where"
