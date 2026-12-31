@@ -2,9 +2,9 @@ import type * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { byFeature, type FeatureName, type FeatureSight } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
+import { without } from './access.fixture';
 import { gatedScreens } from './screen-gate';
 
 // Jest has no `import()` of its own.
@@ -41,11 +41,6 @@ function RealScreen() {
   opened();
   return <Text>the real screen</Text>;
 }
-const known = (sights: Partial<Record<FeatureName, FeatureSight>>): AccountAccess => ({
-  status: 'known',
-  admin: false,
-  features: byFeature((feature) => sights[feature] ?? 'on'),
-});
 
 async function show(
   access: AccountAccess,
@@ -72,7 +67,7 @@ describe('a screen that belongs to a feature', () => {
   it('is opened only once the server says that it is on', async () => {
     const then = await show({ status: 'unknown' });
     expect(opened).not.toHaveBeenCalled();
-    await then(known({}));
+    await then(without({}));
     expect(screen.getByText('the real screen')).toBeOnTheScreen();
   });
 
@@ -86,28 +81,28 @@ describe('a screen that belongs to a feature', () => {
   });
 
   it('is a page that says so while it is coming, and opens there when it is switched on', async () => {
-    const then = await show(known({ universe: 'coming' }));
+    const then = await show(without({ universe: 'coming' }));
     expect(await screen.findByRole('header', { name: 'Your Universe is on its way' })).toBeOnTheScreen();
     expect(opened).not.toHaveBeenCalled();
-    await then(known({}));
+    await then(without({}));
     expect(await screen.findByText('the real screen')).toBeOnTheScreen();
     expect(screen.queryByText('Your Universe is on its way')).toBeNull();
   });
 
   it('does not exist while it is hidden, but somebody who had it open is led on', async () => {
-    await show(known({ universe: 'hidden' }));
+    await show(without({ universe: 'hidden' }));
     expect(await screen.findByText("This page isn't here")).toBeOnTheScreen();
     await screen.unmount();
-    const then = await show(known({}));
-    await then(known({ universe: 'hidden' }));
+    const then = await show(without({}));
+    await then(without({ universe: 'hidden' }));
     expect(await screen.findByText('led to /explore')).toBeOnTheScreen();
   });
 
   it('keeps the address of a room link, with its secret, until rooms are on', async () => {
-    const then = await show(known({ rooms: 'coming' }), { name: 'rooms/join' }, root);
+    const then = await show(without({ rooms: 'coming' }), { name: 'rooms/join' }, root);
     expect(await screen.findByText('Rooms are on their way')).toBeOnTheScreen();
     expect(screen.queryByText(/^led to/)).toBeNull();
-    await then(known({}));
+    await then(without({}));
     expect(await screen.findByText('the real screen')).toBeOnTheScreen();
   });
 
@@ -122,22 +117,22 @@ describe('a Reel link without Reels', () => {
 
   it('opens the Scroll of that Reel, or says that there is no such page', async () => {
     mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
-    await show(known({ reels: 'hidden' }), reel, root);
+    await show(without({ reels: 'hidden' }), reel, root);
     expect(await screen.findByText('led to /scroll/s1')).toBeOnTheScreen();
     await screen.unmount();
     mockScroll.mockResolvedValue({ scroll: null });
-    await show(known({ reels: 'hidden' }), reel, root);
+    await show(without({ reels: 'hidden' }), reel, root);
     expect(await screen.findByText("This page isn't here")).toBeOnTheScreen();
   });
 
   it('offers the Scroll on the page that says Reels are coming, and leaves the line out when there is none', async () => {
     mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
-    await show(known({ reels: 'coming' }), reel, root);
+    await show(without({ reels: 'coming' }), reel, root);
     expect(await screen.findByRole('link', { name: 'Read the Scroll' })).toBeOnTheScreen();
     expect(screen.getByText(/also a Scroll/)).toBeOnTheScreen();
     await screen.unmount();
     mockScroll.mockRejectedValue(new Error('offline'));
-    await show(known({ reels: 'coming' }), reel, root);
+    await show(without({ reels: 'coming' }), reel, root);
     expect(await screen.findByRole('link', { name: 'Back to Explore' })).toBeOnTheScreen();
     expect(screen.queryByText(/also a Scroll/)).toBeNull();
   });

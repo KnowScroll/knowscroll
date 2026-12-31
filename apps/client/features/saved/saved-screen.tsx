@@ -6,6 +6,7 @@ import { spacing } from '@knowscroll/design-tokens';
 import { Button, ErrorState, Skeleton, StateBlock } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
+import { useShows } from '../access/shown';
 import { SignedInRequests } from '../requests/requests-screen';
 import { readResume } from '../encounter/encounter-history';
 import { encounterSessionFor } from '../encounter/use-encounter-session';
@@ -27,6 +28,7 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
   );
   const page = useSyncExternalStore(pages.subscribe, pages.getState, pages.getState);
   const { filter, selected } = page;
+  const kinds = useShows()('keep:reels') ? (['all', 'reel', 'scroll'] as const) : (['all'] as const);
   const router = useRouter();
   const removal = savedRemovalFor(scope, newCommandId);
   const removalState = useSyncExternalStore(removal.subscribe, removal.getState, removal.getState);
@@ -55,7 +57,7 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
       <View style={styles.body}>
         {selected ? null : (
           <View role="group" accessibilityLabel="Filter saved encounters" style={styles.filters}>
-            {(['all', 'reel', 'scroll'] as const).map((kind) => (
+            {kinds.map((kind) => (
               <Button
                 key={kind}
                 label={kind === 'all' ? 'All' : kind === 'reel' ? 'Reels' : 'Scrolls'}

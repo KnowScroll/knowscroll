@@ -20,6 +20,12 @@ export function useShows(): (part: Part) => boolean {
   );
 }
 
+/** Whether the server has said that a part is not there for this person: what of it is open now has to go. */
+export function useIsGone(part: Part): boolean {
+  const { status } = useAccountAccess();
+  return !useShows()(part) && status === 'known';
+}
+
 /** Draws its children only while their part is there. */
 export function Shown({ part, children }: { readonly part: Part; readonly children: ReactNode }) {
   return useShows()(part) ? children : null;

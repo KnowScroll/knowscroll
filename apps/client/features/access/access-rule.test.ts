@@ -28,7 +28,7 @@ it('only the listed files ask which features a person has', () => {
     .flatMap((folder) =>
       readdirSync(join(client, folder), { recursive: true, encoding: 'utf8' }).map((file) => join(folder, file)),
     )
-    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter((file) => /\.tsx?$/.test(file) && !/\.(test|fixture)\.tsx?$/.test(file))
     .filter((file) => ASKS.test(readFileSync(join(client, file), 'utf8')))
     .map((file) => file.split(sep).join('/'))
     .map((file) => Object.keys(MAY_KNOW_FEATURES).find((own) => own.endsWith('/') && file.startsWith(own)) ?? file)

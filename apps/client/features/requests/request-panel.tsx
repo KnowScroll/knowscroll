@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, RequestStatusChip, Text, useTypeStyle } from '@knowscroll/ui';
+import { Shown } from '../access/shown';
 import type { OpenedScrollFolio } from '../scroll/scroll-session';
 import { AskSheet } from './ask-sheet';
 import { RequestChoices } from './request-choices';
@@ -87,18 +88,20 @@ export function RequestPanel({
           {state.topicId ? (
             <Text variant="meta">Your selected topic will be sent. The text above is not included.</Text>
           ) : null}
-          <Text variant="uiS">As a</Text>
-          <RequestChoices
-            label="Requested format"
-            options={[
-              { value: 'reel', label: 'Reel' },
-              { value: 'scroll', label: 'Scroll' },
-              { value: 'either', label: 'Either' },
-            ]}
-            value={state.format}
-            disabled={!editing}
-            onSelect={(format) => session.edit({ format })}
-          />
+          <Shown part="ask:format">
+            <Text variant="uiS">As a</Text>
+            <RequestChoices
+              label="Requested format"
+              options={[
+                { value: 'reel', label: 'Reel' },
+                { value: 'scroll', label: 'Scroll' },
+                { value: 'either', label: 'Either' },
+              ]}
+              value={state.format}
+              disabled={!editing}
+              onSelect={(format) => session.edit({ format })}
+            />
+          </Shown>
           <Text variant="uiS">This is</Text>
           <RequestChoices
             label="Request context"

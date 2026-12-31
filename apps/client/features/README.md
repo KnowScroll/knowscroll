@@ -31,6 +31,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Friend visit | [guide](visit/README.md) | Read the owner's published copy; drop it on exit or refusal |
 | Reports | [guide](feedback/README.md) | Report with one stable command ID; Not interested belongs to Experience |
 | Operator | [operator-screen.tsx](operator/operator-screen.tsx) | Authorized diagnostic reads; no consumer scores or internal prompts |
+| What each person has | [feature-parts.ts](access/feature-parts.ts) | The registry of feature control, the gate of the screens and the "on its way" pages |
 | Who sees what | [access-panel.tsx](access-panel/access-panel.tsx) | The admin panel of feature control; the server decides who opens it and what a save does |
 | Galleries | [gallery-screen.tsx](gallery/gallery-screen.tsx) | Authored development examples behind export flags |
 | Diagnostics | [folder](diagnostics/) | Development-only evidence inspection; export checks exclude it from production |
@@ -40,6 +41,25 @@ For a complete cross-layer example, follow
 [Account deletion](../../../packages/backend/src/modules/identity/README.md#account-deletion-d-043).
 The session and scope authorize the start; the saved receipt allows coarse status/retry after
 sign-out. Do not use a receipt response to revive account authority.
+
+## What each person has
+
+An admin switches five features for each person (D-522): Reels, the Universe, Talk, threads and rooms. In the app
+[feature-parts.ts](access/feature-parts.ts) is the one list of what goes with each: its tab, its addresses, and its parts (a row, a
+button, a group of keys, a choice, a repeated read).
+
+- A screen never asks for a feature by name. It asks for its own part: `<Shown part="button:format">`, `useShows()`, or
+  `useReadScope('read:chats', scope)` for a read that repeats. `access-rule.test.ts` fails for any other file that asks, and
+  lists the few that may, each with its reason.
+- Every navigator's `screenLayout` is `gatedScreens(…)` ([screen-gate.tsx](access/screen-gate.tsx)), so a route needs nothing of its
+  own. `feature-parts.test.ts` fails for an address that is neither a feature's nor named as everybody's.
+- On its way: the page of `access/coming/` stands at the address, the address stays (a link keeps its secret), and the page opens
+  into the screen when the feature is switched on. Its code and drawings are downloaded only by somebody who meets it.
+  [coming-words.ts](access/coming/coming-words.ts) holds every word.
+- Hidden: the address is not there, and somebody who had it open is led to Explore.
+
+To add a feature: its name in `packages/contracts/src/access.ts`, its routes in `packages/contracts/src/route-features.ts`, its entry in
+`feature-parts.ts`, its words in `coming-words.ts`, and `Shown` round the ways in. The compiler asks for each of the first four.
 
 ## Change a feature
 

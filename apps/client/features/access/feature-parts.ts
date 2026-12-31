@@ -29,6 +29,9 @@ export type Part =
   | 'start:thread'
   | 'start:room'
   | 'list:reels'
+  | 'play:reels'
+  | 'keep:reels'
+  | 'ask:format'
   | 'read:chats'
   | 'read:threads'
   | 'read:rooms'
@@ -55,7 +58,7 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
   reels: {
     screens: ['/reel/[assetId]'],
     ground: space.s0,
-    parts: ['button:format', 'keys:format', 'keys:video', 'list:reels'],
+    parts: ['button:format', 'keys:format', 'keys:video', 'list:reels', 'play:reels', 'keep:reels', 'ask:format'],
   },
   universe: {
     tab: 'universe',

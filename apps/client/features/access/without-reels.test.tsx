@@ -1,0 +1,69 @@
+import type * as React from 'react';
+import type * as Ui from '@knowscroll/ui';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { DisplayProvider } from '@knowscroll/ui';
+import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
+import { harness } from '../encounter/encounter-session.fixture';
+import { SignedInExplore } from '../explore/explore-screen';
+import { without } from './access.fixture';
+
+jest.mock('expo-video', () => ({ VideoView: 'VideoView', useVideoPlayer: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
+jest.mock('../../platform/command-id', () => ({
+  newCommandId: () => jest.requireActual<{ randomUUID: () => string }>('node:crypto').randomUUID(),
+}));
+jest.mock('@knowscroll/ui', () => ({
+  ...jest.requireActual<typeof Ui>('@knowscroll/ui'),
+  ReelPlayer: (props: Ui.ReelPlayerProps) =>
+    typeof props.children === 'function'
+      ? props.children({
+          positionMs: 0,
+          durationMs: props.durationMs,
+          playing: false,
+          status: 'ready',
+          muted: false,
+          toggleMuted: () => undefined,
+        })
+      : props.children,
+}));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof React>('react');
+  return {
+    useRouter: () => ({ canGoBack: () => false, back: jest.fn(), navigate: jest.fn() }),
+    useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+  };
+});
+
+it('takes the buttons of a closed feature off a Reel, and moves on to a Scroll when Reels go', async () => {
+  // Only a foreground Explore activates an offer.
+  Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+  const h = harness();
+  const explore = (access: AccountAccess) => (
+    <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
+      <QueryClientProvider client={h.scope.queryClient}>
+        <AccountAccessForTest value={access}>
+          <SignedInExplore scope={h.scope} />
+        </AccountAccessForTest>
+      </QueryClientProvider>
+    </DisplayProvider>
+  );
+  await render(explore(without({})));
+  expect(await screen.findByRole('button', { name: 'Your Universe' })).toBeOnTheScreen();
+  expect(screen.getByLabelText('Format of this explanation')).toBeOnTheScreen();
+
+  await screen.rerender(explore(without({ universe: 'coming' })));
+  expect(screen.queryByRole('button', { name: 'Your Universe' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Next topic' })).toBeOnTheScreen();
+
+  const asked = () => h.calls.filter(({ path }) => path === '/v1/experience/activate').length;
+  const before = asked();
+  h.setOffers(['scroll']);
+  await screen.rerender(explore(without({ reels: 'hidden' })));
+  await waitFor(() => expect(asked()).toBe(before + 1));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Next topic' })).toBeNull());
+  expect(screen.queryByLabelText('Format of this explanation')).toBeNull();
+  await screen.unmount();
+  h.scope.end();
+});

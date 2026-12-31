@@ -25,6 +25,7 @@ import { CoverFeed } from './cover-feed';
 import { ReelFrame } from './reel-frame';
 import { FirstArrivalHint } from './first-arrival-hint';
 import { FirstArrivalScreen } from './first-arrival-screen';
+import { useIsGone } from '../access/shown';
 import { asideWidthFor, ThreadAside } from './thread-aside';
 
 /** A Scroll owns its reading viewport. Only Reel pages need the measured page around the stage. */
@@ -109,6 +110,10 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
       setStatusBarStyle(onMedia ? 'light' : 'dark');
     }, [onMedia]),
   );
+  const reelIsGone = useIsGone('play:reels') && state.entry?.kind === 'reel';
+  useEffect(() => {
+    if (reelIsGone) session.open({ kind: 'discover' });
+  }, [reelIsGone, session]);
   const back = useEncounterBack(session, foreground);
   useEffect(() => {
     if (state.phase === 'stale') session.park();

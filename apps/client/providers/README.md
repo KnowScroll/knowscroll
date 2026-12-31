@@ -5,6 +5,13 @@ The root layout mounts display and device choices, then the account scope. Start
 its state and disposes it on cleanup. The signed-in subtree is keyed by the actual scope so
 an account or epoch change cannot retain another scope's cached state or controllers.
 
+[account-access.tsx](account-access.tsx) sits inside the account scope and is the one place that reads `GET /v1/account/access`
+(D-522): whether the person is an admin, and which features they have. The answer is `unknown`, `known` or `failed`. A feature
+the answer does not name is on; no answer is never on. The last answer is kept for the account on the device and goes with the
+account's data. A read that fails later changes nothing: what is open stays open, and only an answer changes what is there.
+It asks again when the app comes to the front, on a reconnect and on a hint. Screens do not ask it: see
+[features/access](../features/README.md#what-each-person-has).
+
 [made-to-order.tsx](made-to-order.tsx) is not mounted at the root: its `useMadeToOrderState()` hook reads `GET /v1/account/features` for the signed-in scope the first time a screen that can show a way into
 the Scrolls made to order ("You asked", "What if", "Another perspective") asks, and answers `on`, `off` or `unknown` (D-436). Only `on` shows a way in; a failed read, an old API, being signed out and no scope or query client at all are `off`. The app has no switch of its own.
 
