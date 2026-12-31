@@ -11,8 +11,9 @@ interface Watch {
 }
 
 /**
- * Waits until no opacity and no colour on the page has changed for a few drawn frames. `toBeVisible` is true from the first
- * frame of a fade, and `getAnimations` does not list the app's fades: they set the opacity frame by frame.
+ * Waits until nothing with words in it has changed its opacity or its colours for a few drawn frames. `toBeVisible` is true
+ * from the first frame of a fade, and `getAnimations` does not list the app's fades: they set the opacity frame by frame.
+ * Pieces without words do not count: a room's motif, stars and dots pulse for as long as they are there.
  */
 export async function fadesDone(page: Page, limit = 10_000) {
   const watch = await page.evaluateHandle((): Watch => ({ looks: new Map(), still: 0, changing: [] }));
@@ -21,14 +22,14 @@ export async function fadesDone(page: Page, limit = 10_000) {
       ({ watch: { looks }, watch, frames }) => {
         const changing: string[] = [];
         for (const node of document.querySelectorAll('body *')) {
+          const words = (node.textContent ?? '').trim();
+          if (words === '') continue;
           const { opacity, color, backgroundColor } = getComputedStyle(node);
           const look = `opacity ${opacity}, ${color} on ${backgroundColor}`;
           const before = looks.get(node);
           looks.set(node, look);
           if (before === undefined ? Number(opacity) < 1 : before !== look)
-            changing.push(
-              `${node.getAttribute('data-testid') ?? node.tagName} "${(node.textContent ?? '').slice(0, 40)}": ${look}`,
-            );
+            changing.push(`${node.getAttribute('data-testid') ?? node.tagName} "${words.slice(0, 40)}": ${look}`);
         }
         if (changing.length > 0) watch.changing = changing;
         watch.still = changing.length > 0 ? 0 : watch.still + 1;
