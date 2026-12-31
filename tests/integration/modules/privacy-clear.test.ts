@@ -1747,7 +1747,8 @@ describe('durable selective Clear', () => {
       expect(await clear.recover()).toEqual({ scheduled: 0, skipped: 0 });
       restarted = createBoss(database.settings, 'consumer', { onError: () => undefined, onWarning: () => undefined });
       await restarted.start();
-      await startConsumers(restarted, [jobConsumer(queue, (payload) => clear.process(payload))], () => undefined);
+      // Only the lost delivery gives up on a lock after 50 ms: a try that fails here comes back after 30 seconds.
+      await startConsumers(restarted, [jobConsumer(queue, (payload) => cases().process(payload))], () => undefined);
       await expect
         .poll(
           async () =>
