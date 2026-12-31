@@ -73,7 +73,8 @@ it.
    deleted: while none of its people has the feature (its members; for a forming room, those whose invitation waits), every settle
    first starts its days and its invitations again and then leaves it alone, so it neither rests, lapses nor goes, and it has its full
    21, 60 or 3 days before it when one of them has Rooms again. An invitation to somebody who has Rooms is not renewed, also when the
-   room is hidden: it ends after its 3 days like any other. A room or invitation that is locked at that moment waits for the next settle.
+   room is hidden: it ends after its 3 days like any other. A room or invitation that is locked at that moment waits for the next settle;
+   the steps that rest and delete leave hidden rooms out by their IDs, so that never costs a room.
 
 ## Rules
 

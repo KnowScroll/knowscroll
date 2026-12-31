@@ -824,6 +824,62 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect(await waitsUntil(locked)).toEqual([onDay(5)]);
     });
 
+    /** A settle that finds these rooms locked while it starts the clocks again, and free in every later step. */
+    const settleWithLocked = (day: number, roomIds: readonly string[]) => {
+      clock.now = new Date(START.getTime() + day * DAY);
+      return rooms.settle({
+        ...world.lifecycle,
+        restartClocks: (hidden, now) =>
+          db()
+            .transaction()
+            .execute(async (trx) => {
+              await sql`select from rooms.rooms where room_id = any(${roomIds}::uuid[]) for update`.execute(trx);
+              await world.lifecycle.restartClocks(hidden, now);
+            }),
+      });
+    };
+    const twoRooms = async () => {
+      const hidden = await openRoom();
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      const seen = await openRoom();
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      return { hidden, seen };
+    };
+
+    it('a resting room far past its last day stays with its messages when its clock could not be started again', async () => {
+      const { hidden, seen } = await twoRooms();
+      const said = unwrap(await say(world, hidden.people[0]!, hidden.roomId, hidden.general, 'The tides were high'));
+      expect(await settleDays(21, 21)).toMatchObject({ rested: 2 });
+      await giveOnlyTo(db(), ['rooms'], seen.people);
+
+      expect(await settleWithLocked(200, [hidden.roomId])).toMatchObject({ deleted: 1 });
+      const left = await roomsOf();
+      expect(left).toMatchObject([{ room_id: hidden.roomId, status: 'resting' }]);
+      expect(new Date(left[0]!.rested_at!)).toEqual(new Date(START.getTime() + 21 * DAY));
+      const messages = await db()
+        .selectFrom('rooms.messages')
+        .select('message_id')
+        .where('discussion_id', '=', hidden.general)
+        .execute();
+      expect(messages.map((message) => message.message_id)).toContain(said.messageId);
+    });
+
+    it('an open and a forming room stay as they are when their clocks could never be started again', async () => {
+      const { hidden, seen } = await twoRooms();
+      const forming = await formedRoom();
+      await giveOnlyTo(db(), ['rooms'], seen.people);
+      const done = { rested: 0, lapsed: 0, deleted: 0 };
+      for (let day = 2; day <= 30; day += 2) {
+        const settled = await settleWithLocked(day, [hidden.roomId, forming.roomId]);
+        for (const step of Object.keys(done) as (keyof typeof done)[]) done[step] += settled[step];
+      }
+      expect(done).toEqual({ rested: 1, lapsed: 0, deleted: 0 });
+      expect(await roomsOf('resting')).toMatchObject([{ room_id: seen.roomId }]);
+      expect(await roomsOf('open')).toMatchObject([{ room_id: hidden.roomId }]);
+      expect(await roomsOf('forming')).toMatchObject([{ room_id: forming.roomId }]);
+      expect(await invitesOf(forming.roomId)).toHaveLength(4);
+    });
+
     it('an invitation to somebody who has Rooms ends after its three days, and the others of the hidden room wait', async () => {
       const { people, roomId } = await openRoom();
       await giveOnlyTo(db(), ['rooms'], [people[2]!]);
