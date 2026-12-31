@@ -87,6 +87,9 @@ export interface LivingEngineRoom {
  * person's. Every method is safe to run twice and at the same time as itself: each changes a room only from the status it expects, under
  * the room's row lock, and a second run finds nothing to do. A room that is deleted here is hidden at once and its rows are purged by
  * `rooms.purge-room` (queued in the same transaction when the process has pg-boss, else by the sweep of deleted rooms).
+ *
+ * `hidden` are the rooms whose people are all without Rooms (D-522). A step that rests or deletes leaves them out by ID and not by their
+ * clocks, so nothing of theirs can go because a clock was not started again in time.
  */
 export interface EngineLifecycle {
   /** Stores a room that is being formed: invisible to everyone, with its General, look and cast. A room that exists already is left as it is. */
@@ -99,15 +102,26 @@ export interface EngineLifecycle {
   /** Deletes a room only while it is still `forming`: it never opened, so nothing is left of it. */
   deleteForming(roomId: string, now: Date): Promise<'deleted' | 'not_forming'>;
   /** Deletes the rooms still `forming` that were created before `createdBefore` (their invitations are long over, or never went out). Returns their IDs. */
-  deleteStaleForming(input: { readonly createdBefore: Date; readonly now: Date }): Promise<readonly string[]>;
+  deleteStaleForming(input: {
+    readonly createdBefore: Date;
+    readonly now: Date;
+    readonly hidden: ReadonlySet<string>;
+  }): Promise<readonly string[]>;
   /** Every engine room that is `forming`, `open` or `resting`. */
   living(): Promise<readonly LivingEngineRoom[]>;
-  /** Starts at `now` whatever these rooms wait for: how long they are quiet, how long they rest, how long they form. Their status stays. */
+  /**
+   * Starts at `now` whatever these rooms wait for: how long they are quiet, how long they rest, how long they form. Their status stays.
+   * A room that is locked at that moment is passed over, and is one of the rooms of the next settle.
+   */
   restartClocks(roomIds: readonly string[], now: Date): Promise<void>;
   /** Rests every open engine room that has been quiet for `RULES.engine.restAfterDays`. Returns their IDs. */
-  restQuiet(input: { readonly now: Date }): Promise<readonly string[]>;
+  restQuiet(input: { readonly now: Date; readonly hidden: ReadonlySet<string> }): Promise<readonly string[]>;
   /** Deletes every resting engine room that has rested for `deleteAfterDays`. Returns their IDs. */
-  deleteRested(input: { readonly now: Date; readonly deleteAfterDays: number }): Promise<readonly string[]>;
+  deleteRested(input: {
+    readonly now: Date;
+    readonly deleteAfterDays: number;
+    readonly hidden: ReadonlySet<string>;
+  }): Promise<readonly string[]>;
   /** The open engine rooms with fewer than `fewerThan` current members, oldest first, at most `limit`. */
   openRoomsBelow(input: { readonly fewerThan: number; readonly limit: number }): Promise<readonly OpenEngineRoom[]>;
 }

@@ -44,7 +44,8 @@ function fnv1a(text: string): number {
  * expects and none depends on another having run, so a second run, or two at once, finds nothing left to do.
  *
  * Off means hidden, never deleted (D-522): while nobody in a room has Rooms, every settle starts the room's clocks and its invitations
- * again before anything else, and does nothing to it. When one of them has Rooms again, the room has its full time before it.
+ * again before anything else, and does nothing to it: every later step leaves out the rooms found hidden at the start. When one of them
+ * has Rooms again, the room has its full time before it.
  *
  * 1. Opens a room that two people said yes to at the same moment, so neither saw the other's answer: one of the yes-sayers' own scope
  *    is entered as the system actor `matchmaker.settle` and the room's people are let in, as the answer itself does (a lapsed yes is
@@ -60,7 +61,10 @@ function fnv1a(text: string): number {
 export function makeSettle(p: SettlePorts): Settle {
   const visitOf = makeVisit(p, 'matchmaker.settle');
 
-  /** Keeps the rooms whose people are all without Rooms as they are, and says which they are. A room nobody is in is not one of them. */
+  /**
+   * Keeps the rooms whose people are all without Rooms as they are, and says which they are. A room nobody is in is not one of them. Of
+   * the invitations to such a room only those of people without Rooms wait: somebody who has Rooms sees theirs, and it ends as any other.
+   */
   async function holdHiddenRooms(now: Date): Promise<ReadonlySet<string>> {
     const [hasRooms, living, waiting] = [
       await p.readHasRooms(),
@@ -74,7 +78,12 @@ export function makeSettle(p: SettlePorts): Settle {
       })
       .map(({ roomId }) => roomId);
     await p.lifecycle.restartClocks(held, now);
-    await p.invites.keepWaiting(held, now, new Date(now.getTime() + p.rules().inviteDays * DAY_MS));
+    const accountIds = held.flatMap((roomId) => waiting.get(roomId) ?? []).filter((accountId) => !hasRooms(accountId));
+    await p.invites.keepWaiting(
+      { roomIds: held, accountIds },
+      now,
+      new Date(now.getTime() + p.rules().inviteDays * DAY_MS),
+    );
     return new Set(held);
   }
 
@@ -105,18 +114,19 @@ export function makeSettle(p: SettlePorts): Settle {
   }
 
   /** Deletes forming rooms nobody can open, and the invitations that pointed at them. */
-  async function lapseRooms(now: Date): Promise<number> {
+  async function lapseRooms(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
     let lapsed = 0;
     const gone: string[] = [];
     for (const roomId of await p.invites.lapsedRooms(now, ROOMS_PER_STEP))
-      if ((await p.lifecycle.deleteForming(roomId, now)) === 'deleted') {
+      if (!held.has(roomId) && (await p.lifecycle.deleteForming(roomId, now)) === 'deleted') {
         lapsed += 1;
         gone.push(roomId);
       }
     const stale = await p.lifecycle.deleteStaleForming({
       createdBefore: new Date(now.getTime() - (rules.inviteDays + STALE_FORMING_GRACE_DAYS) * DAY_MS),
       now,
+      hidden: held,
     });
     gone.push(...stale);
     await p.invites.deleteForRooms(gone);
@@ -196,9 +206,13 @@ export function makeSettle(p: SettlePorts): Settle {
     const rules = p.rules();
     const held = await holdHiddenRooms(now);
     const opened = await openReadyRooms(now, held);
-    const lapsed = await lapseRooms(now);
-    const rested = (await p.lifecycle.restQuiet({ now })).length;
-    const deletedRooms = await p.lifecycle.deleteRested({ now, deleteAfterDays: rules.restingDeleteDays });
+    const lapsed = await lapseRooms(now, held);
+    const rested = (await p.lifecycle.restQuiet({ now, hidden: held })).length;
+    const deletedRooms = await p.lifecycle.deleteRested({
+      now,
+      deleteAfterDays: rules.restingDeleteDays,
+      hidden: held,
+    });
     await p.invites.deleteForRooms(deletedRooms);
     const toppedUp = await topUp(now, held);
     return { opened, lapsed, toppedUp, rested, deleted: deletedRooms.length };

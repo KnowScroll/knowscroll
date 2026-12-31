@@ -228,8 +228,11 @@ describe('feature control (real database)', () => {
     ]);
     expect(both.map(({ status }) => status)).toContain('saved');
     expect((await access.report()).admins).toBe(1);
-    const left = (await access.standing(asha.accountId)).admin ? asha : mina;
-    if (left === mina) await access.grantAdmin(asha.accountId);
+    // Either of them may have won. The tests after this one start with Asha as the only admin.
+    if (!(await access.standing(asha.accountId)).admin) {
+      await access.grantAdmin(asha.accountId);
+      await saved(member(ADMIN_GROUP_ID, mina, false));
+    }
   });
 
   it('pages and searches the people of a group', async () => {

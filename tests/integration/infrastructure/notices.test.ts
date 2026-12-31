@@ -60,8 +60,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
   it('delivers a hint only after its transaction commits, and never for a rollback', async () => {
     const person = await seedPerson(database.db);
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       expect(recorder.resyncs).toEqual(['listening']);
       expect(relay.state).toBe('listening');
@@ -99,11 +99,10 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     const recorder = recordingSink();
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: recorder.sink,
       logEvent: silent,
       reconnectDelayMs: 50,
     });
-    await relay.start();
+    await relay.start(recorder.sink);
     try {
       const pid = await relay.listenerPid();
       expect(pid).toBeTypeOf('number');
@@ -127,12 +126,11 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     const recorder = recordingSink();
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: recorder.sink,
       logEvent: silent,
       reconnectDelayMs: 50,
       maxReconnectDelayMs: 200,
     });
-    await relay.start();
+    await relay.start(recorder.sink);
     try {
       // The database refuses every new connection and every existing one is terminated: the
       // first reconnect attempts fail, as they would during a server restart.
@@ -180,8 +178,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('relays access revocations for an account', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       const accountId = randomUUID();
       await database.db.transaction().execute((trx) => revokeAccountSockets(trx, accountId));
@@ -198,26 +196,25 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     let failures = 2;
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: {
-        ...recorder.sink,
-        onResync: (reason) => {
-          recorder.sink.onResync(reason);
-          if (failures > 0) {
-            failures -= 1;
-            throw new Error('sink fault on purpose');
-          }
-        },
-        onNotice: (notice) => {
-          recorder.sink.onNotice(notice);
-          if (failures > 0) {
-            failures -= 1;
-            throw new Error('sink fault on purpose');
-          }
-        },
-      },
       logEvent: (event) => void events.push(event),
     });
-    await relay.start();
+    await relay.start({
+      ...recorder.sink,
+      onResync: (reason) => {
+        recorder.sink.onResync(reason);
+        if (failures > 0) {
+          failures -= 1;
+          throw new Error('sink fault on purpose');
+        }
+      },
+      onNotice: (notice) => {
+        recorder.sink.onNotice(notice);
+        if (failures > 0) {
+          failures -= 1;
+          throw new Error('sink fault on purpose');
+        }
+      },
+    });
     try {
       const pid = await relay.listenerPid();
       const withPersonalScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
@@ -240,8 +237,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('hands on a typing signal with a universe and a conversation, after commit and never for a rollback', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       const [universeId, conversationId] = [randomUUID(), randomUUID()];
       await expect(
@@ -260,8 +257,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('says that feature control was saved, after commit and never for a rollback', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       await expect(
         database.db.transaction().execute(async (trx) => {
@@ -278,8 +275,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('ignores a malformed payload on its channels', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       await sql`select pg_notify('ks_scope_changed', '{"v":1,"scope":{"kind":"universe","id":"not-a-uuid"}}')`.execute(
         database.db,
