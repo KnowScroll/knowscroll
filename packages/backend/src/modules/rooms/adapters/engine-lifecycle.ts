@@ -13,6 +13,7 @@ import { ensureGeneral } from './general.js';
 
 const SLUG = (roomId: string) => `engine-${roomId.replaceAll('-', '')}`;
 const DELETE_BATCH = 200;
+const RESTART_BATCH = 1_000;
 
 /** Marks one room deleted, queues its purge, and hints open devices. The caller holds the row lock. */
 async function markDeleted(
@@ -125,16 +126,20 @@ export function engineLifecycle(deps: {
     },
 
     async restartClocks(roomIds, now) {
-      if (roomIds.length === 0) return;
-      await withTransaction(db, 'rooms.engine-restart-clocks', async (trx) => {
-        await guarded(trx);
-        await sql`
-          update rooms.rooms set
-            created_at = case when status = 'forming' then ${now} else created_at end,
-            opened_at = case when status = 'open' then ${now} else opened_at end,
-            rested_at = case when status = 'resting' then ${now} else rested_at end
-          where room_id = any(${[...roomIds]}::uuid[]) and kind = 'engine'`.execute(trx);
-      });
+      for (let at = 0; at < roomIds.length; at += RESTART_BATCH)
+        await withTransaction(db, 'rooms.engine-restart-clocks', async (trx) => {
+          await guarded(trx);
+          await sql`
+            with free as (
+              select room_id from rooms.rooms
+              where room_id = any(${roomIds.slice(at, at + RESTART_BATCH)}::uuid[]) and kind = 'engine'
+              for no key update skip locked)
+            update rooms.rooms room set
+              created_at = case when room.status = 'forming' then ${now} else room.created_at end,
+              opened_at = case when room.status = 'open' then ${now} else room.opened_at end,
+              rested_at = case when room.status = 'resting' then ${now} else room.rested_at end
+            from free where room.room_id = free.room_id`.execute(trx);
+        });
     },
 
     restQuiet: ({ now }) =>

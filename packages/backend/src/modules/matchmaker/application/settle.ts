@@ -60,7 +60,10 @@ function fnv1a(text: string): number {
 export function makeSettle(p: SettlePorts): Settle {
   const visitOf = makeVisit(p, 'matchmaker.settle');
 
-  /** Keeps the rooms whose people are all without Rooms as they are, and says which they are. A room nobody is in is not one of them. */
+  /**
+   * Keeps the rooms whose people are all without Rooms as they are, and says which they are. A room nobody is in is not one of them. Of
+   * the invitations to such a room only those of people without Rooms wait: somebody who has Rooms sees theirs, and it ends as any other.
+   */
   async function holdHiddenRooms(now: Date): Promise<ReadonlySet<string>> {
     const [hasRooms, living, waiting] = [
       await p.readHasRooms(),
@@ -74,7 +77,12 @@ export function makeSettle(p: SettlePorts): Settle {
       })
       .map(({ roomId }) => roomId);
     await p.lifecycle.restartClocks(held, now);
-    await p.invites.keepWaiting(held, now, new Date(now.getTime() + p.rules().inviteDays * DAY_MS));
+    const accountIds = held.flatMap((roomId) => waiting.get(roomId) ?? []).filter((accountId) => !hasRooms(accountId));
+    await p.invites.keepWaiting(
+      { roomIds: held, accountIds },
+      now,
+      new Date(now.getTime() + p.rules().inviteDays * DAY_MS),
+    );
     return new Set(held);
   }
 

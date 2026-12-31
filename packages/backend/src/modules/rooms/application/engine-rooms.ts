@@ -102,7 +102,10 @@ export interface EngineLifecycle {
   deleteStaleForming(input: { readonly createdBefore: Date; readonly now: Date }): Promise<readonly string[]>;
   /** Every engine room that is `forming`, `open` or `resting`. */
   living(): Promise<readonly LivingEngineRoom[]>;
-  /** Starts at `now` whatever these rooms wait for: how long they are quiet, how long they rest, how long they form. Their status stays. */
+  /**
+   * Starts at `now` whatever these rooms wait for: how long they are quiet, how long they rest, how long they form. Their status stays.
+   * A room that is locked at that moment is passed over, and is one of the rooms of the next settle.
+   */
   restartClocks(roomIds: readonly string[], now: Date): Promise<void>;
   /** Rests every open engine room that has been quiet for `RULES.engine.restAfterDays`. Returns their IDs. */
   restQuiet(input: { readonly now: Date }): Promise<readonly string[]>;

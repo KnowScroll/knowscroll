@@ -151,8 +151,12 @@ export interface InviteStore {
   waitingByRoom(roomIds: readonly string[], now: Date): Promise<ReadonlyMap<string, number>>;
   /** Who still holds a place in a room by such an invitation, by room. */
   waitingPeople(now: Date): Promise<ReadonlyMap<string, readonly string[]>>;
-  /** Such invitations of these rooms last until `until`. */
-  keepWaiting(roomIds: readonly string[], now: Date, until: Date): Promise<void>;
+  /** Such invitations of these people to these rooms last until `until`; one that is locked at that moment is passed over. */
+  keepWaiting(
+    held: { readonly roomIds: readonly string[]; readonly accountIds: readonly string[] },
+    now: Date,
+    until: Date,
+  ): Promise<void>;
   /** Every account that was ever invited to the room. */
   invitedTo(roomId: string): Promise<ReadonlySet<string>>;
   /** Deletes every invitation of these rooms: the rooms are deleted, and nothing is left of them. */

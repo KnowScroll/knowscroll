@@ -792,6 +792,47 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect(await answer(people[0]!, await inviteOf(people[0]!, roomId), 'yes')).toMatchObject({ kind: 'ok' });
       expect(await settleDays(33, 33)).toMatchObject({ lapsed: 1 });
     });
+
+    it('goes on past a room and an invitation that are locked, and takes them the next time', async () => {
+      const locked = await openRoom();
+      // So that the next night groups four others.
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      const free = await openRoom();
+      await giveOnlyTo(db(), ['rooms'], []);
+      const onDay = (day: number) => new Date(START.getTime() + day * DAY);
+      const openedAt = async (roomId: string) =>
+        new Date((await roomsOf('open')).find((room) => room.room_id === roomId)!.opened_at!);
+      const waitsUntil = async ({ people, roomId }: typeof free) =>
+        (await invitesOf(roomId))
+          .filter((invite) => invite.account_id === people[2]!.accountId)
+          .map((invite) => new Date(invite.expires_at));
+
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          await sql`select from rooms.rooms where room_id = ${locked.roomId}::uuid for update`.execute(trx);
+          await sql`select from matchmaker.invites where room_id = ${locked.roomId}::uuid for update`.execute(trx);
+          expect(await settleDays(1, 1)).toEqual(nothing);
+        });
+      expect(await openedAt(locked.roomId)).toEqual(START);
+      expect(await waitsUntil(locked)).toEqual([onDay(3)]);
+      expect(await openedAt(free.roomId)).toEqual(onDay(1));
+      expect(await waitsUntil(free)).toEqual([onDay(4)]);
+
+      expect(await settleDays(2, 2)).toEqual(nothing);
+      expect(await openedAt(locked.roomId)).toEqual(onDay(2));
+      expect(await waitsUntil(locked)).toEqual([onDay(5)]);
+    });
+
+    it('an invitation to somebody who has Rooms ends after its three days, and the others of the hidden room wait', async () => {
+      const { people, roomId } = await openRoom();
+      await giveOnlyTo(db(), ['rooms'], [people[2]!]);
+      expect(await settleDays(1, 60)).toEqual(nothing);
+      const ends = new Map((await invitesOf(roomId)).map((invite) => [invite.account_id, new Date(invite.expires_at)]));
+      expect(ends.get(people[2]!.accountId)).toEqual(new Date(START.getTime() + 3 * DAY));
+      expect(ends.get(people[3]!.accountId)).toEqual(new Date(START.getTime() + 63 * DAY));
+      expect(await roomsOf('open')).toMatchObject([{ room_id: roomId }]);
+    });
   });
 
   describe('erasure', () => {
