@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { answerAccess } from './access-answer';
 
 /** Production export over authored HTTP fixtures. No live people, presence or service acceptance. */
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -53,6 +54,7 @@ test('Friends keeps empty scans explicit, resolves a fragment privately and neve
       return route.fulfill({ json: { ...envelope, status: 'available', issuer: peer, pairRevision: 0 } });
     return route.fulfill({ status: 500, json: {} });
   });
+  await answerAccess(page);
   await page.goto(`/friends/invite#invite=${token}`);
   await expect(page.getByRole('heading', { name: 'Friend invitation', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/friends\/invite$/);
