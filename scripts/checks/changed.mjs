@@ -52,10 +52,21 @@ const unitSteps = (workflow, job) =>
     .map(({ name, run }) => tests(name, bash(name.includes('jest') ? `${run} --maxWorkers=${WORKERS}` : run), 2));
 
 /** The tests of the repository's own scripts and lists, which CI runs for every change. */
-const integrityChecks = (workflow) =>
-  stepsOf(workflow, 'integrity')
-    .filter(({ run }) => run.split('\n').every((line) => /^node (--test |scripts\/)/.test(line)))
-    .map(({ name, run }) => ({ name, command: bash(run) }));
+function integrityChecks(workflow) {
+  const steps = stepsOf(workflow, 'integrity');
+  const here = steps.filter(({ run }) => run.split('\n').every((line) => /^node (--test |scripts\/)/.test(line)));
+  return {
+    integrity: here.map(({ name, run }) => ({ name, command: bash(run) })),
+    left: steps.filter((other) => !here.includes(other)).map(({ name }) => [name, 'needs the tools of CI']),
+  };
+}
+
+/** What CI's first step of nearly every job refuses: a lockfile that does not hold what the manifests ask for. */
+const DEPENDENCIES = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/;
+const LOCKFILE = {
+  name: 'the lockfile holds what the manifests ask for',
+  command: ['pnpm', 'install', '--frozen-lockfile', '--lockfile-only'],
+};
 
 /** Settings that decide what lint finds in files that did not change. */
 const LINT_SETTINGS = /^(eslint\.config\.js|tsconfig\.base\.json|pnpm-lock\.yaml|scripts\/lint\.mjs)$/;
@@ -84,10 +95,10 @@ function lintOf(files) {
 /** What to run here, and what is left to CI with the reason, for the outputs of `decide`. */
 export function localChecks(outputs, workflow, { files, present, database }) {
   const reading = (part) => staticChecks(part).map((check) => formatOf(check, files, present));
-  const integrity = integrityChecks(workflow);
-  const left = [['the recorded checksums of design files and vendored schemas', 'they are never edited here']];
+  const { integrity, left } = integrityChecks(workflow);
   if (outputs.static === 'format') return { run: [...reading('text'), ...integrity], left };
   const run = [...reading('others').filter((check) => !check.writes), ...integrity];
+  if (files.some((file) => DEPENDENCIES.test(file))) run.unshift(LOCKFILE);
   left.push(['the probes of the lint and import rules', 'they put files into the working tree']);
 
   if (outputs.backend === 'scans') {
@@ -105,6 +116,7 @@ export function localChecks(outputs, workflow, { files, present, database }) {
   if (outputs.client !== 'skip') {
     builds.push(step(workflow, 'client-build', 'Build the packages the web export bundles'));
     builds.push(step(workflow, 'client-build', 'Web export'));
+    builds.push(step(workflow, 'client-build', 'The production export carries no developer gallery'));
     left.push(['the gallery export', 'the web export here bundles nearly the same code']);
     // With a matrix of its own, CI runs only the component tests related to the change.
     if (!outputs.client_matrix) run.push(...unitSteps(workflow, 'client-tests'));
@@ -115,7 +127,8 @@ export function localChecks(outputs, workflow, { files, present, database }) {
   }
   if (outputs.build !== 'skip') {
     builds.push(step(workflow, 'build', 'Build packages, API and worker'));
-    left.push(['the deployed release, started', 'needs a database and minutes']);
+    left.push(['the generated database types and the deployed release', 'need a database and minutes']);
+    left.push(['a build that is missing from a step', 'an old dist folder here can hide it']);
   }
   // One after another: they write the same dist folders. The export goes first, because it must do with the few
   // packages its own step builds.
@@ -135,15 +148,18 @@ function changes() {
       .filter(Boolean);
   const base = execFileSync('git', ['merge-base', 'HEAD', 'origin/dev'], { cwd: root, encoding: 'utf8' }).trim();
   const added = list('ls-files', '-z', '--others', '--exclude-standard');
+  const newer = execFileSync('git', ['rev-list', '--count', 'HEAD..origin/dev'], { cwd: root, encoding: 'utf8' });
   return {
     base,
+    added,
+    newer: Number(newer),
     files: [...list('diff', '--no-renames', '--name-only', '-z', base), ...added],
     tracked: [...list('ls-files', '-z'), ...added].filter((path) => existsSync(root + path)),
   };
 }
 
 async function main() {
-  const { base, files, tracked } = changes();
+  const { base, added, newer, files, tracked } = changes();
   if (files.length === 0) return console.log(`nothing changed since ${base.slice(0, 9)}`);
   const { level, why, outputs } = decide({ files, tracked, read: (path) => readFileSync(root + path, 'utf8') });
   const workflow = readFileSync(`${root}.github/workflows/checks.yml`, 'utf8');
@@ -154,7 +170,9 @@ async function main() {
   });
   console.log(`${files.length} files changed since ${base.slice(0, 9)} of dev. CI runs: ${level}`);
   for (const line of why) console.log(`  ${line}`);
-  console.log(`\nLeft to CI:${left.length === 0 ? ' nothing' : ''}`);
+  if (added.length > 0) console.log(`\nNot in git yet, so CI will not have them: ${added.join(', ')}`);
+  if (newer > 0) console.log(`\ndev has ${newer} commits that are not here. CI tests them together: merge dev first.`);
+  console.log('\nLeft to CI:');
   for (const [what, reason] of left) console.log(`  ${what}: ${reason}`);
   console.log(`\nRunning ${run.length} checks here.`);
   const cores = availableParallelism();

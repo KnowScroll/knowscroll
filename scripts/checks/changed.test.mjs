@@ -22,7 +22,11 @@ test('reads one-line and longer commands of a job, and stops at its end', () => 
   assert.throws(() => stepsOf(text, 'three'));
 });
 
-const CHECKSUMS = 'the recorded checksums of design files and vendored schemas';
+const CHECKSUMS = [
+  'v2.1 design export matches its recorded SHA-256 list',
+  'v3 design files match their recorded SHA-256 list',
+  'Vendored Cutroom wire schema matches its pinned upstream hashes',
+];
 
 test('text alone runs the checks of text and of the repository itself', () => {
   const { names, text, left } = local({ static: 'format', backend: 'skip', client: 'skip' }, { files: ['docs/a.md'] });
@@ -30,7 +34,7 @@ test('text alone runs the checks of text and of the repository itself', () => {
   for (const part of ['scripts/issue-context/', '.githooks/hooks.test.mjs', 'node scripts/fixed-waits.mjs'])
     assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /sha256sum|eslint|tsc/);
-  assert.deepEqual(left, [CHECKSUMS]);
+  assert.deepEqual(left, CHECKSUMS);
 });
 
 test('everything runs all that needs no database and no browser, and names the rest', () => {
@@ -48,12 +52,13 @@ test('everything runs all that needs no database and no browser, and names the r
     assert.ok(text.includes(part), part);
   assert.doesNotMatch(text, /"writes"/);
   assert.deepEqual(left, [
-    CHECKSUMS,
+    ...CHECKSUMS,
     'the probes of the lint and import rules',
     'integration tests',
     'the gallery export',
     'browser tests',
-    'the deployed release, started',
+    'the generated database types and the deployed release',
+    'a build that is missing from a step',
     'simulation',
   ]);
   const withDatabase = local({}, { database: true });
@@ -79,7 +84,14 @@ test('one side alone runs only its own tests and builds', () => {
   assert.match(client.text, /"--findRelatedTests","features\/a\.tsx","features\/b\.tsx"/);
   assert.match(client.text, /"vitest","run","src\/a\.test\.ts"/);
   assert.doesNotMatch(client.text, /client-core test|worker test/);
-  assert.deepEqual(client.left, [CHECKSUMS, 'the probes of the lint and import rules', 'the gallery export', 'browser tests']);
+  assert.deepEqual(client.left, [...CHECKSUMS, 'the probes of the lint and import rules', 'the gallery export', 'browser tests']);
+});
+
+test('a changed manifest or lockfile is held against the other', () => {
+  const names = (...files) => local({}, { files }).names;
+  for (const file of ['package.json', 'apps/api/package.json', 'pnpm-lock.yaml'])
+    assert.equal(names(file)[0], 'the lockfile holds what the manifests ask for');
+  assert.ok(!names('apps/api/src/main.ts').includes('the lockfile holds what the manifests ask for'));
 });
 
 test('format reads the files that changed and are still there, and all of them when a setting changed', () => {
