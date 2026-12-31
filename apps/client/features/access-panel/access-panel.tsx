@@ -91,7 +91,8 @@ function PanelFrame({
           <IconButton
             icon="back"
             label="Back to account"
-            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/account'))}
+            // Never on top of this page: an unsaved edit would stay open under the account.
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))}
           />
           <Text variant="displayL" color={look.ink} heading={1} style={styles.title}>
             Who sees what

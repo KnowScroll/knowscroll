@@ -21,7 +21,7 @@ import { FRIENDS, ME, TESTERS, asha, entryOf, me, overviewOf, ravi, withFeature 
 /** The panel over a labelled fixture `fetch`: no network and no API. What the server decides is tested where it is decided. */
 
 type Repeat = { readonly repeat: () => void };
-const mockRouter = { canGoBack: jest.fn(() => true), back: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
+const mockRouter = { canGoBack: jest.fn(() => true), back: jest.fn(), replace: jest.fn() };
 const mockGuard = { on: false, leave: (_: Repeat) => {} };
 // What the router does with the guard is in the browser test; here a way out is `mockGuard.leave`.
 jest.mock('expo-router', () => ({
@@ -630,7 +630,7 @@ describe('the way out', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     mockRouter.canGoBack.mockReturnValueOnce(false);
     await press(button('Back to account'));
-    expect(mockRouter.navigate).toHaveBeenCalledWith('/account');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/account');
   });
 
   it('asks before an edit is lost, and only then', async () => {

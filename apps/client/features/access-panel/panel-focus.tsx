@@ -19,7 +19,8 @@ export function useTakesLostFocus(place: RefObject<HostInstance | null>, turn: n
   }, [place, turn]);
 }
 
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
+/** For a place that has the focus and is no button: the browser's own ring would look like one. */
+export const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 /** Something that is no button and can have the focus: a heading, a row, a sentence. */
 export function FocusPlace({

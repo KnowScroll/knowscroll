@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import {
   ADMIN_GROUP_ID,
@@ -444,6 +444,12 @@ export function PeoplePage({
   const wide = useDisplay().width > SIDE_BY_SIDE_FROM;
   const view = viewOf(editing.saved, editing.draft);
   const group = view.groups.find((one) => one.groupId === groupId);
+  // On a phone the groups are one row; the ones to choose from come into view when the open one is gone.
+  const row = useRef<ScrollViewInstance>(null);
+  const isGone = group === undefined;
+  useEffect(() => {
+    if (isGone) row.current?.scrollTo({ x: 0, animated: false });
+  }, [isGone]);
   const groups: ReactNode = (
     <>
       {view.groups.map((one) => (
@@ -463,7 +469,7 @@ export function PeoplePage({
       {wide ? (
         <View style={styles.groups}>{groups}</View>
       ) : (
-        <ScrollView horizontal contentContainerStyle={styles.groupRow} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={row} horizontal contentContainerStyle={styles.groupRow} keyboardShouldPersistTaps="handled">
           {groups}
         </ScrollView>
       )}

@@ -6,7 +6,7 @@ import { ScreenReaderOnly, Text } from '@knowscroll/ui';
 import { viewOf } from './access-edit';
 import { betweenWords, draftWords, putBackWords, refusalWords } from './access-words';
 import type { AccessEditing, Wish } from './use-access-edit';
-import { takeLostFocus } from './panel-focus';
+import { noOutline, takeLostFocus } from './panel-focus';
 import { usePanelLook } from './panel-look';
 import { PanelButton } from './panel-parts';
 
@@ -57,7 +57,7 @@ function LeaveQuestion({ onStay, onLeave }: { readonly onStay: () => void; reado
     if (Platform.OS === 'web') place.current?.focus();
   }, []);
   return (
-    <View ref={place} tabIndex={-1} style={[styles.bar, styles.question]}>
+    <View ref={place} tabIndex={-1} style={[styles.bar, noOutline]}>
       <Words>You have changes that are not saved. If you leave now, they are lost.</Words>
       <View style={styles.buttons}>
         <PanelButton kind="cancel" label="Leave" name="Leave without saving" onPress={onLeave} />
@@ -177,7 +177,6 @@ const styles = StyleSheet.create({
     rowGap: spacing['2.5'],
     columnGap: spacing[4],
   },
-  question: { outlineStyle: 'none' },
   frame: {
     paddingVertical: spacing[3],
     paddingLeft: spacing[5],

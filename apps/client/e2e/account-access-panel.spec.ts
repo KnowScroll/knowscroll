@@ -189,6 +189,14 @@ test('an unsaved edit is not lost without a question, by Back in the page, in th
   await back.click();
   await page.getByRole('button', { name: 'Leave without saving' }).click();
   await expect(page).toHaveURL(/\/account$/u);
+
+  // Opened by its address, with nothing before it.
+  await page.goto('/operator/access');
+  await rooms.click();
+  await back.click();
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
+  await expect(page).toHaveURL(/\/account$/u);
   await expect(page.getByRole('link', { name: 'Who sees what' })).toBeVisible();
 });
 
@@ -218,6 +226,14 @@ test('the keyboard goes on at a sensible place when what it was on is gone', asy
   await press('Delete Testers');
   await press('Delete the group');
   await expect(focused).toHaveText('This group is gone. Choose a group.');
+  await press('Cancel');
+  await page.setViewportSize(phone);
+  const admin = page.getByRole('button', { name: /^Admin/u });
+  await page.getByLabel('Name of a new group').fill('Press');
+  await press('Make the group');
+  await expect(admin).not.toBeInViewport();
+  await press('Cancel');
+  await expect(admin).toBeInViewport();
 });
 
 test('somebody who is not an admin finds no door, no page and no file of it', async ({ page }) => {
