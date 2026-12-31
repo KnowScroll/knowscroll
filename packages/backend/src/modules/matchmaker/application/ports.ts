@@ -141,11 +141,12 @@ export interface InviteStore {
   markJoined(scope: PersonalScopeTx, roomId: string, accountIds: readonly string[], now: Date): Promise<void>;
   /** Rooms whose invitations have all lapsed with nobody joined, at most `limit`. */
   lapsedRooms(now: Date, limit: number): Promise<readonly string[]>;
-  /** Rooms with enough yeses and a yes-sayer not yet in, each with one yes-sayer whose scope can open it. */
+  /** Rooms with enough yeses and a yes-sayer not yet in, each with one yes-sayer whose scope can open it: hidden ones take no place. */
   readyRooms(input: {
     readonly now: Date;
     readonly openAt: number;
     readonly limit: number;
+    readonly hidden: ReadonlySet<string>;
   }): Promise<readonly ReadyRoom[]>;
   /** How many invitations of each of these rooms still hold a place (unanswered, or yes and not yet in), not lapsed. */
   waitingByRoom(roomIds: readonly string[], now: Date): Promise<ReadonlyMap<string, number>>;

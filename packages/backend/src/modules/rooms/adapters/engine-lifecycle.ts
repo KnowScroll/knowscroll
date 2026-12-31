@@ -202,7 +202,7 @@ export function engineLifecycle(deps: {
         return gone;
       }),
 
-    async openRoomsBelow({ fewerThan, limit }) {
+    async openRoomsBelow({ fewerThan, limit, hidden }) {
       const rows = await sql<{ room_id: string; topic_kind: string; topic_id: string; members: string[] }>`
         select room.room_id, room.topic_kind, room.topic_id,
           coalesce(array_agg(member.account_id::text order by member.joined_at, member.account_id)
@@ -210,6 +210,7 @@ export function engineLifecycle(deps: {
         from rooms.rooms room
         left join rooms.members member on member.room_id = room.room_id and member.ended_at is null
         where room.kind = 'engine' and room.status = 'open' and room.topic_kind in ('planet', 'system')
+          and room.${notHidden(hidden)}
         group by room.room_id, room.topic_kind, room.topic_id, room.created_at
         having count(member.account_id) < ${fewerThan}
         order by room.created_at, room.room_id limit ${limit}`.execute(db);

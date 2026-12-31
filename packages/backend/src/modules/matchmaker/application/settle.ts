@@ -90,8 +90,12 @@ export function makeSettle(p: SettlePorts): Settle {
   async function openReadyRooms(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
     let opened = 0;
-    for (const ready of await p.invites.readyRooms({ now, openAt: rules.openAt, limit: ROOMS_PER_STEP })) {
-      if (held.has(ready.roomId)) continue;
+    for (const ready of await p.invites.readyRooms({
+      now,
+      openAt: rules.openAt,
+      limit: ROOMS_PER_STEP,
+      hidden: held,
+    })) {
       const entered = await p.withScope(
         {
           universeId: ready.person.universeId,
@@ -157,7 +161,7 @@ export function makeSettle(p: SettlePorts): Settle {
 
   async function topUp(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
-    const rooms = await p.lifecycle.openRoomsBelow({ fewerThan: rules.minGroup, limit: ROOMS_PER_STEP });
+    const rooms = await p.lifecycle.openRoomsBelow({ fewerThan: rules.minGroup, limit: ROOMS_PER_STEP, hidden: held });
     if (rooms.length === 0) return 0;
     const waiting = await p.invites.waitingByRoom(
       rooms.map((room) => room.roomId),
@@ -167,7 +171,6 @@ export function makeSettle(p: SettlePorts): Settle {
     let invitedCount = 0;
     const seed = now.toISOString().slice(0, 10);
     for (const room of rooms) {
-      if (held.has(room.roomId)) continue;
       if (
         seatsToFill({
           members: room.memberAccountIds.length,

@@ -88,7 +88,7 @@ export interface LivingEngineRoom {
  * the room's row lock, and a second run finds nothing to do. A room that is deleted here is hidden at once and its rows are purged by
  * `rooms.purge-room` (queued in the same transaction when the process has pg-boss, else by the sweep of deleted rooms).
  *
- * `hidden` are the rooms whose people are all without Rooms (D-522). A step that rests or deletes leaves them out by ID and not by their
+ * `hidden` are the rooms whose people are all without Rooms (D-522). A step that rests, deletes or fills up leaves them out by ID and not by their
  * clocks, so nothing of theirs can go because a clock was not started again in time.
  */
 export interface EngineLifecycle {
@@ -122,6 +122,10 @@ export interface EngineLifecycle {
     readonly deleteAfterDays: number;
     readonly hidden: ReadonlySet<string>;
   }): Promise<readonly string[]>;
-  /** The open engine rooms with fewer than `fewerThan` current members, oldest first, at most `limit`. */
-  openRoomsBelow(input: { readonly fewerThan: number; readonly limit: number }): Promise<readonly OpenEngineRoom[]>;
+  /** The open engine rooms with fewer than `fewerThan` current members, oldest first, at most `limit`: hidden ones take no place. */
+  openRoomsBelow(input: {
+    readonly fewerThan: number;
+    readonly limit: number;
+    readonly hidden: ReadonlySet<string>;
+  }): Promise<readonly OpenEngineRoom[]>;
 }
