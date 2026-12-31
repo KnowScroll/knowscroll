@@ -3,6 +3,7 @@ import type { UniverseView } from '../universe-layout';
 import type { UniverseMapSession } from '../universe-session';
 import { climbOneStop } from './ladder';
 import type { VoyageControl } from './voyage-control';
+import { touchEvent, type Touch } from './voyage-touch.fixture';
 import { createVoyageController, descend, homeOf, shipLayoutOf, type VoyageInputs } from './voyage-controller';
 
 /** The control the controller hands its renderer: the tests step its frames by hand. */
@@ -495,41 +496,6 @@ describe('the wheel', () => {
     expect(calls).toEqual(['focus p']);
   });
 });
-
-/** A finger as React Native reports it: its identifier and where it is on the page. */
-type Touch = { readonly id: number; readonly x: number; readonly y: number };
-
-/** The responder event of fingers `down`, with the touch history PanResponder reads its deltas from. */
-function touchEvent(down: readonly Touch[], time: number) {
-  const touchBank: object[] = [];
-  for (const touch of down)
-    touchBank[touch.id] = {
-      touchActive: true,
-      startPageX: touch.x,
-      startPageY: touch.y,
-      startTimeStamp: time,
-      currentPageX: touch.x,
-      currentPageY: touch.y,
-      currentTimeStamp: time,
-      previousPageX: touch.x,
-      previousPageY: touch.y,
-      previousTimeStamp: time,
-    };
-  return {
-    nativeEvent: {
-      touches: down.map((touch) => ({ identifier: String(touch.id), pageX: touch.x, pageY: touch.y })),
-      changedTouches: [],
-      pageX: down[0]?.x ?? 0,
-      pageY: down[0]?.y ?? 0,
-    },
-    touchHistory: {
-      touchBank,
-      numberActiveTouches: down.length,
-      indexOfSingleActiveTouch: down.length === 1 ? down[0]!.id : -1,
-      mostRecentTimeStamp: time,
-    },
-  } as never;
-}
 
 describe('the fingers on the stage', () => {
   const universe: UniverseView = { kind: 'universe' };

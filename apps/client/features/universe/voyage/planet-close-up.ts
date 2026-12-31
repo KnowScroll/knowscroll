@@ -342,37 +342,26 @@ export function createPlanetCloseUp(control: VoyageControl): PlanetCloseUp {
       space.camera.updateMatrixWorld();
       globe.mesh.updateMatrixWorld();
       const anchors: SpaceAnchor[] = [];
-      for (const label of world.labels) {
-        const surface = globe.mesh.localToWorld(localPointOf(label.x, label.lat));
+      /** Where a point of the globe's band is on the screen, and whether it faces the camera. */
+      const at = (x: number, lat: number) => {
+        const surface = globe.mesh.localToWorld(localPointOf(x, lat));
         const normal = scratch.normal.copy(surface).sub(globe.mesh.position).normalize();
         const facing = normal.dot(scratch.view.copy(space.camera.position).sub(surface).normalize());
         const point = scratch.point.copy(surface).project(space.camera);
-        anchors.push({
-          id: label.objectId,
-          kind: 'region',
-          name: world.names.get(label.objectId) ?? '',
+        return {
           systemId: control.target.systemId,
           x: (point.x * 0.5 + 0.5) * size.width,
           y: (-point.y * 0.5 + 0.5) * size.height,
           radiusPx: 0,
           visible: facing > FACING_LEAST && point.z < 1,
-        });
+        };
+      };
+      for (const label of world.labels) {
+        const name = world.names.get(label.objectId) ?? '';
+        anchors.push({ id: label.objectId, kind: 'region', name, ...at(label.x, label.lat) });
       }
       for (const landmark of world.landmarks) {
-        const surface = globe.mesh.localToWorld(localPointOf(landmark.x, landmark.lat));
-        const normal = scratch.normal.copy(surface).sub(globe.mesh.position).normalize();
-        const facing = normal.dot(scratch.view.copy(space.camera.position).sub(surface).normalize());
-        const point = scratch.point.copy(surface).project(space.camera);
-        anchors.push({
-          id: landmark.key,
-          kind: 'landmark',
-          name: '',
-          systemId: control.target.systemId,
-          x: (point.x * 0.5 + 0.5) * size.width,
-          y: (-point.y * 0.5 + 0.5) * size.height,
-          radiusPx: 0,
-          visible: facing > FACING_LEAST && point.z < 1,
-        });
+        anchors.push({ id: landmark.key, kind: 'landmark', name: '', ...at(landmark.x, landmark.lat) });
       }
       return anchors;
     },

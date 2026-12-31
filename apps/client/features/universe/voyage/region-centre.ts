@@ -76,8 +76,8 @@ export function regionCentre(loops: readonly Loop[], fallback: BandPoint): BandP
   return deepMiddle(loops, GRID) ?? deepMiddle(loops, GRID * FINER) ?? fallback;
 }
 
-/** {@link regionCentre} on a grid of `grid` cells across the land's longer side; null when no grid point is on land. */
-function deepMiddle(loops: readonly Loop[], grid: number): BandPoint | null {
+/** The box round every point of `loops`; null when they hold none. */
+export const boundsOf = (loops: readonly Loop[]): { minX: number; minY: number; maxX: number; maxY: number } | null => {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -89,7 +89,14 @@ function deepMiddle(loops: readonly Loop[], grid: number): BandPoint | null {
       minY = Math.min(minY, loop[at + 1]!);
       maxY = Math.max(maxY, loop[at + 1]!);
     }
-  if (!Number.isFinite(minX)) return null;
+  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+};
+
+/** {@link regionCentre} on a grid of `grid` cells across the land's longer side; null when no grid point is on land. */
+function deepMiddle(loops: readonly Loop[], grid: number): BandPoint | null {
+  const box = boundsOf(loops);
+  if (box === null) return null;
+  const { minX, minY, maxX, maxY } = box;
   const step = Math.max(maxX - minX, maxY - minY) / grid;
   if (step <= 0) return null;
 

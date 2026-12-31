@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../space/camera-rig';
 import { FIELD_OF_VIEW } from '../../space/camera-rig';
-import { createSceneContext } from '../../space/scene/build-scene';
+import { createSceneContext, disposeTree } from '../../space/scene/build-scene';
 import { addStarBoxes } from '../../space/scene/sky-boxes';
 import { BACKGROUND_LAYER } from '../../space/scene/sky';
 import type { SpaceSystemDefinition } from '../../space/space-definition';
@@ -258,13 +258,7 @@ export function createGalaxyRenderer(surface: SpaceSurface, world: GalaxyWorld):
     dispose(options) {
       skyPass.dispose();
       galaxy.dispose();
-      scene.traverse((node) => {
-        const mesh = node as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(material)) material.forEach((each) => each.dispose());
-        else material?.dispose();
-      });
+      disposeTree(scene, true);
       for (const texture of textures) texture.dispose();
       renderer.dispose();
       if (options?.releaseContext === true && surface.context === undefined) renderer.forceContextLoss();

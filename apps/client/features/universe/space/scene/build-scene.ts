@@ -361,7 +361,7 @@ export function createSceneContext(
  * Releases the geometries and materials of everything under `root`. Textures are released by whoever tracked them.
  * Every sprite of three.js shares one four-corner geometry: it is released with the whole scene, not with one system.
  */
-function disposeTree(root: THREE.Object3D, wholeScene = false): void {
+export function disposeTree(root: THREE.Object3D, wholeScene = false): void {
   root.traverse((node) => {
     const drawable = node as Partial<THREE.Mesh>;
     if (wholeScene || !(node as THREE.Sprite).isSprite) drawable.geometry?.dispose();

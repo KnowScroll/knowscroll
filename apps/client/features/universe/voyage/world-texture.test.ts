@@ -6,6 +6,7 @@ import { firstPixelNot, pixelOf } from './pixel-checks';
 import {
   BAND_HEIGHT,
   BAND_UNITS_PER_RADIAN,
+  bandYOfLatitude,
   BAND_WIDTH,
   createWorldPainter,
   groundGreyOf,
@@ -41,11 +42,6 @@ const paint = (overrides: Partial<WorldTextureInput> = {}) =>
   paintWorldTexture({ world, chart, palette, width: WIDTH, height: HEIGHT, ...overrides });
 
 /** The band row of a latitude in radians, kept within the band: the inverse of `latitudeOfBandY`. */
-function bandYOfLatitude(latitude: number): number {
-  const y = BAND_HEIGHT / 2 - BAND_UNITS_PER_RADIAN * Math.log(Math.tan(Math.PI / 4 + latitude / 2));
-  return Math.min(BAND_HEIGHT, Math.max(0, y));
-}
-
 let standardTexture: WorldTexture | undefined;
 let cloudlessTexture: WorldTexture | undefined;
 /** The texture of the usual input, painted once for the tests that only read it. */

@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { hexToUnit, seededRandom, smooth } from '../../space/paint';
-import { buildSystem, type SystemBuild } from '../../space/scene/build-scene';
+import { buildSystem, disposeTree, type SystemBuild } from '../../space/scene/build-scene';
 import { pixelTexture, type SceneContext } from '../../space/scene/context';
 import { BACKGROUND_LAYER } from '../../space/scene/sky';
 import type { SpaceSystemDefinition } from '../../space/space-definition';
@@ -386,13 +386,7 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
     endMoment() {
       if (former === null) return;
       former.built.built.object.removeFromParent();
-      former.built.built.object.traverse((node) => {
-        const mesh = node as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(material)) material.forEach((each) => each.dispose());
-        else material?.dispose();
-      });
+      disposeTree(former.built.built.object, true);
       former = null;
       formerSuns.length = 0;
     },
@@ -567,13 +561,7 @@ export function createGalaxyScene(subject: GalaxySubject, context: SceneContext,
       };
     },
     dispose() {
-      root.traverse((node) => {
-        const mesh = node as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(material)) material.forEach((each) => each.dispose());
-        else material?.dispose();
-      });
+      disposeTree(root, true);
       haze.texture.dispose();
     },
   };

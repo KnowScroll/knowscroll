@@ -109,6 +109,34 @@ export function UniverseHeader({
       onPress={() => session.setLately(!state.lately)}
     />
   );
+  // The row over a group's or a galaxy's title: Back one stop out, then the tools.
+  const outwardRow = (label: string, onPress: () => void) => (
+    <View style={styles.row}>
+      <View style={[styles.actions, styles.back]}>
+        <SpaceChip
+          testID="universe-up"
+          variant="solid"
+          icon="back"
+          label={label}
+          accessibilityLabel={`Back to ${label}`}
+          onPress={onPress}
+        />
+      </View>
+      <View style={styles.actions}>
+        {hasPlaces && tools ? lens : null}
+        {hasPlaces && tools ? (
+          <IconButton
+            icon="search"
+            label="Search your universe"
+            variant="onSpaceDark"
+            onPress={onSearch}
+            testID="universe-search"
+          />
+        ) : null}
+        {settings}
+      </View>
+    </View>
+  );
   if (view.kind === 'universe' && visitor)
     return (
       <View style={styles.root}>
@@ -155,31 +183,7 @@ export function UniverseHeader({
   if (view.kind !== 'universe' && galaxy)
     return (
       <View style={styles.root}>
-        <View style={styles.row}>
-          <View style={[styles.actions, styles.back]}>
-            <SpaceChip
-              testID="universe-up"
-              variant="solid"
-              icon="back"
-              label={galaxy.backLabel}
-              accessibilityLabel={`Back to ${galaxy.backLabel}`}
-              onPress={galaxy.onBack}
-            />
-          </View>
-          <View style={styles.actions}>
-            {hasPlaces && tools ? lens : null}
-            {hasPlaces && tools ? (
-              <IconButton
-                icon="search"
-                label="Search your universe"
-                variant="onSpaceDark"
-                onPress={onSearch}
-                testID="universe-search"
-              />
-            ) : null}
-            {settings}
-          </View>
-        </View>
+        {outwardRow(galaxy.backLabel, galaxy.onBack)}
         <View style={styles.block}>
           <Text variant="displayL" heading={1} color={space.label} style={styles.name}>
             {galaxy.title}
@@ -193,31 +197,7 @@ export function UniverseHeader({
   if (view.kind === 'universe' && group)
     return (
       <View style={styles.root}>
-        <View style={styles.row}>
-          <View style={[styles.actions, styles.back]}>
-            <SpaceChip
-              testID="universe-up"
-              variant="solid"
-              icon="back"
-              label={group.backLabel}
-              accessibilityLabel={`Back to ${group.backLabel}`}
-              onPress={group.onBack}
-            />
-          </View>
-          <View style={styles.actions}>
-            {hasPlaces && tools ? lens : null}
-            {hasPlaces && tools ? (
-              <IconButton
-                icon="search"
-                label="Search your universe"
-                variant="onSpaceDark"
-                onPress={onSearch}
-                testID="universe-search"
-              />
-            ) : null}
-            {settings}
-          </View>
-        </View>
+        {outwardRow(group.backLabel, group.onBack)}
         <View style={styles.block}>
           <Text variant="heading" heading={1} color={space.label}>
             {group.name}
