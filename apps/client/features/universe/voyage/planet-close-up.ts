@@ -196,7 +196,7 @@ export function createPlanetCloseUp(control: VoyageControl): PlanetCloseUp {
     }
   };
 
-  /** The region the ground faces: the chosen one, else the world's first (as {@link wantedOrientation} reads it). */
+  /** The region the ground faces: the chosen one, else the world's first. */
   const landingOf = (world: VoyagePlanet): LabelPoint | null =>
     world.labels.find((label) => label.objectId === control.target.regionId) ?? world.labels[0] ?? null;
 
@@ -271,8 +271,7 @@ export function createPlanetCloseUp(control: VoyageControl): PlanetCloseUp {
     const turnLon = control.turn.x / Math.max(radiusPx, 1);
     const turnLat = control.turn.y / Math.max(radiusPx, 1);
     if (control.target.stop === 'ground') {
-      const region =
-        world.labels.find((label) => label.objectId === control.target.regionId) ?? world.labels[0] ?? null;
+      const region = landingOf(world);
       const lon = region === null ? 0 : lonOfBandX(region.x);
       return {
         lon: lon + turnLon,
