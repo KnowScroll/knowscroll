@@ -17,7 +17,7 @@ export function FallCanvas({ paint, testID }: FallCanvasProps) {
     const node = canvas.current;
     const ctx = node?.getContext('2d');
     const { width, height } = size.current;
-    if (node === null || node === undefined || ctx === null || ctx === undefined || width === 0) return;
+    if (node === null || ctx === null || ctx === undefined || width === 0) return;
     const ratio = cappedPixelRatio(window.devicePixelRatio);
     if (node.width !== Math.round(width * ratio) || node.height !== Math.round(height * ratio)) {
       node.width = Math.round(width * ratio);

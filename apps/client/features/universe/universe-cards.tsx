@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Button, Icon, IconButton, Text, useFocusRing } from '@knowscroll/ui';
 import type { PlanetPalette } from './planet/planet-palette';
 import { countOf } from './universe-lists';
 import type { UniversePlace, UniverseMapSession, UniverseViewState } from './universe-session';
+import { useRegionEncounter } from './voyage/maps/use-region-encounter';
 
 /** The paper card the map shows for one place (U04 "Regions & topic card", U08 selection). */
 function CardFrame({
@@ -192,30 +192,15 @@ export function RegionCard({
   /** Simple drawing: no glass. */
   solid?: boolean;
 }) {
-  const router = useRouter();
-  const [blocked, setBlocked] = useState(false);
-  const leaving = useRef(false);
   const preview = state.regionPreview;
   const displayed = preview.preview;
   const accent = palette?.accent ?? DEFAULT_ACCENT;
-  useEffect(
-    // Restore the exact selected pin after the card goes, unless the person is leaving for an encounter.
-    () => () => {
-      queueMicrotask(() => {
-        if (Platform.OS === 'web' && !leaving.current && session.getState().read.active)
-          document.querySelector<HTMLElement>(`[data-testid="universe-focus-${place.id}"]`)?.focus();
-      });
-    },
-    [place.id, session],
+  const isLive = useCallback(() => session.getState().read.active, [session]);
+  const { open, blocked, clearBlocked, returnToEncounter } = useRegionEncounter(
+    displayed,
+    (shown, onReturn, choice) => session.openRegion(shown, onReturn, choice),
+    { restoreFocusTo: `universe-focus-${place.id}`, isLive },
   );
-  const open = (choice: 'encounter' | 'alternate' = 'encounter') => {
-    if (!displayed) return;
-    const accepted = session.openRegion(displayed, () => router.navigate('/universe'), choice);
-    if (accepted) {
-      leaving.current = true;
-      router.navigate('/explore');
-    } else setBlocked(true);
-  };
   const kind = displayed ? (displayed.encounter.metadata.kind === 'reel' ? 'A Reel' : 'A Scroll') : 'A region';
   const title = displayed ? displayed.encounter.metadata.title : place.label;
   const close = () => session.back();
@@ -268,7 +253,7 @@ export function RegionCard({
                 label="Try again"
                 variant="space"
                 onPress={() => {
-                  setBlocked(false);
+                  clearBlocked();
                   session.refreshRegionPreview();
                 }}
               />
@@ -282,7 +267,7 @@ export function RegionCard({
           <Text variant="bodyS" color={GLASS_TEXT}>
             An earlier encounter needs attention. Return to it before choosing another.
           </Text>
-          <Button label="Return to encounter" variant="space" onPress={() => router.navigate('/explore')} />
+          <Button label="Return to encounter" variant="space" onPress={returnToEncounter} />
         </View>
       ) : null}
     </CardFrame>

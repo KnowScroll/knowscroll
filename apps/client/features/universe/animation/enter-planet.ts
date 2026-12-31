@@ -1,5 +1,5 @@
 import { FIELD_OF_VIEW, type CameraPose } from '../space/camera-rig';
-import { lerp, logLerp, progress, rise, smootherstep, smoothstep, easeOut, clamp01 } from './easing';
+import { lerp, logLerp, progress, rise, smootherstep, smoothstep, clamp01 } from './easing';
 import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from './vec3';
 
 /**
@@ -11,7 +11,6 @@ export const ENTER_PLANET = {
   seconds: 4.0,
   glideStart: 0.15,
   glideEnd: 3.15,
-  tapSeconds: 0.6,
 } as const;
 
 /** The globe's own design radius in pixels at 390 x 844; the overlay is scaled by projected radius over this. */
@@ -79,7 +78,7 @@ export function cameraAt(t: number, scene: EnterPlanetScene): CameraPose {
   const distance = logLerp(start, end, e);
   const position = add(scene.planet, scale(direction, distance));
   // At the end the camera looks a little below the planet's centre, which puts the planet where the globe is.
-  const forward = scale(normalize(sub(scene.planet, position)), 1);
+  const forward = normalize(sub(scene.planet, position));
   const up = normalize(sub([0, 1, 0], scale(forward, dot([0, 1, 0], forward))));
   const finalTarget = sub(scene.planet, scale(up, lookBelow));
   const target = mix(scene.from.target, finalTarget, smootherstep(1.35 * x));
@@ -89,8 +88,6 @@ export function cameraAt(t: number, scene: EnterPlanetScene): CameraPose {
 export interface EnterPlanetChrome {
   /** The system's header, chips and names fade (0.03 to 0.3 s). */
   readonly systemOpacity: number;
-  /** The tap ring opens where the planet was touched. */
-  readonly tapRing: { opacity: number; scale: number };
   readonly back: { opacity: number; offset: number };
   readonly title: { opacity: number; offset: number };
   readonly hint: { opacity: number; offset: number };
@@ -138,10 +135,8 @@ export function globeAt(t: number, distance: number, endDistance: number): Globe
 }
 
 export function chromeAt(t: number): EnterPlanetChrome {
-  const ring = clamp01(t / ENTER_PLANET.tapSeconds);
   return {
     systemOpacity: 1 - smoothstep(0.03, 0.3, t),
-    tapRing: { opacity: t < ENTER_PLANET.tapSeconds ? 0.9 * (1 - ring) : 0, scale: 1 + 2.2 * easeOut(ring) },
     back: rise(t, 3.05, 3.55, -8),
     title: rise(t, 3.15, 3.7, 10),
     hint: rise(t, 3.3, 3.85, 10),

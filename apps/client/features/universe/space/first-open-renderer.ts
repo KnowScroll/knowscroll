@@ -81,7 +81,6 @@ void main(){ float r = length(vUv * 2.0 - 1.0); float g = exp(-pow((r - .84) / .
 const HEAD_VERTEX = /* glsl */ `attribute vec3 color; uniform float pr; varying vec3 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(60.0 / -mv.z, 1.5, 5.0) * pr; gl_Position = projectionMatrix * mv; }`;
 const HEAD_FRAGMENT = /* glsl */ `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vC * smoothstep(.5, .1, d), 1.0); }`;
 
-/** A Points object over per-point attributes (3-wide unless the name says otherwise). */
 function pointsOf(count: number, attributes: Record<string, Float32Array>, material: THREE.Material): THREE.Points {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -187,8 +186,7 @@ function makeSparkles(uniforms: Record<string, THREE.IUniform>): THREE.Points {
 
 /** Things we pass on the way, each placed on the path where the camera will be when it is beside them. */
 interface PassBy {
-  readonly along: number;
-  readonly add: (world: THREE.Group, light: THREE.Vector3, ticks: ((t: number) => void)[]) => void;
+  readonly add: (world: THREE.Group, light: THREE.Vector3) => void;
 }
 
 export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => number): SpaceRenderer {
@@ -288,7 +286,6 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
   });
   const rockGeometry = new THREE.SphereGeometry(1, 20, 12);
   const belt = (along: number, count: number, seed: string, spread = 60): PassBy => ({
-    along,
     add(group) {
       const random = seededRandom(seed);
       for (let rock = 0; rock < count; rock += 1) {
@@ -316,7 +313,6 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
     radius: number,
     options: { rings?: boolean; moon?: boolean } = {},
   ): PassBy => ({
-    along,
     add(group, sun) {
       const built = makePlanet(planetGenome(id, type, 'teal', options), radius, sun, context);
       built.object.position.set(...pathPoint(along, across, high));
@@ -332,7 +328,6 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
     high: number,
     tilt: [number, number, number],
   ): PassBy => ({
-    along,
     add(group) {
       const galaxyGroup = new THREE.Group();
       galaxyGroup.add(makeHalo(radius, family, context, 0.75));
@@ -360,7 +355,6 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
     sunRadius: number,
     planets: readonly { type: PlanetType; orbit: number; angle: number; rings?: boolean; moon?: boolean }[],
   ): PassBy => ({
-    along,
     add(group) {
       const at = pathPoint(along, across, high);
       const built = buildSystem(
@@ -392,7 +386,6 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
     },
   });
   const nebula = (along: number): PassBy => ({
-    along,
     add(group) {
       const cloud = makeNebula(20, 2600, 'pass-neb', context, 14);
       cloud.object.position.set(...pathPoint(along, -14, 32));
@@ -421,7 +414,7 @@ export function createFirstOpenRenderer(surface: SpaceSurface, clock: () => numb
     belt(1310, 20, 'beltC', 80),
     galaxy('pink', 55, 1400, 18, -40, [1.2, 0.2, 0.7]),
   ];
-  for (const pass of passes) pass.add(world, light, ticks);
+  for (const pass of passes) pass.add(world, light);
 
   // Speed: stars stretch into streaks while we move; at light speed many more rush at us, then we drop out.
   const streakRandom = seededRandom('streaks');

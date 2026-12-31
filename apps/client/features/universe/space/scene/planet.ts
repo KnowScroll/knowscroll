@@ -72,7 +72,6 @@ function atmosphereShell(radius: number, sun: THREE.Vector3, colour: THREE.Vecto
   );
 }
 
-/** The ring mesh and the numbers it starts from, so a hand-over can be undone. */
 function ringMesh(
   radius: number,
   genome: PlanetGenome,

@@ -100,15 +100,13 @@ describe('a supercluster drawn as points', () => {
   });
 
   it('is made of the threads’ dots, the clumps and the smudges, in those numbers', () => {
+    const clumps = indices(field, (at) => isGlow(field)(at) && !isSmudge(field)(at)).length;
+    const smudges = indices(field, (at) => isGlow(field)(at) && isSmudge(field)(at)).length;
     expect(indices(field, isThread(field))).toHaveLength(THREAD_POINTS);
-    expect(field.parts.threadPoints).toBe(THREAD_POINTS);
-    expect(field.parts.smudges).toBe(SMUDGES * SUPERCLUSTER_CAPACITY);
-    expect(field.count).toBe(
-      THREAD_POINTS + field.parts.clumps * (1 + CLUMP_DOTS) + field.parts.smudges * (1 + SMUDGE_DOTS_EACH),
-    );
-    expect(indices(field, (at) => isGlow(field)(at) && !isSmudge(field)(at))).toHaveLength(field.parts.clumps);
+    expect(smudges).toBe(SMUDGES * SUPERCLUSTER_CAPACITY);
+    expect(field.count).toBe(THREAD_POINTS + clumps * (1 + CLUMP_DOTS) + smudges * (1 + SMUDGE_DOTS_EACH));
     // The mock's clumps along the threads are there, as well as the one at each place and the middle.
-    expect(field.parts.clumps).toBeGreaterThan(SUPERCLUSTER_CAPACITY + 20);
+    expect(clumps).toBeGreaterThan(SUPERCLUSTER_CAPACITY + 20);
   });
 
   it('runs a thread through every cluster place, whether a cluster stands there or not', () => {

@@ -56,9 +56,6 @@ import { useStageRail } from './use-stage-rail';
 import { useStillCamera } from './use-still-camera';
 import { VoyageOverlay } from './voyage-overlay';
 
-export { placeNames } from './place-names';
-export { VoyageOverlay };
-
 const NO_PENNANTS: readonly LandmarkPoint[] = [];
 const NO_GALAXY_WORLDS: readonly GalaxyWorldData[] = [];
 /** A pennant on the ground stands this much larger than on a globe seen from orbit (the landed map's 1.3). */

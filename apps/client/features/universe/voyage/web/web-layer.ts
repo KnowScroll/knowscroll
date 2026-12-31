@@ -94,8 +94,8 @@ export interface WebFrame {
 }
 
 /** The halo is gone with the camera at or inside the web's radius, and whole from this many radii out. */
-export const HALO_CLEAR_FROM = 1;
-export const HALO_FULL_FROM = 1.6;
+const HALO_CLEAR_FROM = 1;
+const HALO_FULL_FROM = 1.6;
 
 export interface WebLayer {
   /**

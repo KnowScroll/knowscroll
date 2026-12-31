@@ -2,7 +2,7 @@ import type { SpaceAnchor } from '../../space/space-surface';
 import type { BirthHolder } from '../birth/birth-holder';
 import type { Stop } from '../ladder';
 import type { GlobeOnScreen, VoyageControl } from '../voyage-control';
-import { createPlayController, STIR_HOLD_MS, type PlayInputs } from './play-controller';
+import { createPlayController, type PlayInputs } from './play-controller';
 
 const SIZE = { width: 390, height: 844 };
 const MIDDLE = { x: SIZE.width / 2, y: SIZE.height / 2 };
@@ -202,7 +202,6 @@ describe('a finger held still on empty sky', () => {
   it('takes the dust at the universe stop once it has rested for 280 ms', () => {
     const { play, frames } = rig({ stop: 'universe', anchors: universeAnchors });
     frames(1);
-    expect(STIR_HOLD_MS).toBe(280);
     expect(play.grab(EMPTY, 280)).toEqual({ kind: 'stir' });
     expect(play.grab(EMPTY, 1500)).toEqual({ kind: 'stir' });
   });

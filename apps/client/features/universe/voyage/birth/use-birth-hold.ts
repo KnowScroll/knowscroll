@@ -5,7 +5,7 @@ import type { GroupIndex } from '../groups/group-view';
 import type { Stop } from '../ladder';
 import { birthOf, NO_HELD, type Bodies } from './birth-hold';
 import { createBirthHolder, type BirthHolder } from './birth-holder';
-import { SkyBirthContext, type SkyBirthState } from './sky-birth';
+import { SkyBirthContext } from './sky-birth';
 
 /** Where the camera is, as a birth's place on screen needs it. */
 interface Place {
@@ -104,11 +104,10 @@ export function useBirthHold(
 ): BirthHolder | null {
   const skyBirth = useContext(SkyBirthContext);
   const [holder] = useState(createBirthHolder);
-  const idle = useRef<SkyBirthState | null>(null);
   const state = useSyncExternalStore(
     skyBirth?.subscribe ?? NOTHING,
-    () => skyBirth?.getState() ?? idle.current,
-    () => skyBirth?.getState() ?? idle.current,
+    () => skyBirth?.getState() ?? null,
+    () => skyBirth?.getState() ?? null,
   );
   const bodies = useMemo(
     () => bodiesOf(read.geography, read.sky, read.loadedSystemIds),
@@ -161,10 +160,9 @@ export function useBirthHold(
     return () => skyBirth.setStage(null);
   }, [skyBirth, holder, holding]);
   // A new read of the groups may hold the star the birth is waiting for: the story is asked about again.
-  const groupsKey = groups;
   useEffect(() => {
     if (skyBirth !== null) skyBirth.reconsider();
-  }, [skyBirth, groupsKey]);
+  }, [skyBirth, groups]);
   useEffect(() => () => clearTimeout(waitTimer.current), []);
   return skyBirth === null ? null : holder;
 }
