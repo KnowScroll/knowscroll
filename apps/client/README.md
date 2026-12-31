@@ -152,7 +152,8 @@ exclude Reels, even though this controller has a working Reel player.
   admin, so nobody else downloads it. `access-edit.ts` is the unsaved edit as pure functions, `access-words.ts` every
   sentence, `use-access-edit.ts` the way to the server: each change is counted by the server first (`preview`), Save is one
   button for all of it, and when somebody else saved in between the bar says what, lays the edit over it and waits for
-  another press. The reads are in the folder too (`access-queries.ts`), not in client-core, which everybody loads.
+  another press. Back asks in the bar before an unsaved edit is lost; a reload is asked by the browser. `panel-focus.tsx` says where
+  the keyboard goes on when the button it was on is gone. The reads are in the folder too (`access-queries.ts`), not in client-core, which everybody loads.
 - `platform/api.ts`: the API origin for this build and the typed client (`@knowscroll/client-core`).
 - `platform/close-then.ts`: closes a sheet and then opens the screen the person chose, waiting on the web for the sheet's own Back so the navigation is not popped (D-238). Visit a friend's universe, Open thread from Share or Talk (Start a thread and Watch together), and a topic picked in the room menu use it. `e2e/share-open-smoke.spec.ts` checks Share-sheet navigation and Talk's created-thread return at phone and desktop widths, including reload and direct entry. These are labelled HTTP fixtures, not live dev evidence.
 - `providers/account-scope.tsx`: the AccountScope provider (#226). It reads the session once

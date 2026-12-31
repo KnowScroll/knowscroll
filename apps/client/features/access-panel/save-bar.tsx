@@ -1,37 +1,93 @@
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Platform, StyleSheet, View, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { ScreenReaderOnly, Text } from '@knowscroll/ui';
 import { viewOf } from './access-edit';
-import { betweenWords, draftWords, entryWords, putBackWords, refusalWords } from './access-words';
-import type { AccessEditing } from './use-access-edit';
+import { betweenWords, draftWords, putBackWords, refusalWords } from './access-words';
+import type { AccessEditing, Wish } from './use-access-edit';
+import { noOutline, takeLostFocus } from './panel-focus';
 import { usePanelLook } from './panel-look';
 import { PanelButton } from './panel-parts';
 
+/** A way out of the page that waits for an answer, because it would lose the edit. */
+export interface Leaving {
+  /** The edit it was asked about (`AccessEditing.unsaved`). */
+  readonly edit: string;
+  readonly go: () => void;
+}
+
 /** What the bar says about the wish: first what others saved in between, then what a save would do or why it cannot be done. */
 export function barWords(editing: AccessEditing, ownAccountId: string): string {
-  const { wish, between, answer, impact, saved, draft, saveFailed } = editing;
-  const others = between.length === 0 ? [] : [betweenWords(between, ownAccountId)];
-  if (wish === undefined) return [...others, 'Nothing of yours is left to save.'].join(' ');
-  if (saveFailed) return [...others, 'KnowScroll did not answer. Your changes are still here.'].join(' ');
+  const { wish, between, phase } = editing;
+  if (phase === 'unread')
+    return 'Saved. But this page could not be read again, so it can still show what was there before.';
+  return [
+    ...(between.length === 0 ? [] : [betweenWords(between, ownAccountId)]),
+    wish === undefined ? 'Nothing of yours is left to save.' : wishWords(editing, wish, ownAccountId),
+  ].join(' ');
+}
+
+function wishWords(
+  { saved, draft, between, answer, impact, phase }: AccessEditing,
+  wish: Wish,
+  ownAccountId: string,
+): string {
+  if (answer.status === 'offline') return 'You are offline. Your changes are still here, and nothing is saved yet.';
+  if (phase === 'save_failed') return 'KnowScroll did not answer. Your changes are still here.';
   switch (answer.status) {
     case 'unanswered':
-      return [...others, 'KnowScroll could not count who this touches.'].join(' ');
+      return 'KnowScroll could not count who this touches.';
     case 'refused':
-      return [...others, refusalWords(answer.refusal, viewOf(saved, draft))].join(' ');
+      return refusalWords(answer.refusal, viewOf(saved, draft));
     case 'counting':
-      if (impact.length === 0) return [...others, 'Counting who this touches.'].join(' ');
+      if (impact.length === 0) return 'Counting who this touches.';
       break;
     case 'ready':
   }
-  if (wish.kind === 'draft') return [...others, draftWords(wish.draft, impact)].join(' ');
+  if (wish.kind === 'draft') return draftWords(wish.draft, impact, saved, ownAccountId);
   const later = answer.status === 'ready' ? answer.laterChanges : [];
-  const loaded = [...between, ...wish.newer];
-  const names = later.map((revision) => {
-    const entry = loaded.find((one) => one.revision === revision);
-    return entry === undefined ? `change ${String(revision)}` : entryWords(entry);
-  });
-  return [...others, putBackWords(wish.entry, impact, names)].join(' ');
+  return putBackWords({ entry: wish.entry, newer: [...between, ...wish.newer] }, impact, later, saved, ownAccountId);
+}
+
+/** Asks before the way out that would lose the edit. It takes the focus from the Back that was pressed. */
+function LeaveQuestion({ onStay, onLeave }: { readonly onStay: () => void; readonly onLeave: () => void }) {
+  const place = useRef<HostInstance>(null);
+  useEffect(() => {
+    if (Platform.OS === 'web') place.current?.focus();
+  }, []);
+  return (
+    <View ref={place} tabIndex={-1} style={[styles.bar, noOutline]}>
+      <Words>You have changes that are not saved. If you leave now, they are lost.</Words>
+      <View style={styles.buttons}>
+        <PanelButton kind="cancel" label="Leave" name="Leave without saving" onPress={onLeave} />
+        <PanelButton kind="save" label="Stay" onPress={onStay} />
+      </View>
+    </View>
+  );
+}
+
+const Words = ({ children }: { readonly children: string }) => (
+  <Text variant="rowTitle" color={universe.paper} style={styles.words}>
+    {children}
+  </Text>
+);
+
+/** The button on the right: Save, or what has to be done first. */
+function MainButton({ editing }: { readonly editing: AccessEditing }) {
+  const { wish, answer, phase, save, countAgain, readAgain } = editing;
+  if (phase === 'unread') return <PanelButton kind="save" label="Read again" onPress={readAgain} />;
+  if (wish === undefined) return null;
+  if (answer.status === 'unanswered') return <PanelButton kind="save" label="Try again" onPress={countAgain} />;
+  return (
+    <PanelButton
+      kind="save"
+      label={phase === 'save_failed' ? 'Save again' : 'Save'}
+      disabled={save === undefined}
+      busy={phase === 'saving'}
+      onPress={save}
+    />
+  );
 }
 
 /**
@@ -41,18 +97,57 @@ export function barWords(editing: AccessEditing, ownAccountId: string): string {
 export function SaveBar({
   editing,
   ownAccountId,
+  leaving,
+  onStay,
+  lastPlace,
   onHeight,
 }: {
   readonly editing: AccessEditing;
   readonly ownAccountId: string;
+  readonly leaving: Leaving | undefined;
+  readonly onStay: () => void;
+  /** Where the focus goes back to when the bar or its question closes. */
+  readonly lastPlace: RefObject<HostInstance | null>;
   /** How much of the page the bar covers. */
   readonly onHeight: (height: number) => void;
 }) {
   const look = usePanelLook();
   const insets = useSafeAreaInsets();
-  const { wish, between, answer, saving, saveFailed, justSaved, cancel, save, countAgain } = editing;
-  const open = wish !== undefined || between.length > 0;
-  const unanswered = answer.status === 'unanswered';
+  const { wish, between, phase, cancel } = editing;
+  const shown = leaving !== undefined ? 'question' : wish !== undefined || between.length > 0 ? 'edit' : 'nothing';
+  const before = useRef(shown);
+  useEffect(() => {
+    if (before.current !== 'nothing' && shown !== before.current) takeLostFocus(lastPlace.current);
+    before.current = shown;
+  }, [shown, lastPlace]);
+  let bar: ReactNode = null;
+  if (leaving !== undefined)
+    bar = (
+      <LeaveQuestion
+        onStay={onStay}
+        onLeave={() => {
+          cancel?.();
+          leaving.go();
+        }}
+      />
+    );
+  else if (shown === 'edit')
+    bar = (
+      <View style={styles.bar}>
+        <Words>{barWords(editing, ownAccountId)}</Words>
+        <View style={styles.buttons}>
+          {phase === 'unread' ? null : (
+            <PanelButton
+              kind="cancel"
+              label={wish === undefined ? 'Close' : 'Cancel'}
+              disabled={cancel === undefined}
+              onPress={cancel}
+            />
+          )}
+          <MainButton editing={editing} />
+        </View>
+      </View>
+    );
   return (
     <View
       role="status"
@@ -60,32 +155,11 @@ export function SaveBar({
       style={[styles.place, { bottom: insets.bottom + spacing[4] }]}
       pointerEvents="box-none"
     >
-      {open ? (
-        <View style={[styles.bar, { backgroundColor: look.bar, borderColor: look.barEdge }]} testID="access-bar">
-          <Text variant="rowTitle" color={universe.paper} style={styles.words}>
-            {barWords(editing, ownAccountId)}
-          </Text>
-          <View style={styles.buttons}>
-            <PanelButton
-              kind="cancel"
-              label={wish === undefined ? 'Close' : 'Cancel'}
-              disabled={saving}
-              onPress={cancel}
-            />
-            {wish === undefined ? null : unanswered ? (
-              <PanelButton kind="save" label="Try again" onPress={countAgain} />
-            ) : (
-              <PanelButton
-                kind="save"
-                label={saveFailed ? 'Save again' : 'Save'}
-                disabled={answer.status !== 'ready'}
-                busy={saving}
-                onPress={save}
-              />
-            )}
-          </View>
+      {bar !== null ? (
+        <View style={[styles.frame, { backgroundColor: look.bar, borderColor: look.barEdge }]} testID="access-bar">
+          {bar}
         </View>
-      ) : justSaved ? (
+      ) : phase === 'saved' ? (
         <ScreenReaderOnly>
           <Text variant="notice">Saved.</Text>
         </ScreenReaderOnly>
@@ -102,6 +176,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     rowGap: spacing['2.5'],
     columnGap: spacing[4],
+  },
+  frame: {
     paddingVertical: spacing[3],
     paddingLeft: spacing[5],
     paddingRight: spacing['3.5'],

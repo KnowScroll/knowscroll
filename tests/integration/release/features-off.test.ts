@@ -5,10 +5,18 @@
 import { randomUUID } from 'node:crypto';
 import { isContractProcedure } from '@orpc/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FEATURE_NAMES, apiContract, featuresOfPath, type OpenExposureRequest } from '@knowscroll/contracts';
+import { io, type Socket } from 'socket.io-client';
+import {
+  FEATURE_NAMES,
+  SOCKET_PATH,
+  apiContract,
+  featuresOfPath,
+  socketEvents,
+  type OpenExposureRequest,
+} from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
 import { importEditorialScrollUseCase } from '@knowscroll/backend/modules/content/nest-providers';
-import { giveOnlyTo } from '../support/access.js';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import type { FixturePerson } from '../support/fixtures.js';
 import { freePort, startReleaseProcess, waitForHttp, type ReleaseProcess } from '../support/processes.js';
 import { recordingPerson } from '../support/recording-person.js';
@@ -156,12 +164,16 @@ describe('the installed API and worker with every feature off', () => {
   it('answers every route of a feature as one that does not exist, and none of them to the other person', async () => {
     const routes = routesIn(apiContract).filter(({ path }) => (featuresOfPath(path) ?? []).length > 0);
     expect(routes.length).toBeGreaterThan(100);
-    const unknown = await (await send(without, '/v1/social/no-such-route', {})).text();
+    const seen = async (response: Response) =>
+      JSON.stringify([response.status, response.headers.get('cache-control'), await response.text()]);
+    const unknown = await seen(await send(without, '/v1/no-such-route', {}));
+    expect(unknown).toContain('404');
     const open: string[] = [];
     const closed: string[] = [];
     for (const { path, method } of routes) {
       const [off, on] = [await send(without, path, {}, method), await send(withAll, path, {}, method)];
-      if (off.status !== 404 || (await off.text()) !== unknown) open.push(`${path} ${String(off.status)}`);
+      const answer = await seen(off);
+      if (answer !== unknown) open.push(`${path} ${answer}`);
       if (on.status === 404) closed.push(path);
     }
     expect({ open, closed }).toEqual({ open: [], closed: [] });
@@ -196,5 +208,56 @@ describe('the installed API and worker with every feature off', () => {
     await read(withAll);
     await expect.poll(() => mapStateOf(withAll), { timeout: 20_000 }).toHaveLength(1);
     expect(await mapStateOf(without)).toEqual([]);
+  });
+
+  it('leaves a kept Reel out of both lists of what is kept, and shows it to the other person', async () => {
+    const kept = async (person: FixturePerson) => {
+      await handle.db
+        .insertInto('experience.saved_items')
+        .values(
+          [reelId, scrollId].map((id) => ({
+            universe_id: person.universeId,
+            asset_id: id,
+            asset_revision: 1,
+            saved_at: new Date(),
+          })),
+        )
+        .execute();
+      const lists = ['/v1/saved?limit=20', '/v1/saved?pagination=saved-page.v1&filter=all&limit=20'];
+      return Promise.all(
+        lists.map(async (path) => {
+          const { items } = (await (await send(person, path, {}, 'GET')).json()) as { items: { assetId: string }[] };
+          return items.map((item) => item.assetId).sort();
+        }),
+      );
+    };
+    expect(await kept(without)).toEqual([[scrollId], [scrollId]]);
+    expect(await kept(withAll)).toEqual([[reelId, scrollId].sort(), [reelId, scrollId].sort()]);
+  });
+
+  // Last: from here on everybody has every feature.
+  it('tells the open app of the person whose features changed, and nobody else’s', async () => {
+    const told: string[] = [];
+    const sockets: Socket[] = [];
+    try {
+      for (const [name, person] of Object.entries({ without, withAll })) {
+        const socket = io(origin, {
+          path: SOCKET_PATH,
+          transports: ['websocket'],
+          auth: { token: `test.${person.accountId}`, scope: `${person.accountId}:1` },
+          reconnection: false,
+        });
+        sockets.push(socket);
+        socket.on(socketEvents.scopeResync, (hint: { reason: string }) => told.push(`${name} ${hint.reason}`));
+        await new Promise<void>((resolve, reject) => {
+          socket.once('connect', resolve);
+          socket.once('connect_error', reject);
+        });
+      }
+      await giveToEverybody(handle.db, FEATURE_NAMES);
+      await expect.poll(() => told, { timeout: 10_000 }).toEqual(['without features_changed']);
+    } finally {
+      for (const socket of sockets) socket.disconnect();
+    }
   });
 });

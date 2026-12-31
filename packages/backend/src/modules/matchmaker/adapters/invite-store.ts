@@ -128,12 +128,16 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
       return new Map(rows.rows.map((row) => [row.room_id, row.people]));
     },
 
-    async keepWaiting(roomIds, now, until) {
-      if (roomIds.length === 0) return;
+    async keepWaiting({ roomIds, accountIds }, now, until) {
+      if (roomIds.length === 0 || accountIds.length === 0) return;
       await sql`
-        update matchmaker.invites set expires_at = ${until}
-        where room_id = any(${[...roomIds]}::uuid[]) and expires_at > ${now}
-          and (answer is null or answer = 'yes') and joined_at is null`.execute(db);
+        with free as (
+          select invite_id from matchmaker.invites
+          where room_id = any(${[...roomIds]}::uuid[]) and account_id = any(${[...accountIds]}::uuid[])
+            and expires_at > ${now} and (answer is null or answer = 'yes') and joined_at is null
+          for no key update skip locked)
+        update matchmaker.invites invite set expires_at = ${until}
+        from free where invite.invite_id = free.invite_id`.execute(db);
     },
 
     async invitedTo(roomId) {

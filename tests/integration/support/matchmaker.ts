@@ -326,7 +326,7 @@ export function matchmakerRoomsWorld(
     nightly: nightlyPass,
     match: matchOf,
     written,
-    settle: () => settle({ ...deps, rooms: world.engine })(),
+    settle: (lifecycle = deps.lifecycle) => settle({ ...deps, lifecycle, rooms: world.engine })(),
     force: (writing = true) => forceRoom({ db, boss, writing, match: matchOf }),
     /** The jobs the nightly pass queued, oldest first. */
     async queued(): Promise<WriteRoomJob[]> {

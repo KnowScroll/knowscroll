@@ -16,6 +16,9 @@ A new `*.spec.ts` runs by itself, against the production export; a spec of the g
 named in the config's `gallerySpecs`. [listed.test.ts](listed.test.ts), a client test, fails when a
 named spec is gone or when a file that declares browser tests is not named `*.spec.ts`.
 
+A fixture of a signed-in person also says what they have ([access-answer.ts](access-answer.ts), `answerAccess`: everything, but
+for what the spec names). Without that answer the parts that can be switched off (D-522) wait, and the bar has no tabs.
+
 ## Which specs a pull request runs
 
 A pull request runs the specs its change can affect; the merge queue runs all of them

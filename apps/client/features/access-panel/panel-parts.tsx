@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type HostInstance } from 'react-native';
 import { opacity, radius, spacing, target, universe } from '@knowscroll/design-tokens';
 import { spaceActivates, Spinner, Text, useFocusRing, useTypeStyle } from '@knowscroll/ui';
+import { takeLostFocus, useTakesLostFocus } from './panel-focus';
 import { usePanelLook, type PanelLook } from './panel-look';
 
 export type PanelButtonKind = 'main' | 'plain' | 'danger' | 'save' | 'cancel';
@@ -28,6 +29,7 @@ export function PanelButton({
   kind = 'plain',
   disabled = false,
   busy = false,
+  focusTurn = 0,
   onPress,
 }: {
   readonly label: string;
@@ -36,21 +38,36 @@ export function PanelButton({
   readonly kind?: PanelButtonKind;
   readonly disabled?: boolean;
   readonly busy?: boolean;
-  readonly onPress: () => void;
+  /** A new number brings a lost focus to this button. */
+  readonly focusTurn?: number;
+  readonly onPress: (() => void) | undefined;
 }) {
+  const place = useRef<HostInstance>(null);
+  useTakesLostFocus(place, focusTurn);
   const look = usePanelLook();
   const paint = paintOf(kind, look);
   const focus = useFocusRing(kind === 'save' || kind === 'cancel' ? 'onDark' : 'onLight');
   const inert = disabled || busy;
+  // A browser takes the focus from a button that cannot be pressed for a moment. The one that was pressed gets it back.
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (inert || !pressed.current) return;
+    pressed.current = false;
+    takeLostFocus(place.current);
+  }, [inert]);
   return (
     <Pressable
+      ref={place}
       {...focus.props}
       accessibilityRole="button"
       accessibilityLabel={name}
       aria-disabled={inert}
       aria-busy={busy}
       disabled={inert}
-      onPress={onPress}
+      onPress={() => {
+        pressed.current = true;
+        onPress?.();
+      }}
       style={[
         styles.button,
         { backgroundColor: paint.fill, borderColor: paint.edge },

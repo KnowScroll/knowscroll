@@ -293,6 +293,7 @@ const styles = StyleSheet.create({
     gap: spacing[2],
     borderTopWidth: 1,
   },
-  cardLabel: { flexShrink: 1, fontWeight: '500' },
+  // A name of 24 wide letters without a space breaks instead of pushing the switch out of the card.
+  cardLabel: { flexShrink: 1, minWidth: 0, fontWeight: '500' },
   cardEverybody: { marginHorizontal: -18, paddingHorizontal: 18 },
 });

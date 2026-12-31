@@ -1,8 +1,10 @@
 import {
+  ADMIN_GROUP_ID,
   FEATURE_NAMES,
   type AccessHistoryEntry,
   type AccessHistoryItem,
   type AccessImpact,
+  type AccessOverview,
   type AccessPerson,
   type AccessRefusal,
   type FeatureMark,
@@ -59,9 +61,61 @@ function markWords(feature: string, mark: FeatureMark): string {
   }
 }
 
-/** What a save would do: who gains and who loses as the server counted, then what the rest see and the marks. */
-export function draftWords(draft: AccessDraft, impact: AccessImpact): string {
-  const sentences = FEATURE_NAMES.flatMap((feature) => {
+/** What the server's numbers do not say, because they only count who gains and who loses a part. */
+interface Consequences {
+  readonly admins: readonly { readonly person: AccessPerson; readonly to: boolean }[];
+  /** The groups that go. */
+  readonly deleted: readonly string[];
+  /** The parts that not everybody has any more. */
+  readonly takenBack: readonly string[];
+}
+
+const NOBODY = 'Nobody sees a difference.';
+
+/** Who becomes or stops being an admin, all by name, and the groups that go with people in them. */
+function groupConsequences({ admins, deleted }: Consequences, saved: AccessOverview, ownId: string): readonly string[] {
+  const names = (to: boolean) =>
+    admins.filter((one) => one.to === to && one.person.accountId !== ownId).map(({ person }) => personName(person));
+  const [come, go] = [names(true), names(false)];
+  return [
+    ...(admins.some(({ person, to }) => !to && person.accountId === ownId)
+      ? ['You stop being an admin: after Save you cannot come back in.']
+      : []),
+    ...(come.length === 0
+      ? []
+      : [`${capital(listed(come))} ${come.length === 1 ? 'becomes an admin' : 'become admins'}.`]),
+    ...(go.length === 0
+      ? []
+      : [`${capital(listed(go))} ${go.length === 1 ? 'stops being an admin' : 'stop being admins'}.`]),
+    ...saved.groups.flatMap(({ groupId, name, people }) =>
+      deleted.includes(groupId) && people > 0 ? [`The group ${name} goes, with ${many(people)} in it.`] : [],
+    ),
+  ];
+}
+
+/** The server forgets a mark when not everybody has the part any more. */
+const forgottenMark = ({ takenBack }: Consequences, saved: AccessOverview, feature: FeatureName): readonly string[] =>
+  takenBack.includes(feature) && saved.features.some((one) => one.feature === feature && one.mark !== 'undecided')
+    ? [`${markWords(feature, 'undecided')}.`]
+    : [];
+
+function consequencesOfDraft({ changes, people }: AccessDraft): Consequences {
+  return {
+    admins: changes.flatMap((change) => {
+      const known = change.thing === 'member' && change.groupId === ADMIN_GROUP_ID && people[change.accountId];
+      return known ? [{ person: known.person, to: change.to }] : [];
+    }),
+    deleted: changes.flatMap((change) => (change.thing === 'group' && change.to === null ? [change.groupId] : [])),
+    takenBack: changes.flatMap((change) =>
+      change.thing === 'feature_everybody' && !change.to ? [change.feature] : [],
+    ),
+  };
+}
+
+/** What a save would do: admins and groups, who gains and who loses as the server counted, what the rest see and the marks. */
+export function draftWords(draft: AccessDraft, impact: AccessImpact, saved: AccessOverview, ownId: string): string {
+  const consequences = consequencesOfDraft(draft);
+  const parts = FEATURE_NAMES.flatMap((feature) => {
     const own = draft.changes.flatMap((change) =>
       change.thing === 'feature_others' && change.feature === feature
         ? [`${othersWords(feature, change.to)}.`]
@@ -69,9 +123,9 @@ export function draftWords(draft: AccessDraft, impact: AccessImpact): string {
           ? [`${markWords(feature, change.to)}.`]
           : [],
     );
-    return [...impactWords(impact, feature), ...own];
+    return [...impactWords(impact, feature), ...forgottenMark(consequences, saved, feature), ...own];
   });
-  return sentences.join(' ') || 'Nobody sees a difference.';
+  return [...groupConsequences(consequences, saved, ownId), ...parts].join(' ') || NOBODY;
 }
 
 function impactWords(impact: AccessImpact, feature: FeatureName): readonly string[] {
@@ -82,19 +136,68 @@ function impactWords(impact: AccessImpact, feature: FeatureName): readonly strin
   ];
 }
 
-/** Put back: which change, what it does to people, and the later changes of the same things that go with it. */
-export function putBackWords(entry: AccessHistoryEntry, impact: AccessImpact, later: readonly string[]): string {
-  const people = FEATURE_NAMES.flatMap((feature) => impactWords(impact, feature)).join(' ');
+/** `newer`: what was saved after the entry, newest first. Who already is as they were before the entry is not named. */
+function consequencesOfPutBack(entry: AccessHistoryEntry, newer: readonly AccessHistoryEntry[]): Consequences {
+  const isAdminNow = (accountId: string): boolean | undefined =>
+    [...newer, entry]
+      .flatMap(({ items }) => items)
+      .flatMap((item) =>
+        item.thing === 'member' && item.groupId === ADMIN_GROUP_ID && item.person?.accountId === accountId
+          ? [item.after]
+          : [],
+      )[0];
+  return {
+    admins: entry.items.flatMap((item) =>
+      item.thing === 'member' &&
+      item.groupId === ADMIN_GROUP_ID &&
+      item.person !== null &&
+      isAdminNow(item.person.accountId) !== item.before
+        ? [{ person: item.person, to: item.before }]
+        : [],
+    ),
+    deleted: entry.items.flatMap((item) => (item.thing === 'group' && item.before === null ? [item.groupId] : [])),
+    takenBack: entry.items.flatMap((item) =>
+      item.thing === 'feature_everybody' && !item.before ? [item.feature] : [],
+    ),
+  };
+}
+
+export interface PutBack {
+  readonly entry: AccessHistoryEntry;
+  /** What was saved after it, newest first, as far as it was read. */
+  readonly newer: readonly AccessHistoryEntry[];
+}
+
+/** Put back: which change is undone, what that does, and the later changes of the same things that go with it. */
+export function putBackWords(
+  { entry, newer }: PutBack,
+  impact: AccessImpact,
+  laterChanges: readonly number[],
+  saved: AccessOverview,
+  ownId: string,
+): string {
+  const consequences = consequencesOfPutBack(entry, newer);
+  const effects = [
+    ...groupConsequences(consequences, saved, ownId),
+    ...FEATURE_NAMES.flatMap((feature) => [
+      ...impactWords(impact, feature),
+      ...forgottenMark(consequences, saved, feature),
+    ]),
+  ];
+  const later = laterChanges.map((revision) => {
+    const one = newer.find((read) => read.revision === revision);
+    return one === undefined ? `change ${String(revision)}` : changeWords(one);
+  });
   return [
-    `Put back: ${changeWords(entry)}.`,
-    people || 'Nobody sees a difference.',
+    `Will be undone: ${changeWords(entry)}.`,
+    effects.join(' ') || NOBODY,
     ...(later.length === 0 ? [] : [`This also replaces what was changed later: ${later.join('; ')}.`]),
   ].join(' ');
 }
 
-/** A line of the history. */
+/** A line of the history. What a put back changed is said as any other change: it is what was so from then on. */
 export const entryWords = (entry: AccessHistoryEntry): string =>
-  `${entry.putsBack === null ? '' : 'Put back: '}${changeWords(entry)}`;
+  `${entry.putsBack === null ? '' : 'Was put back: '}${changeWords(entry)}`;
 
 /** What one save changed. */
 export function changeWords(entry: AccessHistoryEntry): string {
@@ -157,8 +260,10 @@ function memberWords(items: readonly AccessHistoryItem[]): readonly string[] {
   ).map(({ key, names }) => `${listedPeople(names)} ${key}`);
 }
 
-export const savedBy = ({ by }: AccessHistoryEntry): string =>
-  by.kind === 'server' ? 'On the server' : capital(personName(by.person));
+export function savedBy({ by }: AccessHistoryEntry, ownId: string): string {
+  if (by.kind === 'server') return 'On the server';
+  return by.person?.accountId === ownId ? 'You' : capital(personName(by.person));
+}
 
 /** `18 December, 21:04`, in the time of this device; another year is named. */
 export function whenWords(iso: string, now = new Date()): string {
@@ -172,11 +277,8 @@ export function whenWords(iso: string, now = new Date()): string {
 }
 
 /** What others saved while this admin was choosing, newest first. */
-export function betweenWords(entries: readonly AccessHistoryEntry[], ownAccountId: string): string {
-  const shown = entries.slice(0, 3).map((entry) => {
-    const own = entry.by.kind === 'admin' && entry.by.person?.accountId === ownAccountId;
-    return `${own ? 'You' : savedBy(entry)}: ${entryWords(entry)}`;
-  });
+export function betweenWords(entries: readonly AccessHistoryEntry[], ownId: string): string {
+  const shown = entries.slice(0, 3).map((entry) => `${savedBy(entry, ownId)}: ${changeWords(entry)}`);
   const more = entries.length - shown.length;
   return `Saved in between. ${shown.join('. ')}.${more > 0 ? ` And ${String(more)} more, in History.` : ''}`;
 }

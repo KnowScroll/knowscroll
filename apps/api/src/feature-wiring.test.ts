@@ -12,6 +12,7 @@ import {
   READ_REEL_FOR_SCROLL,
   READ_REGION_ENCOUNTER_CANDIDATES,
 } from '@knowscroll/backend/modules/content';
+import { READ_SAVED_PAGE } from '@knowscroll/backend/modules/experience';
 import { GEOGRAPHY_MATERIAL_CHANGE, MAY_BUILD_MAP } from '@knowscroll/backend/modules/geography';
 import { MAY_OPEN } from '@knowscroll/backend/modules/operator';
 import { AppModule, type ApiResources } from './app.module.js';
@@ -44,6 +45,10 @@ function builtFrom(token: symbol): readonly unknown[] {
 describe('what the API can only build with the features of the person (D-522)', () => {
   it.each(REEL_READS.map((read) => [String(read), read] as const))('%s asks for them', (_name, read) => {
     expect(builtFrom(read)).toEqual([READ_OWN_STANDING]);
+  });
+
+  it('a page of what is kept asks for them', () => {
+    expect(builtFrom(READ_SAVED_PAGE)).toContain(READ_OWN_STANDING);
   });
 
   it('a map is only built for somebody with the Universe', () => {

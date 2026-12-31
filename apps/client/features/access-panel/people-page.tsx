@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import {
   ADMIN_GROUP_ID,
@@ -27,7 +27,8 @@ import {
 } from './access-edit';
 import { peopleQuery } from './access-queries';
 import { featureName, many, personLine, personName } from './access-words';
-import type { AccessEditing } from './use-access-edit';
+import type { AccessEditing, LookedUp } from './use-access-edit';
+import { FocusPlace } from './panel-focus';
 import { usePanelLook } from './panel-look';
 import { LineForm, NotRead, PanelButton, PanelInput, PanelNote } from './panel-parts';
 
@@ -171,11 +172,17 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
   const [doing, setDoing] = useState<'nothing' | 'renaming' | 'deleting'>('nothing');
   const [written, setWritten] = useState(group.name);
   const [problem, setProblem] = useState('');
+  /** How often a form or a question here was closed: the focus goes back to the button that opened it. */
+  const [turns, setTurns] = useState({ rename: 0, delete: 0 });
+  const close = (which: keyof typeof turns) => {
+    setDoing('nothing');
+    setTurns((now) => ({ ...now, [which]: now[which] + 1 }));
+  };
   const rename = () => {
     const checked = checkedName(view, written, group.groupId);
     if ('problem' in checked) return setProblem(checked.problem);
     editing.change((draft, saved) => nameGroup(saved, draft, group.groupId, checked.name));
-    setDoing('nothing');
+    close('rename');
   };
   const remove = () => editing.change((draft, saved) => deleteGroup(saved, draft, group.groupId));
   if (doing === 'renaming')
@@ -196,7 +203,7 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
         />
         <Problem words={problem} />
         <View style={styles.buttons}>
-          <PanelButton label="Keep the name" onPress={() => setDoing('nothing')} />
+          <PanelButton label="Keep the name" onPress={() => close('rename')} />
         </View>
       </View>
     );
@@ -211,6 +218,7 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
             <PanelButton
               label="Rename"
               name={`Rename ${group.name}`}
+              focusTurn={turns.rename}
               onPress={() => {
                 setWritten(group.name);
                 setProblem('');
@@ -221,6 +229,7 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
               kind="danger"
               label="Delete"
               name={`Delete ${group.name}`}
+              focusTurn={turns.delete}
               onPress={() => (group.people > 0 ? setDoing('deleting') : remove())}
             />
           </View>
@@ -234,7 +243,7 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
             </Text>
             <View style={styles.buttons}>
               <PanelButton kind="main" label="Delete the group" onPress={remove} />
-              <PanelButton label="Keep it" onPress={() => setDoing('nothing')} />
+              <PanelButton label="Keep it" onPress={() => close('delete')} />
             </View>
           </View>
         )}
@@ -243,39 +252,39 @@ function GroupHead({ view, group, editing }: Omit<GroupProps, 'scope'>) {
   );
 }
 
+/** What came of a look-up. It is read from the edit, so it never says "added" of somebody who is not there any more. */
+function foundWords(found: LookedUp, { group, view, editing }: Omit<GroupProps, 'scope'>) {
+  switch (found.status) {
+    case 'nobody':
+      return {
+        words: 'Nobody with this name has an account yet. They can be added after they sign up.',
+        good: false,
+      };
+    case 'unanswered':
+      return { words: 'KnowScroll could not look this up. Try again.', good: false };
+    case 'found': {
+      const isThis = ({ person }: KnownPerson) => person.accountId === found.person.accountId;
+      if (addedTo(editing.draft, group.groupId).some(isThis))
+        return { words: `${personName(found.person)} is added. Save to make it real.`, good: true };
+      return groupsOf(view, editing.draft, found).some(({ groupId }) => groupId === group.groupId)
+        ? { words: `${personName(found.person)} is already here.`, good: false }
+        : { words: '', good: false };
+    }
+  }
+}
+
 /** Finds one account by its exact handle or e-mail. What was written goes to the server once and is not kept. */
-function AddPerson({ scope, group, view, editing }: GroupProps) {
+function AddPerson({ group, view, editing }: Omit<GroupProps, 'scope'>) {
   const look = usePanelLook();
   const [written, setWritten] = useState('');
-  const [finding, setFinding] = useState(false);
-  const [message, setMessage] = useState({ words: '', good: false });
+  const [found, setFound] = useState<LookedUp>();
+  const message = found === undefined ? undefined : foundWords(found, { group, view, editing });
   const add = async () => {
     const who = written.trim();
-    if (who === '' || finding) return;
-    setFinding(true);
-    try {
-      const found = await scope.api.operator.access.find({ who });
-      if (found.status === 'nobody') {
-        setMessage({
-          words: 'Nobody with this name has an account yet. They can be added after they sign up.',
-          good: false,
-        });
-        return;
-      }
-      const known: KnownPerson = { person: found.person, savedGroupIds: found.groupIds };
-      const name = personName(found.person);
-      if (groupsOf(view, editing.draft, known).some(({ groupId }) => groupId === group.groupId)) {
-        setMessage({ words: `${name} is already here.`, good: false });
-        return;
-      }
-      editing.change((draft) => setMember(draft, known, group.groupId, true));
-      setMessage({ words: `${name} is added. Save to make it real.`, good: true });
-      setWritten('');
-    } catch {
-      setMessage({ words: 'KnowScroll could not look this up. Try again.', good: false });
-    } finally {
-      setFinding(false);
-    }
+    if (who === '' || editing.add === undefined) return;
+    const answer = await editing.add(group.groupId, who);
+    setFound(answer);
+    if (answer.status === 'found') setWritten('');
   };
   return (
     <>
@@ -286,19 +295,30 @@ function AddPerson({ scope, group, view, editing }: GroupProps) {
         onChange={setWritten}
         submit="Add"
         submitName={`Add to ${group.name}`}
-        busy={finding}
+        busy={editing.add === undefined}
         onSubmit={() => void add()}
       />
       <View role="status" style={styles.message}>
-        <Text variant="notice" color={message.good ? look.good : look.danger}>
-          {message.words}
+        <Text variant="notice" color={message?.good === true ? look.good : look.danger}>
+          {message?.words ?? ''}
         </Text>
       </View>
     </>
   );
 }
 
-function PersonRow({ known, group, view, editing }: Omit<GroupProps, 'scope'> & { readonly known: KnownPerson }) {
+function PersonRow({
+  known,
+  group,
+  view,
+  editing,
+  focusTurn,
+  onRemove,
+}: Omit<GroupProps, 'scope'> & {
+  readonly known: KnownPerson;
+  readonly focusTurn: number;
+  readonly onRemove: () => void;
+}) {
   const look = usePanelLook();
   const { person } = known;
   const name = personName(person);
@@ -307,7 +327,7 @@ function PersonRow({ known, group, view, editing }: Omit<GroupProps, 'scope'> & 
   );
   const last = group.groupId === ADMIN_GROUP_ID && group.people === 1;
   return (
-    <View role="listitem" style={[styles.person, { borderTopColor: look.line }]}>
+    <FocusPlace role="listitem" turn={focusTurn} style={[styles.person, { borderTopColor: look.line }]}>
       <View style={[styles.face, { backgroundColor: personColourOf(person.accountId).face }]} aria-hidden>
         <Text variant="rowTitle" color={universe.ink}>
           {name.charAt(0).toUpperCase()}
@@ -326,14 +346,9 @@ function PersonRow({ known, group, view, editing }: Omit<GroupProps, 'scope'> & 
           Last admin
         </Text>
       ) : (
-        <PanelButton
-          kind="danger"
-          label="Remove"
-          name={`Remove ${name}`}
-          onPress={() => editing.change((draft) => setMember(draft, known, group.groupId, false))}
-        />
+        <PanelButton kind="danger" label="Remove" name={`Remove ${name}`} onPress={onRemove} />
       )}
-    </View>
+    </FocusPlace>
   );
 }
 
@@ -358,6 +373,13 @@ function GroupPeople({ scope, group, view, editing }: GroupProps) {
   );
   const shown = [...added, ...stored];
   const firstPage = people.data?.pages[0];
+  /** Who has the focus after somebody was removed: the next in the list, or the one before; `undefined` when nobody is left. */
+  const [next, setNext] = useState<{ readonly accountId: string | undefined; readonly turn: number }>();
+  const remove = (known: KnownPerson, index: number) => {
+    const neighbour = shown[index + 1] ?? shown[index - 1];
+    editing.change((draft) => setMember(draft, known, group.groupId, false));
+    setNext((now) => ({ accountId: neighbour?.person.accountId, turn: (now?.turn ?? 0) + 1 }));
+  };
   const isLong = words !== '' || (firstPage !== undefined && firstPage.next !== null);
   return (
     <>
@@ -371,14 +393,24 @@ function GroupPeople({ scope, group, view, editing }: GroupProps) {
       ) : people.isLoading ? (
         <Skeleton label="Loading the people" rows={2} />
       ) : shown.length === 0 ? (
-        <PanelNote>
-          {words === '' ? 'Nobody yet. Add the first person above.' : 'Nobody here with this name.'}
-        </PanelNote>
+        <FocusPlace turn={next?.turn ?? 0}>
+          <PanelNote>
+            {words === '' ? 'Nobody yet. Add the first person above.' : 'Nobody here with this name.'}
+          </PanelNote>
+        </FocusPlace>
       ) : null}
       {shown.length === 0 ? null : (
         <View role="list" aria-label={`People in ${group.name}`}>
-          {shown.map((known) => (
-            <PersonRow key={known.person.accountId} known={known} group={group} view={view} editing={editing} />
+          {shown.map((known, index) => (
+            <PersonRow
+              key={known.person.accountId}
+              known={known}
+              group={group}
+              view={view}
+              editing={editing}
+              focusTurn={next?.accountId === known.person.accountId ? next.turn : 0}
+              onRemove={() => remove(known, index)}
+            />
           ))}
         </View>
       )}
@@ -404,22 +436,27 @@ export function PeoplePage({
 }: {
   readonly scope: AccountScope;
   readonly editing: AccessEditing;
-  /** The group that is open; one that is gone gives way to the first. */
+  /** The group that is open. It can be gone: a new one that was cancelled, or one that was deleted here or by somebody else. */
   readonly groupId: string;
   readonly onGroup: (groupId: string) => void;
 }) {
   const look = usePanelLook();
   const wide = useDisplay().width > SIDE_BY_SIDE_FROM;
   const view = viewOf(editing.saved, editing.draft);
-  const group = view.groups.find((one) => one.groupId === groupId) ?? view.groups[0];
-  if (group === undefined) return null;
+  const group = view.groups.find((one) => one.groupId === groupId);
+  // On a phone the groups are one row; the ones to choose from come into view when the open one is gone.
+  const row = useRef<ScrollViewInstance>(null);
+  const isGone = group === undefined;
+  useEffect(() => {
+    if (isGone) row.current?.scrollTo({ x: 0, animated: false });
+  }, [isGone]);
   const groups: ReactNode = (
     <>
       {view.groups.map((one) => (
         <GroupButton
           key={one.groupId}
           group={one}
-          chosen={one.groupId === group.groupId}
+          chosen={one.groupId === groupId}
           boxed={!wide}
           onPress={() => onGroup(one.groupId)}
         />
@@ -432,18 +469,30 @@ export function PeoplePage({
       {wide ? (
         <View style={styles.groups}>{groups}</View>
       ) : (
-        <ScrollView horizontal contentContainerStyle={styles.groupRow} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={row} horizontal contentContainerStyle={styles.groupRow} keyboardShouldPersistTaps="handled">
           {groups}
         </ScrollView>
       )}
       <View
-        key={group.groupId}
+        key={groupId}
         style={[styles.panel, wide ? styles.panelWide : null, { backgroundColor: look.card, borderColor: look.edge }]}
       >
-        <GroupHead view={view} group={group} editing={editing} />
-        <Sees view={view} group={group} />
-        <AddPerson scope={scope} group={group} view={view} editing={editing} />
-        <GroupPeople scope={scope} group={group} view={view} editing={editing} />
+        {group === undefined ? (
+          <View role="status">
+            <FocusPlace turn={1}>
+              <Text variant="bubble" color={look.ink}>
+                This group is gone. Choose a group.
+              </Text>
+            </FocusPlace>
+          </View>
+        ) : (
+          <>
+            <GroupHead view={view} group={group} editing={editing} />
+            <Sees view={view} group={group} />
+            <AddPerson group={group} view={view} editing={editing} />
+            <GroupPeople scope={scope} group={group} view={view} editing={editing} />
+          </>
+        )}
       </View>
     </View>
   );
