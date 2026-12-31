@@ -10,6 +10,7 @@ import {
 } from '@knowscroll/client-core';
 import type { Notice, NoticeKind } from '@knowscroll/contracts';
 import { useDevicePreferences } from '../../providers/device-preferences';
+import { useShows } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 import { useThreadInbox } from '../threads/use-thread-inbox';
 import { useAppInFront } from './use-banner-clock';
@@ -34,8 +35,12 @@ export function useBanners(
   readonly over: (banner: Banner) => void;
 } {
   const { chatBanners, inviteBanners } = useDevicePreferences().preferences;
-  const chats = heard(useTalkInbox(scope));
-  const threads = heard(useThreadInbox(scope));
+  const shows = useShows();
+  const inbox = heard(useTalkInbox(scope));
+  const inThreads = heard(useThreadInbox(scope));
+  // A list the person does not have was not read: what is in it when it comes is not news.
+  const chats = shows('read:chats') ? inbox : undefined;
+  const threads = shows('read:threads') ? inThreads : undefined;
   const notices = useNotices(scope).data;
   const [queue] = useState(() => ({ notices: createNoticeBanner(), messages: createMessageBanners() }));
   // Coming back to the app looks again: a message that was new when the person went away may not be new any more.

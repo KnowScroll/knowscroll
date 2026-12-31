@@ -5,9 +5,9 @@
 
 /** What the app can do for the reader beyond reading: each is also a button, so no key or gesture stands alone. */
 export interface ReaderCommands {
-  readonly universe?: () => void;
+  readonly universe?: (() => void) | undefined;
   readonly ask?: () => void;
-  readonly format?: () => void;
+  readonly format?: (() => void) | undefined;
   /** Continue: the next Part, or another angle when there is no next Part (D-184). */
   readonly wayOn?: () => void;
   readonly previousPart?: () => void;

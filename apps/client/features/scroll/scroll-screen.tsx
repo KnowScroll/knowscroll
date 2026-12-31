@@ -20,6 +20,7 @@ import {
   type ReaderHandle,
 } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
+import { Shown } from '../access/shown';
 import { useFormatSiblings } from '../encounter/use-format-siblings';
 import { useDocumentTitle } from '../../platform/document-title';
 import { useAccountScope } from '../../providers/account-scope';
@@ -226,7 +227,9 @@ function ReadyScroll({ scope, scroll }: { readonly scope: AccountScope; readonly
       <View style={[styles.top, { paddingTop: insets.top + spacing[3] }]}>
         <IconButton icon="back" label="Back" onPress={back} />
         <View style={styles.spacer} />
-        <FormatSwitch selected="scroll" availability={siblings.availability} showIcons onSelect={siblings.select} />
+        <Shown part="button:format">
+          <FormatSwitch selected="scroll" availability={siblings.availability} showIcons onSelect={siblings.select} />
+        </Shown>
       </View>
       <ActivatedScrollView
         scope={scope}

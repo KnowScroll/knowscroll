@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, destinations, Icon, IconButton, StateBlock } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { DeletionReceiptPanel } from './deletion-receipt-panel';
 import { IdentityCard } from './identity-card';
@@ -45,6 +46,7 @@ export function previousTab(state: TabsState | undefined): string {
 function SignedIn({ email }: { readonly email: string }) {
   const { state, manager } = useAccountScope();
   const { preferences } = useDevicePreferences();
+  const shows = useShows();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -60,7 +62,7 @@ function SignedIn({ email }: { readonly email: string }) {
       {state.status === 'signed_in' ? <IdentityCard scope={state.scope} email={email} /> : null}
       {state.status === 'signed_in' ? <SessionsList scope={state.scope} /> : null}
       <SettingsLabel>Settings</SettingsLabel>
-      {SETTINGS_PAGES.map(({ id, title, description, href }) => (
+      {SETTINGS_PAGES.filter(({ id }) => shows(`settings:${id}`)).map(({ id, title, description, href }) => (
         <SettingsRow key={id} title={title} description={description(preferences)} href={href} />
       ))}
       <SettingsActionRow

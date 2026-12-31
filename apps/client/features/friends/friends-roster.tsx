@@ -23,7 +23,8 @@ export interface FriendsRosterProps {
   readonly disabled: boolean;
   readonly availabilityOf: (personId: string) => AvailabilityWord | undefined;
   readonly onCommand: PairCommand;
-  readonly onVisit: (handle: string) => void;
+  /** Absent for a person who has no Universe. */
+  readonly onVisit: ((handle: string) => void) | undefined;
   readonly onNext: () => void;
   readonly onPrevious: () => void;
   readonly onRefresh: () => void;
@@ -96,7 +97,7 @@ function BlockedGroup({
  * with more behind it says so and waits for an explicit Next.
  */
 export function FriendsRoster(props: FriendsRosterProps) {
-  const { groups, rosterStatus, disabled, onCommand, availabilityOf } = props;
+  const { groups, rosterStatus, disabled, onCommand, availabilityOf, onVisit } = props;
   const friends = groups.friends;
   if (friends === undefined)
     return rosterStatus === 'unavailable' ? (
@@ -141,7 +142,7 @@ export function FriendsRoster(props: FriendsRosterProps) {
                   key={pair.peer.personId}
                   pair={pair}
                   availability={word}
-                  onVisit={() => props.onVisit(pair.peer.handle)}
+                  onVisit={onVisit && (() => onVisit(pair.peer.handle))}
                   {...row}
                 />
               );

@@ -8,6 +8,7 @@ import {
   readMatchmakerOptIn,
   type AccountScope,
 } from '@knowscroll/client-core';
+import { useReadScope } from '../access/shown';
 
 /** How often Talk asks again for waiting invitations, in case no hint arrived: a room is written overnight, not by the minute. */
 const INVITES_POLL_MS = 60_000;
@@ -16,7 +17,8 @@ const INVITES_POLL_MS = 60_000;
  * The person's own opt-in to matching (V6_P01): whether it is on, whether they are told, and whether they have a profile to turn it on
  * with. It is read from the server and never guessed: until it arrives, or when it cannot be read, nothing about matching is offered.
  */
-export function useMatchingOptIn(scope: AccountScope | undefined) {
+export function useMatchingOptIn(signedIn: AccountScope | undefined) {
+  const scope = useReadScope('read:matching', signedIn);
   const key = useMemo(
     () =>
       scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'matchmaker', 'opt-in'] as const) : matchmakerKey(scope),
@@ -34,7 +36,8 @@ export function useMatchingOptIn(scope: AccountScope | undefined) {
 }
 
 /** The invitations to engine rooms that wait for the person, under Talk's key so a focus and a reconnect read them again. */
-export function useMatchInvites(scope: AccountScope | undefined) {
+export function useMatchInvites(signedIn: AccountScope | undefined) {
+  const scope = useReadScope('read:matching', signedIn);
   const key = useMemo(
     () =>
       scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'matchmaker', 'invites'] as const) : matchInvitesKey(scope),

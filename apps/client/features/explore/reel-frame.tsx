@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { borderWidth, content, elevation, radius, spacing } from '@knowscroll/design-tokens';
 import { Button, IconButton, Tag, Text } from '@knowscroll/ui';
+import { Shown } from '../access/shown';
 import { EncounterRail } from '../encounter/encounter-actions';
 import type { EncounterEntry } from '../encounter/encounter-history';
 import type { EncounterSession, EncounterState } from '../encounter/encounter-session';
@@ -99,12 +100,14 @@ export function ReelFrame({
     >
       {framed ? (
         <View style={styles.top}>
-          <IconButton
-            icon="universe"
-            label="Your Universe"
-            variant="paper"
-            onPress={() => router.navigate('/universe')}
-          />
+          <Shown part="button:your_universe">
+            <IconButton
+              icon="universe"
+              label="Your Universe"
+              variant="paper"
+              onPress={() => router.navigate('/universe')}
+            />
+          </Shown>
           <Button
             label="Previous subject"
             icon="arrowUp"

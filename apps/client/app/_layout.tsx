@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { content } from '@knowscroll/design-tokens';
 import { DisplayRoot } from '@knowscroll/ui';
+import { AccountAccessProvider } from '../providers/account-access';
 import { AccountScopeProvider } from '../providers/account-scope';
 import { BannerHost } from '../features/notices/banner-host';
 import { parseDevicePreferences } from '../features/account/device-preferences';
@@ -54,11 +55,13 @@ export default function RootLayout() {
             <AppEmoji>
               <PreferredAppearance>
                 <AccountScopeProvider>
-                  <StatusBar style="auto" />
-                  <ThemeProvider value={navigation}>
-                    <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
-                  </ThemeProvider>
-                  <BannerHost />
+                  <AccountAccessProvider>
+                    <StatusBar style="auto" />
+                    <ThemeProvider value={navigation}>
+                      <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
+                    </ThemeProvider>
+                    <BannerHost />
+                  </AccountAccessProvider>
                 </AccountScopeProvider>
               </PreferredAppearance>
             </AppEmoji>

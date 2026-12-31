@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { content, radius, spacing, target } from '@knowscroll/design-tokens';
 import { IconButton, Text, useDisplay, useFocusRing } from '@knowscroll/ui';
 import { useAccountScope } from '../../providers/account-scope';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { SETTINGS_PAGES, type SettingsPageEntry } from './settings-pages';
 
@@ -25,13 +26,14 @@ const ACCOUNT = { id: 'account', title: 'Account', href: '/account' } as const;
 
 /** The settings list beside the cards on desktops (D05 `.sn`); the page being shown is marked. */
 export function SettingsNav({ current }: { readonly current: SettingsPageId }) {
+  const shows = useShows();
   const { state } = useAccountScope();
   return (
     <View style={styles.nav} role="navigation" aria-label="Settings">
       <Text variant="heading" heading={2}>
         Settings
       </Text>
-      {[ACCOUNT, ...SETTINGS_PAGES].map((page) =>
+      {[ACCOUNT, ...SETTINGS_PAGES.filter(({ id }) => shows(`settings:${id}`))].map((page) =>
         page.id === current ? (
           <View key={page.id} aria-current="page" style={[styles.navItem, styles.navCurrent]}>
             <Text variant="bodyS" color={content.paper}>

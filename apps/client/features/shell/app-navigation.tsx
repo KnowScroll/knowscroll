@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
 import { destinations, NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
+import { useTabs } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 
 type NavigationTone = 'paper' | 'space' | 'daylight';
@@ -92,12 +93,22 @@ export function FloatingTabBar({
   readonly mark: 'accent' | 'glass';
   readonly insets: { readonly bottom: number };
 }) {
+  const tabs = useTabs();
+  if (tabs === undefined) return null;
   return (
     <View
       pointerEvents="box-none"
       style={[styles.slot, { height: layout.tabBarSlot + insets.bottom, paddingBottom: insets.bottom }]}
     >
-      <TabBar active={active} onSelect={onSelect} hrefFor={destinationHref} tone={tone} unread={unread} mark={mark} />
+      <TabBar
+        items={tabs}
+        active={active}
+        onSelect={onSelect}
+        hrefFor={destinationHref}
+        tone={tone}
+        unread={unread}
+        mark={mark}
+      />
     </View>
   );
 }
@@ -127,6 +138,7 @@ export function PrimaryRail({
   const router = useRouter();
   const { breakpoint } = useDisplay();
   const initial = useAccountInitial();
+  const tabs = useTabs();
   return (
     <View
       style={[
@@ -136,6 +148,7 @@ export function PrimaryRail({
     >
       {tone === 'daylight' ? <TalkGround bare /> : null}
       <NavRail
+        items={tabs ?? []}
         active={active}
         onSelect={onSelect}
         hrefFor={destinationHref}

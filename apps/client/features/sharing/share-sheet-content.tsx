@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import type { ContentThreadRef, ConversationContentRef, DirectConversationRef } from '@knowscroll/contracts';
 import { spacing } from '@knowscroll/design-tokens';
+import { useShows } from '../access/shown';
 import { useSheetAvailability } from '../friends/use-availability';
 import { ExploreWithFriends } from './explore-with-friends';
 import { SendToFriend } from './send-to-friend';
@@ -41,6 +42,7 @@ export interface ShareSheetContentProps {
 export function ShareSheetContent(props: ShareSheetContentProps) {
   const { scope, title, kind, onClose, onOpenConversation, onOpenThread } = props;
   const { session, state } = useShareSession(scope, props.target, props.origin);
+  const shows = useShows();
   const [view, setView] = useState<'menu' | 'send' | 'explore'>('menu');
   const availabilityOf = useSheetAvailability(scope, view !== 'menu');
   return (
@@ -50,8 +52,8 @@ export function ShareSheetContent(props: ShareSheetContentProps) {
           session={session}
           link={state.link}
           title={title}
-          onSendToConversation={() => setView('send')}
-          onExploreWithFriends={() => setView('explore')}
+          onSendToConversation={shows('share:conversation') ? () => setView('send') : undefined}
+          onExploreWithFriends={shows('share:thread') ? () => setView('explore') : undefined}
           onClose={onClose}
         />
       ) : view === 'explore' ? (
