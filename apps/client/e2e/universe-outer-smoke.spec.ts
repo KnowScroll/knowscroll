@@ -196,7 +196,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openOuter(page, { size, calm: true });
+    await openOuter(page, { size });
     await goOut(page);
     await expect(page.getByTestId('outer-line')).toHaveText('14 friends');
 
@@ -377,8 +377,9 @@ test.describe('on a phone', () => {
 
   test('has no accessibility violations at the stop, and none of its decoration is in the tree', async ({ page }) => {
     test.setTimeout(240_000);
-    await openOuter(page, { size, calm: true });
+    await openOuter(page, { size });
     await goOut(page);
+    await page.waitForTimeout(800);
     expect(await seriousViolations(page)).toEqual([]);
     // The drawing (the unnamed universes, the web, the initials and the names under the bubbles) is out of reach of a
     // screen reader: the buttons name every friend, and the header says the rest.
@@ -394,18 +395,20 @@ test.describe('on a phone', () => {
       expect(tree.split(`${name!}`).length - 1, name!).toBe(1);
     await page.getByRole('button', { name: 'All friends (14)', exact: true }).click();
     await expect(page.getByTestId('outer-friends-sheet')).toBeVisible();
+    await page.waitForTimeout(600);
     expect(await seriousViolations(page)).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('outer-friends-sheet')).toHaveCount(0);
     // A friend's card, open over the field, has none either.
     await friendButtons(page).first().click();
     await expect(page.getByTestId('outer-friend-sheet')).toBeVisible();
+    await page.waitForTimeout(600);
     expect(await seriousViolations(page)).toEqual([]);
   });
 
   test('says when the friends cannot be read, and tries again', async ({ page }) => {
     test.setTimeout(240_000);
-    await openVoyage(page, [], { size, calm: true });
+    await openVoyage(page, [], { size });
     let failing = true;
     await page.route('**/v1/social/**', (route) => {
       if (failing) return route.fulfill({ status: 503, json: {} });
@@ -517,8 +520,9 @@ test.describe('on a desktop', () => {
 
   test('has no accessibility violations at the stop', async ({ page }) => {
     test.setTimeout(240_000);
-    await openOuter(page, { size, calm: true });
+    await openOuter(page, { size });
     await goOut(page);
+    await page.waitForTimeout(800);
     expect(await seriousViolations(page)).toEqual([]);
   });
 
@@ -526,7 +530,7 @@ test.describe('on a desktop', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openOuter(page, { size, calm: true });
+    await openOuter(page, { size });
     await goOut(page);
     const first = (await handlesOf(page))[0]!;
     const bubble = page.getByTestId(`outer-friend-${first}`);
@@ -639,7 +643,7 @@ test.describe('with the switch off', () => {
     page,
   }) => {
     test.setTimeout(180_000);
-    await openOuter(page, { size: { width: 390, height: 844 }, calm: true });
+    await openOuter(page, { size: { width: 390, height: 844 } });
     await goOut(page);
     // Back to your universe a stop at a time (the web, then your first stars), then into a star by its name: the flag is not
     // left set under it.

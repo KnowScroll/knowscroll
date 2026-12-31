@@ -9,7 +9,7 @@
     "./scroll-fixtures": "./src/scroll/fixtures/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --incremental",
     "test": "jest --ci"
   },
   "dependencies": {
