@@ -35,7 +35,8 @@
 # trees, generated database types, and those trees booted against PostgreSQL through the S1.2
 # spike journey), `client` (unit and jest-expo tests; the Expo web and gallery exports; the browser
 # smoke over them on up to eight machines) and `release` (the artifact above, smoke-tested).
-# `backend` and `client` are gates: their parts do the work, and they pass only if all parts passed.
+# `static`, `backend` and `client` are gates: their parts do the work, and they pass only if all
+# parts passed.
 # Never remove, skip or weaken a job to get a green run.
 name: checks
 on:
@@ -179,51 +180,42 @@ jobs:
             console.log(`${manifest.files.length} files match ${manifest.repository}@${manifest.revision}`);
           '
 
-  static:
+  # Reads the code and runs none of the product, on two machines: typed lint on one, everything else
+  # on the other. scripts/checks/static.mjs names the checks and runs those of a part side by side;
+  # its log shows each one in one piece. A pull request that changes only text runs the part `text`.
+  static-parts:
+    name: static (${{ matrix.part }})
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.result == 'success' && needs.plan.outputs.static == 'format' && '["text"]' || '["lint","others"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/workspace
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
-      - name: What a pull request's plan chooses (every browser spec is in an area)
-        run: node --test scripts/checks/plan.test.mjs
-      - name: Format
-        run: pnpm format:check
-      # A pull request that changes only text stops here.
-      - name: Lint (typed)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm lint
-      - name: Format and lint in the pre-commit hook
-        run: node --test .githooks/staged-tools.test.mjs
-      - name: Typecheck
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm typecheck
-      - name: Import boundaries (dependency-cruiser)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm boundaries
-      - name: Import boundary rules reject the forbidden probe imports
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm boundaries:probe
-      - name: Workspace imports in production code are declared dependencies
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm boundaries:manifests
-      - name: The unmarked-transaction lint rule rejects every direct form (probe)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm lint:probe
-      - name: Network clients stay in infrastructure and the reasoning adapters (probe)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm lint:probe:network
-      - name: Unused files, exports and dependencies (knip)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
-        run: pnpm knip
-      - name: Migration hazards (squawk)
-        if: ${{ !(needs.plan.result == 'success' && needs.plan.outputs.static == 'format') }}
+      - name: The checks of this part, side by side
+        env:
+          PART: ${{ matrix.part }}
+        run: node scripts/checks/static.mjs "$PART"
+
+  # The required check `static`. It passes only when every part succeeded; no plan ever skips them
+  # all, so a skipped or cancelled part is a failure (see `backend` for why it always runs).
+  static:
+    needs: [plan, static-parts]
+    if: ${{ always() && needs.plan.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: every part of the static checks passed
+        env:
+          PARTS: ${{ needs.static-parts.result }}
         run: |
-          pnpm --filter @knowscroll/migrations exec squawk --version
-          pnpm --filter @knowscroll/migrations lint:sql
+          echo "static checks: $PARTS"
+          [ "$PARTS" = success ]
 
   # The backend's tests in three parts: the unit and property tests on one machine, the integration
   # tests on two (vitest's `--shard` over the files; each machine has its own PostgreSQL). A pull
