@@ -47,6 +47,20 @@ describe('evidence passages', () => {
     }
   });
 
+  it('keeps the line that says who speaks before a quotation, though it ends without a full stop', () => {
+    const long = `${Array.from({ length: 7 }, (_, n) => sentence(n)).join(' ')} That winter the harbour master wrote to her:`;
+    expect(long.length).toBeGreaterThan(600);
+    const passages = evidencePassages([
+      pageOf([
+        long,
+        '“I have read your letter with the greatest interest, and I shall answer it in the spring.”',
+        ...paragraphs,
+      ]),
+    ]);
+    const quotation = passages.findIndex(({ text }) => text.startsWith('“I have read'));
+    expect(passages[quotation - 1]?.text).toMatch(/That winter the harbour master wrote to her:$/u);
+  });
+
   it('leaves out a paragraph it cannot split at sentence ends instead of clipping it or refusing the page', () => {
     const unsplittable = `${'a long run of words without any full stop at all '.repeat(15)}`;
     expect(unsplittable.length).toBeGreaterThan(600);

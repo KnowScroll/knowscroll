@@ -37,8 +37,10 @@ const digest = (text: string): string => createHash('sha256').update(text).diges
 /**
  * Cuts a paragraph into passages of 40 to 600 characters at sentence ends. A paragraph that fits
  * is one passage. A long one is split only where a sentence ends (an abbreviation or initial does
- * not end one), keeping a short last sentence with its neighbour. Text that cannot be split this
- * way is left out rather than clipped.
+ * not end one), keeping a short last sentence with its neighbour. Its last sentence may end without
+ * a full stop, as in "Einstein wrote to him:", where the quotation is the next paragraph: left out,
+ * nobody would know whose words those are. Text that cannot be split this way is left out rather
+ * than clipped.
  */
 function passagesOf(text: string): readonly { readonly start: number; readonly end: number }[] {
   if (text.length <= MAX_CHARS) return text.length >= MIN_CHARS ? [{ start: 0, end: text.length }] : [];
@@ -60,7 +62,8 @@ function passagesOf(text: string): readonly { readonly start: number; readonly e
     start = end;
     while (/\s/u.test(text[start] ?? '') && start < text.length) start++;
   }
-  if (start !== text.length || sentences.length > 128) return [];
+  if (start < text.length) sentences.push({ start, end: text.length });
+  if (sentences.length > 128) return [];
   // Group whole sentences into passages. `next[i]` is where the group starting at sentence i ends;
   // looking ahead keeps a short closing caveat with its neighbour instead of dropping it.
   const next = new Map<number, number>([[sentences.length, sentences.length]]);
