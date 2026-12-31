@@ -1,10 +1,17 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { probeReel } from './reel-probe.js';
+import { probeReel as probeWith } from './reel-probe.js';
+
+/** CI and the servers have it in /usr/bin, a Mac where Homebrew puts it. */
+const ffprobePath = ['/usr/bin/ffprobe', '/opt/homebrew/bin/ffprobe', '/usr/local/bin/ffprobe'].find((path) =>
+  existsSync(path),
+);
+const probeReel = (path: string) => probeWith(path, ffprobePath);
 
 // Allow the existing 30s generation + 15s probe budgets and fixture I/O under one suite watchdog.
 describe('staged MP4 conformance (generated CI fixture, no provider)', () => {
