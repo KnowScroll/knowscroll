@@ -91,7 +91,7 @@ function makeRenderer(definition: SpaceDefinition, far: () => boolean, failing: 
       renderer.draws.push(t);
       // A script is told where its body is on the screen, as the real renderer reports after each frame.
       const script = renderer.scripts.at(-1);
-      if (script?.onFrame === undefined || script === null) return;
+      if (script?.onFrame === undefined) return;
       const local = script.clock();
       script.onFrame(
         script.kind === 'enter-planet'

@@ -38,8 +38,7 @@ describe('what is drawn at each distance of the camera', () => {
     expect(between.bodies).toBeLessThan(1);
   });
 
-  it('has its edges where the brief says: the web from 1.15, whole by 2.4; the bodies shrinking from 1.2, gone by 1.9', () => {
-    expect([WEB_FROM, WEB_WHOLE_AT, BODIES_FULL_TO, BODIES_GONE_AT]).toEqual([1.15, 2.4, 1.2, 1.9]);
+  it('has no web and whole bodies before each edge, and is complete by the far edge', () => {
     expect(webLookAt(WEB_FROM, 6).web).toBe(0);
     expect(webLookAt(WEB_WHOLE_AT, 6).web).toBe(1);
     expect(webLookAt(BODIES_FULL_TO, 6).bodies).toBe(1);

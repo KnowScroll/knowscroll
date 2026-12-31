@@ -118,37 +118,7 @@ export interface VoyageOptions {
    * nothing, as the server's does, so a reload does not play it again. Without it the read lists nothing.
    */
   readonly moment?: boolean;
-  /**
-   * How the person left the Universe a moment ago, as this device remembers it, so a test that is about a place does not
-   * fly there first. `'at CI system 0'`: it opens there (at its star or, with `galaxy`, at the galaxy).
-   * `'above CI system 0'`: it opens at the whole universe or, with `groups`, at CI supercluster A, which holds that star.
-   */
-  readonly left?: 'at CI system 0' | 'above CI system 0';
 }
-
-/** Stores the view this device remembers, as if the person had left the Universe `daysAgo` days ago with their ship at CI system 0. */
-export const storeLeftView = (page: Page, daysAgo: number, looking: 'at it' | 'at everything') =>
-  page.addInitScript(
-    ([key, placeId, days, focusId]) =>
-      window.localStorage.setItem(
-        key,
-        JSON.stringify({
-          focusId,
-          landed: false,
-          frame: { x: 0, y: 0, scale: 1 },
-          lately: false,
-          simple: false,
-          lastPlace: { id: placeId, label: 'CI system 0', kind: 'system' },
-          seenAt: Date.now() - days * 24 * 60 * 60 * 1000,
-        }),
-      ),
-    [
-      `ks.scope.${fixtureAccount.accountId}:${String(fixtureAccount.privacyEpoch)}.universe.view.v1`,
-      fixtureId(10),
-      daysAgo,
-      looking === 'at it' ? fixtureId(10) : null,
-    ] as const,
-  );
 
 /** The ids of the fixture's three systems, as the groups read and the map name them. */
 const GROUP_FIXTURE_SYSTEMS = [fixtureId(10), fixtureId(20_000), fixtureId(20_010)] as const;
@@ -382,8 +352,6 @@ export async function openVoyage(page: Page, paths: string[], options: VoyageOpt
     (stored) => window.localStorage.setItem('ks.device.preferences', stored),
     JSON.stringify(preferences),
   );
-  if (options.left !== undefined)
-    await storeLeftView(page, 0, options.left === 'at CI system 0' ? 'at it' : 'at everything');
   if (options.stamps === true) await page.addInitScript(stampFrames);
   if (options.programs === true) await page.addInitScript(countPrograms);
   if (options.flightLines === true) await page.addInitScript(keepFlightLines);

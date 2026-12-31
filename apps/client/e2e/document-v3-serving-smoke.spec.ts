@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { anchorIsMoment, beatsOfV3, describePicture, momentOfBeat, coverFrameOfV3 } from '@knowscroll/scroll-model';

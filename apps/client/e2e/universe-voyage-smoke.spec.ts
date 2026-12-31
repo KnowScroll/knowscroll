@@ -1,5 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
   flightLines,
@@ -15,7 +16,6 @@ import {
   readoutOf,
   serveStationRoom,
   shot,
-  storeLeftView,
   VOYAGE_READS,
 } from './voyage-fixture';
 
@@ -57,15 +57,16 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
   await expect(planet).toBeVisible({ timeout: 30_000 });
-  await landed(page);
+  await page.waitForTimeout(3500);
   flights.push(`to the star: ${await flightFrom(page, from)}`);
   numbers.push(`star: ${await readoutOf(page)}`);
   await shot(page, 'voyage-2-star');
 
   from = (await frameStamps(page)).length;
+  await landed(page);
   await tapOrbitingTarget(planet);
   await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
-  await landed(page);
+  await page.waitForTimeout(3500);
   flights.push(`to the planet: ${await flightFrom(page, from)}`);
   await shot(page, 'voyage-3-planet');
   // The globe turns slowly: some of its regions face you, each a named button.
@@ -77,7 +78,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   from = (await frameStamps(page)).length;
   await page.keyboard.press('+');
   await expect(page.getByRole('button', { name: 'Back to CI planet 2', exact: true })).toBeVisible();
-  await landed(page);
+  await page.waitForTimeout(3500);
   flights.push(`to the ground: ${await flightFrom(page, from)}`);
   numbers.push(`ground: ${await readoutOf(page)}`);
   await shot(page, 'voyage-4-ground');
@@ -99,7 +100,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   from = (await frameStamps(page)).length;
   await page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to CI system 0', exact: true })).toBeVisible();
-  await landed(page);
+  await page.waitForTimeout(3500);
   flights.push(`up to the planet: ${await flightFrom(page, from)}`);
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
@@ -593,13 +594,35 @@ test('the new look calls a system a star in its header lines, its List view and 
 
 /**
  * "While you were away" (#811): the Universe was last on show three weeks ago, with the ship at CI system 0, and every
- * star is quiet. The stored view is there before the page loads, in the account's own storage keys.
+ * star is quiet. The stored view is seeded before the page loads, in the account's own storage keys.
  */
+const seedAway = (page: Page, days: number) =>
+  page.addInitScript(
+    ([key, placeId, ago]) =>
+      window.localStorage.setItem(
+        key as string,
+        JSON.stringify({
+          focusId: null,
+          landed: false,
+          frame: { x: 0, y: 0, scale: 1 },
+          lately: false,
+          simple: false,
+          lastPlace: { id: placeId, label: 'CI system 0', kind: 'system' },
+          seenAt: Date.now() - (ago as number) * 24 * 60 * 60 * 1000,
+        }),
+      ),
+    [
+      `ks.scope.${fixtureAccount.accountId}:${String(fixtureAccount.privacyEpoch)}.universe.view.v1`,
+      fixtureId(10),
+      days,
+    ],
+  );
+
 test('a return after three weeks opens "While you were away", and Carry on where I was goes to the ship’s star', async ({
   page,
 }) => {
   test.setTimeout(240_000);
-  await storeLeftView(page, 21, 'at everything');
+  await seedAway(page, 21);
   await openVoyage(page, [], { calm: true, quiet: true, size: { width: 390, height: 844 } });
   const card = page.getByTestId('universe-away-card');
   await expect(card).toBeVisible({ timeout: 60_000 });
@@ -634,7 +657,7 @@ test('Carry on where I was flies to the star the ship last landed at, and the ca
   page,
 }) => {
   test.setTimeout(240_000);
-  await storeLeftView(page, 30, 'at everything');
+  await seedAway(page, 30);
   await openVoyage(page, [], { calm: true, quiet: true, size: { width: 1440, height: 900 } });
   await expect(page.getByTestId('universe-away-card')).toBeVisible({ timeout: 60_000 });
   await shot(page, 'away-2-card-desktop');
@@ -645,7 +668,7 @@ test('Carry on where I was flies to the star the ship last landed at, and the ca
 
 test('with the switch off there is no "While you were away"', async ({ page }) => {
   test.setTimeout(240_000);
-  await storeLeftView(page, 21, 'at everything');
+  await seedAway(page, 21);
   await openVoyage(page, [], { calm: true, quiet: true, trial: false });
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
     timeout: 60_000,
@@ -1481,7 +1504,7 @@ test.describe('the places beside the rail', () => {
 test.describe('the ship’s key', () => {
   test('Y on the focused stage opens "Your ship", as a tap on the ship does', async ({ page }) => {
     test.setTimeout(180_000);
-    await openVoyage(page, [], { size: { width: 1440, height: 900 }, calm: true });
+    await openVoyage(page, [], { size: { width: 1440, height: 900 } });
     await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });

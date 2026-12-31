@@ -17,11 +17,7 @@ export const lerp = (from: number, to: number, amount: number): number => from +
 /** The part of a number past its floor, `x - floor(x)`: for a negative `x` it counts up from the floor below. */
 export const frac = (value: number): number => value - Math.floor(value);
 
-/** Hermite smoothstep between two edges (either order). */
-export function smooth(edgeA: number, edgeB: number, value: number): number {
-  const x = clamp((value - edgeA) / (edgeB - edgeA));
-  return x * x * (3 - 2 * x);
-}
+export { smoothstep as smooth } from '../animation/easing';
 
 export function mixRgb(from: Rgb, to: Rgb, amount: number): Rgb {
   return [lerp(from[0], to[0], amount), lerp(from[1], to[1], amount), lerp(from[2], to[2], amount)];

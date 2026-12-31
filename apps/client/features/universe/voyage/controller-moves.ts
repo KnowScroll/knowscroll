@@ -6,7 +6,6 @@ import type { ControllerStage } from './controller-stage';
 import type { Steps } from './controller-steps';
 import { descend, descentOf } from './descent';
 import { clusterToStepIn } from './groups/group-screen';
-import { targetKey } from './ladder';
 import type { Point } from './outer/friend-field';
 import type { GroupsOnScreen, VoyageControl } from './voyage-control';
 import { isNotch, turnForStop, wheelTurn as turnOfWheel } from './wheel-steps';
@@ -32,19 +31,18 @@ export function createMoves(stage: ControllerStage, steps: Steps, groupsTold: ()
    * Back comes back the same way; the next waits until the screen has taken the last (`sync` brings the new target), and
    * going in, until the camera has landed, as the places to choose from are where it now is.
    */
-  let movedFrom: string | null = null;
+  let awaiting = false;
   /** When (`seconds`) the stop awaited was moved: a screen that has not taken it a while later never will. */
   let movedAt = 0;
   let flyingNow = false;
-  const mayMove = (direction: 'in' | 'out') => movedFrom === null && (direction === 'out' || !flyingNow);
+  const mayMove = (direction: 'in' | 'out') => !awaiting && (direction === 'out' || !flyingNow);
   /** Moves one stop `direction` (going in, toward what is under `at`); returns whether it moved. */
   const moveOne = (direction: 'in' | 'out', at: Point): boolean => {
-    const from = targetKey(stage.inputs.target);
     const moved =
       direction === 'in'
         ? stepIn(() => descend(stage.inputs.session, stage.inputs.view, stage.anchors, at.x, at.y, galaxyAt()), at)
         : stepOut();
-    movedFrom = moved ? from : null;
+    awaiting = moved;
     movedAt = stage.seconds;
     return moved;
   };
@@ -129,7 +127,7 @@ export function createMoves(stage: ControllerStage, steps: Steps, groupsTold: ()
     notches = 0;
     wheelTurn = 0;
     wheelMoved = 0;
-    movedFrom = null;
+    awaiting = false;
     if (control.zoom !== null && control.zoom === wheelZoom) control.zoom = null;
     wheelZoom = null;
   };
@@ -139,21 +137,21 @@ export function createMoves(stage: ControllerStage, steps: Steps, groupsTold: ()
     frame(flying: boolean) {
       flyingNow = flying;
       // A stop the screen never took (a step that changed nothing it shows) does not hold what is left forever.
-      if (movedFrom !== null && stage.seconds - movedAt > MOVE_WAIT_SECONDS) stopMoving();
+      if (awaiting && stage.seconds - movedAt > MOVE_WAIT_SECONDS) stopMoving();
       if (Math.abs(wheelTurn) >= turnForStop(wheelMoved)) turnWheel();
       moveNotches();
       moveLeft();
     },
-    /** A pinch let go moved its first stop, from the place `from`; the rest of its `stops` follow one by one. */
-    pinchMoved(from: string, direction: 'in' | 'out', stops: number, at: Point) {
-      movedFrom = from;
+    /** A pinch let go moved its first stop; the rest of its `stops` follow one by one. */
+    pinchMoved(direction: 'in' | 'out', stops: number, at: Point) {
+      awaiting = true;
       stopsLeft = stops > 1 ? { direction, count: stops - 1, at } : null;
     },
     /** The screen shows another place. */
     placeChanged() {
       // The stop the wheel or a pinch moved has arrived, and the next may follow; a place reached any other way (Back,
       // the rail, a name) ends what they were still to move.
-      if (movedFrom !== null) movedFrom = null;
+      if (awaiting) awaiting = false;
       else stopMoving();
     },
     wheel: (deltaY: number, deltaMode = 0, ctrlKey = false) => {

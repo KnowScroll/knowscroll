@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
 import { tabRound } from './tab-round';
@@ -191,7 +191,7 @@ test.describe('on a phone', () => {
 
   test('the rail goes to the web, past it, and in again', async ({ page }) => {
     test.setTimeout(300_000);
-    await open(page, { size, calm: true });
+    await open(page, { size });
     await stopButton(page, 'Universe').click();
     await expect(current(page)).toHaveAttribute('aria-label', 'Go to Universe');
     await landed(page);
@@ -216,10 +216,11 @@ test.describe('on a phone', () => {
 
   test('the web has no accessibility violations, and its drawing is not in the tree', async ({ page }) => {
     test.setTimeout(240_000);
-    await open(page, { size, calm: true });
+    await open(page, { size });
     await stepOut(page);
     await landed(page);
     await expect(here(page)).toBeVisible();
+    await page.waitForTimeout(800);
     expect(await seriousViolations(page)).toEqual([]);
     // "You are here" is heard once: as its button, not again as the words drawn under it.
     const tree = await page.locator('body').ariaSnapshot();

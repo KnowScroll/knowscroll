@@ -1,6 +1,6 @@
 import { borderWidth, type Breakpoint } from '@knowscroll/design-tokens';
-import type { ChartedCell, Loop } from '@knowscroll/scene-core';
-import { centreOfCell, oneCopy, type BandPoint } from '../region-centre';
+import type { ChartedCell } from '@knowscroll/scene-core';
+import { boundsOf, centreOfCell, oneCopy, type BandPoint } from '../region-centre';
 import { BAND_HEIGHT, BAND_WIDTH } from '../world-texture';
 
 /**
@@ -83,21 +83,6 @@ export function layoutOf(
   return { columns, drawing: fitBox(room, aspect), listWidth: LIST_WIDTH };
 }
 
-const bounds = (loops: readonly Loop[]): { minX: number; minY: number; maxX: number; maxY: number } | null => {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const loop of loops)
-    for (let at = 0; at < loop.length; at += 2) {
-      minX = Math.min(minX, loop[at]!);
-      maxX = Math.max(maxX, loop[at]!);
-      minY = Math.min(minY, loop[at + 1]!);
-      maxY = Math.max(maxY, loop[at + 1]!);
-    }
-  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
-};
-
 /** The room round a region in its own map, as a share of its longer side, and the least the box is wide. */
 const CROP_MARGIN = 0.32;
 const CROP_LEAST_WIDTH = 150;
@@ -110,7 +95,7 @@ const CROP_LEAST_WIDTH = 150;
  * too. A region with no land to find (an empty cell) gets the whole band.
  */
 export function cropOf(cell: ChartedCell, aspect: number = BAND_ASPECT): Box {
-  const own = bounds(oneCopy(cell.loops, cell.label.x, BAND_WIDTH));
+  const own = boundsOf(oneCopy(cell.loops, cell.label.x, BAND_WIDTH));
   if (own === null) return WHOLE_BAND;
   const across = own.maxX - own.minX;
   const down = own.maxY - own.minY;

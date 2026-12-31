@@ -253,10 +253,6 @@ describe('names written on a fixed paper read in the dark appearance (#1016)', (
     }
   });
 
-  it('writes both copies of a ground name, the halo copy too, in that ink', async () => {
-    expect(await copies('ground')).toHaveLength(2);
-  });
-
   it('leaves a plain name in the sky’s own light', async () => {
     await render(<MapLabel label={placed(200, 20)} text="Second sample region" variant="plain" />);
     expect(

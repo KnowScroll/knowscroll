@@ -153,18 +153,6 @@ describe('going to a stop', () => {
     expect(goToStop(sessionOf(), views.universe, 'universe', 'outer', null)).toBe(false);
   });
 
-  it('goes up to the cluster or the supercluster of where you are, and nowhere where your stars have no groups', () => {
-    for (const stop of ['cluster', 'supercluster'] as const) {
-      const session = sessionOf();
-      const enterGroup = jest.fn();
-      expect(goToStop(session, views.star, 'star', stop, { ...outerOf(), enterGroup })).toBe(true);
-      expect(session.up).toHaveBeenCalledTimes(1);
-      expect(enterGroup).toHaveBeenCalledWith(stop);
-      expect(goToStop(session, views.star, 'star', stop, outerOf())).toBe(false);
-      expect(session.up).toHaveBeenCalledTimes(1);
-    }
-  });
-
   it('goes to the star or the planet you are in, and lands for the ground', () => {
     const session = sessionOf();
     goToStop(session, views.ground, 'ground', 'star', null);

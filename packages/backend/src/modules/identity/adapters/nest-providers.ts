@@ -33,6 +33,7 @@ import {
   makeSignOut,
   makeSweepSignInRecords,
 } from '../application/sessions.js';
+import { normaliseAddress } from '../domain/addresses.js';
 import { operatorAddressMatcher, signInLinkFor } from '../domain/policy.js';
 import {
   CLAIM_FIRST_OPEN,
@@ -40,6 +41,7 @@ import {
   END_SESSION,
   LIST_SESSIONS,
   PEEK_SIGN_IN_LINK,
+  FIND_ACCOUNT_BY_ADDRESS,
   READ_ACCOUNT_ADDRESS,
   READ_ACCOUNT_UNIVERSE,
   READ_LIVE_SESSIONS,
@@ -50,6 +52,7 @@ import {
   SESSION_VALID,
   SIGN_OUT,
   SWEEP_SIGN_IN_RECORDS,
+  type FindAccountByAddress,
   type ReadAccountAddress,
   type ListDisposableAddresses,
   type ReadAccountUniverse,
@@ -74,6 +77,7 @@ import {
   makeRevokeSessions,
   makeSweep,
   markAddressProved,
+  findActiveAccount,
   readAccountAddress,
   readAccountUniverse,
   readActiveSession,
@@ -105,6 +109,7 @@ export function identityProviders(tokens: { readonly database: symbol }) {
         (accountId) =>
           readAccountAddress(db, accountId),
     },
+    { provide: FIND_ACCOUNT_BY_ADDRESS, inject: [tokens.database], useFactory: accountFinderFor },
     {
       provide: READ_UNIVERSE_ACCESS,
       inject: [tokens.database],
@@ -143,6 +148,14 @@ const receiptPorts: ReceiptPorts = {
   insertReceipt: insertPersonalReceipt,
   completeReceipt: completePersonalReceipt,
 };
+
+/** Which active account signs in with an address, for the API and the operator commands. */
+export function accountFinderFor(db: Kysely<Database>): FindAccountByAddress {
+  return async (typed) => {
+    const address = normaliseAddress(typed);
+    return address === undefined ? undefined : findActiveAccount(db, address);
+  };
+}
 
 /**
  * The mail sender the settings name: AgentMail (production accepts nothing else), or the CI

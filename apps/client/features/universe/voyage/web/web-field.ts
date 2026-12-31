@@ -89,15 +89,15 @@ function linksOf(knots: readonly Triple[]): [number, number][] {
   return [...links.values()];
 }
 
-/** The web for `seed`: `total` points. */
-export function webField(seed: string = OWN_WEB_SEED, total: number = WEB_POINTS): WebField {
+/** The web for `seed`. */
+export function webField(seed: string = OWN_WEB_SEED): WebField {
   const random = seededRandom(`web:${seed}`);
   const gaussian = (): number => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(TAU * random());
   const knots = knotsOf(random);
   const links = linksOf(knots);
-  const positions = new Float32Array(total * 3);
-  const colours = new Float32Array(total * 3);
-  const ranks = new Float32Array(total);
+  const positions = new Float32Array(WEB_POINTS * 3);
+  const colours = new Float32Array(WEB_POINTS * 3);
+  const ranks = new Float32Array(WEB_POINTS);
   let made = 0;
   const put = (x: number, y: number, z: number) => {
     // Never outside the ball, so the web is as wide as the radius it is scaled to.
@@ -113,7 +113,7 @@ export function webField(seed: string = OWN_WEB_SEED, total: number = WEB_POINTS
 
   const lengths = links.map(([from, to]) => distance(knots[from]!, knots[to]!));
   const lengthSum = lengths.reduce((sum, length) => sum + length, 0);
-  const filamentPoints = Math.floor(total * FILAMENT_SHARE);
+  const filamentPoints = Math.floor(WEB_POINTS * FILAMENT_SHARE);
   links.forEach(([from, to], index) => {
     const a = knots[from]!;
     const b = knots[to]!;
@@ -139,7 +139,7 @@ export function webField(seed: string = OWN_WEB_SEED, total: number = WEB_POINTS
   // The rest gathers round the knots, your stars' knot three times as thickly.
   const weights = knots.map((_, index) => (index === 0 ? OWN_KNOT_WEIGHT : 1));
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
-  while (made < total) {
+  while (made < WEB_POINTS) {
     const roll = random() * weightSum;
     let running = 0;
     let knot = 0;
@@ -154,5 +154,5 @@ export function webField(seed: string = OWN_WEB_SEED, total: number = WEB_POINTS
       centre[2] + gaussian() * KNOT_SPREAD,
     );
   }
-  return { positions, colours, ranks, count: total };
+  return { positions, colours, ranks, count: WEB_POINTS };
 }

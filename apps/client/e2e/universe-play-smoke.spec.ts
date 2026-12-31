@@ -263,7 +263,7 @@ test.describe('a desktop, 1440 x 900', () => {
     page,
   }) => {
     test.setTimeout(180_000);
-    await openAtStar(page, [], { size: { width: 1024, height: 768 }, calm: true });
+    await openAtStar(page, [], { size: { width: 1024, height: 768 } });
     const hints = page.getByTestId('universe-key-hints');
     await expect(hints).toContainText('move the sun');
     const area = (await hints.boundingBox())!;

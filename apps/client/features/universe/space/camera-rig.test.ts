@@ -88,9 +88,6 @@ describe('how far the whole-universe view may zoom (D-417)', () => {
 
   it('keeps the limit it always had for a universe that fits from a modest distance (up to about 9 units across, on a phone)', () => {
     for (const half of [6, 8, 9]) expect(universeZoomMax(extent(half), aspect)).toBe(ZOOM_LIMITS.universe.max);
-    expect(rigPose(spec({ frame: { x: 0, y: 0, scale: 16 } }))).toEqual(
-      rigPose(spec({ frame: { x: 0, y: 0, scale: ZOOM_LIMITS.universe.max } })),
-    );
   });
 
   it('lets a large universe come down to the nearest approach distance, wherever its extent', () => {

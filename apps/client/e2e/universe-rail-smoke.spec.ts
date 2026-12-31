@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
@@ -26,16 +26,15 @@ async function seriousViolations(page: Page) {
 }
 
 for (const size of [
-  { name: 'a phone', width: 390, height: 844, calm: false },
-  // The same journey in the desktop's layout: the flights are the phone's, and here each stop is drawn at once.
-  { name: 'a desktop', width: 1440, height: 900, calm: true },
+  { name: 'a phone', width: 390, height: 844 },
+  { name: 'a desktop', width: 1440, height: 900 },
 ] as const)
   test(`on ${size.name} the rail lists the stops you can reach, names the current one and flies to the one tapped`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
     const paths: string[] = [];
-    await openVoyage(page, paths, { size, rooms: true, calm: size.calm });
+    await openVoyage(page, paths, { size, rooms: true });
     const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
     await expect(system).toBeVisible({ timeout: 60_000 });
     await landed(page);
@@ -112,7 +111,7 @@ test('the Universe keys still work after a click on the rail, and leave a field 
   page,
 }) => {
   test.setTimeout(240_000);
-  await openVoyage(page, [], { size: { width: 1440, height: 900 }, calm: true });
+  await openVoyage(page, [], { size: { width: 1440, height: 900 } });
   const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
   await system.click();
@@ -151,8 +150,11 @@ for (const size of [
     page,
   }) => {
     test.setTimeout(240_000);
-    await openVoyage(page, [], { size, calm: true, left: 'at CI system 0' });
-    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 60_000 });
+    await openVoyage(page, [], { size });
+    const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
+    await expect(system).toBeVisible({ timeout: 60_000 });
+    await system.click();
+    await expect(current(page)).toHaveAttribute('aria-label', 'Go to Star', { timeout: 30_000 });
     await landed(page);
     // For each button: the drawn box, and the box that answers a press (the drawing plus the unseen reach inside it).
     const pressAreas = await page.evaluate(() =>

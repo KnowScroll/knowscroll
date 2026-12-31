@@ -90,8 +90,6 @@ export function captionsOf({
 const styles = StyleSheet.create({
   caption: {
     position: 'absolute',
-    left: spacing[6],
-    right: spacing[6],
     top: `${CAPTION_TOP_SHARE * 100}%`,
     gap: spacing['1.5'],
   },

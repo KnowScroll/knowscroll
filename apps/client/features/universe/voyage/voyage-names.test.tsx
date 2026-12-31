@@ -1,6 +1,6 @@
 import type { SpaceAnchor } from '../space/space-surface';
 import { GROUND_SIZE, shipBoxOf } from './ship-ground';
-import { placeNames } from './voyage-stage';
+import { placeNames } from './place-names';
 
 const region = (id: string, x: number, y: number): SpaceAnchor => ({
   id,

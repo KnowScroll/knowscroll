@@ -8,9 +8,7 @@ export type RegionChoice = 'encounter' | 'alternate';
 
 /**
  * What the screen can do for the person with a region's preview: open it, say it could not, and go back to the
- * encounter that is in the way. This is the Open logic of the old region card (`RegionCard` in
- * `universe-cards.tsx`), copied because that card serves the switch-off look and the desktop panel and is not to be
- * touched here; once the old look is gone the card can call this too.
+ * encounter that is in the way.
  */
 export interface RegionEncounter {
   /** Opens one of the preview's two encounters. When another encounter is already open the session refuses: `blocked` is then true. */

@@ -24,14 +24,15 @@ const HEAP = '--max-old-space-size=6144';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = fileURLToPath(new URL('../node_modules/eslint/bin/eslint.js', import.meta.url));
 
-/** The command of each part, to be run from the root of the repository. */
+/** The command of each part, to be run from the root of the repository. The last part names no folders. */
 export function lintParts(passed = []) {
   const restIgnores = PARTS.flat().flatMap((folder) => ['--ignore-pattern', `${folder}/`]);
   return [
-    ...PARTS.map((folders) => ({ name: folders.join(', '), targets: folders })),
-    { name: 'the rest of the tree', targets: [...restIgnores, '.'] },
-  ].map(({ name, targets }) => ({
+    ...PARTS.map((folders) => ({ name: folders.join(', '), folders, targets: folders })),
+    { name: 'the rest of the tree', folders: [], targets: [...restIgnores, '.'] },
+  ].map(({ name, folders, targets }) => ({
     name,
+    folders,
     command: [process.execPath, HEAP, eslint, '--max-warnings', '0', ...passed, ...targets],
   }));
 }

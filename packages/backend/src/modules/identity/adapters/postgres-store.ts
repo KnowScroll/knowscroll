@@ -62,6 +62,18 @@ export async function readAccountAddress(db: Kysely<Database>, accountId: string
   return row?.address;
 }
 
+/** Reads the active account that signs in with this address (read-only, no lock). */
+export async function findActiveAccount(db: Kysely<Database>, address: string): Promise<string | undefined> {
+  const row = await db
+    .selectFrom('identity.email_addresses as email')
+    .innerJoin('identity.accounts as account', 'account.id', 'email.account_id')
+    .select('account.id')
+    .where('email.address', '=', address)
+    .where('account.status', '=', 'active')
+    .executeTakeFirst();
+  return row?.id;
+}
+
 /** Reads one universe's access state for its owner (read-only, no lock). */
 export async function readUniverseAccess(
   db: Kysely<Database>,

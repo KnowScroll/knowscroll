@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { tapOrbitingTarget } from './orbiting-target';
 import { landed, openVoyage, programCounts, shot, VOYAGE_READS, type VoyageOptions } from './voyage-fixture';

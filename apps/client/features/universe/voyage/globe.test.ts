@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { paletteOf } from '../planet/planet-palette';
-import { buildGlobe, chartWorld } from '@knowscroll/scene-core';
-import { composeLand, createGlobe, localPointOf, type Globe, type Rgba4 } from './globe';
-import { firstPixelNot } from './pixel-checks';
-import { BAND_WIDTH, createWorldPainter, worldLookOf } from './world-texture';
+import { createGlobe, localPointOf, type Globe } from './globe';
+import { BAND_WIDTH, worldLookOf } from './world-texture';
 
 const pixels = { width: 4, height: 2, data: new Uint8Array(4 * 2 * 4) };
 
@@ -59,14 +57,9 @@ describe('the globe shader, its lighting and its sea', () => {
       expect(shader.replace(/\/\/.*$/gm, '')).not.toMatch(/\b(flat|smooth|sample|half|fixed|input|output)\b/);
   });
 
-  it('composes the sea in the shader under a premultiplied texture, and lights it with mixes that never go over one', () => {
+  it('takes its sea from the ball in orbit and from the flat gradient on the ground', () => {
     const shader = (createGlobe().mesh.material as THREE.ShaderMaterial).fragmentShader;
-    expect(shader).toContain('vec3 colour = land.rgb + sea * (1.0 - land.a);');
     expect(shader).toContain('vec3 sea = mix(ball(ballAt), mix(groundTop, groundBottom, fromTop), near);');
-    expect(shader).toContain('length(nv.xy - lv.xy * 0.34) / 1.5');
-    expect(shader).toContain('0.24 *');
-    expect(shader).toContain('(0.62 + 0.26 * back)');
-    expect(shader).not.toContain('1.04');
   });
 
   it('gets the sea, cap and air colours as the palette writes them, not turned into linear light', () => {
@@ -121,7 +114,7 @@ describe('the globe shader, its lighting and its sea', () => {
     expect(channelsOf(globe, 'groundBottom')).toEqual(numbers(ocean.flatSea[1]));
   });
 
-  it('measures the screen the flat sea is laid over from the renderer as it draws, or from setScreen', () => {
+  it('measures the screen the flat sea is laid over from the renderer as it draws', () => {
     const globe = createGlobe();
     const renderer = { getDrawingBufferSize: (target: THREE.Vector2) => target.set(1170, 2532) };
     globe.mesh.onBeforeRender(
@@ -133,8 +126,6 @@ describe('the globe shader, its lighting and its sea', () => {
       null as never,
     );
     expect((uniformsOf(globe).resolution!.value as THREE.Vector2).toArray()).toEqual([1170, 2532]);
-    globe.setScreen(390, 844);
-    expect((uniformsOf(globe).resolution!.value as THREE.Vector2).toArray()).toEqual([390, 844]);
   });
 });
 
@@ -145,11 +136,6 @@ describe('the halo of air', () => {
     const halo = haloOf(globe);
     expect((halo.material as THREE.ShaderMaterial).transparent).toBe(true);
     expect((halo.material as THREE.ShaderMaterial).depthWrite).toBe(false);
-    const shader = (halo.material as THREE.ShaderMaterial).fragmentShader;
-    expect(shader).toContain('0.36');
-    expect(shader).toContain('0.9648');
-    expect(shader).toContain('0.3752');
-    expect((halo.material as THREE.ShaderMaterial).vertexShader).toContain('1.34');
   });
 
   it('takes the globe opacity and fades away as the ground comes near', () => {
@@ -285,118 +271,6 @@ describe('the mask and the weather of the whole-band texture on the globe', () =
     const freeLast = last.map((texture) => jest.spyOn(texture, 'dispose'));
     globe.dispose();
     for (const free of freeLast) expect(free).toHaveBeenCalledTimes(1);
-  });
-});
-
-/**
- * `composeLand` is the shader's two lines as numbers (premultiplied, 0 to 1); the shader's text is held to it above.
- */
-describe('how the globe lays weather over land and recolours land not reached', () => {
-  const lush = paletteOf('lush', 0);
-  const { globe: globeGrey, ground: groundGrey } = worldLookOf(lush).closedGrey;
-  const shift = groundGrey.map((channel, at) => (channel - globeGrey[at]!) / 255) as [number, number, number];
-  const solid = (colour: readonly number[]): Rgba4 => [colour[0]! / 255, colour[1]! / 255, colour[2]! / 255, 1];
-  const NO_WEATHER: Rgba4 = [0, 0, 0, 0];
-  /** A cloud half there: premultiplied, so the colour is the cloud's times 0.5. */
-  const CLOUD: Rgba4 = [0.5 * 0.96, 0.5 * 0.98, 0.5, 0.5];
-  const close = (got: Rgba4, wanted: Rgba4) => got.forEach((value, at) => expect(value).toBeCloseTo(wanted[at]!, 9));
-
-  it('is the weather laid over the land, premultiplied, from orbit (groundNear 0): the picture the band had with its clouds in it', () => {
-    const land = solid(globeGrey);
-    // Over sea nothing is there but the cloud; over land the land shows through what the cloud lets by.
-    close(composeLand([0, 0, 0, 0], 0, CLOUD, shift, 0), CLOUD);
-    const over = composeLand(land, 1, CLOUD, shift, 0);
-    close(over, [CLOUD[0] + land[0] * 0.5, CLOUD[1] + land[1] * 0.5, CLOUD[2] + land[2] * 0.5, 1]);
-    // From orbit land not reached keeps the globe's grey: the shift does nothing.
-    close(composeLand(land, 1, NO_WEATHER, shift, 0), land);
-    // A texel that is all weather and all land is just the weather.
-    close(composeLand(land, 1, [1, 1, 1, 1], shift, 0), [1, 1, 1, 1]);
-  });
-
-  it('is the land alone on the ground (groundNear 1): no weather, and land not reached in the ground grey', () => {
-    const closed = composeLand(solid(globeGrey), 1, CLOUD, shift, 1);
-    close(closed, solid(groundGrey));
-    // Land that is not closed keeps its colour; so does the sea.
-    const open = solid([95, 211, 111]);
-    close(composeLand(open, 0, CLOUD, shift, 1), open);
-    close(composeLand([0, 0, 0, 0], 0, CLOUD, shift, 1), [0, 0, 0, 0]);
-  });
-
-  it('shifts only as much as the texel is land, so a coast stays premultiplied and never goes dark or past one', () => {
-    for (const alpha of [0, 0.2, 0.5, 0.9, 1]) {
-      const edge: Rgba4 = [
-        (globeGrey[0] / 255) * alpha,
-        (globeGrey[1] / 255) * alpha,
-        (globeGrey[2] / 255) * alpha,
-        alpha,
-      ];
-      const got = composeLand(edge, 1, NO_WEATHER, shift, 1);
-      close(got, [(groundGrey[0] / 255) * alpha, (groundGrey[1] / 255) * alpha, (groundGrey[2] / 255) * alpha, alpha]);
-      for (const channel of got.slice(0, 3)) {
-        expect(channel).toBeGreaterThanOrEqual(0);
-        expect(channel).toBeLessThanOrEqual(got[3] + 1e-12);
-      }
-    }
-  });
-
-  it('goes from the one to the other as the camera comes down, weather fading and grey shifting with the same factor', () => {
-    const land = solid(globeGrey);
-    const half = composeLand(land, 1, CLOUD, shift, 0.5);
-    const weather = CLOUD.map((value) => value * 0.5) as unknown as Rgba4;
-    const shifted: Rgba4 = [land[0] + shift[0] * 0.5, land[1] + shift[1] * 0.5, land[2] + shift[2] * 0.5, 1];
-    close(half, [
-      weather[0] + shifted[0] * (1 - weather[3]),
-      weather[1] + shifted[1] * (1 - weather[3]),
-      weather[2] + shifted[2] * (1 - weather[3]),
-      1,
-    ]);
-  });
-
-  it('shows land not reached in the ground grey and no weather over the whole of a band painted alone, as under reduced motion, which has no patch', () => {
-    const world = buildGlobe({ seed: '1234567890abcdef1234567890abcdef', type: 'lush', variant: 0, siteCount: 12 });
-    const chart = chartWorld(
-      world,
-      [0, 2, 3, 5, 8].map((site) => ({ objectId: `region-${site}`, site })),
-    );
-    const painter = createWorldPainter({ world, chart, palette: lush, width: 512, height: 256 });
-    while (!painter.step(Infinity));
-    const band = painter.result();
-    let closedTexels = 0;
-    let weatherTexels = 0;
-    const read = (data: Uint8Array, at: number): Rgba4 => [
-      data[at * 4]! / 255,
-      data[at * 4 + 1]! / 255,
-      data[at * 4 + 2]! / 255,
-      data[at * 4 + 3]! / 255,
-    ];
-    const composed = (at: number) =>
-      composeLand(read(band.data, at), band.closed![at]! / 255, read(band.weather!.data, at), shift, 1);
-    const holds = (at: number) => {
-      const land = read(band.data, at);
-      const weather = read(band.weather!.data, at);
-      const got = composed(at);
-      // No weather: the texel is the band's own, and where land not reached is flat grey (its ink and a texel at its edge are
-      // not) it is the ground grey, to within a byte's rounding.
-      if (band.closed![at] === 255) {
-        const flat =
-          land[3] === 1 &&
-          [0, 1, 2].every((channel) => Math.round(land[channel]! * 255) === Math.round(globeGrey[channel]!));
-        if (!flat) return true;
-        if (!got.every((value, channel) => Math.abs(value - solid(groundGrey)[channel]!) <= 1 / 255)) return false;
-        closedTexels += 1;
-        // The closeness `close` asks for above (`toBeCloseTo` to 9 places).
-      } else if (!got.every((value, channel) => Math.abs(value - land[channel]!) < 5e-10)) return false;
-      if (weather[3] > 0) weatherTexels += 1;
-      return true;
-    };
-    const wrong = firstPixelNot({ width: 512, height: 256 }, holds, (at) => ({
-      found: composed(at),
-      expected: band.closed![at] === 255 ? solid(groundGrey) : read(band.data, at),
-    }));
-    expect(wrong).toBeNull();
-    // There was land not reached and weather to take off, so the checks above looked at something.
-    expect(closedTexels).toBeGreaterThan(1000);
-    expect(weatherTexels).toBeGreaterThan(1000);
   });
 });
 

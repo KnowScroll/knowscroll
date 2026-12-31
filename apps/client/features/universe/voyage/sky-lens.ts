@@ -37,8 +37,6 @@ const LENS_MIN_PX = 3;
 export interface LensMass {
   readonly id: string;
   readonly kind: 'system' | 'planet';
-  /** The system it belongs to (a planet's is its star's). */
-  readonly systemId: string;
   readonly x: number;
   readonly y: number;
   /** The group's radius on screen: a system's planets' orbits, a lone star's glow, a lone planet's globe. */

@@ -9,6 +9,7 @@ Playwright browser tests over the two web exports, `dist/` and `dist-gallery/`. 
 - The answers come from authored HTTP fixtures. A pass says nothing about dev or a real provider.
 - No retries, and `test.only` is refused. Fix a flaky test; do not add retries.
 - A test shares its machine, so nothing may need the browser to be fast. Wait for what the screen says, not for a moment of an animation.
+- Take `AxeBuilder` from `./axe`. It waits until nothing with words fades any more; axe reads half-faded text as low contrast, and `toBeVisible()` is true from the first frame of a fade.
 - No fixed waits. Wait with `expect(...)`, `expect.poll` or `waitForResponse`. `node scripts/fixed-waits.mjs` refuses new ones.
 - Use a browser only for what needs one. Put logic in a unit test.
 - The production export must not carry gallery or developer markers.

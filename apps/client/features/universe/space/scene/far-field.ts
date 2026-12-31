@@ -27,8 +27,6 @@ export interface FarField {
   readonly dispose: () => void;
 }
 
-const unit = (hex: string): readonly [number, number, number] => hexToUnit(hex);
-
 /**
  * One `THREE.Points` for every system of a map at scale (D-417): the cheap form of a system that is too far to see
  * its planets. Built from the definition in one pass and replaced whenever the systems change.
@@ -44,8 +42,8 @@ export function makeFarField(systems: readonly FarSystem[], context: SceneContex
   systems.forEach((system, at) => {
     position.set([system.x, 0, system.z], at * 3);
     const [near, far] = HAZE_COLOURS[system.family];
-    inner.set(unit(near), at * 3);
-    outer.set(unit(far), at * 3);
+    inner.set(hexToUnit(near), at * 3);
+    outer.set(hexToUnit(far), at * 3);
     calm[at] = system.calm ? 1 : 0;
     indexOf.set(system.id, at);
   });

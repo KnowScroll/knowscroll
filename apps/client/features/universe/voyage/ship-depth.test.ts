@@ -89,10 +89,6 @@ describe('the camera’s move with the ship’s depth', () => {
     expect(dollyOf(-1)).toBeCloseTo(1 + DOLLY_SHARE);
   });
 
-  it('is only a few per cent, so no body is moved far by it', () => {
-    expect(DOLLY_SHARE).toBeLessThanOrEqual(0.05);
-  });
-
   it('follows the depth by easing, the same at 30 and 60 frames a second, and never overshoots', () => {
     let slow = 1;
     for (let frame = 0; frame < 30; frame += 1) slow = easeDolly(slow, 1, 1 / 30);

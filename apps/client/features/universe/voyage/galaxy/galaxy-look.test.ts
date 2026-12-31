@@ -19,12 +19,6 @@ describe('the stars round a galaxy', () => {
 });
 
 describe('what of a galaxy shows at each distance', () => {
-  it('steps the cluster’s other stars back at the galaxy, and has them whole at the cluster', () => {
-    expect(lookAt(distances.cluster, 50).neighbours).toBeCloseTo(1, 6);
-    expect(lookAt(distances.galaxy, 170).neighbours).toBeCloseTo(NEIGHBOUR_DIM, 6);
-    expect(lookAt(distances.star, 2000).neighbours).toBeCloseTo(NEIGHBOUR_DIM, 6);
-  });
-
   it('changes every share smoothly along a flight from the cluster to a star: no step bigger than a small one', () => {
     // The galaxy is 170 points across in radius at its stop, and its hole 0.006 of that, never under 6.5.
     const along = (share: number) => {

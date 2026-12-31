@@ -28,7 +28,7 @@ jobs:
         id: trial
         run: |
           echo "workers=$(jq .workers .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
-          echo "shards=$(jq -c 'if .stress then ["old", "new"] else [range(1; .machines + 1)] end' .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
+          echo "shards=$(jq -c 'if .axe then ["old"] + [range(1; .machines + 1) | "axe\(.)"] elif .stress then ["old", "new"] else [range(1; .machines + 1)] end' .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Build the packages the web export bundles
@@ -86,12 +86,15 @@ jobs:
           monitor=$!
           code=0
           case "$SHARD" in
-            old/* | new/*)
-              [ "${SHARD%%/*}" = old ] && cp .github/stress-old/*.ts apps/client/e2e/
+            old/* | axe*)
               mkdir -p /tmp/ks-e2e-split-stress
+              part="${SHARD%%/*}"; part="${part#axe}"
+              if [ "$part" = old ]; then
+                cp .github/stress-old/*.ts apps/client/e2e/; tests=$(jq -r '.old | join(" ")' .github/trial-e2e.json); shard=
+              else tests=$(jq -r '.axe | join(" ")' .github/trial-e2e.json); shard="--shard=$part/$(jq .machines .github/trial-e2e.json)"; fi
+              # shellcheck disable=SC2086
               PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/ks-e2e-split-stress/result.json pnpm --filter @knowscroll/client exec playwright test \
-                -c e2e/playwright.config.ts --project=production --workers=4 --repeat-each=40 --reporter=list,json \
-                -g "$(jq -r .stress .github/trial-e2e.json)" || code=$?
+                -c e2e/playwright.config.ts --workers=4 --repeat-each="$(jq .repeat .github/trial-e2e.json)" $shard --reporter=list,json $tests || code=$?
               ;;
             *) pnpm --filter @knowscroll/client exec node e2e/split.mjs run "$SHARD" || code=$? ;;
           esac

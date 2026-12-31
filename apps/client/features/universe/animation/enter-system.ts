@@ -1,5 +1,5 @@
 import type { CameraPose } from '../space/camera-rig';
-import { clamp01, easeOut, lerp, logLerp, progress, rise, smootherstep, smoothstep } from './easing';
+import { easeOut, lerp, logLerp, progress, rise, smootherstep, smoothstep } from './easing';
 import { add, bezier, cameraBasis, length, mix, normalize, scale, sub, type Vec3 } from './vec3';
 
 /**
@@ -20,8 +20,6 @@ export const ENTER_SYSTEM = {
   rocketStart: 0.4,
   go: 2.55,
   parked: 4.4,
-  /** The tap ring opens over this long (0.5 to 0.6 s in the design). */
-  tapSeconds: 0.6,
 } as const;
 
 /** The design's U02 scene is this much bigger than the overview drawing; the rocket's offsets shrink by it. */
@@ -75,8 +73,6 @@ export interface EnterSystemChrome {
   readonly back: { opacity: number; offset: number };
   readonly title: { opacity: number; offset: number };
   readonly bottom: { opacity: number; offset: number };
-  /** One ring opens and fades where the system was touched. */
-  readonly tapRing: { opacity: number; scale: number };
 }
 
 export interface EnterSystemFrame {
@@ -131,9 +127,8 @@ function rocketPath(t: number, scene: EnterSystemScene): { position: Vec3; glide
   const ahead = toWorld(pose, FAR_OFFSET);
   const away = normalize([pose.position[0] - scene.dock[0], 0, pose.position[2] - scene.dock[2]]);
   const bendPoint = add(add(scene.dock, [0, APPROACH.up, 0]), scale(away, APPROACH.back));
-  const x = clamp01((t - ENTER_SYSTEM.go) / (ENTER_SYSTEM.parked - ENTER_SYSTEM.go));
   // It eases off, then makes a long glide in to park.
-  const glide = Math.pow(x * x * (3 - 2 * x), 0.7);
+  const glide = Math.pow(smoothstep(ENTER_SYSTEM.go, ENTER_SYSTEM.parked, t), 0.7);
   return { position: bezier(start, ahead, bendPoint, scene.dock, glide), glide };
 }
 
@@ -159,14 +154,12 @@ function rocketAt(t: number, scene: EnterSystemScene): RocketFrame {
 }
 
 export function chromeAt(t: number): EnterSystemChrome {
-  const ring = clamp01(t / ENTER_SYSTEM.tapSeconds);
   return {
     overviewOpacity: 1 - smoothstep(0.05, 0.45, t),
     labelsOpacity: smoothstep(4.3, 4.9, t),
     back: rise(t, 4.35, 4.85, -8),
     title: rise(t, 4.5, 5.0, 10),
     bottom: rise(t, 4.6, 5.1, 10),
-    tapRing: { opacity: t < ENTER_SYSTEM.tapSeconds ? 0.9 * (1 - ring) : 0, scale: 1 + 2.2 * easeOut(ring) },
   };
 }
 
