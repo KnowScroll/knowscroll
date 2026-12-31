@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import type { FeatureName } from '@knowscroll/contracts';
 import type { AccountScope } from '@knowscroll/client-core';
-import { destinations, type DestinationEntry } from '@knowscroll/ui';
+import { destinations, type Destination, type DestinationEntry } from '@knowscroll/ui';
 import { useAccountAccess, type AccountAccess } from '../../providers/account-access';
 import { featureOfPart, featureOfTab, type Part } from './feature-parts';
 
@@ -47,4 +47,13 @@ export function useTabs(): readonly DestinationEntry[] | undefined {
         return feature === undefined || access.features[feature] !== 'hidden';
       });
   }
+}
+
+/** Whether a tab opens the page that says it is on its way, which is dark whatever the tab's own screens are. */
+export function useTabWaits(): (tab: Destination) => boolean {
+  const access = useAccountAccess();
+  return (tab) => {
+    const feature = featureOfTab(tab);
+    return feature !== undefined && access.status === 'known' && access.features[feature] === 'coming';
+  };
 }

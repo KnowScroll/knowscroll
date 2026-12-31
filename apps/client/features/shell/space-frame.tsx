@@ -4,15 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space } from '@knowscroll/design-tokens';
 import { useDisplay, type Destination } from '@knowscroll/ui';
-import { destinationHref, FloatingTabBar, PrimaryRail, railWidth, usesRail } from '../shell/app-navigation';
+import { destinationHref, FloatingTabBar, PrimaryRail, railWidth, usesRail } from './app-navigation';
 
 /**
- * A friend's universe keeps the primary navigation (U06): the floating tab bar on phones and the rail on
- * tablets and desktops, with Universe current, because the visit is still a place in the Universe tab. The
- * visit is not a tab route, so it draws the bar itself, as Talk's thread pages draw the rail. It carries no unread
- * dot: a visit reads only the friend's list, never the person's own inbox.
+ * A dark page outside the tab navigator that keeps the primary navigation (U06): a friend's universe, which is still a place in the
+ * Universe tab, and the "coming" pages. It is not a tab route, so it draws the bar itself, as Talk's thread pages draw the rail: the
+ * floating tab bar on phones and the rail on tablets and desktops. It carries no unread dot, because it never reads the inbox.
  */
-export function VisitFrame({ children }: { readonly children: ReactNode }) {
+export function SpaceFrame({ tab, children }: { readonly tab: Destination; readonly children: ReactNode }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { breakpoint } = useDisplay();
@@ -23,7 +22,7 @@ export function VisitFrame({ children }: { readonly children: ReactNode }) {
       <View style={[styles.main, railed ? { marginLeft: railWidth(breakpoint) + insets.left } : null]}>{children}</View>
       {railed ? (
         <PrimaryRail
-          active="universe"
+          active={tab}
           accountCurrent={false}
           tone="space"
           mark="dot"
@@ -32,7 +31,7 @@ export function VisitFrame({ children }: { readonly children: ReactNode }) {
           onSelect={select}
         />
       ) : (
-        <FloatingTabBar active="universe" onSelect={select} tone="space" unread={false} mark="glass" insets={insets} />
+        <FloatingTabBar active={tab} onSelect={select} tone="space" unread={false} mark="glass" insets={insets} />
       )}
     </View>
   );

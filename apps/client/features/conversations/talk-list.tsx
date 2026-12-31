@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { inboxRowView, threadRowView, type AccountScope } from '@knowscroll/client-core';
 import { layout, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, StateBlock, TalkGroup, TalkListLoading, useTalkTheme } from '@knowscroll/ui';
+import { ComingInTalk } from '../access/coming-in-talk';
+import { useShows } from '../access/shown';
 import { MatchInviteCard } from '../rooms/match-invite-card';
 import { RoomRow } from '../rooms/room-row';
 import { useMatchInvites } from '../rooms/use-matching';
@@ -80,15 +82,16 @@ export function TalkList({
 }) {
   const look = useTalkListLook();
   const { danger } = useTalkTheme();
+  const shows = useShows();
   if (lists.state === 'loading')
     return (
       <TalkListLoading
         label="Loading your chats"
         level={level}
         groups={[
-          { label: 'Threads', rows: 2 },
+          ...(shows('read:threads') ? [{ label: 'Threads', rows: 2 }] : []),
           { label: 'People', rows: 3 },
-          { label: 'Rooms', rows: 2 },
+          ...(shows('read:rooms') ? [{ label: 'Rooms', rows: 2 }] : []),
         ]}
       />
     );
@@ -104,7 +107,13 @@ export function TalkList({
         />
       </View>
     );
-  if (lists.state === 'empty') return empty;
+  if (lists.state === 'empty')
+    return (
+      <>
+        {empty}
+        <ComingInTalk />
+      </>
+    );
   return (
     <View style={styles.list}>
       {lists.failed ? (
@@ -155,6 +164,7 @@ export function TalkList({
         level={level}
         rows={lists.rooms.map((item) => ({ key: item.room.roomId, row: <RoomRow item={item} /> }))}
       />
+      <ComingInTalk />
     </View>
   );
 }

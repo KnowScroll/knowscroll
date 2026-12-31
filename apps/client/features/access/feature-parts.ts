@@ -1,4 +1,5 @@
 import type { FeatureName } from '@knowscroll/contracts';
+import { content, space } from '@knowscroll/design-tokens';
 import type { Destination } from '@knowscroll/ui';
 import type { SettingsPageEntry } from '../account/settings-pages';
 
@@ -40,6 +41,8 @@ export interface FeatureParts {
   readonly tab?: Destination;
   /** The addresses of its screens, as `shell/route-map.test.ts` writes them. An address below one of them belongs to it too. */
   readonly screens: readonly string[];
+  /** The colour its screens stand on, for the moment in which it is not known yet whether they are there. */
+  readonly ground: string;
   /** There only while the person has the feature. */
   readonly parts: readonly Part[];
 }
@@ -51,16 +54,19 @@ export interface FeatureParts {
 export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
   reels: {
     screens: ['/reel/[assetId]'],
+    ground: space.s0,
     parts: ['button:format', 'keys:format', 'keys:video', 'list:reels'],
   },
   universe: {
     tab: 'universe',
     screens: ['/universe', '/visit/[handle]'],
+    ground: space.s0,
     parts: ['button:your_universe', 'button:visit', 'keys:universe'],
   },
   talk: {
     tab: 'conversations',
     screens: ['/conversations'],
+    ground: space.s0,
     parts: [
       'read:chats',
       'button:talk',
@@ -73,10 +79,12 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
   },
   threads: {
     screens: ['/threads'],
+    ground: space.s0,
     parts: ['read:threads', 'share:thread', 'share:moment', 'keys:moment', 'start:thread'],
   },
   rooms: {
     screens: ['/rooms', '/account/matching'],
+    ground: content.paper,
     parts: [
       'read:rooms',
       'read:matching',
@@ -89,6 +97,13 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
     ],
   },
 };
+
+/** The address of a route file or a navigator's route name: groups like `(tabs)`, `index` and `_layout` are not part of it. */
+export const screenAddress = (route: string): string =>
+  `/${route
+    .split('/')
+    .filter((part) => part !== '' && part !== 'index' && part !== '_layout' && !/^\(.*\)$/.test(part))
+    .join('/')}`;
 
 const features = Object.entries(FEATURE_PARTS) as readonly (readonly [FeatureName, FeatureParts])[];
 

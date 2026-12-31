@@ -63,12 +63,12 @@ function SignedInAccess({ scope, children }: { readonly scope: AccountScope; rea
     });
     return () => front.remove();
   }, [refetch]);
-  const remembered = useMemo(() => lastAnswer(scope), [scope]);
   const access = useMemo((): AccountAccess => {
-    const known = answerOf(data) ?? remembered;
+    // A read that fails later leaves the last answer as it is: only an answer changes what the person sees.
+    const known = answerOf(data) ?? lastAnswer(scope);
     if (known !== undefined) return known;
     return failureCount > 0 ? { status: 'failed', askAgain: () => void refetch() } : { status: 'unknown' };
-  }, [data, remembered, failureCount, refetch]);
+  }, [data, scope, failureCount, refetch]);
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 

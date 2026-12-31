@@ -71,6 +71,7 @@ describe('route map', () => {
         '/recover',
         '/redeem',
         '/reel/[assetId]',
+        '/rooms',
         '/rooms/join',
         '/rooms/[roomId]',
         '/rooms/[roomId]',

@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { content, layout, type Breakpoint } from '@knowscroll/design-tokens';
 import { destinations, NavRail, TabBar, TalkGround, useDisplay, useTalkTheme, type Destination } from '@knowscroll/ui';
 import { useAccountInitial, useAccountScopeIfPresent } from '../../providers/account-scope';
-import { useTabs } from '../access/shown';
+import { useTabs, useTabWaits } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 
 type NavigationTone = 'paper' | 'space' | 'daylight';
@@ -44,7 +44,13 @@ export function AppNavigation({ state, navigateToTab, insets }: BottomTabBarProp
   const active = asDestination(routeName);
   // Talk's navigation stands on Talk's ground: the dark sky, or Daylight (D-154, D-503).
   const talkTone = useTalkTheme().name === 'sky' ? 'space' : 'daylight';
-  const tone = routeName === 'universe' ? 'space' : routeName === 'conversations' ? talkTone : 'paper';
+  const waits = useTabWaits();
+  const tone =
+    routeName === 'universe' || (active !== null && waits(active))
+      ? 'space'
+      : routeName === 'conversations'
+        ? talkTone
+        : 'paper';
   const select = (destination: Destination) => {
     const route = state.routes.find((candidate) => candidate.name === destination);
     if (route !== undefined) navigateToTab(route.key);

@@ -1,0 +1,156 @@
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useState, type ReactNode } from 'react';
+import { AppState, Text, TextInput, type AppStateStatus } from 'react-native';
+import { createAccountScopeManager, memoryStore, type AccountScope, type KeyValueStore } from '@knowscroll/client-core';
+import { AccountAccessProvider, useAccountAccess } from './account-access';
+import { AccountScopeProvider } from './account-scope';
+
+/** What the person may use, over a labelled fixture `fetch`: the states before, after and without an answer. */
+const account = (last: 'a' | 'b') => ({
+  accountId: `0199a000-0000-7000-8000-00000000000${last}`,
+  universeId: `0199a000-0000-7000-8000-0000000000a${last}`,
+  privacyEpoch: 1,
+  email: `${last}@access.test`,
+});
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const answer = (features: Record<string, string>) =>
+  json(200, { version: 'account-access.v1', admin: false, features });
+
+/** What stays on the device when the app is closed without signing out: the scope never ended, so nothing was purged. */
+function copyOf(store: KeyValueStore): KeyValueStore {
+  const copy = memoryStore();
+  for (const key of store.keys()) copy.setItem(key, store.getItem(key) ?? '');
+  return copy;
+}
+
+function Told() {
+  const access = useAccountAccess();
+  return (
+    <>
+      <Text testID="told">{access.status === 'known' ? JSON.stringify(access.features) : access.status}</Text>
+      {access.status === 'failed' ? <Text onPress={access.askAgain}>again</Text> : null}
+    </>
+  );
+}
+
+/** A part of Talk that somebody is writing in: it is there only while the answer says so. */
+function Draft() {
+  const access = useAccountAccess();
+  const [text, setText] = useState('');
+  if (access.status !== 'known' || access.features.talk !== 'on') return null;
+  return <TextInput accessibilityLabel="draft" value={text} onChangeText={setText} />;
+}
+
+async function mount(store: KeyValueStore, asks: () => Promise<Response>, who: 'a' | 'b' = 'a', children?: ReactNode) {
+  const manager = createAccountScopeManager({
+    baseUrl: 'https://api.access.test',
+    platform: 'web',
+    store,
+    newQueryClient: () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } }),
+    fetch: (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/v1/account/access') return asks();
+      if (pathname === '/auth/session')
+        return Promise.resolve(
+          json(200, { account: account(who), client: 'web', expiresAt: '2027-11-18T00:00:00.000Z' }),
+        );
+      return Promise.resolve(json(404, {}));
+    },
+  });
+  await render(
+    <AccountScopeProvider manager={manager}>
+      <AccountAccessProvider>
+        <Told />
+        {children}
+      </AccountAccessProvider>
+    </AccountScopeProvider>,
+  );
+  return manager;
+}
+const told = () => screen.getByTestId('told').props['children'] as string;
+
+describe('what the person may use', () => {
+  it('is unknown until the server answers, and a feature the answer does not name is on', async () => {
+    let give!: (response: Response) => void;
+    await mount(memoryStore(), () => new Promise((resolve) => (give = resolve)));
+    await waitFor(() => expect(told()).toBe('unknown'));
+    await act(() => give(answer({ talk: 'coming', rooms: 'hidden' })));
+    await waitFor(() => expect(told()).not.toBe('unknown'));
+    expect(JSON.parse(told())).toEqual({
+      reels: 'on',
+      universe: 'on',
+      talk: 'coming',
+      threads: 'on',
+      rooms: 'hidden',
+    });
+  });
+
+  it('is never "on" when the first answer fails, and can be asked for again', async () => {
+    const asks = jest.fn(() => Promise.resolve(json(503, {})));
+    await mount(memoryStore(), asks);
+    await waitFor(() => expect(told()).toBe('failed'));
+    asks.mockImplementation(() => Promise.resolve(answer({ talk: 'hidden' })));
+    await fireEvent.press(screen.getByText('again'));
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'hidden', reels: 'on' }));
+  });
+
+  it('starts from the last answer of that account when the server cannot be asked', async () => {
+    const store = memoryStore();
+    await mount(store, () => Promise.resolve(answer({ talk: 'coming' })));
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'coming' }));
+    const kept = copyOf(store);
+    await screen.unmount();
+    await mount(kept, () => Promise.resolve(json(503, {})));
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'coming' }));
+  });
+
+  it('never gives one account the answer of another', async () => {
+    const store = memoryStore();
+    await mount(store, () => Promise.resolve(answer({ talk: 'coming' })));
+    await waitFor(() => expect(told()).toContain('coming'));
+    const kept = copyOf(store);
+    await screen.unmount();
+    await mount(kept, () => Promise.resolve(json(503, {})), 'b');
+    await waitFor(() => expect(told()).toBe('failed'));
+  });
+
+  it('keeps the last answer, and what is open and being written, while later reads fail, until there is an answer again', async () => {
+    const asks = jest.fn(() => Promise.resolve(answer({ talk: 'on', rooms: 'coming' })));
+    const manager = await mount(memoryStore(), asks, 'a', <Draft />);
+    await waitFor(() => expect(screen.queryByLabelText('draft')).not.toBeNull());
+    await fireEvent.changeText(screen.getByLabelText('draft'), 'half a sentence');
+    const before = told();
+    const { scope } = manager.getState() as { scope: AccountScope };
+    // A reconnect of the hint socket marks every read of the scope as old (`account-scope-socket.ts`).
+    const reconnect = () => act(() => scope.queryClient.invalidateQueries());
+
+    asks.mockImplementation(() => Promise.resolve(json(503, {})));
+    for (let failed = 1; failed <= 3; failed += 1) {
+      await reconnect();
+      expect(asks).toHaveBeenCalledTimes(1 + failed);
+      expect(told()).toBe(before);
+      expect(screen.getByLabelText('draft')).toHaveDisplayValue('half a sentence');
+    }
+    asks.mockImplementation(() => Promise.resolve(answer({ talk: 'on', rooms: 'on' })));
+    await reconnect();
+    expect(JSON.parse(told())).toMatchObject({ talk: 'on', rooms: 'on' });
+    expect(screen.getByLabelText('draft')).toHaveDisplayValue('half a sentence');
+  });
+
+  it('is asked again when the app comes to the front', async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+      listeners.push(listener);
+      return { remove: () => undefined };
+    });
+    const asks = jest.fn(() => Promise.resolve(answer({ talk: 'coming' })));
+    await mount(memoryStore(), asks);
+    await waitFor(() => expect(told()).toContain('coming'));
+    asks.mockImplementation(() => Promise.resolve(answer({})));
+    await act(() => listeners.forEach((listener) => listener('active')));
+    await waitFor(() => expect(told()).not.toContain('coming'));
+    listen.mockRestore();
+  });
+});
