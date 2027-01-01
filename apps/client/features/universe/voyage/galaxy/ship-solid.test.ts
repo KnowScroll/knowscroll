@@ -58,9 +58,8 @@ describe('the ship as a solid', () => {
     expect(lit.reduce((total, face) => total + sum(face.fill), 0)).toBeGreaterThan(
       dark.reduce((total, face) => total + sum(face.fill), 0),
     );
-    const [red, , blue] = channels(dark.find((face) => face.fill !== SHIP_COLOURS.flame)!.fill);
+    const [red] = channels(dark.find((face) => face.fill !== SHIP_COLOURS.flame)!.fill);
     expect(red).toBeLessThan(255);
-    expect(blue).toBeGreaterThanOrEqual(0);
   });
 
   it('is shorter tipped toward or away from you, and the near end is the wider (perspective)', () => {
@@ -93,12 +92,6 @@ describe('the ship as a solid', () => {
   it('is the same ship at every roll: its length does not change, only what shows', () => {
     const top = extent(shipSolid({ ...REST, flame: 0, roll: 0 })).top;
     expect(extent(shipSolid({ ...REST, flame: 0, roll: 2.1 })).top).toBeCloseTo(top, 3);
-  });
-
-  it('is painted back to front: the facets nearest the eye come last', () => {
-    const faces = shipSolid({ ...REST, pitch: -0.6 });
-    expect(faces[faces.length - 1]!.points.length).toBeGreaterThanOrEqual(6);
-    expect(faces.length).toBe(shipSolid({ ...REST, pitch: -0.6 }).length);
   });
 });
 

@@ -54,9 +54,8 @@ describe('the opened region under a point of the ground', () => {
       if (regionAtBand(asRegion, new Set(['closed']), at) !== 'closed') continue;
       unreachedLand += 1;
       const result = regionAtBand(chart, named, at);
-      // Where an opened region's own land overlaps it the opened region is named; anywhere else, nothing.
+      // Where an opened region's own land overlaps it the opened region is named.
       if (result !== null) expect(named.has(result)).toBe(true);
-      else expect(result).toBeNull();
     }
     expect(unreachedLand).toBeGreaterThan(0);
     // With no region formed at all, no point of any land is named, whatever the screen is told it may name.

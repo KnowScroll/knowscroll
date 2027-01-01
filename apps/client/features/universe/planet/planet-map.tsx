@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { G, Path, Text as SvgText } from 'react-native-svg';
 import { fontFamily } from '@knowscroll/design-tokens';
@@ -9,6 +9,7 @@ import { BodyTarget, SceneLayer } from '../scene-parts';
 import type { UniverseFrame } from '../universe-camera';
 import type { Size } from '../universe-layout';
 import { boxOfFormed, boxOfLoops, mapView, namePillTop, NAME_PILL_HEIGHT, toScreen, type MapView } from './map-camera';
+import { HereMarker } from './here-marker';
 import { MapClouds, MapLand } from './map-ground';
 import type { PlanetPalette } from './planet-palette';
 import { loopsToPath } from './svg-paths';
@@ -87,43 +88,6 @@ function ScreenName({ x, y, text, opacity = 1 }: { x: number; y: number; text: s
 }
 
 const pillWidth = (text: string) => Math.ceil(text.length * 8.4 + 44);
-
-/** The orange dot of "you were here", with a ripple unless motion is reduced. */
-function HereMarker({ x, y, reducedMotion }: { x: number; y: number; reducedMotion: boolean }) {
-  const [ripple] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (reducedMotion) {
-      ripple.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.timing(ripple, {
-        toValue: 1,
-        duration: 2600,
-        easing: (t) => 1 - (1 - t) * (1 - t),
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reducedMotion, ripple]);
-  return (
-    <View pointerEvents="none" style={[styles.marker, { left: x - 13, top: y - 13 }]}>
-      <Animated.View
-        style={[
-          styles.ripple,
-          {
-            opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
-            transform: [{ scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.4] }) }],
-          },
-        ]}
-      />
-      <View style={styles.markerDot}>
-        <View style={styles.markerCore} />
-      </View>
-    </View>
-  );
-}
 
 /** A cream pill beside a region's name: "Deployment · you were here". */
 function HerePill({ x, y, text, width }: { x: number; y: number; text: string; width: number }) {
@@ -305,26 +269,6 @@ function SelectedName({
 }
 
 const styles = StyleSheet.create({
-  marker: { position: 'absolute', width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-  ripple: {
-    position: 'absolute',
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: '#ffffff',
-  },
-  markerDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: HERE_ORANGE,
-    borderWidth: 2.5,
-    borderColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerCore: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: '#ffffff' },
   herePill: {
     position: 'absolute',
     height: 30,

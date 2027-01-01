@@ -106,12 +106,6 @@ export const OPEN_GONE_AT = 2.4;
  * thinning from a half as far again, gone at twice as far again.
  */
 
-/** A mirror of the shader's rule for one point, `depth` radii of the supercluster from the camera: 0 to 1. */
-export const fadeAt = (depth: number, stopRadii: number = REFERENCE_DEPTH): number => {
-  const scale = stopRadii / REFERENCE_DEPTH;
-  return smooth(NEAR_FROM, NEAR_FULL, depth) * (1 - smooth(FAR_FROM * scale, FAR_GONE * scale, depth));
-};
-
 /** How open a cluster is, 0 to 1, with the camera `distance` from its centre and its stop `stopDistance` from it. */
 export const openness = (distance: number, stopDistance: number): number =>
   1 - smooth(OPEN_WHOLE_AT * stopDistance, OPEN_GONE_AT * stopDistance, distance);
@@ -146,7 +140,7 @@ export interface GroupsFrame {
   readonly stateOf: (id: string) => GroupState;
   /** The share of the points drawn, 0 to 1, by rank: a far or small supercluster may keep fewer. 1 when left out. */
   readonly keep?: number;
-  /** How many radii of a supercluster the camera stands from it at its stop (see {@link fadeAt}); left out, the layer's own. */
+  /** How many radii of a supercluster the camera stands from it at its stop; left out, the layer's own. */
   readonly stopRadii?: number;
   /** How wide a supercluster is drawn at its stop on this screen, over the mock's phone (`stopScaleOf`); left out, 1. */
   readonly stopScale?: number;

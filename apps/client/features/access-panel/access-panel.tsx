@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePreventRemove, useRouter } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccountScope } from '@knowscroll/client-core';
@@ -30,11 +30,13 @@ function Tab({
   title,
   chosen,
   wide,
+  place,
   onPress,
 }: {
   readonly title: string;
   readonly chosen: boolean;
   readonly wide: boolean;
+  readonly place: Ref<HostInstance> | undefined;
   readonly onPress: () => void;
 }) {
   const look = usePanelLook();
@@ -42,6 +44,7 @@ function Tab({
   return (
     <Pressable
       {...focus.props}
+      ref={place}
       role="button"
       aria-pressed={chosen}
       onPress={onPress}
@@ -119,6 +122,7 @@ function Panel({ scope, overview }: { readonly scope: AccountScope; readonly ove
   });
   /** What had the focus last on the page above the bar. */
   const lastPlace = useRef<HostInstance>(null);
+  const tabPlace = useRef<HostInstance>(null);
   return (
     <View style={styles.ground}>
       <View
@@ -132,7 +136,14 @@ function Panel({ scope, overview }: { readonly scope: AccountScope; readonly ove
           tabs={
             <View role="group" aria-label="Pages" style={[styles.tabs, { backgroundColor: look.sunken }]}>
               {PAGES.map(({ id, title }) => (
-                <Tab key={id} title={title} chosen={id === page} wide={wide} onPress={() => setPage(id)} />
+                <Tab
+                  key={id}
+                  title={title}
+                  chosen={id === page}
+                  wide={wide}
+                  place={id === page ? tabPlace : undefined}
+                  onPress={() => setPage(id)}
+                />
               ))}
             </View>
           }
@@ -152,6 +163,7 @@ function Panel({ scope, overview }: { readonly scope: AccountScope; readonly ove
         leaving={leaving?.edit === editing.unsaved ? leaving : undefined}
         onStay={() => setLeaving(undefined)}
         lastPlace={lastPlace}
+        tabPlace={tabPlace}
         onHeight={setCovered}
       />
     </View>

@@ -78,6 +78,8 @@ export interface AccessEditing {
 }
 
 const noImpact: AccessImpact = [];
+/** While a look-up waits nobody can be added and nothing saved, so it ends by itself. */
+const LOOK_UP_ENDS_AFTER_MS = 10_000;
 
 function editOf(wish: Wish | undefined): AccessEdit | undefined {
   if (wish === undefined) return undefined;
@@ -177,11 +179,15 @@ export function useAccessEdit(scope: AccountScope, latest: AccessOverview): Acce
     const ended = (now: State): State => (now.looking === id ? { ...now, looking: undefined } : now);
     update((now) => ({ ...now, looking: id }));
     let found: FoundAccessPerson;
+    const request = new AbortController();
+    const timer = setTimeout(() => request.abort(), LOOK_UP_ENDS_AFTER_MS);
     try {
-      found = await scope.api.operator.access.find({ who });
+      found = await scope.api.operator.access.find({ who }, { signal: request.signal });
     } catch {
       update(ended);
       return { status: 'unanswered' };
+    } finally {
+      clearTimeout(timer);
     }
     if (found.status === 'nobody') {
       update(ended);

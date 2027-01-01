@@ -185,8 +185,6 @@ export interface GroupField {
   readonly slots: Float32Array;
   readonly count: number;
   readonly shape: GroupShape;
-  /** How many points of each kind: thread dots, clumps (each a glow and {@link CLUMP_DOTS} dots), smudges (each a glow and {@link SMUDGE_DOTS_EACH} dots). */
-  readonly parts: { readonly threadPoints: number; readonly clumps: number; readonly smudges: number };
   /** Every cluster place the structure runs a thread through, on the ground: the six slots, then any place past them. */
   readonly places: readonly (readonly [number, number, number])[];
 }
@@ -524,7 +522,6 @@ export function groupField(id: string, clusters: readonly ClusterPlace[]): Group
     slots,
     count,
     shape,
-    parts: { threadPoints: THREAD_POINTS, clumps: clumps.length, smudges: smudgeAt.length },
     places,
   };
 }

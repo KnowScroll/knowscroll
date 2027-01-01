@@ -149,6 +149,6 @@ function useFadingLine(line: string | null, reducedMotion: boolean): { text: str
 }
 
 const styles = StyleSheet.create({
-  flightLine: { position: 'absolute', left: spacing[4], right: spacing[4] },
+  flightLine: { position: 'absolute' },
   flightWords: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
 });

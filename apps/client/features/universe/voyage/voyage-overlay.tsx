@@ -18,7 +18,8 @@ import { NameFadeIn, type FadedNames } from './name-fade';
 import type { Point } from './outer/friend-field';
 import { placeNames, writtenName } from './place-names';
 import { onStage, placeTargets, type Box } from './rail-stops';
-import { NAME_LEAST, nameOpacity, smoothStep } from './screen-effects';
+import { smooth } from '../space/paint';
+import { NAME_LEAST, nameOpacity } from './screen-effects';
 import { SceneEffects, type ScreenEffects } from './screen-layers';
 import { CommonSky, SearchSky, type SearchAnswer } from './search-sky';
 import type { StageRoom } from './stage-room';
@@ -124,7 +125,7 @@ export function VoyageOverlay({
   // off), and its button stays.
   // As the camera climbs to the web and the bodies shrink away, names (and the stations' pictures) go with them: a name is
   // never full size beside a sun that is not.
-  const kept = smoothStep(BODIES_NAMED_FROM, BODIES_NAMED_FULL, bodies);
+  const kept = smooth(BODIES_NAMED_FROM, BODIES_NAMED_FULL, bodies);
   const smallStars = STOPS[stop].smallStarsNamed === true;
   const fades = new Map(
     shown.map((anchor) => [anchor.id, nameOpacity(anchor.kind, anchor.radiusPx, smallStars) * kept]),

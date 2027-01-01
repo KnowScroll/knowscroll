@@ -89,7 +89,7 @@ export function Reveal({
       pointerEvents={inert ? 'none' : 'box-none'}
       aria-hidden={inert}
       importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
-      style={[styles.reveal, style, { opacity, transform: [{ translateY: offset }] }]}
+      style={[style, { opacity, transform: [{ translateY: offset }] }]}
     >
       {children}
     </Animated.View>
@@ -136,7 +136,6 @@ export function TapRing({
 const RING_SIZE = 30;
 
 const styles = StyleSheet.create({
-  reveal: {},
   ring: {
     position: 'absolute',
     left: 0,

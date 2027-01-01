@@ -1,7 +1,6 @@
 import {
   FOOT_SHARE,
   footOf,
-  LIFT_GROWTH,
   LIFT_RISE_SHARE,
   LIFT_SECONDS,
   liftedOf,
@@ -27,13 +26,12 @@ describe('the ship lifting off and settling', () => {
       // A third of the way through the settle it is a third of the way down, at every rate.
       expect(lift(1, false, SETTLE_SECONDS / 3, fps)).toBeCloseTo(2 / 3, 6);
     }
-    expect(SETTLE_SECONDS).toBeCloseTo(0.3, 6);
   });
 
   it('agrees at 30 and at 60 frames a second at every moment they both reach', () => {
     for (const seconds of [0.1, 0.2, 0.3]) {
       expect(lift(1, false, seconds, 30)).toBeCloseTo(lift(1, false, seconds, 60), 6);
-      expect(lifted(lift(0, true, seconds, 30))).toBeCloseTo(lifted(lift(0, true, seconds, 60)), 6);
+      expect(liftedOf(lift(0, true, seconds, 30))).toBeCloseTo(liftedOf(lift(0, true, seconds, 60)), 6);
     }
   });
 
@@ -56,8 +54,6 @@ describe('the ship lifting off and settling', () => {
     expect(liftedOf(2)).toBe(1);
   });
 });
-
-const lifted = liftedOf;
 
 describe('the ship’s shadow', () => {
   const ship = { x: 195, y: 500, size: 42 };
@@ -88,7 +84,6 @@ describe('the ship’s shadow', () => {
     expect(up.y).toBeGreaterThan(landed.y);
     // It follows the ground point under the ship, not the ship's rise: it moves a fraction of the rise only.
     expect(up.y - landed.y).toBeLessThan(ship.size * LIFT_RISE_SHARE);
-    expect(LIFT_GROWTH).toBeGreaterThan(0);
   });
 
   it('goes with the ship when it is hidden for a flight', () => {

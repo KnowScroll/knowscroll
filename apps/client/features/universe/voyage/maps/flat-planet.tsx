@@ -1,8 +1,10 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Platform, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { memo, useId, useMemo, useRef, type ComponentRef } from 'react';
+import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { fontFamily, universe } from '@knowscroll/design-tokens';
+import { fontFamily } from '@knowscroll/design-tokens';
 import type { Chart, ChartedCell, GlobeWorld } from '@knowscroll/scene-core';
+import { HERE_SIZE, HereMarker } from '../../planet/here-marker';
+import { GasBands } from '../../planet/planet-globe';
 import type { PlanetPalette } from '../../planet/planet-palette';
 import { loopsToPath } from '../../planet/svg-paths';
 import { mixRgb } from '../../space/paint';
@@ -36,8 +38,6 @@ const GREY_MIX = 0.86;
 const NAME_POINTS = 12;
 /** How far dimmed regions are faded in a region's own map. */
 const DIMMED = 0.4;
-/** The "you were here" dot across, in layout points. */
-const HERE_SIZE = 26;
 /** The grey path is stroked in its own colour this wide, so two pieces that overlap by a sliver do not leave a hairline hole under the even-odd rule. */
 const GREY_OVERLAP = 1;
 
@@ -50,23 +50,6 @@ const channels = (hex: string) =>
 export function greyOf(palette: PlanetPalette): string {
   const [red, green, blue] = mixRgb(channels(palette.land[0]), channels(palette.grey[0]), GREY_MIX);
   return `#${channel(red)}${channel(green)}${channel(blue)}`;
-}
-
-/** Soft horizontal bands of a gas giant, as `planet-globe.tsx` draws them (not exported there). */
-function GasBands({ bands }: { bands: readonly string[] }) {
-  return (
-    <>
-      {/* The first band runs up to the top edge, as the texture's does: a gas giant has no sea above it. */}
-      <Rect x={-60} y={-20} width={BAND_WIDTH + 120} height={40} fill={bands[0]} />
-      {Array.from({ length: 9 }, (_, row) => {
-        const y = row * 40;
-        let path = `M-60 ${y}`;
-        for (let step = 0; step < 11; step++)
-          path += `Q${-60 + step * 60 + 30} ${y + (step % 2 ? 9 : -9)} ${-60 + step * 60 + 60} ${y}`;
-        return <Path key={row} d={`${path}V${y + 44}H-60Z`} fill={bands[row % bands.length]} />;
-      })}
-    </>
-  );
 }
 
 /**
@@ -170,7 +153,13 @@ const Land = memo(function Land({ world, chart, palette, clips, focusId }: LandP
           <G transform={`translate(${turn * BAND_WIDTH} 0)`}>
             {/* A little wider than the band: the stretch a turn owns may reach a fraction of a point past its edge. */}
             <Rect x={-2} y={0} width={BAND_WIDTH + 4} height={BAND_HEIGHT} fill={`url(#${id}sea)`} />
-            {palette.bands ? <GasBands bands={palette.bands} /> : null}
+            {palette.bands ? (
+              <>
+                {/* The first band runs up to the top edge, as the texture's does: a gas giant has no sea above it. */}
+                <Rect x={-60} y={-20} width={BAND_WIDTH + 120} height={40} fill={palette.bands[0]} />
+                <GasBands bands={palette.bands} />
+              </>
+            ) : null}
             <Path d={loopsToPath(world.shallowWide)} fill={palette.shallow} opacity={0.35} fillRule="evenodd" />
             <Path d={loopsToPath(world.shallow)} fill={palette.foam} opacity={0.35} fillRule="evenodd" />
             {palette.glowCoast ? <Path d={coast} fill="none" stroke="#ffb03a" strokeWidth={6} opacity={0.8} /> : null}
@@ -229,50 +218,6 @@ function Name({ x, y, text, size, ink }: { x: number; y: number; text: string; s
   );
 }
 
-/** The orange dot of "you were here", with a ripple unless motion is reduced. */
-function HereMarker({ x, y, reducedMotion }: { x: number; y: number; reducedMotion: boolean }) {
-  const [ripple] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (reducedMotion) {
-      ripple.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.timing(ripple, {
-        toValue: 1,
-        duration: 2600,
-        easing: (t) => 1 - (1 - t) * (1 - t),
-        // The web has no native driver: it warns and animates in JavaScript either way.
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reducedMotion, ripple]);
-  return (
-    <View
-      testID="flat-planet-here"
-      pointerEvents="none"
-      style={[styles.marker, { left: x - HERE_SIZE / 2, top: y - HERE_SIZE / 2 }]}
-    >
-      {reducedMotion ? null : (
-        <Animated.View
-          style={[
-            styles.ripple,
-            {
-              opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
-              transform: [{ scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.4] }) }],
-            },
-          ]}
-        />
-      )}
-      <View style={styles.markerDot}>
-        <View style={styles.markerCore} />
-      </View>
-    </View>
-  );
-}
-
 export interface FlatPlanetProps {
   readonly world: GlobeWorld;
   readonly chart: Chart;
@@ -327,7 +272,6 @@ export function FlatPlanet({
         : null,
     [chart, names, fontUnits, focusId, hereCell, scale],
   );
-  // In a region's own map the dot stands on the region's own point, which may be past the seam, where the crop is.
   const layer = useRef<ComponentRef<typeof View>>(null);
   /** The region a tap at (`x`, `y`) points of the drawing chooses, if any. */
   const chooseAt = (x: number, y: number) => {
@@ -349,6 +293,7 @@ export function FlatPlanet({
     else if (Number.isFinite(pageX) && Number.isFinite(pageY))
       layer.current?.measureInWindow((left, top) => chooseAt(pageX - left, pageY - top));
   };
+  // In a region's own map the dot stands on the region's own point, which may be past the seam, where the crop is.
   const herePoint = useMemo(() => {
     if (hereCell === undefined) return undefined;
     const point = plan === null ? centreOfCell(hereCell, BAND_WIDTH) : plan.marker;
@@ -382,30 +327,9 @@ export function FlatPlanet({
           testID="flat-planet-press"
         />
       )}
-      {herePoint === undefined ? null : <HereMarker x={herePoint.x} y={herePoint.y} reducedMotion={reducedMotion} />}
+      {herePoint === undefined ? null : (
+        <HereMarker testID="flat-planet-here" x={herePoint.x} y={herePoint.y} reducedMotion={reducedMotion} />
+      )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  marker: { position: 'absolute', width: HERE_SIZE, height: HERE_SIZE, alignItems: 'center', justifyContent: 'center' },
-  ripple: {
-    position: 'absolute',
-    width: HERE_SIZE,
-    height: HERE_SIZE,
-    borderRadius: HERE_SIZE / 2,
-    borderWidth: 2,
-    borderColor: '#ffffff',
-  },
-  markerDot: {
-    width: HERE_SIZE,
-    height: HERE_SIZE,
-    borderRadius: HERE_SIZE / 2,
-    backgroundColor: universe.orange,
-    borderWidth: 2.5,
-    borderColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerCore: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: '#ffffff' },
-});

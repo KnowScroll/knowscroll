@@ -195,7 +195,7 @@ export function createVoyageDriver(control: VoyageControl): SpaceCameraDriver {
         pinch.letGo();
         fall.turn(control.galaxyFall.systemId, hold, !wasHeld);
       }
-      flights.standsAt(target.ids, focus, distance);
+      flights.standsAt(focus, distance);
       effects.rush(distance, dt, flight !== null || momentCamera);
       effects.veil(leaving, q, flight !== null);
 

@@ -48,7 +48,8 @@ describe('the search card tells the sky which systems hold a match', () => {
 
   it('says nothing is lit once it unmounts', async () => {
     const onLit = jest.fn();
-    await open(fakeSession(), { onLit });
+    const field = await open(fakeSession(), { onLit });
+    await fireEvent.changeText(field, 'inference');
     await screen.unmount();
     expect(onLit).toHaveBeenLastCalledWith(null);
   });

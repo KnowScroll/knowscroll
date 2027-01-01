@@ -32,14 +32,14 @@ export const PlaceGroupsContext = createContext<PlaceGroupsState | null>(null);
 export const usePlaceGroups = (): PlaceGroupsState | null => useContext(PlaceGroupsContext);
 
 /** A string that is the same for the same set of systems, in any order. */
-export const systemsKey = (ids: readonly string[]): string => [...ids].sort().join('|');
+const systemsKey = (ids: readonly string[]): string => [...ids].sort().join('|');
 
 /**
  * Whether to read now: the screen wants groups, there is a star to group, and either the set of systems is not the one last
  * read for (nothing read yet is a different set from any), or the read in hand lacks a star and the screen has come to the
  * front since that read (`runs` counts the times it has). A read that lacks nothing is not made again for a return.
  */
-export function readWanted(input: {
+function readWanted(input: {
   readonly enabled: boolean;
   readonly systems: number;
   readonly key: string;
@@ -58,11 +58,7 @@ export function readWanted(input: {
  * The read to hand on: the one received, except that an account with none yet keeps none while a story is being told. A read
  * the same as the one in hand is the one in hand, so a re-read that learned nothing lays nothing out again.
  */
-export function adoptedRead(
-  received: GroupsRead | null,
-  adopted: GroupsRead | null,
-  storyOpen: boolean,
-): GroupsRead | null {
+function adoptedRead(received: GroupsRead | null, adopted: GroupsRead | null, storyOpen: boolean): GroupsRead | null {
   if (received === null) return adopted;
   if (adopted === null && storyOpen) return null;
   return sameGroups(received, adopted) ? adopted : received;

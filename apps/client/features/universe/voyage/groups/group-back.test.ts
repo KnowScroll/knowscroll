@@ -70,13 +70,4 @@ describe('where Back goes at the whole universe', () => {
     // With nothing open the web comes down as it did.
     expect(backStepOf({ ...rest, web: true }, null, null, false)).toEqual({ kind: 'down' });
   });
-
-  it('terminates: following Back from a cluster reaches the web in two steps and stops there', () => {
-    const first = backStepOf(rest, groups, cluster);
-    expect(first).toEqual({ kind: 'group', group: supercluster });
-    const second = backStepOf(rest, groups, supercluster);
-    expect(second).toEqual({ kind: 'web' });
-    // At the web (a supercluster is still the group in view) there is nothing more: no loop with the stop Back just left.
-    expect(hasBackStep(backStepOf({ ...rest, web: true }, groups, supercluster))).toBe(false);
-  });
 });

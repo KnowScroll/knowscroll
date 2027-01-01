@@ -6,7 +6,6 @@ import { SUN_FRAGMENT, WORLD_VERTEX } from './shaders';
  * An orange sun with a pulsing haze. The sun is always orange (design rule 4); the system's haze
  * family colours only the halo around it. A quiet system dims the glow.
  */
-/** A sun and the one thing a camera move may change about it: how much of its glow shows up close. */
 export interface BuiltSun extends Built {
   /**
    * Lights the sun by `share`, 0 to 1 (a finger on its name, `voyage/touch-light.ts`): its two glows swell and shine a
