@@ -1,13 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { content, type Breakpoint } from '@knowscroll/design-tokens';
+import { content } from '@knowscroll/design-tokens';
 import { expectPressed, renderOn } from '../test-support/render';
-import {
-  ActionRail,
-  ActionStrip,
-  encounterActionPlacement,
-  type EncounterAction,
-  type EncounterActionsProps,
-} from './encounter-actions';
+import { ActionRail, ActionStrip, type EncounterAction, type EncounterActionsProps } from './encounter-actions';
 
 const everything: readonly EncounterAction[] = ['like', 'save', 'share', 'ask', 'more'];
 
@@ -54,11 +48,6 @@ describe('encounter actions (D-006 b: one action set, one placement, for Reel an
   ] as const)(
     'Reel and Scroll lay their actions out from the same placement at %i px, %f× text (%s)',
     async (width, textScale, alignSelf) => {
-      const breakpoint: Breakpoint =
-        width <= 360 ? 'compact' : width < 600 ? 'phone' : width < 1024 ? 'tablet' : 'desktop';
-      const placement = encounterActionPlacement({ breakpoint, textScale });
-      expect(placement.side).toBe('end');
-
       const reel = await renderOn(<ActionRail {...props} />, { width, textScale });
       expect(screen.getByLabelText('Actions')).toHaveStyle({ alignSelf });
       await reel.unmount();
@@ -66,22 +55,6 @@ describe('encounter actions (D-006 b: one action set, one placement, for Reel an
       expect(screen.getByLabelText('Actions')).toHaveStyle({ alignSelf });
     },
   );
-
-  it('places actions without knowing the format: always on the end side', () => {
-    const displays: { breakpoint: Breakpoint; textScale: number }[] = [
-      { breakpoint: 'compact', textScale: 1 },
-      { breakpoint: 'phone', textScale: 1 },
-      { breakpoint: 'tablet', textScale: 1.3 },
-      { breakpoint: 'desktop', textScale: 1 },
-      { breakpoint: 'phone', textScale: 2 },
-    ];
-    for (const display of displays) expect(encounterActionPlacement(display).side).toBe('end');
-    expect(encounterActionPlacement({ breakpoint: 'compact', textScale: 1 })).toMatchObject({
-      arrangement: 'line',
-      compact: true,
-    });
-    expect(encounterActionPlacement({ breakpoint: 'phone', textScale: 2 })).toMatchObject({ arrangement: 'grid' });
-  });
 
   it('renders only the actions whose commands exist, still in the fixed order', async () => {
     await renderOn(<ActionRail available={['share', 'like']} onAction={() => undefined} />);

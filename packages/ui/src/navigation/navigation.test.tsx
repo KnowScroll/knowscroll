@@ -104,7 +104,15 @@ describe('NavRail', () => {
   });
 
   it('is 76 px on tablets, without the account avatar', async () => {
-    await renderOn(<NavRail active="explore" onSelect={() => undefined} size="tablet" />, { width: 834 });
+    await renderOn(
+      <NavRail
+        active="explore"
+        onSelect={() => undefined}
+        size="tablet"
+        account={{ onPress: () => undefined, current: false }}
+      />,
+      { width: 834 },
+    );
     expect(screen.getAllByRole('tab')).toHaveLength(4);
     expect(screen.queryByRole('link', { name: 'Account and settings' })).toBeNull();
   });

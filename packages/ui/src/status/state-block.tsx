@@ -28,8 +28,6 @@ export interface StateBlockProps {
   readonly tone?: 'paper' | 'space';
   /** Empty states on content tabs start at the gutter; the universe centres its quiet state. */
   readonly align?: 'start' | 'center';
-  /** `stretch` stacks full-width buttons (Talk); `hug` keeps them at their own width (Keep). */
-  readonly actionLayout?: 'hug' | 'stretch';
   readonly testID?: string;
 }
 
@@ -44,7 +42,6 @@ export function StateBlock({
   actions = [],
   tone = 'paper',
   align = 'start',
-  actionLayout = 'hug',
   testID,
 }: StateBlockProps) {
   const foreground = tone === 'space' ? space.label : content.ink;
@@ -66,7 +63,7 @@ export function StateBlock({
         </Text>
       )}
       {actions.length === 0 ? null : (
-        <View style={[styles.actions, actionLayout === 'stretch' ? styles.stretch : centred ? styles.centred : null]}>
+        <View style={[styles.actions, centred ? styles.centred : null]}>
           {actions.map((action) => (
             <Button
               key={action.label}
@@ -120,7 +117,6 @@ const styles = StyleSheet.create({
   start: { alignItems: 'flex-start' },
   centred: { alignItems: 'center', alignSelf: 'center' },
   actions: { gap: spacing[3], alignSelf: 'stretch', alignItems: 'flex-start' },
-  stretch: { alignItems: 'stretch' },
   tile: {
     width: dimension.stateTile,
     height: dimension.stateTile,
