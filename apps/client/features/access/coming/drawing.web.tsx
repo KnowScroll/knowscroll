@@ -61,9 +61,12 @@ export function Drawing({ draw, running }: DrawingProps) {
   const frame = useCallback(
     (seconds: number) => {
       const node = canvas.current;
-      const c = node?.getContext('2d');
-      if (node === null || c === null || c === undefined || node.clientWidth === 0) return;
+      if (node === null || node.clientWidth === 0) return;
       const { clientWidth: width, clientHeight: height } = node;
+      // Also without a canvas to draw on: the light goes on, or a page whose feature was switched on would never open.
+      const shapes = draw(seconds, width, height);
+      const c = node.getContext('2d');
+      if (c === null) return;
       const ratio = cappedPixelRatio(window.devicePixelRatio);
       const [wide, high] = [Math.round(width * ratio), Math.round(height * ratio)];
       if (node.width !== wide || node.height !== high) {
@@ -71,7 +74,7 @@ export function Drawing({ draw, running }: DrawingProps) {
         node.height = high;
       }
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
-      for (const shape of draw(seconds, width, height)) paintShape(c, shape);
+      for (const shape of shapes) paintShape(c, shape);
     },
     [draw],
   );
@@ -82,7 +85,13 @@ export function Drawing({ draw, running }: DrawingProps) {
     // Also called once at the start, so a picture that does not move is drawn too.
     const observer = new ResizeObserver(() => frame(0));
     observer.observe(node);
-    return () => observer.disconnect();
+    // The browser can take a canvas away and give it back empty.
+    const again = () => frame(0);
+    node.addEventListener('contextrestored', again);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener('contextrestored', again);
+    };
   }, [frame]);
   return (
     <canvas

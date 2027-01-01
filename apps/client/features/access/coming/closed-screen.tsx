@@ -7,10 +7,12 @@ import type { FeatureName, FeatureSight } from '@knowscroll/contracts';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { StateBlock } from '@knowscroll/ui';
 import { useAccountScopeIfPresent } from '../../../providers/account-scope';
+import { useRecordingOnIn } from '../../../providers/use-recording-paused';
 import { NotFoundScreen } from '../../not-found/not-found-screen';
 import { SpaceFrame } from '../../shell/space-frame';
+import { useLeadsTo } from '../shown';
 import { ComingPage } from './coming-page';
-import { COMING_WORDS, NO_SCROLL_GO } from './coming-words';
+import { BACK_TO, COMING_WORDS, type ComingWords } from './coming-words';
 
 export interface ClosedScreenProps {
   readonly feature: FeatureName;
@@ -58,6 +60,12 @@ function ClosedReel({ reelId, ...props }: ClosedScreenProps & { readonly reelId:
   return <Closed {...props} scroll={scroll} />;
 }
 
+/** The way back from a page, to something the person has: Explore when the page's own way is closed too. */
+function useWayBack(to: ComingWords['to']) {
+  const open = useLeadsTo()(to) ? to : 'explore';
+  return { label: BACK_TO[open], href: `/${open}` } as const;
+}
+
 function Closed({
   feature,
   sight,
@@ -67,18 +75,22 @@ function Closed({
   onGone,
   scroll,
 }: ClosedScreenProps & { readonly scroll?: string | null | undefined }) {
+  const { scene, title, line: words, whileRecording, go, to, tab } = COMING_WORDS[feature];
+  const back = useWayBack(to);
+  const { state } = useAccountScopeIfPresent();
+  const recording = useRecordingOnIn(state.status === 'signed_in' ? state.scope : undefined);
   if (sight === 'hidden') return wasOpen ? <Redirect href="/explore" /> : <NotFoundScreen />;
-  const { scene, title, line, go, to, tab } = COMING_WORDS[feature];
+  const line = whileRecording === true && !recording ? undefined : words;
   const open = sight === 'on';
   if (scene === undefined) return <QuietPage feature={feature} open={open} onIn={onIn} onGone={onGone} />;
-  const home = { label: go, href: `/${to}` } as const;
+  // Only a Reel leads on, to its Scroll. Without one there is nothing to read instead, so nothing says so.
   const ways =
-    feature !== 'reels'
-      ? { line, go: home }
+    go === undefined
+      ? { line, go: back }
       : scroll === undefined
         ? {}
         : scroll === null
-          ? { go: { ...home, label: NO_SCROLL_GO } }
+          ? { go: back }
           : { line, go: { label: go, href: `/scroll/${scroll}` } as const };
   const page: ReactNode = <ComingPage scene={scene} title={title} {...ways} open={open} onIn={onIn} onGone={onGone} />;
   return inTabs ? page : <SpaceFrame tab={tab}>{page}</SpaceFrame>;
@@ -93,7 +105,8 @@ function QuietPage({
 }: Pick<ClosedScreenProps, 'feature' | 'onIn' | 'onGone'> & { open: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { title, line, go, to } = COMING_WORDS[feature];
+  const { title, line, to } = COMING_WORDS[feature];
+  const back = useWayBack(to);
   useEffect(() => {
     if (!open) return;
     onIn();
@@ -104,9 +117,7 @@ function QuietPage({
       <StateBlock
         title={title}
         body={line}
-        actions={[
-          { label: go, variant: 'primary', role: 'link', href: `/${to}`, onPress: () => router.navigate(`/${to}`) },
-        ]}
+        actions={[{ ...back, variant: 'primary', role: 'link', onPress: () => router.navigate(back.href) }]}
       />
     </View>
   );

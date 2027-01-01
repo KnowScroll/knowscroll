@@ -41,7 +41,7 @@ export function useReadScope(part: Part, scope: AccountScope | undefined): Accou
 
 /**
  * The tabs of this person, or `undefined` for the moment before the first answer on a device: the bar comes once, whole, instead
- * of losing a tab. If the answer can't be had, every tab is there and its page says that it can't be reached.
+ * of losing a tab. If the answer can't be had, only the tabs that everybody has are there.
  */
 export function useTabs(): readonly DestinationEntry[] | undefined {
   const access = useAccountAccess();
@@ -49,13 +49,22 @@ export function useTabs(): readonly DestinationEntry[] | undefined {
     case 'unknown':
       return undefined;
     case 'failed':
-      return destinations;
+      return destinations.filter(({ id }) => featureOfTab(id) === undefined);
     case 'known':
       return destinations.filter(({ id }) => {
         const feature = featureOfTab(id);
         return feature === undefined || access.features[feature] !== 'hidden';
       });
   }
+}
+
+/** Whether a page may lead to this tab: to a part that is there, not to one that is on its way or that the person never heard of. */
+export function useLeadsTo(): (tab: Destination) => boolean {
+  const access = useAccountAccess();
+  return (tab) => {
+    const feature = featureOfTab(tab);
+    return feature === undefined || has(access, feature);
+  };
 }
 
 /** Whether a tab opens the page that says it is on its way, which is dark whatever the tab's own screens are. */

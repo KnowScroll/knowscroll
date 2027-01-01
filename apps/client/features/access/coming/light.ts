@@ -15,6 +15,8 @@ export interface Light {
   readonly letGo: () => void;
   /** The feature was switched on: the light comes in, and `then` runs once when it is there. */
   readonly comeIn: (then: () => void) => void;
+  /** It was switched off again: the light goes back to where it was. */
+  readonly goBack: () => void;
   /** Goes on by this many seconds. */
   readonly step: (seconds: number) => Pick<Moment, 'time' | 'open' | 'pull'>;
 }
@@ -34,6 +36,10 @@ export function createLight(): Light {
     },
     comeIn(then) {
       arrived = then;
+    },
+    goBack() {
+      arrived = undefined;
+      open = 0;
     },
     step(seconds) {
       const passed = Math.min(MAX_STEP_SECONDS, seconds);

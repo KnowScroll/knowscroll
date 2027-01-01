@@ -64,7 +64,13 @@ export function ComingPage({ scene, title, line, go, open, onIn, onGone }: Comin
       page.set(withTiming(0, { duration: PAGE_GOES_MS }));
       gone = setTimeout(onGone, PAGE_GOES_MS);
     });
-    return () => clearTimeout(gone);
+    return () => {
+      // Switched off again: the page is whole again, also when nobody looked at it meanwhile.
+      clearTimeout(gone);
+      light.goBack();
+      words.set(1);
+      page.set(1);
+    };
   }, [open, reducedMotion, light, words, page, onIn, onGone]);
 
   const draw = useCallback(
@@ -100,6 +106,7 @@ export function ComingPage({ scene, title, line, go, open, onIn, onGone }: Comin
       </View>
       <Animated.View
         pointerEvents="box-none"
+        testID={`coming-${scene}-words`}
         style={[
           styles.words,
           { bottom: insets.bottom + (railed ? spacing[12] : layout.tabBarSlot + spacing[2]) },

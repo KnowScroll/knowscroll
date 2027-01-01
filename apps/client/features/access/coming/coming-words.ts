@@ -5,8 +5,10 @@ import type { SceneName } from './scenes';
 export interface ComingWords {
   readonly title: string;
   readonly line: string;
-  /** The one button. */
-  readonly go: string;
+  /** The line is a promise about what is recorded: it is left out unless recording is on. */
+  readonly whileRecording?: true;
+  /** The one button, if it does more than lead back. */
+  readonly go?: string;
   readonly to: Extract<Destination, 'explore' | 'conversations'>;
   /** The tab this page is a place of. */
   readonly tab: Destination;
@@ -20,7 +22,7 @@ export const COMING_WORDS: Readonly<Record<FeatureName, ComingWords>> = {
     title: 'Your Universe is on its way',
     // Held by the server: what is read now makes the map when the Universe is switched on.
     line: 'Keep reading. What you read now will be part of it.',
-    go: 'Back to Explore',
+    whileRecording: true,
     to: 'explore',
     tab: 'universe',
     scene: 'universe',
@@ -28,7 +30,6 @@ export const COMING_WORDS: Readonly<Record<FeatureName, ComingWords>> = {
   talk: {
     title: 'Talk is on its way',
     line: 'Soon you can pass a Scroll to a friend and hear what they say.',
-    go: 'Back to Explore',
     to: 'explore',
     tab: 'conversations',
     scene: 'talk',
@@ -44,7 +45,6 @@ export const COMING_WORDS: Readonly<Record<FeatureName, ComingWords>> = {
   rooms: {
     title: 'Rooms are on their way',
     line: 'The lights are on. The door opens soon.',
-    go: 'Back to Talk',
     to: 'conversations',
     tab: 'conversations',
     scene: 'rooms',
@@ -52,14 +52,16 @@ export const COMING_WORDS: Readonly<Record<FeatureName, ComingWords>> = {
   threads: {
     title: 'Threads are on their way',
     line: 'Soon you can read a series with friends.',
-    go: 'Back to Talk',
     to: 'conversations',
     tab: 'conversations',
     scene: undefined,
   },
 };
 
-/** A Reel link whose Reel has no Scroll: there is nothing to read instead, so nothing says so. */
-export const NO_SCROLL_GO = 'Back to Explore';
+/** The ways back. */
+export const BACK_TO: Readonly<Record<ComingWords['to'], string>> = {
+  explore: 'Back to Explore',
+  conversations: 'Back to Talk',
+};
 /** The card in Talk that opens the page of rooms. */
 export const ROOMS_CARD_LINE = 'The lights are on';

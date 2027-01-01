@@ -1,16 +1,19 @@
 import type * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
 import { without } from './access.fixture';
 import { gatedScreens } from './screen-gate';
+import { useTabs } from './shown';
 
 // Jest has no `import()` of its own.
 jest.mock('./load-closed-screen', () => ({
   loadClosedScreen: () => Promise.resolve(jest.requireActual<object>('./coming/closed-screen')),
 }));
+let mockLooked = true;
+let mockRecording: { policy?: { on: boolean } } = { policy: { on: true } };
 const mockScroll = jest.fn<Promise<{ scroll: { assetId: string } | null }>, []>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
@@ -18,7 +21,7 @@ jest.mock('expo-router', () => {
   return {
     useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn() }),
     useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
-    useIsFocused: () => true,
+    useIsFocused: () => mockLooked,
     Redirect: ({ href }: { href: string }) => <Line>{`led to ${href}`}</Line>,
   };
 });
@@ -27,6 +30,7 @@ jest.mock('../../providers/account-scope', () => {
   const scope = {
     queryKey: (...parts: string[]) => ['scope', ...parts],
     api: { experience: { scrollOfReel: () => mockScroll() } },
+    recording: { subscribe: () => () => undefined, getState: () => mockRecording },
   };
   return {
     useAccountScopeIfPresent: () => ({ state: { status: 'signed_in', scope } }),
@@ -46,11 +50,12 @@ async function show(
   access: AccountAccess,
   { name, params }: { name: string; params?: object } = { name: 'universe' },
   layout = tabs,
+  reducedMotion = true,
 ) {
   const queries = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
   const tree = (now: AccountAccess) => (
     <QueryClientProvider client={queries}>
-      <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
+      <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion }}>
         <AccountAccessForTest value={now}>
           {layout({ route: { name, params }, children: <RealScreen /> })}
         </AccountAccessForTest>
@@ -61,7 +66,10 @@ async function show(
   return (now: AccountAccess) => screen.rerender(tree(now));
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRecording = { policy: { on: true } };
+});
 
 describe('a screen that belongs to a feature', () => {
   it('is opened only once the server says that it is on', async () => {
@@ -106,6 +114,34 @@ describe('a screen that belongs to a feature', () => {
     expect(await screen.findByText('the real screen')).toBeOnTheScreen();
   });
 
+  it('leads back to something the person has', async () => {
+    const back = async (access: AccountAccess, name: string) => {
+      await show(access, { name }, root);
+      const label = (await screen.findByRole('link', { name: /^Back to/ })).props['accessibilityLabel'] as string;
+      await screen.unmount();
+      return label;
+    };
+    for (const name of ['rooms', 'threads/[threadId]']) {
+      const coming = { rooms: 'coming', threads: 'coming' } as const;
+      expect(await back(without(coming), name)).toBe('Back to Talk');
+      expect(await back(without({ ...coming, talk: 'hidden' }), name)).toBe('Back to Explore');
+      expect(await back(without({ ...coming, talk: 'coming' }), name)).toBe('Back to Explore');
+    }
+  });
+
+  it('promises that reading counts for the Universe only while it does', async () => {
+    for (const recording of [{ policy: { on: false } }, {}]) {
+      mockRecording = recording;
+      await show(without({ universe: 'coming' }));
+      expect(await screen.findByText('Your Universe is on its way')).toBeOnTheScreen();
+      expect(screen.queryByText(/part of it/)).toBeNull();
+      await screen.unmount();
+    }
+    mockRecording = { policy: { on: true } };
+    await show(without({ universe: 'coming' }));
+    expect(await screen.findByText(/What you read now will be part of it/)).toBeOnTheScreen();
+  });
+
   it('leaves every other screen alone, whatever is known', async () => {
     await show({ status: 'unknown' }, { name: 'scroll/[assetId]' }, root);
     expect(screen.getByText('the real screen')).toBeOnTheScreen();
@@ -136,4 +172,74 @@ describe('a Reel link without Reels', () => {
     expect(await screen.findByRole('link', { name: 'Back to Explore' })).toBeOnTheScreen();
     expect(screen.queryByText(/also a Scroll/)).toBeNull();
   });
+});
+
+it('has no tab of a feature in the bar while nothing is known and the server cannot be asked', async () => {
+  const wrapper = ({ children }: { readonly children: React.ReactNode }) => (
+    <AccountAccessForTest value={{ status: 'failed', askAgain: jest.fn() }}>{children}</AccountAccessForTest>
+  );
+  const { result } = await renderHook(useTabs, { wrapper });
+  expect(result.current?.map(({ label }) => label)).toEqual(['Explore', 'Keep']);
+});
+
+describe('switched on and off again', () => {
+  const PAGES = [
+    ['universe', { name: 'universe' }, tabs],
+    ['talk', { name: 'conversations' }, tabs],
+    ['reels', { name: 'reel/[assetId]', params: { assetId: 'r1' } }, root],
+    ['rooms', { name: 'rooms' }, root],
+  ] as const;
+  /** Reanimated keeps the value that is on the screen beside the style, for tests. */
+  const opacity = (testID: string) =>
+    (screen.getByTestId(testID).props['jestAnimatedStyle'] as { value: { opacity: number } }).value.opacity;
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  // The size that a device tells a page which is new.
+  const laidOut = () =>
+    fireEvent(screen.getByTestId('coming-drawing', { includeHiddenElements: true }), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 692 } },
+    });
+  beforeEach(() => {
+    jest.useFakeTimers();
+    // A display of 60 frames a second, on the same clock as the timers.
+    jest
+      .spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((next) => setTimeout(() => next(Date.now()), 16) as unknown as number);
+    jest
+      .spyOn(globalThis, 'cancelAnimationFrame')
+      .mockImplementation((request) => clearTimeout(request as unknown as NodeJS.Timeout));
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  // 0.3 s: the words are going. 1.9 s: the light is in and the page fades. 6 s: the page had gone.
+  it.each(PAGES.flatMap((page) => [300, 1900, 6000].map((ms) => [...page, ms] as const)))(
+    '%s: its page is whole again (%#)',
+    async (feature, route, layout, ms) => {
+      mockScroll.mockResolvedValue({ scroll: null });
+      const coming = without({ [feature]: 'coming' });
+      const then = await show(coming, route, layout, false);
+      await pass(100);
+      await laidOut();
+      for (let round = 0; round < 2; round += 1) {
+        await then(without({}));
+        await pass(ms);
+        // The second time the person is at another tab when it is switched off.
+        mockLooked = round === 0;
+        await then(coming);
+        mockLooked = true;
+        await then(coming);
+        await laidOut();
+        await pass(3000);
+        expect(screen.queryByText('the real screen')).toBeNull();
+        expect(opacity(`coming-${feature}`)).toBe(1);
+        expect(opacity(`coming-${feature}-words`)).toBe(1);
+      }
+      await then(without({}));
+      await pass(3000);
+      expect(screen.getByText('the real screen')).toBeOnTheScreen();
+      expect(screen.queryByTestId(`coming-${feature}`)).toBeNull();
+    },
+  );
 });

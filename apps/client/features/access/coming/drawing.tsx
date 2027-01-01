@@ -105,6 +105,7 @@ export function Drawing({ draw, running }: DrawingProps) {
       aria-hidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
+      testID="coming-drawing"
       style={StyleSheet.absoluteFill}
       onLayout={({ nativeEvent: { layout } }) => {
         setSize({ width: layout.width, height: layout.height });

@@ -27,6 +27,19 @@ describe('the light of a coming page', () => {
     expect(run(light, 1).open).toBe(1);
     expect(arrived).toHaveBeenCalledTimes(1);
   });
+
+  it('goes back when the feature is switched off again, and can come in anew', () => {
+    const light = createLight();
+    const arrived = jest.fn();
+    light.comeIn(arrived);
+    run(light, 0.7);
+    light.goBack();
+    expect(run(light, 5).open).toBe(0);
+    expect(arrived).not.toHaveBeenCalled();
+    light.comeIn(arrived);
+    expect(run(light, 2).open).toBe(1);
+    expect(arrived).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the drawings', () => {
