@@ -1,3 +1,4 @@
+import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { ADMIN_GROUP_ID, FeatureNameSchema, WithoutFeatureSchema } from './access.js';
 import { UuidSchema } from './ids.js';
@@ -269,3 +270,29 @@ export const AccessSaveResultSchema = z.discriminatedUnion('status', [
   RefusedSchema,
 ]);
 export type AccessSaveResult = z.infer<typeof AccessSaveResultSchema>;
+
+// ── Routes ──────────────────────────────────────────────────────────────────────────────────
+
+const panelRoute = (path: `/v1/operator/access/${string}`) =>
+  oc.route({ method: 'POST', path, successStatus: 200, tags: ['operator'] });
+
+/**
+ * The routes of the panel. Only members of `admin` may ask; anybody else gets the same 404 as for a route that does not exist,
+ * whatever they send. A read is a POST where it names somebody, so that no address or handle is ever in a URL.
+ */
+export const accessPanelContract = {
+  overview: oc
+    .route({ method: 'GET', path: '/v1/operator/access', successStatus: 200, tags: ['operator'] })
+    .output(AccessOverviewSchema),
+  /** `NOT_FOUND` (404) for a group that does not exist. */
+  people: panelRoute('/v1/operator/access/people').input(ReadGroupPeopleSchema).output(GroupPeopleSchema),
+  find: panelRoute('/v1/operator/access/people/find').input(FindAccessPersonSchema).output(FoundAccessPersonSchema),
+  history: panelRoute('/v1/operator/access/history').input(ReadAccessHistorySchema).output(AccessHistorySchema),
+  /** What a save would do now. It changes nothing. */
+  preview: panelRoute('/v1/operator/access/preview').input(SaveAccessSchema).output(AccessPreviewSchema),
+  /**
+   * Saves everything or nothing. Sending the same save again after a lost answer is safe: it answers `stale`, and the first of
+   * `changes` is the save that went through.
+   */
+  save: panelRoute('/v1/operator/access/save').input(SaveAccessSchema).output(AccessSaveResultSchema),
+};

@@ -1,3 +1,4 @@
+import { standingValues } from './access.js';
 import { FENCE_OWN_ACCOUNT, READ_RECORDING_LIFECYCLE } from '@knowscroll/backend/modules/identity';
 import { accountAccessUseCases } from '@knowscroll/backend/modules/identity/nest-providers';
 import type { PgBoss } from 'pg-boss';
@@ -50,6 +51,7 @@ export async function experienceUseCases(
     [SCOPE_TOKEN, makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })],
     [ENQUEUE_TOKEN, options.wrapEnqueue === undefined ? enqueue : options.wrapEnqueue(enqueue)],
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
   ]);
   const providers = experienceProviders({
     database: DATABASE_TOKEN,

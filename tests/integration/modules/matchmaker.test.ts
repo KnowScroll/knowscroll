@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { recordingPerson } from '../support/recording-person.js';
 import { sql } from 'kysely';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { matchmakerWorld, version } from '../support/matchmaker.js';
 import { clearRecordingPerson, setRecording } from '../support/recording-person.js';
@@ -220,6 +221,15 @@ describe('opt-in matching (real PostgreSQL)', () => {
       expect(result.groups.flatMap((group) => group.accountIds)).not.toContain(noPlanet.accountId);
       // A person with no planet is not even in the pool.
       expect(result.considered).toBe(4);
+    });
+
+    it('leaves out a person without Rooms, and groups them again when they get Rooms', async () => {
+      await nobodyElse();
+      const four = await readers(4);
+      await giveOnlyTo(db(), ['rooms'], four.slice(1));
+      expect(await grouped()).toEqual([]);
+      await giveToEverybody(db(), ['rooms']);
+      expect(await grouped()).toHaveLength(4);
     });
 
     it('groups nobody who paused recording after their last refresh, and groups them again when they resume', async () => {

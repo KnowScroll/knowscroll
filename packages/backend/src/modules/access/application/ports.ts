@@ -1,4 +1,4 @@
-import type { AccessPerson } from '@knowscroll/contracts';
+import type { AccessPerson, FeatureName } from '@knowscroll/contracts';
 import type { PersonalAuthority } from '../../identity/public.js';
 import type { ChangedItem } from '../domain/changes.js';
 import type { AccessState } from '../domain/state.js';
@@ -31,12 +31,14 @@ export interface AccessTransaction {
   }): Promise<readonly SavedChange[]>;
   /** The saves after `revision` that changed one of the things it changed, or used a group it made, newest first. */
   laterChangesOfSameThings(revision: number): Promise<readonly number[]>;
-  /** Stores what a plan changed and adds it to the history. Returns the new revision. */
+  /** Stores what a plan changed, adds it to the history, and tells every API process, and whoever waits for `gained`, after commit. */
   save(change: {
     readonly after: AccessState;
     readonly items: readonly ChangedItem[];
     readonly actor: Actor;
     readonly putsBack: number | null;
+    /** The features that somebody has now and did not have before. */
+    readonly gained: readonly FeatureName[];
     readonly now: Date;
   }): Promise<number>;
 }

@@ -7,6 +7,7 @@ import {
   type SavedPageResponse,
 } from '@knowscroll/contracts';
 import type { FenceOwnAccount, PersonalAuthority, PersonalScopeTx, WithPersonalScope } from '../../identity/public.js';
+import type { ReadOwnStanding } from '../../access/public.js';
 import type { ReadSavedPageMetadata } from '../../content/public.js';
 
 export const SAVED_CANDIDATE_LIMIT = 100;
@@ -42,6 +43,7 @@ export interface SavedPagePorts {
     readonly more: boolean;
   }>;
   readonly metadata: ReadSavedPageMetadata;
+  readonly readOwnStanding: ReadOwnStanding;
 }
 export type SavedPageResult =
   | { readonly kind: 'ok'; readonly value: SavedPageResponse }
@@ -89,6 +91,8 @@ export function makeSavedPage(p: SavedPagePorts) {
         window.items.map((item) => ({ assetId: item.entry.assetId, assetRevision: item.entry.assetRevision })),
       );
       if (metadata.length !== window.items.length) return refused('SERVICE_UNAVAILABLE');
+      // Without Reels a kept Reel is left out and stays kept (D-522).
+      const hasReels = (await p.readOwnStanding(scope)).features.reels === 'on';
       const items: SavedPageResponse['items'] = [];
       let consumed = 0;
       for (const candidate of window.items) {
@@ -101,6 +105,7 @@ export function makeSavedPage(p: SavedPagePorts) {
         )
           return refused('SERVICE_UNAVAILABLE');
         consumed++;
+        if (facts.kind === 'reel' && !hasReels) continue;
         if (request.filter !== 'all' && facts.kind !== request.filter) continue;
         const item = SavedPageItemSchema.safeParse({
           ...candidate.entry,

@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ScopeNoticeRelay,
+  notifyFeaturesChanged,
   notifyFriendTyping,
   notifyScopeChanged,
   revokeAccountSockets,
@@ -26,16 +27,19 @@ function recordingSink() {
   const resyncs: string[] = [];
   const revoked: string[] = [];
   const typing: TypingNotice[] = [];
+  const features: string[] = [];
   return {
     notices,
     resyncs,
     revoked,
     typing,
+    features,
     sink: {
       onNotice: (notice: ScopeNotice) => notices.push(notice),
       onResync: (reason: string) => resyncs.push(reason),
       onAccessRevoked: (accountId: string) => revoked.push(accountId),
       onFriendTyping: (notice: TypingNotice) => typing.push(notice),
+      onFeaturesChanged: () => features.push('changed'),
     },
   };
 }
@@ -56,8 +60,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
   it('delivers a hint only after its transaction commits, and never for a rollback', async () => {
     const person = await seedPerson(database.db);
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       expect(recorder.resyncs).toEqual(['listening']);
       expect(relay.state).toBe('listening');
@@ -95,11 +99,10 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     const recorder = recordingSink();
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: recorder.sink,
       logEvent: silent,
       reconnectDelayMs: 50,
     });
-    await relay.start();
+    await relay.start(recorder.sink);
     try {
       const pid = await relay.listenerPid();
       expect(pid).toBeTypeOf('number');
@@ -123,12 +126,11 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     const recorder = recordingSink();
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: recorder.sink,
       logEvent: silent,
       reconnectDelayMs: 50,
       maxReconnectDelayMs: 200,
     });
-    await relay.start();
+    await relay.start(recorder.sink);
     try {
       // The database refuses every new connection and every existing one is terminated: the
       // first reconnect attempts fail, as they would during a server restart.
@@ -176,8 +178,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('relays access revocations for an account', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       const accountId = randomUUID();
       await database.db.transaction().execute((trx) => revokeAccountSockets(trx, accountId));
@@ -194,26 +196,25 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     let failures = 2;
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: {
-        ...recorder.sink,
-        onResync: (reason) => {
-          recorder.sink.onResync(reason);
-          if (failures > 0) {
-            failures -= 1;
-            throw new Error('sink fault on purpose');
-          }
-        },
-        onNotice: (notice) => {
-          recorder.sink.onNotice(notice);
-          if (failures > 0) {
-            failures -= 1;
-            throw new Error('sink fault on purpose');
-          }
-        },
-      },
       logEvent: (event) => void events.push(event),
     });
-    await relay.start();
+    await relay.start({
+      ...recorder.sink,
+      onResync: (reason) => {
+        recorder.sink.onResync(reason);
+        if (failures > 0) {
+          failures -= 1;
+          throw new Error('sink fault on purpose');
+        }
+      },
+      onNotice: (notice) => {
+        recorder.sink.onNotice(notice);
+        if (failures > 0) {
+          failures -= 1;
+          throw new Error('sink fault on purpose');
+        }
+      },
+    });
     try {
       const pid = await relay.listenerPid();
       const withPersonalScope = makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 });
@@ -236,8 +237,8 @@ describe('scope notices and the LISTEN relay (real database)', () => {
 
   it('hands on a typing signal with a universe and a conversation, after commit and never for a rollback', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       const [universeId, conversationId] = [randomUUID(), randomUUID()];
       await expect(
@@ -254,10 +255,28 @@ describe('scope notices and the LISTEN relay (real database)', () => {
     }
   });
 
+  it('says that feature control was saved, after commit and never for a rollback', async () => {
+    const recorder = recordingSink();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
+    try {
+      await expect(
+        database.db.transaction().execute(async (trx) => {
+          await notifyFeaturesChanged(trx);
+          throw new Error('rolled back on purpose');
+        }),
+      ).rejects.toThrow('rolled back on purpose');
+      await database.db.transaction().execute(notifyFeaturesChanged);
+      await expect.poll(() => recorder.features).toEqual(['changed']);
+    } finally {
+      await relay.stop();
+    }
+  });
+
   it('ignores a malformed payload on its channels', async () => {
     const recorder = recordingSink();
-    const relay = new ScopeNoticeRelay({ database: database.settings, sink: recorder.sink, logEvent: silent });
-    await relay.start();
+    const relay = new ScopeNoticeRelay({ database: database.settings, logEvent: silent });
+    await relay.start(recorder.sink);
     try {
       await sql`select pg_notify('ks_scope_changed', '{"v":1,"scope":{"kind":"universe","id":"not-a-uuid"}}')`.execute(
         database.db,
@@ -265,12 +284,10 @@ describe('scope notices and the LISTEN relay (real database)', () => {
       await sql`select pg_notify('ks_scope_changed', 'not json')`.execute(database.db);
       await sql`select pg_notify('ks_access_revoked', '{"v":1,"accountId":"not-a-uuid"}')`.execute(database.db);
       await sql`select pg_notify('ks_friend_typing', '{"v":1,"universeId":"not-a-uuid"}')`.execute(database.db);
+      await sql`select pg_notify('ks_features_changed', '{"v":9}')`.execute(database.db);
       await new Promise((resolve) => setTimeout(resolve, 300));
-      expect({ notices: recorder.notices, revoked: recorder.revoked, typing: recorder.typing }).toEqual({
-        notices: [],
-        revoked: [],
-        typing: [],
-      });
+      const { notices, revoked, typing, features } = recorder;
+      expect({ notices, revoked, typing, features }).toEqual({ notices: [], revoked: [], typing: [], features: [] });
     } finally {
       await relay.stop();
     }

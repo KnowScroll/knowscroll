@@ -1,17 +1,1 @@
-{
- "workers": 2,
- "machines": 1,
- "repeat": 40,
- "axe": [
-  "talk-emoji-smoke.spec.ts:126",
-  "talk-emoji-smoke.spec.ts:171",
-  "talk-emoji-smoke.spec.ts:195",
-  "talk-emoji-smoke.spec.ts:246",
-  "talk-search-smoke.spec.ts:62",
-  "talk-search-smoke.spec.ts:151",
-  "talk-seen-smoke.spec.ts:208",
-  "talk-start-smoke.spec.ts:27",
-  "talk-start-smoke.spec.ts:63"
- ],
- "old": []
-}
+{ "workers": 2, "machines": 8 }

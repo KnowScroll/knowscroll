@@ -6,6 +6,7 @@ import type {
   GeographyPorts,
   GeographyState,
   MaterialGeographyChange,
+  MayBuildMap,
   RequestCartography,
 } from './ports.js';
 /**
@@ -96,8 +97,15 @@ export async function continueCartography(
     dirty.topics.length ? undefined : new Date(dirty.nextRetryAt!),
   );
 }
-export function makeGeographyMaterialChange(p: GeographyPorts): MaterialGeographyChange {
+/**
+ * Reading starts a run. For a person without the Universe (feature control, D-522) it starts none: the reading is kept and its topics
+ * are marked as always, so `geography.build-waiting-maps` can build the map later.
+ */
+export function makeGeographyMaterialChange(
+  p: GeographyPorts & { readonly mayBuild: MayBuildMap },
+): MaterialGeographyChange {
   return async (cap, input) => {
+    if (!(await p.mayBuild(cap.personal))) return;
     const root = await p.store.root(cap);
     if (
       input.recordingGeneration !== cap.generation ||

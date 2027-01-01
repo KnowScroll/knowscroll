@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { accessPanelContract } from './access-panel.js';
 import { UuidSchema } from './ids.js';
 import { operatorReelsContract } from './operator-reels.js';
 import { operatorReviewContract } from './operator-review.js';
@@ -9,7 +10,8 @@ import { operatorReviewContract } from './operator-review.js';
  * answers every route here with `NOT_FOUND` (404) unless the signed-in account is one of the
  * world's operators, so a normal account learns nothing about it. The answers are read from the
  * allowlisted `ops` views: IDs, states, times, counts and codes. Never a prompt, a model answer, a
- * request or message text, an address or a score.
+ * request or message text, an address or a score. The panel of feature control (`access`, D-522) is the exception: it is for
+ * members of `admin` only, and shows them the people in its groups by name and masked address.
  */
 
 const Count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -258,4 +260,5 @@ export const operatorContract = {
   journey: readOperatorJourneyContract,
   ...operatorReviewContract,
   ...operatorReelsContract,
+  access: accessPanelContract,
 };

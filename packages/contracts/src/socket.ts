@@ -106,8 +106,11 @@ export const ScopeChangedHintSchema = z.object({
   eventId: z.uuid(),
 });
 
-/** Hints may have been lost (relay reconnected): refetch every subscribed scope. */
-export const ScopeResyncHintSchema = z.object({ reason: z.enum(['listening', 'reconnected']) });
+/**
+ * Everything the app holds may be old: refetch it. Hints may have been lost (`listening`, `reconnected`), or the person may use other
+ * features now (`features_changed`, D-522), so `GET /v1/account/access` is read again too.
+ */
+export const ScopeResyncHintSchema = z.object({ reason: z.enum(['listening', 'reconnected', 'features_changed']) });
 
 /** Access to a subscribed scope no longer holds: the subscription was dropped; stop showing it. */
 export const ScopeRevokedHintSchema = z.object({ scope: ScopeRefSchema });

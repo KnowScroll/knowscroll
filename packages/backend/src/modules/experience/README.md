@@ -75,6 +75,9 @@ undo it. Withdrawal refuses even completed replay. Buffering itself creates no e
 Current context reads the latest session revision, current Saved/Like/Hide and admitted continuity
 and format siblings. It exposes no scores, producer provenance or personal raw history.
 
+Somebody without Reels (D-522) does not see the Reels they kept, in either list; the rows stay and are shown again when they have
+Reels. System finds leaves Reels out too.
+
 An optional action exposure must be owned, activated, current epoch and the exact requested revision.
 Without it the action is an asset preference only. Unlike/Unsave correct the original credited
 encounter, using retained original action/exposure pointers. They never guess the newest exposure.

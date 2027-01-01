@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { makeEnqueueInTransaction } from '@knowscroll/backend/infrastructure/jobs';
 import { sendOperatorJobs } from '@knowscroll/backend/modules/matchmaker/nest-providers';
@@ -16,6 +16,7 @@ import { matchmakerRoomsWorld, matchmakerWorld, roomDraft, writer, version } fro
 import { memberView, roomWorld, say, unwrap, type RoomWorld } from '../support/rooms.js';
 import { setRecording } from '../support/recording-person.js';
 import { befriend, friendCommand, type Friend } from '../support/talk.js';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 
 const PLANET = 'earth.seasons';
 const DAY = 86_400_000;
@@ -107,6 +108,15 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       .where('account_id', '=', people[0]!.accountId)
       .executeTakeFirstOrThrow();
     return { people, roomId: invited.room_id, job: job! };
+  }
+
+  /** The same room after two of the four said yes. */
+  async function openRoom() {
+    const formed = await formedRoom();
+    await answer(formed.people[0]!, await inviteOf(formed.people[0]!, formed.roomId), 'yes');
+    await answer(formed.people[1]!, await inviteOf(formed.people[1]!, formed.roomId), 'yes');
+    const view = await memberView(world, formed.people[0]!, formed.roomId);
+    return { ...formed, general: view.general.discussionId };
   }
 
   describe('writing and inviting', () => {
@@ -639,14 +649,6 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
   });
 
   describe('rest', () => {
-    async function openRoom() {
-      const formed = await formedRoom();
-      await answer(formed.people[0]!, await inviteOf(formed.people[0]!, formed.roomId), 'yes');
-      await answer(formed.people[1]!, await inviteOf(formed.people[1]!, formed.roomId), 'yes');
-      const view = await memberView(world, formed.people[0]!, formed.roomId);
-      return { ...formed, general: view.general.discussionId };
-    }
-
     it('rests after 21 days without a message by a person, and a day sooner it does not', async () => {
       const { roomId, people, general } = await openRoom();
       clock.now = new Date(START.getTime() + 20 * DAY);
@@ -735,6 +737,181 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       expect(await standing()).toBe(1);
       await db().updateTable('rooms.rooms').set({ status: 'closed' }).where('room_id', '=', roomId).execute();
       expect(await standing()).toBe(0);
+    });
+  });
+
+  describe('while nobody in a room has Rooms (D-522: off means hidden, never deleted)', () => {
+    /** The settle of every day from one day to another, as the cron would; what it did to rooms, together. */
+    async function settleDays(from: number, to: number) {
+      const done = { rested: 0, lapsed: 0, deleted: 0, opened: 0, toppedUp: 0 };
+      for (let day = from; day <= to; day++) {
+        clock.now = new Date(START.getTime() + day * DAY);
+        const settled = await rooms.settle();
+        for (const step of Object.keys(done) as (keyof typeof done)[]) done[step] += settled[step];
+      }
+      return done;
+    }
+    const nothing = { rested: 0, lapsed: 0, deleted: 0, opened: 0, toppedUp: 0 };
+    afterEach(() => giveToEverybody(db(), ['rooms']));
+
+    it('an open room does not rest in 100 days, and has its full 21 days when one of its people has Rooms again', async () => {
+      const { people, roomId } = await openRoom();
+      expect(await settleDays(1, 20)).toEqual(nothing);
+      const stranger = await matching.reader({ planets: [PLANET] });
+      await giveOnlyTo(db(), ['rooms'], [stranger]);
+      expect(await settleDays(21, 120)).toEqual(nothing);
+      expect(await roomsOf('open')).toMatchObject([{ room_id: roomId }]);
+      expect(await membersOf(roomId)).toHaveLength(2);
+
+      await giveOnlyTo(db(), ['rooms'], [people[1]!]);
+      expect(await settleDays(121, 140)).toMatchObject({ rested: 0, deleted: 0 });
+      expect(await settleDays(141, 141)).toMatchObject({ rested: 1 });
+    });
+
+    it('a resting room is not deleted in 100 days, and has its full 60 days again', async () => {
+      const { people, roomId } = await openRoom();
+      expect(await settleDays(21, 80)).toMatchObject({ rested: 1, deleted: 0 });
+      await giveOnlyTo(db(), ['rooms'], []);
+      expect(await settleDays(81, 180)).toEqual(nothing);
+      expect(await roomsOf('resting')).toMatchObject([{ room_id: roomId }]);
+
+      await giveOnlyTo(db(), ['rooms'], [people[0]!]);
+      expect(await settleDays(181, 239)).toMatchObject({ deleted: 0 });
+      expect(await settleDays(240, 240)).toMatchObject({ deleted: 1 });
+    });
+
+    it('a forming room neither lapses nor opens, and its invitations last three days more', async () => {
+      const { people, roomId } = await formedRoom();
+      await giveOnlyTo(db(), ['rooms'], []);
+      expect(await settleDays(1, 30)).toEqual(nothing);
+      expect(await roomsOf('forming')).toMatchObject([{ room_id: roomId }]);
+      expect(await invitesOf(roomId)).toHaveLength(4);
+
+      await giveOnlyTo(db(), ['rooms'], [people[0]!]);
+      clock.now = new Date(START.getTime() + 32 * DAY);
+      expect(await answer(people[0]!, await inviteOf(people[0]!, roomId), 'yes')).toMatchObject({ kind: 'ok' });
+      expect(await settleDays(33, 33)).toMatchObject({ lapsed: 1 });
+    });
+
+    it('goes on past a room and an invitation that are locked, and takes them the next time', async () => {
+      const locked = await openRoom();
+      // So that the next night groups four others.
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      const free = await openRoom();
+      await giveOnlyTo(db(), ['rooms'], []);
+      const onDay = (day: number) => new Date(START.getTime() + day * DAY);
+      const openedAt = async (roomId: string) =>
+        new Date((await roomsOf('open')).find((room) => room.room_id === roomId)!.opened_at!);
+      const waitsUntil = async ({ people, roomId }: typeof free) =>
+        (await invitesOf(roomId))
+          .filter((invite) => invite.account_id === people[2]!.accountId)
+          .map((invite) => new Date(invite.expires_at));
+
+      await db()
+        .transaction()
+        .execute(async (trx) => {
+          await sql`select from rooms.rooms where room_id = ${locked.roomId}::uuid for update`.execute(trx);
+          await sql`select from matchmaker.invites where room_id = ${locked.roomId}::uuid for update`.execute(trx);
+          expect(await settleDays(1, 1)).toEqual(nothing);
+        });
+      expect(await openedAt(locked.roomId)).toEqual(START);
+      expect(await waitsUntil(locked)).toEqual([onDay(3)]);
+      expect(await openedAt(free.roomId)).toEqual(onDay(1));
+      expect(await waitsUntil(free)).toEqual([onDay(4)]);
+
+      expect(await settleDays(2, 2)).toEqual(nothing);
+      expect(await openedAt(locked.roomId)).toEqual(onDay(2));
+      expect(await waitsUntil(locked)).toEqual([onDay(5)]);
+    });
+
+    /** A settle that finds these rooms locked while it starts the clocks again, and free in every later step. */
+    const settleWithLocked = (day: number, roomIds: readonly string[]) => {
+      clock.now = new Date(START.getTime() + day * DAY);
+      return rooms.settle({
+        ...world.lifecycle,
+        restartClocks: (hidden, now) =>
+          db()
+            .transaction()
+            .execute(async (trx) => {
+              await sql`select from rooms.rooms where room_id = any(${roomIds}::uuid[]) for update`.execute(trx);
+              await world.lifecycle.restartClocks(hidden, now);
+            }),
+      });
+    };
+    const twoRooms = async () => {
+      const hidden = await openRoom();
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      const seen = await openRoom();
+      await db().updateTable('matchmaker.opt_ins').set({ enabled: false }).execute();
+      return { hidden, seen };
+    };
+
+    it('a resting room far past its last day stays with its messages when its clock could not be started again', async () => {
+      const { hidden, seen } = await twoRooms();
+      const said = unwrap(await say(world, hidden.people[0]!, hidden.roomId, hidden.general, 'The tides were high'));
+      expect(await settleDays(21, 21)).toMatchObject({ rested: 2 });
+      await giveOnlyTo(db(), ['rooms'], seen.people);
+
+      expect(await settleWithLocked(200, [hidden.roomId])).toMatchObject({ deleted: 1 });
+      const left = await roomsOf();
+      expect(left).toMatchObject([{ room_id: hidden.roomId, status: 'resting' }]);
+      expect(new Date(left[0]!.rested_at!)).toEqual(new Date(START.getTime() + 21 * DAY));
+      const messages = await db()
+        .selectFrom('rooms.messages')
+        .select('message_id')
+        .where('discussion_id', '=', hidden.general)
+        .execute();
+      expect(messages.map((message) => message.message_id)).toContain(said.messageId);
+    });
+
+    it('an open and a forming room stay as they are when their clocks could never be started again', async () => {
+      const { hidden, seen } = await twoRooms();
+      const forming = await formedRoom();
+      await giveOnlyTo(db(), ['rooms'], seen.people);
+      const done = { rested: 0, lapsed: 0, deleted: 0 };
+      for (let day = 2; day <= 30; day += 2) {
+        const settled = await settleWithLocked(day, [hidden.roomId, forming.roomId]);
+        for (const step of Object.keys(done) as (keyof typeof done)[]) done[step] += settled[step];
+      }
+      expect(done).toEqual({ rested: 1, lapsed: 0, deleted: 0 });
+      expect(await roomsOf('resting')).toMatchObject([{ room_id: seen.roomId }]);
+      expect(await roomsOf('open')).toMatchObject([{ room_id: hidden.roomId }]);
+      expect(await roomsOf('forming')).toMatchObject([{ room_id: forming.roomId }]);
+      expect(await invitesOf(forming.roomId)).toHaveLength(4);
+    });
+
+    it('a hundred older hidden rooms do not keep a room that is short of people from its new person', async () => {
+      const { hidden, seen } = await twoRooms();
+      const copies = await sql<{ room_id: string }>`
+        insert into rooms.rooms select (jsonb_populate_record(room, jsonb_build_object(
+            'room_id', copy.id, 'slug', 'engine-' || replace(copy.id::text, '-', ''), 'created_at', ${new Date(0)}::timestamptz))).*
+        from rooms.rooms room, (select gen_random_uuid() as id from generate_series(1, 100)) copy
+        where room.room_id = ${hidden.roomId}::uuid returning room_id`.execute(db());
+      await sql`insert into rooms.members (room_id, account_id, joined_at)
+        select id, ${hidden.people[0]!.accountId}::uuid, ${START} from unnest(${copies.rows.map((row) => row.room_id)}::uuid[]) id`.execute(
+        db(),
+      );
+      // Nobody else is still being asked into the room that is seen, so it has a free place.
+      await db()
+        .updateTable('matchmaker.invites')
+        .set({ sent_at: new Date(START.getTime() - DAY), expires_at: new Date(START.getTime() - 1) })
+        .where('room_id', '=', seen.roomId)
+        .where('joined_at', 'is', null)
+        .execute();
+      const newcomer = await matching.reader({ planets: [PLANET] });
+      await giveOnlyTo(db(), ['rooms'], [...seen.people, newcomer]);
+      expect((await rooms.settle()).toppedUp).toBe(1);
+      expect((await invitesOf(seen.roomId)).map((invite) => invite.account_id)).toContain(newcomer.accountId);
+    });
+
+    it('an invitation to somebody who has Rooms ends after its three days, and the others of the hidden room wait', async () => {
+      const { people, roomId } = await openRoom();
+      await giveOnlyTo(db(), ['rooms'], [people[2]!]);
+      expect(await settleDays(1, 60)).toEqual(nothing);
+      const ends = new Map((await invitesOf(roomId)).map((invite) => [invite.account_id, new Date(invite.expires_at)]));
+      expect(ends.get(people[2]!.accountId)).toEqual(new Date(START.getTime() + 3 * DAY));
+      expect(ends.get(people[3]!.accountId)).toEqual(new Date(START.getTime() + 63 * DAY));
+      expect(await roomsOf('open')).toMatchObject([{ room_id: roomId }]);
     });
   });
 
