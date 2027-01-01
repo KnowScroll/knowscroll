@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -253,6 +254,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
         [ENQUEUE, makeEnqueueJob(c.boss)],
         [EFFECTS, effects],
         ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
+        ...standingValues(database.db),
       ]);
       const providers = experienceProviders(
         { database: DB, withPersonalScope: SCOPE, enqueueJob: ENQUEUE },
@@ -440,6 +442,7 @@ describe('Experience recording provenance and authority (Actions only)', () => {
         [ENQUEUE, makeEnqueueJob(c.boss)],
         [EFFECTS, effects],
         ...contentProviders().map((x) => [x.provide, x.useValue] as const),
+        ...standingValues(database.db),
       ]);
       const providers = experienceProviders(
         { database: DB, withPersonalScope: SCOPE, enqueueJob: ENQUEUE },

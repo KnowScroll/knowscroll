@@ -11,11 +11,11 @@ import {
 } from '@knowscroll/contracts';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import {
-  IS_OPERATOR,
+  MAY_OPEN,
   READ_JOURNEY,
   READ_OPERATOR_PANELS,
-  type IsOperator,
   type Journey,
+  type MayOpen,
   type OperatorPanels,
   type Piece,
   type QueueRow,
@@ -135,7 +135,7 @@ function wireJourney(journey: Journey): JourneyResponse {
 /**
  * Operator routes (#248, D-044): the panels of the Operator screen, the journey inspector and the review of held
  * Scrolls (#780: list, read, release, reject) and the read-only list of cutroom-v2 Reel orders (#913). Every call checks, on the server, that the signed-in account is an operator of this world
- * (`KS_OPERATOR_ACCOUNTS`); anyone else gets the same 404 as an unknown route and the refusal is
+ * (`KS_OPERATOR_ACCOUNTS`) or a member of `admin` (feature control, D-522); anyone else gets the same 404 as an unknown route and the refusal is
  * logged as a code. The panels and journeys only read, from the allowlisted `ops` views; the review's two decisions are the
  * review gate's own and are logged as `content.review_decided`.
  */
@@ -143,7 +143,7 @@ function wireJourney(journey: Journey): JourneyResponse {
 export class OperatorController {
   constructor(
     @Inject(LOG_EVENT) private readonly logEvent: LogEvent,
-    @Inject(IS_OPERATOR) private readonly isOperator: IsOperator,
+    @Inject(MAY_OPEN) private readonly mayOpen: MayOpen,
     @Inject(READ_OPERATOR_PANELS) private readonly readPanels: ReadOperatorPanels,
     @Inject(READ_JOURNEY) private readonly readJourney: ReadJourney,
     @Inject(OPERATOR_REVIEW) private readonly review: OperatorReview,
@@ -152,7 +152,7 @@ export class OperatorController {
 
   private async requireOperator(request: Request, route: string): Promise<void> {
     const caller = admittedCaller(request);
-    if (await this.isOperator(caller.accountId)) return;
+    if (await this.mayOpen(caller.accountId, 'operator_screens')) return;
     this.logEvent('operator.refused', { route, reasonCode: 'not_operator' });
     throw problem('NOT_FOUND');
   }

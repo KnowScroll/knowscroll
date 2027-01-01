@@ -1,3 +1,4 @@
+import type { ReadOwnStanding } from '../../access/public.js';
 import type { Kysely } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
 import type { RoomReelSettings } from '../../../infrastructure/config/index.js';
@@ -145,6 +146,8 @@ export interface RoomsDeps {
   readonly readVisited: ReadVisitedAssets;
   readonly validateSnippet: ValidateSnippetAnchor;
   readonly resolveSnippet: ResolveSnippetAnchor;
+  /** What the caller may use (feature control, D-522). Only the API's reads ask. */
+  readonly readOwnStanding?: ReadOwnStanding;
   /** The caller's own map, for stations; the worker never reads stations. */
   readonly readGeography?: ReadGeographySceneInput;
   /** Which Scrolls the caller may open: one made for a thread is not a room's to quote (D-049). */
@@ -274,6 +277,10 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
     readSequence: deps.readSequence,
     readVisited: deps.readVisited,
     ...gateSnippetAnchors(deps.checkAudience, deps.validateSnippet, deps.resolveSnippet),
+    hasFeature: async (scope, feature) => {
+      if (deps.readOwnStanding === undefined) throw new Error('ROOMS_STANDING_NOT_CONFIGURED');
+      return (await deps.readOwnStanding(scope)).features[feature] === 'on';
+    },
     readGeography: deps.readGeography ?? (() => Promise.resolve({ kind: 'refused' as const })),
     newId: deps.newId ?? uuidv7,
     idFor: stableUuid,
@@ -349,7 +356,7 @@ export function roomPorts(deps: RoomsDeps): RoomPorts {
 }
 
 /** Explicit backend use cases; only composition roots choose the database and neighbouring-module adapters. */
-export function roomUseCases(deps: RoomsDeps): RoomUseCases {
+export function roomUseCases(deps: RoomsDeps & { readonly readOwnStanding: ReadOwnStanding }): RoomUseCases {
   const ports = roomPorts(deps);
   return {
     ...makeRoomReads(ports),

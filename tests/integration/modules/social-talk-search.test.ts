@@ -12,6 +12,7 @@ import { eraseCurrentAccount } from '@knowscroll/backend/erasure-registry';
 import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import {
   befriend,
@@ -369,6 +370,16 @@ describe('searching the messages of Talk (real PostgreSQL)', () => {
       expect(hurried).not.toHaveProperty('items');
       expect(excerpts(await find(asha, 'needle'))).toEqual(['the needle']);
     });
+  });
+
+  it('looks in the chats only for somebody without Threads', async () => {
+    const { asha, ravi } = await friends();
+    await say(asha, await chat(asha, ravi), text('an anemone in the chat'));
+    await sayInThread(asha, await thread(asha, [ravi], 'Reef'), 'an anemone in the thread');
+    await giveOnlyTo(database.db, ['threads'], [ravi]);
+    expect(excerpts(await find(asha, 'anemone'))).toEqual(['an anemone in the chat']);
+    await giveToEverybody(database.db, ['threads']);
+    expect(excerpts(await find(asha, 'anemone'))).toEqual(['an anemone in the thread', 'an anemone in the chat']);
   });
 
   it('leaves no trace: no new inbox number, no receipt, no evidence', async () => {

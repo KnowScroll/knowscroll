@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { RegionEncounterTargetSchema } from '@knowscroll/contracts';
 import { CONCEPT_CATALOGUE_VERSION } from '../../content/public.js';
 import { semanticKey } from '../domain/policy.js';
-import type { ReadOwnRegionConstraint, RegionConstraintPorts, GeographyRegionConstraint } from './ports.js';
+import type {
+  GeographyRegionConstraint,
+  MayBuildMap,
+  ReadOwnRegionConstraint,
+  RegionConstraintPorts,
+} from './ports.js';
 
 /** Persisted authority snapshot syntax; validation never grants current Geography authority. */
 export const GeographyRegionConstraintSchema: z.ZodType<GeographyRegionConstraint> = z.strictObject({
@@ -32,10 +37,19 @@ const Place = z.object({
 
 /** Existing personal root is the fence. Reads exactly region -> planet -> system, no writes.
  * Aliases/hypothetical meaning cannot silently redirect into the current factual policy. */
-export function makeReadOwnRegionConstraint(p: RegionConstraintPorts): ReadOwnRegionConstraint {
+export function makeReadOwnRegionConstraint(
+  p: RegionConstraintPorts & { readonly hasUniverse: MayBuildMap },
+): ReadOwnRegionConstraint {
   return async (scope, input) => {
     const target = RegionEncounterTargetSchema.parse(input);
     if (!(await p.ownerActive(scope))) return { kind: 'refused' };
+    // Without the Universe (D-522) no region is there: a move that was bound to one ends as when the region itself changed.
+    if (!(await p.hasUniverse(scope)))
+      return {
+        kind: 'unavailable',
+        reason: 'temporarily_unavailable',
+        geographyRevision: target.expectedGeographyRevision,
+      };
     const state = await p.state(scope);
     const unavailable = (reason: 'stale_target' | 'unsupported_region' | 'temporarily_unavailable') =>
       ({ kind: 'unavailable', reason, geographyRevision: state.revision }) as const;

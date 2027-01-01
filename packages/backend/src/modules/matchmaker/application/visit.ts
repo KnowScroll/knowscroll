@@ -28,13 +28,14 @@ export type Visit =
 /**
  * One visit to a person's own scope, as the system actor `purpose` (`matchmaker.match`, `matchmaker.write-room` or
  * `matchmaker.settle`). It qualifies the person again from scratch (still opted in, recording on, a claimed profile, a formed planet,
- * room for another engine room) and reads their side of the pairs named: who they blocked, who blocked them (server-only, only ever
+ * room for another engine room, and Rooms itself) and reads their side of the pairs named: who they blocked, who blocked them (server-only, only ever
  * to leave a pair out), who their friends are, and which engine rooms they are in, left or were removed from. Nothing it returns says
  * why anyone was matched. A person whose root is busy, or who no longer qualifies, is `out`.
  */
 export function makeVisit(p: VisitPorts, purpose: string) {
   return async (person: PersonRef, others: readonly string[], now: Date, rules: QualifyRules): Promise<Visit> => {
     try {
+      if (!(await p.readHasRooms())(person.accountId)) return { kind: 'out' };
       const entered = await p.withScope(
         {
           universeId: person.universeId,

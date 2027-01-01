@@ -87,6 +87,8 @@ export interface RoomPorts {
   readonly readVisited: ReadVisitedAssets;
   readonly validateSnippet: ValidateSnippetAnchor;
   readonly resolveSnippet: ResolveSnippetAnchor;
+  /** Whether the caller has a feature Rooms shows something of (feature control, D-522). Only the API's reads ask. */
+  readonly hasFeature: (scope: PersonalScopeTx, feature: 'reels' | 'universe') => Promise<boolean>;
   /** The caller's own map, to place stations beside the systems it holds. */
   readonly readGeography: ReadGeographySceneInput;
   newId(): string;

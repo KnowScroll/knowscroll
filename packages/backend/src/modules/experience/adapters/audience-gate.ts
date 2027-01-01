@@ -3,7 +3,6 @@ import type {
   FindAssetForAction,
   ReadExactEncounter,
   ReadOfferEncounter,
-  ReadSavedMetadata,
   ReadSavedPageMetadata,
 } from '../../content/public.js';
 import type { PersonalAuthority, ReadOn } from '../../identity/public.js';
@@ -61,7 +60,7 @@ function withdrawn<Row extends SavedRow>(row: Row): Row {
 }
 
 async function hideUnheld<Row extends SavedRow>(
-  scope: Parameters<ReadSavedMetadata>[0],
+  scope: Parameters<ReadSavedPageMetadata>[0],
   rows: readonly Row[],
   check: CheckAssetAudience,
 ): Promise<readonly Row[]> {
@@ -70,12 +69,7 @@ async function hideUnheld<Row extends SavedRow>(
   return rows.map((row) => (row.availability === 'withdrawn' || held.has(row.ref.assetId) ? row : withdrawn(row)));
 }
 
-/** The saved list shows a Scroll ordered for a thread only to those still in it. */
-export function gateSavedMetadata(read: ReadSavedMetadata, check: CheckAssetAudience): ReadSavedMetadata {
-  return async (scope, refs) => hideUnheld(scope, await read(scope, refs), check);
-}
-
-/** The same for the saved page. */
+/** The saved lists show a Scroll ordered for a thread only to those still in it. */
 export function gateSavedPageMetadata(read: ReadSavedPageMetadata, check: CheckAssetAudience): ReadSavedPageMetadata {
   return async (scope, refs) => hideUnheld(scope, await read(scope, refs), check);
 }

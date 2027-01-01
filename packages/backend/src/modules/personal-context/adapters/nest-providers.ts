@@ -154,4 +154,5 @@ export function personalContextProviders(tokens: { readonly readCurrentPlan?: sy
 }
 export { applyProjectedEncounter, readContextRevision, readStructure, readTopicUnits } from './postgres-store.js';
 export { activityContextEffect } from './activity-effect.js';
+export { waitingUniversesReaderFor } from './coverage-waiting.js';
 export { reconcileCoverageDirty, type CoverageReconciliation } from './coverage-reconcile.js';

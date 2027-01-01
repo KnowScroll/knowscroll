@@ -43,6 +43,10 @@ function fnv1a(text: string): number {
  * What keeps engine rooms alive (v6 5.3): the cron, and again after a person answers. Each step changes a room only from the state it
  * expects and none depends on another having run, so a second run, or two at once, finds nothing left to do.
  *
+ * Off means hidden, never deleted (D-522): while nobody in a room has Rooms, every settle starts the room's clocks and its invitations
+ * again before anything else, and does nothing to it: every later step leaves out the rooms found hidden at the start. When one of them
+ * has Rooms again, the room has its full time before it.
+ *
  * 1. Opens a room that two people said yes to at the same moment, so neither saw the other's answer: one of the yes-sayers' own scope
  *    is entered as the system actor `matchmaker.settle` and the room's people are let in, as the answer itself does (a lapsed yes is
  *    not counted or let in, and two people in a block are not let in together).
@@ -57,10 +61,41 @@ function fnv1a(text: string): number {
 export function makeSettle(p: SettlePorts): Settle {
   const visitOf = makeVisit(p, 'matchmaker.settle');
 
-  async function openReadyRooms(now: Date): Promise<number> {
+  /**
+   * Keeps the rooms whose people are all without Rooms as they are, and says which they are. A room nobody is in is not one of them. Of
+   * the invitations to such a room only those of people without Rooms wait: somebody who has Rooms sees theirs, and it ends as any other.
+   */
+  async function holdHiddenRooms(now: Date): Promise<ReadonlySet<string>> {
+    const [hasRooms, living, waiting] = [
+      await p.readHasRooms(),
+      await p.lifecycle.living(),
+      await p.invites.waitingPeople(now),
+    ];
+    const held = living
+      .filter(({ roomId, status, memberAccountIds }) => {
+        const people = status === 'forming' ? (waiting.get(roomId) ?? []) : memberAccountIds;
+        return people.length > 0 && !people.some(hasRooms);
+      })
+      .map(({ roomId }) => roomId);
+    await p.lifecycle.restartClocks(held, now);
+    const accountIds = held.flatMap((roomId) => waiting.get(roomId) ?? []).filter((accountId) => !hasRooms(accountId));
+    await p.invites.keepWaiting(
+      { roomIds: held, accountIds },
+      now,
+      new Date(now.getTime() + p.rules().inviteDays * DAY_MS),
+    );
+    return new Set(held);
+  }
+
+  async function openReadyRooms(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
     let opened = 0;
-    for (const ready of await p.invites.readyRooms({ now, openAt: rules.openAt, limit: ROOMS_PER_STEP })) {
+    for (const ready of await p.invites.readyRooms({
+      now,
+      openAt: rules.openAt,
+      limit: ROOMS_PER_STEP,
+      hidden: held,
+    })) {
       const entered = await p.withScope(
         {
           universeId: ready.person.universeId,
@@ -83,18 +118,19 @@ export function makeSettle(p: SettlePorts): Settle {
   }
 
   /** Deletes forming rooms nobody can open, and the invitations that pointed at them. */
-  async function lapseRooms(now: Date): Promise<number> {
+  async function lapseRooms(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
     let lapsed = 0;
     const gone: string[] = [];
     for (const roomId of await p.invites.lapsedRooms(now, ROOMS_PER_STEP))
-      if ((await p.lifecycle.deleteForming(roomId, now)) === 'deleted') {
+      if (!held.has(roomId) && (await p.lifecycle.deleteForming(roomId, now)) === 'deleted') {
         lapsed += 1;
         gone.push(roomId);
       }
     const stale = await p.lifecycle.deleteStaleForming({
       createdBefore: new Date(now.getTime() - (rules.inviteDays + STALE_FORMING_GRACE_DAYS) * DAY_MS),
       now,
+      hidden: held,
     });
     gone.push(...stale);
     await p.invites.deleteForRooms(gone);
@@ -123,9 +159,9 @@ export function makeSettle(p: SettlePorts): Settle {
       );
   }
 
-  async function topUp(now: Date): Promise<number> {
+  async function topUp(now: Date, held: ReadonlySet<string>): Promise<number> {
     const rules = p.rules();
-    const rooms = await p.lifecycle.openRoomsBelow({ fewerThan: rules.minGroup, limit: ROOMS_PER_STEP });
+    const rooms = await p.lifecycle.openRoomsBelow({ fewerThan: rules.minGroup, limit: ROOMS_PER_STEP, hidden: held });
     if (rooms.length === 0) return 0;
     const waiting = await p.invites.waitingByRoom(
       rooms.map((room) => room.roomId),
@@ -171,12 +207,17 @@ export function makeSettle(p: SettlePorts): Settle {
   return async () => {
     const now = p.now();
     const rules = p.rules();
-    const opened = await openReadyRooms(now);
-    const lapsed = await lapseRooms(now);
-    const rested = (await p.lifecycle.restQuiet({ now })).length;
-    const deletedRooms = await p.lifecycle.deleteRested({ now, deleteAfterDays: rules.restingDeleteDays });
+    const held = await holdHiddenRooms(now);
+    const opened = await openReadyRooms(now, held);
+    const lapsed = await lapseRooms(now, held);
+    const rested = (await p.lifecycle.restQuiet({ now, hidden: held })).length;
+    const deletedRooms = await p.lifecycle.deleteRested({
+      now,
+      deleteAfterDays: rules.restingDeleteDays,
+      hidden: held,
+    });
     await p.invites.deleteForRooms(deletedRooms);
-    const toppedUp = await topUp(now);
+    const toppedUp = await topUp(now, held);
     return { opened, lapsed, toppedUp, rested, deleted: deletedRooms.length };
   };
 }

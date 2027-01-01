@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/server';
 import type { NextFunction, Request, Response } from 'express';
-import { UNSCOPED_V1_ROUTES, problemDetails, type ProblemCode } from '@knowscroll/contracts';
+import { UNSCOPED_V1_ROUTES, featuresOfPath, problemDetails, type ProblemCode } from '@knowscroll/contracts';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
+import type { ReadStanding } from '@knowscroll/backend/modules/access';
 import { scopeClaimMatches, scopeClaimOfRequest, type AuthenticatedCallers, type Caller } from './callers.js';
 import { problemFromOrpcError, sendProblem } from './problems.js';
 import { currentRequest } from './request-context.js';
@@ -34,6 +35,11 @@ function refuse(response: Response, code: ProblemCode): void {
   sendProblem(response, details);
 }
 
+/** A check that could not be made answers like any handler's failure (retryable 503 or `INTERNAL`), and is never taken for a yes. */
+function sendFailure(response: Response, error: unknown, logEvent: LogEvent): void {
+  sendProblem(response, problemFromOrpcError(new ORPCError('INTERNAL_SERVER_ERROR', { cause: error }), logEvent));
+}
+
 /**
  * Express middleware before the controllers: for each `/v1` request it resolves
  * the caller from the credential (`UNAUTHENTICATED`, 401, when there is none) and requires the
@@ -58,10 +64,7 @@ export function scopeGuard(options: {
     try {
       caller = await options.callers.resolve(request.headers);
     } catch (error) {
-      sendProblem(
-        response,
-        problemFromOrpcError(new ORPCError('INTERNAL_SERVER_ERROR', { cause: error }), options.logEvent),
-      );
+      sendFailure(response, error, options.logEvent);
       return;
     }
     if (caller === undefined) {
@@ -75,6 +78,54 @@ export function scopeGuard(options: {
     admitted.set(request, caller);
     next();
   };
+}
+
+/**
+ * Express middleware right after `scopeGuard`: a route of a feature that the admitted person does not have (`routeFeatures`, D-522)
+ * answers the 404 of a route that does not exist. A path the contract does not have goes on and finds no handler.
+ *
+ * It asks for the person's features on every route, also one that is always on: the handler may ask for them again inside the personal
+ * lock (is a Reel allowed, may a map be built), and then the answer is there. Only a route that needs a feature waits for a yes.
+ */
+function featureGate(options: { readonly readStanding: ReadStanding; readonly logEvent: LogEvent }) {
+  return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+    const needs = featuresOfPath(request.path) ?? [];
+    if (needs.length === 0 && !admitted.has(request)) {
+      next();
+      return;
+    }
+    let has: boolean;
+    try {
+      const standing = await options.readStanding(admittedCaller(request).accountId, { pool: true });
+      has = needs.every((feature) => standing.features[feature] === 'on');
+    } catch (error) {
+      if (needs.length > 0) {
+        sendFailure(response, error, options.logEvent);
+        return;
+      }
+      has = true;
+    }
+    if (has) {
+      next();
+      return;
+    }
+    delete currentRequest()?.problemFamily;
+    response.removeHeader('cache-control');
+    refuse(response, 'NOT_FOUND');
+  };
+}
+
+/** Puts both checks before the handlers, in their order. A process mounts them only through this, so none can be left out alone. */
+export function mountGuards(
+  app: { use(middleware: ReturnType<typeof scopeGuard>): unknown },
+  options: {
+    readonly callers: AuthenticatedCallers;
+    readonly readStanding: ReadStanding;
+    readonly logEvent: LogEvent;
+  },
+): void {
+  app.use(scopeGuard(options));
+  app.use(featureGate(options));
 }
 
 /** The caller the scope guard admitted for this request; throws (500) if the guard did not run. */

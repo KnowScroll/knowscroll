@@ -7,6 +7,7 @@ import {
   type FeatureName,
   type FeatureSights,
 } from '@knowscroll/contracts';
+import type { PersonalScopeTx, ReadOn } from '../../identity/public.js';
 import { groupsByAccount, settingOf, type AccessState } from '../domain/state.js';
 
 /** What one person may use: `admin` opens the panel and has every feature. */
@@ -14,6 +15,18 @@ export interface Standing {
   readonly admin: boolean;
   readonly features: FeatureSights;
 }
+
+/**
+ * Port: the answer of feature control for one account. Pass `{ scope }` inside an open transaction. An unreadable answer is an
+ * error and never a guess.
+ */
+export type ReadStanding = (accountId: string, on: ReadOn) => Promise<Standing>;
+
+/** Port: the same answer for the person whose personal scope this is, also in a job that acts for them. */
+export type ReadOwnStanding = (scope: PersonalScopeTx) => Promise<Standing>;
+
+/** Port: the answers for any number of people from one read, for a job that goes over many. */
+export type ReadStandings = () => Promise<(accountId: string) => Standing>;
 
 const NO_GROUPS: readonly string[] = [];
 

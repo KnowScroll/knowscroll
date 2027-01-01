@@ -1,4 +1,5 @@
 import { ReadSystemFindsSchema, SYSTEM_FINDS_LIMIT, SystemFindsSchema, type SystemFinds } from '@knowscroll/contracts';
+import type { ReadOwnStanding } from '../../access/public.js';
 import type { LibraryFindSource, ReadLibraryFinds } from '../../content/public.js';
 import type { ReadOwnSystemTopic } from '../../geography/public.js';
 import type { PersonalAuthority, PersonalScopeTx, WithPersonalScope } from '../../identity/public.js';
@@ -8,6 +9,7 @@ export interface SystemFindsPorts {
   readonly withPersonalScope: WithPersonalScope;
   readonly readSystemTopic: ReadOwnSystemTopic;
   readonly readFinds: ReadLibraryFinds;
+  readonly readOwnStanding: ReadOwnStanding;
   /** Hidden and "not interested" assets of the caller, among these ids. */
   readonly readWithheld: (scope: PersonalScopeTx, assetIds: readonly string[]) => Promise<readonly string[]>;
 }
@@ -29,7 +31,7 @@ const LOOK = 24;
  *
  * Each format is read on its own, so a system that has Reels never shows "No Reels" because more Scrolls were made lately,
  * and a Reel is listed only when it can be opened (a Reel document of positive length, not a fixture). Up to half the rows
- * go to each format, then the rest fill in. A library or row that cannot be read answers `temporarily_unavailable`.
+ * go to each format, then the rest fill in; a person without Reels gets Scrolls only. A library or row that cannot be read answers `temporarily_unavailable`.
  * Retry: safe; the read is simply made again.
  */
 export function makeReadSystemFinds(p: SystemFindsPorts) {
@@ -71,7 +73,8 @@ export function makeReadSystemFinds(p: SystemFindsPorts) {
         SystemFindsSchema.parse({ ...common, status: 'unavailable', reason: 'temporarily_unavailable' });
       // The system's topic changed while the library was read: the rows belong to another topic, so read again later.
       if (topic.kind !== 'read' || live.topicId !== topic.topicId || sources === undefined) return gap();
-      const read = sources;
+      const hasReels = (await p.readOwnStanding(scope)).features.reels === 'on';
+      const read = hasReels ? sources : sources.filter((source) => source.kind !== 'reel');
       const withheld = new Set(
         await p.readWithheld(
           scope,

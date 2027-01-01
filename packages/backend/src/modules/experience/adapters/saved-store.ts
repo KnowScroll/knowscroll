@@ -1,9 +1,14 @@
 import { sql } from 'kysely';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import type { WithPersonalScope } from '../../identity/public.js';
-import type { ReadSavedMetadata } from '../../content/public.js';
+import type { ReadOwnStanding } from '../../access/public.js';
+import type { ReadSavedPageMetadata } from '../../content/public.js';
 import type { ListSaved } from '../public.js';
-export function hydratedSaved(withScope: WithPersonalScope, metadata: ReadSavedMetadata): ListSaved {
+export function hydratedSaved(
+  withScope: WithPersonalScope,
+  metadata: ReadSavedPageMetadata,
+  readOwnStanding: ReadOwnStanding,
+): ListSaved {
   return async (authority, limit) => {
     const entered = await withScope(authority, async (scope) => {
       const rows = await sql<{
@@ -15,19 +20,27 @@ export function hydratedSaved(withScope: WithPersonalScope, metadata: ReadSavedM
       );
       const refs = rows.rows.map((r) => ({ assetId: r.asset_id, assetRevision: r.asset_revision }));
       const shared = await metadata(scope, refs);
+      const hasReels = (await readOwnStanding(scope)).features.reels === 'on';
       return {
         kind: 'read' as const,
         revision: scope.revisionAtEntry,
-        items: rows.rows.map((r, i) => ({
-          assetId: r.asset_id,
-          assetRevision: r.asset_revision,
-          savedAt: new Date(r.saved_at),
-          ...(shared[i] && {
-            metadata: shared[i].metadata,
-            availability: shared[i].availability,
-            currentAssetRevision: shared[i].currentAssetRevision,
-          }),
-        })),
+        // Without Reels a kept Reel is left out and stays kept (D-522).
+        items: rows.rows.flatMap((r, i) =>
+          shared[i]?.kind === 'reel' && !hasReels
+            ? []
+            : [
+                {
+                  assetId: r.asset_id,
+                  assetRevision: r.asset_revision,
+                  savedAt: new Date(r.saved_at),
+                  ...(shared[i] && {
+                    metadata: shared[i].metadata,
+                    availability: shared[i].availability,
+                    currentAssetRevision: shared[i].currentAssetRevision,
+                  }),
+                },
+              ],
+        ),
       };
     });
     return entered.kind === 'entered'
