@@ -94,9 +94,7 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
   function build(
     script: (sequence: number) => FixtureScenario,
     options: {
-      readonly maxPerSystem?: number;
       readonly dayShift?: number;
-      readonly seed?: (signal: AbortSignal) => Promise<SeedResult>;
     } = {},
   ) {
     const fixture = fixtureModel(script, { label: 'topic-proposal-review-CI-fixture' });
@@ -114,7 +112,7 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
     );
     // The real clock, as the cap and the backoff count by the database's own; a test that needs tomorrow shifts it.
     const now = () => new Date(Date.now() + (options.dayShift ?? 0) * 86_400_000);
-    const maxTopicsPerSystem = options.maxPerSystem ?? 12;
+    const maxTopicsPerSystem = 12;
     const propose = makeProposeTopic({
       db: db(),
       authority: { scopeId: 'scroll-supply', generation: 1 },
@@ -129,7 +127,7 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
       maxTopicsPerSystem,
       db: db(),
       lock: topicGrowthLock(db()),
-      seed: options.seed ?? (() => Promise.resolve(NO_SEED)),
+      seed: () => Promise.resolve(NO_SEED),
       propose,
       now,
     });

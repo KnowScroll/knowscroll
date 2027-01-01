@@ -164,8 +164,8 @@ describe('persisted Scene projection (real PostgreSQL CI fixtures)', () => {
     await c.close();
     await database.drop();
   });
-  async function fixture(person?: FixturePerson) {
-    const p = person ?? (await seedPerson(database.db)),
+  async function fixture() {
+    const p = await seedPerson(database.db),
       system = randomUUID(),
       star = randomUUID(),
       planet = randomUUID(),

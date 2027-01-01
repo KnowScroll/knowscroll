@@ -82,17 +82,17 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
   type Room = Awaited<ReturnType<typeof room>>;
 
   /** `count` messages from the members in turn, a minute apart, each with words of its own. */
-  async function talk(r: Room, count: number, label = 'topic', from = 0) {
+  async function talk(r: Room, count: number, label = 'topic') {
     const sent: string[] = [];
     for (let index = 0; index < count; index++) {
       world.clock.now = new Date(world.clock.now.getTime() + 60_000);
       const result = unwrap(
         await say(
           world,
-          r.members[(from + index) % r.members.length]!,
+          r.members[index % r.members.length]!,
           r.roomId,
           r.general,
-          `Remark ${label} number ${String(from + index + 1)} about running models`,
+          `Remark ${label} number ${String(index + 1)} about running models`,
         ),
       );
       sent.push(result.messageId);

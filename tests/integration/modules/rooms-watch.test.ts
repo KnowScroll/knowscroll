@@ -77,14 +77,13 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       fixture?: boolean;
       status?: 'admitted' | 'withdrawn';
       title?: string;
-      durationMs?: number;
     } = {},
   ) {
     const assetId = randomUUID();
     const mediaId = randomUUID();
     const digest = createHash('sha256').update(assetId).digest('hex');
     const mediaKey = `sha256/${digest.slice(0, 2)}/${digest}.mp4`;
-    const durationMs = over.durationMs ?? LENGTH;
+    const durationMs = LENGTH;
     const title = over.title ?? `CI fixture Reel ${assetId.slice(0, 6)}`;
     const document = {
       schemaVersion: 'reel-document.v1',

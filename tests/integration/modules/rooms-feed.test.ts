@@ -540,9 +540,9 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
   });
 
   describe('what a member sees and may do', () => {
-    async function postedRoom(members = 3) {
+    async function postedRoom() {
       const asset = await libraryScroll(world.db, 'The Scroll of the day', 5);
-      const { roomId, slug, people } = await listening(members);
+      const { roomId, slug, people } = await listening(3);
       const { look, model } = feedHeartbeat(world);
       expect((await look(slug)).find.kind).toBe('posted');
       return { asset, roomId, slug, people, model };

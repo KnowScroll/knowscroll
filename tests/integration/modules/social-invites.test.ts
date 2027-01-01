@@ -46,8 +46,8 @@ describe('revocable invitation lifecycle (synthetic PG accounts)', () => {
     if (r.kind !== 'ok' || r.value.status !== 'claimed') throw new Error('CI_PROFILE');
     return { ...p, person: r.value.person };
   }
-  const create = (p: FixturePerson, revision = 0, commandId = randomUUID()) =>
-    cases().createInvite(p.authority, { version, commandId, expectedInviteRevision: revision });
+  const create = (p: FixturePerson, revision = 0) =>
+    cases().createInvite(p.authority, { version, commandId: randomUUID(), expectedInviteRevision: revision });
   it('delivers one secret once; stores only hash/acceptance; exact retry is delivery-unavailable', async () => {
     const a = await person(),
       id = randomUUID(),
