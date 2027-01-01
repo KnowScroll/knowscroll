@@ -166,16 +166,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
     async turn(scope, turnId) {
       const row = await productionTransactionOf(scope)
         .selectFrom('rooms.ai_turns')
-        .select([
-          'turn_id',
-          'trigger',
-          'resident_id',
-          'requested_by_account_id',
-          'state',
-          'find_asset_id',
-          'find_asset_revision',
-          'created_at',
-        ])
+        .select(['turn_id', 'trigger', 'resident_id', 'state', 'find_asset_id', 'find_asset_revision', 'created_at'])
         .where('turn_id', '=', turnId)
         .where('trigger', 'in', ['feed_find', 'memory_refresh'])
         .executeTakeFirst();

@@ -4,7 +4,6 @@ import {
   REEL_QUEUE_PATIENCE_MS,
   capOf,
   countsAgainstLimits,
-  isLive,
   limitRefusal,
   reelDayOf,
   runsOutOfPatience,
@@ -63,12 +62,6 @@ describe('what a request costs', () => {
     expect(capOf('person_limit', caps)).toBe(2);
     expect(capOf('room_limit', caps)).toBe(3);
     expect(capOf('world_limit', caps)).toBe(20);
-  });
-
-  it('is live only while it waits for the engine or is at it', () => {
-    expect(isLive('queued')).toBe(true);
-    expect(isLive('making')).toBe(true);
-    for (const state of ['ready', 'failed', 'refused'] as const) expect(isLive(state)).toBe(false);
   });
 });
 

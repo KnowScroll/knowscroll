@@ -124,7 +124,7 @@ export function greetingRole(speaker: ResidentId, offered: ReadonlySet<string>):
         if (problem !== undefined) return issue(context, problem.problem);
         if (line.cites.some((handle) => !offered.has(handle))) issue(context, 'bad_text');
       }),
-    safeCustomIssues: { ...GREETING_HINTS, too_few: SCENE_HINTS.too_few },
+    safeCustomIssues: GREETING_HINTS,
     maxOutputTokens: 2048,
     effort: 'low',
     minContextItems: 3,
