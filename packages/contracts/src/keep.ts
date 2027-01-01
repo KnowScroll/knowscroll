@@ -1,8 +1,8 @@
-import { oc, type OpenAPI } from '@orpc/contract';
+import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { LocalId } from './content.js';
 import { AssetIdSchema, CommandIdSchema, UuidSchema } from './ids.js';
-import { problemCatalogue, problemTypeUri } from './problems.js';
+import { directProblemResponses, problemError } from './problem-contract.js';
 
 const Version = z.literal('keep-place.v1');
 const Counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -116,144 +116,31 @@ const KeepProblemCodes = [
   'KEEP_PLACE_COUNTER_EXHAUSTED',
 ] as const;
 type KeepProblemCode = (typeof KeepProblemCodes)[number];
-function problemBranch<C extends KeepProblemCode>(code: C) {
-  const definition = problemCatalogue[code];
-  return z.strictObject({
-    type: z.literal(problemTypeUri(code)),
-    title: z.literal<(typeof problemCatalogue)[C]['title']>(definition.title),
-    status: z.literal<(typeof problemCatalogue)[C]['status']>(definition.status),
-    code: z.literal(code),
-    issues: Issues,
-  });
-}
-const problemSchemas = {
-  INVALID_REQUEST: problemBranch('INVALID_REQUEST'),
-  UNAUTHENTICATED: problemBranch('UNAUTHENTICATED'),
-  FORBIDDEN: problemBranch('FORBIDDEN'),
-  ORIGIN_NOT_ALLOWED: problemBranch('ORIGIN_NOT_ALLOWED'),
-  UNIVERSE_UNAVAILABLE: problemBranch('UNIVERSE_UNAVAILABLE'),
-  PRIVACY_EPOCH_CHANGED: problemBranch('PRIVACY_EPOCH_CHANGED'),
-  SCOPE_MISMATCH: problemBranch('SCOPE_MISMATCH'),
-  COMMAND_KEY_REUSED: problemBranch('COMMAND_KEY_REUSED'),
-  PAYLOAD_TOO_LARGE: problemBranch('PAYLOAD_TOO_LARGE'),
-  UNSUPPORTED_MEDIA_TYPE: problemBranch('UNSUPPORTED_MEDIA_TYPE'),
-  UNPROCESSABLE_REQUEST: problemBranch('UNPROCESSABLE_REQUEST'),
-  SERVICE_UNAVAILABLE: problemBranch('SERVICE_UNAVAILABLE'),
-  INTERNAL: problemBranch('INTERNAL'),
-  KEEP_ENTRY_UNAVAILABLE: problemBranch('KEEP_ENTRY_UNAVAILABLE'),
-  KEEP_PLACE_REVISION_STALE: problemBranch('KEEP_PLACE_REVISION_STALE').extend({ currentPlaceRevision: Counter }),
-  KEEP_PLACE_COUNTER_EXHAUSTED: problemBranch('KEEP_PLACE_COUNTER_EXHAUSTED'),
-};
-export const KeepPlaceProblemSchema = z.union(Object.values(problemSchemas));
+const error = <C extends KeepProblemCode>(code: C) => problemError(code, Issues);
 const errors = {
-  INVALID_REQUEST: {
-    status: problemCatalogue.INVALID_REQUEST.status,
-    message: problemCatalogue.INVALID_REQUEST.title,
-    data: problemSchemas.INVALID_REQUEST,
-  },
-  UNAUTHENTICATED: {
-    status: problemCatalogue.UNAUTHENTICATED.status,
-    message: problemCatalogue.UNAUTHENTICATED.title,
-    data: problemSchemas.UNAUTHENTICATED,
-  },
-  FORBIDDEN: {
-    status: problemCatalogue.FORBIDDEN.status,
-    message: problemCatalogue.FORBIDDEN.title,
-    data: problemSchemas.FORBIDDEN,
-  },
-  ORIGIN_NOT_ALLOWED: {
-    status: problemCatalogue.ORIGIN_NOT_ALLOWED.status,
-    message: problemCatalogue.ORIGIN_NOT_ALLOWED.title,
-    data: problemSchemas.ORIGIN_NOT_ALLOWED,
-  },
-  UNIVERSE_UNAVAILABLE: {
-    status: problemCatalogue.UNIVERSE_UNAVAILABLE.status,
-    message: problemCatalogue.UNIVERSE_UNAVAILABLE.title,
-    data: problemSchemas.UNIVERSE_UNAVAILABLE,
-  },
-  PRIVACY_EPOCH_CHANGED: {
-    status: problemCatalogue.PRIVACY_EPOCH_CHANGED.status,
-    message: problemCatalogue.PRIVACY_EPOCH_CHANGED.title,
-    data: problemSchemas.PRIVACY_EPOCH_CHANGED,
-  },
-  SCOPE_MISMATCH: {
-    status: problemCatalogue.SCOPE_MISMATCH.status,
-    message: problemCatalogue.SCOPE_MISMATCH.title,
-    data: problemSchemas.SCOPE_MISMATCH,
-  },
-  COMMAND_KEY_REUSED: {
-    status: problemCatalogue.COMMAND_KEY_REUSED.status,
-    message: problemCatalogue.COMMAND_KEY_REUSED.title,
-    data: problemSchemas.COMMAND_KEY_REUSED,
-  },
-  PAYLOAD_TOO_LARGE: {
-    status: problemCatalogue.PAYLOAD_TOO_LARGE.status,
-    message: problemCatalogue.PAYLOAD_TOO_LARGE.title,
-    data: problemSchemas.PAYLOAD_TOO_LARGE,
-  },
-  UNSUPPORTED_MEDIA_TYPE: {
-    status: problemCatalogue.UNSUPPORTED_MEDIA_TYPE.status,
-    message: problemCatalogue.UNSUPPORTED_MEDIA_TYPE.title,
-    data: problemSchemas.UNSUPPORTED_MEDIA_TYPE,
-  },
-  UNPROCESSABLE_REQUEST: {
-    status: problemCatalogue.UNPROCESSABLE_REQUEST.status,
-    message: problemCatalogue.UNPROCESSABLE_REQUEST.title,
-    data: problemSchemas.UNPROCESSABLE_REQUEST,
-  },
-  SERVICE_UNAVAILABLE: {
-    status: problemCatalogue.SERVICE_UNAVAILABLE.status,
-    message: problemCatalogue.SERVICE_UNAVAILABLE.title,
-    data: problemSchemas.SERVICE_UNAVAILABLE,
-  },
-  INTERNAL: {
-    status: problemCatalogue.INTERNAL.status,
-    message: problemCatalogue.INTERNAL.title,
-    data: problemSchemas.INTERNAL,
-  },
-  KEEP_ENTRY_UNAVAILABLE: {
-    status: problemCatalogue.KEEP_ENTRY_UNAVAILABLE.status,
-    message: problemCatalogue.KEEP_ENTRY_UNAVAILABLE.title,
-    data: problemSchemas.KEEP_ENTRY_UNAVAILABLE,
-  },
+  INVALID_REQUEST: error('INVALID_REQUEST'),
+  UNAUTHENTICATED: error('UNAUTHENTICATED'),
+  FORBIDDEN: error('FORBIDDEN'),
+  ORIGIN_NOT_ALLOWED: error('ORIGIN_NOT_ALLOWED'),
+  UNIVERSE_UNAVAILABLE: error('UNIVERSE_UNAVAILABLE'),
+  PRIVACY_EPOCH_CHANGED: error('PRIVACY_EPOCH_CHANGED'),
+  SCOPE_MISMATCH: error('SCOPE_MISMATCH'),
+  COMMAND_KEY_REUSED: error('COMMAND_KEY_REUSED'),
+  PAYLOAD_TOO_LARGE: error('PAYLOAD_TOO_LARGE'),
+  UNSUPPORTED_MEDIA_TYPE: error('UNSUPPORTED_MEDIA_TYPE'),
+  UNPROCESSABLE_REQUEST: error('UNPROCESSABLE_REQUEST'),
+  SERVICE_UNAVAILABLE: error('SERVICE_UNAVAILABLE'),
+  INTERNAL: error('INTERNAL'),
+  KEEP_ENTRY_UNAVAILABLE: error('KEEP_ENTRY_UNAVAILABLE'),
   KEEP_PLACE_REVISION_STALE: {
-    status: problemCatalogue.KEEP_PLACE_REVISION_STALE.status,
-    message: problemCatalogue.KEEP_PLACE_REVISION_STALE.title,
-    data: problemSchemas.KEEP_PLACE_REVISION_STALE,
+    ...error('KEEP_PLACE_REVISION_STALE'),
+    data: error('KEEP_PLACE_REVISION_STALE').data.extend({ currentPlaceRevision: Counter }),
   },
-  KEEP_PLACE_COUNTER_EXHAUSTED: {
-    status: problemCatalogue.KEEP_PLACE_COUNTER_EXHAUSTED.status,
-    message: problemCatalogue.KEEP_PLACE_COUNTER_EXHAUSTED.title,
-    data: problemSchemas.KEEP_PLACE_COUNTER_EXHAUSTED,
-  },
+  KEEP_PLACE_COUNTER_EXHAUSTED: error('KEEP_PLACE_COUNTER_EXHAUSTED'),
 };
+export const KeepPlaceProblemSchema = z.union(Object.values(errors).map((entry) => entry.data));
 
-/** oRPC defaults to a wrapped RPC error. Its supported spec hook exposes the actual converter
- * output as direct RFC9457 documents; it is metadata, not an installed HTTP error handler. */
-function keepProblemResponses(operation: OpenAPI.OperationObject): OpenAPI.OperationObject {
-  for (const status of new Set(KeepProblemCodes.map((code) => String(problemCatalogue[code].status)))) {
-    const response = operation.responses?.[status];
-    if (!response || '$ref' in response) throw new Error('Missing Keep error metadata');
-    const schema = response.content?.['application/json']?.schema;
-    if (!schema || '$ref' in schema || !schema.oneOf) throw new Error('Unsupported Keep error metadata');
-    const documents = schema.oneOf.flatMap((branch) => {
-      if (
-        '$ref' in branch ||
-        !branch.properties ||
-        !('data' in branch.properties) ||
-        !branch.properties['defined'] ||
-        '$ref' in branch.properties['defined'] ||
-        branch.properties['defined'].const !== true
-      )
-        return [];
-      return [branch.properties['data']];
-    });
-    const expected = KeepProblemCodes.filter((code) => String(problemCatalogue[code].status) === status).length;
-    if (documents.length !== expected) throw new Error('Incomplete Keep error metadata');
-    response.content = { 'application/problem+json': { schema: { oneOf: documents } } };
-  }
-  return operation;
-}
+const keepProblemResponses = directProblemResponses('Keep', KeepProblemCodes);
 const route = { method: 'POST', successStatus: 200, tags: ['keep'], spec: keepProblemResponses } as const;
 export const keepContract = {
   read: oc

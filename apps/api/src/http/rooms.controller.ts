@@ -9,7 +9,6 @@ import { socialProblem } from './social-problems.js';
 
 /**
  * A refusal becomes one of Social's closed problems; nothing else about why it was refused is said.
- * Only the daily bound on asking an AI inhabitant has its own answer, because the person can act on it.
  */
 function value<T>(result: RoomResult<T>): T {
   if (result.kind === 'ok') return result.value;
