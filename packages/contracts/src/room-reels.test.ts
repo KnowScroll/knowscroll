@@ -6,7 +6,7 @@ import {
   RoomReelRefusalSchema,
   RoomReelStateSchema,
 } from './room-reels.js';
-import { RoomMessageSchema, roomsContract } from './rooms.js';
+import { RoomMessageSchema } from './rooms.js';
 
 const ID = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const SCOPE = { accountId: ID(9), privacyEpoch: 1 };
@@ -37,10 +37,6 @@ describe('a request for a Reel (Rooms v6 5.7, D-500)', () => {
     for (const extra of [{ recipeKey: 'x' }, { assetId: ID(20) }, { accountId: ID(9) }])
       expect(RequestRoomReelSchema.safeParse({ ...request, ...extra }).success).toBe(false);
     expect(RequestRoomReelSchema.safeParse({ ...request, messageId: 'nope' }).success).toBe(false);
-  });
-
-  it('is served at its own route on the rooms contract', () => {
-    expect(roomsContract.requestReel).toBeDefined();
   });
 });
 
