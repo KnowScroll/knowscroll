@@ -7,7 +7,8 @@ import {
 } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { roomAcceptsPosts } from '../domain/membership.js';
-import { dayStartOf, phaseAt, startBlock, watchingShown } from '../domain/watch.js';
+import { utcDayStart } from '../domain/residents/contribution.js';
+import { phaseAt, startBlock, watchingShown } from '../domain/watch.js';
 import type { EnteredRoom } from './gate.js';
 import type { RoomLock, RoomPorts } from './ports.js';
 import type { WatchSessionRow } from './watch-ports.js';
@@ -95,7 +96,7 @@ export async function startDecision(
     liveSession(p, lock, now),
     hereNow(p, lock, now),
     standing.room.topic === null ? Promise.resolve([]) : p.readReels(scope, standing.room.topic, 1),
-    p.watches.startedSince(lock, dayStartOf(now)),
+    p.watches.startedSince(lock, utcDayStart(now)),
   ]);
   return startBlock({
     roomOpen: roomAcceptsPosts(standing.room.status),

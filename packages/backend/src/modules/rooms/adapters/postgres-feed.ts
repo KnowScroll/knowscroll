@@ -7,7 +7,7 @@ import { productionTransactionOf } from '../../../infrastructure/postgres/produc
 import type { FeedStore, FeedTurn, MemoryMessage, PostAuthor } from '../application/residents/feed-ports.js';
 import type { FeedReadStore } from '../application/ports.js';
 import { ROOM_PRESENCE_LEASE_MS } from '@knowscroll/contracts';
-import { dayStartOf } from '../domain/residents/feed.js';
+import { utcDayStart } from '../domain/residents/contribution.js';
 import { kindsWithResidents } from '../domain/kinds.js';
 import {
   afterSceneOf,
@@ -16,7 +16,7 @@ import {
   reservedLinesSince,
   scopeSpentOn,
 } from './allowance-counts.js';
-import { castMemberOf, requiredTopicOf, residentIdOf, statusOf } from './columns.js';
+import { castMemberOf, requiredTopicOf, residentIdOf, statusOf, turnStateOf } from './columns.js';
 import { residentPresent } from './resident-presence.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -77,11 +77,6 @@ const READABLE = sql`message.author_kind = 'person' and message.author_account_i
 const turnKindOf = (value: string): FeedTurn['kind'] => {
   if (value === 'feed_find' || value === 'memory_refresh') return value;
   throw new Error('ROOMS_COLUMN_OUT_OF_RANGE: trigger');
-};
-const turnStateOf = (value: string): FeedTurn['state'] => {
-  if (value === 'queued' || value === 'completed' || value === 'declined' || value === 'failed' || value === 'refused')
-    return value;
-  throw new Error('ROOMS_COLUMN_OUT_OF_RANGE: state');
 };
 
 /**
@@ -187,7 +182,7 @@ export function feedStore(db: Kysely<Database>): FeedStore {
     async feedFacts(scope, roomId, now) {
       const trx = productionTransactionOf(scope);
       const hourStart = new Date(now.getTime() - HOUR_MS);
-      const dayStart = dayStartOf(now);
+      const dayStart = utcDayStart(now);
       const counts = await sql<{ room_hour: string; feed_day: string }>`
         select count(*) filter (where turn.created_at >= ${hourStart}) as room_hour,
           count(*) filter (where turn.created_at >= ${dayStart} and turn.trigger = 'feed_find') as feed_day

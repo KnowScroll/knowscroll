@@ -6,7 +6,6 @@ import {
   LEAD_IN_MS,
   LONGEST_REEL_MS,
   SESSIONS_PER_ROOM_DAY,
-  dayStartOf,
   endsAt,
   keptUntil,
   phaseAt,
@@ -85,8 +84,7 @@ describe('when a Reel may be started', () => {
 });
 
 describe('what is kept of a session', () => {
-  it('counts a room day from the start of the UTC day, and keeps an ended session seven days', () => {
-    expect(dayStartOf(new Date('2026-11-01T23:59:59.999Z')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
+  it('keeps an ended session seven days', () => {
     expect(ENDED_KEPT_DAYS).toBe(7);
     expect(keptUntil(new Date('2026-11-08T00:00:00.000Z')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
     expect(LONGEST_REEL_MS).toBe(3_600_000);
