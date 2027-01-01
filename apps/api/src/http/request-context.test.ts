@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { apiContract } from '@knowscroll/contracts';
 import { requestContextMiddleware } from './request-context.js';
 
-/** Every route of the contract, by its top group. */
-function routesOf(node: object, group?: string): { group: string; method: string; path: string }[] {
-  if (!('~orpc' in node))
-    return Object.entries(node as Record<string, object>).flatMap(([name, child]) => routesOf(child, group ?? name));
+function routesOf(node: object): { method: string; path: string }[] {
+  if (!('~orpc' in node)) return Object.values(node as Record<string, object>).flatMap(routesOf);
   const { route } = node['~orpc'] as { route: { method?: string; path: string } };
-  return [{ group: group!, method: route.method ?? 'POST', path: route.path }];
+  return [{ method: route.method ?? 'POST', path: route.path }];
 }
 
 /** The cache policy the middleware set, before anything else ran. */
@@ -27,25 +25,32 @@ function cachePolicy(method: string, path: string): string | undefined {
 }
 
 describe('the cache policy chosen before a request is authenticated', () => {
-  it('keeps every route of the contract but health out of caches, whatever the case or a last slash', () => {
+  it('keeps every private route of the contract out of caches', () => {
     const routes = routesOf(apiContract);
     expect(routes.length).toBeGreaterThan(200);
-    for (const { group, method, path } of routes) {
+    const elsewhere: string[] = [];
+    for (const { method, path } of routes) {
       const filled = path.replace(/\{[^}]+\}/g, 'x');
-      for (const spelled of [filled, `${filled.toUpperCase()}/`])
-        expect(cachePolicy(method, spelled), `${method} ${spelled}`).toBe(
-          group === 'health' ? undefined : 'private, no-store',
-        );
+      if (cachePolicy(method, filled) !== 'private, no-store') elsewhere.push(path);
     }
+    // Health is public; `/auth/` is noStoreForAuth's. A private route anywhere else would be left out.
+    expect(elsewhere.filter((path) => !path.startsWith('/auth/'))).toEqual(['/health']);
   });
 
-  it('says nothing for a path the contract does not have, or for another method', () => {
-    for (const [method, path] of [
-      ['POST', '/v1/rooms/nothing'],
-      ['GET', '/v1/rooms/list'],
-      ['GET', '/v1/content/requests/x/more'],
-      ['GET', '/health'],
-    ] as const)
-      expect(cachePolicy(method, path), `${method} ${path}`).toBeUndefined();
+  it('says the same for a missing path as for a route, whatever the method, the case or a last slash', () => {
+    for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
+      for (const path of [
+        '/v1/rooms/list',
+        '/V1/ROOMS/LIST/',
+        '/v1/operator/panels',
+        '/v1/no/such/route',
+        '/s/preview',
+      ])
+        expect(cachePolicy(method, path), `${method} ${path}`).toBe('private, no-store');
+  });
+
+  it('leaves health, media and what is not under a private prefix alone', () => {
+    for (const path of ['/health', '/media/x', '/v1', '/v10/rooms', '/nothing'])
+      expect(cachePolicy('GET', path), path).toBeUndefined();
   });
 });

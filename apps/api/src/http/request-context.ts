@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
-import { apiContract } from '@knowscroll/contracts';
 
 /**
  * Per-request diagnostic context. The request ID is generated here and returned in the
@@ -74,24 +73,15 @@ function isRoomsRequest(request: Pick<Request, 'method' | 'path'>): boolean {
   );
 }
 
-/** Whether a request is for one of these contract routes. Express ignores case and a last slash. */
-function matcherOf(contract: object): (request: Pick<Request, 'method' | 'path'>) => boolean {
-  const routesOf = (node: object): string[] => {
-    if (!('~orpc' in node)) return Object.values(node as Record<string, object>).flatMap(routesOf);
-    const { route } = node['~orpc'] as { route: { method?: string; path?: string } };
-    return [`${route.method ?? 'POST'} ${(route.path ?? '').replace(/\{[^}]+\}/g, '[^/]+')}`];
-  };
-  const routes = new RegExp(`^(?:${routesOf(contract).join('|')})/?$`, 'i');
-  return (request) => routes.test(`${request.method} ${request.path}`);
-}
-
 /**
- * Every route of the contract but health answers `private, no-store`, a refusal included. It is said here, before the
- * caller, the scope or the body is looked at, so no controller or filter is the only place that says it, and a new
- * route cannot be forgotten. `/auth/` then says `no-store` (noStoreForAuth), and the feature gate takes it away again.
+ * Everything under `/v1/` answers `private, no-store`, a refusal included, whether a route is there or not: with no list
+ * and no look at the method, a closed or operator route cannot be told from a missing one, and a new route cannot be
+ * forgotten. `/s/` holds the one other private route of the contract. `/auth/` has its own rule (noStoreForAuth).
  */
-const { health: _public, ...privateContract } = apiContract;
-const isPrivateRequest = matcherOf(privateContract);
+function isPrivatePath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.startsWith('/v1/') || lower.startsWith('/s/');
+}
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
@@ -127,7 +117,7 @@ export function requestContextMiddleware(logEvent: LogEvent) {
       ...(saved ? { problemFamily: 'saved-list' as const } : {}),
       ...(region ? { problemFamily: 'region-encounter' as const } : {}),
     };
-    if (isPrivateRequest(request)) response.setHeader('cache-control', 'private, no-store');
+    if (isPrivatePath(request.path)) response.setHeader('cache-control', 'private, no-store');
     const startedAt = performance.now();
     response.setHeader('x-request-id', context.requestId);
     let logged = false;

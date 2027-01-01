@@ -109,8 +109,8 @@ and the dev-only `GET /v1/diagnostics/exposures/{id}/evidence` (404 outside `dev
 request context → `Cache-Control: no-store` under `/auth` → origin guard (403) → JSON-only bodies
 (415 otherwise) → size-limited JSON parser (413) → body error handler → session/scope guard → feature gate → Nest routes → oRPC handler
 → problem encoder.
-Request context also sets `Cache-Control: private, no-store` for every contract route but health, before the caller or the body is
-looked at, so a refusal or a 503 carries it too; the list is the contract, so a new route is covered by itself.
+Request context also sets `Cache-Control: private, no-store` for every path under `/v1/` and `/s/`, known or not and whatever the
+method, before the caller or the body is looked at, so a refusal or a 503 carries it too and a closed route looks like a missing one.
 
 The strict `observation-batch.v2` intake mounts the shared recording contract at
 `POST /v1/observations/recording-batch`. It passes the original generation and events to
