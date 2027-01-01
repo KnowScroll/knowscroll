@@ -43,7 +43,13 @@ function Draft() {
   return <TextInput accessibilityLabel="draft" value={text} onChangeText={setText} />;
 }
 
-async function mount(store: KeyValueStore, asks: () => Promise<Response>, who: 'a' | 'b' = 'a', children?: ReactNode) {
+async function mount(
+  store: KeyValueStore,
+  asks: () => Promise<Response>,
+  who: 'a' | 'b' | 'unreached' = 'a',
+  children?: ReactNode,
+) {
+  const session = { who };
   const manager = createAccountScopeManager({
     baseUrl: 'https://api.access.test',
     platform: 'web',
@@ -52,22 +58,29 @@ async function mount(store: KeyValueStore, asks: () => Promise<Response>, who: '
     fetch: (request: Request) => {
       const { pathname } = new URL(request.url);
       if (pathname === '/v1/account/access') return asks();
+      if (pathname === '/auth/session' && session.who === 'unreached')
+        return Promise.reject(new TypeError('no network'));
       if (pathname === '/auth/session')
         return Promise.resolve(
-          json(200, { account: account(who), client: 'web', expiresAt: '2027-11-18T00:00:00.000Z' }),
+          json(200, {
+            account: account(session.who as 'a' | 'b'),
+            client: 'web',
+            expiresAt: '2027-11-18T00:00:00.000Z',
+          }),
         );
+      if (pathname === '/auth/sign-out') return Promise.resolve(json(200, { signedOut: true }));
       return Promise.resolve(json(404, {}));
     },
   });
   await render(
     <AccountScopeProvider manager={manager}>
-      <AccountAccessProvider>
+      <AccountAccessProvider store={store}>
         <Told />
         {children}
       </AccountAccessProvider>
     </AccountScopeProvider>,
   );
-  return manager;
+  return Object.assign(manager, { session });
 }
 const told = () => screen.getByTestId('told').props['children'] as string;
 
@@ -116,6 +129,56 @@ describe('what the person may use', () => {
     await waitFor(() => expect(told()).toBe('failed'));
   });
 
+  it('starts from the last answer on the device when not even the session can be read', async () => {
+    const store = memoryStore();
+    await mount(store, () => Promise.resolve(answer({ talk: 'hidden', universe: 'hidden' })));
+    await waitFor(() => expect(told()).toContain('hidden'));
+    const before = told();
+    const left = copyOf(store);
+    await screen.unmount();
+    await mount(left, () => Promise.resolve(json(503, {})), 'unreached');
+    expect(told()).toBe(before);
+  });
+
+  it('knows nothing when the session cannot be read and there was never an answer, and asks again', async () => {
+    const manager = await mount(memoryStore(), () => Promise.resolve(answer({ talk: 'hidden' })), 'unreached');
+    await waitFor(() => expect(told()).toBe('failed'));
+    manager.session.who = 'a';
+    await fireEvent.press(screen.getByText('again'));
+    await waitFor(() => expect(told()).toContain('hidden'));
+  });
+
+  it('forgets the last answer on the device at sign-out, and for an account that has none yet', async () => {
+    const store = memoryStore();
+    const first = await mount(store, () => Promise.resolve(answer({ talk: 'hidden' })));
+    await waitFor(() => expect(store.keys().filter((key) => key.includes('access'))).toHaveLength(2));
+    const left = copyOf(store);
+    await act(async () => void (await first.signOut()));
+    expect(store.keys().filter((key) => key.includes('access'))).toEqual([]);
+    await screen.unmount();
+    await mount(left, () => Promise.resolve(json(503, {})), 'b');
+    await waitFor(() => expect(told()).toBe('failed'));
+    expect(left.getItem('ks.scope.last.access')).toBeNull();
+  });
+
+  it('does not show a feature that the app did not know at the last answer, and keeps one whose switch is gone', async () => {
+    const store = memoryStore();
+    // The server has taken the switch of Talk away: everybody has Talk, now and at the next start.
+    await mount(store, () => Promise.resolve(answer({ reels: 'on', universe: 'on', threads: 'on', rooms: 'on' })));
+    await waitFor(() => expect(told()).not.toBe('unknown'));
+    const left = copyOf(store);
+    await screen.unmount();
+    await mount(left, () => new Promise(() => undefined));
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'on' }));
+    // An answer that an older version of the app kept, before there were rooms.
+    const older = copyOf(left);
+    for (const key of older.keys().filter((name) => name.endsWith('access')))
+      older.setItem(key, (older.getItem(key) ?? '').replace(',"rooms":"on"', ''));
+    await screen.unmount();
+    await mount(older, () => new Promise(() => undefined));
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'on', rooms: 'hidden' }));
+  });
+
   it('keeps the last answer, and what is open and being written, while later reads fail, until there is an answer again', async () => {
     const asks = jest.fn(() => Promise.resolve(answer({ talk: 'on', rooms: 'coming' })));
     const manager = await mount(memoryStore(), asks, 'a', <Draft />);
@@ -135,7 +198,7 @@ describe('what the person may use', () => {
     }
     asks.mockImplementation(() => Promise.resolve(answer({ talk: 'on', rooms: 'on' })));
     await reconnect();
-    expect(JSON.parse(told())).toMatchObject({ talk: 'on', rooms: 'on' });
+    await waitFor(() => expect(JSON.parse(told())).toMatchObject({ talk: 'on', rooms: 'on' }));
     expect(screen.getByLabelText('draft')).toHaveDisplayValue('half a sentence');
   });
 
