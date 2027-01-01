@@ -9,7 +9,8 @@ an account or epoch change cannot retain another scope's cached state or control
 (D-522): whether the person is an admin, and which features they have. The answer is `unknown`, `known` or `failed`. A feature
 the server's answer does not name is on; no answer is never on. The last answer is kept for the account on the device, with every
 feature this version of the app knows, and goes with the account's data; a feature that is missing there is new to the app and hidden until the
-server answers. A second copy serves a start at which not even the session can be read. Without one only Explore and Keep are there. A read that fails later changes nothing: what is open stays open, and only an answer changes what is there.
+server answers. A second copy serves a start at which not even the session can be read. Without one only Explore and Keep are there, and the session
+is asked for again on a reconnect, when the app comes to the front, and every 30 s. A read that fails later changes nothing: what is open stays open, and only an answer changes what is there.
 It asks again when the app comes to the front, on a reconnect and on a hint. Screens do not ask it: see
 [features/access](../features/README.md#what-each-person-has).
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import {
@@ -100,7 +100,10 @@ function SignedInAccess({
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 
-/** The session can't be read: what the last answer on this device said, or that nothing is known. */
+/**
+ * The session can't be read: what the last answer on this device said, or that nothing is known. Nothing else asks for the session
+ * again, so this does, until it is read and this goes.
+ */
 function UnreachedAccess({
   store,
   onAskAgain,
@@ -114,6 +117,20 @@ function UnreachedAccess({
     (): AccountAccess => kept(store.getItem(LAST_ON_DEVICE)) ?? { status: 'failed', askAgain: onAskAgain },
     [store, onAskAgain],
   );
+  useEffect(() => {
+    const clock = setInterval(onAskAgain, ASK_AGAIN_MS);
+    const front = AppState.addEventListener('change', (state) => {
+      if (state === 'active') onAskAgain();
+    });
+    const stopListening = onlineManager.subscribe((online) => {
+      if (online) onAskAgain();
+    });
+    return () => {
+      clearInterval(clock);
+      front.remove();
+      stopListening();
+    };
+  }, [onAskAgain]);
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 

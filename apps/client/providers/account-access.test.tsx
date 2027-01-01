@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState, type ReactNode } from 'react';
 import { AppState, Text, TextInput, type AppStateStatus } from 'react-native';
@@ -85,6 +85,11 @@ async function mount(
 const told = () => screen.getByTestId('told').props['children'] as string;
 
 describe('what the person may use', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
   it('is unknown until the server answers, and a feature the answer does not name is on', async () => {
     let give!: (response: Response) => void;
     await mount(memoryStore(), () => new Promise((resolve) => (give = resolve)));
@@ -148,6 +153,25 @@ describe('what the person may use', () => {
     await waitFor(() => expect(told()).toContain('hidden'));
   });
 
+  // The server was away at the first start: nobody presses anything, and a page without "Try again" must recover too.
+  it.each<[string, (front: (state: AppStateStatus) => void) => void | Promise<void>]>([
+    ['on a reconnect', () => act(() => (onlineManager.setOnline(false), onlineManager.setOnline(true)))],
+    ['when the app comes to the front', (front) => act(() => front('active'))],
+    ['after a while', () => act(() => void jest.advanceTimersByTime(30_000))],
+  ])('asks for the session again by itself %s', async (_, comesBack) => {
+    jest.useFakeTimers();
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((__, listener) => {
+      listeners.push(listener);
+      return { remove: () => undefined };
+    });
+    const manager = await mount(memoryStore(), () => Promise.resolve(answer({ talk: 'hidden' })), 'unreached');
+    await waitFor(() => expect(told()).toBe('failed'));
+    manager.session.who = 'a';
+    await comesBack((state) => listeners.forEach((listener) => listener(state)));
+    await waitFor(() => expect(told()).toContain('hidden'));
+  });
+
   it('forgets the last answer on the device at sign-out, and for an account that has none yet', async () => {
     const store = memoryStore();
     const first = await mount(store, () => Promise.resolve(answer({ talk: 'hidden' })));
@@ -204,7 +228,7 @@ describe('what the person may use', () => {
 
   it('is asked again when the app comes to the front', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
-    const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
       listeners.push(listener);
       return { remove: () => undefined };
     });
@@ -214,6 +238,5 @@ describe('what the person may use', () => {
     asks.mockImplementation(() => Promise.resolve(answer({})));
     await act(() => listeners.forEach((listener) => listener('active')));
     await waitFor(() => expect(told()).not.toContain('coming'));
-    listen.mockRestore();
   });
 });
