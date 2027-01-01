@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import broadStreet from '@knowscroll/scroll-model/fixtures/broad-street-v3-ci.json';
 import fence from '@knowscroll/scroll-model/fixtures/fence-v3-ci.json';

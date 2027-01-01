@@ -28,7 +28,6 @@
   "apps/client/e2e/scroll-fidelity-smoke.spec.ts": 1,
   "apps/client/e2e/scroll-reader-smoke.spec.ts": 4,
   "apps/client/e2e/share-moment-smoke.spec.ts": 2,
-  "apps/client/e2e/sheet-settled.ts": 1,
   "apps/client/e2e/simpler-smoke.spec.ts": 2,
   "apps/client/e2e/space-gallery.spec.ts": 8,
   "apps/client/e2e/talk-banner-smoke.spec.ts": 5,

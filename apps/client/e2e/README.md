@@ -9,7 +9,7 @@ In CI, `client build` builds both exports once, and each `client e2e` machine (u
 Chromium and runs its own part of them (`node e2e/split.mjs run i/n`); the required `client` check
 passes only when every part did (D-440). Locally, `pnpm --filter @knowscroll/client test:web` runs the whole suite. To focus that configured suite, use
 `pnpm --filter @knowscroll/client exec playwright test -c e2e/playwright.config.ts --project=production account-smoke.spec.ts`.
-The build prerequisites still apply. The config refuses focused-only tests, uses one worker and
+The build prerequisites still apply. The config refuses focused-only tests, runs two tests side by side and
 has zero retries; keep those assertions and failure visibility intact.
 
 A new `*.spec.ts` runs by itself, against the production export; a spec of the gallery export is
@@ -36,7 +36,7 @@ machine). It fails if the parts together do not hold every listed test exactly o
 selects anything but the part, or if a test of the part has no result. So a test must not depend on
 another test having run: give each its own page and data. `KS_E2E_SPECS` (spec file names) limits a run
 to those files, with the same guarantees; `client build` asks `split.mjs size 420 8` how many machines
-give each about seven minutes of recorded time.
+are each done in about seven minutes with the config's workers.
 
 `times.json` only affects the balance. A test that is new or renamed counts as the average of its
 file. When the machines drift apart, record again from the job logs of a passing run:
@@ -49,7 +49,8 @@ node apps/client/e2e/split.mjs record "$TMPDIR"/e2e-*.log
 ```
 
 `node e2e/split.mjs plan 8`, from `apps/client`, shows the parts. [split.test.mjs](split.test.mjs)
-runs in the `integrity` job.
+runs in the `integrity` job. A test takes longer beside another one, so a recording is only right for the number of
+workers it was made with.
 
 Specs cover keyboard/link semantics, responsive layouts, privacy/scope disposal and complete
 reader/social/room journeys. Fixtures and videos are supported test inputs, not dead product

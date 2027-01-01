@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';

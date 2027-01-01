@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import broadStreet from '@knowscroll/scroll-model/fixtures/broad-street-v3-ci.json';
 import { beatsOfV3, coverFrameOfV3, describePicture, type ScrollDocumentV3 } from '@knowscroll/scroll-model';
