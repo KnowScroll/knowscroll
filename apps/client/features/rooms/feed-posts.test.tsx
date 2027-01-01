@@ -33,7 +33,9 @@ jest.mock('./use-room', () => ({
 const mockKept: { current: unknown } = { current: { status: 'ready', items: [] } };
 jest.mock('../saved/use-kept', () => ({ useKept: () => mockKept.current }));
 jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
+  useAccountScope: () => ({
+    state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
+  }),
 }));
 jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 
@@ -143,7 +145,7 @@ const show = (
   patch: Partial<RoomFeedState> = {},
 ) => {
   mockFeed.current = { controller, state: stateOf({ view, ...patch }) };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 const has = (text: string) => new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, (character) => `\\${character}`));
 
@@ -272,10 +274,23 @@ describe('the Feed screen with people’s posts (v3 R-8b)', () => {
 });
 
 describe('the post sheet (v3 R-8b)', () => {
-  const open = (onPost: (draft: unknown) => Promise<PostOutcome>, onClose = jest.fn(), onOpenExisting = jest.fn()) =>
+  let store: Map<string, string>;
+  beforeEach(() => (store = new Map()));
+  const storage = {
+    get: (key: string) => store.get(key),
+    set: (key: string, value: string) => void store.set(key, value),
+    remove: (key: string) => void store.delete(key),
+  };
+  const open = (
+    onPost: (draft: unknown) => Promise<PostOutcome>,
+    onClose = jest.fn(),
+    onOpenExisting = jest.fn(),
+    roomId = id(9),
+  ) =>
     wrap(
       <PostSheet
-        scope={{} as never}
+        scope={{ storage } as never}
+        roomId={roomId}
         visible
         working={false}
         postsPerDay={3}
@@ -308,6 +323,29 @@ describe('the post sheet (v3 R-8b)', () => {
       link: { kind: 'source', url: 'https://example.org/lensing' },
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps what is written when the room goes away, for that room only, until it is posted', async () => {
+    const onPost = jest.fn(() => Promise.resolve({ kind: 'posted', discussionId: id(50) } as PostOutcome));
+    await open(onPost);
+    await fireEvent.changeText(screen.getByTestId('post-title'), 'A paper on lensing');
+    await fireEvent.changeText(screen.getByTestId('post-words'), 'The arc is');
+    await fireEvent.press(screen.getByTestId('post-mode-source'));
+    await fireEvent.changeText(screen.getByTestId('post-source'), 'https://example.org/lensing');
+    await screen.unmount();
+
+    await open(onPost, jest.fn(), jest.fn(), id(10));
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('');
+    await screen.unmount();
+
+    await open(onPost);
+    expect(screen.getByTestId('post-title')).toHaveDisplayValue('A paper on lensing');
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('The arc is');
+    expect(screen.getByTestId('post-source')).toHaveDisplayValue('https://example.org/lensing');
+    await fireEvent.press(screen.getByTestId('post-send'));
+    await screen.unmount();
+    await open(onPost);
+    expect(screen.getByTestId('post-title')).toHaveDisplayValue('');
   });
 
   it('refuses to enable Post for a link in the words or an address that is not http or https', async () => {

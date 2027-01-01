@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  emptyPostDraft,
   postDraftReady,
   postRefusalWords,
   type AccountScope,
@@ -11,20 +10,28 @@ import {
 import { ROOM_POST_TITLE_MAX_CHARS, ROOM_POST_WORDS_MAX_CHARS, ROOM_SOURCE_MAX_CHARS } from '@knowscroll/contracts';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
+import { useKeptDraft } from '../conversations/use-draft';
 import { FormField } from './form-field';
 import { closeThen } from '../../platform/close-then';
 import { useKept } from '../saved/use-kept';
 
 type LinkMode = 'kept' | 'source';
+type ContentTarget = Extract<NonNullable<PostDraft['link']>, { readonly kind: 'content' }>['target'];
+
+function linkOf(mode: LinkMode, chosen: ContentTarget | undefined, source: string): PostDraft['link'] {
+  if (mode === 'source') return source.trim() === '' ? undefined : { kind: 'source', url: source };
+  return chosen && { kind: 'content', target: chosen };
+}
 
 /**
  * "+ Post" (T3 "People and residents mixed"): a member's own find for the room's Feed. Their headline and words, and one link: a Reel
  * or Scroll they kept, or a source, the plain address of a page. Nothing is sent until they press Post, no model writes any of it and
  * a link in the words is refused, because the one link a post has is the checked one. A source is not opened or previewed here or
- * anywhere; it is shown as a plain link. Posting is conversation: it tells nobody what the member has watched or read.
+ * anywhere; it is shown as a plain link. What is written is kept on the device until it is posted, as in a message box. Posting is conversation: it tells nobody what the member has watched or read.
  */
 export function PostSheet({
   scope,
+  roomId,
   visible,
   working,
   postsPerDay,
@@ -33,6 +40,7 @@ export function PostSheet({
   onClose,
 }: {
   readonly scope: AccountScope;
+  readonly roomId: string;
   readonly visible: boolean;
   readonly working: boolean;
   /** How many posts one member may make in this room on a UTC day, from the server's own numbers. */
@@ -42,23 +50,22 @@ export function PostSheet({
   readonly onOpenExisting: (discussionId: string) => void;
   readonly onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<PostDraft>(emptyPostDraft);
-  const [mode, setMode] = useState<LinkMode>('kept');
-  const [source, setSource] = useState('');
+  const [title, setTitle] = useKeptDraft(scope, `room.post.title.${roomId}`).kept;
+  const [words, setWords] = useKeptDraft(scope, `room.post.words.${roomId}`).kept;
+  const [source, setSource] = useKeptDraft(scope, `room.post.source.${roomId}`).kept;
+  const [mode, setMode] = useState<LinkMode>(source === '' ? 'kept' : 'source');
+  const [chosen, setChosen] = useState<ContentTarget>();
   const [problem, setProblem] = useState<string>();
   const [existing, setExisting] = useState<string>();
   const kept = useKept(scope, visible && mode === 'kept');
-  const chosen = draft.link?.kind === 'content' ? draft.link.target : undefined;
+  const draft: PostDraft = { title, words, link: linkOf(mode, chosen, source) };
   const ready = postDraftReady(draft) && !working;
 
   const pickMode = (next: LinkMode) => {
     setMode(next);
     setProblem(undefined);
     setExisting(undefined);
-    setDraft({
-      ...draft,
-      link: next === 'source' ? (source.trim() === '' ? undefined : { kind: 'source', url: source }) : undefined,
-    });
+    setChosen(undefined);
   };
 
   const send = async () => {
@@ -66,8 +73,10 @@ export function PostSheet({
     setExisting(undefined);
     const outcome = await onPost(draft);
     if (outcome.kind === 'posted') {
-      setDraft(emptyPostDraft);
+      setTitle('');
+      setWords('');
       setSource('');
+      setChosen(undefined);
       onClose();
     } else if (outcome.kind === 'already_there') setExisting(outcome.discussionId);
     else setProblem(postRefusalWords[outcome.kind]);
@@ -78,15 +87,15 @@ export function PostSheet({
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <FormField
           label="Headline"
-          value={draft.title}
-          onChange={(title) => setDraft({ ...draft, title })}
+          value={title}
+          onChange={setTitle}
           maxLength={ROOM_POST_TITLE_MAX_CHARS}
           testID="post-title"
         />
         <FormField
           label="Your words"
-          value={draft.words}
-          onChange={(words) => setDraft({ ...draft, words })}
+          value={words}
+          onChange={setWords}
           maxLength={ROOM_POST_WORDS_MAX_CHARS}
           multiline
           hint="Say why it is worth a look. Put the link below, not here."
@@ -114,10 +123,7 @@ export function PostSheet({
           <FormField
             label="Source address"
             value={source}
-            onChange={(url) => {
-              setSource(url);
-              setDraft({ ...draft, link: url.trim() === '' ? undefined : { kind: 'source', url } });
-            }}
+            onChange={setSource}
             maxLength={ROOM_SOURCE_MAX_CHARS}
             hint="The plain address of a page, starting with http or https. It is shown as a link and never opened for you."
             testID="post-source"
@@ -145,15 +151,7 @@ export function PostSheet({
                       icon={item.kind === 'reel' ? 'reel' : 'scroll'}
                       variant={picked ? 'ink' : 'default'}
                       toggled={picked}
-                      onPress={() =>
-                        setDraft({
-                          ...draft,
-                          link: {
-                            kind: 'content',
-                            target: { assetId: item.assetId, assetRevision: item.assetRevision },
-                          },
-                        })
-                      }
+                      onPress={() => setChosen({ assetId: item.assetId, assetRevision: item.assetRevision })}
                     />
                   );
                 })
