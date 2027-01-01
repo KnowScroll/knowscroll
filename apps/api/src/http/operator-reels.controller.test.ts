@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ReelOrders } from '@knowscroll/contracts';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import type { OperatorReelOrders, OperatorReview } from '@knowscroll/backend/modules/content';
-import type { IsOperator, ReadJourney, ReadOperatorPanels } from '@knowscroll/backend/modules/operator';
+import type { MayOpen, ReadJourney, ReadOperatorPanels } from '@knowscroll/backend/modules/operator';
 import type { Caller } from './callers.js';
 import { scopeGuard } from './scope-guard.js';
 import { OperatorController } from './operator.controller.js';
@@ -31,13 +31,13 @@ function wired(options: { readonly operator: boolean; readonly listed?: 'listed'
   const logEvent = ((event: string, fields?: Record<string, unknown>) => {
     logged.push({ event, fields });
   }) as unknown as LogEvent;
-  const isOperator: IsOperator = () => Promise.resolve(options.operator);
+  const mayOpen: MayOpen = (_accountId, door) => Promise.resolve(options.operator && door === 'operator_screens');
   const list = vi.fn<OperatorReelOrders['list']>(() =>
     Promise.resolve(options.listed === 'not_operator' ? { kind: 'not_operator' } : { kind: 'listed', orders }),
   );
   const controller = new OperatorController(
     logEvent,
-    isOperator,
+    mayOpen,
     vi.fn<ReadOperatorPanels>(),
     vi.fn<ReadJourney>(),
     {} as OperatorReview,

@@ -78,6 +78,12 @@ itself; it stands aside while recording is paused or a Cartographer run holds th
 over) and `geography.quiet_settled` (outcome code and places changed). Status: implemented, covered by
 `tests/integration/modules/quiet-sweep.test.ts`; not yet runtime-verified on dev.
 
+## Maps that wait (D-522)
+
+`geography.build-waiting-maps` starts a Cartographer run for everybody who has the Universe and whose reading waits for a map, which is what
+somebody has who was without the Universe. The API queues it when a save gives the Universe to somebody, and it runs every 15 minutes. It follows
+`KS_CARTOGRAPHER_ENABLED` and logs `geography.waiting_maps_started` (a count).
+
 ## Visit list refresh (#241, D-047)
 
 The `scenes.project` consumer calls Social's `REFRESH_VISIT_PUBLICATION` after it has projected a universe, so

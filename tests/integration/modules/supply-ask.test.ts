@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -159,6 +160,7 @@ describe('Ask orders (real PostgreSQL, CI fixture models)', () => {
       [READ_LIBRARY_PASSAGES, makeReadLibraryPassages(database.db)],
       ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
+      ...standingValues(database.db),
       ...experienceEvidenceReadProviders().map((p) => [p.provide, p.useValue] as const),
     ]);
     const get = <T>(token: symbol): T => {

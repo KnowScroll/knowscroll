@@ -64,7 +64,7 @@ const rowOf = (row: HitColumns): TalkSearchRow => ({
  */
 export const talkSearchStore: TalkSearchStore = {
   find(scope, query) {
-    const { accountId, patterns, within, after } = query;
+    const { accountId, patterns, inThreads, within, after } = query;
     const inPlace = within === undefined ? sql`true` : sql`own.conversation_id = ${within}::uuid`;
     // The cursor has the moment in milliseconds, so messages are put in order by that, and by their id within one.
     const moment = sql`date_trunc('milliseconds', message.recorded_at)`;
@@ -104,7 +104,7 @@ export const talkSearchStore: TalkSearchStore = {
           join social.content_threads thread on thread.thread_id = member.conversation_id
           join identity.accounts account on account.id = member.account_id
           join identity.universes universe on universe.account_id = member.account_id
-          where conversation.kind = 'thread' and not member.pending and ${memberStands} and ${inPlace}
+          where ${inThreads} and conversation.kind = 'thread' and not member.pending and ${memberStands} and ${inPlace}
         ), open_place as (
           select 'direct' as kind, conversation_id, membership_id, membership_revision, null::text as thread_name,
             null::uuid as root_asset_id, null::integer as root_asset_revision,

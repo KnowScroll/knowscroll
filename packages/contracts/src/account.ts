@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { FeatureSightSchema } from './access.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 
 /**
@@ -56,6 +57,26 @@ export type AccountFeatures = z.infer<typeof AccountFeaturesSchema>;
 export const readAccountFeaturesContract = oc
   .route({ method: 'GET', path: '/v1/account/features', successStatus: 200, tags: ['account'] })
   .output(AccountFeaturesSchema);
+
+/**
+ * What this person may use of the app (D-522): `on`, or what the app shows instead, a `coming` page or no trace (`hidden`). `admin`
+ * opens the door to the admin panel.
+ *
+ * `features` has a name for every feature that has a switch. A name an app does not know is new: it ignores it. A name an app knows
+ * and does not find has lost its switch because everybody has it: it is `on`. An answer that has not arrived or that failed is never
+ * read as `on`. The answer changes while the app is open: read it again after `scope_resync` and when the app comes to the front.
+ */
+export const AccountAccessSchema = z.strictObject({
+  version: z.literal('account-access.v1'),
+  admin: z.boolean(),
+  features: z.record(z.string(), FeatureSightSchema),
+});
+export type AccountAccess = z.infer<typeof AccountAccessSchema>;
+
+/** Read-only; about the signed-in caller alone. */
+export const readAccountAccessContract = oc
+  .route({ method: 'GET', path: '/v1/account/access', successStatus: 200, tags: ['account'] })
+  .output(AccountAccessSchema);
 
 /**
  * Signs one other session out. `CONFLICT` (409) for the presented session (signing out here is
@@ -171,6 +192,7 @@ export const claimFirstOpenContract = oc
 export const accountContract = {
   sessions: listSessionsContract,
   features: readAccountFeaturesContract,
+  access: readAccountAccessContract,
   claimFirstOpen: claimFirstOpenContract,
   endSession: endSessionContract,
   endOtherSessions: endOtherSessionsContract,

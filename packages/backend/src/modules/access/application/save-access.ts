@@ -87,6 +87,7 @@ export function makeSaveAccess(deps: {
           items: judged.plan.items,
           actor: actorOf(saver),
           putsBack: edit.kind === 'put_back' ? edit.revision : null,
+          gained: judged.outcome.impact.flatMap(({ feature, gain }) => (gain > 0 ? [feature] : [])),
           now,
         });
         return { status: 'saved', revision, ...judged.outcome };

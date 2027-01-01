@@ -88,6 +88,7 @@ describe('Geography original generation and exact wake ownership (Actions only)'
     makeRunCartographer({
       ...p,
       enabled: () => false,
+      mayBuild: () => Promise.resolve(true),
       harness: {
         contextDigest: never,
         currentOwner: never,

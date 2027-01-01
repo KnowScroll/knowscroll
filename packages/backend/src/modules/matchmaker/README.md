@@ -16,7 +16,7 @@ it.
    stores the library topics of her factual planets and the library systems of her factual stars in `matchmaker.inputs`. Her next look is 20
    hours on.
 4. At 21:30 UTC (03:00 in India) `matchmaker.match` runs. It reads one pool: the opted-in people, active, not being cleared and recording,
-   whose inputs are under 48 hours old and name a planet, at most 5,000 of them, those **considered longest ago first** (never considered
+   whose inputs are under 48 hours old and name a planet, at most 5,000 of them (those without Rooms are then left out, `READ_HAS_ROOMS`, D-522), those **considered longest ago first** (never considered
    first, then by universe), and then says they were considered (`opt_ins.last_considered_at`), so a pool larger than one pass reads is read
    over successive nights and not always the same first 5,000. It groups them (`domain/grouping.ts`). For every person in a proposed group it
    enters that person's own scope as the system actor `matchmaker.match` and checks them again (still opted in, still recording, a claimed
@@ -69,7 +69,12 @@ it.
    invitations that wait, with one newly matched person on the room's topic: qualified like any other, not blocked with a member, not a
    friend of everyone in it (the room must keep a pair of strangers), and never someone who left or was removed from a room on that
    topic. A resting room is never topped up, never invited to and has no residents; a member's message wakes it (a rule in Rooms'
-   `kinds.ts`, `wakeOnMessage`, so the owner can flip it).
+   `kinds.ts`, `wakeOnMessage`, so the owner can flip it). **Without Rooms** (feature control, D-522) a room is hidden and never
+   deleted: while none of its people has the feature (its members; for a forming room, those whose invitation waits), every settle
+   first starts its days and its invitations again and then leaves it alone, so it neither rests, lapses nor goes, and it has its full
+   21, 60 or 3 days before it when one of them has Rooms again. An invitation to somebody who has Rooms is not renewed, also when the
+   room is hidden: it ends after its 3 days like any other. A room or invitation that is locked at that moment waits for the next settle;
+   the steps that rest and delete leave hidden rooms out by their IDs, so that never costs a room.
 
 ## Rules
 
@@ -200,8 +205,9 @@ was deleted is no longer shown, but its row stays in the notices table until the
 - A person's own work (opt-in, refresh, a visit, an invitation, an answer) takes that person's personal root first, in one scope. An answer
   that opens a room then takes Rooms' shared root for the room (`enterSharedRoot`, the room row `for update`), inside the same scope, and
   marks the invitations joined in the same transaction. The room is always taken after the person and never the other way round.
-- The settle's room steps (`restQuiet`, `deleteRested`, `deleteForming`, `deleteStaleForming`, `openRoomsBelow`) hold no personal scope. Each
-  is one short transaction with a `lock_timeout` of 2 seconds and a `statement_timeout` of 10, taking the room rows `for update skip locked`.
+- The settle's room steps (`restartClocks`, `restQuiet`, `deleteRested`, `deleteForming`, `deleteStaleForming`, `openRoomsBelow`) hold no personal scope. Each
+  is one short transaction with a `lock_timeout` of 2 seconds and a `statement_timeout` of 10, taking the room rows with `skip locked` (`restartClocks`
+  takes 1,000 rooms in each).
 - Nothing holds a lock across the model call. `matchmaker.write-room` visits people (a scope each, released), calls the writer, then stores
   the room in one transaction and asks each person in under their own scope, one at a time.
 - Two jobs never hold two people's roots at once. A person whose root is busy (`SCOPE_BUSY`) is left out of that pass and the pass goes on;

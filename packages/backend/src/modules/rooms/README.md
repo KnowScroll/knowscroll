@@ -514,6 +514,12 @@ A member asks, under a Scroll card, for the Reel of that Scroll. The room never 
 - **Erasure and purge.** See "Erasure and export". A room's purge deletes its requests before its messages, except one whose attempt is open (`queued` or `making` with an `attempt_id`): that one only loses its room, discussion and message and stays until the feed settles it (to no card), so the day's count and the follow of the attempt are not lost.
 - **Tests.** `domain/reels.test.ts`, `application/reel-feed.test.ts`, `tests/integration/modules/rooms-reels.test.ts` (a fake cutroom-v2: the free path, the queue, joining, the three limits and the UTC reset, a busy engine, a failure before the engine ran that counts nothing, a job paid for that failed and counts and cannot be asked for again that day, an attempt nobody follows (room deleted, request deleted between the order and its write, a slow job, the switch off), a forged ask, no cutroom-v2, a retried command, a redelivered feed, an asker who left or deleted their account), `rooms-delete.test.ts` and `account-deletion.test.ts` for the rows and `apps/worker/src/jobs.test.ts` for the job's registration.
 
+## Without Reels or the Universe (D-522)
+
+Rooms needs neither, so a room says nothing of them to a person who is without: no Watch together on the room, its channels or its
+station, no state of a Reel on a card, and no station at all without the Universe (`hasFeature` of the ports). The rest of the room is the
+same, and other members see what they saw.
+
 ## Access, receipts and lock order
 
 Access is membership: an open `members` row and an active account. A stranger, a person who left or was
