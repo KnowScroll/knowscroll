@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, hotScore, sortHot, sortNew, sortTop, windowStart, type Ranked } from './feed-rank.js';
+import { RANK_RULES, arrange, hotScore, sortHot, sortNew, sortTop, windowStart, type Ranked } from './feed-rank.js';
 
 const HOUR = 3_600_000;
 const NOW = new Date('2026-11-04T12:00:00.000Z');
@@ -72,5 +72,6 @@ describe('the window Top counts', () => {
     expect(windowStart('week', NOW)?.toISOString()).toBe('2026-10-28T12:00:00.000Z');
     expect(windowStart('month', NOW)?.toISOString()).toBe('2026-10-05T12:00:00.000Z');
     expect(windowStart('all', NOW)).toBeUndefined();
+    expect(RANK_RULES.defaultWindow).toBe('week');
   });
 });

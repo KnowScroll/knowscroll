@@ -19,6 +19,13 @@ describe('the cast an operator writes to try the engine', () => {
   });
 
   it('puts every fixed face through the same check an engine room’s cast goes through', () => {
+    expect(planOperatorCast(['explainer'], [])).toEqual({ ok: false, refusal: 'too_few' });
+    expect(planOperatorCast(['explainer', 'skeptic', 'storyteller', 'connector'], [])).toEqual({
+      ok: false,
+      refusal: 'too_many',
+    });
+    expect(planOperatorCast(['skeptic', 'storyteller'], [])).toEqual({ ok: false, refusal: 'no_explainer' });
+    expect(planOperatorCast(['explainer', 'explainer'], [])).toMatchObject({ ok: false, refusal: 'repeated_role' });
     expect(planOperatorCast(['explainer', 'moderator'], [])).toMatchObject({ ok: false, refusal: 'unknown_role' });
   });
 
