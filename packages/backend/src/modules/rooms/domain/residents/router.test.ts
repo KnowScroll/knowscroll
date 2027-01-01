@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALLOWANCE_DEFAULTS } from './allowance.js';
-import { STALE_AFTER_MS, UNPROMPTED_CAPS, WAITS, route, waitFor, type CapCounts, type RouteFacts } from './router.js';
+import { STALE_AFTER_MS, UNPROMPTED_CAPS, route, waitFor, type CapCounts, type RouteFacts } from './router.js';
 
 const MINUTE = 60_000;
 const at = new Date('2026-10-30T12:00:00.000Z');
@@ -79,7 +79,6 @@ describe('the wait people are owed', () => {
   });
 
   it('gives a claim two minutes and the reply to an overstated answer one', () => {
-    expect(WAITS.claim.room).toBe(2 * MINUTE);
     expect(route(claim({ now: later(2 * MINUTE - 1) })).kind).toBe('wait');
     expect(route(claim({ now: later(2 * MINUTE) })).kind).toBe('speak');
     expect(route(reply({ now: later(MINUTE - 1) })).kind).toBe('wait');

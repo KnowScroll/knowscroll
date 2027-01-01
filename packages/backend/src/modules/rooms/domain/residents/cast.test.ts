@@ -1,8 +1,6 @@
 import { RESIDENT_COLOURS } from '@knowscroll/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  CAST_ENGINE_MAX,
-  CAST_ENGINE_MIN,
   awayResident,
   checkCast,
   nameOf,
@@ -50,8 +48,6 @@ describe('a cast written for an engine room (Review Focus 5)', () => {
     ]);
     const three = checkCast(proposal(vega, rook, wren), facts);
     expect(three.ok && three.cast.map((member) => member.residentId)).toEqual(['r1', 'r2', 'r3']);
-    expect(CAST_ENGINE_MIN).toBe(2);
-    expect(CAST_ENGINE_MAX).toBe(3);
   });
 
   it('refuses one resident, four residents and none', () => {
