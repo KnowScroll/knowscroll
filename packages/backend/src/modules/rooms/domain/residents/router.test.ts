@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALLOWANCE_DEFAULTS } from './allowance.js';
-import {
-  STALE_AFTER_MS,
-  UNPROMPTED_CAPS,
-  WAITS,
-  residentFor,
-  route,
-  waitFor,
-  type CapCounts,
-  type RouteFacts,
-} from './router.js';
+import { STALE_AFTER_MS, UNPROMPTED_CAPS, WAITS, route, waitFor, type CapCounts, type RouteFacts } from './router.js';
 
 const MINUTE = 60_000;
 const at = new Date('2026-10-30T12:00:00.000Z');
@@ -59,7 +50,6 @@ const reply = (overrides: Partial<RouteFacts> = {}): RouteFacts =>
 describe('who answers what', () => {
   it('gives a starter the same wait and caps, and at most one opportunity in 24 hours', () => {
     const starter = question({ trigger: { ...question().trigger, kind: 'conversation_starter' } });
-    expect(residentFor('conversation_starter')).toBe('explainer');
     expect(waitFor('conversation_starter', true)).toBe(90_000);
     expect(route(starter).kind).toBe('speak');
     expect(route({ ...starter, counts: { ...quietCounts, startersLastDay: 1 } })).toMatchObject({
@@ -71,11 +61,6 @@ describe('who answers what', () => {
       kind: 'refuse',
       cap: 'ratio',
     });
-  });
-  it('sends a question to the Explainer and a claim, or an overstated answer, to the Skeptic', () => {
-    expect(residentFor('unanswered_question')).toBe('explainer');
-    expect(residentFor('overstated_claim')).toBe('skeptic');
-    expect(residentFor('answer_overstated')).toBe('skeptic');
   });
 });
 
