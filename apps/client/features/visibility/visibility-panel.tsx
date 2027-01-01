@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AccountScope, PresencePreference, VisibilitySave } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Skeleton, Text } from '@knowscroll/ui';
-import { Shown } from '../access/shown';
+import { Shown, useShows } from '../access/shown';
 import type { ClearProgress } from '../privacy/clear-progress';
 import { RadioRow, SegmentedChoice, SwitchRow } from './choice-rows';
+import { StoredMatching } from './stored-matching';
 import { useVisibilitySession } from './use-visibility-session';
 
 const PRESENCE_CHOICES: readonly { value: PresencePreference; label: string; description: string }[] = [
@@ -56,6 +57,7 @@ function SaveNote({ save, onRetry }: { readonly save: VisibilitySave; readonly o
  * Everything about visits starts off: nobody may visit, no system is shared and availability is hidden. SEEN
  * starts on. A change applies to every later read at once; what a
  * friend already saw cannot be taken back, and the page says so. It never shows what anyone watched.
+ * Without the Universe the choice of visitors stays for somebody who let anyone in: it is stored and counts again with the Universe.
  */
 export function VisibilityPanel({
   scope,
@@ -87,6 +89,11 @@ export function VisibilityPanel({
     wasClearing.current = clearing;
   }, [clearing, session]);
   const { draft, confirmed, presence, readReceipts, typing } = state;
+  const universe = useShows()('button:visitors');
+  // It stays until the page is left, so a wrong tap on "Nobody" can be taken back.
+  const [letIn, setLetIn] = useState(false);
+  if (!letIn && confirmed !== undefined && confirmed.audience.mode !== 'nobody') setLetIn(true);
+  const visitors = universe || letIn;
   const busy = state.save.status === 'saving';
   return (
     <View style={styles.panel}>
@@ -111,62 +118,71 @@ export function VisibilityPanel({
       ) : null}
       {draft && confirmed ? (
         <>
-          <Shown part="button:visitors">
-            <Text variant="bodyS">
-              Friends can visit your universe only if you let them. They see the names of the systems you share and the
-              planets in them, and nothing about what you read or watch.
-            </Text>
-            <View role="radiogroup" accessibilityLabel="Who can visit your universe" style={styles.group}>
-              <Text variant="label" color={content.ink2} heading={3}>
-                Visitors
+          {visitors ? (
+            <>
+              <Text variant="bodyS">
+                {universe
+                  ? 'Friends can visit your universe only if you let them. They see the names of the systems you share and the planets in them, and nothing about what you read or watch.'
+                  : 'Friends can visit you only if you let them. Your choice stays stored until you change it.'}
               </Text>
-              <RadioRow
-                testID="visitors-nobody"
-                label="Nobody"
-                description="No one can visit. This is how every universe starts."
-                checked={draft.mode === 'nobody'}
-                onPress={() => void session.setAudience('nobody')}
-              />
-              <RadioRow
-                testID="visitors-chosen"
-                label="Friends I choose"
-                checked={draft.mode === 'chosen_friends'}
-                onPress={() => void session.setAudience('chosen_friends')}
+              <View
+                role="radiogroup"
+                accessibilityLabel={universe ? 'Who can visit your universe' : 'Who can visit you'}
+                style={styles.group}
               >
-                {draft.mode === 'chosen_friends' ? (
-                  <View style={styles.indent}>
-                    {state.friends.status === 'loading' ? <Skeleton rows={1} label="Loading your friends" /> : null}
-                    {state.friends.status === 'failed' ? (
-                      <Text variant="meta" color={content.ink2}>
-                        Your friends couldn’t be listed. Try again in a moment.
-                      </Text>
-                    ) : null}
-                    {state.friends.status === 'ready' && state.friends.items.length === 0 ? (
-                      <Text variant="meta" color={content.ink2}>
-                        You have no friends to choose yet.
-                      </Text>
-                    ) : null}
-                    {state.friends.items.map((person) => (
-                      <SwitchRow
-                        key={person.personId}
-                        testID={`visitor-${person.personId}`}
-                        label={person.displayName}
-                        description={`@${person.handle}`}
-                        checked={draft.friendIds.includes(person.personId)}
-                        onPress={() => void session.toggleFriend(person.personId)}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-              </RadioRow>
-              <RadioRow
-                testID="visitors-all"
-                label="All friends"
-                description="Everyone you are friends with, now and later."
-                checked={draft.mode === 'all_friends'}
-                onPress={() => void session.setAudience('all_friends')}
-              />
-            </View>
+                <Text variant="label" color={content.ink2} heading={3}>
+                  Visitors
+                </Text>
+                <RadioRow
+                  testID="visitors-nobody"
+                  label="Nobody"
+                  description={universe ? 'No one can visit. This is how every universe starts.' : 'No one can visit.'}
+                  checked={draft.mode === 'nobody'}
+                  onPress={() => void session.setAudience('nobody')}
+                />
+                <RadioRow
+                  testID="visitors-chosen"
+                  label="Friends I choose"
+                  checked={draft.mode === 'chosen_friends'}
+                  onPress={() => void session.setAudience('chosen_friends')}
+                >
+                  {draft.mode === 'chosen_friends' ? (
+                    <View style={styles.indent}>
+                      {state.friends.status === 'loading' ? <Skeleton rows={1} label="Loading your friends" /> : null}
+                      {state.friends.status === 'failed' ? (
+                        <Text variant="meta" color={content.ink2}>
+                          Your friends couldn’t be listed. Try again in a moment.
+                        </Text>
+                      ) : null}
+                      {state.friends.status === 'ready' && state.friends.items.length === 0 ? (
+                        <Text variant="meta" color={content.ink2}>
+                          You have no friends to choose yet.
+                        </Text>
+                      ) : null}
+                      {state.friends.items.map((person) => (
+                        <SwitchRow
+                          key={person.personId}
+                          testID={`visitor-${person.personId}`}
+                          label={person.displayName}
+                          description={`@${person.handle}`}
+                          checked={draft.friendIds.includes(person.personId)}
+                          onPress={() => void session.toggleFriend(person.personId)}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </RadioRow>
+                <RadioRow
+                  testID="visitors-all"
+                  label="All friends"
+                  description="Everyone you are friends with, now and later."
+                  checked={draft.mode === 'all_friends'}
+                  onPress={() => void session.setAudience('all_friends')}
+                />
+              </View>
+            </>
+          ) : null}
+          <Shown part="button:visitors">
             <View style={styles.group}>
               <Text variant="label" color={content.ink2} heading={3}>
                 What they can see
@@ -248,10 +264,11 @@ export function VisibilityPanel({
               </Shown>
             </View>
           ) : null}
+          <StoredMatching scope={scope} />
           <SaveNote save={state.save} onRetry={() => void session.retry()} />
           <Text variant="meta" color={content.ink2}>
-            Changing this applies <Shown part="button:visitors">to every later visit </Shown>at once. Screenshots and
-            anything a friend has already seen can’t be taken back.
+            Changing this applies {visitors ? 'to every later visit ' : ''}at once. Screenshots and anything a friend
+            has already seen can’t be taken back.
           </Text>
         </>
       ) : null}

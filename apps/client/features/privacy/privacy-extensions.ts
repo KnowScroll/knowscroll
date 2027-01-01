@@ -27,7 +27,7 @@ export const privacyExtensions: readonly PrivacyExtension[] = [
     description: (shows) =>
       shows('words:universe')
         ? 'Who can visit your universe, which systems they see, and whether friends see you online.'
-        : 'Whether friends see you online.',
+        : 'What friends see of you, and whether they see you online.',
     href: '/account/privacy/visibility',
     Panel: VisibilitySection,
   },

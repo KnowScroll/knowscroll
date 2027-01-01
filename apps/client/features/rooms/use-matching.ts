@@ -18,7 +18,11 @@ const INVITES_POLL_MS = 60_000;
  * with. It is read from the server and never guessed: until it arrives, or when it cannot be read, nothing about matching is offered.
  */
 export function useMatchingOptIn(signedIn: AccountScope | undefined) {
-  const scope = useReadScope('read:matching', signedIn);
+  return useStoredOptIn(useReadScope('read:matching', signedIn));
+}
+
+/** The same for somebody who may not have Rooms now: a yes stays stored then. */
+export function useStoredOptIn(scope: AccountScope | undefined) {
   const key = useMemo(
     () =>
       scope === undefined ? ([TALK_QUERY_KEY, 'signed-out', 'matchmaker', 'opt-in'] as const) : matchmakerKey(scope),

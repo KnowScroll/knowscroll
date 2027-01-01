@@ -59,6 +59,8 @@ button, a group of keys, a choice, a repeated read).
 - Hidden: the address is not there, and somebody who had it open is led to Explore. No settings page and no line of the keyboard list
   names it; `no-trace.test.tsx` reads every one of them with each feature hidden. What stays says what happens to data that is stored
   already: the recording switch (without the name), read receipts, activity status, shared links, Export, Clear and Delete account.
+  A permission somebody gave stays as long as it is stored, with the way to end it: who may visit, and a yes to Matching
+  (`visibility/`).
 
 To add a feature: its name in `packages/contracts/src/access.ts`, its routes in `packages/contracts/src/route-features.ts`, its entry in
 `feature-parts.ts`, its words in `coming-words.ts`, and `Shown` round the ways in. The compiler asks for each of the first four.

@@ -115,7 +115,13 @@ export const routeFeatures: Belongs<typeof apiContract> = {
   scenarios: 'threads',
   rooms: { ...everyRoomsRoute, ...REEL_ROUTES_OF_ROOMS },
   notices: 'rooms',
-  matchmaker: 'rooms',
+  matchmaker: {
+    // A yes stays stored without Rooms, and matching goes on noting what the person reads: the way to end it stays too.
+    readOptIn: 'always on',
+    setOptIn: 'always on',
+    readInvites: 'rooms',
+    answerInvite: 'rooms',
+  },
 };
 
 interface Route {

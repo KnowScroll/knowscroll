@@ -47,6 +47,8 @@ export function visitServer() {
   const readReceipts = { shared: true, revision: 1 };
   /** So is showing when they type (D-507). */
   const typing = { shared: true, revision: 1 };
+  /** Matching is off until the person says yes (V6_P01). */
+  const matching = { enabled: false };
   let allowed = true;
   let world: FixtureSystem[] = [
     {
@@ -130,6 +132,16 @@ export function visitServer() {
         typing.shared = body['shared'] === true;
         return accepted(body, 'typing.set', { baseTypingRevision: before, acceptedTypingRevision: typing.revision });
       }
+      case 'POST /v1/matchmaker/opt-in':
+      case 'POST /v1/matchmaker/opt-in/read':
+        matching.enabled = body['enabled'] === undefined ? matching.enabled : body['enabled'] === true;
+        return {
+          version: 'matchmaker.v1',
+          scope: scopeEnvelope,
+          ...matching,
+          notifyOnMatch: true,
+          profileClaimed: true,
+        };
       case 'POST /v1/social/visits/read': {
         const answer = { ...base, target: body['target'], capabilities: body['capabilities'] };
         if (!allowed) return { ...answer, status: 'unavailable' };
@@ -184,6 +196,7 @@ export function visitServer() {
     presence,
     readReceipts,
     typing,
+    matching,
     /** The next request to `path` fails this way. */
     failNext(path: string, ...kinds: Failure[]) {
       failures.set(path, [...(failures.get(path) ?? []), ...kinds]);
