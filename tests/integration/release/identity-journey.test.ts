@@ -420,14 +420,13 @@ describe('sign-in through the built API', () => {
   });
 
   it('refuses cookie-authenticated changes that do not come from this origin, and web redemption from elsewhere', async () => {
-    const { cookie } = await webSignIn();
+    const { cookie, ...account } = await webSignIn();
     const action = () => ({
       commandId: randomUUID(),
       kind: 'save',
       target: { assetId: asset.assetId, assetRevision: asset.revision },
     });
-    const signedIn = await fetch(`${baseUrl}/auth/session`, { headers: { cookie } });
-    const scope = scopeOf(((await signedIn.json()) as { account: SignedIn }).account);
+    const scope = scopeOf(account);
     await expectProblem(await post('/v1/actions', action(), { cookie }), 403, 'ORIGIN_NOT_ALLOWED');
     await expectProblem(
       await post('/v1/actions', action(), { cookie, origin: 'https://attacker.invalid' }),

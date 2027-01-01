@@ -54,7 +54,6 @@ describe('revocable invitation lifecycle (synthetic PG accounts)', () => {
       q = { version, commandId: id, expectedInviteRevision: 0 },
       c = cases();
     const both = await Promise.all([c.createInvite(a.authority, q), c.createInvite(a.authority, q)]);
-    if (both.some((r) => r.kind !== 'ok')) throw new Error('CI_CREATE');
     const values = both.map((r) => {
       if (r.kind !== 'ok') throw new Error('CI_CREATE');
       return r.value;

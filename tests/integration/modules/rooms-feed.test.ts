@@ -260,7 +260,7 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
     it('is not made when the asset was withdrawn while the resident wrote: nothing links nothing', async () => {
       const asset = await libraryScroll(world.db, 'A Scroll that will be withdrawn');
       const { roomId, slug } = await listening();
-      const real = makeReadFinds();
+      const real = makeReadLibraryFinds(world.db);
       let rereadFor: unknown;
       let rereads = 0;
       const { look } = feedHeartbeat(world, undefined, {
@@ -285,10 +285,6 @@ describe('residents’ finds (real PostgreSQL, CI fixture model)', () => {
       // The call was made, so the turn stays counted and the asset is not offered to this room again.
       expect(turn).toMatchObject({ state: 'failed', dispatched: true, discussion_id: null });
     });
-
-    function makeReadFinds() {
-      return makeReadLibraryFinds(world.db);
-    }
   });
 
   describe('the voice of a note', () => {
