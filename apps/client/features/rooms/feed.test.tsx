@@ -142,7 +142,7 @@ const show = (
   patch: Partial<RoomFeedState> = {},
 ) => {
   mockFeed.current = { controller, state: state({ view, ...patch }) };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 
 /** The words appear in the text content, whatever sits around them. */
@@ -311,7 +311,7 @@ describe('the Feed screen', () => {
 
   it('is told, when the server refuses, that the room is not available, without why', async () => {
     mockFeed.current = { controller: {}, state: state({ phase: 'unavailable', view: undefined }) };
-    await wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+    await wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
     expect(screen.getByText('The feed isn’t available')).toBeOnTheScreen();
   });
 });
