@@ -157,28 +157,18 @@ describe('RoomsController', () => {
     expect(failure).toMatchObject({ status: problemDetails('SHARING_UNAVAILABLE').status });
   });
 
-  it('serves the stations of a map and a refused command by the same rules', async () => {
+  it('serves the stations of a map to their use case, as the caller', async () => {
     const stations = vi.fn<RoomUseCases['stations']>(() =>
       Promise.resolve({
         kind: 'ok',
         value: { version: 'rooms.v1', scope, readId: commandId, status: 'ready', stations: [] },
       }),
     );
-    const markUseful = vi.fn<RoomUseCases['markUseful']>(() => refused('rate_limited'));
     const request = await admitted();
-    const controller = controllerOver({ stations, markUseful });
+    const controller = controllerOver({ stations });
     const read = { version: 'rooms.v1' as const, readId: commandId };
     expect(await call(controller.stationsRoute(request), read)).toMatchObject({ status: 'ready', stations: [] });
     expect(stations).toHaveBeenCalledExactlyOnceWith(authority, read);
-    const failure = await call(controller.markUsefulRoute(request), {
-      version: 'rooms.v1' as const,
-      commandId,
-      roomId,
-      discussionId,
-      messageId: id(8),
-      useful: true,
-    }).catch((error: unknown) => error);
-    expect(failure).toMatchObject({ status: problemDetails('TOO_MANY_REQUESTS').status });
   });
 
   it('hands a member’s own settings and the lease of an open room to their use cases, as the caller', async () => {

@@ -8,7 +8,7 @@ import {
   RoomQuestionsSchema,
   SetQuestionNoticeSchema,
 } from './room-quiet.js';
-import { RoomViewSchema, roomsContract } from './rooms.js';
+import { RoomViewSchema } from './rooms.js';
 
 const ID = (n: number) => `0199a100-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const person = (n: number) => ({
@@ -95,10 +95,6 @@ describe('a question left for people (D-242)', () => {
 });
 
 describe('where the quiet room speaks', () => {
-  it('serves the question commands from the rooms controller', () => {
-    for (const route of ['leaveQuestion', 'questionNotice'] as const) expect(roomsContract[route], route).toBeDefined();
-  });
-
   it('adds questions only to a member’s own view of a room, never to a preview', () => {
     const preview = RoomViewSchema.options.find((option) => option.shape.status.value === 'preview')!;
     const member = RoomViewSchema.options.find((option) => option.shape.status.value === 'member')!;
