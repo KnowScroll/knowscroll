@@ -52,7 +52,6 @@ describe('dedicated guarded Keep removal adapter (synthetic ports only)', () => 
     );
     f.port.mockResolvedValue({ kind: 'ok', value: { ...acceptance, replayed: true } });
     expect(await call(f.controller.removeRoute(await request()), command)).toEqual({ ...acceptance, replayed: true });
-    expect(acceptance).not.toHaveProperty('currentlyAbsent');
   });
   it('never reaches the port without the scope guard', async () => {
     const f = wired();

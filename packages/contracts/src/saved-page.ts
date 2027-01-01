@@ -1,9 +1,8 @@
-import type { OpenAPI } from '@orpc/contract';
 import { z } from 'zod';
 import { KeepEntryRefSchema } from './keep.js';
 import { UuidSchema } from './ids.js';
 import { EncounterMetadataSchema } from './navigation.js';
-import { problemCatalogue, problemTypeUri } from './problems.js';
+import { directProblemResponses, problemError } from './problem-contract.js';
 
 const Pagination = z.literal('saved-page.v1');
 export const SavedPageFilterSchema = z.enum(['all', 'reel', 'scroll']);
@@ -135,130 +134,26 @@ const Codes = [
   'SERVICE_UNAVAILABLE',
 ] as const;
 type Code = (typeof Codes)[number];
-function branch<C extends Code>(code: C) {
-  const definition = problemCatalogue[code];
-  return z.strictObject({
-    type: z.literal(problemTypeUri(code)),
-    title: z.literal<(typeof problemCatalogue)[C]['title']>(definition.title),
-    status: z.literal<(typeof problemCatalogue)[C]['status']>(definition.status),
-    code: z.literal(code),
-    issues: z.array(SavedListProblemIssueSchema).max(32).optional(),
-  });
-}
-const schemas = {
-  INVALID_REQUEST: branch('INVALID_REQUEST'),
-  UNAUTHENTICATED: branch('UNAUTHENTICATED'),
-  FORBIDDEN: branch('FORBIDDEN'),
-  ORIGIN_NOT_ALLOWED: branch('ORIGIN_NOT_ALLOWED'),
-  UNIVERSE_UNAVAILABLE: branch('UNIVERSE_UNAVAILABLE'),
-  PRIVACY_EPOCH_CHANGED: branch('PRIVACY_EPOCH_CHANGED'),
-  SCOPE_MISMATCH: branch('SCOPE_MISMATCH'),
-  SAVED_CURSOR_UNAVAILABLE: branch('SAVED_CURSOR_UNAVAILABLE'),
-  PAYLOAD_TOO_LARGE: branch('PAYLOAD_TOO_LARGE'),
-  UNSUPPORTED_MEDIA_TYPE: branch('UNSUPPORTED_MEDIA_TYPE'),
-  UNPROCESSABLE_REQUEST: branch('UNPROCESSABLE_REQUEST'),
-  TOO_MANY_REQUESTS: branch('TOO_MANY_REQUESTS'),
-  INTERNAL: branch('INTERNAL'),
-  SERVICE_UNAVAILABLE: branch('SERVICE_UNAVAILABLE'),
-};
-export const SavedListProblemSchema = z.union(Object.values(schemas));
+const error = <C extends Code>(code: C) => problemError(code, z.array(SavedListProblemIssueSchema).max(32).optional());
 export const savedListErrors = {
-  INVALID_REQUEST: {
-    status: problemCatalogue.INVALID_REQUEST.status,
-    message: problemCatalogue.INVALID_REQUEST.title,
-    data: schemas.INVALID_REQUEST,
-  },
-  UNAUTHENTICATED: {
-    status: problemCatalogue.UNAUTHENTICATED.status,
-    message: problemCatalogue.UNAUTHENTICATED.title,
-    data: schemas.UNAUTHENTICATED,
-  },
-  FORBIDDEN: {
-    status: problemCatalogue.FORBIDDEN.status,
-    message: problemCatalogue.FORBIDDEN.title,
-    data: schemas.FORBIDDEN,
-  },
-  ORIGIN_NOT_ALLOWED: {
-    status: problemCatalogue.ORIGIN_NOT_ALLOWED.status,
-    message: problemCatalogue.ORIGIN_NOT_ALLOWED.title,
-    data: schemas.ORIGIN_NOT_ALLOWED,
-  },
-  UNIVERSE_UNAVAILABLE: {
-    status: problemCatalogue.UNIVERSE_UNAVAILABLE.status,
-    message: problemCatalogue.UNIVERSE_UNAVAILABLE.title,
-    data: schemas.UNIVERSE_UNAVAILABLE,
-  },
-  PRIVACY_EPOCH_CHANGED: {
-    status: problemCatalogue.PRIVACY_EPOCH_CHANGED.status,
-    message: problemCatalogue.PRIVACY_EPOCH_CHANGED.title,
-    data: schemas.PRIVACY_EPOCH_CHANGED,
-  },
-  SCOPE_MISMATCH: {
-    status: problemCatalogue.SCOPE_MISMATCH.status,
-    message: problemCatalogue.SCOPE_MISMATCH.title,
-    data: schemas.SCOPE_MISMATCH,
-  },
-  SAVED_CURSOR_UNAVAILABLE: {
-    status: problemCatalogue.SAVED_CURSOR_UNAVAILABLE.status,
-    message: problemCatalogue.SAVED_CURSOR_UNAVAILABLE.title,
-    data: schemas.SAVED_CURSOR_UNAVAILABLE,
-  },
-  PAYLOAD_TOO_LARGE: {
-    status: problemCatalogue.PAYLOAD_TOO_LARGE.status,
-    message: problemCatalogue.PAYLOAD_TOO_LARGE.title,
-    data: schemas.PAYLOAD_TOO_LARGE,
-  },
-  UNSUPPORTED_MEDIA_TYPE: {
-    status: problemCatalogue.UNSUPPORTED_MEDIA_TYPE.status,
-    message: problemCatalogue.UNSUPPORTED_MEDIA_TYPE.title,
-    data: schemas.UNSUPPORTED_MEDIA_TYPE,
-  },
-  UNPROCESSABLE_REQUEST: {
-    status: problemCatalogue.UNPROCESSABLE_REQUEST.status,
-    message: problemCatalogue.UNPROCESSABLE_REQUEST.title,
-    data: schemas.UNPROCESSABLE_REQUEST,
-  },
-  TOO_MANY_REQUESTS: {
-    status: problemCatalogue.TOO_MANY_REQUESTS.status,
-    message: problemCatalogue.TOO_MANY_REQUESTS.title,
-    data: schemas.TOO_MANY_REQUESTS,
-  },
-  INTERNAL: {
-    status: problemCatalogue.INTERNAL.status,
-    message: problemCatalogue.INTERNAL.title,
-    data: schemas.INTERNAL,
-  },
-  SERVICE_UNAVAILABLE: {
-    status: problemCatalogue.SERVICE_UNAVAILABLE.status,
-    message: problemCatalogue.SERVICE_UNAVAILABLE.title,
-    data: schemas.SERVICE_UNAVAILABLE,
-  },
+  INVALID_REQUEST: error('INVALID_REQUEST'),
+  UNAUTHENTICATED: error('UNAUTHENTICATED'),
+  FORBIDDEN: error('FORBIDDEN'),
+  ORIGIN_NOT_ALLOWED: error('ORIGIN_NOT_ALLOWED'),
+  UNIVERSE_UNAVAILABLE: error('UNIVERSE_UNAVAILABLE'),
+  PRIVACY_EPOCH_CHANGED: error('PRIVACY_EPOCH_CHANGED'),
+  SCOPE_MISMATCH: error('SCOPE_MISMATCH'),
+  SAVED_CURSOR_UNAVAILABLE: error('SAVED_CURSOR_UNAVAILABLE'),
+  PAYLOAD_TOO_LARGE: error('PAYLOAD_TOO_LARGE'),
+  UNSUPPORTED_MEDIA_TYPE: error('UNSUPPORTED_MEDIA_TYPE'),
+  UNPROCESSABLE_REQUEST: error('UNPROCESSABLE_REQUEST'),
+  TOO_MANY_REQUESTS: error('TOO_MANY_REQUESTS'),
+  INTERNAL: error('INTERNAL'),
+  SERVICE_UNAVAILABLE: error('SERVICE_UNAVAILABLE'),
 };
+export const SavedListProblemSchema = z.union(Object.values(savedListErrors).map((entry) => entry.data));
 /** Direct RFC9457 OpenAPI metadata only; this does not install an error/cache serializer. */
-export function savedListProblemResponses(operation: OpenAPI.OperationObject): OpenAPI.OperationObject {
-  for (const status of new Set(Codes.map((code) => String(problemCatalogue[code].status)))) {
-    const response = operation.responses?.[status];
-    if (!response || '$ref' in response) throw new Error('Missing Saved list error metadata');
-    const schema = response.content?.['application/json']?.schema;
-    if (!schema || '$ref' in schema || !schema.oneOf) throw new Error('Unsupported Saved list error metadata');
-    const documents = schema.oneOf.flatMap((candidate) => {
-      if (
-        '$ref' in candidate ||
-        !candidate.properties ||
-        !('data' in candidate.properties) ||
-        !candidate.properties['defined'] ||
-        '$ref' in candidate.properties['defined'] ||
-        candidate.properties['defined'].const !== true
-      )
-        return [];
-      return [candidate.properties['data']];
-    });
-    if (documents.length !== Codes.filter((code) => String(problemCatalogue[code].status) === status).length)
-      throw new Error('Incomplete Saved list error metadata');
-    response.content = { 'application/problem+json': { schema: { oneOf: documents } } };
-  }
-  return operation;
-}
+export const savedListProblemResponses = directProblemResponses('Saved list', Codes);
 
 export type SavedPageRequest = z.infer<typeof SavedPageRequestSchema>;
 export type SavedPageResponse = z.infer<typeof SavedPageResponseSchema>;

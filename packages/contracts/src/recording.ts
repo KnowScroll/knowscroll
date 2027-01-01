@@ -1,7 +1,7 @@
-import { oc, type OpenAPI } from '@orpc/contract';
+import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { CommandIdSchema, UuidSchema } from './ids.js';
-import { problemCatalogue, problemTypeUri } from './problems.js';
+import { directProblemResponses, problemError } from './problem-contract.js';
 
 const Version = z.literal('recording-policy.v1');
 const Epoch = z.number().int().min(1).max(2_147_483_647);
@@ -140,20 +140,7 @@ const Codes = [
   'SERVICE_UNAVAILABLE',
   'INTERNAL',
 ] as const;
-function error<C extends (typeof Codes)[number]>(code: C) {
-  const definition = problemCatalogue[code];
-  return {
-    status: definition.status,
-    message: definition.title,
-    data: z.strictObject({
-      type: z.literal(problemTypeUri(code)),
-      title: z.literal<(typeof problemCatalogue)[C]['title']>(definition.title),
-      status: z.literal<(typeof problemCatalogue)[C]['status']>(definition.status),
-      code: z.literal(code),
-      issues: Issues,
-    }),
-  };
-}
+const error = <C extends (typeof Codes)[number]>(code: C) => problemError(code, Issues);
 const errors = {
   INVALID_REQUEST: error('INVALID_REQUEST'),
   UNAUTHENTICATED: error('UNAUTHENTICATED'),
@@ -176,31 +163,7 @@ const errors = {
 };
 export const RecordingProblemSchema = z.union(Object.values(errors).map((entry) => entry.data));
 
-/** Converter-produced direct RFC9457 documents; not an installed HTTP serializer or auth hook. */
-function problemResponses(operation: OpenAPI.OperationObject): OpenAPI.OperationObject {
-  for (const status of new Set(Codes.map((code) => String(problemCatalogue[code].status)))) {
-    const response = operation.responses?.[status];
-    if (!response || '$ref' in response) throw new Error('Missing recording error metadata');
-    const schema = response.content?.['application/json']?.schema;
-    if (!schema || '$ref' in schema || !schema.oneOf) throw new Error('Unsupported recording error metadata');
-    const documents = schema.oneOf.flatMap((branch) => {
-      if (
-        '$ref' in branch ||
-        !branch.properties ||
-        !('data' in branch.properties) ||
-        !branch.properties['defined'] ||
-        '$ref' in branch.properties['defined'] ||
-        branch.properties['defined'].const !== true
-      )
-        return [];
-      return [branch.properties['data']];
-    });
-    if (documents.length !== Codes.filter((code) => String(problemCatalogue[code].status) === status).length)
-      throw new Error('Incomplete recording error metadata');
-    response.content = { 'application/problem+json': { schema: { oneOf: documents } } };
-  }
-  return operation;
-}
+const problemResponses = directProblemResponses('recording', Codes);
 
 /** Declaration-only fixed private JSON routes. No recording gate or consumer is mounted here. */
 export function recordingPost<I extends z.ZodType, O extends z.ZodType>(

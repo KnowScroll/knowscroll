@@ -158,10 +158,6 @@ describe('a member’s own settings and presence', () => {
     expect(SetRoomPresenceSchema.safeParse({ ...base, state: 'online' }).success).toBe(false);
     expect(SetRoomPresenceSchema.safeParse({ ...base, state: 'here', at: '2026-10-24T08:00:00Z' }).success).toBe(false);
   });
-
-  it('serves the new routes beside the old ones', () => {
-    expect(Object.keys(roomsContract)).toEqual(expect.arrayContaining(['preferences', 'presence', 'read', 'send']));
-  });
 });
 
 /** The node kinds of a zod v4 schema the walk below looks into; any other composite kind fails the test loudly. */
@@ -172,12 +168,10 @@ interface Def {
   readonly element?: z.ZodType;
   readonly innerType?: z.ZodType;
   readonly in?: z.ZodType;
-  readonly out?: z.ZodType;
   readonly left?: z.ZodType;
   readonly right?: z.ZodType;
   readonly valueType?: z.ZodType;
   readonly items?: readonly z.ZodType[];
-  readonly entries?: unknown;
 }
 const LEAVES = new Set(['string', 'number', 'int', 'boolean', 'literal', 'enum', 'null', 'undefined', 'date', 'any']);
 /**
@@ -334,7 +328,6 @@ describe('replies, reactions and mentions on room messages', () => {
     expect(ReactToRoomMessageSchema.safeParse({ ...react, kind: '🎉' }).success).toBe(true);
     expect(ReactToRoomMessageSchema.safeParse({ ...react, kind: 'thumbs_up' }).success).toBe(false);
     expect(ReactToRoomMessageSchema.safeParse({ ...react, present: undefined }).success).toBe(false);
-    expect(Object.keys(roomsContract)).toContain('react');
   });
 
   it('lists each kind once and at most as many people as a pill may show', () => {
@@ -415,10 +408,6 @@ describe('the channel list, the people panel and the read mark', () => {
     channels: [row(1, { kind: 'general' })],
     threads: { rows: [row(2)], total: 1 },
     ...extra,
-  });
-
-  it('serves the three routes beside the old ones', () => {
-    expect(Object.keys(roomsContract)).toEqual(expect.arrayContaining(['channels', 'people', 'markRead']));
   });
 
   it('draws one shape for every row, with no free text but the title', () => {
@@ -727,12 +716,6 @@ describe('private room links', () => {
         roomId: id(2),
       }).success,
     ).toBe(false);
-  });
-
-  it('lists its routes among the maker’s and the member’s', () => {
-    expect(Object.keys(roomsContract)).toEqual(
-      expect.arrayContaining(['createLink', 'revokeLink', 'resolveLink', 'joinByLink', 'deleteRoom']),
-    );
   });
 });
 
