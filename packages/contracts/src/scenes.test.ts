@@ -615,9 +615,12 @@ describe('the sky read of a map at scale (D-417)', () => {
     expect(SceneSkyReadSchema.safeParse({ ...fields, capabilities, status: 'unsupported_version' }).success).toBe(true);
     expect(SceneSkyReadSchema.safeParse({ ...fields, status: 'unsupported_version' }).success).toBe(false);
     expect(SceneSkyReadSchema.safeParse({ ...fields, capabilities, status: 'ready', ...data }).success).toBe(false);
-    // Projection inputs belong to current committed scope: no future revision.
+    // Projection inputs belong to current committed scope: no future revision, no haze for a client without looks.
     expect(SceneSkyReadSchema.safeParse({ ...ready, revisions: { ...revisions, geographyRevision: 10 } }).success).toBe(
       false,
     );
+    expect(
+      SceneSkyReadSchema.safeParse({ ...ready, capabilities: { ...skyCapabilities, looks: undefined } }).success,
+    ).toBe(false);
   });
 });
