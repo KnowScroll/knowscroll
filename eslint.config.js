@@ -167,22 +167,16 @@ export default defineConfig(
     rules: { 'no-restricted-imports': ['error', { paths: [admissionImportPath, ...networkImportPaths] }] },
   },
   {
-    // It replaces the rule's options again, so it keeps both lists too.
+    // typescript-eslint's rule of the same name, so the lists above stay as they are.
     files: ['apps/client/e2e/**/*.ts'],
     ignores: ['apps/client/e2e/axe.ts'],
     rules: {
-      'no-restricted-imports': [
+      '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: [
-            admissionImportPath,
-            ...networkImportPaths,
-            {
-              name: '@axe-core/playwright',
-              message:
-                "Take AxeBuilder from './axe': it waits for fades, or axe reads half-faded text as low contrast.",
-            },
-          ],
+          name: '@axe-core/playwright',
+          message: "Take AxeBuilder from './axe': it waits for fades, or axe reads half-faded text as low contrast.",
+          allowTypeImports: true,
         },
       ],
     },
