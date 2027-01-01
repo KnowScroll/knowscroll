@@ -67,7 +67,6 @@ export function roomsProviders(tokens: {
   readonly withPersonalScope: symbol;
   readonly enqueueJob: symbol;
   readonly database: symbol;
-  /** The API's configuration, for `roomResidentsEnabled`. */
   readonly apiConfig: symbol;
   readonly logEvent: symbol;
 }) {

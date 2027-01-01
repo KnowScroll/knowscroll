@@ -58,10 +58,7 @@ export interface LiveReel {
   readonly since: Date;
 }
 
-/**
- * How each live request of a recipe ended, for the rows that posted a card. `delivered` counts the cards posted (a room that was
- * deleted, or a discussion that is gone, gets none).
- */
+/** `cards` leaves out a room that was deleted and a discussion that is gone: they get no card. */
 export interface Settled {
   readonly requests: number;
   readonly cards: number;
