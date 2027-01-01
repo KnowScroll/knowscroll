@@ -122,19 +122,20 @@ describe('opt-in original recording-generation capability', () => {
         { ...p.authority, actor: { kind: 'system', purpose: 'fixture-delayed-growth' } },
         (scope) => fencePersonalRecording(scope, 1),
       );
-      await expect
-        .poll(
-          async () =>
-            (
-              await sql<{
-                blocked: boolean;
-              }>`select exists(select 1 from pg_stat_activity a where a.application_name=${applicationName} and ${holderPid}=any(pg_blocking_pids(a.pid))) as blocked`.execute(
-                database.db,
-              )
-            ).rows[0]?.blocked,
-          { interval: 5, timeout: 2_000 },
-        )
-        .toBe(true);
+      let blocked = false;
+      for (let i = 0; i < 200; i++) {
+        const r = await sql<{
+          blocked: boolean;
+        }>`select exists(select 1 from pg_stat_activity a where a.application_name=${applicationName} and ${holderPid}=any(pg_blocking_pids(a.pid))) as blocked`.execute(
+          database.db,
+        );
+        if (r.rows[0]?.blocked) {
+          blocked = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      expect(blocked).toBe(true);
       release.open();
       await holding;
       expect(await pending).toEqual({ kind: 'entered', value: { kind: 'paused', currentGeneration: 2 } });
