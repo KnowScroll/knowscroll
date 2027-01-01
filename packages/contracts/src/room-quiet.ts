@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { ConversationScopeSchema, ConversationTextSchema } from './conversations.js';
-import { CommandIdSchema, UuidSchema } from './ids.js';
-import { PublicPersonRefSchema, isPublicLabel } from './sharing.js';
+import { ConversationTextSchema } from './conversations.js';
+import { UuidSchema } from './ids.js';
+import { PublicPersonRefSchema } from './sharing.js';
+import { Command, Counter, DiscussionTitle, Receipt } from './rooms-wire.js';
 
 /**
  * The quiet room (v3 R-7, D-242, D-243): what a room offers a person who is there alone, made only of things that really happened.
@@ -10,19 +11,6 @@ import { PublicPersonRefSchema, isPublicLabel } from './sharing.js';
  *
  * Members only. Nothing here is evidence for anyone (D-063), and no AI is ever counted as a person or an answerer.
  */
-
-const Version = z.literal('rooms.v1');
-const Counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const Text = (max: number) => z.string().min(1).max(max).refine(isPublicLabel);
-const Command = { version: Version, commandId: CommandIdSchema };
-const Receipt = {
-  version: Version,
-  scope: ConversationScopeSchema,
-  commandId: CommandIdSchema,
-  recordedAt: z.iso.datetime(),
-  replayed: z.boolean(),
-  outcome: z.literal('accepted'),
-};
 
 // --- A question left for people ------------------------------------------------------------------
 
@@ -40,7 +28,7 @@ const QuestionText = ConversationTextSchema.refine(
 export const QuestionReplySchema = z.strictObject({
   discussionId: UuidSchema,
   /** The caller's own question, as they wrote it (its first eighty characters). */
-  title: Text(80),
+  title: DiscussionTitle,
   by: PublicPersonRefSchema,
   /** When the caller left the question, and when the person answered it: the screen says how long it took, in words. */
   askedAt: z.iso.datetime(),

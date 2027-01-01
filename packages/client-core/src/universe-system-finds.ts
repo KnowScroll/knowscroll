@@ -1,6 +1,6 @@
 import { SystemFindsSchema, type SystemFind } from '@knowscroll/contracts';
-import { apiProblem } from './api-client';
 import type { AccountScope } from './account-scope';
+import { readFailureReason } from './read-failure';
 
 export type { SystemFind } from '@knowscroll/contracts';
 
@@ -10,14 +10,6 @@ export type SystemFindsRead =
       readonly status: 'unavailable';
       readonly reason: 'not_on_map' | 'network' | 'authority' | 'invalid' | 'temporarily_unavailable';
     };
-
-const AUTHORITY_CODES = [
-  'UNAUTHENTICATED',
-  'FORBIDDEN',
-  'SCOPE_MISMATCH',
-  'PRIVACY_EPOCH_CHANGED',
-  'UNIVERSE_UNAVAILABLE',
-];
 
 /**
  * Reads a system's Reels and Scrolls (`POST /v1/universe/system/finds/read`, #697), so the Universe can open them from a
@@ -51,12 +43,6 @@ export async function readSystemFinds(
       ? { status: 'ready', finds: parsed.data.finds }
       : { status: 'unavailable', reason: parsed.data.reason };
   } catch (error) {
-    const problem = apiProblem(error);
-    if (problem)
-      return {
-        status: 'unavailable',
-        reason: AUTHORITY_CODES.includes(problem.code) ? 'authority' : 'temporarily_unavailable',
-      };
-    return { status: 'unavailable', reason: error instanceof TypeError ? 'network' : 'invalid' };
+    return { status: 'unavailable', reason: readFailureReason(error) };
   }
 }

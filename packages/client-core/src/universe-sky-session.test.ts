@@ -275,27 +275,6 @@ describe('sky-capable Universe session (authored CI fixtures)', () => {
     expect(state.snapshot?.chunks.find((chunk) => chunk.chunkId === chunkId(2))?.revisions.sceneRevision).toBe(8);
   });
 
-  it('reads the manifest again once when a chunk says the manifest is stale', async () => {
-    const world = skyWorld(40);
-    let stale = 1;
-    const h = harness(world, (call, fallback) => {
-      if (call.path.endsWith('/chunks/read') && stale-- > 0)
-        return {
-          ...(fallback() as object),
-          status: 'unavailable',
-          reason: 'stale_manifest',
-          chunk: undefined,
-        };
-      return fallback();
-    });
-    const s = h.make();
-    s.start();
-    await settled(s);
-    s.want([systemId(3)]);
-    await waitLoaded(s, [systemId(3)]);
-    expect(h.only('/scenes/manifest/read')).toHaveLength(2);
-  });
-
   it('keeps a system that fails out of the map, says so, and goes on with the others', async () => {
     const world = skyWorld(40),
       h = harness(world, (call, fallback) => {

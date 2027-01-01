@@ -47,7 +47,6 @@ function output<T extends Scoped>(
   return parsed.data;
 }
 
-/** Only the eleven already implemented explicit profile/pair routes. No declared-only fallbacks. */
 @Controller()
 export class SocialController {
   constructor(@Inject(SOCIAL_USE_CASES) private readonly useCases: SocialUseCases) {}

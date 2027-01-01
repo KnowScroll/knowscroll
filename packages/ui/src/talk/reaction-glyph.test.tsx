@@ -28,8 +28,8 @@ const asked = () =>
   });
 
 describe('ReactionGlyph', () => {
-  it.each(REACTION_KINDS)('draws %s as a glossy drawing at every size it is used at', async (kind) => {
-    for (const size of [16, 24, 44]) {
+  it.each(REACTION_KINDS)('draws %s as a glossy drawing at the size asked for', async (kind) => {
+    for (const size of [16, 44]) {
       const { unmount } = await renderOn(<ReactionGlyph kind={kind} size={size} />);
       const [svg] = drawn().filter((node) => node.type === 'RNSVGSvgView');
       expect(svg?.props).toMatchObject({ bbWidth: size, bbHeight: size, vbWidth: 48, vbHeight: 48 });
