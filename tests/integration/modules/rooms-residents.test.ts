@@ -155,13 +155,11 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
   describe('the quiet room', () => {
     it('makes no call, queues nothing and writes no turn when nobody asks anything, however long it is left alone', async () => {
       const room = await gathering();
-      const model = fixtureModel(() => explains(), { label: 'idle' });
       unwrap(await say(world, room.asha, room.roomId, room.general, 'thanks, that helps a lot'));
       unwrap(await say(world, room.ravi, room.roomId, room.general, 'I think the tilt matters more than distance'));
       at(60);
       expect(world.castChecks.filter((check) => check.job.roomId === room.roomId)).toEqual([]);
       expect(await turnsOf(room.roomId)).toEqual([]);
-      expect(model.calls).toHaveLength(0);
     });
 
     it('queues nothing in a world that has not turned residents on', async () => {
@@ -267,10 +265,8 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       at(3);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'The Moon pulls on the oceans'));
       world.clock.now = check.startAfter!;
-      const model = fixtureModel(() => explains(), { label: 'no-call' });
       await decide(check.job);
       expect(await turnsOf(room.roomId)).toEqual([]);
-      expect(model.calls).toHaveLength(0);
       expect(world.castPasses.filter((pass) => pass.job.roomId === room.roomId)).toEqual([]);
     });
 
@@ -472,7 +468,6 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       // A second question at once: only one human message since the last turn.
       at(10);
       unwrap(await say(world, room.kenji, room.roomId, room.general, 'What causes the tides in the sea?'));
-      const model = fixtureModel(() => explains(), { label: 'ratio' });
       const passes = world.castPasses.length;
       const messagesBefore = (await view(room.asha, room)).messages.length;
       world.clock.now = lastCheck().startAfter!;
@@ -488,7 +483,6 @@ describe('residents speak on their own (real PostgreSQL, CI fixture model)', () 
       expect(turns[1]!.caps).toMatchObject({ humanSinceLastTurn: 1 });
       // A refusal posts nothing, shows nothing and queues no call.
       expect(world.castPasses).toHaveLength(passes);
-      expect(model.calls).toHaveLength(0);
       const read = await view(room.asha, room);
       expect(read.messages).toHaveLength(messagesBefore);
       expect(read.inhabitants.map((entry) => entry.ask)).toEqual(['available', 'available']);

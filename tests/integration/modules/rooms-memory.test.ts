@@ -15,7 +15,6 @@ import { gate } from '../support/fixture-model.js';
 import {
   feedHeartbeat,
   feedTurns,
-  FIND_NOTE,
   find,
   isFindCall,
   libraryScroll,
@@ -43,7 +42,6 @@ import {
 } from '../support/rooms.js';
 import { seedFriend, type Friend } from '../support/talk.js';
 
-const HOUR = 3_600_000;
 const START = new Date('2026-11-01T00:30:00Z');
 
 describe('what the residents remember (real PostgreSQL, CI fixture model)', () => {
@@ -158,7 +156,6 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
       const request = requestText(findCall);
       expect(request).toContain(`<context-item ref="memory" kind="memory">\n${MEMORY_TEXT}\n</context-item>`);
       expect(request).not.toContain('about running models');
-      expect(FIND_NOTE).toBeTruthy();
       // Twenty more messages and the next slot: one new call, one row, the text replaced.
       await talk(r, 20, 'later');
       at('2026-11-01T08:10:00Z');
@@ -573,7 +570,6 @@ describe('what the residents remember (real PostgreSQL, CI fixture model)', () =
     await look(r.slug);
     await readFeed(world, r.members[0]!, r.roomId);
     expect(await rowsIn(world.db, PERSONAL_UNIVERSE_SCHEMAS)).toBe(before);
-    expect(HOUR).toBe(3_600_000);
   });
 
   /** A person created by the real operator sign-in (deletion needs the real lifecycle), with a claimed profile. */

@@ -38,11 +38,7 @@ import {
   READ_TRUSTED_COVERAGE,
 } from '@knowscroll/backend/modules/personal-context';
 import { personalContextProviders } from '@knowscroll/backend/modules/personal-context/nest-providers';
-import {
-  GEOGRAPHY_APPLIED,
-  READ_GEOGRAPHY_SCENE_INPUT,
-  type ReadGeographySceneInput,
-} from '@knowscroll/backend/modules/geography';
+import { READ_GEOGRAPHY_SCENE_INPUT, type ReadGeographySceneInput } from '@knowscroll/backend/modules/geography';
 import {
   geographyProviders,
   geographyStore,
@@ -913,6 +909,5 @@ describe('persisted Scene projection (real PostgreSQL CI fixtures)', () => {
     expect(await jobs(fresh)).toHaveLength(0);
     const state = await withScope()(fresh.authority, (s) => geographyStore.state(s));
     expect(state.kind === 'entered' && state.value.revision).toBe(0);
-    expect(GEOGRAPHY_APPLIED).toBeTypeOf('symbol');
   });
 });

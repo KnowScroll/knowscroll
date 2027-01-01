@@ -329,16 +329,15 @@ describe('while you were away (real PostgreSQL, CI fixture model)', () => {
     it('queues nothing in a world that has not turned residents on, and writes no row', async () => {
       const quiet = await roomWorld(database, { now: START }, { residentsEnabled: false });
       try {
-        at(0);
         const { roomId } = await seedRoom(quiet);
         const [asha, writer] = (await joined(quiet, roomId, 2)) as [Friend, Friend];
         const general = (await memberView(quiet, asha, roomId)).general.discussionId;
         unwrap(await setPresence(quiet, asha, roomId));
         for (let index = 0; index < 16; index++) {
-          at(13, index);
+          quiet.clock.now = new Date(START.getTime() + 13 * HOUR + index * MINUTE);
           unwrap(await say(quiet, writer, roomId, general, `Interesting point about orbits number ${String(index)}`));
         }
-        at(14);
+        quiet.clock.now = new Date(START.getTime() + 14 * HOUR);
         unwrap(await setPresence(quiet, asha, roomId));
         expect(quiet.summaries).toEqual([]);
         expect(

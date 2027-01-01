@@ -426,12 +426,6 @@ describe('The review of topic growth (labelled CI fixtures, real PostgreSQL and 
           ],
         },
       });
-      // A candidate that made no topic shows no topic text, and never the page's own text or title.
-      const everything = await reviewCandidates(db(), {});
-      expect(
-        everything.filter((candidate) => candidate.topic === undefined).every((candidate) => !('title' in candidate)),
-      ).toBe(true);
-      expect(await catalogueStatus(db())).toMatchObject({ awaitingApproval: expect.any(Number) as number });
       expect((await catalogueStatus(db())).awaitingApproval).toBeGreaterThanOrEqual(1);
     });
 

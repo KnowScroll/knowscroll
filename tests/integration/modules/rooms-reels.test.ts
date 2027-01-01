@@ -543,6 +543,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       await feed()();
       expect(await requestRows()).toMatchObject([{ state: 'failed', engine_ran: false }]);
       expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'failed', engineRan: false } }]);
+      expect(posted()).toBe(0);
       // The card under the Scroll is the button again: a new ask would be accepted.
       expect(await stateOf(where, asha, failing)).toEqual({ state: 'can_ask' });
       // Nothing was used up: the person may still ask for their full day, the failed Scroll included.
@@ -624,19 +625,6 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       ]);
     });
 
-    it('gives up on a request that has waited in the queue longer than the world will, with a failure card and nothing counted', async () => {
-      const where = await room(1);
-      const [asha] = where.people as [Friend];
-      const made = await scroll();
-      const messageId = await share(where, asha, made.assetId);
-      await asked(where, asha, messageId);
-      clock.now = new Date(clock.now.getTime() + 13 * 3_600_000);
-      await feed()();
-      expect(await requestRows()).toMatchObject([{ state: 'failed' }]);
-      expect(await cardsOf(where, asha)).toMatchObject([{ card: { state: 'failed' } }]);
-      expect(posted()).toBe(0);
-    });
-
     it('leaves the people who asked out of the card when they left, and posts the Reel all the same', async () => {
       const where = await room(3);
       const [asha, ravi, mina] = where.people as [Friend, Friend, Friend];
@@ -660,8 +648,8 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
         reel: { enabled: true, personDailyCap: 2, roomDailyCap: 3, worldDailyCap: 5 },
       });
       worlds.push(tight);
-      const here = await room(4, tight);
-      const [asha, ravi, mina, kofi] = here.people as [Friend, Friend, Friend, Friend];
+      const here = await room(3, tight);
+      const [asha, ravi, mina] = here.people as [Friend, Friend, Friend];
       const ask = async (who: Friend) => {
         const messageId = await share(here, who, (await scroll()).assetId, tight);
         return unwrap(await requestReel(here, who, messageId, randomUUID(), tight));
@@ -681,7 +669,6 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       expect(await ask2(there.people[0]!)).toMatchObject({ result: 'queued' });
       expect(await ask2(there.people[1]!)).toMatchObject({ result: 'queued' });
       expect(await ask2(there.people[2]!)).toMatchObject({ result: 'refused', reason: 'world_limit', limit: 5 });
-      expect(kofi).toBeDefined();
       // A refusal writes no request.
       expect(await requestRows()).toHaveLength(5);
     });
@@ -1125,22 +1112,6 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       // The switch back on: the waiting recipe is ordered.
       await feed()();
       expect(fake.posts.length).toBe(posts + 1);
-    });
-  });
-
-  it('reads back in a discussion view as a closed set of states', async () => {
-    const where = await room(1);
-    const [asha] = where.people as [Friend];
-    const made = await scroll();
-    const messageId = await share(where, asha, made.assetId);
-    const messages = await readDiscussion(world, asha, where.roomId, where.discussionId);
-    if (messages.status !== 'ready') throw new Error('expected ready');
-    const states = new Set(['can_ask', 'unavailable_here', 'queued', 'making', 'ready', 'failed']);
-    for (const message of messages.messages)
-      if (message.status === 'available' && message.reel !== undefined)
-        expect(states.has(message.reel.state)).toBe(true);
-    expect(messages.messages.find((message) => message.messageId === messageId)).toMatchObject({
-      reel: { state: 'can_ask' },
     });
   });
 

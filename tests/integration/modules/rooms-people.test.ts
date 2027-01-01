@@ -88,13 +88,6 @@ describe('people and residents in the Feed (real PostgreSQL, CI fixture model)',
       ).rows[0]!.n,
     );
 
-  describe('resident introductions', () => {
-    // Migration 0139 deleted the `intro` discussions and their kind; the database refuses a new one and nothing makes one.
-    it('has no command: a moderator cannot have a resident introduce itself', () => {
-      expect('introduceResident' in world.rooms).toBe(false);
-    });
-  });
-
   describe('a resident’s profile', () => {
     it('is the product’s words and the room’s ledger: made by KnowScroll, its interests, when the room began, and nothing it has not done', async () => {
       const { roomId, people } = await scene(2);

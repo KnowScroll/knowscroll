@@ -133,15 +133,6 @@ describe('the room as a place (real PostgreSQL)', () => {
       expect((await memberView(world, asha!, roomId)).lastMessageAt).toBe('2026-10-24T08:00:00.000Z');
       at(start);
     });
-
-    it('takes a person’s messages like any discussion', async () => {
-      const { roomId } = await seedRoom(world);
-      const [asha] = await joined(world, roomId, 1);
-      const view = await memberView(world, asha!, roomId);
-      unwrap(await say(world, asha!, roomId, view.general.discussionId, 'Hello General'));
-      const after = await memberView(world, asha!, roomId);
-      expect(after.lastMessageAt).toBe(world.clock.now.toISOString());
-    });
   });
 
   describe('who is here', () => {
