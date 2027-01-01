@@ -20,6 +20,7 @@
         "theme/app-font-files.web.ts",
         "e2e/*.spec.ts",
         "e2e/split.mjs",
+        "features/access-panel/chooser.web.tsx",
         "features/emoji/box-emoji.web.tsx",
         "features/encounter/encounter-overlay.web.tsx",
         "features/explore/cover-keys.web.ts",

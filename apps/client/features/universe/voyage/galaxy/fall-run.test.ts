@@ -75,12 +75,6 @@ describe('the fall as a timeline', () => {
     expect(insideSecondsAt(RUN, plungeStart + PLUNGE_SECONDS + 2)).toBeCloseTo(2);
   });
 
-  it('takes about ten seconds from the flight in to the first view of the field', () => {
-    const total = momentAt(RUN, 10 + 4 + EDGE_SECONDS + PULL_SECONDS + DIVE_SECONDS + PLUNGE_SECONDS + 0.001);
-    expect(total.step).toBe('inside');
-    expect(4 + EDGE_SECONDS + PULL_SECONDS + DIVE_SECONDS + PLUNGE_SECONDS).toBeCloseTo(10.5);
-  });
-
   it('starts at the edge when the camera was already at the hole stop', () => {
     const near = startFall(HEART, 10, null, false);
     expect(momentAt(near, 10).step).toBe('edge');

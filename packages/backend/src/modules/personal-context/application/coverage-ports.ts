@@ -102,3 +102,16 @@ export type ReadFacetFirstReads = (
   scope: PersonalScopeTx,
   query: { readonly topicId: string; readonly facetId: string; readonly limit: number },
 ) => Promise<readonly { readonly explanationUnitId: string; readonly firstActivatedAt: string | null }[]>;
+
+/** One person whose reading waits for a map run. */
+export interface WaitingUniverse {
+  readonly universeId: string;
+  readonly privacyEpoch: number;
+  readonly recordingGeneration: number;
+  readonly accountId: string;
+}
+/** Port: the people whose reading waits for a map run, a page at a time in the order of their universe. */
+export type ReadWaitingUniverses = (page: {
+  readonly after: string | null;
+  readonly limit: number;
+}) => Promise<readonly WaitingUniverse[]>;

@@ -39,6 +39,7 @@ export const NOT_DRAINED: Readonly<Record<string, string>> = {
   'supply.purge-quick-answers': 'maintenance sweep on a timer',
   'geography.sweep-quiet': 'scheduled: places go quiet after 30 days, which the lab does not wait for',
   'geography.settle-quiet': 'scheduled: places go quiet after 30 days, which the lab does not wait for',
+  'geography.build-waiting-maps': 'for people who get the Universe later; every reader of the lab has it',
   'scenes.backfill-looks': 'one-off backfill after a deploy',
   'geography.backfill-groups': 'one-off backfill after a deploy',
   'scenes.expire-formation': 'formation presentations are made by a person opening the map, not by reading',

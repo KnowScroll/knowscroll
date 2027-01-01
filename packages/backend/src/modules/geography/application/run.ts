@@ -264,6 +264,7 @@ async function settleUnadmitted(
     const updated = await p.store.state(scope),
       idle = idleAfterRun(p, updated);
     await p.store.writeState(scope, idle);
+    if (!(await p.mayBuild(scope))) return;
     if (context && updated.desiredRevision > context.desiredRevision)
       await ensureCartography(p, gate.scope, idle, true);
     else if (more) await continueCartography(p, gate.scope, idle);
@@ -422,6 +423,7 @@ async function settleRun(p: CartographerPorts, cap: RecordingScopeTx, answer: Mo
   const updated = await p.store.state(scope),
     idle = idleAfterRun(p, updated);
   await p.store.writeState(scope, idle);
+  if (!(await p.mayBuild(scope))) return;
   if (updated.desiredRevision > run.desiredRevision && updated.desiredSource?.generation === cap.generation)
     await ensureCartography(p, cap, idle, true);
   else if (more) await continueCartography(p, cap, idle);
@@ -474,9 +476,12 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
       }
       if (run.recording && run.hasContext && (!run.contextSha256 || !run.modelContextSha256)) return undefined;
       const { normalWakeId: _normal, claimWakeClaimId: _wake, claimId: _claim, claimUntil: _until, ...consumed } = run;
-      if (!p.enabled()) {
-        // Released, not parked: reading while the role is off must not strand the person's cartography.
-        await p.store.writeRun(scope, { ...consumed, status: 'insufficient', outcome: 'disabled' });
+      const mayBuild = await p.mayBuild(scope);
+      if (!p.enabled() || !mayBuild) {
+        // Released, not parked: reading while the role is off must not strand the person's cartography. For somebody who lost the
+        // Universe since the run was queued, the marked topics wait for `geography.build-waiting-maps` (D-522).
+        const outcome = p.enabled() ? 'without_universe' : 'disabled';
+        await p.store.writeRun(scope, { ...consumed, status: 'insufficient', outcome });
         await p.store.writeState(scope, { ...state, activeRunId: undefined });
         return undefined;
       }
@@ -496,7 +501,8 @@ export function makeRunCartographer(p: CartographerPorts): RunCartographer {
             prepared.attempted &&
             prepared.reason !== 'no_support_yet' &&
             prepared.reason !== 'structure_limit' &&
-            (await deferEvaluated(p, scope, { ...prepared.attempted }, {}))
+            (await deferEvaluated(p, scope, { ...prepared.attempted }, {})) &&
+            (await p.mayBuild(scope))
           )
             await continueCartography(p, cap, idle);
           return undefined;

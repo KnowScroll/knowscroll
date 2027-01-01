@@ -29,6 +29,7 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
 import { RECIPES, RECIPE_KEYS } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { claimsOf, resultFor, seedTwin } from '../support/cutroom-v2-twin.js';
 import { insertCutroomV2Reel, setTwinClaims } from '../support/cutroom-v2-reel.js';
@@ -1141,5 +1142,24 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
     expect(messages.messages.find((message) => message.messageId === messageId)).toMatchObject({
       reel: { state: 'can_ask' },
     });
+  });
+
+  it('says nothing of a Reel on a card to a person without Reels (D-522)', async () => {
+    const where = await room(2);
+    const [asha, ravi] = where.people as [Friend, Friend];
+    const messageId = await share(where, asha, (await scroll()).assetId);
+    const cardFor = async (person: Friend) => {
+      const read = await readDiscussion(world, person, where.roomId, where.discussionId);
+      if (read.status !== 'ready') throw new Error('expected ready');
+      return read.messages.find((message) => message.messageId === messageId);
+    };
+    await giveOnlyTo(world.db, ['reels'], [asha]);
+    try {
+      expect(await cardFor(asha)).toHaveProperty('reel');
+      expect(await cardFor(ravi)).toMatchObject({ status: 'available' });
+      expect(await cardFor(ravi)).not.toHaveProperty('reel');
+    } finally {
+      await giveToEverybody(world.db, ['reels']);
+    }
   });
 });

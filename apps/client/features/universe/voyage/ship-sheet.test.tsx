@@ -1,12 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ShipSheet, shipTitle } from './ship-sheet';
-
-describe('what the sheet says of the ship', () => {
-  it('says where it last landed, or that it has not landed anywhere yet', () => {
-    expect(shipTitle('Tides')).toBe('You last landed at Tides');
-    expect(shipTitle(undefined)).toBe('You have not landed anywhere yet');
-  });
-});
+import { ShipSheet } from './ship-sheet';
 
 describe('"Your ship"', () => {
   it('is named, says where the ship last landed and offers the way back there', async () => {

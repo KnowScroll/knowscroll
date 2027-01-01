@@ -62,3 +62,9 @@ export async function readAccessState(db: Kysely<Database>, accountId?: string):
     ),
   };
 }
+
+/** How many changes were saved: the cheapest question that tells whether a state read before is still right. */
+export async function readAccessRevision(db: Kysely<Database>): Promise<number> {
+  const row = await db.selectFrom('access.head').select('revision').executeTakeFirstOrThrow();
+  return row.revision;
+}

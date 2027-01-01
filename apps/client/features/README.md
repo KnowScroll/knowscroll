@@ -30,6 +30,7 @@ render values and report semantic actions; backend authority remains on the serv
 | Friend visit | [guide](visit/README.md) | Read the owner's published copy; drop it on exit or refusal |
 | Reports | [guide](feedback/README.md) | Report with one stable command ID; Not interested belongs to Experience |
 | Operator | [operator-screen.tsx](operator/operator-screen.tsx) | Authorized diagnostic reads; no consumer scores or internal prompts |
+| Who sees what | [access-panel.tsx](access-panel/access-panel.tsx) | The admin panel of feature control; the server decides who opens it and what a save does |
 | Galleries | [gallery-screen.tsx](gallery/gallery-screen.tsx) | Authored development examples behind export flags |
 | Diagnostics | [folder](diagnostics/) | Development-only evidence inspection; export checks exclude it from production |
 | Not found | [not-found-screen.tsx](not-found/not-found-screen.tsx) | Honest missing-page state |

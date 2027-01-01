@@ -8,6 +8,7 @@ import {
   assetAudienceProviders,
   catalogueProviders,
   contentProviders,
+  gatedReelProviders,
   libraryPassageProviders,
   reelOrderProviders,
 } from '@knowscroll/backend/modules/content/nest-providers';
@@ -36,6 +37,7 @@ export const reelOrderWiring: Provider[] = [
 
 export const contentWiring: Provider[] = [
   ...contentProviders(),
+  ...gatedReelProviders(),
   // The topic catalogue (D-419): data in Postgres, read by every module that names a topic.
   ...catalogueProviders({ database: DATABASE }),
   ...assetAudienceProviders({ database: DATABASE }),

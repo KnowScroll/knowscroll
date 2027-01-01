@@ -2,8 +2,6 @@ import {
   createMotes,
   HOME_SPRING,
   MAX_DT,
-  MOTE_COLOURS,
-  MOTE_COUNT,
   resetMotes,
   stepMotes,
   STIR_REACH,
@@ -34,7 +32,6 @@ function farthest(motes: Motes): number {
 describe('creating the motes', () => {
   it('makes 150 motes by default', () => {
     const motes = createMotes('sky');
-    expect(MOTE_COUNT).toBe(150);
     expect(motes.count).toBe(150);
     expect(motes.homes).toHaveLength(450);
     expect(motes.colours).toHaveLength(150);
@@ -84,7 +81,6 @@ describe('creating the motes', () => {
     expect(counts[1]! / 3000).toBeLessThan(0.39);
     expect(counts[2]! / 3000).toBeGreaterThan(0.21);
     expect(counts[2]! / 3000).toBeLessThan(0.31);
-    expect(MOTE_COLOURS).toEqual(['#FFF4FF', '#FF7AD9', '#C58BFF']);
   });
 
   it('starts every mote at home and at rest', () => {

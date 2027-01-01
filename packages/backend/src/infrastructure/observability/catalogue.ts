@@ -312,6 +312,8 @@ export const diagnosticCatalogue = {
   'geography.quiet_swept': { severity: 'info', module: 'geography', fields: ['count'] },
   // One universe's settle: what it did (a code) and how many places changed activity. No person, no place.
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
+  // The maps started for people who have the Universe and whose reading waited (D-522): how many. No person.
+  'geography.waiting_maps_started': { severity: 'info', module: 'geography', fields: ['count'] },
   // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
   // The matchmaker's sweep of due inputs (#965): how many universes it handed to a refresh. No person.

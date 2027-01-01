@@ -13,7 +13,6 @@ export const REATTACH_DISTANCE = 50;
 /** What the ground needs of a named point on screen. */
 interface Named extends Point {
   readonly id: string;
-  readonly radiusPx: number;
   readonly visible: boolean;
 }
 

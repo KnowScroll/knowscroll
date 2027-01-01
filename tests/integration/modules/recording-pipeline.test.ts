@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -421,6 +422,7 @@ describe('recording Evidence intake and queued provenance', () => {
       [READ_RECORDING_LIFECYCLE, identity.readRecordingLifecycle],
       [CATALOGUE, catalogueOf(database.db)],
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
+      ...standingValues(database.db),
       ...experienceReads.flatMap((provider) =>
         provider.useValue === undefined ? [] : [[provider.provide, provider.useValue] as const],
       ),

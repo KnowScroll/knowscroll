@@ -4,8 +4,8 @@ import { ReviewListSchema, ReviewShowSchema } from '@knowscroll/contracts';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import { makeOperatorReview } from '@knowscroll/backend/modules/content/nest-providers';
 import type { OperatorReview } from '@knowscroll/backend/modules/content';
-import { operatorAddressMatcher } from '@knowscroll/backend/modules/identity';
-import { makeIsOperator } from '@knowscroll/backend/modules/operator';
+import { standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
+import { mayOpenFor } from '@knowscroll/backend/modules/operator/nest-providers';
 import { readAccountAddress } from '../../../packages/backend/src/modules/identity/adapters/postgres-store.js';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -38,12 +38,11 @@ describe('the operator review of held Scrolls (real PostgreSQL, hand-written fix
 
   beforeAll(async () => {
     database = await createTestDatabase<Database>('operator_review');
-    const matches = operatorAddressMatcher(operatorAddress);
-    if (matches === undefined) throw new Error('the operator pattern is valid');
-    const isOperator = makeIsOperator({
-      readAddress: (accountId) => readAccountAddress(database.db, accountId),
-      matchers: [matches],
-    });
+    const mayOpen = mayOpenFor([operatorAddress])(
+      (accountId) => readAccountAddress(database.db, accountId),
+      standingReaderFor(database.db),
+    );
+    const isOperator = (accountId: string) => mayOpen(accountId, 'operator_screens');
     review = makeOperatorReview({ db: database.db, isOperator, world: 'dev' });
     liveReview = makeOperatorReview({ db: database.db, isOperator, world: 'live' });
     operator = await personWithAddress(operatorAddress);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { byFeature } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import { makeSavedPage, type SavedPagePorts, type SavedCandidate } from './saved-page.js';
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -26,6 +27,7 @@ function fixture(size = 100, more = true) {
       }),
       mint: vi.fn(() => next),
     },
+    readOwnStanding: () => Promise.resolve({ admin: false, features: byFeature(() => 'on') }),
     candidates: vi.fn(() => Promise.resolve({ items: candidates, more })),
     metadata: vi.fn<SavedPagePorts['metadata']>((_, refs) =>
       Promise.resolve(refs.map((ref) => ({ ref, kind: 'reel' as const, availability: 'withdrawn' as const }))),
@@ -125,5 +127,18 @@ describe('current scoped bounded Saved pages', () => {
       kind: 'ok',
       value: { items: [], continuation: { status: 'end' } },
     });
+  });
+  it('leaves kept Reels out for somebody without Reels, and still goes on after them', async () => {
+    const f = fixture(3, true);
+    f.p.metadata = (_, refs) =>
+      Promise.resolve(
+        refs.map((ref, n) => ({ ref, kind: n === 1 ? 'scroll' : 'reel', availability: 'withdrawn' as const })),
+      );
+    f.p.readOwnStanding = () =>
+      Promise.resolve({ admin: false, features: byFeature((name) => (name === 'reels' ? 'hidden' : 'on')) });
+    const result = await f.read()(authority, request);
+    if (result.kind !== 'ok') throw new Error('Expected a page');
+    expect(result.value.items.map((item) => item.assetId)).toEqual([id(101)]);
+    expect(result.value.continuation).toEqual({ status: 'more', cursor: next });
   });
 });

@@ -22,9 +22,11 @@ import {
 } from '@knowscroll/backend/modules/content/nest-providers';
 import { experienceBufferSourceProviders, readMetUnitIds } from '@knowscroll/backend/modules/experience/nest-providers';
 import { READ_COMPOSER_CONTEXT, READ_INTEREST_CONTEXT } from '@knowscroll/backend/modules/personal-context';
+import { standingCacheFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { RECORDING_REASONING_HARNESS } from '@knowscroll/backend/reasoning';
 import type { NavigationOutcome } from '@knowscroll/contracts';
 import { RECIPES, type RecipeKey } from '../../../packages/backend/src/modules/content/domain/library/index.js';
+import { countingAccessReads, giveOnlyTo, giveToEverybody, standingValues } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { fixtureRecordingHarness } from '../support/recording-harness.js';
 import { seedPerson, type FixturePerson } from '../support/fixtures.js';
@@ -187,6 +189,7 @@ describe('a vertical move is a new topic in the same format (real PostgreSQL, la
         ...composerProviders({ isOperator: () => false }, policy),
         ...contentProviders(),
       ].map((provider) => [provider.provide, provider.useValue] as const),
+      ...standingValues(database.db),
     ]);
     return buildFromProviders(
       composerBufferWorkerProviders({ withPersonalScope: WITH_SCOPE, workerConfig: WORKER_CONFIG }),
@@ -313,6 +316,111 @@ describe('a vertical move is a new topic in the same format (real PostgreSQL, la
       const next = ready(await nextSubject(person, stand, 'scroll'));
       expect(offers(next).every((offer) => offer.metadata.kind === 'reel')).toBe(true);
       expect((await decisionOf(next.decisionId)).stickyFormat).toEqual({ preferred: 'scroll', outcome: 'fell_back' });
+    });
+  });
+
+  describe('somebody without Reels, whose app still says that it can show them', () => {
+    const lastScroll = async (person: FixturePerson) => {
+      const stand = await standOn(person, seasons);
+      for (const target of elsewhere)
+        await cases.applyEncounterAction(person.authority, { commandId: randomUUID(), kind: 'hide', target });
+      return stand;
+    };
+
+    it('is offered no Reel in a session that is already open, and is again when they get Reels back', async () => {
+      const [person, withReels] = [await seedPerson(database.db), await seedPerson(database.db)];
+      const [stand, theirs] = [await lastScroll(person), await lastScroll(withReels)];
+      await giveOnlyTo(database.db, ['reels'], [withReels]);
+      const without = await nextSubject(person, stand, 'scroll');
+      if (without.kind === 'accepted' && without.outcome.status === 'ready')
+        expect(offers(without.outcome).map((offer) => offer.metadata.kind)).not.toContain('reel');
+      expect(
+        offers(ready(await nextSubject(withReels, theirs, 'scroll'))).map((offer) => offer.metadata.kind),
+      ).toContain('reel');
+      await giveToEverybody(database.db, ['reels']);
+      const again = await seedPerson(database.db);
+      expect(
+        offers(ready(await nextSubject(again, await lastScroll(again), 'scroll'))).map((offer) => offer.metadata.kind),
+      ).toContain('reel');
+    });
+
+    it('is given a Scroll and not the Reel their buffer had ready', async () => {
+      const person = await seedPerson(database.db);
+      const stand = await standOn(person, reels[0]!);
+      const prepared = await prepareFor(person.universeId);
+      expect(prepared.selection.map((ref) => ref.assetId)).toContain(reels[1]!.assetId);
+      await giveOnlyTo(database.db, ['reels'], []);
+      const next = await nextSubject(person, stand, 'reel');
+      expect(JSON.stringify(next)).not.toContain(reels[1]!.assetId);
+      await giveToEverybody(database.db, ['reels']);
+    });
+
+    it('gets no Reel from the job that prepares a buffer, where a twin with Reels gets one', async () => {
+      const [person, twin] = [await seedPerson(database.db), await seedPerson(database.db)];
+      await lastScroll(person);
+      await lastScroll(twin);
+      await giveOnlyTo(database.db, ['reels'], [twin]);
+      const reelIds = reels.map((reel) => reel.assetId);
+      const [job] = (
+        await sql<{
+          data: PrepareBufferJob;
+        }>`select data from pgboss.job where name=${prepareBufferQueue.name} and data->>'universeId'=${person.universeId} order by created_on`.execute(
+          database.db,
+        )
+      ).rows;
+      await worker()(job!.data, { jobId: randomUUID(), signal: new AbortController().signal });
+      const buffered = await sql<{
+        selection: { assetId: string }[];
+      }>`select selection from composer.buffers where universe_id=${person.universeId}::uuid`.execute(database.db);
+      expect(buffered.rows.flatMap((row) => row.selection.map((ref) => ref.assetId))).not.toEqual(
+        expect.arrayContaining([expect.toBeOneOf(reelIds)]),
+      );
+      expect((await prepareFor(twin.universeId)).selection.map((ref) => ref.assetId)).toEqual(
+        expect.arrayContaining([expect.toBeOneOf(reelIds)]),
+      );
+      await giveToEverybody(database.db, ['reels']);
+    });
+
+    it('costs a move no question under the personal lock, and one when the picture of the API is gone', async () => {
+      // Two counts over one database: what the personal transactions ask, and what the picture asks outside them.
+      const [locked, outside] = [countingAccessReads(database.db), countingAccessReads(database.db)];
+      const picture = standingCacheFor(outside.db);
+      const api = await scrollUseCases({ ...database, db: locked.db }, { buffers: true, readStanding: picture.read });
+      const person = await seedPerson(database.db);
+      try {
+        // As every request does: the guard asks first, on the pool.
+        await picture.read(person.accountId, { pool: true });
+        const first = outside.asked.count;
+        expect(first).toBeGreaterThan(0);
+        for (let requests = 0; requests < 3; requests++) {
+          await picture.read(person.accountId, { pool: true });
+          ready(await nextSubject(person, await standOn(person, reels[0]!, api), 'reel', 'next', api));
+        }
+        expect({ locked: locked.asked.count, outside: outside.asked.count - first }).toEqual({ locked: 0, outside: 0 });
+
+        const stand = await standOn(person, reels[0]!, api);
+        picture.forget();
+        ready(await nextSubject(person, stand, 'reel', 'next', api));
+        // A move is two transactions. Each asks its own, in its own connection, and only once however many reads need the answer.
+        expect(locked.asked.count).toBeGreaterThan(0);
+        expect(locked.asked.count).toBeLessThanOrEqual(2);
+        expect(outside.asked.count).toBe(first);
+      } finally {
+        await api.close();
+      }
+    });
+
+    it('cannot open a Reel by its address', async () => {
+      const person = await seedPerson(database.db);
+      await giveOnlyTo(database.db, ['reels'], []);
+      const opened = await cases.openExposure(person.authority, {
+        commandId: randomUUID(),
+        target: { kind: 'reel', assetId: reels[0]!.assetId },
+        origin: { kind: 'direct' },
+        capabilities: bothFormats,
+      });
+      expect(opened).toEqual({ kind: 'refused', reason: 'asset_not_found' });
+      await giveToEverybody(database.db, ['reels']);
     });
   });
 

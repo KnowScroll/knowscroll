@@ -1,6 +1,7 @@
 import type { Provider, FactoryProvider } from '@nestjs/common';
 import type { JobConsumer } from '@knowscroll/backend/infrastructure/jobs';
-import { JOB_CONSUMERS } from './tokens.js';
+import { accessReadProviders } from '@knowscroll/backend/modules/access/nest-providers';
+import { DATABASE, JOB_CONSUMERS } from './tokens.js';
 import { sceneWiring, formationConsumers, sceneConsumers } from './modules/scenes.js';
 import { geographyWiring, cartographyWiring, geographyConsumers } from './modules/geography.js';
 import { socialReadWiring } from './modules/social.js';
@@ -56,6 +57,7 @@ const CONSUMER_GROUPS: FactoryProvider[] = [
  * case that handles it. Nothing is discovered by decorators or scanning.
  */
 export const jobWiring: Provider[] = [
+  ...accessReadProviders({ database: DATABASE }),
   ...sceneWiring,
   ...geographyWiring,
   ...socialReadWiring,

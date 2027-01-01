@@ -2,7 +2,7 @@ import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import type { SpaceAnchor } from '../space/space-surface';
 import { useScreenEffects } from './screen-layers';
-import { VoyageOverlay } from './voyage-stage';
+import { VoyageOverlay } from './voyage-overlay';
 
 const size = { width: 390, height: 844 };
 

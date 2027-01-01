@@ -25,6 +25,7 @@ import {
   type RetryRequest,
 } from '@knowscroll/backend/modules/supply';
 import { SUPPLY_PORTS, supplyProviders } from '@knowscroll/backend/modules/supply/nest-providers';
+import { standingValues } from '../support/access.js';
 import { storyClient } from '../support/capabilities.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
@@ -69,6 +70,7 @@ describe('A question asked from a Scroll (real PostgreSQL)', () => {
       ...recordingEntries(database.db, model, tokens.recordingHarness),
       ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
+      ...standingValues(database.db),
       ...experienceEvidenceReadProviders().map((p) => [p.provide, p.useValue] as const),
     ]);
     const get = <T>(token: symbol): T => {

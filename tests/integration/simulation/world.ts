@@ -7,7 +7,7 @@ import {
   accountAccessUseCases,
   identityScopeOwnerProviders,
 } from '@knowscroll/backend/modules/identity/nest-providers';
-import { CATALOGUE, READ_DISCOVERY_CANDIDATES, READ_EXACT_ENCOUNTER } from '@knowscroll/backend/modules/content';
+import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { contentProviders } from '@knowscroll/backend/modules/content/nest-providers';
 import { PREPARE_COMPOSER_BUFFER, prepareBufferQueue, type PrepareBuffer } from '@knowscroll/backend/modules/composer';
 import { composerBufferWorkerProviders, composerProviders } from '@knowscroll/backend/modules/composer/nest-providers';
@@ -57,6 +57,7 @@ import { geographyStore, makeCheckGeographyRecordingRun } from '@knowscroll/back
 import { PROJECT_SCENE, projectSceneQueue, type ProjectScene } from '@knowscroll/backend/modules/scenes';
 import { sceneAppliedProviders, sceneProviders } from '@knowscroll/backend/modules/scenes/nest-providers';
 import type { FixtureScenario } from '../support/fixture-model-port.js';
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { evidenceUseCase } from '../support/evidence.js';
 import { fixtureModel } from '../support/fixture-model.js';
@@ -182,7 +183,6 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
       checkGeography: makeCheckGeographyRecordingRun({ store: geographyStore, now: () => new Date() }),
     }).harness;
   const plannerHarness = harnessFor(plannerModel);
-  const contentValues = contentProviders().map((provider) => [provider.provide, provider.useValue] as const);
   const plannerDemand = realPlannerDemand(database, c.boss, {
     createDailyCap: 10,
     plannerCreateDailyCap: 5,
@@ -205,7 +205,7 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
     [RECORD_PLANNED_DEMAND, plannerDemand.recordDemand],
     [COUNT_PLANNED_DEMAND, plannerDemand.countDemand],
     [WORKER_CONFIG, { plannerEnabled: true }],
-    ...contentValues.filter(([token]) => token === READ_DISCOVERY_CANDIDATES || token === READ_EXACT_ENCOUNTER),
+    ...standingValues(database.db),
   ]);
   const plannerProviders = [
     ...plannerRequestProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
@@ -227,6 +227,7 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
       ...composerProviders({ isOperator: () => false }, config.composerPolicy),
       ...contentProviders(),
     ].map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
   ]);
   const prepareBuffer = buildRecursively(
     composerBufferWorkerProviders({ withPersonalScope: SCOPE, workerConfig: WORKER_CONFIG }),
@@ -258,9 +259,13 @@ export async function simulationWorld(name: string, config: SimConfig): Promise<
     { label: 'simulation-cartographer-fixture' },
   );
   const runCartographer = buildRecursively(
-    cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
+    [
+      ...geographyProviders({ withPersonalScope: SCOPE, enqueueJob: ENQUEUE }),
+      ...cartographerWorkerProviders({ workerConfig: WORKER_CONFIG }),
+    ],
     RUN_CARTOGRAPHER,
     new Map<symbol, unknown>([
+      ...standingValues(database.db),
       [GEOGRAPHY_PORTS, geo.base],
       [RECORDING_REASONING_HARNESS, harnessFor(cartographerModel)],
       [WORKER_CONFIG, { cartographerEnabled: true }],

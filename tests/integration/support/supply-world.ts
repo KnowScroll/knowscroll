@@ -1,3 +1,4 @@
+import { standingValues } from './access.js';
 import { catalogueOf } from './catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -76,6 +77,7 @@ export async function supplyWorld(purpose: string) {
     ...recordingEntries(database.db, matchModel, RECORDING),
     ...identityScopeOwnerProviders().map((provider) => [provider.provide, provider.useValue] as const),
     ...contentProviders().map((provider) => [provider.provide, provider.useValue] as const),
+    ...standingValues(database.db),
     ...experienceEvidenceReadProviders().map((provider) => [provider.provide, provider.useValue] as const),
   ]);
   const get = <T>(token: symbol): T => {

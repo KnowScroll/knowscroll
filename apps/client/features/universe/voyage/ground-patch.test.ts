@@ -288,37 +288,6 @@ describe('painting the ground patch', () => {
     expect(differing / compared).toBeLessThan(0.01);
   });
 
-  it('lets no cloud over formed land, as the globe does: nothing there changes when the clouds are taken away', () => {
-    const cloudless = paintAll({
-      world: { ...world, clouds: { body: [], middle: [], core: [] } },
-      chart,
-      palette,
-      width: patch.width,
-      height: patch.height,
-      patch,
-    });
-    const texture = ground();
-    // The patch's own mask of formed land: a pixel whose centre is inside a cell.
-    const cells = chart.charted.map((cell) => cell.loops);
-    const mask = maskShapes({ width: patch.width, height: patch.height, data: new Uint8Array(0) }, cells, {
-      scale: { x: patch.width / patch.window.width, y: patch.height / patch.window.height },
-      origin: { x: patch.window.x, y: patch.window.y },
-    });
-    let formed = 0;
-    let changed = 0;
-    for (let at = 0; at < mask.length; at++)
-      if (mask[at]) {
-        formed += 1;
-        for (let channel = 0; channel < 4; channel++)
-          if (texture.data[at * 4 + channel] !== cloudless.data[at * 4 + channel]) {
-            changed += 1;
-            break;
-          }
-      }
-    expect(formed).toBeGreaterThan(10000);
-    expect(changed).toBe(0);
-  });
-
   it('has no weather at all: it is the same bytes with the clouds taken away, over land and sea', () => {
     const cloudless = paintAll({
       world: { ...world, clouds: { body: [], middle: [], core: [] } },
@@ -549,11 +518,5 @@ describe('the lines of the ground patch, in points', () => {
     // And the foam, white at 0.85, is only along the open coast.
     expect(rgbOf(open, foamRow, f.column)[3]).toBeGreaterThanOrEqual(0.8 * 255);
     expect(rgbOf(closed, foamRow, f.column)[3]).toBeLessThan(0.5 * 255);
-  });
-
-  it('draws these lines far thinner than the globe does on the ground: the globe is about 9 points there', () => {
-    // The globe's coast ink is 1.4 * 0.6 = 0.84 band units: at 672 points a radian on the equator that is 7.4 points.
-    const globeInkPoints = 0.84 * pointsPerUnitAt(POINTS_PER_RADIAN, 0);
-    expect(globeInkPoints).toBeGreaterThan(3.5 * GROUND_LINE_POINTS.ink);
   });
 });

@@ -88,6 +88,7 @@ describe('the API contract', () => {
       commonSchemas: { ProblemDetails: { schema: ProblemDetailsSchema, strategy: 'output' } },
     });
 
+    const { access, ...operator } = apiContract.operator;
     const routes = [
       apiContract.health,
       ...Object.values(apiContract.keep),
@@ -128,7 +129,8 @@ describe('the API contract', () => {
       apiContract.observations.submit,
       apiContract.observations.submitRecording,
       apiContract.diagnostics.evidence,
-      ...Object.values(apiContract.operator),
+      ...Object.values(operator),
+      ...Object.values(access),
     ].map((procedure) => procedure['~orpc'].route);
     for (const route of routes) {
       const method = (route.method ?? 'POST').toLowerCase() as 'get' | 'post';

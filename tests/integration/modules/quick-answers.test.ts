@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -150,6 +151,7 @@ describe('Quick answers (real PostgreSQL, CI fixture model)', () => {
       [FENCE_OWN_ACCOUNT, recording.fenceOwn],
       ...identityScopeOwnerProviders().map((p) => [p.provide, p.useValue] as const),
       ...contentProviders().map((p) => [p.provide, p.useValue] as const),
+      ...standingValues(database.db),
       ...experienceEvidenceReadProviders().map((p) => [p.provide, p.useValue] as const),
     ]);
     const get = <T>(token: symbol): T => {

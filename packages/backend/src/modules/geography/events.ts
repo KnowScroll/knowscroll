@@ -94,6 +94,29 @@ export const backfillGroupsQueue = defineQueue({
   consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
 });
 
+/** Payload of `geography.build-waiting-maps`: nothing to name, it finds the people itself. */
+export const BuildWaitingMapsJobSchema = z.strictObject({ v: z.literal(1) });
+/**
+ * Starts the map of everybody who has the Universe and whose reading waits (D-522). A save of feature control sends it when somebody
+ * gains the Universe, and it runs every 15 minutes for what a save could not see. Names no person. Safe to run late or twice.
+ */
+export const buildWaitingMapsQueue = defineQueue({
+  name: 'geography.build-waiting-maps',
+  purpose: 'Start one paced map run for each person who has the Universe and whose reading waits for one; no model.',
+  payload: BuildWaitingMapsJobSchema,
+  policy: {
+    expireInSeconds: 600,
+    retryLimit: 1,
+    retryDelaySeconds: 60,
+    retryBackoff: false,
+    retentionSeconds: 3600,
+    deleteAfterSeconds: 86400,
+    deadLetter: false,
+  },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5 },
+  schedule: { cron: '7,22,37,52 * * * *', payload: { v: 1 } },
+});
+
 /** Payload of the scheduled scan: nothing to name, it finds the work itself. */
 export const SweepQuietJobSchema = z.strictObject({ v: z.literal(1) });
 /**

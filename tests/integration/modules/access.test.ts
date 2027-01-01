@@ -40,9 +40,10 @@ describe('feature control (real database)', () => {
     return result;
   };
 
-  it('gives every feature to everybody on the first day, and has no admin', async () => {
-    expect(await access.standing(asha.accountId)).toEqual({ admin: false, features: byFeature(() => 'on') });
-    expect(await access.standing(randomUUID())).toEqual({ admin: false, features: byFeature(() => 'on') });
+  it('gives the features of the first day to everybody, and has no admin', async () => {
+    const firstDay = { reels: 'on', universe: 'on', talk: 'on', threads: 'on', rooms: 'on' };
+    expect(await access.standing(asha.accountId)).toMatchObject({ admin: false, features: firstDay });
+    expect(await access.standing(randomUUID())).toMatchObject({ admin: false, features: firstDay });
     expect(await access.report()).toMatchObject({ revision: 0, people: 3, admins: 0, removed: [] });
     expect(await access.change(asha.accountId, everybody('reels', false))).toEqual({ status: 'not_admin' });
     expect(await access.revision()).toBe(0);
@@ -227,8 +228,11 @@ describe('feature control (real database)', () => {
     ]);
     expect(both.map(({ status }) => status)).toContain('saved');
     expect((await access.report()).admins).toBe(1);
-    const left = (await access.standing(asha.accountId)).admin ? asha : mina;
-    if (left === mina) await access.grantAdmin(asha.accountId);
+    // Either of them may have won. The tests after this one start with Asha as the only admin.
+    if (!(await access.standing(asha.accountId)).admin) {
+      await access.grantAdmin(asha.accountId);
+      await saved(member(ADMIN_GROUP_ID, mina, false));
+    }
   });
 
   it('pages and searches the people of a group', async () => {

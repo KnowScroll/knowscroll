@@ -1,4 +1,5 @@
 /** Labelled fixtures for idea-room tests: the real use cases over the test database, no HTTP. */
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { randomUUID } from 'node:crypto';
 import { ROOM_STARS_PER_DAY_DEFAULT, type MessageReactionKind } from '@knowscroll/contracts';
 import { sql, type Kysely } from 'kysely';
@@ -339,6 +340,7 @@ export async function roomWorld(
     notices: noticeRecorder(noticeDeps),
     readContent: readShareableContent,
     readReels: readLibraryReels,
+    readOwnStanding: ownStandingReader(standingReaderFor(database.db)),
     readReelForScroll,
     ...(options.reel === undefined ? {} : { reel: options.reel }),
     readSequence: readContentSequence,

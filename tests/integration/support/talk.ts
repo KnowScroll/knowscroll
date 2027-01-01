@@ -1,4 +1,5 @@
 /** Labelled fixtures for conversation and share-link tests: real use cases over the test database, no HTTP. */
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type KyselyPlugin, type PluginTransformResultArgs, type UnknownRow } from 'kysely';
 import { expect } from 'vitest';
@@ -36,6 +37,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     fenceOwn: access.fenceOwnAccount,
     now: () => clock.now,
   };
+  const readOwnStanding = ownStandingReader(standingReaderFor(db));
   const threadDeps = {
     ...deps,
     readContent: readShareableContent,
@@ -44,6 +46,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
     readVisited: readVisitedAssets,
     validateSnippet: validateSnippetAnchor,
     resolveSnippet: resolveSnippetAnchor,
+    readOwnStanding,
   };
   return {
     clock,
@@ -53,6 +56,7 @@ export function talkCases(db: Kysely<Database>, clock: { now: Date } = { now: ne
       db,
       readContent: readShareableContent,
       readPublicContent: makeReadPublicContent(db),
+      readOwnStanding,
     }),
     threads: threadUseCases(threadDeps),
     search: searchTalk(threadDeps),

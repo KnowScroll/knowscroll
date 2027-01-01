@@ -41,8 +41,6 @@ import type {
 import type { VoyageInputs } from './voyage-inputs';
 import { loadVoyageRenderer } from './voyage-loader';
 
-export { descend, descentOf } from './descent';
-export { homeOf, shipLayoutOf } from './ship-parking';
 export type { VoyageInputs } from './voyage-inputs';
 
 /** What the stage holds to run the trial look: its renderer, its gestures and what it is told. */

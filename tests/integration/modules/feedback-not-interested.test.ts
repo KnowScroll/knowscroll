@@ -3,6 +3,7 @@
  * of the marked asset, a lapse by itself, no evidence, and the three erasures. CI fixture Scrolls and
  * accounts; no provider.
  */
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -370,6 +371,7 @@ describe('Not interested (real PostgreSQL)', () => {
           ...composerProviders({ isOperator: () => false }),
           ...contentProviders(),
         ].map((provider) => [provider.provide, provider.useValue] as const),
+        ...standingValues(database.db),
       ]);
       const prepare = buildFromProviders(
         composerBufferWorkerProviders({ withPersonalScope: withScope, workerConfig }),

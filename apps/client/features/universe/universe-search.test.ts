@@ -85,10 +85,10 @@ describe('the systems the sky lights for a search', () => {
     const crowded = [
       ...places,
       ...Array.from({ length: 12 }, (_, n) => place(`r-many-${n}`, 'region', `Zenith ${n}`, 'p1')),
-      place('p-late', 'planet', 'Zenith way', 's2'),
+      place('p-late', 'planet', 'Far zenith', 's2'),
     ];
     expect(searchUniverse(crowded, [], 'zenith')).toHaveLength(12);
-    expect(systemsOfResults(searchUniverse(crowded, [], 'zenith', Infinity), crowded, [])).toEqual(['s2', 's1']);
+    expect(systemsOfResults(searchUniverse(crowded, [], 'zenith', Infinity), crowded, [])).toEqual(['s1', 's2']);
   });
 
   it('lights nothing for a result it cannot follow up to a system', () => {

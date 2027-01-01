@@ -270,6 +270,8 @@ Formation costs what changed, so Personal Context tells Geography which topics c
   explanation units and makes a row waiting out a backoff eligible at once: what Content trusts changed for them. `content
   readmit-coverage` calls it for the units whose head it appended, so readers whose places were last judged while their content was
   not trusted are evaluated again (PR #723).
+- **`READ_WAITING_UNIVERSES({after, limit})`.** The universes with a dirty topic that a run could take now (active, recording, not being cleared), whatever holds
+  them back, in pages by universe. It names IDs only. Geography uses it to build the maps of people who got the Universe later (D-522).
 - **`READ_COVERAGE_INPUTS(scope, {topicIds | recent, perFacet, maxTopics?, page?, onlyFacets?})`.** Replaces the whole-person discovery of #674 slice 1.1 (the
   1000-key and 256 KiB bound is gone with it). `coverage_supports` holds one row per support key, however many exposures reference
   it, kept in step with both projections, so re-reading adds references and never keys. For each named topic that has a key, the

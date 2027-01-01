@@ -1,3 +1,4 @@
+import { READ_OWN_STANDING, READ_STANDING, type ReadOwnStanding, type ReadStanding } from '../../access/public.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -146,12 +147,21 @@ export function conversationUseCases(
     db: Kysely<Database>;
     readContent: ReadShareableContent;
     readPublicContent: ReadPublicContent;
+    readOwnStanding: ReadOwnStanding;
   },
 ): ConversationUseCases & { readonly tellTyping: TellTyping } {
+  const shares = shareStore(deps.db, deps.readContent, deps.readPublicContent);
   const ports: ConversationPorts = {
     ...socialPorts(deps),
     conversations: conversationStore(deps.readContent),
-    shares: shareStore(deps.db, deps.readContent, deps.readPublicContent),
+    shares: {
+      ...shares,
+      // A link that is private to a conversation is not there for somebody without Talk (D-522), as for somebody who is not in it.
+      openMembership: async (scope, ...member) =>
+        (await deps.readOwnStanding(scope)).features.talk === 'on'
+          ? shares.openMembership(scope, ...member)
+          : undefined,
+    },
     shareToken: () => `kssh_${randomBytes(32).toString('base64url')}`,
     tellTyping: (lock, signal) => notifyFriendTyping(sharedTransactionOf(lock.shared), signal),
   };
@@ -164,10 +174,15 @@ export function conversationUseCases(
 
 /** Visitor settings, availability preference and the friend visit, over the same ports plus a read of the caller's own Geography. */
 export function visibilityUseCases(
-  deps: SocialDeps & { readGeography: ReadGeographySceneInput; newPublicId?: () => string },
+  deps: SocialDeps & {
+    readGeography: ReadGeographySceneInput;
+    readStanding: ReadStanding;
+    newPublicId?: () => string;
+  },
 ): VisibilityUseCases {
   const ports: VisibilityPorts = {
     ...socialPorts(deps),
+    readStanding: deps.readStanding,
     readGeography: deps.readGeography,
     newPublicId: deps.newPublicId ?? randomUUID,
     newOpaqueToken,
@@ -239,6 +254,7 @@ export function searchTalk(deps: {
   withScope: WithPersonalScope;
   fenceOwn: FenceOwnAccount;
   readContent: ReadShareableContent;
+  readOwnStanding: ReadOwnStanding;
   limitMs?: number;
 }): SearchTalk {
   const conversations = conversationStore(deps.readContent);
@@ -246,6 +262,7 @@ export function searchTalk(deps: {
     withScope: deps.withScope,
     fenceOwn: deps.fenceOwn,
     search: talkSearchStore,
+    readOwnStanding: deps.readOwnStanding,
     cards: (scope, refs) => conversations.cards(scope, refs),
     limitMs: deps.limitMs ?? TALK_SEARCH_LIMIT_MS,
   });
@@ -334,13 +351,20 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
   return [
     {
       provide: VISIBILITY_USE_CASES,
-      inject: [tokens.withPersonalScope, FENCE_ACCOUNT_PAIR, FENCE_OWN_ACCOUNT, READ_GEOGRAPHY_SCENE_INPUT],
+      inject: [
+        tokens.withPersonalScope,
+        FENCE_ACCOUNT_PAIR,
+        FENCE_OWN_ACCOUNT,
+        READ_GEOGRAPHY_SCENE_INPUT,
+        READ_STANDING,
+      ],
       useFactory: (
         withScope: WithPersonalScope,
         fencePair: FenceAccountPair,
         fenceOwn: FenceOwnAccount,
         readGeography: ReadGeographySceneInput,
-      ) => visibilityUseCases({ withScope, fencePair, fenceOwn, readGeography }),
+        readStanding: ReadStanding,
+      ) => visibilityUseCases({ withScope, fencePair, fenceOwn, readGeography, readStanding }),
     },
     {
       provide: RECORD_HEARTBEAT,
@@ -356,6 +380,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         tokens.database,
         READ_SHAREABLE_CONTENT,
         READ_PUBLIC_CONTENT,
+        READ_OWN_STANDING,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -364,6 +389,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
         db: Kysely<Database>,
         readContent: ReadShareableContent,
         readPublicContent: ReadPublicContent,
+        readOwnStanding: ReadOwnStanding,
       ) =>
         conversationUseCases({
           withScope,
@@ -372,6 +398,7 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
           db,
           readContent,
           readPublicContent,
+          readOwnStanding,
         }),
     },
     {
@@ -386,9 +413,13 @@ export function socialProviders(tokens: { readonly withPersonalScope: symbol; re
     },
     {
       provide: SEARCH_TALK,
-      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_SHAREABLE_CONTENT],
-      useFactory: (withScope: WithPersonalScope, fenceOwn: FenceOwnAccount, readContent: ReadShareableContent) =>
-        searchTalk({ withScope, fenceOwn, readContent }),
+      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_SHAREABLE_CONTENT, READ_OWN_STANDING],
+      useFactory: (
+        withScope: WithPersonalScope,
+        fenceOwn: FenceOwnAccount,
+        readContent: ReadShareableContent,
+        readOwnStanding: ReadOwnStanding,
+      ) => searchTalk({ withScope, fenceOwn, readContent, readOwnStanding }),
     },
     ...socialPeopleProviders(),
     {

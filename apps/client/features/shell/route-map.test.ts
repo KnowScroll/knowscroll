@@ -64,6 +64,7 @@ describe('route map', () => {
         '/gallery-story',
         '/gallery-talk',
         '/operator',
+        '/operator/access',
         '/operator/reels',
         '/operator/review',
         '/operator/review/[assetId]/[revision]',

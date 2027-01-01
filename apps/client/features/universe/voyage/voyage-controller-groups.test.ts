@@ -6,6 +6,7 @@ import type { GroupStop, Stop } from './ladder';
 import { createOuterStop } from './outer/outer-stop';
 import type { GroupOnScreen, VoyageControl, VoyageGroups } from './voyage-control';
 import { createVoyageController, type VoyageInputs } from './voyage-controller';
+import { touchEvent } from './voyage-touch.fixture';
 
 /** The steps in and out between the web, a supercluster, a cluster and a star, for an account with groups (#871). */
 
@@ -118,46 +119,16 @@ function pinchAt(
   to: number,
 ) {
   const handlers = controller.responder.panHandlers as unknown as Record<string, (event: unknown) => unknown>;
-  const event = (down: readonly { id: number; x: number; y: number }[], time: number) => {
-    const touchBank: object[] = [];
-    for (const touch of down)
-      touchBank[touch.id] = {
-        touchActive: true,
-        startPageX: touch.x,
-        startPageY: touch.y,
-        startTimeStamp: time,
-        currentPageX: touch.x,
-        currentPageY: touch.y,
-        currentTimeStamp: time,
-        previousPageX: touch.x,
-        previousPageY: touch.y,
-        previousTimeStamp: time,
-      };
-    return {
-      nativeEvent: {
-        touches: down.map((touch) => ({ identifier: String(touch.id), pageX: touch.x, pageY: touch.y })),
-        changedTouches: [],
-        pageX: down[0]?.x ?? 0,
-        pageY: down[0]?.y ?? 0,
-      },
-      touchHistory: {
-        touchBank,
-        numberActiveTouches: down.length,
-        indexOfSingleActiveTouch: down.length === 1 ? down[0]!.id : -1,
-        mostRecentTimeStamp: time,
-      },
-    } as never;
-  };
   const apart = (half: number) => [
     { id: 0, x: x - half, y },
     { id: 1, x: x + half, y },
   ];
-  handlers['onResponderGrant']!(event(apart(from), 16));
-  handlers['onResponderStart']!(event(apart(from), 32));
-  handlers['onResponderMove']!(event(apart(to), 48));
-  handlers['onResponderEnd']!(event([{ id: 1, x: x + to, y }], 64));
-  handlers['onResponderEnd']!(event([], 80));
-  handlers['onResponderRelease']!(event([], 96));
+  handlers['onResponderGrant']!(touchEvent(apart(from), 16));
+  handlers['onResponderStart']!(touchEvent(apart(from), 32));
+  handlers['onResponderMove']!(touchEvent(apart(to), 48));
+  handlers['onResponderEnd']!(touchEvent([{ id: 1, x: x + to, y }], 64));
+  handlers['onResponderEnd']!(touchEvent([], 80));
+  handlers['onResponderRelease']!(touchEvent([], 96));
 }
 
 const supercluster = (id: string): GroupStop => ({ level: 'supercluster', id });

@@ -53,7 +53,6 @@
   "apps/client/features/universe/space/space-stage.test.tsx": 2,
   "apps/client/features/universe/voyage/birth/sky-birth-presenter.test.tsx": 1,
   "apps/client/features/universe/voyage/galaxy/use-galaxy-moment-claim.test.tsx": 5,
-  "apps/client/features/universe/voyage/outer/use-outer-friends.test.tsx": 1,
   "apps/client/features/visit/visit-crossing-screen.test.tsx": 2,
   "apps/client/features/visit/visit-screen.test.tsx": 1,
   "packages/backend/src/modules/operator/application/read-panels.test.ts": 1,

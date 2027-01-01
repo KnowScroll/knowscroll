@@ -1,4 +1,4 @@
-import { clamp01, easeOut, lerp, logLerp, progress, smootherstep, smoothstep } from './easing';
+import { lerp, logLerp, progress, smootherstep, smoothstep } from './easing';
 
 /**
  * Entering a world (design "Enter a world", 30 Oct): the round globe flattens into the map you can
@@ -9,7 +9,6 @@ import { clamp01, easeOut, lerp, logLerp, progress, smootherstep, smoothstep } f
  */
 export const ENTER_WORLD = {
   seconds: 3.2,
-  tapSeconds: 0.6,
   leanIn: [0.15, 1.1],
   openOut: [1.0, 2.45],
   /** The globe grows to this much at the end of the lean. */
@@ -42,7 +41,6 @@ export interface EnterWorldFrame {
   readonly clouds: number;
   /** Back pill, name and hint fade away at the start; the chips stay. */
   readonly leaving: number;
-  readonly tapRing: { opacity: number; scale: number };
 }
 
 /** The circle that fills the screen from the middle. */
@@ -57,7 +55,6 @@ export function enterWorldFrame(rawT: number, scene: WorldScene): EnterWorldFram
   const startOfOpening = globe.radius * leaning(smootherstep(progress(ENTER_WORLD.openOut[0], 0.15, 1.1)));
   const radius =
     t < ENTER_WORLD.openOut[0] ? globe.radius * leaning(lean) : logLerp(startOfOpening, fullScreenRadius(screen), open);
-  const ring = clamp01(t / ENTER_WORLD.tapSeconds);
   const settled = 1 - open;
   return {
     globeScale: leaning(lean),
@@ -74,6 +71,5 @@ export function enterWorldFrame(rawT: number, scene: WorldScene): EnterWorldFram
     names: smoothstep(2.45, 2.9, t),
     clouds: smoothstep(2.55, 3.05, t),
     leaving: smoothstep(0.04, 0.35, t),
-    tapRing: { opacity: t < ENTER_WORLD.tapSeconds ? 0.9 * (1 - ring) : 0, scale: 1 + 2.2 * easeOut(ring) },
   };
 }

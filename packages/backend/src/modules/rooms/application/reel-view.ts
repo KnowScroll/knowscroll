@@ -43,7 +43,7 @@ function isScrollCard(card: ContentCard | undefined): boolean {
  * before the engine ran, or on an earlier day, leaves the button there again), and, when this world has no Reel maker and the library has no
  * Reel of that Scroll, that Reels cannot be made here. A card with no such answer has no entry: a card that is not a Scroll, a Scroll with no
  * recipe, a made-to-order Scroll, a card the queue posted. One read of the library for each distinct Scroll of the page, in the caller's
- * transaction; nothing is written.
+ * transaction; nothing is written. No card says anything of it to a person without Reels (D-522).
  */
 export async function readReelStates(
   p: RoomPorts,
@@ -57,7 +57,7 @@ export async function readReelStates(
     (row) =>
       !row.hidden && row.content !== null && row.reelCard === null && isScrollCard(cards.get(contentKey(row.content))),
   );
-  if (scrolls.length === 0) return out;
+  if (scrolls.length === 0 || !(await p.hasFeature(scope, 'reels'))) return out;
   const requests: ReadonlyMap<string, ReelRequestView> = await p.reels.viewOf(
     lock,
     scrolls.map((row) => row.messageId),

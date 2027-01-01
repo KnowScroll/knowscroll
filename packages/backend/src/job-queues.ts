@@ -5,6 +5,7 @@ import {
   cartographyQueue,
   publishDeltaQueue,
   settleQuietQueue,
+  buildWaitingMapsQueue,
   sweepQuietQueue,
 } from './modules/geography/public.js';
 import {
@@ -77,6 +78,7 @@ export const releaseQueuesFor = (options: { readonly pageSearch: boolean }) =>
     cartographyQueue,
     publishDeltaQueue,
     sweepQuietQueue,
+    buildWaitingMapsQueue,
     settleQuietQueue,
     backfillGroupsQueue,
     resolveSupplyQueue,

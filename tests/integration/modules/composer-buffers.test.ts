@@ -1,3 +1,4 @@
+import { standingValues } from '../support/access.js';
 import { catalogueOf } from '../support/catalogue.js';
 import { CATALOGUE } from '@knowscroll/backend/modules/content';
 import { randomUUID } from 'node:crypto';
@@ -111,6 +112,7 @@ describe('Worker-prepared Composer buffers and Jev (real PostgreSQL, labelled CI
         ...composerProviders({ isOperator: () => false }),
         ...contentProviders(),
       ].map((provider) => [provider.provide, provider.useValue] as const),
+      ...standingValues(database.db),
     ]);
     const providers = composerBufferWorkerProviders({ withPersonalScope: WITH_SCOPE, workerConfig: WORKER_CONFIG });
     return {
