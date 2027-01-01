@@ -21,7 +21,7 @@ export interface KeepPlaceState {
   /** The last authoritative read, never synthesized from a write acceptance. */
   readonly snapshot?: KeepEntrySnapshot;
   readonly write: 'idle' | 'sending' | 'unknown' | 'refreshing' | 'conflict';
-  readonly reason?: 'network' | 'invalid' | 'entry_unavailable' | 'authority';
+  readonly reason?: 'network' | 'invalid' | 'entry_unavailable';
   readonly currentPlaceRevision?: number;
 }
 export interface KeepPlaceHandle {

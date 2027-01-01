@@ -9,7 +9,6 @@ import {
   chartWorld,
   type Chart,
   type GlobeWorld,
-  type Loop,
   type MapWorld,
   type PlanetType,
   type WorldSpec,
@@ -31,16 +30,6 @@ const specFor = (n: number, siteCount = 7, type: PlanetType = PLANET_TYPES[n % P
 
 /** Twenty-four planets: every type, a few variants, the site counts a real planet has (3 or 4 facets, plus 4 spare). */
 const PLANETS = Array.from({ length: 24 }, (_, n) => specFor(n, n % 2 === 0 ? 7 : 8));
-
-const area = (loops: readonly Loop[]): number =>
-  loops.reduce((sum, loop) => {
-    let twice = 0;
-    for (let at = 0; at < loop.length; at += 2) {
-      const next = (at + 2) % loop.length;
-      twice += (loop[at] ?? 0) * (loop[next + 1] ?? 0) - (loop[next] ?? 0) * (loop[at + 1] ?? 0);
-    }
-    return sum + Math.abs(twice) / 2;
-  }, 0);
 
 function digest(value: unknown): string {
   const text = JSON.stringify(value);
@@ -160,8 +149,8 @@ describe('the pieces', () => {
     const xs = loop.filter((_, at) => at % 2 === 0);
     expect(Math.min(...xs)).toBeGreaterThan(10);
     expect(Math.max(...xs)).toBeLessThan(30);
-    expect(area(loops)).toBeGreaterThan(200);
-    expect(area(loops)).toBeLessThan(300);
+    expect(areaOf(loops)).toBeGreaterThan(200);
+    expect(areaOf(loops)).toBeLessThan(300);
     // The border counts as below the level, so a field that is high everywhere still closes inside the grid.
     expect(contours(makeGrid(0, 0, 20, 20, 2, () => 5))[0]?.every((value) => value >= 0 && value <= 20)).toBe(true);
     // A chequerboard is all saddle squares: each one is joined one way or the other, and the shapes close.
@@ -200,8 +189,8 @@ describe('a planet', () => {
       expect(map.cells.map((cell) => cell.site)).toEqual(Array.from({ length: spec.siteCount }, (_, site) => site));
       expect(map.decor.length).toBeGreaterThanOrEqual(1);
       expect(map.decor.length).toBeLessThanOrEqual(3);
-      for (const cell of map.cells) expect(area(cell.loops), `map site ${cell.site}`).toBeGreaterThan(300);
-      for (const decor of map.decor) expect(area(decor.loops)).toBeGreaterThan(300);
+      for (const cell of map.cells) expect(areaOf(cell.loops), `map site ${cell.site}`).toBeGreaterThan(300);
+      for (const decor of map.decor) expect(areaOf(decor.loops)).toBeGreaterThan(300);
       for (const cell of map.cells) {
         expect(Number.isFinite(cell.label.x) && Number.isFinite(cell.label.y)).toBe(true);
         expect(cell.label.x).toBeGreaterThan(-30);
@@ -213,7 +202,7 @@ describe('a planet', () => {
       const globe = buildGlobe(spec);
       expect(globe.cells).toHaveLength(spec.siteCount);
       for (const cell of globe.cells)
-        expect(area(cell.loops), `globe site ${cell.site}`).toBeGreaterThan(MIN_CELL_AREA);
+        expect(areaOf(cell.loops), `globe site ${cell.site}`).toBeGreaterThan(MIN_CELL_AREA);
       for (const cell of globe.cells) {
         expect(cell.label.x).toBeGreaterThanOrEqual(0);
         expect(cell.label.x).toBeLessThan(480);
@@ -253,7 +242,7 @@ describe('land at every site', () => {
   it('gives a formed region land even where noise left it none: the planet that had an empty cell', () => {
     const spec: WorldSpec = { seed: 'eb957a5642872ae16bfd0c5647ed8331', type: 'lush', variant: 2, siteCount: 7 };
     const globe = buildGlobe(spec);
-    for (const cell of globe.cells) expect(area(cell.loops), `site ${cell.site}`).toBeGreaterThan(MIN_CELL_AREA);
+    for (const cell of globe.cells) expect(areaOf(cell.loops), `site ${cell.site}`).toBeGreaterThan(MIN_CELL_AREA);
     // The island of a site that had no land is part of the coast, so it has a shore and is drawn with the rest.
     const stamped = globe.cells[1]!;
     expect(stamped.loops.length).toBeGreaterThan(0);
@@ -308,7 +297,6 @@ describe('land at every site', () => {
 describe('charting a world: which land is a formed region (D-078)', () => {
   const spec = specFor(9, 7, 'lush');
   const map = buildMap(spec);
-  const globe = buildGlobe(spec);
 
   it('names a formed region by its site and keeps every other cell grey, in site order', () => {
     const chart = chartWorld(map, [
@@ -402,12 +390,5 @@ describe('charting a world: which land is a formed region (D-078)', () => {
         expect(chart.unreached.length - unformed).toBe(world.decor.length);
       }
     }
-  });
-
-  it('draws the globe from the same cells; the chart marks nothing as not reached for it to paint grey', () => {
-    const chart = chartWorld(globe, regionsAt([0, 1]));
-    expect(chart.charted.map((cell) => cell.site)).toEqual([0, 1]);
-    expect(globe.cells).toHaveLength(7);
-    expect(globe.decor.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -107,7 +107,7 @@ export function skyWorld(count: number) {
     ].sort((a, b) => (a.id < b.id ? -1 : 1)) as GeographyObject[];
   };
   const descriptors = (index: number): SceneDescriptor[] =>
-    geographyObjects(index).map((o, n) => ({
+    geographyObjects(index).map((o) => ({
       schemaVersion: 'scene-descriptor.v1',
       generatorVersion: 'silhouette.v1',
       objectId: o.id,
@@ -123,7 +123,7 @@ export function skyWorld(count: number) {
       material: 'solid',
       atmosphere: { density: 0.1 },
       detail: { roughness: 0.2 },
-      anchor: { x: (index % 50) * 900 + n * 0, y: Math.floor(index / 50) * 900, layer: o.kind === 'system' ? 0 : 2 },
+      anchor: { x: (index % 50) * 900, y: Math.floor(index / 50) * 900, layer: o.kind === 'system' ? 0 : 2 },
       target: { kind: o.kind, objectId: o.id },
     }));
   const revisions = () => ({

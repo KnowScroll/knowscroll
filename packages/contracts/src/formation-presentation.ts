@@ -1,9 +1,9 @@
-import { oc, type OpenAPI } from '@orpc/contract';
+import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { CommandIdSchema, UuidSchema } from './ids.js';
 import { GeographyRevisionsSchema } from './geography.js';
 import { SceneClientCapabilitiesSchema, SceneReadScopeSchema, supportsSceneV1 } from './scenes.js';
-import { problemCatalogue, problemTypeUri } from './problems.js';
+import { directProblemResponses, problemError } from './problem-contract.js';
 
 /** Delivery policy only: no formation threshold, consumption or learning assertion. */
 export const FORMATION_PRESENTATION_POLICY = {
@@ -324,20 +324,8 @@ const Codes = [
   'SERVICE_UNAVAILABLE',
   'INTERNAL',
 ] as const;
-function error<C extends (typeof Codes)[number]>(code: C) {
-  const d = problemCatalogue[code];
-  return {
-    status: d.status,
-    message: d.title,
-    data: z.strictObject({
-      type: z.literal(problemTypeUri(code)),
-      title: z.literal<(typeof problemCatalogue)[C]['title']>(d.title),
-      status: z.literal<(typeof problemCatalogue)[C]['status']>(d.status),
-      code: z.literal(code),
-      issues: z.array(FormationPresentationProblemIssueSchema).max(32).optional(),
-    }),
-  };
-}
+const error = <C extends (typeof Codes)[number]>(code: C) =>
+  problemError(code, z.array(FormationPresentationProblemIssueSchema).max(32).optional());
 const errors = {
   INVALID_REQUEST: error('INVALID_REQUEST'),
   UNAUTHENTICATED: error('UNAUTHENTICATED'),
@@ -355,32 +343,7 @@ const errors = {
   INTERNAL: error('INTERNAL'),
 };
 export const FormationPresentationProblemSchema = z.union(Object.values(errors).map((e) => e.data));
-/** Converter-produced direct RFC9457 documents; no HTTP serializer or consumer is installed. */
-function problemResponses(operation: OpenAPI.OperationObject): OpenAPI.OperationObject {
-  for (const status of new Set(Codes.map((c) => String(problemCatalogue[c].status)))) {
-    const response = operation.responses?.[status];
-    if (!response || '$ref' in response) throw new Error('Missing formation presentation error metadata');
-    const schema = response.content?.['application/json']?.schema;
-    if (!schema || '$ref' in schema || !schema.oneOf)
-      throw new Error('Unsupported formation presentation error metadata');
-    const documents = schema.oneOf.flatMap((b) => {
-      if (
-        '$ref' in b ||
-        !b.properties ||
-        !('data' in b.properties) ||
-        !b.properties['defined'] ||
-        '$ref' in b.properties['defined'] ||
-        b.properties['defined'].const !== true
-      )
-        return [];
-      return [b.properties['data']];
-    });
-    if (documents.length !== Codes.filter((c) => String(problemCatalogue[c].status) === status).length)
-      throw new Error('Incomplete formation presentation error metadata');
-    response.content = { 'application/problem+json': { schema: { oneOf: documents } } };
-  }
-  return operation;
-}
+const problemResponses = directProblemResponses('formation presentation', Codes);
 const route = { method: 'POST', successStatus: 200, tags: ['universe'], spec: problemResponses } as const;
 /** Declarations only: later consumers own current scope/epoch/Clear, no-store, real committed
  * facts, single-claim transaction/receipts, finite expiry recovery and complete erasure. */

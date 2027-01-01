@@ -39,6 +39,18 @@ test('a dot that pulses for ever has no words, so nothing waits for it', async (
   await fadesDone(page, 1000);
 });
 
+for (const attribute of ['value', 'placeholder'])
+  test(`the ${attribute} of a field counts as its words`, async ({ page }) => {
+    await show(page, '#000');
+    await page.locator('#dot').evaluate((node, name) => {
+      const field = document.createElement('input');
+      field.setAttribute(name, 'CI field');
+      node.append(field);
+    }, attribute);
+    await fade(page, '#dot', Number.MAX_SAFE_INTEGER);
+    await expect(fadesDone(page, 1000)).rejects.toThrow('I "CI field": opacity 0.');
+  });
+
 test('a fade that never ends is named', async ({ page }) => {
   await show(page, '#000');
   await fade(page, '#words', Number.MAX_SAFE_INTEGER);

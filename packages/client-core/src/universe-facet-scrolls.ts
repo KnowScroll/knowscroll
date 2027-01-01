@@ -1,6 +1,7 @@
 import { FacetScrollsSchema, type FacetScroll } from '@knowscroll/contracts';
 import { apiProblem } from './api-client';
 import type { AccountScope } from './account-scope';
+import { readFailureReason } from './read-failure';
 
 export type { FacetScroll } from '@knowscroll/contracts';
 
@@ -10,14 +11,6 @@ export type FacetScrollsRead =
       readonly status: 'unavailable';
       readonly reason: 'not_found' | 'network' | 'authority' | 'invalid' | 'temporarily_unavailable';
     };
-
-const AUTHORITY_CODES = [
-  'UNAUTHENTICATED',
-  'FORBIDDEN',
-  'SCOPE_MISMATCH',
-  'PRIVACY_EPOCH_CHANGED',
-  'UNIVERSE_UNAVAILABLE',
-];
 
 /**
  * Reads the Scrolls the person read under one of their own regions' facet (`POST /v1/universe/region/scrolls/read`, #977): for a
@@ -53,16 +46,7 @@ export async function readFacetScrolls(
       ? { status: 'ready', scrolls: parsed.data.scrolls, more: parsed.data.more }
       : { status: 'unavailable', reason: parsed.data.reason };
   } catch (error) {
-    const problem = apiProblem(error);
-    if (problem)
-      return {
-        status: 'unavailable',
-        reason: AUTHORITY_CODES.includes(problem.code)
-          ? 'authority'
-          : problem.code === 'NOT_FOUND'
-            ? 'not_found'
-            : 'temporarily_unavailable',
-      };
-    return { status: 'unavailable', reason: error instanceof TypeError ? 'network' : 'invalid' };
+    if (apiProblem(error)?.code === 'NOT_FOUND') return { status: 'unavailable', reason: 'not_found' };
+    return { status: 'unavailable', reason: readFailureReason(error) };
   }
 }

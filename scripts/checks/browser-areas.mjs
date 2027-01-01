@@ -133,6 +133,7 @@ export const FOLDERS = {
   'app/scroll': ['reader'],
   'app/threads': ['talk'],
   'app/visit': ['universe'],
+  'features/access-panel': ['account'],
   'features/account': ['account'],
   'features/auth': ['account'],
   'features/conversations': ['talk'],

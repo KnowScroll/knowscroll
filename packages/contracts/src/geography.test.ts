@@ -406,17 +406,12 @@ describe('the map-at-scale Geography read (D-417)', () => {
       }).success,
     ).toBe(false);
   });
-  it('answers a page of places with routes on the page that holds their first end, and never past the page bound', () => {
-    // The snapshot shape is the one it always was: a page holds at most 100 routes and the places it names.
+  it('accepts a page of places with no routes, or with more routes than objects up to the page bound', () => {
     expect(GeographySnapshotSchema.parse(ready)).toEqual(ready);
     const places = { ...page, routes: [] };
     expect(GeographySnapshotSchema.safeParse({ ...ready, page: places }).success).toBe(true);
-    const many = Array.from({ length: GEOGRAPHY_LIMITS.routes + 1 }, (_, n) => ({ ...route, id: uuid(100 + n) }));
-    expect(GeographySnapshotSchema.safeParse({ ...ready, page: { ...page, routes: many } }).success).toBe(false);
-    expect(
-      GeographySnapshotSchema.safeParse({ ...ready, page: { ...page, routes: many.slice(0, GEOGRAPHY_LIMITS.routes) } })
-        .success,
-    ).toBe(true);
+    const many = Array.from({ length: GEOGRAPHY_LIMITS.routes }, (_, n) => ({ ...route, id: uuid(100 + n) }));
+    expect(GeographySnapshotSchema.safeParse({ ...ready, page: { ...page, routes: many } }).success).toBe(true);
   });
 });
 

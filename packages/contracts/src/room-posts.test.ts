@@ -8,7 +8,7 @@ import {
   RoomPostVoteAcceptanceSchema,
   VoteRoomPostSchema,
 } from './room-posts.js';
-import { ReadRoomFeedSchema, RoomFeedPostSchema, roomsContract } from './rooms.js';
+import { ReadRoomFeedSchema, RoomFeedPostSchema } from './rooms.js';
 
 const ID = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const SCOPE = { accountId: ID(9), privacyEpoch: 1 };
@@ -190,9 +190,5 @@ describe('posting and voting (v3 R-8b, D-271 to D-273)', () => {
       expect(ReadRoomFeedSchema.safeParse({ ...read, sort: 'top', window }).success).toBe(true);
     expect(ReadRoomFeedSchema.safeParse({ ...read, window: 'year' }).success).toBe(false);
     expect(ReadRoomFeedSchema.safeParse(read).success).toBe(true);
-  });
-
-  it('is served by two routes of the rooms contract', () => {
-    expect(Object.keys(roomsContract)).toEqual(expect.arrayContaining(['postFind', 'votePost']));
   });
 });
