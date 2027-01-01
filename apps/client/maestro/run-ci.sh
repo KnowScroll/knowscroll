@@ -164,10 +164,10 @@ run_journey() {
   run_flow journey-3-restart "$here/journey-3-restart.yaml" -e "EMAIL=$address"
 }
 
-# Last, because from here on nobody in the test API has any of the features.
+# Last, because from here on nobody in the test API has any of the features. The API looks for a new revision every few seconds.
 run_coming_pages() {
   if ! psql "$KS_TEST_API_DATABASE" --no-psqlrc --quiet --set ON_ERROR_STOP=1 \
-    --command "update access.features set everybody = false, others = 'coming'"; then
+    --command "update access.features set everybody = false, others = 'coming'; update access.head set revision = revision + 1"; then
     failed=1
     results+=("| coming-pages | FAILED (features not switched off) | - |")
     return

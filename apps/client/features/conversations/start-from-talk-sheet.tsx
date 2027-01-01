@@ -6,6 +6,7 @@ import { MAX_THREAD_FRIENDS } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardButton, CardSheet, Text } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { useFormatWords } from '../access/shown';
 import { useKept } from '../saved/use-kept';
 import { FocusHere } from './focus-here';
 import { FriendList } from './friend-list';
@@ -20,6 +21,7 @@ function StartForm({ scope, onClose }: { readonly scope: AccountScope; readonly 
   const router = useRouter();
   const kept = useKept(scope, true);
   const friends = useFriends(scope);
+  const formats = useFormatWords();
   const [step, setStep] = useState<Step>('work');
   /** The first step stands there when the sheet opens; every later one took the place of what was pressed. */
   const [moved, setMoved] = useState(false);
@@ -40,7 +42,7 @@ function StartForm({ scope, onClose }: { readonly scope: AccountScope; readonly 
         </Text>
         <KeptWorks
           kept={kept}
-          empty="Nothing kept yet. Keep a Reel or Scroll, then start a thread about it."
+          empty={`Nothing kept yet. Keep a ${formats}, then start a thread about it.`}
           onPick={(chosen) => {
             setWork(chosen);
             go(picked.length === 0 ? 'friends' : 'form');

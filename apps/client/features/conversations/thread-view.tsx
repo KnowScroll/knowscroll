@@ -13,7 +13,7 @@ import { layout } from '@knowscroll/design-tokens';
 import { PlusMenu, Skeleton, StateBlock, useDisplay, type Spot } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useDocumentTitle } from '../../platform/document-title';
-import { useShows } from '../access/shown';
+import { useFormatWords, useShows } from '../access/shown';
 import { FeedbackSheet } from '../feedback/feedback-sheet';
 import { useOpenFound } from '../talk-search/use-open-found';
 import { useStartSearch } from '../talk-search/use-start-search';
@@ -96,6 +96,7 @@ const reportedPerson = (person: { personId: string; displayName: string; handle:
 /** One open conversation: its header, messages, message box and the card behind the friend's name. */
 export function Thread({ scope, controller, state, reference, writing = false }: ThreadProps) {
   const router = useRouter();
+  const formats = useFormatWords();
   const rest = useRestOfTalk(scope, reference.conversationId);
   const [card, setCard] = useState<{ readonly open: boolean; readonly from?: Spot }>({ open: false });
   const [reporting, setReporting] = useState<FeedbackTarget>();
@@ -253,7 +254,7 @@ export function Thread({ scope, controller, state, reference, writing = false }:
               rows={[
                 {
                   icon: 'share',
-                  label: 'Share a Reel or Scroll',
+                  label: `Share a ${formats}`,
                   detail: 'Send something from Keep or Explore',
                   onPress: share,
                   testID: 'plus-share',

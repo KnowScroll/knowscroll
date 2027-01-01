@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
-import { visitServer } from '@knowscroll/client-core/visit-fixture';
+import { friend, visitServer } from '@knowscroll/client-core/visit-fixture';
 import { FEATURE_NAMES, type FeatureName } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
@@ -12,6 +12,10 @@ import { AccessibilityScreen } from '../account/accessibility-screen';
 import { AccountScreen } from '../account/account-screen';
 import { AppearanceScreen } from '../account/appearance-screen';
 import { NotificationsScreen } from '../account/notifications-screen';
+import { ShareIntoChatSheet } from '../conversations/share-into-chat-sheet';
+import { StartFromTalkSheet } from '../conversations/start-from-talk-sheet';
+import { StartThreadSheet } from '../conversations/start-thread-sheet';
+import { FirstArrivalScreen } from '../explore/first-arrival-screen';
 import { PrivacyScreen } from '../privacy/privacy-screen';
 import { KeyboardMapSheet } from '../shell/keyboard-map';
 import { VisibilityScreen } from '../visibility/visibility-screen';
@@ -32,6 +36,7 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
+jest.mock('../saved/use-kept', () => ({ useKept: () => ({ status: 'ready', items: [], older: 'none' }) }));
 let mockAccount: AccountScopeState;
 jest.mock('../../providers/account-scope', () => {
   const state = { deletion: undefined, clear: undefined };
@@ -83,7 +88,11 @@ const recording = (on: boolean) => {
   return { subscribe: () => () => undefined, getState: () => state, refresh: () => Promise.resolve() };
 };
 
-async function sentences(page: ReactElement, access: AccountAccess, recordingOn = true): Promise<string[]> {
+async function sentences(
+  page: ReactElement | ((scope: AccountScope) => ReactElement),
+  access: AccountAccess,
+  recordingOn = true,
+): Promise<string[]> {
   const server = visitServer();
   const scope = Object.create(server.scope, { recording: { value: recording(recordingOn) } }) as AccountScope;
   mockAccount = { status: 'signed_in', scope };
@@ -91,7 +100,7 @@ async function sentences(page: ReactElement, access: AccountAccess, recordingOn 
     <QueryClientProvider client={server.scope.queryClient}>
       <DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>
         <DevicePreferencesProvider>
-          <AccountAccessForTest value={access}>{page}</AccountAccessForTest>
+          <AccountAccessForTest value={access}>{typeof page === 'function' ? page(scope) : page}</AccountAccessForTest>
         </DevicePreferencesProvider>
       </DisplayProvider>
     </QueryClientProvider>,
@@ -122,6 +131,27 @@ describe('a hidden feature leaves no trace', () => {
       const lines = [...(await sentences(page, access)), ...(await sentences(page, access, false))];
       expect(lines.filter((line) => gone.some((name) => NAMES[name].test(line)) && !stays(line))).toEqual([]);
     });
+  });
+
+  // In Talk a Scroll is picked to share, and the first page of Explore stands at a start without the server too.
+  it.each<[string, (scope: AccountScope) => ReactElement]>([
+    ['the first page of Explore', () => <FirstArrivalScreen />],
+    [
+      'sharing into a chat',
+      (scope) => <ShareIntoChatSheet visible scope={scope} name="Ravi" onShare={jest.fn()} onClose={jest.fn()} />,
+    ],
+    ['starting a thread from Talk', (scope) => <StartFromTalkSheet visible scope={scope} onClose={jest.fn()} />],
+    [
+      'starting a thread in a chat',
+      (scope) => (
+        <StartThreadSheet visible scope={scope} roots={[]} peer={friend} onShareFirst={jest.fn()} onClose={jest.fn()} />
+      ),
+    ],
+  ])('reels: %s', async (_, page) => {
+    const named = async (access: AccountAccess) =>
+      (await sentences(page, access)).filter((line) => NAMES.reels.test(line));
+    expect(await named(without({}))).not.toEqual([]);
+    expect(await named(without({ reels: 'hidden' }))).toEqual([]);
   });
 
   it('is measured against pages that do name each feature to somebody who has it', async () => {

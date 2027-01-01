@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { space, spacing } from '@knowscroll/design-tokens';
 import { Button, Text, useDisplay } from '@knowscroll/ui';
 import { usesRail } from '../shell/app-navigation';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { UniverseBackdrop } from '../universe/universe-backdrop';
 import { FirstArrivalHint } from './first-arrival-hint';
@@ -22,6 +23,7 @@ export function FirstArrivalScreen() {
   const router = useRouter();
   const [hintVisible, setHintVisible] = useState(true);
   const { breakpoint } = useDisplay();
+  const reels = useShows()('words:reel');
   return (
     <ScreenFrame
       tone="space"
@@ -30,7 +32,7 @@ export function FirstArrivalScreen() {
       bodyPlacement={usesRail(breakpoint) ? 'center' : 'end'}
     >
       <View style={styles.column}>
-        {hintVisible ? (
+        {hintVisible && reels ? (
           <FirstArrivalHint
             lead="Once a Reel is playing:"
             lines={[
@@ -43,10 +45,10 @@ export function FirstArrivalScreen() {
         ) : null}
         <View role="status" style={styles.status}>
           <Text variant="displayL" color={space.label} heading={1}>
-            Nothing is ready to play yet.
+            Nothing is ready {reels ? 'to play ' : ''}yet.
           </Text>
           <Text variant="body" color={space.label2}>
-            Sign in to discover Reels and Scrolls. There are no questions to answer first.
+            Sign in to discover {reels ? 'Reels and Scrolls' : 'Scrolls'}. There are no questions to answer first.
           </Text>
         </View>
         <Button
