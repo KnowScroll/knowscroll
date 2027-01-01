@@ -29,10 +29,13 @@ const asked = () =>
 
 describe('ReactionGlyph', () => {
   it.each(REACTION_KINDS)('draws %s as a glossy drawing at the size asked for', async (kind) => {
-    await renderOn(<ReactionGlyph kind={kind} size={24} />);
-    const [svg] = drawn().filter((node) => node.type === 'RNSVGSvgView');
-    expect(svg?.props).toMatchObject({ bbWidth: 24, bbHeight: 24, vbWidth: 48, vbHeight: 48 });
-    expect(gradients().length).toBeGreaterThan(0);
+    for (const size of [16, 44]) {
+      const { unmount } = await renderOn(<ReactionGlyph kind={kind} size={size} />);
+      const [svg] = drawn().filter((node) => node.type === 'RNSVGSvgView');
+      expect(svg?.props).toMatchObject({ bbWidth: size, bbHeight: size, vbWidth: 48, vbHeight: 48 });
+      expect(gradients().length).toBeGreaterThan(0);
+      await unmount();
+    }
   });
 
   it('keeps each drawing to its own colours when the same reaction is on a page twice', async () => {
