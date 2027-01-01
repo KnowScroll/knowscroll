@@ -34,6 +34,10 @@ export type Part =
   | 'keep:reels'
   | 'ask:format'
   | 'words:reel'
+  | 'words:universe'
+  | 'words:talk'
+  | 'words:threads'
+  | 'words:rooms'
   | 'read:chats'
   | 'read:threads'
   | 'read:rooms'
@@ -75,7 +79,7 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
     tab: 'universe',
     screens: ['/universe', '/visit/[handle]'],
     ground: space.s0,
-    parts: ['button:your_universe', 'button:visit', 'button:visitors', 'keys:universe'],
+    parts: ['button:your_universe', 'button:visit', 'button:visitors', 'keys:universe', 'words:universe'],
   },
   talk: {
     tab: 'conversations',
@@ -89,12 +93,13 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
       'keys:challenge',
       'keys:talk',
       'banners:chats',
+      'words:talk',
     ],
   },
   threads: {
     screens: ['/threads'],
     ground: space.s0,
-    parts: ['read:threads', 'share:thread', 'share:moment', 'keys:moment', 'start:thread'],
+    parts: ['read:threads', 'share:thread', 'share:moment', 'keys:moment', 'start:thread', 'words:threads'],
   },
   rooms: {
     screens: ['/rooms', '/account/matching'],
@@ -108,6 +113,7 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
       'settings:matching',
       'keys:rooms',
       'banners:invites',
+      'words:rooms',
     ],
   },
 };

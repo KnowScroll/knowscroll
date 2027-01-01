@@ -72,7 +72,7 @@ function SignedIn({ email }: { readonly email: string }) {
       {state.status === 'signed_in' ? <SessionsList scope={state.scope} /> : null}
       <SettingsLabel>Settings</SettingsLabel>
       {SETTINGS_PAGES.filter(({ id }) => shows(`settings:${id}`)).map(({ id, title, description, href }) => (
-        <SettingsRow key={id} title={title} description={description(preferences)} href={href} />
+        <SettingsRow key={id} title={title} description={description(preferences, shows)} href={href} />
       ))}
       <SettingsActionRow
         title="Keyboard shortcuts"

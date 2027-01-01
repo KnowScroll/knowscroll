@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { SwitchRow, Text } from '@knowscroll/ui';
 import { useDevicePreferences } from '../../providers/device-preferences';
+import { Shown, useShows } from '../access/shown';
 import { RadioRow } from '../visibility/choice-rows';
 import type { DevicePreferences } from './device-preferences';
 import { SettingsLabel } from './settings-parts';
@@ -16,7 +17,7 @@ const MOTION_CHOICES: readonly {
   {
     value: 'reduce',
     label: 'Always reduce motion',
-    description: 'No animation in the universe. Formation shows its final state.',
+    description: 'No animation: everything shows its final state.',
   },
 ];
 
@@ -38,6 +39,7 @@ const TEXT_SIZE_CHOICES: readonly {
  */
 export function AccessibilityScreen() {
   const { preferences, update } = useDevicePreferences();
+  const shows = useShows();
   return (
     <SettingsPage title="Accessibility & playback" current="accessibility">
       <Text variant="body">Follows your device by default. Changes apply at once.</Text>
@@ -47,7 +49,11 @@ export function AccessibilityScreen() {
           <RadioRow
             key={choice.value}
             label={choice.label}
-            description={choice.description}
+            description={
+              choice.value === 'reduce' && shows('words:universe')
+                ? 'No animation in the universe. Formation shows its final state.'
+                : choice.description
+            }
             checked={preferences.motion === choice.value}
             onPress={() => update({ motion: choice.value })}
           />
@@ -74,26 +80,30 @@ export function AccessibilityScreen() {
       <Text variant="body" style={{ paddingTop: spacing[2] }}>
         This line is the size you chose.
       </Text>
-      <SettingsLabel>Playback</SettingsLabel>
-      <SwitchRow
-        label="Start Reels with sound"
-        description="Off: Reels open muted. Unmute on any Reel."
-        on={preferences.reelSound}
-        onChange={(reelSound) => update({ reelSound })}
-      />
-      <SettingsLabel>Universe</SettingsLabel>
-      <SwitchRow
-        label="Try the new Universe"
-        description="A test of the Universe's new look. It may be slow or unfinished."
-        on={preferences.universeTrial}
-        onChange={(universeTrial) => update({ universeTrial })}
-      />
-      <SwitchRow
-        label="Show the Universe frame rate"
-        description="A small figure over the Universe, for checking speed."
-        on={preferences.universeFrameRate}
-        onChange={(universeFrameRate) => update({ universeFrameRate })}
-      />
+      <Shown part="play:reels">
+        <SettingsLabel>Playback</SettingsLabel>
+        <SwitchRow
+          label="Start Reels with sound"
+          description="Off: Reels open muted. Unmute on any Reel."
+          on={preferences.reelSound}
+          onChange={(reelSound) => update({ reelSound })}
+        />
+      </Shown>
+      <Shown part="words:universe">
+        <SettingsLabel>Universe</SettingsLabel>
+        <SwitchRow
+          label="Try the new Universe"
+          description="A test of the Universe's new look. It may be slow or unfinished."
+          on={preferences.universeTrial}
+          onChange={(universeTrial) => update({ universeTrial })}
+        />
+        <SwitchRow
+          label="Show the Universe frame rate"
+          description="A small figure over the Universe, for checking speed."
+          on={preferences.universeFrameRate}
+          onChange={(universeFrameRate) => update({ universeFrameRate })}
+        />
+      </Shown>
       <Text variant="meta" color={content.ink2} style={{ paddingTop: spacing[4] }}>
         These choices are kept on this device.
       </Text>

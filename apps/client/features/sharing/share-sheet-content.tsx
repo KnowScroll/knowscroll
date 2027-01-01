@@ -43,7 +43,9 @@ export function ShareSheetContent(props: ShareSheetContentProps) {
   const { scope, title, kind, onClose, onOpenConversation, onOpenThread } = props;
   const { session, state } = useShareSession(scope, props.target, props.origin);
   const shows = useShows();
-  const [view, setView] = useState<'menu' | 'send' | 'explore'>('menu');
+  const [chosen, setView] = useState<'menu' | 'send' | 'explore'>('menu');
+  // What was open goes with its feature, and the sheet is the menu again.
+  const view = shows(chosen === 'send' ? 'share:conversation' : 'share:thread') ? chosen : 'menu';
   const availabilityOf = useSheetAvailability(scope, view !== 'menu');
   return (
     <View style={styles.sheet}>

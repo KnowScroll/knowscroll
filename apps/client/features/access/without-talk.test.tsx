@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import type { ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { AccountScopeState } from '@knowscroll/client-core';
 import { conversation, id, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -37,16 +37,31 @@ type Server = ReturnType<typeof talkServer>;
 
 async function show(server: Server, access: AccountAccess, children: ReactElement) {
   mockAccount = { status: 'signed_in', scope: server.scope };
-  await render(
+  const tree = (now: AccountAccess) => (
     <QueryClientProvider client={server.scope.queryClient}>
       <DisplayProvider value={{ width: 360, textScale: 1, reducedMotion: true }}>
         <DevicePreferencesProvider>
-          <AccountAccessForTest value={access}>{children}</AccountAccessForTest>
+          <AccountAccessForTest value={now}>{children}</AccountAccessForTest>
         </DevicePreferencesProvider>
       </DisplayProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  await render(tree(access));
+  return (now: AccountAccess) => screen.rerender(tree(now));
 }
+
+const sheet = (server: Server) => (
+  <ShareSheetContent
+    scope={server.scope}
+    target={{ assetId: id(40), assetRevision: 2 }}
+    title="The edge"
+    kind="scroll"
+    origin="https://app.fixture.test"
+    onClose={jest.fn()}
+    onOpenConversation={jest.fn()}
+    onOpenThread={jest.fn()}
+  />
+);
 
 async function finish(server: Server) {
   await screen.unmount();
@@ -85,21 +100,23 @@ describe('a person without Talk', () => {
 
   it('can only copy a link in the share sheet', async () => {
     const server = talkServer();
-    const sheet = (
-      <ShareSheetContent
-        scope={server.scope}
-        target={{ assetId: id(40), assetRevision: 2 }}
-        title="The edge"
-        kind="scroll"
-        origin="https://app.fixture.test"
-        onClose={jest.fn()}
-        onOpenConversation={jest.fn()}
-        onOpenThread={jest.fn()}
-      />
-    );
-    await show(server, NOTHING_OF_TALK, sheet);
+    await show(server, NOTHING_OF_TALK, sheet(server));
     const names = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel as string);
     expect(names).toEqual(['Copy link / Share elsewhere', 'Cancel']);
+    await finish(server);
+  });
+
+  it.each([
+    ['Send to a conversation', { talk: 'hidden' }],
+    ['Explore with friends', { threads: 'hidden' }],
+  ] as const)('is back at the menu of the sheet when "%s" goes while it is open', async (way, gone) => {
+    const server = talkServer();
+    const then = await show(server, without({}), sheet(server));
+    await fireEvent.press(screen.getByRole('button', { name: way }));
+    expect(screen.queryByRole('button', { name: 'Copy link / Share elsewhere' })).toBeNull();
+    await then(without(gone));
+    expect(screen.getByRole('button', { name: 'Copy link / Share elsewhere' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: way })).toBeNull();
     await finish(server);
   });
 });

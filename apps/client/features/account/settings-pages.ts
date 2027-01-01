@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 import type { Appearance } from '@knowscroll/design-tokens';
+import type { Part } from '../access/feature-parts';
 import type { DevicePreferences } from './device-preferences';
 
 const appearanceLabel: Readonly<Record<Appearance, string>> = { light: 'Light', dark: 'Dark' };
@@ -8,7 +9,8 @@ const appearanceLabel: Readonly<Record<Appearance, string>> = { light: 'Light', 
 export interface SettingsPageEntry {
   readonly id: 'requests' | 'friends' | 'appearance' | 'notifications' | 'matching' | 'accessibility' | 'privacy';
   readonly title: string;
-  readonly description: (preferences: DevicePreferences) => string;
+  /** `shows`: which parts of the app the person has, so nothing is named that is not there. */
+  readonly description: (preferences: DevicePreferences, shows: (part: Part) => boolean) => string;
   readonly href: Href;
 }
 
@@ -23,7 +25,10 @@ export const SETTINGS_PAGES: readonly SettingsPageEntry[] = [
   {
     id: 'friends',
     title: 'Friends & visibility',
-    description: () => 'Who you know, and who can visit your universe',
+    description: (_, shows) =>
+      shows('words:universe')
+        ? 'Who you know, and who can visit your universe'
+        : 'Who you know, and what they see of you',
     href: '/friends',
   },
   {
@@ -42,7 +47,7 @@ export const SETTINGS_PAGES: readonly SettingsPageEntry[] = [
   {
     id: 'accessibility',
     title: 'Accessibility & playback',
-    description: () => 'Motion, text size, sound',
+    description: (_, shows) => (shows('play:reels') ? 'Motion, text size, sound' : 'Motion, text size'),
     href: '/account/accessibility',
   },
   {

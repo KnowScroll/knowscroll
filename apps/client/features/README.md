@@ -55,8 +55,10 @@ button, a group of keys, a choice, a repeated read).
   own. `feature-parts.test.ts` fails for an address that is neither a feature's nor named as everybody's.
 - On its way: the page of `access/coming/` stands at the address, the address stays (a link keeps its secret), and the page opens
   into the screen when the feature is switched on. Its code and drawings are downloaded only by somebody who meets it.
-  [coming-words.ts](access/coming/coming-words.ts) holds every word.
-- Hidden: the address is not there, and somebody who had it open is led to Explore.
+  [coming-words.ts](access/coming/coming-words.ts) holds every word. Its way back leads to something the person has.
+- Hidden: the address is not there, and somebody who had it open is led to Explore. No settings page and no line of the keyboard list
+  names it; `no-trace.test.tsx` reads every one of them with each feature hidden. What stays says what happens to data that is stored
+  already: the recording switch (without the name), read receipts, activity status, shared links, Export, Clear and Delete account.
 
 To add a feature: its name in `packages/contracts/src/access.ts`, its routes in `packages/contracts/src/route-features.ts`, its entry in
 `feature-parts.ts`, its words in `coming-words.ts`, and `Shown` round the ways in. The compiler asks for each of the first four.

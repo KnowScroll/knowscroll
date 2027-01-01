@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { SwitchRow, Text } from '@knowscroll/ui';
 import { useDevicePreferences } from '../../providers/device-preferences';
-import { Shown } from '../access/shown';
+import { Shown, useShows } from '../access/shown';
 import { SettingsLabel } from './settings-parts';
 import { SettingsPage } from './settings-page';
 
@@ -13,13 +13,18 @@ import { SettingsPage } from './settings-page';
  */
 export function NotificationsScreen() {
   const { preferences, update } = useDevicePreferences();
+  const shows = useShows();
   return (
     <SettingsPage title="Notifications" current="notifications">
-      <Text variant="body">Only things you asked for or people said, shown in the app.</Text>
+      <Text variant="body">
+        {shows('words:talk')
+          ? 'Only things you asked for or people said, shown in the app.'
+          : 'Only things you asked for, shown in the app.'}
+      </Text>
       <SettingsLabel>Notify me</SettingsLabel>
       <SwitchRow
         label="Ready requests"
-        description="A Scroll or Reel you asked for is ready. It is still waiting in Keep if you turn this off."
+        description={`A ${shows('words:reel') ? 'Scroll or Reel' : 'Scroll'} you asked for is ready. It is still waiting in Keep if you turn this off.`}
         on={preferences.readyNotices}
         onChange={(readyNotices) => update({ readyNotices })}
       />

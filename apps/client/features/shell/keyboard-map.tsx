@@ -5,12 +5,19 @@ import { useMadeToOrder } from '../../providers/made-to-order';
 import type { Part } from '../access/feature-parts';
 import { useShows } from '../access/shown';
 
+/** What is said instead of a line while a part that the line names is not there. */
+interface Without {
+  readonly part: Part;
+  readonly words: string;
+}
+
 interface Shortcut {
   /** The keys as drawn, one chip each; keys pressed together are joined with "+". */
   readonly keys: readonly string[];
   /** The same keys in words, which is what a screen reader hears. */
   readonly spoken: string;
   readonly action: string;
+  readonly without?: Without;
   /** Listed only while the Scrolls made to order are on (D-436): the key is not wired, so it is not promised, while they are off. */
   readonly madeToOrder?: true;
   /** Listed only while this part of the app is there (feature control, D-522). */
@@ -21,6 +28,7 @@ interface ShortcutGroup {
   readonly title: string;
   /** Where the keys work: a key listens only while its own part has focus, never on the whole page. */
   readonly where: string;
+  readonly without?: Without;
   readonly part?: Part;
   readonly shortcuts: readonly Shortcut[];
 }
@@ -127,7 +135,12 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
     part: 'keys:universe',
     shortcuts: [
       { keys: ['↑', '↓'], spoken: 'Up and down arrow', action: 'Move to the previous or next result' },
-      { keys: ['Enter'], spoken: 'Enter', action: 'Fly to the lit result, or open the room' },
+      {
+        keys: ['Enter'],
+        spoken: 'Enter',
+        action: 'Fly to the lit result, or open the room',
+        without: { part: 'keys:rooms', words: 'Fly to the lit result' },
+      },
     ],
   },
   {
@@ -145,6 +158,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
   {
     title: 'Talk',
     where: 'While the message box is focused, or the parts of a thread in a room',
+    without: { part: 'keys:rooms', words: 'While the message box is focused' },
     part: 'keys:talk',
     shortcuts: [
       { keys: ['Enter'], spoken: 'Enter', action: 'Send the message' },
@@ -153,6 +167,7 @@ export const KEYBOARD_MAP: readonly ShortcutGroup[] = [
         keys: ['↑', '↓', '←', '→'],
         spoken: 'Up, down, left and right arrow',
         action: 'Previous and next part, in a room’s thread',
+        part: 'keys:rooms',
       },
     ],
   },
@@ -207,6 +222,8 @@ function ShortcutGroups() {
   const madeToOrder = useMadeToOrder();
   const shows = useShows();
   const there = ({ part }: { readonly part?: Part }) => part === undefined || shows(part);
+  const say = (words: string, without: Without | undefined) =>
+    without === undefined || shows(without.part) ? words : without.words;
   return (
     <View style={styles.groups}>
       {KEYBOARD_MAP.filter(there).map((group) => (
@@ -215,7 +232,7 @@ function ShortcutGroups() {
             {group.title}
           </Text>
           <Text variant="meta" color={content.ink2}>
-            {group.where}
+            {say(group.where, group.without)}
           </Text>
           <View role="list" style={styles.list}>
             {group.shortcuts
@@ -225,12 +242,12 @@ function ShortcutGroups() {
                   key={shortcut.spoken}
                   role="listitem"
                   accessible
-                  accessibilityLabel={`${shortcut.spoken}: ${shortcut.action}`}
+                  accessibilityLabel={`${shortcut.spoken}: ${say(shortcut.action, shortcut.without)}`}
                   style={styles.row}
                 >
                   <Keys shortcut={shortcut} />
                   <View aria-hidden style={styles.action}>
-                    <Text variant="bodyS">{shortcut.action}</Text>
+                    <Text variant="bodyS">{say(shortcut.action, shortcut.without)}</Text>
                   </View>
                 </View>
               ))}

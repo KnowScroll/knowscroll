@@ -12,6 +12,7 @@ import { Text } from '@knowscroll/ui';
 import { useDevicePreferences } from '../../providers/device-preferences';
 import { RadioRow } from '../visibility/choice-rows';
 import { SettingsLabel } from './settings-parts';
+import { useShows } from '../access/shown';
 import { SettingsPage } from './settings-page';
 
 const APPEARANCE_CHOICES: readonly {
@@ -23,7 +24,7 @@ const APPEARANCE_CHOICES: readonly {
   {
     value: 'dark',
     label: 'Dark',
-    description: 'Dark screens on the night sky of your universe. This is how it starts.',
+    description: 'Dark screens on a night sky. This is how it starts.',
   },
 ];
 
@@ -55,6 +56,10 @@ function Preview({ appearance }: { readonly appearance: Appearance }) {
  */
 export function AppearanceScreen() {
   const { preferences, update } = useDevicePreferences();
+  const shows = useShows();
+  const ownColours = [shows('words:universe') ? 'your universe' : undefined, shows('words:reel') ? 'Reels' : undefined]
+    .filter((name) => name !== undefined)
+    .join(' and ');
   return (
     <SettingsPage title="Appearance" current="appearance">
       <Text variant="body">Choose how KnowScroll looks. Changes apply at once.</Text>
@@ -65,7 +70,11 @@ export function AppearanceScreen() {
             key={choice.value}
             testID={`appearance-${choice.value}`}
             label={choice.label}
-            description={choice.description}
+            description={
+              choice.value === 'dark' && shows('words:universe')
+                ? 'Dark screens on the night sky of your universe. This is how it starts.'
+                : choice.description
+            }
             checked={preferences.appearance === choice.value}
             onPress={() => update({ appearance: choice.value })}
           >
@@ -74,11 +83,16 @@ export function AppearanceScreen() {
         ))}
       </View>
       <Text variant="meta" color={content.ink2} style={styles.note}>
-        Your universe and Reels keep their own colours. Your choice is kept on this device.
+        {ownColours === ''
+          ? ''
+          : `${ownColours.charAt(0).toUpperCase()}${ownColours.slice(1)} ${ownColours === 'your universe' ? 'keeps its' : 'keep their'} own colours. `}
+        Your choice is kept on this device.
       </Text>
       {Platform.OS === 'web' ? null : (
         <Text variant="meta" color={content.ink2}>
-          On this phone, Talk and rooms follow your choice now; other screens stay light for the moment.
+          {shows('words:talk')
+            ? `On this phone, ${shows('words:rooms') ? 'Talk and rooms follow' : 'Talk follows'} your choice now; other screens stay light for the moment.`
+            : 'On this phone, most screens stay light for the moment.'}
         </Text>
       )}
     </SettingsPage>

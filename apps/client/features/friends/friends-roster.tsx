@@ -9,7 +9,7 @@ import type {
 } from '@knowscroll/client-core';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, RowLink, Text, useFocusRing } from '@knowscroll/ui';
-import { Shown } from '../access/shown';
+import { Shown, useShows } from '../access/shown';
 import { BlockedRow, FriendRow, IncomingCard, SentRow, type PairCommand } from './friend-rows';
 
 export interface FriendsRosterProps {
@@ -65,7 +65,7 @@ function BlockedGroup({
         <View style={styles.foldText}>
           <Text variant="ui">Blocked</Text>
           <Text variant="meta" color={content.ink2}>
-            People who can’t message or find you
+            {useShows()('words:talk') ? 'People who can’t message or find you' : 'People who can’t find you'}
           </Text>
         </View>
         <Icon name={open ? 'minus' : 'plus'} size={18} />

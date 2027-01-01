@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { AccountScope, PresencePreference, VisibilitySave } from '@knowscroll/client-core';
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Skeleton, Text } from '@knowscroll/ui';
+import { Shown } from '../access/shown';
 import type { ClearProgress } from '../privacy/clear-progress';
 import { RadioRow, SegmentedChoice, SwitchRow } from './choice-rows';
 import { useVisibilitySession } from './use-visibility-session';
@@ -110,87 +111,89 @@ export function VisibilityPanel({
       ) : null}
       {draft && confirmed ? (
         <>
-          <Text variant="bodyS">
-            Friends can visit your universe only if you let them. They see the names of the systems you share and the
-            planets in them, and nothing about what you read or watch.
-          </Text>
-          <View role="radiogroup" accessibilityLabel="Who can visit your universe" style={styles.group}>
-            <Text variant="label" color={content.ink2} heading={3}>
-              Visitors
+          <Shown part="button:visitors">
+            <Text variant="bodyS">
+              Friends can visit your universe only if you let them. They see the names of the systems you share and the
+              planets in them, and nothing about what you read or watch.
             </Text>
-            <RadioRow
-              testID="visitors-nobody"
-              label="Nobody"
-              description="No one can visit. This is how every universe starts."
-              checked={draft.mode === 'nobody'}
-              onPress={() => void session.setAudience('nobody')}
-            />
-            <RadioRow
-              testID="visitors-chosen"
-              label="Friends I choose"
-              checked={draft.mode === 'chosen_friends'}
-              onPress={() => void session.setAudience('chosen_friends')}
-            >
-              {draft.mode === 'chosen_friends' ? (
-                <View style={styles.indent}>
-                  {state.friends.status === 'loading' ? <Skeleton rows={1} label="Loading your friends" /> : null}
-                  {state.friends.status === 'failed' ? (
-                    <Text variant="meta" color={content.ink2}>
-                      Your friends couldn’t be listed. Try again in a moment.
-                    </Text>
-                  ) : null}
-                  {state.friends.status === 'ready' && state.friends.items.length === 0 ? (
-                    <Text variant="meta" color={content.ink2}>
-                      You have no friends to choose yet.
-                    </Text>
-                  ) : null}
-                  {state.friends.items.map((person) => (
-                    <SwitchRow
-                      key={person.personId}
-                      testID={`visitor-${person.personId}`}
-                      label={person.displayName}
-                      description={`@${person.handle}`}
-                      checked={draft.friendIds.includes(person.personId)}
-                      onPress={() => void session.toggleFriend(person.personId)}
-                    />
-                  ))}
-                </View>
-              ) : null}
-            </RadioRow>
-            <RadioRow
-              testID="visitors-all"
-              label="All friends"
-              description="Everyone you are friends with, now and later."
-              checked={draft.mode === 'all_friends'}
-              onPress={() => void session.setAudience('all_friends')}
-            />
-          </View>
-          <View style={styles.group}>
-            <Text variant="label" color={content.ink2} heading={3}>
-              What they can see
-            </Text>
-            {confirmed.systems.length === 0 ? (
-              <Text variant="bodyS">
-                You have no systems yet. They appear here as your universe grows, and none is shared until you choose.
+            <View role="radiogroup" accessibilityLabel="Who can visit your universe" style={styles.group}>
+              <Text variant="label" color={content.ink2} heading={3}>
+                Visitors
               </Text>
-            ) : null}
-            {confirmed.systems.map((system) => {
-              const shared = draft.systemIds.includes(system.systemId);
-              return (
-                <SwitchRow
-                  key={system.systemId}
-                  testID={`system-${system.systemId}`}
-                  label={system.label}
-                  description={shared ? 'Shared · visitors see its planets' : 'Private · not shown to visitors'}
-                  checked={shared}
-                  onPress={() => void session.toggleSystem(system.systemId)}
-                />
-              );
-            })}
-            <Text variant="meta" color={content.ink2}>
-              Sharing a system shows its name and the names of its planets. Regions are never shared.
-            </Text>
-          </View>
+              <RadioRow
+                testID="visitors-nobody"
+                label="Nobody"
+                description="No one can visit. This is how every universe starts."
+                checked={draft.mode === 'nobody'}
+                onPress={() => void session.setAudience('nobody')}
+              />
+              <RadioRow
+                testID="visitors-chosen"
+                label="Friends I choose"
+                checked={draft.mode === 'chosen_friends'}
+                onPress={() => void session.setAudience('chosen_friends')}
+              >
+                {draft.mode === 'chosen_friends' ? (
+                  <View style={styles.indent}>
+                    {state.friends.status === 'loading' ? <Skeleton rows={1} label="Loading your friends" /> : null}
+                    {state.friends.status === 'failed' ? (
+                      <Text variant="meta" color={content.ink2}>
+                        Your friends couldn’t be listed. Try again in a moment.
+                      </Text>
+                    ) : null}
+                    {state.friends.status === 'ready' && state.friends.items.length === 0 ? (
+                      <Text variant="meta" color={content.ink2}>
+                        You have no friends to choose yet.
+                      </Text>
+                    ) : null}
+                    {state.friends.items.map((person) => (
+                      <SwitchRow
+                        key={person.personId}
+                        testID={`visitor-${person.personId}`}
+                        label={person.displayName}
+                        description={`@${person.handle}`}
+                        checked={draft.friendIds.includes(person.personId)}
+                        onPress={() => void session.toggleFriend(person.personId)}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+              </RadioRow>
+              <RadioRow
+                testID="visitors-all"
+                label="All friends"
+                description="Everyone you are friends with, now and later."
+                checked={draft.mode === 'all_friends'}
+                onPress={() => void session.setAudience('all_friends')}
+              />
+            </View>
+            <View style={styles.group}>
+              <Text variant="label" color={content.ink2} heading={3}>
+                What they can see
+              </Text>
+              {confirmed.systems.length === 0 ? (
+                <Text variant="bodyS">
+                  You have no systems yet. They appear here as your universe grows, and none is shared until you choose.
+                </Text>
+              ) : null}
+              {confirmed.systems.map((system) => {
+                const shared = draft.systemIds.includes(system.systemId);
+                return (
+                  <SwitchRow
+                    key={system.systemId}
+                    testID={`system-${system.systemId}`}
+                    label={system.label}
+                    description={shared ? 'Shared · visitors see its planets' : 'Private · not shown to visitors'}
+                    checked={shared}
+                    onPress={() => void session.toggleSystem(system.systemId)}
+                  />
+                );
+              })}
+              <Text variant="meta" color={content.ink2}>
+                Sharing a system shows its name and the names of its planets. Regions are never shared.
+              </Text>
+            </View>
+          </Shown>
           {presence ? (
             <View style={styles.group}>
               <Text variant="label" color={content.ink2} heading={3}>
@@ -210,6 +213,7 @@ export function VisibilityPanel({
               </Text>
             </View>
           ) : null}
+          {/* Stays without Talk: it decides what friends see of messages that were read before. */}
           {readReceipts ? (
             <View style={styles.group}>
               <Text variant="label" color={content.ink2} heading={3}>
@@ -226,24 +230,28 @@ export function VisibilityPanel({
                 onPress={() => void session.setReadReceipts(!readReceipts.shared)}
               />
               {typing ? (
-                <SwitchRow
-                  testID="typing"
-                  label="Show when I’m typing"
-                  description="Friends see dots while you write. Turn it off and you won’t see theirs."
-                  checked={typing.shared}
-                  disabled={busy}
-                  onPress={() => void session.setTyping(!typing.shared)}
-                />
+                <Shown part="words:talk">
+                  <SwitchRow
+                    testID="typing"
+                    label="Show when I’m typing"
+                    description="Friends see dots while you write. Turn it off and you won’t see theirs."
+                    checked={typing.shared}
+                    disabled={busy}
+                    onPress={() => void session.setTyping(!typing.shared)}
+                  />
+                </Shown>
               ) : null}
-              <Text variant="meta" color={content.ink2}>
-                Threads and rooms never show Seen or typing.
-              </Text>
+              <Shown part="words:threads">
+                <Text variant="meta" color={content.ink2}>
+                  Threads<Shown part="words:rooms"> and rooms</Shown> never show Seen or typing.
+                </Text>
+              </Shown>
             </View>
           ) : null}
           <SaveNote save={state.save} onRetry={() => void session.retry()} />
           <Text variant="meta" color={content.ink2}>
-            Changing this applies to every later visit at once. Screenshots and anything a friend has already seen can’t
-            be taken back.
+            Changing this applies <Shown part="button:visitors">to every later visit </Shown>at once. Screenshots and
+            anything a friend has already seen can’t be taken back.
           </Text>
         </>
       ) : null}
