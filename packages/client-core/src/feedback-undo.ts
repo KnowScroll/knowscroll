@@ -53,8 +53,7 @@ export function createUndoAcknowledgement(options: UndoAcknowledgementOptions): 
   let state: NotInterestedState = { status: 'idle' };
   let graceTimer: unknown;
   /** The step in flight or failed, with its command ID, so a retry repeats exactly it. */
-  let intent:
-    { readonly step: 'mark' | 'undo'; readonly commandId: string; readonly resume: string | undefined } | undefined;
+  let intent: { readonly commandId: string; readonly resume: string | undefined } | undefined;
 
   function set(next: NotInterestedState): void {
     if (!scope.active) return;
@@ -71,7 +70,7 @@ export function createUndoAcknowledgement(options: UndoAcknowledgementOptions): 
 
   async function runMark(assetId: string, commandId: string, resume: string | undefined): Promise<boolean> {
     timers.clearTimeout(graceTimer);
-    intent = { step: 'mark', commandId, resume };
+    intent = { commandId, resume };
     set({ status: 'saving', assetId });
     try {
       const answer = await scope.api.feedback.notInterested({ commandId, assetId });
@@ -89,7 +88,7 @@ export function createUndoAcknowledgement(options: UndoAcknowledgementOptions): 
 
   async function runUndo(assetId: string, commandId: string, resume: string | undefined): Promise<boolean> {
     timers.clearTimeout(graceTimer);
-    intent = { step: 'undo', commandId, resume };
+    intent = { commandId, resume };
     set({ status: 'undoing', assetId });
     try {
       const answer = await scope.api.feedback.undoNotInterested({ commandId, assetId });

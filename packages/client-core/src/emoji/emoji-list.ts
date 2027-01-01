@@ -11,7 +11,7 @@ export interface ListedEmoji {
   readonly codes: readonly string[];
   readonly tones: boolean;
   readonly party: boolean;
-  /** Small letters, one blank between: what it is found by. */
+  /** The words it is found by, in small letters. */
   readonly words: readonly string[];
 }
 

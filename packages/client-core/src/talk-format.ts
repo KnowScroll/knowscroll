@@ -35,10 +35,15 @@ export function inboxRowView(item: DirectConversationSummary): InboxRowView {
   };
 }
 
+/** Calendar days from `at` to `now` in the reader's zone; rounded, so a 23 or 25 hour day counts as one. */
+export function daysBefore(at: Date, now: Date): number {
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  return Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+}
+
 /** Time in a list row: the clock time today, "Yesterday", a weekday within a week, else the date. */
 export function listTime(at: Date, now: Date, locale?: string): string {
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+  const days = daysBefore(at, now);
   if (days <= 0) return at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   if (days === 1) return 'Yesterday';
   if (days < 7) return at.toLocaleDateString(locale, { weekday: 'short' });
@@ -47,8 +52,7 @@ export function listTime(at: Date, now: Date, locale?: string): string {
 
 /** The divider above a day's messages: "Today", "Yesterday", else the date. */
 export function dayLabel(at: Date, now: Date, locale?: string): string {
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+  const days = daysBefore(at, now);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   return at.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(days > 300 ? { year: 'numeric' } : {}) });
@@ -59,8 +63,7 @@ export function dayLabel(at: Date, now: Date, locale?: string): string {
  * day is not in this year. The type role draws it in capitals; the words stay as they are for a screen reader.
  */
 export function capsuleLabel(at: Date, now: Date, locale?: string): string {
-  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+  const days = daysBefore(at, now);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   const weekday = at.toLocaleDateString(locale, { weekday: 'short' });

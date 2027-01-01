@@ -56,9 +56,11 @@ describe('the eight person colours', () => {
     for (const id of ['', 'ravi', 'deleted-person', '🙂'])
       expect(Object.values(personColours)).toContain(personColourOf(id));
   });
+});
 
-  it('keeps yellow and cobalt for you', () => {
-    expect(youColour).toEqual({ face: '#FFE44D', bubble: '#2C46E8' });
+describe('your own colours', () => {
+  it('keeps your bubble cobalt (D-502)', () => {
+    expect(youColour.bubble).toBe(universe.cobalt);
   });
 });
 

@@ -10,6 +10,7 @@ import {
   type GalaxyMomentFinished,
 } from '@knowscroll/contracts';
 import { apiProblem } from './api-client';
+import { AUTHORITY_CODES } from './read-failure';
 import type { AccountScope } from './account-scope';
 
 /**
@@ -29,14 +30,6 @@ export type GalaxyMomentOutcome<T> =
       /** `conflict` is a finish by a device or claim that no longer holds the moment. */
       readonly reason: 'network' | 'authority' | 'invalid' | 'temporarily_unavailable' | 'conflict';
     };
-
-const AUTHORITY_CODES = [
-  'UNAUTHENTICATED',
-  'FORBIDDEN',
-  'SCOPE_MISMATCH',
-  'PRIVACY_EPOCH_CHANGED',
-  'UNIVERSE_UNAVAILABLE',
-];
 
 async function call<T extends { readonly scope: { readonly universeId: string; readonly privacyEpoch: number } }>(
   scope: AccountScope,
