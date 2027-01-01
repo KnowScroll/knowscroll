@@ -97,6 +97,7 @@ sign-in link for a disposable test account, D-007; `content import-editorial --f
 | `src/http/geography.controller.ts` | Current own-world snapshot/catch-up, place-concept and place-group reads; admitted caller authority only, no Cartographer request or transition acknowledgement |
 | `src/http/observations.controller.ts` | Legacy `POST /v1/observations/batch` and versioned `POST /v1/observations/recording-batch` (stored, not projected), plus the dev-only evidence diagnostics read (world allow-list; 404 elsewhere) |
 | `src/modules/*.ts` | Feature wiring: identity (read ports, sign-in use cases and the mail sender chosen by configuration, the operator use case), content (read ports, the document renderer, the import use case), experience and evidence (intake) providers bound to this app's tokens |
+| `src/queues.ts` | The backend's `releaseQueues` (applied by `migrate.js`) |
 | `src/migrate.ts` | Migration command |
 | `src/operator.ts` | Operator commands: `issue-sign-in` (refused in live and without `KS_ALLOW_OPERATOR_SIGN_IN=1`; link on stdout, diagnostics on stderr) and `content import-editorial --file <path>` (allow-listed worlds only; one JSON line on stdout, a `content.scroll_admitted` record and, for a refusal, its stage and issue codes and paths on stderr; exit 0 admitted or unchanged, 1 refused or failed, 2 usage) |
 
