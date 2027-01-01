@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { InteractionEventSchema } from '@knowscroll/contracts';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';

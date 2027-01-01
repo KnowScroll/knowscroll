@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, sceneFixture } from '../features/universe/universe.fixture';
 import { answerAccess } from './access-answer';
@@ -6,7 +6,6 @@ import { conversation, talkFixture, thread } from './talk-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { signedInAccount } from './account-fixture';
 import { encounterFixture, readCover } from './encounter-fixture';
-import { sheetSettled } from './sheet-settled';
 
 /**
  * Automated accessibility checks (axe-core) over the main routes of the production export, at a
@@ -61,8 +60,7 @@ async function expectAccessible(page: Page, ready: () => Promise<void>, insideDi
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   // Behind a modal dialog the page is out of reach (no landmarks to count, no contrast to ask of
   // text under the scrim), so an open dialog is checked on its own.
-  if (insideDialog) await sheetSettled(page);
-  else await expect(page.getByRole('main')).toHaveCount(1);
+  if (!insideDialog) await expect(page.getByRole('main')).toHaveCount(1);
   expect(await seriousViolations(page, insideDialog ? '[role="dialog"]' : undefined)).toEqual([]);
 }
 

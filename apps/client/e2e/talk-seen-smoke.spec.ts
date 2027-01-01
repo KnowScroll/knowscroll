@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { openPair, pairAddress, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
 
@@ -203,22 +203,21 @@ test('Light is chosen in Account → Appearance, applies to the conversation at 
   await closeAll(asha.context);
 });
 
-test('axe finds nothing serious with SEEN showing, on the dark sky and in Daylight, at 390 x 844 and 1440 x 900', async ({
-  browser,
-}) => {
-  for (const viewport of [phone, desktop])
-    for (const theme of ['sky', 'daylight'] as const) {
+for (const viewport of [phone, desktop])
+  for (const theme of ['sky', 'daylight'] as const)
+    test(`axe finds nothing serious with SEEN showing, in ${theme} at ${String(viewport.width)} x ${String(viewport.height)}`, async ({
+      browser,
+    }) => {
       const world = conversation();
       const asha = await person(browser, world, 'asha', viewport, { appearance: theme === 'sky' ? 'dark' : 'light' });
       const ravi = await person(browser, world, 'ravi', viewport, { appearance: theme === 'sky' ? 'dark' : 'light' });
       await expect.poll(() => world.readThrough('ravi')).toBe(3);
       await asha.page.reload();
       await expect(asha.page.getByTestId('message-time').filter({ hasText: /Seen/i })).toHaveCount(1);
-      expect(await seriousViolations(asha.page), `${theme} at ${String(viewport.width)}`).toEqual([]);
+      expect(await seriousViolations(asha.page)).toEqual([]);
       await shot(asha.page, `dm-${viewport.width === 390 ? 'phone' : 'desktop'}-${theme}-seen`);
       await closeAll(asha.context, ravi.context);
-    }
-});
+    });
 
 test('reduced motion changes nothing about SEEN: it is words under a message, with no animation', async ({
   browser,
