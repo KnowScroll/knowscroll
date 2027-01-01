@@ -11,7 +11,6 @@ import type { ControllerStage } from './controller-stage';
 import type { Steps } from './controller-steps';
 import { descentOf, goDown } from './descent';
 import { clusterToStepIn } from './groups/group-screen';
-import { targetKey } from './ladder';
 import type { Point } from './outer/friend-field';
 import { PINCH_STEP, type PinchGesture } from './pinch-gesture';
 import type { PlayController } from './play/play-controller';
@@ -183,11 +182,10 @@ export function createStageGestures(stage: ControllerStage, host: GestureHost) {
         // A long pinch crosses a stop for each whole step it spread or closed: the first now, the rest one by one once the
         // screen has taken each (`controller-moves.ts`). Under reduced motion it moves one, as a key does.
         const stops = stage.inputs.reducedMotion ? 1 : Math.max(1, pinchStops(ratio));
-        const from = targetKey(stage.inputs.target);
         const outcome = pinch.end((direction) => {
           const moved =
             direction === 'in' ? stepIn(() => goDown(stage.inputs.session, pinchDescent), pinchAt) : stepOut();
-          if (moved) moves.pinchMoved(from, direction, stops, pinchAt);
+          if (moved) moves.pinchMoved(direction, stops, pinchAt);
           return moved;
         });
         const many = stops > 1 && (outcome === 'in' || outcome === 'out') ? `, ${String(stops)} stops` : '';

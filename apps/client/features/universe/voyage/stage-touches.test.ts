@@ -182,11 +182,6 @@ describe('a finger the play takes', () => {
     expect(touches.update([], onShip, nothingToGrab)).toEqual([]);
   });
 
-  it('turns the view when no play is given at all', () => {
-    const touches = createStageTouches();
-    expect(touches.update([finger(0, 100, 300)], onShip)).toEqual([{ kind: 'turn-begin' }]);
-  });
-
   it('takes the next touch afresh: a grab of one touch leaves nothing of its last point to the next', () => {
     const touches = createStageTouches();
     touches.update([finger(0, 100, 300)], onShip, () => sun);

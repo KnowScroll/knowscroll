@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createFriendsSession, type AccountScope, type FriendsSession } from '@knowscroll/client-core';
 import { newCommandId } from '../../../../platform/command-id';
 import type { OuterStatus } from './outer-copy';
-import { orderFriends, type OuterFriend } from './friend-order';
+import type { OuterFriend } from './friend-order';
 import { readAllFriends, type FriendsPager } from './read-friends';
 
 /** What the outer stop knows of the friends. */
@@ -68,7 +68,7 @@ export function useOuterFriends(
           scope,
           attempt,
           status: read.status,
-          friends: orderFriends(read.friends),
+          friends: read.friends,
           complete: read.complete,
         });
     })();

@@ -15,6 +15,7 @@ export type {
   LifecycleRules,
   MatchRules,
   PersonRef,
+  ReadHasRooms,
 } from './application/ports.js';
 export type { RefreshInputs, RefreshOutcome, SweepInputs } from './application/refresh-inputs.js';
 export type { Match, MatchOptions, MatchResult } from './application/match.js';
@@ -73,6 +74,9 @@ export const RUN_WRITE_ROOM = Symbol('matchmaker.writeRoom');
 export const RUN_SETTLE = Symbol('matchmaker.settle');
 /** The worker's consumer of `matchmaker.force-room`. Registered only where the worker holds the rooms grant. */
 export const RUN_FORCE_ROOM = Symbol('matchmaker.forceRoom');
+
+/** `ReadHasRooms`. */
+export const READ_HAS_ROOMS = Symbol('matchmaker.readHasRooms');
 
 /** The worker's consumer of `matchmaker.refresh-inputs`. */
 export const REFRESH_MATCHMAKER_INPUTS = Symbol('matchmaker.refreshInputs');

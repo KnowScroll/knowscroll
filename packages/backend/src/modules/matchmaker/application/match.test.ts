@@ -23,6 +23,7 @@ interface Person {
   rooms: { kind: 'planet' | 'system'; id: string }[];
   /** Accounts that are their friends. */
   friends: Set<string>;
+  hasRooms: boolean;
   /** Topics matching itself remembers: left or removed from for good, or a "not now" still in its cooldown. */
   remembered: { kind: 'planet' | 'system'; id: string }[];
   /** Accounts they blocked. */
@@ -37,6 +38,7 @@ const person = (n: number, planets: string[] = ['space.black-holes'], patch: Par
   planets,
   systems: [],
   optedIn: true,
+  hasRooms: true,
   claimed: true,
   recording: 'recording',
   engineRooms: 0,
@@ -125,6 +127,7 @@ function world(
       Promise.resolve(new Set(candidates.filter((other) => owner(scope).blocked.has(other)))),
     readBlockers: (scope, _account, candidates) =>
       Promise.resolve(new Set(candidates.filter((other) => owner(scope).blockedBy.has(other)))),
+    readHasRooms: () => Promise.resolve((accountId) => byAccount.get(accountId)?.hasRooms ?? false),
     readEngineStanding: (scope): Promise<EngineStanding> =>
       Promise.resolve({ engineRooms: owner(scope).engineRooms, topics: owner(scope).rooms, left: [] }),
     store: {

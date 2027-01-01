@@ -72,7 +72,7 @@ export function useGalaxyMomentClaim({
   readonly drawable: readonly string[];
   readonly reducedMotion: boolean;
 }): GalaxyMomentOnDevice {
-  const [playing, setPlaying] = useState<(MomentToPlay & { readonly claimId: string }) | null>(null);
+  const [playing, setPlaying] = useState<MomentToPlay | null>(null);
   const latest = useRef({ drawable, reducedMotion });
   useEffect(() => {
     latest.current = { drawable, reducedMotion };
@@ -128,7 +128,7 @@ export function useGalaxyMomentClaim({
         memory.claimed.delete(systemId);
       } else {
         held.current = { systemId, claimId: next.claimId };
-        setPlaying({ systemId, claimId: next.claimId });
+        setPlaying({ systemId });
       }
     };
     void run();
@@ -140,5 +140,5 @@ export function useGalaxyMomentClaim({
     };
   }, [scope, own, hasDrawable, drawableKey, send]);
 
-  return { playing: playing === null ? null : { systemId: playing.systemId }, finish: send, release };
+  return { playing, finish: send, release };
 }

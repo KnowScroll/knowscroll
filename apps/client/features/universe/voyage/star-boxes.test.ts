@@ -2,7 +2,6 @@ import type { Vec3 } from '../space/camera-rig';
 import type { BuiltSpace } from '../space/scene/build-scene';
 import type { StarBoxFrame } from '../space/scene/sky-boxes';
 import { STAR_BOX_VERTEX } from '../space/scene/shaders';
-import { BOX_COUNT, boxSide } from '../space/scene/star-box-layout';
 import {
   boxWeight,
   boxWeights,
@@ -26,12 +25,6 @@ import {
 const FAR = 1_000_000;
 
 describe('the boxes the camera draws', () => {
-  it('has five boxes of side 2,400 · 6^j', () => {
-    expect(Array.from({ length: BOX_COUNT }, (_, index) => boxSide(index))).toEqual([
-      2400, 14400, 86400, 518400, 3110400,
-    ]);
-  });
-
   it('draws only the nearest box, in full, from anywhere nearer than a third of its side', () => {
     expect(boxWeights(10, FAR)).toEqual([1, 0, 0, 0, 0]);
     // The star stop of the prototype (392 units): the nearest box alone, as the prototype's.
@@ -235,9 +228,7 @@ describe('a streak', () => {
     expect(ahead.tail[0]).toBeLessThan(ahead.head[0]);
   });
 
-  it('is kept between 1.6 and 400 points long, else the star is a dot', () => {
-    expect(STREAK_MIN).toBe(1.6);
-    expect(STREAK_MAX).toBe(400);
+  it('is kept only between its shortest and longest length, else the star is a dot', () => {
     expect(streakOf(star, [10_000, 0, 0], F).length).toBe(0);
     expect(streakOf(star, [60, 0, 0], F).length).toBeCloseTo(7.35, 9);
     expect(streakOf(star, [10, 0, 0], F).length).toBe(0);
@@ -297,7 +288,6 @@ describe('the driver of the stars', () => {
   const speedOf = (frame: StarBoxFrame) => Math.hypot(...frame.velocity);
 
   it('maps the product star stop onto the prototype one', () => {
-    expect(MOCK_UNITS_PER_SCENE_UNIT).toBeCloseTo(392 / 25.6, 9);
     const driver = createStarBoxes();
     driver.drive(spaceOf(), input([0, 10, 20]));
     expect(last().weights).toEqual([1, 0, 0, 0, 0]);

@@ -1,3 +1,4 @@
+import { READ_OWN_STANDING, type ReadOwnStanding } from '../../access/public.js';
 import type { Kysely } from 'kysely';
 import type { ApiConfig } from '../../../infrastructure/config/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
@@ -115,6 +116,7 @@ export function roomsProviders(tokens: {
         REQUEST_FRIENDSHIP_IF_ALLOWED,
         tokens.logEvent,
         READ_REEL_FOR_SCROLL,
+        READ_OWN_STANDING,
       ],
       useFactory: (
         withScope: WithPersonalScope,
@@ -140,6 +142,7 @@ export function roomsProviders(tokens: {
         requestFriendship: RequestFriendshipIfAllowed,
         logEvent: LogEvent,
         readReelForScroll: ReadReelForScroll,
+        readOwnStanding: ReadOwnStanding,
       ) =>
         roomUseCases({
           catalogue,
@@ -169,6 +172,7 @@ export function roomsProviders(tokens: {
           privateRooms: config.privateRooms,
           inviteLinkDays: config.roomInviteLinkDays,
           readReelForScroll,
+          readOwnStanding,
           reel: config.roomReel,
         }),
     },

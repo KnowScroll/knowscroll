@@ -34,6 +34,7 @@ import {
   type ReadFriendAccounts,
   type ReadPublicPeople,
 } from '../../social/public.js';
+import { READ_STANDINGS, type ReadStandings } from '../../access/public.js';
 import { makeForceRoom } from '../application/force.js';
 import { makeInviteOne } from '../application/invite.js';
 import { makeInviteUseCases } from '../application/invites.js';
@@ -48,6 +49,7 @@ import type {
   MatchPorts,
   MatchRules,
   OptInPorts,
+  ReadHasRooms,
   RefreshPorts,
   SweepPorts,
   VisitPorts,
@@ -57,6 +59,7 @@ import {
   MATCHMAKER_INVITES,
   MATCHMAKER_OPT_IN,
   REFRESH_MATCHMAKER_INPUTS,
+  READ_HAS_ROOMS,
   RUN_FORCE_ROOM,
   RUN_MATCH,
   RUN_NIGHTLY,
@@ -125,12 +128,21 @@ export interface MatchDeps {
   readonly readBlocked: ReadBlockedAmong;
   readonly readBlockers: ReadBlockersAmong;
   readonly readEngineStanding: ReadEngineStanding;
+  readonly readHasRooms: ReadHasRooms;
   readonly catalogue: Catalogue;
   readonly rules: () => MatchRules;
   /** The most people one pass reads; `POOL_LIMIT` unless a test says less. */
   readonly poolLimit?: number;
   readonly now?: () => Date;
 }
+
+/** Who has Rooms, from feature control. */
+export const hasRoomsReader =
+  (readStandings: ReadStandings): ReadHasRooms =>
+  async () => {
+    const standingOf = await readStandings();
+    return (accountId) => standingOf(accountId).features.rooms === 'on';
+  };
 
 export function nightlyMatch(deps: MatchDeps) {
   const { db, now, ...rest } = deps;
@@ -157,6 +169,7 @@ export interface LifecycleDeps {
   readonly readBlocked: ReadBlockedAmong;
   readonly readBlockers: ReadBlockersAmong;
   readonly readEngineStanding: ReadEngineStanding;
+  readonly readHasRooms: ReadHasRooms;
   readonly notices: Notices;
   readonly lifecycle: EngineLifecycle;
   readonly rules: () => LifecycleRules;
@@ -172,6 +185,7 @@ const visitPortsOf = (deps: LifecycleDeps): VisitPorts => ({
   readBlocked: deps.readBlocked,
   readBlockers: deps.readBlockers,
   readEngineStanding: deps.readEngineStanding,
+  readHasRooms: deps.readHasRooms,
   store: matchmakerStore,
 });
 
@@ -402,6 +416,7 @@ export function matchmakerWorkerProviders(tokens: {
       inject: [tokens.database, tokens.boss],
       useFactory: (db: Kysely<Database>, boss: PgBoss) => sweepInputs({ db, boss }),
     },
+    { provide: READ_HAS_ROOMS, inject: [READ_STANDINGS], useFactory: hasRoomsReader },
     {
       provide: RUN_MATCH,
       inject: [
@@ -414,6 +429,7 @@ export function matchmakerWorkerProviders(tokens: {
         READ_BLOCKED_AMONG,
         READ_BLOCKERS_AMONG,
         READ_ENGINE_STANDING,
+        READ_HAS_ROOMS,
         CATALOGUE,
         tokens.workerConfig,
       ],
@@ -427,6 +443,7 @@ export function matchmakerWorkerProviders(tokens: {
         readBlocked: ReadBlockedAmong,
         readBlockers: ReadBlockersAmong,
         readEngineStanding: ReadEngineStanding,
+        readHasRooms: ReadHasRooms,
         catalogue: Catalogue,
         config: WorkerConfig,
       ) =>
@@ -440,6 +457,7 @@ export function matchmakerWorkerProviders(tokens: {
           readBlocked,
           readBlockers,
           readEngineStanding,
+          readHasRooms,
           catalogue,
           rules: () => config.matchmaker,
         }),
@@ -468,6 +486,7 @@ export function matchmakerLifecycleProviders(tokens: {
     READ_BLOCKED_AMONG,
     READ_BLOCKERS_AMONG,
     READ_ENGINE_STANDING,
+    READ_HAS_ROOMS,
     NOTICES,
     ENGINE_LIFECYCLE,
     tokens.workerConfig,
@@ -482,6 +501,7 @@ export function matchmakerLifecycleProviders(tokens: {
     ReadBlockedAmong,
     ReadBlockersAmong,
     ReadEngineStanding,
+    ReadHasRooms,
     Notices,
     EngineLifecycle,
     WorkerConfig,
@@ -497,6 +517,7 @@ export function matchmakerLifecycleProviders(tokens: {
       readBlocked,
       readBlockers,
       readEngineStanding,
+      readHasRooms,
       notices,
       lifecycle,
       config,
@@ -511,6 +532,7 @@ export function matchmakerLifecycleProviders(tokens: {
     readBlocked,
     readBlockers,
     readEngineStanding,
+    readHasRooms,
     notices,
     lifecycle,
     rules: () => lifecycleRulesOf(config),
@@ -526,15 +548,15 @@ export function matchmakerLifecycleProviders(tokens: {
       provide: RUN_WRITE_ROOM,
       inject: [...inject, CATALOGUE, WRITE_ENGINE_ROOM],
       useFactory: (...args: [...Injected, Catalogue, WriteEngineRoom]) => {
-        const [catalogue, write] = args.slice(12) as [Catalogue, WriteEngineRoom];
-        return writeRoom({ ...depsOf(...(args.slice(0, 12) as Injected)), catalogue, writeRoom: write });
+        const [catalogue, write] = args.slice(13) as [Catalogue, WriteEngineRoom];
+        return writeRoom({ ...depsOf(...(args.slice(0, 13) as Injected)), catalogue, writeRoom: write });
       },
     },
     {
       provide: RUN_SETTLE,
       inject: [...inject, ENGINE_ROOMS],
       useFactory: (...args: [...Injected, EngineRooms]) =>
-        settle({ ...depsOf(...(args.slice(0, 12) as Injected)), rooms: args[12] }),
+        settle({ ...depsOf(...(args.slice(0, 13) as Injected)), rooms: args[13] }),
     },
     {
       provide: RUN_FORCE_ROOM,

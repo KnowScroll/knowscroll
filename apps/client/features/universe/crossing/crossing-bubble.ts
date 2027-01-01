@@ -49,7 +49,7 @@ function filamentPoints(random: () => number, count: number): readonly (readonly
   return points;
 }
 
-/** The dots of the bubble for a seed (a person's id): deterministic, about three hundred. */
+/** The dots of the bubble for a seed (a person's id): deterministic, about eight hundred. */
 export function bubbleDots(seed: string): readonly BubbleDot[] {
   const random = seededRandom(`bubble:${seed}`);
   const dots: BubbleDot[] = [];

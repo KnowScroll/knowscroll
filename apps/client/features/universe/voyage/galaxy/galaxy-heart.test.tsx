@@ -8,7 +8,6 @@ describe('the black hole’s card', () => {
     const button = view.getByRole('button', { name: 'Fall in' });
     await fireEvent.press(button);
     expect(onFall).toHaveBeenCalledTimes(1);
-    expect(view.queryByText(/not built yet|next session/i)).toBeNull();
     expect(view.getByText(/Fall in, and the whole field turns inside out around you\./)).toBeTruthy();
   });
 

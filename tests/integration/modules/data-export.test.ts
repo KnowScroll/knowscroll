@@ -171,6 +171,7 @@ describe('personal data export (real database)', () => {
     // A module with nothing to say is not in the file: the internal ones are never named.
     expect(file.version).toBe('knowscroll-export.v1');
     expect(Object.keys(file.sections).sort()).toEqual([
+      'access',
       'experience',
       'geography',
       'identity',
@@ -180,7 +181,9 @@ describe('personal data export (real database)', () => {
       'supply',
     ]);
     for (const internal of personalStores.map((declaration) => declaration.module))
-      if (!['experience', 'geography', 'identity', 'matchmaker', 'play', 'social', 'supply'].includes(internal))
+      if (
+        !['access', 'experience', 'geography', 'identity', 'matchmaker', 'play', 'social', 'supply'].includes(internal)
+      )
         expect(text, `${internal} is internal`).not.toContain(`"${internal}"`);
     expect(file.sections['identity']).toMatchObject({
       account: { recordingOn: true, universeOpeningShown: false },
@@ -254,6 +257,7 @@ describe('personal data export (real database)', () => {
     };
     collect(file);
     const readable = new Set([
+      'access',
       'account',
       'accountCreatedAt',
       'action',
@@ -334,6 +338,7 @@ describe('personal data export (real database)', () => {
       'sharing',
       'signedInAt',
       'signedInDevices',
+      'since',
       'social',
       'sparks',
       'started',

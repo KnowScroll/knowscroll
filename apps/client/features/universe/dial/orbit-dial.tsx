@@ -72,7 +72,7 @@ export function OrbitDial({
               <PlanetResults
                 system={system.name}
                 here={dial.planetSearch.here}
-                elsewhere={dial.elsewhere}
+                elsewhere={dial.planetSearch.elsewhere}
                 everywhere={dial.everywhere}
                 onChoose={(match) => session.focus(match.planet.id)}
                 onScope={dial.setEverywhere}

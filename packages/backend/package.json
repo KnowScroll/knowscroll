@@ -61,6 +61,16 @@
       "types": "./dist/job-queues.d.ts",
       "default": "./dist/job-queues.js"
     },
+    "./modules/access": {
+      "@knowscroll/source": "./src/modules/access/public.ts",
+      "types": "./dist/modules/access/public.d.ts",
+      "default": "./dist/modules/access/public.js"
+    },
+    "./modules/access/nest-providers": {
+      "@knowscroll/source": "./src/modules/access/adapters/nest-providers.ts",
+      "types": "./dist/modules/access/adapters/nest-providers.d.ts",
+      "default": "./dist/modules/access/adapters/nest-providers.js"
+    },
     "./modules/content": {
       "@knowscroll/source": "./src/modules/content/public.ts",
       "types": "./dist/modules/content/public.d.ts",

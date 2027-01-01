@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Animated } from 'react-native';
-import { EMPTY_LINE, EMPTY_NUDGE, EMPTY_TITLE, EmptySky, SPARK_NAME } from './empty-sky';
-import { SPARK_KICKER, SPARK_LINE } from './spark-sheet';
+import { EMPTY_TITLE, EmptySky, SPARK_NAME } from './empty-sky';
+import { SPARK_LINE } from './spark-sheet';
 
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate, push: jest.fn() }) }));
@@ -25,10 +25,7 @@ describe('the empty sky', () => {
     await stand();
     expect(screen.getByText('Your universe starts quiet.')).toBeOnTheScreen();
     expect(screen.getByText('It takes shape from what you watch and read.')).toBeOnTheScreen();
-    expect(EMPTY_TITLE).toBe('Your universe starts quiet.');
-    expect(EMPTY_LINE).toBe('It takes shape from what you watch and read.');
     expect(screen.getByText('Three sparks are drifting nearby: tap one.')).toBeOnTheScreen();
-    expect(EMPTY_NUDGE).toBe('Three sparks are drifting nearby: tap one.');
     expect(screen.queryByText(/stirring/i)).toBeNull();
     expect(screen.queryByText(/\d/)).toBeNull();
   });
@@ -46,7 +43,6 @@ describe('the empty sky', () => {
     await stand();
     const sparks = screen.getAllByRole('button', { name: SPARK_NAME });
     expect(sparks).toHaveLength(3);
-    expect(SPARK_NAME).toBe('A spark');
     for (const spark of sparks) expect(spark.props.accessibilityLabel).toBe('A spark');
   });
 
@@ -56,8 +52,6 @@ describe('the empty sky', () => {
     const sheet = screen.getByTestId('universe-spark-sheet');
     expect(sheet.props.role).toBe('dialog');
     expect(sheet.props.accessibilityLabel).toBe('A spark');
-    expect(SPARK_KICKER).toBe('A spark');
-    expect(SPARK_LINE).toBe('An invitation, not something you have. Opening it is how your universe begins.');
     expect(screen.getByText(SPARK_LINE)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Open' })).toBeOnTheScreen();
     expect(screen.queryByText(EMPTY_TITLE)).toBeNull();

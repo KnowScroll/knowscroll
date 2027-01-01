@@ -4,7 +4,7 @@
  * writes. The post-deploy canary (D-413) is also exposed here: it mints disposable accounts (which writes the
  * accounts and their audit rows) and from then on acts only through the product's own public routes. The use cases are built by `adapters/nest-providers.ts`.
  */
-export { makeIsOperator, type IsOperator } from './application/operator-access.js';
+export { type Door, type MayOpen } from './application/operator-access.js';
 export {
   MAX_JOURNEY_STEPS,
   type JourneyOptions,
@@ -69,5 +69,5 @@ export {
 /** Injection tokens of the operator use cases (bound by the API composition root). */
 export const READ_OPERATOR_PANELS = Symbol('operator.readPanels');
 export const READ_JOURNEY = Symbol('operator.readJourney');
-export const IS_OPERATOR = Symbol('operator.isOperator');
+export const MAY_OPEN = Symbol('operator.mayOpen');
 export const RUN_WATCHDOG = Symbol('operator.runWatchdog');

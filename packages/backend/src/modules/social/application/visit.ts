@@ -31,8 +31,8 @@ function audienceOf(stored: StoredVisibility, chosen: readonly ChosenFriend[]): 
  * revocation, a removal or a block takes effect on the next read. The answer is built from the
  * published copy the owner's own commands and refreshes wrote: this never enters the owner's personal
  * root and never reads their Geography. An unknown person, a stranger, an ended friendship, a block, an
- * audience that does not include the caller and a revoked world all give the same `unavailable`
- * answer. Visiting is a read: it writes no evidence, no exposure, no record that anyone visited, and
+ * audience that does not include the caller, a revoked world and an owner without the Universe
+ * (D-522) all give the same `unavailable` answer. Visiting is a read: it writes no evidence, no exposure, no record that anyone visited, and
  * the owner is told nothing.
  */
 export function makeReadVisit(p: VisibilityPorts) {
@@ -63,6 +63,7 @@ export function makeReadVisit(p: VisibilityPorts) {
       const visitorSide = sideOf(pair, visitorId);
       const friends = [visitorSide, sideOf(pair, hostId)].every((side) => side.state === 'friends' && !side.blocked);
       if (!friends) return unavailable();
+      if ((await p.readStanding(hostId, { scope })).features.universe !== 'on') return unavailable();
       const stored = await p.visibility.settings(locked.shared, hostId);
       const chosen = await p.visibility.chosenFriends(locked.shared, hostId);
       if (!audienceAllows(audienceOf(stored, chosen), visitorId)) return unavailable();

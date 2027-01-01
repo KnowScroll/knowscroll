@@ -185,6 +185,18 @@ export type ReadAccountUniverse = (accountId: string) => Promise<AccountUniverse
  */
 export type ReadAccountAddress = (accountId: string) => Promise<string | undefined>;
 
+/**
+ * Port: the active account that signs in with exactly this address, for an admin who adds somebody to a group (D-522). What was
+ * typed is normalised here; `undefined` also when it is no address. Never offered to people who are not admins.
+ */
+export type FindAccountByAddress = (typed: string) => Promise<string | undefined>;
+
+/**
+ * Port: the addresses of these active accounts, masked (`m•••@example.com`), so that an admin can tell people without a profile
+ * apart (D-522). An account that is missing or not active is absent.
+ */
+export type ReadMaskedAddresses = (accountIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+
 /** Current access of an account to one of its universes, read without a lock. */
 export interface UniverseAccess {
   readonly revision: number;
@@ -199,6 +211,8 @@ export type ReadUniverseAccess = (accountId: string, universeId: string) => Prom
 /** Injection tokens of identity's read ports (bound by the composition roots). */
 export const READ_ACCOUNT_UNIVERSE = Symbol('identity.readAccountUniverse');
 export const READ_ACCOUNT_ADDRESS = Symbol('identity.readAccountAddress');
+export const FIND_ACCOUNT_BY_ADDRESS = Symbol('identity.findAccountByAddress');
+export const READ_MASKED_ADDRESSES = Symbol('identity.readMaskedAddresses');
 export const READ_UNIVERSE_ACCESS = Symbol('identity.readUniverseAccess');
 
 // ── Sign-in and sessions (S1.3, D-022) ──────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ import type {
   LiveSession,
   SessionClient,
 } from '../application/ports.js';
+import { maskAddress } from '../domain/addresses.js';
 import {
   admitLink,
   SESSION_LIST_LIMIT,
@@ -60,6 +61,34 @@ export async function readAccountAddress(db: Kysely<Database>, accountId: string
     .where('account.status', '=', 'active')
     .executeTakeFirst();
   return row?.address;
+}
+
+/** The masked address of each of these accounts that is active. */
+export async function readMaskedAddresses(
+  db: Kysely<Database>,
+  accountIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const rows = await db
+    .selectFrom('identity.email_addresses as email')
+    .innerJoin('identity.accounts as account', 'account.id', 'email.account_id')
+    .select(['account.id', 'email.address'])
+    .where((eb) => eb('account.id', '=', eb.fn.any(eb.val([...accountIds]))))
+    .where('account.status', '=', 'active')
+    .execute();
+  return new Map(rows.map(({ id, address }) => [id, maskAddress(address)]));
+}
+
+/** Reads the active account that signs in with this address (read-only, no lock). */
+export async function findActiveAccount(db: Kysely<Database>, address: string): Promise<string | undefined> {
+  const row = await db
+    .selectFrom('identity.email_addresses as email')
+    .innerJoin('identity.accounts as account', 'account.id', 'email.account_id')
+    .select('account.id')
+    .where('email.address', '=', address)
+    .where('account.status', '=', 'active')
+    .executeTakeFirst();
+  return row?.id;
 }
 
 /** Reads one universe's access state for its owner (read-only, no lock). */

@@ -11,8 +11,8 @@ import { roomSummary } from './view.js';
  * established, each placed beside that system or planet. It reads the caller's own map through
  * Geography's public port and the room rows without locking any room. Only a room the caller is a member of has a station, so
  * nobody is told a room is there. It shows no member, count or activity, but carries the room's sky
- * (stars lit, finished constellations, the name), which names no person (D-176). A person with no map has no stations, and no
- * placement is stored: it is read afresh from the map each time, so it never drifts from it.
+ * (stars lit, finished constellations, the name), which names no person (D-176). A person with no map, or without the Universe
+ * (D-522), has no stations, and no placement is stored: it is read afresh from the map each time, so it never drifts from it.
  */
 export function makeStationReads(p: RoomPorts) {
   return {
@@ -23,8 +23,8 @@ export function makeStationReads(p: RoomPorts) {
         if (scope.authority.actor.kind !== 'account') return refuse('unavailable');
         const gate = await p.fenceOwn(scope);
         if (gate.kind !== 'active') return refuse('unavailable');
-        const map = await p.readGeography(scope);
-        const placements = map.kind === 'read' ? placementsOf(map.input.objects) : [];
+        const map = (await p.hasFeature(scope, 'universe')) ? await p.readGeography(scope) : undefined;
+        const placements = map?.kind === 'read' ? placementsOf(map.input.objects) : [];
         const rooms =
           placements.length === 0
             ? []
@@ -37,7 +37,9 @@ export function makeStationReads(p: RoomPorts) {
         // station says only that a Reel is on, never who or how many.
         const roomIds = rooms.map((room) => room.roomId);
         const skies = await p.sky.figures(scope, roomIds);
-        const watching = await p.watches.liveRooms(scope, roomIds, p.now());
+        const watching = (await p.hasFeature(scope, 'reels'))
+          ? await p.watches.liveRooms(scope, roomIds, p.now())
+          : new Set<string>();
         const catalogue = await p.catalogue.current();
         const stations = rooms.flatMap((room) => {
           const place = placements.find(

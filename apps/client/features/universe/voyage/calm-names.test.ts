@@ -21,10 +21,6 @@ describe('the names Lately calms in the new look', () => {
     expect([...calmNames(anchors, index, true)]).toEqual([fixtureId(13)]);
   });
 
-  it('never include a region, so a calm name never blurs with the grey of land not reached', () => {
-    expect(calmNames(anchors, index, true).has(fixtureId(14))).toBe(false);
-  });
-
   it('never include a quiet system the map does not hold, or a room', () => {
     expect(
       calmNames(

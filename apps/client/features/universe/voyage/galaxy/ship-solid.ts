@@ -108,7 +108,6 @@ interface Cone {
 interface Model {
   readonly body: readonly Quad[];
   readonly fin: readonly (readonly [number, number])[];
-  readonly curve: Cubic;
   readonly flames: readonly Cone[];
   /** The body's radius at the porthole's height. */
   readonly surface: number;
@@ -159,7 +158,7 @@ function model(): Model {
     { radius: (flame[4]! - flame[0]!) / 2, length: (flame[3]! - flame[1]!) / 2, colour: SHIP_COLOURS.flame },
     { radius: (inner[4]! - inner[0]!) / 2, length: (inner[3]! - inner[1]!) / 2, colour: SHIP_COLOURS.flame2 },
   ];
-  cached = { body, fin: firstFin(), curve, flames, surface: radiusAt(curve, SHIP_PORTHOLE.y) };
+  cached = { body, fin: firstFin(), flames, surface: radiusAt(curve, SHIP_PORTHOLE.y) };
   return cached;
 }
 

@@ -1,6 +1,5 @@
 import type * as React from 'react';
 import type * as FakeGpu from './space/fake-space-gpu';
-import type * as SceneCore from '@knowscroll/scene-core';
 import { type EffectCallback } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -19,19 +18,6 @@ import { universeHarness } from './universe.fixture';
  * session leaves alone until its first map has restored.
  */
 
-/** The one planet whose world cannot be drawn in these tests (the fixture's CI planet 2 has this seed). */
-const mockRefusedSeed = 'b'.repeat(32);
-jest.mock('@knowscroll/scene-core', () => {
-  const actual = jest.requireActual<typeof SceneCore>('@knowscroll/scene-core');
-  return {
-    ...actual,
-    buildGlobe: (spec: Parameters<typeof actual.buildGlobe>[0]) => {
-      if (mockRefuse && spec.seed === mockRefusedSeed) throw new Error('world_refused');
-      return actual.buildGlobe(spec);
-    },
-  };
-});
-let mockRefuse = false;
 jest.mock('../../platform/device-preferences-store', () => ({
   devicePreferencesStore: { read: () => null, write: () => undefined },
 }));
@@ -65,7 +51,6 @@ jest.mock('expo-router', () => {
 });
 jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn() }));
 beforeEach(() => {
-  mockRefuse = false;
   resetFakeGpu();
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });

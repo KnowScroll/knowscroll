@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput, View } from 'react-native';
 import type { RoomStation } from '@knowscroll/contracts';
-import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
+import { content, radius, spacing } from '@knowscroll/design-tokens';
 import { Button, Icon, IconButton, Text } from '@knowscroll/ui';
 import { nameWithTruth } from './universe-lists';
+import { searchFieldStyles } from './search-field-styles';
 import { kindWord, searchRoomsOf, searchUniverse, systemsOfResults, type SearchResult } from './universe-search';
 import type { UniverseMapSession } from './universe-session';
 
@@ -71,8 +72,8 @@ export function UniverseSearchPanel({
   useEffect(() => () => onLit?.(null), [onLit]);
   return (
     <View testID="universe-search-panel" style={styles.root}>
-      <View style={styles.bar}>
-        <View style={styles.field}>
+      <View style={searchFieldStyles.bar}>
+        <View style={searchFieldStyles.field}>
           <Icon name="search" size={20} color={content.ink} />
           <TextInput
             autoFocus
@@ -102,7 +103,7 @@ export function UniverseSearchPanel({
             placeholderTextColor={content.ink2}
             returnKeyType="search"
             autoCorrect={false}
-            style={styles.input}
+            style={searchFieldStyles.input}
           />
           {searched ? (
             <IconButton icon="close" label="Clear search" variant="plain" onPress={() => setQuery('')} />
@@ -211,21 +212,6 @@ function ResultRow({
 
 const styles = StyleSheet.create({
   root: { gap: spacing[3] },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  field: {
-    flex: 1,
-    minHeight: target.comfortable,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingLeft: spacing[4],
-    paddingRight: spacing[1],
-    borderRadius: radius.pill,
-    backgroundColor: content.paper,
-    borderWidth: borderWidth.regular,
-    borderColor: space.focus,
-  },
-  input: { flex: 1, minHeight: target.comfortable, color: content.ink, fontSize: 16, outlineStyle: 'none' as never },
   card: {
     gap: spacing[3],
     padding: spacing[4],

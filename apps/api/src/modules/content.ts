@@ -3,6 +3,7 @@ import {
   catalogueProviders,
   contentProviders,
   contentRenderProviders,
+  gatedReelProviders,
   makeOperatorReelOrders,
   makeOperatorReview,
   makeReadLibraryFinds,
@@ -14,7 +15,7 @@ import {
   type OperatorReelOrders,
   type OperatorReview,
 } from '@knowscroll/backend/modules/content';
-import { IS_OPERATOR, type IsOperator } from '@knowscroll/backend/modules/operator';
+import { MAY_OPEN, type MayOpen } from '@knowscroll/backend/modules/operator';
 import type { Kysely } from 'kysely';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import type { ApiConfig } from '@knowscroll/backend/infrastructure/config';
@@ -26,6 +27,7 @@ import { API_CONFIG, DATABASE } from '../tokens.js';
  */
 export const contentWiring: Provider[] = [
   ...contentProviders(),
+  ...gatedReelProviders(),
   // The topic catalogue (D-419), read by every module that names a topic: rooms, scenes, supply, geography and the Composer.
   ...catalogueProviders({ database: DATABASE }),
   ...contentRenderProviders({ database: DATABASE }),
@@ -38,16 +40,24 @@ export const contentWiring: Provider[] = [
   // The operator's review screen (#780): the review gate behind the operator check of `KS_OPERATOR_ACCOUNTS`, which the use case runs on every call.
   {
     provide: OPERATOR_REVIEW,
-    inject: [DATABASE, IS_OPERATOR, API_CONFIG],
-    useFactory: (db: Kysely<Database>, isOperator: IsOperator, config: ApiConfig): OperatorReview =>
-      makeOperatorReview({ db, isOperator, world: config.world }),
+    inject: [DATABASE, MAY_OPEN, API_CONFIG],
+    useFactory: (db: Kysely<Database>, mayOpen: MayOpen, config: ApiConfig): OperatorReview =>
+      makeOperatorReview({
+        db,
+        isOperator: (accountId) => mayOpen(accountId, 'operator_screens'),
+        world: config.world,
+      }),
   },
   // The operator's list of cutroom-v2 Reel orders (#913): read-only, behind the same operator check and world.
   {
     provide: OPERATOR_REEL_ORDERS,
-    inject: [DATABASE, IS_OPERATOR, API_CONFIG],
-    useFactory: (db: Kysely<Database>, isOperator: IsOperator, config: ApiConfig): OperatorReelOrders =>
-      makeOperatorReelOrders({ db, isOperator, world: config.world }),
+    inject: [DATABASE, MAY_OPEN, API_CONFIG],
+    useFactory: (db: Kysely<Database>, mayOpen: MayOpen, config: ApiConfig): OperatorReelOrders =>
+      makeOperatorReelOrders({
+        db,
+        isOperator: (accountId) => mayOpen(accountId, 'operator_screens'),
+        world: config.world,
+      }),
   },
 ];
 

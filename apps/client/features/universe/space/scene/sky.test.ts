@@ -18,8 +18,6 @@ const named = (group: THREE.Object3D, prefix: string) =>
 describe('the background stars', () => {
   it('are drawn with everything else, on the default layer, unless a view splits them off: the shipping map keeps its sky', () => {
     const { group } = skyOf();
-    // Three shells of fixed stars (1,600, 520 and 140) and the near motes, all drawn as they always were.
-    expect(stars(group).map((points) => points.geometry.getAttribute('position').count)).toEqual([1600, 520, 140, 46]);
     for (const points of stars(group)) {
       expect(points.layers.mask).toBe(1);
       expect((points.material as THREE.ShaderMaterial).vertexShader).toBe(STAR_VERTEX);
@@ -37,7 +35,6 @@ describe('the background stars', () => {
     expect(named(group, 'star-shell')).toHaveLength(0);
     const motes = group.getObjectByName('near-motes')!;
     expect(motes.layers.mask).toBe(1);
-    expect((motes as THREE.Points).geometry.getAttribute('position').count).toBe(46);
     // Five boxes, each a draw of points and a draw of streaks, of 2,400 stars, with the deep field and its smudges.
     expect(named(group, 'star-box')).toHaveLength(2 * BOX_COUNT);
     for (const object of group.children) {

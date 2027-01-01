@@ -1,4 +1,5 @@
 /** Actions-only real PostgreSQL, authored metadata fixtures. No renderer/provider/runtime claim. */
+import { ownStandingReader, standingReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
 import { randomUUID } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -74,6 +75,7 @@ describe('complete live Saved keysets over real PG', () => {
         withScope: makeWithPersonalScope(db.db, { lockTimeoutMs: 10000 }),
         fenceOwn: accountAccessUseCases({ db: db.db, lockTimeoutMs: 10000 }).fenceOwnAccount,
         codec: value,
+        readOwnStanding: ownStandingReader(standingReaderFor(db.db)),
         // Nothing here is ordered for a thread: every asset is open to everyone.
         audience: (_on, _authority, assetIds) => Promise.resolve(new Set(assetIds)),
         metadata: async (scope, refs) => {

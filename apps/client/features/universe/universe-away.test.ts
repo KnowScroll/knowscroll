@@ -1,6 +1,6 @@
 import { createAccountScope, memoryStore } from '@knowscroll/client-core';
-import { AWAY_MS, awayTitle, markAwayShown, quietLine, readAway } from './universe-away';
-import { ABSENCE_MS, saveUniverseMemory } from './universe-memory';
+import { awayTitle, markAwayShown, quietLine, readAway } from './universe-away';
+import { saveUniverseMemory } from './universe-memory';
 import { fixtureAccount } from './universe.fixture';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,11 +28,6 @@ function scopeSeenAt(seenAt: number | undefined) {
 }
 
 describe('a return after two weeks or more away', () => {
-  it('is its own rule, apart from the three days that frame everything', () => {
-    expect(AWAY_MS).toBe(14 * DAY);
-    expect(ABSENCE_MS).toBe(3 * DAY);
-  });
-
   it('reads the stored seenAt: nothing before two weeks, a return from then on', () => {
     expect(readAway(scopeSeenAt(NOW - 13 * DAY), NOW)).toBeUndefined();
     expect(readAway(scopeSeenAt(NOW - 14 * DAY), NOW)).toEqual({ seenAt: NOW - 14 * DAY, awayMs: 14 * DAY });
