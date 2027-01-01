@@ -534,15 +534,15 @@ describe('sign-in, sessions and operator links (real database)', () => {
     const relayed: string[] = [];
     const relay = new ScopeNoticeRelay({
       database: database.settings,
-      sink: {
-        onNotice: () => undefined,
-        onResync: () => undefined,
-        onAccessRevoked: (id) => relayed.push(id),
-        onFriendTyping: () => undefined,
-      },
       logEvent: silent,
     });
-    await relay.start();
+    await relay.start({
+      onNotice: () => undefined,
+      onResync: () => undefined,
+      onAccessRevoked: (id) => relayed.push(id),
+      onFriendTyping: () => undefined,
+      onFeaturesChanged: () => undefined,
+    });
     try {
       expect(
         await identity.signOut({

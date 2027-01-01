@@ -1,4 +1,6 @@
+import type { FeatureName } from '@knowscroll/contracts';
 import type { Kysely, Transaction } from 'kysely';
+import { notifyFeaturesChanged } from '../../../infrastructure/notices/index.js';
 import type { Database } from '../../../infrastructure/postgres/database.js';
 import { withTransaction } from '../../../infrastructure/postgres/personal-scope.js';
 import type { AccessTransaction, InAccessTransaction } from '../application/ports.js';
@@ -7,17 +9,30 @@ import { settingOf, type AccessState } from '../domain/state.js';
 import { columnsOfActor, readChanges, readLaterChangesOfSameThings, rowOfItem } from './postgres-history.js';
 import { readAccessState } from './postgres-state.js';
 
+/**
+ * What a feature needs when people start to have it, such as a job that builds what they missed. Bound by the composition root,
+ * because this module knows no feature. It runs in the transaction of the save.
+ */
+export type AnnounceGained = (trx: Transaction<Database>, gained: readonly FeatureName[]) => Promise<void>;
+
+/** For the server's own commands and for reads: jobs that look for missed work by themselves find it later. */
+export const announceNothing: AnnounceGained = () => Promise.resolve();
+
 /** Feature control over PostgreSQL. A save holds `access.head` until it ends, so saves run one after another. */
-export function makeInAccessTransaction(db: Kysely<Database>): InAccessTransaction {
+export function makeInAccessTransaction(db: Kysely<Database>, announceGained: AnnounceGained): InAccessTransaction {
   return (purpose, work) =>
     withTransaction(db, `access.${purpose}`, async (trx) => {
       if (purpose === 'save')
         await trx.selectFrom('access.head').select('revision').forUpdate().executeTakeFirstOrThrow();
-      return work(accessTransaction(trx, purpose));
+      return work(accessTransaction(trx, purpose, announceGained));
     });
 }
 
-function accessTransaction(trx: Transaction<Database>, purpose: 'look' | 'save'): AccessTransaction {
+function accessTransaction(
+  trx: Transaction<Database>,
+  purpose: 'look' | 'save',
+  announceGained: AnnounceGained,
+): AccessTransaction {
   return {
     state: () => readAccessState(trx),
     async countPeople() {
@@ -41,7 +56,7 @@ function accessTransaction(trx: Transaction<Database>, purpose: 'look' | 'save')
     },
     changes: (query) => readChanges(trx, query),
     laterChangesOfSameThings: (revision) => readLaterChangesOfSameThings(trx, revision),
-    async save({ after, items, actor, putsBack, now }) {
+    async save({ after, items, actor, putsBack, gained, now }) {
       const revision = after.revision + 1;
       await trx.updateTable('access.head').set({ revision }).execute();
       await trx
@@ -53,6 +68,8 @@ function accessTransaction(trx: Transaction<Database>, purpose: 'look' | 'save')
         .values(items.map((item, n) => ({ revision, item_no: n, ...rowOfItem(item) })))
         .execute();
       await writeState(trx, after, items, { revision, now });
+      await notifyFeaturesChanged(trx);
+      await announceGained(trx, gained);
       return revision;
     },
   };

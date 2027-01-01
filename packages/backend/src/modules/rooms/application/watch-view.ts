@@ -114,7 +114,10 @@ export async function lastOnStage(p: RoomPorts, lock: RoomLock): Promise<WatchLa
     : { kind: 'reel' as const, at: session.startsAt.toISOString(), title: session.title };
 }
 
-/** What the room's own view says of Watch together: a session is on, or the topic has a Reel to offer. It names no person and no number. */
+/**
+ * What the room's own view says of Watch together: a session is on, or the topic has a Reel to offer. It names no person and no number.
+ * Nothing for a person without Reels (D-522).
+ */
 export async function watchStrip(
   p: RoomPorts,
   scope: PersonalScopeTx,
@@ -123,7 +126,7 @@ export async function watchStrip(
   now: Date,
 ): Promise<RoomWatchStrip | undefined> {
   // A room with no topic has no library to take a Reel from, so there is nothing to watch together.
-  if (topic === null) return undefined;
+  if (topic === null || !(await p.hasFeature(scope, 'reels'))) return undefined;
   if ((await liveSession(p, lock, now)) !== undefined) return { state: 'live' };
   return (await p.readReels(scope, topic, 1)).length > 0 ? { state: 'ready' } : undefined;
 }

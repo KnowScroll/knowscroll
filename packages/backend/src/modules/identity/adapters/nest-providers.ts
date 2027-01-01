@@ -43,6 +43,7 @@ import {
   PEEK_SIGN_IN_LINK,
   FIND_ACCOUNT_BY_ADDRESS,
   READ_ACCOUNT_ADDRESS,
+  READ_MASKED_ADDRESSES,
   READ_ACCOUNT_UNIVERSE,
   READ_LIVE_SESSIONS,
   READ_UNIVERSE_ACCESS,
@@ -53,6 +54,7 @@ import {
   SIGN_OUT,
   SWEEP_SIGN_IN_RECORDS,
   type FindAccountByAddress,
+  type ReadMaskedAddresses,
   type ReadAccountAddress,
   type ListDisposableAddresses,
   type ReadAccountUniverse,
@@ -81,6 +83,7 @@ import {
   readAccountAddress,
   readAccountUniverse,
   readActiveSession,
+  readMaskedAddresses,
   readLink,
   readUniverseAccess,
   replaceCommandSessions,
@@ -110,6 +113,14 @@ export function identityProviders(tokens: { readonly database: symbol }) {
           readAccountAddress(db, accountId),
     },
     { provide: FIND_ACCOUNT_BY_ADDRESS, inject: [tokens.database], useFactory: accountFinderFor },
+    {
+      provide: READ_MASKED_ADDRESSES,
+      inject: [tokens.database],
+      useFactory:
+        (db: Kysely<Database>): ReadMaskedAddresses =>
+        (accountIds) =>
+          readMaskedAddresses(db, accountIds),
+    },
     {
       provide: READ_UNIVERSE_ACCESS,
       inject: [tokens.database],

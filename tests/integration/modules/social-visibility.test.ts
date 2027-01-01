@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { makeWithPersonalScope, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { heartbeatRecorder } from '@knowscroll/backend/modules/social/nest-providers';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { befriend, friendCommand, seedFriend, type Friend } from '../support/talk.js';
 import {
@@ -285,6 +286,19 @@ describe('visibility, presence and the friend visit (real database)', () => {
       const refused = await visitOf(friend, owner);
       expect(refused.status).toBe('unavailable');
       expect(JSON.stringify(refused)).not.toContain('Earth and climate');
+    });
+
+    it('is over while the owner is without the Universe, with the answer of a world that is not shared', async () => {
+      const { owner, world, friends } = await setup(2);
+      const [friend, other] = friends as [Friend, Friend];
+      const notShared = unavailable(await visitOf(friend, other));
+      expectAccepted(await setVisibility(cases, owner, { mode: 'all_friends' }, [systemId(world, 'earth')]));
+      const before = await visitOf(friend, owner);
+      expect(before.status).toBe('available');
+      await giveOnlyTo(db.db, ['universe'], [friend]);
+      expect(unavailable(await visitOf(friend, owner))).toBe(notShared);
+      await giveToEverybody(db.db, ['universe']);
+      expect((await visitOf(friend, owner)).status).toBe('available');
     });
 
     it('unsharing a system removes it, and sharing it again makes a new public identity', async () => {

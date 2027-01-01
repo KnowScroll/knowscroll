@@ -31,6 +31,7 @@ import {
   type ReadOwnSystemTopic,
 } from '../../geography/public.js';
 import { READ_LIBRARY_FINDS, type ReadLibraryFinds } from '../../content/public.js';
+import { READ_OWN_STANDING, type ReadOwnStanding } from '../../access/public.js';
 import { makeReadSystemFinds } from '../application/system-finds.js';
 import { READ_SYSTEM_FINDS, REGION_ENCOUNTERS, type ExperienceRecordingEffects } from '../public.js';
 import {
@@ -298,17 +299,25 @@ export function navigationProviders(
       ? [
           {
             provide: READ_SYSTEM_FINDS,
-            inject: [t.withPersonalScope, FENCE_OWN_ACCOUNT, READ_OWN_SYSTEM_TOPIC, READ_LIBRARY_FINDS],
+            inject: [
+              t.withPersonalScope,
+              FENCE_OWN_ACCOUNT,
+              READ_OWN_SYSTEM_TOPIC,
+              READ_LIBRARY_FINDS,
+              READ_OWN_STANDING,
+            ],
             useFactory: (
               withPersonalScope: WithPersonalScope,
               fenceOwn: FenceOwnAccount,
               readSystemTopic: ReadOwnSystemTopic,
               readFinds: ReadLibraryFinds,
+              readOwnStanding: ReadOwnStanding,
             ) =>
               makeReadSystemFinds({
                 withPersonalScope: withExperienceScope(withPersonalScope, fenceOwn),
                 readSystemTopic,
                 readFinds,
+                readOwnStanding,
                 readWithheld: async (scope, ids) => [
                   ...new Set([...(await readHidden(scope, ids)), ...(await readNotInterested(scope, ids))]),
                 ],

@@ -17,6 +17,7 @@ import {
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
 import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { databaseUrl, quoteIdentifier, withAdmin } from '../support/admin.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -310,6 +311,22 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
       await send(a, aRef, 'two');
       await markRead(b, bRef, 2);
       expect(await seen(a, aRef)).toEqual({ throughSequence: 2 });
+    });
+
+    it('keeps a message for a friend without Talk, unread, and tells the sender what any unread message tells', async () => {
+      const [without, withTalk] = [await pair(), await pair()];
+      await giveOnlyTo(database.db, ['talk', 'threads', 'rooms'], [without.a, withTalk.a, withTalk.b]);
+      const answers = [];
+      for (const { a, aRef } of [without, withTalk]) {
+        const sent = await send(a, aRef, 'are you there?');
+        answers.push({ sent: Object.keys(sent).sort(), seen: await seen(a, aRef) });
+      }
+      expect(answers[0]).toEqual(answers[1]);
+      expect(answers[0]!.seen).toEqual({ throughSequence: 0 });
+      await giveToEverybody(database.db, ['talk', 'threads', 'rooms']);
+      const waiting = await snapshotOf(without.b, without.bRef);
+      expect(JSON.stringify(waiting)).toContain('are you there?');
+      expect(await seen(without.a, without.aRef)).toEqual({ throughSequence: 0 });
     });
 
     it('still records a hidden reader’s own position for their own unread dot, and writes nothing more on a read', async () => {

@@ -16,7 +16,7 @@ import {
   keepRemovalProviders,
   navigationProviders,
   notInterestedProviders,
-  savedPageUseCase,
+  savedPageProviders,
   NAVIGATE_ENCOUNTER,
   ACTIVATE_OFFER,
   READ_EXPOSURE_CONTEXT,
@@ -35,15 +35,7 @@ import {
   composerBufferProviders,
   composerRecordingProviders,
 } from '@knowscroll/backend/modules/composer/nest-providers';
-import {
-  CHECK_ASSET_AUDIENCE,
-  READ_LIVE_PICTURES,
-  READ_SAVED_PAGE_METADATA,
-  type CheckAssetAudience,
-  type ReadLivePictures,
-  type ReadSavedPageMetadata,
-} from '@knowscroll/backend/modules/content';
-import type { WithPersonalScope } from '@knowscroll/backend/modules/identity';
+import { READ_LIVE_PICTURES, type ReadLivePictures } from '@knowscroll/backend/modules/content';
 import { RECORD_GAP_SIGNALS } from '@knowscroll/backend/modules/supply';
 import { savedCursors } from '../http/saved-cursors.js';
 import { API_CONFIG, DATABASE, ENQUEUE_JOB, LOG_EVENT, WITH_PERSONAL_SCOPE } from '../tokens.js';
@@ -73,24 +65,9 @@ export const experienceWiring: Provider[] = [
     useFactory: (db: Kysely<Database>, config: ApiConfig): FenceOwnAccount =>
       accountAccessUseCases({ db, lockTimeoutMs: config.scopeLockTimeoutMs }).fenceOwnAccount,
   },
-  {
-    provide: READ_SAVED_PAGE,
-    inject: [WITH_PERSONAL_SCOPE, FENCE_OWN_ACCOUNT, READ_SAVED_PAGE_METADATA, CHECK_ASSET_AUDIENCE, API_CONFIG],
-    useFactory: (
-      withScope: WithPersonalScope,
-      fenceOwn: FenceOwnAccount,
-      metadata: ReadSavedPageMetadata,
-      audience: CheckAssetAudience,
-      config: ApiConfig,
-    ) =>
-      savedPageUseCase({
-        withScope,
-        fenceOwn,
-        metadata,
-        audience,
-        codec: savedCursors(`${config.world}:${config.identity.publicOrigin}`),
-      }),
-  },
+  ...savedPageProviders({ withPersonalScope: WITH_PERSONAL_SCOPE, config: API_CONFIG }, (config: ApiConfig) =>
+    savedCursors(`${config.world}:${config.identity.publicOrigin}`),
+  ),
   ...keepPlaceProviders({ withPersonalScope: WITH_PERSONAL_SCOPE }),
   ...keepRemovalProviders(
     { withPersonalScope: WITH_PERSONAL_SCOPE, enqueueJob: ENQUEUE_JOB },

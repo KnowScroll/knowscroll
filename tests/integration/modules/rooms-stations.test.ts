@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { joinRoom, roomWorld, seedRoom, unwrap, type RoomWorld } from '../support/rooms.js';
 import { seedFriend, type Friend } from '../support/talk.js';
@@ -65,6 +66,18 @@ describe('room stations on a personal map (real PostgreSQL)', () => {
     const before = await world.db.selectFrom('rooms.members').select('room_id').execute();
     expect((await stationsOf(person)).stations).toEqual([]);
     expect(await world.db.selectFrom('rooms.members').select('room_id').execute()).toHaveLength(before.length);
+  });
+
+  it('has nothing to place for a person without the Universe, and has it all again when the Universe is back', async () => {
+    const person = await memberOfBoth();
+    await seedAuthoredGeography(world.db, person);
+    await giveOnlyTo(world.db, ['universe'], []);
+    try {
+      expect((await stationsOf(person)).stations).toEqual([]);
+    } finally {
+      await giveToEverybody(world.db, ['universe']);
+    }
+    expect((await stationsOf(person)).stations).toHaveLength(2);
   });
 
   it('puts the same room beside different places on different maps', async () => {

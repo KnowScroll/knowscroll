@@ -1,21 +1,33 @@
-/**
- * Whether an account may use the operator routes: its address matches one of the world's operator
- * entries (`KS_OPERATOR_ACCOUNTS`, an exact address or a one-`*` pattern, D-044).
- *
- * Authority: this is the check; it runs on the server for every operator call and reads the
- * account's address now, so removing an entry or an account takes effect on the next request.
- * Side effects: one read. An unreadable or inactive account is not an operator.
- */
-export type IsOperator = (accountId: string) => Promise<boolean>;
+/** A part of the app for the people who run it: the operator screens, or the panel of feature control. */
+export type Door = 'operator_screens' | 'access_panel';
 
-export function makeIsOperator(deps: {
+/**
+ * Port: whether this person may open a door. It runs on the server for every call and its answer is read now, so taking somebody out
+ * takes effect on the next request.
+ *
+ * Members of the group `admin` (feature control, D-522) may open both. The world's operator entries (`KS_OPERATOR_ACCOUNTS`, an
+ * exact address or a one-`*` pattern, D-044) open the operator screens only: on dev they include every disposable test account.
+ * An unreadable or inactive account opens nothing.
+ */
+export type MayOpen = (accountId: string, door: Door) => Promise<boolean>;
+
+export function makeMayOpen(deps: {
+  readonly isAdmin: (accountId: string) => Promise<boolean>;
   readonly readAddress: (accountId: string) => Promise<string | undefined>;
   /** One matcher per configured entry. */
-  readonly matchers: readonly ((address: string) => boolean)[];
-}): IsOperator {
-  return async (accountId) => {
-    if (deps.matchers.length === 0) return false;
+  readonly operators: readonly ((address: string) => boolean)[];
+}): MayOpen {
+  const isOperator = async (accountId: string): Promise<boolean> => {
+    if (deps.operators.length === 0) return false;
     const address = await deps.readAddress(accountId);
-    return address !== undefined && deps.matchers.some((matches) => matches(address));
+    return address !== undefined && deps.operators.some((matches) => matches(address));
+  };
+  return async (accountId, door) => {
+    switch (door) {
+      case 'operator_screens':
+        return (await deps.isAdmin(accountId)) || (await isOperator(accountId));
+      case 'access_panel':
+        return deps.isAdmin(accountId);
+    }
   };
 }

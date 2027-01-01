@@ -8,11 +8,12 @@ import { deleteRestedDue, restDue } from '../domain/engine-lifecycle.js';
 import { RULES } from '../domain/kinds.js';
 import { purgeRoomQueue } from '../events.js';
 import { insertKit } from './postgres-rooms.js';
-import type { EngineLifecycle, OpenEngineRoom } from '../application/engine-rooms.js';
+import type { EngineLifecycle, LivingEngineRoom, OpenEngineRoom } from '../application/engine-rooms.js';
 import { ensureGeneral } from './general.js';
 
 const SLUG = (roomId: string) => `engine-${roomId.replaceAll('-', '')}`;
 const DELETE_BATCH = 200;
+const RESTART_BATCH = 1_000;
 
 /** Marks one room deleted, queues its purge, and hints open devices. The caller holds the row lock. */
 async function markDeleted(
@@ -25,6 +26,9 @@ async function markDeleted(
     where room_id = ${roomId}::uuid`.execute(trx);
   if (enqueue !== undefined) await enqueue(trx, purgeRoomQueue, { v: 1, roomId });
 }
+
+/** Leaves the hidden rooms out by ID, whatever their clocks say. */
+const notHidden = (hidden: ReadonlySet<string>) => sql`room_id <> all(${[...hidden]}::uuid[])`;
 
 /** The engine lifecycle over PostgreSQL (migrations 0062, 0143 and 0149). `enqueueInTransaction` queues a purge with the delete. */
 export function engineLifecycle(deps: {
@@ -103,18 +107,45 @@ export function engineLifecycle(deps: {
         return 'deleted';
       }),
 
-    deleteStaleForming: ({ createdBefore, now }) =>
+    deleteStaleForming: ({ createdBefore, now, hidden }) =>
       withTransaction(db, 'rooms.engine-delete-stale', async (trx) => {
         await guarded(trx);
         const stale = await sql<{ room_id: string }>`
           select room_id from rooms.rooms
-          where kind = 'engine' and status = 'forming' and created_at < ${createdBefore}
+          where kind = 'engine' and status = 'forming' and created_at < ${createdBefore} and ${notHidden(hidden)}
           order by created_at, room_id limit ${DELETE_BATCH} for update skip locked`.execute(trx);
         for (const { room_id: roomId } of stale.rows) await markDeleted(trx, roomId, now, deps.enqueueInTransaction);
         return stale.rows.map((row) => row.room_id);
       }),
 
-    restQuiet: ({ now }) =>
+    async living() {
+      const rows = await sql<{ room_id: string; status: LivingEngineRoom['status']; members: string[] }>`
+        select room.room_id, room.status,
+          array(select member.account_id::text from rooms.members member
+            where member.room_id = room.room_id and member.ended_at is null) as members
+        from rooms.rooms room
+        where room.kind = 'engine' and room.status in ('forming', 'open', 'resting')`.execute(db);
+      return rows.rows.map((row) => ({ roomId: row.room_id, status: row.status, memberAccountIds: row.members }));
+    },
+
+    async restartClocks(roomIds, now) {
+      for (let at = 0; at < roomIds.length; at += RESTART_BATCH)
+        await withTransaction(db, 'rooms.engine-restart-clocks', async (trx) => {
+          await guarded(trx);
+          await sql`
+            with free as (
+              select room_id from rooms.rooms
+              where room_id = any(${roomIds.slice(at, at + RESTART_BATCH)}::uuid[]) and kind = 'engine'
+              for no key update skip locked)
+            update rooms.rooms room set
+              created_at = case when room.status = 'forming' then ${now} else room.created_at end,
+              opened_at = case when room.status = 'open' then ${now} else room.opened_at end,
+              rested_at = case when room.status = 'resting' then ${now} else room.rested_at end
+            from free where room.room_id = free.room_id`.execute(trx);
+        });
+    },
+
+    restQuiet: ({ now, hidden }) =>
       withTransaction(db, 'rooms.engine-rest', async (trx) => {
         await guarded(trx);
         const days = RULES.engine.restAfterDays;
@@ -132,6 +163,7 @@ export function engineLifecycle(deps: {
           from rooms.rooms room
           where room.kind = 'engine' and room.status = 'open'
             and coalesce(room.opened_at, room.created_at) <= ${new Date(now.getTime() - days * 86_400_000)}
+            and room.${notHidden(hidden)}
           order by room.room_id limit ${DELETE_BATCH} for update of room skip locked`.execute(trx);
         const rested: string[] = [];
         for (const row of candidates.rows) {
@@ -153,13 +185,13 @@ export function engineLifecycle(deps: {
         return rested;
       }),
 
-    deleteRested: ({ now, deleteAfterDays }) =>
+    deleteRested: ({ now, deleteAfterDays, hidden }) =>
       withTransaction(db, 'rooms.engine-delete-rested', async (trx) => {
         await guarded(trx);
         const resting = await sql<{ room_id: string; rested_at: Date | string }>`
           select room_id, rested_at from rooms.rooms
           where kind = 'engine' and status = 'resting' and rested_at is not null
-            and rested_at <= ${new Date(now.getTime() - deleteAfterDays * 86_400_000)}
+            and rested_at <= ${new Date(now.getTime() - deleteAfterDays * 86_400_000)} and ${notHidden(hidden)}
           order by rested_at, room_id limit ${DELETE_BATCH} for update skip locked`.execute(trx);
         const gone: string[] = [];
         for (const row of resting.rows) {
@@ -170,7 +202,7 @@ export function engineLifecycle(deps: {
         return gone;
       }),
 
-    async openRoomsBelow({ fewerThan, limit }) {
+    async openRoomsBelow({ fewerThan, limit, hidden }) {
       const rows = await sql<{ room_id: string; topic_kind: string; topic_id: string; members: string[] }>`
         select room.room_id, room.topic_kind, room.topic_id,
           coalesce(array_agg(member.account_id::text order by member.joined_at, member.account_id)
@@ -178,6 +210,7 @@ export function engineLifecycle(deps: {
         from rooms.rooms room
         left join rooms.members member on member.room_id = room.room_id and member.ended_at is null
         where room.kind = 'engine' and room.status = 'open' and room.topic_kind in ('planet', 'system')
+          and room.${notHidden(hidden)}
         group by room.room_id, room.topic_kind, room.topic_id, room.created_at
         having count(member.account_id) < ${fewerThan}
         order by room.created_at, room.room_id limit ${limit}`.execute(db);
