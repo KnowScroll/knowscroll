@@ -15,7 +15,6 @@ export const SCENE_LIMITS = {
   anchor: 100_000,
   /** The widest anchor a client that predates `scene-sky.v1` can parse. A map past it is not served to such a client. */
   legacyAnchor: 10_000,
-  silhouettePoints: 64,
 } as const;
 
 /** The six painted planet types of the New Universe, in the pinned order the assignment rule uses. */

@@ -12,7 +12,7 @@ import { dataSet } from '../../display/data-set';
  */
 export type QuickAnswerView = (
   | { readonly phase: 'working' }
-  | { readonly phase: 'answered'; readonly question: string; readonly answer: string; readonly covered: boolean }
+  | { readonly phase: 'answered'; readonly question: string; readonly answer: string }
   | {
       readonly phase: 'unavailable';
       /** One plain sentence: why there is no answer. */

@@ -80,12 +80,8 @@ interface Terrain {
   readonly noise: Noise;
   /** A planet's offset into the noise, so no two planets share a pattern. */
   readonly grain: number;
-  readonly wander: number;
-  readonly continents: readonly Continent[];
   /** The sites' seeds in site order, then one for each decorative continent. */
   readonly seeds: readonly Point[];
-  /** The continent each seed grows in. */
-  readonly continentOf: readonly number[];
   readonly land: Grid;
   readonly owners: Owners;
 }
@@ -108,7 +104,6 @@ function layOut(layout: Layout, spec: WorldSpec) {
   const sizes = continentSizes(layout.sizes(archipelago), siteContinents + decorCount);
   const continents = placeContinents(stream, sizes, layout.spread, layout.period);
   const seeds: Point[] = [];
-  const continentOf: number[] = [];
   let remaining = spec.siteCount;
   for (let index = 0; index < siteContinents; index++) {
     const count = Math.ceil(remaining / (siteContinents - index));
@@ -117,15 +112,13 @@ function layOut(layout: Layout, spec: WorldSpec) {
     if (!continent) break;
     for (const seed of seedsOf(continent, count, start)) {
       seeds.push(seed);
-      continentOf.push(index);
     }
     remaining -= count;
   }
-  continents.slice(siteContinents).forEach((continent, offset) => {
+  continents.slice(siteContinents).forEach((continent) => {
     seeds.push({ x: continent.x, y: continent.y });
-    continentOf.push(siteContinents + offset);
   });
-  return { continents, seeds, continentOf };
+  return { continents, seeds };
 }
 
 /** How high the land stands at a point: positive is land, negative sea. */
@@ -199,11 +192,11 @@ function createTerrain(layout: Layout, spec: WorldSpec): Terrain {
   const noise = createNoise(worldStream(spec.seed, `${layout.kind}-noise`, spec.variant), layout.period);
   const grain = worldStream(spec.seed, `${layout.kind}-grain`, spec.variant)() * 50;
   const wander = layout.wander(archipelago);
-  const { continents, seeds, continentOf } = layOut(layout, spec);
+  const { continents, seeds } = layOut(layout, spec);
   const { area, cell } = layout;
   const land = makeGrid(area.x0, area.y0, area.x1, area.y1, cell, landFunction(layout, spec, continents, noise, grain));
   const owners = assignOwners(layout, land, seeds, noise, grain, wander);
-  return { layout, noise, grain, wander, continents, seeds, continentOf, land, owners };
+  return { layout, noise, grain, seeds, land, owners };
 }
 
 /** The part of the world one cell can reach: the nodes it owns on land, with a margin. */

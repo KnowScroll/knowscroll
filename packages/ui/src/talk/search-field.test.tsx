@@ -6,8 +6,8 @@ import { renderOn } from '../test-support/render';
 import { SearchField, type SearchFieldProps } from './search-field';
 import { TalkThemeProvider } from './talk-theme';
 
-function Field({ start = '', ...props }: Partial<SearchFieldProps> & { readonly start?: string }) {
-  const [typed, setTyped] = useState(start);
+function Field(props: Partial<SearchFieldProps>) {
+  const [typed, setTyped] = useState('');
   return <SearchField label="Search names and messages" value={typed} onChange={setTyped} {...props} />;
 }
 const field = (name = 'Search names and messages') => screen.getByLabelText(name);

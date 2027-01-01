@@ -1,4 +1,4 @@
-import type { ContentThreadRef, ThreadMessage, ThreadSummary } from '@knowscroll/contracts';
+import type { ContentThreadRef, SnippetCard, ThreadMessage, ThreadSummary } from '@knowscroll/contracts';
 import type { AccountScope } from './account-scope';
 import { talkFailure } from './talk-failure';
 import { formatRange } from './thread-snippets';
@@ -66,9 +66,7 @@ export async function threadsHolding(
 const kindWord = (kind: 'reel' | 'scroll') => (kind === 'reel' ? 'Reel' : 'Scroll');
 
 /** A snippet as one line of words: "a moment of a Reel · 0:18–0:31", "a passage of a Scroll". */
-function describeSnippet(message: Extract<ThreadMessage, { status: 'available' }>): string {
-  if (message.body.kind !== 'snippet') return '';
-  const snippet = message.body.snippet;
+function describeSnippet(snippet: SnippetCard): string {
   switch (snippet.kind) {
     case 'reel_range':
       return `a moment of a Reel · ${formatRange(snippet.startMs, snippet.endMs)}`;
@@ -85,12 +83,12 @@ export function describeThreadMessage(message: ThreadMessage, ownPersonId: strin
   const mine = message.author.personId === ownPersonId;
   const who = mine ? 'You' : message.author.displayName;
   if (message.body.kind === 'text') return `${who}: ${message.body.text}`;
-  return `${who} shared ${describeSnippet(message)}`;
+  return `${who} shared ${describeSnippet(message.body.snippet)}`;
 }
 
 /** The words of a thread message where its author is named beside them, as in a banner. */
 export function threadMessageWords(message: Extract<ThreadMessage, { status: 'available' }>): string {
-  return message.body.kind === 'text' ? message.body.text : `Shared ${describeSnippet(message)}`;
+  return message.body.kind === 'text' ? message.body.text : `Shared ${describeSnippet(message.body.snippet)}`;
 }
 
 /** What a Talk row for a thread shows: plain words only, never a count of people or a score. */
@@ -103,21 +101,20 @@ export interface ThreadRowView {
   readonly at: Date;
 }
 
+/** What a thread was started on, as it reads now; nothing once it is gone. */
+const rootMetadata = (root: ThreadSummary['root']) =>
+  root.status === 'available' ? root.metadata : root.status === 'corrected' ? root.current.metadata : undefined;
+
 /** What a thread is called: by its own name, or else by what it was started on. */
 export function threadTitleOf(item: Pick<ThreadSummary, 'name' | 'root'>): string {
-  if (item.name !== undefined) return item.name;
-  if (item.root.status === 'available') return item.root.metadata.title;
-  if (item.root.status === 'corrected') return item.root.current.metadata.title;
-  return 'Shared thread';
+  return item.name ?? rootMetadata(item.root)?.title ?? 'Shared thread';
 }
 
 export function threadRowView(item: ThreadSummary): ThreadRowView {
   const invited = item.state === 'invited';
   const inviter = item.people[0]?.displayName ?? 'A friend';
-  const content =
-    item.root.status === 'available' || item.root.status === 'corrected'
-      ? kindWord((item.root.status === 'available' ? item.root.metadata : item.root.current.metadata).kind)
-      : 'content';
+  const metadata = rootMetadata(item.root);
+  const content = metadata === undefined ? 'content' : kindWord(metadata.kind);
   const subtitle = invited
     ? `${inviter} invited you to explore a ${content}`
     : item.lastMessage === undefined
@@ -150,12 +147,7 @@ export interface InvitationCardView {
  */
 export function invitationCardView(item: ThreadSummary): InvitationCardView {
   const inviter = item.people[0]?.displayName ?? 'A friend';
-  const metadata =
-    item.root.status === 'available'
-      ? item.root.metadata
-      : item.root.status === 'corrected'
-        ? item.root.current.metadata
-        : undefined;
+  const metadata = rootMetadata(item.root);
   const title = item.name ?? metadata?.title ?? 'A thread';
   if (metadata === undefined)
     return { inviter, title, detail: undefined, words: `${inviter} invited you to this thread.`, kind: undefined };
