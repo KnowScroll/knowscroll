@@ -44,7 +44,6 @@ jest.mock('./voyage/voyage-stage', () => {
     ),
   };
 });
-const mockNavigate = jest.fn();
 jest.mock('../../providers/account-scope', () => ({
   useAccountScope: () => ({ state: { status: 'signed_in', scope: mockScope } }),
   useAccountInitial: () => 'F',
@@ -54,7 +53,7 @@ jest.mock('expo-router', () => {
   return {
     useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
     useIsFocused: () => true,
-    useRouter: () => ({ navigate: mockNavigate, push: jest.fn(), canGoBack: () => false }),
+    useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), canGoBack: () => false }),
     useLocalSearchParams: () => ({}),
   };
 });
@@ -64,7 +63,6 @@ jest.mock('../../platform/device-preferences-store', () => ({
 }));
 beforeEach(() => {
   resetFakeGpu();
-  mockNavigate.mockReset();
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
 });
 

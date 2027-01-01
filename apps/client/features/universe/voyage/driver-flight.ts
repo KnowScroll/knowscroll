@@ -44,8 +44,8 @@ export interface Flight {
 export function createDriverFlight(control: VoyageControl, pinch: DriverPinch) {
   /** {@link targetKey} of the screen's target as last seen: a different one starts a flight. */
   let currentKey = '';
-  /** Where the camera is: the places it is in, what it looks at and how far away, as of the last frame. */
-  let station: { ids: readonly string[]; focus: Vec3; distance: number } | null = null;
+  /** Where the camera is: what it looks at and how far away, as of the last frame. */
+  let station: { focus: Vec3; distance: number } | null = null;
   /** The target the camera was last sent to: what the next flight leaves. */
   let arrived: VoyageTarget | null = null;
   let flight: Flight | null = null;
@@ -211,8 +211,8 @@ export function createDriverFlight(control: VoyageControl, pinch: DriverPinch) {
       };
     },
     /** The camera stands here this frame, whatever put it there: the next flight leaves from it. */
-    standsAt(ids: readonly string[], focus: Vec3, distance: number) {
-      station = { ids, focus, distance };
+    standsAt(focus: Vec3, distance: number) {
+      station = { focus, distance };
     },
     /**
      * How far up the camera holds the globe this frame, in layout points: on a short phone the globe at its stop may be raised as

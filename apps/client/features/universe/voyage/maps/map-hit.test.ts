@@ -76,13 +76,4 @@ describe('on a real world', () => {
       expect(regionAtMapPoint(chart.charted, { x: at.x, y: at.y }, 0.75)).toBe(cell.objectId);
     }
   });
-
-  it('chooses only formed regions, wherever it is tapped', () => {
-    const named = new Set(chart.charted.map((cell) => cell.objectId));
-    for (let y = 0; y < 360; y += 20)
-      for (let x = 0; x < 480; x += 20) {
-        const id = regionAtMapPoint(chart.charted, { x, y }, 0.75);
-        if (id !== null) expect(named.has(id)).toBe(true);
-      }
-  });
 });

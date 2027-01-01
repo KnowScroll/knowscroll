@@ -260,7 +260,7 @@ describe('a universe with stations, a ship and quiet places', () => {
 });
 
 describe('the planet painting cache', () => {
-  it('belongs to the renderer that passes it, and a scene built without one leaves nothing behind', () => {
+  it('belongs to the renderer that passes it', () => {
     const cache: PaintCache = new Map();
     const first = buildSpace(SAMPLE_SPACE, 390 / 844, 1, cache);
     const painted = cache.size;
@@ -268,10 +268,6 @@ describe('the planet painting cache', () => {
     // Built again with the same cache, nothing new is painted.
     buildSpace(SAMPLE_SPACE, 390 / 844, 1, cache).dispose();
     expect(cache.size).toBe(painted);
-    // A scene made without a cache keeps no module-level one that a later cache could inherit.
-    buildSpace(SAMPLE_SPACE, 390 / 844, 1).dispose();
-    const fresh: PaintCache = new Map();
-    expect(fresh.size).toBe(0);
     first.dispose();
   });
 });

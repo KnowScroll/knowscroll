@@ -75,18 +75,12 @@ export function useOrbitDial(input: {
   const named = system?.planets.findIndex((entry) => entry.id === chosenPlanet) ?? -1;
   const planetAt = named >= 0 ? named : Math.max(0, system?.planets.findIndex((entry) => entry.here) ?? 0);
   const planetSearch = useMemo(
-    () => (searching === 'planets' && query.trim() ? searchPlanets(places, all, system, query, everywhere) : undefined),
-    [searching, query, places, all, system, everywhere],
-  );
-  // What matched in the other systems, for the "Also elsewhere" row and the Everywhere count.
-  const elsewhere = useMemo(
-    () => (planetSearch ? searchPlanets(places, all, system, query, true).elsewhere : []),
-    [planetSearch, places, all, system, query],
+    () => (searching === 'planets' && query.trim() ? searchPlanets(places, all, system, query) : undefined),
+    [searching, query, places, all, system],
   );
 
   return {
     words: dialWords(star),
-    all,
     shown,
     system,
     systemAt,
@@ -105,8 +99,7 @@ export function useOrbitDial(input: {
     everywhere,
     systemMatches,
     planetSearch,
-    elsewhere,
-    lit: new Set(planetSearch ? [...planetSearch.here, ...planetSearch.elsewhere].map((m) => m.planet.id) : []),
+    lit: new Set(planetSearch?.here.map((m) => m.planet.id)),
     setFilter,
     setQuery,
     setEverywhere,

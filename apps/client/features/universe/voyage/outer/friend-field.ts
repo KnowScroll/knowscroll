@@ -149,7 +149,6 @@ export const panLimit = (count: number, cell: number): number => Math.max(0, fie
 export interface FriendSpot {
   readonly handle: string;
   readonly name: string;
-  readonly personId: string;
   /** The friend's rank in the ordered list. */
   readonly index: number;
   /** The centre, in px on screen. */
@@ -285,7 +284,6 @@ export function layoutField(friends: readonly OuterFriend[], input: FieldInput):
     return {
       handle: friend.handle,
       name: friend.name,
-      personId: friend.personId,
       index,
       x,
       y,

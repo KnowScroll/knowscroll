@@ -8,9 +8,6 @@ import { smooth } from '../space/paint';
 import type { SpaceAnchor } from '../space/space-surface';
 import type { Stop } from './ladder';
 
-/** A smooth step from 0 at `from` to 1 at `to` (the prototype's `sstep`): the shared `smooth`. */
-export { smooth as smoothStep };
-
 /** The dark of the sky (`SKY_CLEAR`), which every veil and shade over it is made of. */
 export const SKY_DARK_HEX = '#020308';
 

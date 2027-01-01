@@ -296,11 +296,9 @@ export function createStageShip(stage: ControllerStage, { pinch, places, flights
       // landed) and the outer stop (the ship pans the field) have none either, but the camera eases back, so it never pops
       // as a pinch begins.
       if (stage.inputs.reducedMotion || frame.flying) {
-        depthLook(0, 0, shipLook);
         dolly = 1;
         flown = false;
       } else if (ground || away || stage.inputs.target.stop === 'outer') {
-        depthLook(0, 0, shipLook);
         dolly = easeDolly(dolly, 0, frame.dt);
         flown = false;
       } else {

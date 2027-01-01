@@ -23,7 +23,6 @@ jest.mock('./globe', () => {
         calls.push({ kind: 'patch', texture, window }),
       setColours: () => undefined,
       setLight: () => undefined,
-      setScreen: () => undefined,
       dispose: () => undefined,
     }),
   };

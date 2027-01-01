@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSpace } from '../../space/scene/build-scene';
-import { createWebLayer, GLOW_COLOUR, HALO_CLEAR_FROM, HALO_COLOUR, HALO_FULL_FROM } from './web-layer';
+import { createWebLayer, GLOW_COLOUR, HALO_COLOUR } from './web-layer';
 
 const spaceOf = (): BuiltSpace => ({ scene: new THREE.Scene(), pixelRatio: { value: 1 } }) as unknown as BuiltSpace;
 const frame = (space: BuiltSpace, cameraRadii: number) => ({
@@ -26,11 +26,6 @@ describe('the web layer’s colours and rim', () => {
     expect(GLOW_COLOUR.r).toBeCloseTo(1, 5);
     expect(GLOW_COLOUR.g).toBeCloseTo(228 / 255, 5);
     expect(GLOW_COLOUR.b).toBeCloseTo(172 / 255, 5);
-  });
-
-  it('clears the rim at the web’s radius and has it whole from a little outside', () => {
-    expect(HALO_CLEAR_FROM).toBe(1);
-    expect(HALO_FULL_FROM).toBeGreaterThan(HALO_CLEAR_FROM);
   });
 
   it('is a veil over the view while the camera is inside the web, so the rim fades out as it passes inside the radius', () => {

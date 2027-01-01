@@ -21,7 +21,6 @@ export function SystemSections({
   session,
   listed,
   visitor = false,
-  hereSystemId,
   pickedId,
   onStation,
   onSystem,
@@ -30,8 +29,6 @@ export function SystemSections({
   readonly session: UniverseMapSession;
   readonly listed: ListedUniverse;
   readonly visitor?: boolean;
-  /** The system the camera is in: it carries a "You are here" tag. */
-  readonly hereSystemId?: string | null;
   /** The planet picked on the map, awaiting Land. */
   readonly pickedId?: string | null;
   readonly onStation?: (roomId: string) => void;
@@ -65,11 +62,6 @@ export function SystemSections({
                   {system.name}
                 </Text>
               )}
-              {hereSystemId === system.id ? (
-                <Text variant="label" color={SIMPLE.ink2}>
-                  You are here
-                </Text>
-              ) : null}
             </View>
             <Text variant="uiS" color={SIMPLE.ink2}>
               {countOf(system.planetCount, 'planet')}

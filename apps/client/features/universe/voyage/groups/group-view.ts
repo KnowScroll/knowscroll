@@ -30,7 +30,7 @@ export interface GroupIndex {
   /** The clusters of each supercluster, in the order they formed. */
   readonly clustersIn: ReadonlyMap<string, readonly string[]>;
   /** The system id of the star that joined last: where a person with no last place is taken. */
-  readonly newest: string | undefined;
+  readonly newest: string;
   /**
    * The systems that are galaxies (#928): a star whose subject outgrew it. Only those the read also holds as stars, so a
    * galaxy the map has not drawn yet is not one here. Written once and never undone, so a galaxy only ever joins.
@@ -104,11 +104,11 @@ export const nameOfGroup = (groups: GroupIndex, id: string): string | undefined 
 
 /**
  * Where a person with groups is when nothing says otherwise: the supercluster of the star they were last at, else of the
- * newest star. Null only for a read with no star (which {@link indexGroups} already calls "no groups").
+ * newest star.
  */
 export function homeGroup(groups: GroupIndex, lastSystemId: string | null | undefined): GroupStop {
   const own = lastSystemId === null || lastSystemId === undefined ? undefined : groups.starIn.get(lastSystemId);
-  const supercluster = own?.supercluster ?? groups.starIn.get(groups.newest ?? '')?.supercluster;
+  const supercluster = own?.supercluster ?? groups.starIn.get(groups.newest)?.supercluster;
   // A newest star whose cluster the read does not hold cannot happen in a valid read; fall back to the first supercluster.
   return { level: 'supercluster', id: supercluster ?? groups.read.superclusters[0]!.id };
 }

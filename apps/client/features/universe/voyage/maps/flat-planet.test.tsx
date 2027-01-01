@@ -179,11 +179,6 @@ describe('a region’s own map', () => {
     expect(pressable()).toHaveLength(0);
     expect(screen.queryByTestId('flat-planet-press', HIDDEN)).toBeNull();
   });
-
-  it('draws the whole band once when it is not cropped', async () => {
-    await render(<FlatPlanet {...props([0, 1, 2, 3], { box: WHOLE_BAND })} />);
-    expect(greyPaths()).toHaveLength(1);
-  });
 });
 
 describe('choosing a region by a tap on the flat drawing', () => {

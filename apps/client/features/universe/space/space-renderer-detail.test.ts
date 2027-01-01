@@ -2,12 +2,11 @@ import * as THREE from 'three';
 import { DETAIL_MAX } from './detail-set';
 import type { RigFocus } from './camera-rig';
 import { scaleDefinition } from './scene/scale-fixture';
-import type { PaintCache } from './scene/context';
 import type { SpaceDefinition } from './space-definition';
 import { createSpaceRenderer } from './space-renderer';
 
 // The real renderer, scene and camera rig; only the GPU is a stand-in that remembers the scene it was asked to draw.
-const mockDrawn: { scene: THREE.Scene | undefined; renders: number } = { scene: undefined, renders: 0 };
+const mockDrawn: { scene: THREE.Scene | undefined } = { scene: undefined };
 jest.mock('three', () => {
   const actual = jest.requireActual<Record<string, unknown>>('three');
   class FakeWebGLRenderer {
@@ -17,7 +16,6 @@ jest.mock('three', () => {
     setClearColor() {}
     render(scene: THREE.Scene) {
       mockDrawn.scene = scene;
-      mockDrawn.renders += 1;
     }
     getContext() {
       return {};
@@ -29,7 +27,6 @@ jest.mock('three', () => {
 });
 
 const surface = { canvas: {}, width: 390, height: 844, pixelRatio: 1 };
-const painted: PaintCache = new Map();
 const universeAt = (x: number, z: number): RigFocus => ({
   kind: 'universe',
   center: { x, z },
@@ -54,7 +51,6 @@ const big = scaleDefinition(300, 0);
 describe('the renderer of a map at scale', () => {
   beforeEach(() => {
     mockDrawn.scene = undefined;
-    mockDrawn.renders = 0;
   });
 
   it('reports no detail for a map small enough to draw whole, and draws every system', () => {
@@ -179,7 +175,6 @@ describe('the renderer of a map at scale', () => {
             : system,
         ),
       };
-      painted.clear();
       renderer.setDefinition(next);
       // One system's sun and planet and the far field: nowhere near the whole scene.
       expect(disposed.mock.calls.length).toBeLessThan(25);

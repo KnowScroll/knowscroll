@@ -4,7 +4,7 @@ import { Button } from '@knowscroll/ui';
 import { GlassSheet } from '../glass-sheet';
 
 /** What the sheet says of where the ship last landed: the place, or that it has not landed anywhere yet. */
-export function shipTitle(place: string | undefined): string {
+function shipTitle(place: string | undefined): string {
   return place === undefined ? 'You have not landed anywhere yet' : `You last landed at ${place}`;
 }
 
