@@ -9,7 +9,7 @@ import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SOCKET_PATH, UNSCOPED_V1_ROUTES, apiContract, socketEvents } from '@knowscroll/contracts';
 import { createDatabase, type Database, type DatabaseHandle } from '@knowscroll/backend/infrastructure/postgres';
-import { createEmptyDatabase } from '../support/empty-database.js';
+import { databaseUrl } from '../support/admin.js';
 import { createMigratedDatabase } from '../support/release-database.js';
 import { seedAsset } from '../support/fixtures.js';
 import {
@@ -964,23 +964,19 @@ describe('the production configuration of sign-in', () => {
   };
 
   async function refusal(env: Record<string, string>): Promise<readonly string[]> {
-    const database = await createEmptyDatabase('release_identity_refuse');
-    try {
-      const port = await freePort();
-      const api = startReleaseProcess('api', 'main', {
-        ...release,
-        DATABASE_URL: database.url,
-        PORT: String(port),
-        KS_PUBLIC_ORIGIN: `http://127.0.0.1:${port}`,
-        ...env,
-      });
-      expect(await api.exited()).toBe(1);
-      const [record] = api.records;
-      expect(record?.event).toBe('config.invalid');
-      return (record?.['problems'] as string[] | undefined) ?? [];
-    } finally {
-      await database.drop();
-    }
+    const port = await freePort();
+    const api = startReleaseProcess('api', 'main', {
+      ...release,
+      // Configuration is refused before any connection, so no such database has to exist.
+      DATABASE_URL: databaseUrl('release_identity_never_created'),
+      PORT: String(port),
+      KS_PUBLIC_ORIGIN: `http://127.0.0.1:${port}`,
+      ...env,
+    });
+    expect(await api.exited()).toBe(1);
+    const [record] = api.records;
+    expect(record?.event).toBe('config.invalid');
+    return (record?.['problems'] as string[] | undefined) ?? [];
   }
 
   it('refuses to start without AgentMail fully configured', async () => {
