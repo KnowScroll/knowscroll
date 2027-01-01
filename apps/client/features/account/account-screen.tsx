@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, IconButton, StateBlock } from '@knowscroll/ui';
+import type { AccountScope } from '@knowscroll/client-core';
+import { useAdminAnswer } from '../../providers/account-access';
 import { useAccountScope } from '../../providers/account-scope';
 import { ScreenFrame } from '../shell/screen-frame';
 import { DeletionReceiptPanel } from './deletion-receipt-panel';
@@ -46,6 +48,13 @@ export function previousTab(state: TabsState | undefined): string {
     if (name !== undefined) return name;
   }
   return 'Explore';
+}
+
+/** The door to the panel of feature control (#1132). Nobody but an admin sees that there is one. */
+function AdminRow({ scope }: { readonly scope: AccountScope }) {
+  return useAdminAnswer(scope).answer === 'admin' ? (
+    <SettingsRow title="Who sees what" description="Which part of the app goes to whom" href="/operator/access" />
+  ) : null;
 }
 
 /** Signed in: who, where, the settings that exist, and the way out of this device. */
@@ -95,6 +104,7 @@ function SignedIn({ email }: { readonly email: string }) {
         description="Every key the app listens to, and where"
         onPress={() => setKeys(true)}
       />
+      {state.status === 'signed_in' ? <AdminRow scope={state.scope} /> : null}
       <KeyboardMapSheet visible={keys} onClose={() => setKeys(false)} />
       {failed ? (
         <Banner kind="offline" lead="Not signed out." message="We couldn't reach KnowScroll. Try again." />
