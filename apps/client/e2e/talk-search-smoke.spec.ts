@@ -163,6 +163,8 @@ for (const appearance of ['dark', 'light'] as const)
     // The results stay, with the one that is open marked, and the next one moves the same chat.
     await expect(field).toHaveValue('tide');
     await expect(hit(page, 20)).toHaveAttribute('aria-current', 'page');
+    // It comes after the light on the message has gone: axe must not begin before it.
+    await expect(toLatest(page)).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
     await hit(page, 290).click();
     await expect(inChat(page, 'high tide is at six')).toBeInViewport({ ratio: 1 });

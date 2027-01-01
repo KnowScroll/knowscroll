@@ -28,7 +28,7 @@ jobs:
         id: trial
         run: |
           echo "workers=$(jq .workers .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
-          echo "shards=$(jq -c 'if .axe then ["old"] + [range(1; .machines + 1) | "axe\(.)"] elif .stress then ["old", "new"] else [range(1; .machines + 1)] end' .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
+          echo "shards=$(jq -c 'if .axe then [range(1; .machines + 1) | "axe\(.)"] elif .stress then ["old", "new"] else [range(1; .machines + 1)] end' .github/trial-e2e.json)" | tee -a "$GITHUB_OUTPUT"
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Build the packages the web export bundles
