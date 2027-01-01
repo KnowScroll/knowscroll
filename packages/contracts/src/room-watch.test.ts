@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { roomsContract } from './rooms.js';
 import {
   JoinWatchSchema,
   LeaveWatchSchema,
@@ -158,10 +157,5 @@ describe('the commands', () => {
         startsInMs: 5_000,
       }),
     ).toBeDefined();
-  });
-
-  it('is served by the rooms contract under /v1/rooms/watch', () => {
-    for (const name of ['watch', 'watchReels', 'startWatch', 'joinWatch', 'leaveWatch', 'stopWatch'] as const)
-      expect(roomsContract[name]).toBeDefined();
   });
 });

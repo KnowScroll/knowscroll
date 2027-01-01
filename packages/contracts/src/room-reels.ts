@@ -1,10 +1,7 @@
 import { z } from 'zod';
-import {
-  ConversationContentProjectionSchema,
-  ConversationContentRefSchema,
-  ConversationScopeSchema,
-} from './conversations.js';
+import { ConversationContentProjectionSchema, ConversationContentRefSchema } from './conversations.js';
 import { CommandIdSchema, UuidSchema } from './ids.js';
+import { Receipt, Version } from './rooms-wire.js';
 
 /**
  * "Make it a Reel" (Rooms v6 5.7, #966). A member of a room asks for a Reel of a library Scroll that was shared in a discussion of it. If
@@ -13,16 +10,6 @@ import { CommandIdSchema, UuidSchema } from './ids.js';
  * engine is done. The three limits of a UTC day are settings of the world, and every refusal a person can act on says which one it was.
  * Nothing here is consumption evidence for anyone.
  */
-
-const Version = z.literal('rooms.v1');
-const Receipt = {
-  version: Version,
-  scope: ConversationScopeSchema,
-  commandId: CommandIdSchema,
-  recordedAt: z.iso.datetime(),
-  replayed: z.boolean(),
-  outcome: z.literal('accepted'),
-};
 
 /**
  * What a Scroll card in a room says about making a Reel of it, as a closed set. A card that no Reel can be made from (no library

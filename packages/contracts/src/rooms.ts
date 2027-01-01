@@ -4,10 +4,8 @@
  * pinning and asking an AI inhabitant create no exposure, observation or Keep. No answer says what
  * anyone has watched.
  *
- * Counts and presence follow D-069. The only count or activity fields a room may carry are these, each
- * on a member's own view of the room: `here.faces` (who has the room open, by public profile, never an AI
- * inhabitant), `here.count` (only from three people here), `memberTotal` and `lastMessageAt`. A list, a
- * preview and a station carry none of them, and no field says "online" with a number below three. The room's sky
+ * Counts and presence follow D-069. The count and activity fields an answer may carry are listed, each with its view and reason, in
+ * `rooms-count-fields.ts`, and the contract test fails on any other. No field says "online" with a number below three. The room's sky
  * (stars lit, finished constellations) is on a member's view and on a member's station only (D-176).
  *
  * AI inhabitants are labelled authors of their own kind (`kind: 'ai'`), never a person. They answer when a member

@@ -620,8 +620,7 @@ describe('the sky read of a map at scale (D-417)', () => {
       false,
     );
     expect(
-      SceneSkyReadSchema.safeParse({ ...ready, capabilities: { ...skyCapabilities, looks: undefined, sky: undefined } })
-        .success,
+      SceneSkyReadSchema.safeParse({ ...ready, capabilities: { ...skyCapabilities, looks: undefined } }).success,
     ).toBe(false);
   });
 });
