@@ -59,7 +59,6 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
 
   const talk = () => cases.talk.conversations;
 
-  /** Two friends with a conversation between them and one message each way. */
   async function pair() {
     const a = await seedFriend(database.db, cases.friends);
     const b = await seedFriend(database.db, cases.friends);

@@ -273,7 +273,6 @@ describe('typing in direct conversations (real PostgreSQL)', () => {
 
     it('stores nothing: no row anywhere in the schemas changes while somebody types', async () => {
       const { a, aRef } = await pair();
-      /** Every table's count of inserted, updated and deleted rows, as this database has them after a flush. */
       const contents = async () => {
         const tables = await sql<{ schema: string; name: string }>`
           select table_schema as schema, table_name as name from information_schema.tables

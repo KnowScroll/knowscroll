@@ -501,7 +501,7 @@ describe('replies and reactions (real PostgreSQL)', () => {
         found.messages[0]?.status === 'available' && found.messages[0].reactions?.map((reaction) => reaction.kind);
       expect(kinds(await threadView(a, aRef))).toEqual(['mind_blown', ':party-parrot:']);
       expect(kinds(await threadView(a, aRef, false))).toEqual(['mind_blown']);
-      // A person who never joined, and one who is outside, cannot react.
+      // A person outside this thread cannot react, not even with a member's reference to it.
       expect(await threadReact(other.c, cRef, original.messageId, 'spark', true)).toEqual({
         kind: 'refused',
         code: 'unavailable',

@@ -139,7 +139,7 @@ export function matchmakerWorld(
       privacyEpoch: person.authority.privacyEpoch,
       recordingGeneration,
     }),
-    /** An engine room on a topic with these members, written straight to its rows (Rooms makes no engine room before the matchmaker's next step). */
+    /** An engine room on a topic with these members, written straight to its rows. */
     async engineRoom(
       topic: { kind: 'planet' | 'system'; id: string },
       members: readonly { person: Friend; ended?: 'left' | 'removed' }[],

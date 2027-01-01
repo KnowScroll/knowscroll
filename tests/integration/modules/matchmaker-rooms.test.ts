@@ -676,7 +676,6 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       world.sceneLooks.length = 0;
       unwrap(await world.rooms.setPresence(people[0]!.authority, { version: 'rooms.v1', roomId, state: 'here' }));
       expect(world.sceneLooks.filter((look) => look.job.roomId === roomId)).toEqual([]);
-      // It is no one's invitation target and takes no top-up.
       expect((await rooms.settle()).toppedUp).toBe(0);
       // Everything but a member's own words stays refused: a reaction or a Useful mark is not a message.
     });
@@ -978,7 +977,6 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
       const [job] = await rooms.queued();
       expect(job!.members.map((member) => member.accountId).sort()).toEqual(people.map((p) => p.accountId).sort());
       expect(await rooms.written()(job!, never)).toMatchObject({ kind: 'invited', invited: 4 });
-      // A second forced room for the same people the same night is allowed: no limit of the night.
     });
 
     it('still needs everything else: opt-in, a claimed profile, recording on, no block between them, and not only friends', async () => {

@@ -1,8 +1,8 @@
 /**
  * The sky (v3 R-5, D-174 to D-176) over real PostgreSQL: what earns a room a star and what does not, the daily cap, a
  * constellation of seven stars and the vote that names it, a debate that closes by vote, who can read the sky, and what
- * leaving, a Clear and a deletion take back. CI fixture accounts; a fixture row stands for an old tap on the removed Spot
- * the flaw (labelled, never provider output); no model is called here.
+ * leaving, a Clear and a deletion take back. CI fixture accounts; a resident's message is a fixture row (never provider
+ * output); no model is called here.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';

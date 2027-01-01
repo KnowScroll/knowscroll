@@ -1,6 +1,6 @@
 /**
  * Migration 0143 over rooms that already exist (#963): a database that stops at schema 0142 gets the public rooms people joined, one
- * with a moderator, then takes every pending migration as `migrate` does on dev. Every old room becomes a `library` room with the rules it
+ * with a moderator, then applies the migrations through 0143, as `migrate` does on dev. Every old room becomes a `library` room with the rules it
  * had (no maker, invitations on, its topic), and the new checks hold the kinds to their shape: a private room has a maker and no topic, a
  * room of any other kind has a topic and no maker, and a deleted room may have lost its maker with the account.
  *

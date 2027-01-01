@@ -108,7 +108,6 @@ export interface FakeCutroomV2 {
   setPostMode(mode: PostMode): void;
   /** Called with the body of each `POST /reels` before the server answers (a test reads the world's state at that moment). */
   onPost: ((body: string) => void | Promise<void>) | undefined;
-  /** Adds a job. */
   addJob(job: Partial<FakeJob> & { readonly id: string }): FakeJob;
   /** Ends a job: `done` with this result, or `failed` with none (the result route answers 404). */
   finish(id: string, outcome: { readonly result: FakeResult } | { readonly failed: true }): void;

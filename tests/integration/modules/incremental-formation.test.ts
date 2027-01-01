@@ -127,7 +127,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       expect((await world.state(person)).activeRunId).toBeUndefined();
     });
 
-    it('applies activity changes of the second run to the places it evaluated, and stores when each was last supported', async () => {
+    it('stores when each formed place was last supported, and when it is next due a quiet check', async () => {
       const person = await seedPerson(db());
       await world.coherent(person);
       await cartograph(person);
@@ -303,7 +303,7 @@ describe('incremental formation on real PostgreSQL (CI fixtures)', () => {
       }
     });
 
-    it('derives a route id from the sorted pair of planets, and keeps the secret through a clear of the places', async () => {
+    it('derives a route id from the sorted pair of planets', async () => {
       const person = await seedPerson(db());
       await world.coherent(person);
       await cartograph(person);
