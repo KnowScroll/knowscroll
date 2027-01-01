@@ -541,7 +541,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
 
   describe('N watching', () => {
     it('is a number only from three people who joined, and never from people who only have the room open', async () => {
-      const t0 = begin();
+      begin();
       const { roomId, people, reel } = await readyRoom(5);
       const [asha, ravi, kenji, lena, omar] = people as [Friend, Friend, Friend, Friend, Friend];
       const sessionId = sessionIdOf(await start(asha, roomId, reel.assetId));
@@ -565,7 +565,6 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       unwrap(await leave(lena, roomId, sessionId));
       unwrap(await leave(kenji, roomId, sessionId));
       expect(await watching(omar)).toBeUndefined();
-      void t0;
     });
 
     it('counts only people who still have the room open: a lapsed lease is not watching', async () => {
@@ -920,7 +919,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
     }
 
     it('empties the place and the link with a Clear, and deletes them with the account after listing them in the file', async () => {
-      const { roomId, person, asha, sessionId } = await sharedByMember();
+      const { person, asha, sessionId } = await sharedByMember();
       expect(await held(person.accountId)).toEqual({ viewers: 1, shared: 1 });
       const exportNow = async (as: Friend = person) => {
         const exported = await makeWithPersonalScope(database.db, { lockTimeoutMs: 5_000 })(as.authority, (scope) =>
@@ -948,7 +947,6 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
         .executeTakeFirstOrThrow();
       expect(remaining.started_by).toBeNull();
       expect(await held(asha.accountId)).toEqual({ viewers: 1, shared: 0 });
-      void roomId;
       expect(await exportNow(cleared)).toContain('"watchTogether":[]');
     });
 

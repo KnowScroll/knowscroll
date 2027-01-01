@@ -12,8 +12,6 @@ export interface DrainReport {
   readonly failures: Readonly<Record<string, number>>;
   /** The first few distinct messages of the errors handlers threw, per queue (codes, never payloads). */
   readonly errors: Readonly<Record<string, readonly string[]>>;
-  /** Wall time per queue, milliseconds, for the report. */
-  readonly millis: Readonly<Record<string, number>>;
   /** True when the loop stopped because it reached `maxRounds`, not because every queue was idle. */
   readonly exhausted: boolean;
 }
@@ -46,7 +44,6 @@ export async function drain(
   const handled: Record<string, number> = {};
   const failures: Record<string, number> = {};
   const errors: Record<string, string[]> = {};
-  const millis: Record<string, number> = {};
   const names = consumers.map((consumer) => consumer.queue.name);
   let rounds = 0;
   let progressed = true;
@@ -68,7 +65,6 @@ export async function drain(
       const jobs = await boss.fetch<unknown>(queue.name, { batchSize, includeMetadata: true });
       for (const job of jobs) {
         progressed = true;
-        const startedAt = performance.now();
         const parsed = queue.payload.safeParse(job.data);
         try {
           if (!parsed.success) throw new Error(`Payload does not match ${queue.name}`);
@@ -90,11 +86,10 @@ export async function drain(
           );
         }
         handled[queue.name] = (handled[queue.name] ?? 0) + 1;
-        millis[queue.name] = (millis[queue.name] ?? 0) + (performance.now() - startedAt);
       }
     }
   }
-  return { rounds, handled, failures, errors, millis, exhausted: progressed };
+  return { rounds, handled, failures, errors, exhausted: progressed };
 }
 
 /** Adds one report to another, for a persona that drains after every encounter. */
@@ -109,7 +104,6 @@ export function addReports(total: DrainReport, next: DrainReport): DrainReport {
     handled: add(total.handled, next.handled),
     failures: add(total.failures, next.failures),
     errors: mergeErrors(total.errors, next.errors),
-    millis: add(total.millis, next.millis),
     exhausted: total.exhausted || next.exhausted,
   };
 }
@@ -129,6 +123,5 @@ export const emptyReport: DrainReport = {
   handled: {},
   failures: {},
   errors: {},
-  millis: {},
   exhausted: false,
 };

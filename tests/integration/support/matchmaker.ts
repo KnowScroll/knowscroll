@@ -228,7 +228,6 @@ export const writer = (draft: unknown = roomDraft()): FixtureScenario => ({
 export function matchmakerRoomsWorld(
   database: TestDatabase<Database>,
   world: RoomWorld,
-  matching: ReturnType<typeof matchmakerWorld>,
   options: { readonly rules?: Partial<LifecycleRules>; readonly lockTimeoutMs?: number } = {},
 ) {
   const db: Kysely<Database> = database.db;

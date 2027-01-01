@@ -22,7 +22,7 @@ describe('migration 0143 over existing rooms (real PostgreSQL)', () => {
     empty = await createEmptyDatabase('migration_0143');
     const settings = {
       url: empty.url,
-      applicationName: 'knowscroll-it-migration-0137',
+      applicationName: 'knowscroll-it-migration-0143',
       poolMax: 3,
       statementTimeoutMs: 60_000,
     };

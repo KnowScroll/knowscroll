@@ -35,7 +35,7 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
     database = await createTestDatabase<Database>('matchmaker_rooms');
     world = await roomWorld(database, clock, { residentsEnabled: true });
     matching = matchmakerWorld(database, world.friends, clock, world.boss);
-    rooms = matchmakerRoomsWorld(database, world, matching);
+    rooms = matchmakerRoomsWorld(database, world);
   });
   afterAll(async () => {
     await world.close();
@@ -1115,7 +1115,7 @@ describe('an engine room from the nightly pass to its rest (real PostgreSQL, CI 
         .where('room_id', '=', roomId)
         .where('account_id', 'in', [people[1]!.accountId, people[2]!.accountId])
         .execute();
-      const quick = matchmakerRoomsWorld(database, world, matching, { lockTimeoutMs: 150 });
+      const quick = matchmakerRoomsWorld(database, world, { lockTimeoutMs: 150 });
       const client = await database.pool.connect();
       try {
         await client.query('begin');
