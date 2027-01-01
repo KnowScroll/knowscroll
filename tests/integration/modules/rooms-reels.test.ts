@@ -333,6 +333,7 @@ describe('Make it a Reel (fake cutroom-v2, real PostgreSQL)', () => {
       const [asha, ravi] = where.people as [Friend, Friend];
       const made = await scroll();
       const messageId = await share(where, asha, made.assetId);
+      expect(await stateOf(where, asha, messageId)).toEqual({ state: 'can_ask' });
       expect(await stateOf(where, ravi, messageId)).toEqual({ state: 'can_ask' });
 
       const accepted = await asked(where, ravi, messageId);

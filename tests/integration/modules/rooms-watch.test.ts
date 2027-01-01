@@ -587,7 +587,7 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       expect((await sessionFor(lena, roomId)).watching).toBeUndefined();
     });
 
-    it('leaves a person the reader blocked out of the number, for that reader only', async () => {
+    it('leaves a person the reader blocked out of the number, for that reader only, and an AI can never be in it', async () => {
       begin();
       const { roomId, people, reel } = await readyRoom(5);
       const [asha, ravi, kenji, lena, omar] = people as [Friend, Friend, Friend, Friend, Friend];
@@ -601,6 +601,18 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       unwrap(await leave(lena, roomId, sessionId));
       expect((await sessionFor(omar, roomId)).watching).toBeUndefined();
       expect((await sessionFor(asha, roomId)).watching).toBe(3);
+      // Viewers are accounts: there is no way for a resident to join, and the table cannot hold one.
+      const rows = await world.db
+        .selectFrom('rooms.watch_viewers')
+        .select('account_id')
+        .where('session_id', '=', sessionId)
+        .execute();
+      const members = await world.db
+        .selectFrom('rooms.members')
+        .select('account_id')
+        .where('room_id', '=', roomId)
+        .execute();
+      expect(rows.every((row) => members.some((member) => member.account_id === row.account_id))).toBe(true);
     });
 
     it('hides who shared it from a reader who blocked them, and shows nobody else', async () => {
@@ -801,6 +813,14 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
   });
 
   describe('the stage is one thing at a time', () => {
+    it('keeps a second Reel from starting while one is on', async () => {
+      begin();
+      const { roomId, people, reel } = await readyRoom(2);
+      const [asha, ravi] = people as [Friend, Friend];
+      sessionIdOf(await start(asha, roomId, reel.assetId));
+      expect(await start(ravi, roomId, reel.assetId)).toEqual({ kind: 'refused', code: 'unavailable' });
+    });
+
     it('says on a member’s station that a Reel is on, and on no one else’s, and not once it is over', async () => {
       const t0 = begin();
       const { roomId: earth } = await seedRoom(world, { slug: 'earth', topic: { kind: 'system', id: 'earth' } });
