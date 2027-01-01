@@ -30,7 +30,9 @@ jest.mock('./use-room', () => ({
   useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
+  useAccountScope: () => ({
+    state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
+  }),
 }));
 jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 
