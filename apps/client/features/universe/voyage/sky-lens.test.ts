@@ -14,15 +14,13 @@ import {
 const system = (id: string, x: number, radiusPx = 60): LensMass => ({
   id,
   kind: 'system',
-  systemId: id,
   x,
   y: 300,
   radiusPx,
 });
-const planet = (id: string, systemId: string, x: number, radiusPx = 12): LensMass => ({
+const planet = (id: string, x: number, radiusPx = 12): LensMass => ({
   id,
   kind: 'planet',
-  systemId,
   x,
   y: 300,
   radiusPx,
@@ -32,7 +30,7 @@ const at = (stop: LensTarget['stop'], systemId: string | null = null, planetId: 
   systemId,
   planetId,
 });
-const MASSES = [system('a', 100), system('b', 300), planet('a.1', 'a', 120), planet('b.1', 'b', 320)];
+const MASSES = [system('a', 100), system('b', 300), planet('a.1', 120), planet('b.1', 320)];
 
 describe('which masses bend the sky', () => {
   it('rings every system at the whole universe, and no planet beside its sun', () => {
@@ -71,7 +69,7 @@ describe('the lenses drawn', () => {
   it('bend round a star less than round a planet alone at its stop', () => {
     expect(STAR_EINSTEIN_SHARE).toBeLessThan(EINSTEIN_SHARE);
     const [star] = strongestLenses([system('a', 100, 50)], new Map([['a', 1]]), 6);
-    const [alone] = strongestLenses([planet('a.1', 'a', 100, 50)], new Map([['a.1', 1]]), 6);
+    const [alone] = strongestLenses([planet('a.1', 100, 50)], new Map([['a.1', 1]]), 6);
     expect(star!.einstein).toBeLessThan(alone!.einstein);
     expect(alone).toEqual({ x: 100, y: 300, radius: 50, einstein: EINSTEIN_SHARE * 50, share: EINSTEIN_SHARE });
   });

@@ -1,3 +1,4 @@
+import type { ReadStanding } from '../../access/public.js';
 import type { PersonalScopeTx, WithPersonalScope } from '../../identity/public.js';
 import type { ReadGeographySceneInput } from '../../geography/public.js';
 import type { GeographyPlace } from '../domain/visibility.js';
@@ -21,7 +22,9 @@ export interface RefreshPorts {
 }
 
 /** Everything the settings and visit commands use: Social's own ports and the refresh ports. */
-export interface VisibilityPorts extends SocialPorts, RefreshPorts {}
+export interface VisibilityPorts extends SocialPorts, RefreshPorts {
+  readonly readStanding: ReadStanding;
+}
 
 /** The caller's own established places and the Geography revision they were read at. */
 export interface OwnPlaces {

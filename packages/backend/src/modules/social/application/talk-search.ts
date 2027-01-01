@@ -4,6 +4,7 @@ import {
   type TalkSearchPage,
   type TalkSearchPlace,
 } from '@knowscroll/contracts';
+import type { ReadOwnStanding } from '../../access/public.js';
 import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.js';
 import { contentKey } from '../../messages/public.js';
 import { historyCursor } from '../domain/cursors.js';
@@ -45,7 +46,7 @@ type TalkPerson = Extract<TalkSearchPlace, { kind: 'direct' }>['peer'];
 
 export interface TalkSearchStore {
   /**
-   * The newest messages that match every pattern, in the direct chats and joined threads `accountId` can open now. A removed
+   * The newest messages that match every pattern, in the direct chats and, `inThreads`, the joined threads `accountId` can open now. A removed
    * message has no words, so it is never among them. `too_slow` when the database was stopped after `limitMs`.
    */
   find(
@@ -53,6 +54,7 @@ export interface TalkSearchStore {
     query: {
       readonly accountId: string;
       readonly patterns: readonly string[];
+      readonly inThreads: boolean;
       readonly within?: string;
       readonly after?: TalkSearchPosition;
       readonly limit: number;
@@ -63,6 +65,7 @@ export interface TalkSearchStore {
 
 export interface TalkSearchPorts extends Pick<SocialPorts, 'withScope' | 'fenceOwn'> {
   readonly search: TalkSearchStore;
+  readonly readOwnStanding: ReadOwnStanding;
   cards(scope: PersonalScopeTx, refs: readonly ContentRef[]): ReturnType<ConversationPorts['conversations']['cards']>;
   readonly limitMs: number;
 }
@@ -93,6 +96,7 @@ export function makeSearchTalk(p: TalkSearchPorts) {
       const found = await p.search.find(scope, {
         accountId: gate.owner.accountId,
         patterns: words.map(likePattern),
+        inThreads: (await p.readOwnStanding(scope)).features.threads === 'on',
         ...(query.within === undefined ? {} : { within: query.within }),
         ...(after === undefined ? {} : { after }),
         limit: query.limit + 1,

@@ -85,13 +85,13 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
       return rows.rows.map((row) => row.room_id);
     },
 
-    async readyRooms({ now, openAt, limit }) {
+    async readyRooms({ now, openAt, limit, hidden }) {
       // Only a room nobody is in yet (the other yeses came in the same moment). A yes counts while its invitation lasts; the one whose
       // scope opens the room has not lapsed, and is the first to have answered.
       const rows = await sql<{ room_id: string; universe_id: string; account_id: string; privacy_epoch: number }>`
         with ready as (
           select said.room_id from matchmaker.invites said
-          where said.answer = 'yes' and said.expires_at > ${now}
+          where said.answer = 'yes' and said.expires_at > ${now} and said.room_id <> all(${[...hidden]}::uuid[])
           group by said.room_id
           having count(*) >= ${openAt} and not exists (
             select 1 from matchmaker.invites inside where inside.room_id = said.room_id and inside.joined_at is not null)
@@ -118,6 +118,26 @@ export function inviteStore(db: Kysely<Database>): InviteStore {
           and (answer is null or answer = 'yes') and joined_at is null
         group by room_id`.execute(db);
       return new Map(rows.rows.map((row): [string, number] => [row.room_id, Number(row.waiting)]));
+    },
+
+    async waitingPeople(now) {
+      const rows = await sql<{ room_id: string; people: string[] }>`
+        select room_id, array_agg(account_id::text) as people from matchmaker.invites
+        where expires_at > ${now} and (answer is null or answer = 'yes') and joined_at is null
+        group by room_id`.execute(db);
+      return new Map(rows.rows.map((row) => [row.room_id, row.people]));
+    },
+
+    async keepWaiting({ roomIds, accountIds }, now, until) {
+      if (roomIds.length === 0 || accountIds.length === 0) return;
+      await sql`
+        with free as (
+          select invite_id from matchmaker.invites
+          where room_id = any(${[...roomIds]}::uuid[]) and account_id = any(${[...accountIds]}::uuid[])
+            and expires_at > ${now} and (answer is null or answer = 'yes') and joined_at is null
+          for no key update skip locked)
+        update matchmaker.invites invite set expires_at = ${until}
+        from free where invite.invite_id = free.invite_id`.execute(db);
     },
 
     async invitedTo(roomId) {

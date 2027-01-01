@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { mkdirSync } from 'node:fs';
 import { exportCarries } from './export-files';
 import { join } from 'node:path';

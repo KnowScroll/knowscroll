@@ -16,7 +16,8 @@ Package and backend-module READMEs live next to their code. Each one says what i
 For a focused starting point use the [issue workflow](engineering/issue-context.md). Earlier [discovery snapshots](../archive/README.md) describe the pre-implementation system.
 
 For a first code change, use the [repository entry guide](../../README.md), then the owning
-package README. [Runtime configuration](engineering/runtime-configuration.md) names settings;
+package README. [Feature control](engineering/feature-control.md) says how a feature gets a switch and loses it.
+[Runtime configuration](engineering/runtime-configuration.md) names settings;
 [Status](../STATUS.md) and linked CI/deployment evidence say what was checked. Immutable design
 exports and their authored examples remain inputs, not product data. Historical rollout notes in
 module guides do not replace the current source or authorize a migration, provider call or release.

@@ -15,6 +15,7 @@ import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-prov
 import { engineOperator } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { LEAD_IN_MS, SESSIONS_PER_ROOM_DAY } from '../../../packages/backend/src/modules/rooms/domain/watch.js';
 import { openToEveryone } from '../support/audience.js';
+import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { clearRecordingPerson, recordingPerson } from '../support/recording-person.js';
 import {
@@ -842,6 +843,32 @@ describe('Watch together (real PostgreSQL, labelled CI fixtures)', () => {
       at(LEAD_IN_MS + LENGTH, t0);
       expect(await stationOf(asha)).not.toHaveProperty('live');
     });
+  });
+
+  it('says nothing of a Reel to a person without Reels: not in the room, its channels or on the station (D-522)', async () => {
+    begin();
+    const { roomId } = await seedRoom(world, { slug: 'space', topic: { kind: 'system', id: 'space' } });
+    const [asha, ravi] = (await joined(world, roomId, 2)) as [Friend, Friend];
+    for (const person of [asha, ravi]) unwrap(await setPresence(world, person, roomId));
+    const reel = await addReel({ topic: 'space.black-holes' });
+    for (const person of [asha, ravi]) await seedAuthoredGeography(world.db, person);
+    sessionIdOf(await start(asha, roomId, reel.assetId));
+    const whatIsSaid = async (person: Friend) => {
+      const read = { version, readId: randomUUID() };
+      const stations = unwrap(await world.rooms.stations(person.authority, read)).stations;
+      return {
+        room: 'watch' in unwrap(await world.rooms.read(person.authority, { ...read, roomId })),
+        channels: 'watch' in unwrap(await world.rooms.channels(person.authority, { ...read, roomId })),
+        station: stations.find((station) => station.room.roomId === roomId)?.live,
+      };
+    };
+    await giveOnlyTo(world.db, ['reels'], [asha]);
+    try {
+      expect(await whatIsSaid(asha)).toEqual({ room: true, channels: true, station: 'reel' });
+      expect(await whatIsSaid(ravi)).toEqual({ room: false, channels: false, station: undefined });
+    } finally {
+      await giveToEverybody(world.db, ['reels']);
+    }
   });
 
   describe('what a person can take back', () => {

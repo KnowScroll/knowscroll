@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ReviewReleaseResult, ReviewRejectResult } from '@knowscroll/contracts';
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import type { OperatorReview } from '@knowscroll/backend/modules/content';
-import type { IsOperator, ReadJourney, ReadOperatorPanels } from '@knowscroll/backend/modules/operator';
+import type { MayOpen, ReadJourney, ReadOperatorPanels } from '@knowscroll/backend/modules/operator';
 import type { Caller } from './callers.js';
 import { scopeGuard } from './scope-guard.js';
 import { OperatorController } from './operator.controller.js';
@@ -34,7 +34,7 @@ function wired(options: { readonly operator: boolean; readonly review?: Partial<
   const logEvent = ((event: string, fields?: Record<string, unknown>) => {
     logged.push({ event, fields });
   }) as unknown as LogEvent;
-  const isOperator: IsOperator = () => Promise.resolve(options.operator);
+  const mayOpen: MayOpen = (_accountId, door) => Promise.resolve(options.operator && door === 'operator_screens');
   // Spies are kept apart from the object the controller is given, so a test can assert on them without unbound methods.
   const review = {
     list: vi.fn<OperatorReview['list']>(() => Promise.resolve({ kind: 'listed', revisions: [] })),
@@ -52,7 +52,7 @@ function wired(options: { readonly operator: boolean; readonly review?: Partial<
   }
   const controller = new OperatorController(
     logEvent,
-    isOperator,
+    mayOpen,
     vi.fn<ReadOperatorPanels>(),
     vi.fn<ReadJourney>(),
     {

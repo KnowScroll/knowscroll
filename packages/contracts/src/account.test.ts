@@ -97,6 +97,7 @@ describe('account contracts', () => {
     expect(Object.keys(document.paths ?? {}).sort()).toEqual([
       '/auth/deletion/retry',
       '/auth/deletion/{receiptId}',
+      '/v1/account/access',
       '/v1/account/delete',
       '/v1/account/exports',
       '/v1/account/exports/link',

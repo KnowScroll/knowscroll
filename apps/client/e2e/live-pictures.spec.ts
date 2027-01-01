@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { beatsOfV3, describePicture, LIVE_PICTURE_KIT_VERSION, type ScrollDocumentV3 } from '@knowscroll/scroll-model';

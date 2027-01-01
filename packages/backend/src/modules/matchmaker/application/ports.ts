@@ -141,14 +141,23 @@ export interface InviteStore {
   markJoined(scope: PersonalScopeTx, roomId: string, accountIds: readonly string[], now: Date): Promise<void>;
   /** Rooms whose invitations have all lapsed with nobody joined, at most `limit`. */
   lapsedRooms(now: Date, limit: number): Promise<readonly string[]>;
-  /** Rooms with enough yeses and a yes-sayer not yet in, each with one yes-sayer whose scope can open it. */
+  /** Rooms with enough yeses and a yes-sayer not yet in, each with one yes-sayer whose scope can open it: hidden ones take no place. */
   readyRooms(input: {
     readonly now: Date;
     readonly openAt: number;
     readonly limit: number;
+    readonly hidden: ReadonlySet<string>;
   }): Promise<readonly ReadyRoom[]>;
   /** How many invitations of each of these rooms still hold a place (unanswered, or yes and not yet in), not lapsed. */
   waitingByRoom(roomIds: readonly string[], now: Date): Promise<ReadonlyMap<string, number>>;
+  /** Who still holds a place in a room by such an invitation, by room. */
+  waitingPeople(now: Date): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** Such invitations of these people to these rooms last until `until`; one that is locked at that moment is passed over. */
+  keepWaiting(
+    held: { readonly roomIds: readonly string[]; readonly accountIds: readonly string[] },
+    now: Date,
+    until: Date,
+  ): Promise<void>;
   /** Every account that was ever invited to the room. */
   invitedTo(roomId: string): Promise<ReadonlySet<string>>;
   /** Deletes every invitation of these rooms: the rooms are deleted, and nothing is left of them. */
@@ -217,6 +226,8 @@ export interface SweepPorts {
   readonly store: SweepInputsStore;
 }
 
+export type ReadHasRooms = () => Promise<(accountId: string) => boolean>;
+
 /** What the nightly match needs. */
 export interface MatchPorts {
   readonly withScope: WithPersonalScope;
@@ -228,6 +239,8 @@ export interface MatchPorts {
   /** Server-only: used to leave a pair out of a group, never to say that anyone was blocked. */
   readonly readBlockers: ReadBlockersAmong;
   readonly readEngineStanding: ReadEngineStanding;
+  /** Who has Rooms (feature control, D-522), as it is now. Nobody else is matched or invited. */
+  readonly readHasRooms: ReadHasRooms;
   readonly store: MatchmakerStore;
   readonly pool: PoolStore;
   readonly catalogue: Catalogue;
@@ -248,6 +261,7 @@ export type VisitPorts = Pick<
   | 'readBlocked'
   | 'readBlockers'
   | 'readEngineStanding'
+  | 'readHasRooms'
   | 'store'
 >;
 

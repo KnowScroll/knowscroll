@@ -330,6 +330,8 @@ export const diagnosticCatalogue = {
   'geography.quiet_swept': { severity: 'info', module: 'geography', fields: ['count'] },
   // One universe's settle: what it did (a code) and how many places changed activity. No person, no place.
   'geography.quiet_settled': { severity: 'info', module: 'geography', fields: ['outcome', 'count'] },
+  // The maps started for people who have the Universe and whose reading waited (D-522): how many. No person.
+  'geography.waiting_maps_started': { severity: 'info', module: 'geography', fields: ['count'] },
   // The operator's backfill of groups for one universe (#871): how many stars it grouped. No person, no star, no group name.
   'geography.groups_backfilled': { severity: 'info', module: 'geography', fields: ['count'] },
   // The matchmaker's sweep of due inputs (#965): how many universes it handed to a refresh. No person.
@@ -349,6 +351,8 @@ export const diagnosticCatalogue = {
   'rooms.operator_action': { severity: 'info', module: 'rooms', fields: ['outcome', 'reasonCode', 'context', 'count'] },
   // An operator's forced room: `outcome` is queued, no_group or not_writing, and `count` how many accounts it named (never which).
   'matchmaker.room_forced': { severity: 'info', module: 'matchmaker', fields: ['outcome', 'count'] },
+  // A save of feature control (D-522): `outcome` is saved, stale, refused (`reasonCode` says why) or not_admin. No person, no group, no feature.
+  'access.save': { severity: 'info', module: 'access', fields: ['outcome', 'reasonCode', 'revision'] },
   // A member asked for a Reel of a library Scroll (#966): `outcome` is posted (the library had it), already_there, queued, joined, or refused. No person, no room, no Scroll.
   'rooms.reel_asked': { severity: 'info', module: 'rooms', fields: ['outcome'] },
   // One step of the Reel queue's feed (#966): `outcome` is placed, in_progress, busy, engine_down, held, made, failed, refused, gave_up or waiting, `count` how many requests it settled or moved. No person, no room, no Scroll.

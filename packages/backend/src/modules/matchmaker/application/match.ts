@@ -38,7 +38,8 @@ const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|$
  * of anyone's except when it last read each person, so it is safe to run twice or late; a room is written for a group, and the people
  * invited, by the step after it.
  *
- * What it reads. The pool is one query over Matchmaker's own opt-ins and inputs: it never reads Geography. It takes the people
+ * What it reads. The pool is one query over Matchmaker's own opt-ins and inputs: it never reads Geography. People without Rooms
+ * (feature control, D-522) are left out of it. It takes the people
  * considered longest ago first, at most `POOL_LIMIT` of them, and then says they were considered, so everyone is read over successive
  * nights. What only a person's own scope can tell, who they have blocked or been blocked by, who their friends are and which engine
  * rooms they are in, is read inside that person's own scope as the system actor `matchmaker.match`, never across people, and only for
@@ -79,7 +80,8 @@ export function makeMatch(p: MatchPorts): Match {
         everyone.map((row) => row.universeId),
         now,
       );
-    const pool = only === undefined ? everyone : everyone.filter((row) => only.has(row.accountId));
+    const hasRooms = await p.readHasRooms();
+    const pool = everyone.filter(({ accountId }) => hasRooms(accountId) && (only === undefined || only.has(accountId)));
     const rows = new Map<string, PoolRow>(pool.map((row) => [row.accountId, row]));
     const avoided = new Map<string, ReadonlySet<string>>();
     const visited = new Set<string>();

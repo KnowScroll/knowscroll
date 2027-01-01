@@ -24,6 +24,8 @@ function fakeSession(handles: readonly string[], gate?: Promise<void>): FriendsP
 }
 
 describe('the outer stop’s read of the friends', () => {
+  afterEach(() => jest.useRealTimers());
+
   it('reads nothing until it is active, and nothing without an account', async () => {
     const make = jest.fn(() => fakeSession(['a']));
     // The reader's session maker is a dependency of its effect: tests hand in one function for the whole test.
@@ -65,13 +67,17 @@ describe('the outer stop’s read of the friends', () => {
       },
     );
     await waitFor(() => expect(result.current.status).toBe('ready'));
+    jest.useFakeTimers();
     await rerender({ active: false });
     expect(sessions[0]!.dispose).toHaveBeenCalledTimes(1);
     // Kept while the flight back in fades them out.
     expect(result.current.friends.map((friend) => friend.handle)).toEqual(['a']);
-    await act(() => new Promise((resolve) => setTimeout(resolve, FRIENDS_KEPT_AFTER_LEAVING_MS + 50)));
+    await act(() => {
+      jest.advanceTimersByTime(FRIENDS_KEPT_AFTER_LEAVING_MS);
+    });
     expect(result.current.status).toBe('idle');
     expect(result.current.friends).toEqual([]);
+    jest.useRealTimers();
     await rerender({ active: true });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(sessions).toHaveLength(2);

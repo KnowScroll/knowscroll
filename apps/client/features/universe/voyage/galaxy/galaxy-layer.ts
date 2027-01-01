@@ -166,7 +166,6 @@ export function createGalaxyLayer(): GalaxyLayer {
       const anchors: SpaceAnchor[] = [];
       const distances = galaxyDistances(SCALE_A, frame.size);
       const focal = focalOf(frame.size);
-      camera.updateMatrixWorld();
       seen.setFromProjectionMatrix(projected.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const entry of built.values()) {
         const { world, scene } = entry;

@@ -1,4 +1,5 @@
 import { AccountController } from './http/account.controller.js';
+import { AccessController } from './http/access.controller.js';
 import { OperatorController } from './http/operator.controller.js';
 import { ExportDownloadController } from './http/export-download.controller.js';
 import { SocialController } from './http/social.controller.js';
@@ -39,6 +40,7 @@ export const apiControllers = [
   HealthController,
   AuthController,
   AccountController,
+  AccessController,
   OperatorController,
   ExportDownloadController,
   ExperienceController,

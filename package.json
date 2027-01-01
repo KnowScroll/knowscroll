@@ -21,6 +21,7 @@
     "boundaries:manifests": "node tests/integration/boundaries/check-workspace-dependencies.mjs",
     "lint:probe": "node tests/integration/boundaries/probe-transaction-lint.mjs",
     "lint:probe:network": "node tests/integration/boundaries/probe-network-lint.mjs",
+    "check:changed": "node scripts/checks/changed.mjs",
     "issue-context": "node scripts/issue-context/cli.mjs"
   },
   "devDependencies": {

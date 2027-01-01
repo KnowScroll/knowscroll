@@ -16,8 +16,6 @@ const HALF = BUBBLE_SIZE / 2;
 export interface BubblePaths {
   /** One `d` string for each of the three light colours of a bubble (the caller picks them: warm for a friend, cool for an unnamed one). */
   readonly paths: readonly [string, string, string];
-  /** How wide a dot is, in px. */
-  readonly dot: number;
 }
 
 const made = new Map<string, BubblePaths>();
@@ -45,7 +43,6 @@ export function bubblePaths(seed: string, radius: number, every = 1): BubblePath
   });
   const result: BubblePaths = {
     paths: [parts[0].join(''), parts[1].join(''), parts[2].join('')],
-    dot: round(dot),
   };
   if (made.size >= KEPT) made.delete(made.keys().next().value!);
   made.set(key, result);

@@ -1,6 +1,7 @@
-import { memo, useEffect, useMemo, useState } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { follow, useClock } from '../loop-clock';
 import type { SpaceAnchor } from '../space/space-surface';
 import {
   ANTENNA_LIGHT,
@@ -20,7 +21,6 @@ import {
   SPRITE,
   stationSize,
   WARM_GLOW_RADIUS,
-  type Keyframes,
   type StationLook,
 } from './station-look';
 
@@ -33,40 +33,6 @@ const HIDDEN = {
 
 /** A station under the Lately lens: dim, as the scene's own is. */
 const CALM_OPACITY = 0.5;
-/** A clock counts evenly: the keyframes shape what it drives. */
-const linearly = (turn: number): number => turn;
-/** A native animation runs on the UI thread; the web has none, and says so loudly if asked. */
-const NATIVE = Platform.OS !== 'web';
-
-/**
- * A clock that counts 0 to 1 once every `period` ms for as long as `running`, and stands at 0 otherwise. The keyframes
- * of every station read the same one, so a screenful of stations costs three animations, not one each.
- */
-function useClock(period: number, running: boolean): Animated.Value | null {
-  const [clock] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!running) return;
-    const loop = Animated.loop(
-      Animated.timing(clock, { toValue: 1, duration: period, easing: linearly, useNativeDriver: NATIVE }),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-      clock.setValue(0);
-    };
-  }, [clock, period, running]);
-  return running ? clock : null;
-}
-
-/** What a station's light does with the clock: follows its keyframes, or stands at `still` when there is no clock. */
-const follow = (
-  clock: Animated.Value | null,
-  frames: Keyframes,
-  still: number,
-): Animated.AnimatedInterpolation<number> | number =>
-  clock === null
-    ? still
-    : clock.interpolate({ inputRange: [...frames.inputRange], outputRange: [...frames.outputRange] });
 
 interface Clocks {
   readonly blink: Animated.Value | null;
