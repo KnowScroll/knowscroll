@@ -385,6 +385,53 @@ describe('the post sheet (v3 R-8b)', () => {
     );
   });
 
+  // The picked one is gone with the sheet: an address typed before it must not come back in its place, ready to send.
+  it.each([
+    ['after an address was typed', true],
+    ['with no address typed', false],
+  ])('asks to pick the kept one again when the room went away, %s', async (_, typed) => {
+    mockKept.current = {
+      status: 'ready',
+      items: [
+        {
+          assetId: id(40),
+          assetRevision: 1,
+          kind: 'scroll',
+          availability: 'available',
+          metadata: { title: 'Light that bends' },
+        },
+      ],
+    };
+    const again = 'Pick the Reel or Scroll for this post again.';
+    const onPost = jest.fn(() => Promise.resolve({ kind: 'posted', discussionId: id(50) } as PostOutcome));
+    await open(onPost);
+    await fireEvent.changeText(screen.getByTestId('post-title'), 'Headline');
+    await fireEvent.changeText(screen.getByTestId('post-words'), 'Words.');
+    if (typed) {
+      await fireEvent.press(screen.getByTestId('post-mode-source'));
+      await fireEvent.changeText(screen.getByTestId('post-source'), 'https://example.org/lensing');
+      await fireEvent.press(screen.getByTestId('post-mode-kept'));
+    }
+    await fireEvent.press(screen.getByText('Light that bends'));
+    expect(screen.queryByText(again)).toBeNull();
+    await screen.unmount();
+
+    await open(onPost);
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('Words.');
+    expect(screen.queryByTestId('post-source')).toBeNull();
+    expect(screen.getByTestId('post-send')).toBeDisabled();
+    expect(screen.getByText(again)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Light that bends'));
+    expect(screen.queryByText(again)).toBeNull();
+    await fireEvent.press(screen.getByTestId('post-send'));
+    expect(onPost).toHaveBeenCalledWith(
+      expect.objectContaining({ link: { kind: 'content', target: { assetId: id(40), assetRevision: 1 } } }),
+    );
+    await screen.unmount();
+    await open(onPost);
+    expect(screen.queryByText(again)).toBeNull();
+  });
+
   it('says when the room already has the post and opens it, and says when the day’s posts are used or the link is refused', async () => {
     const outcomes: PostOutcome[] = [
       { kind: 'already_there', discussionId: id(60) },

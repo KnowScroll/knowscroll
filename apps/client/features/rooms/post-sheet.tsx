@@ -13,6 +13,7 @@ import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
 import { useKeptDraft } from '../conversations/use-draft';
 import { FormField } from './form-field';
 import { closeThen } from '../../platform/close-then';
+import { useFormatWords } from '../access/shown';
 import { useKept } from '../saved/use-kept';
 
 type LinkMode = 'kept' | 'source';
@@ -27,7 +28,8 @@ function linkOf(mode: LinkMode, chosen: ContentTarget | undefined, source: strin
  * "+ Post" (T3 "People and residents mixed"): a member's own find for the room's Feed. Their headline and words, and one link: a Reel
  * or Scroll they kept, or a source, the plain address of a page. Nothing is sent until they press Post, no model writes any of it and
  * a link in the words is refused, because the one link a post has is the checked one. A source is not opened or previewed here or
- * anywhere; it is shown as a plain link. What is written is kept on the device until it is posted, as in a message box. Posting is conversation: it tells nobody what the member has watched or read.
+ * anywhere; it is shown as a plain link. What is written is kept on the device until it is posted, as in a message box; a kept
+ * item has to be picked again. Posting is conversation: it tells nobody what the member has watched or read.
  */
 export function PostSheet({
   scope,
@@ -53,10 +55,12 @@ export function PostSheet({
   const [title, setTitle] = useKeptDraft(scope, `room.post.title.${roomId}`).kept;
   const [words, setWords] = useKeptDraft(scope, `room.post.words.${roomId}`).kept;
   const [source, setSource] = useKeptDraft(scope, `room.post.source.${roomId}`).kept;
+  const [picked, setPicked] = useKeptDraft(scope, `room.post.picked.${roomId}`).kept;
   const [mode, setMode] = useState<LinkMode>(source === '' ? 'kept' : 'source');
   const [chosen, setChosen] = useState<ContentTarget>();
   const [problem, setProblem] = useState<string>();
   const [existing, setExisting] = useState<string>();
+  const formats = useFormatWords();
   const kept = useKept(scope, visible && mode === 'kept');
   const draft: PostDraft = { title, words, link: linkOf(mode, chosen, source) };
   const ready = postDraftReady(draft) && !working;
@@ -66,6 +70,14 @@ export function PostSheet({
     setProblem(undefined);
     setExisting(undefined);
     setChosen(undefined);
+    setPicked('');
+  };
+
+  /** A post has one link, so a kept item takes the place of a typed address. */
+  const pick = (target: ContentTarget) => {
+    setChosen(target);
+    setPicked('yes');
+    setSource('');
   };
 
   const send = async () => {
@@ -77,6 +89,7 @@ export function PostSheet({
       setWords('');
       setSource('');
       setChosen(undefined);
+      setPicked('');
       onClose();
     } else if (outcome.kind === 'already_there') setExisting(outcome.discussionId);
     else setProblem(postRefusalWords[outcome.kind]);
@@ -130,6 +143,9 @@ export function PostSheet({
           />
         ) : (
           <View style={styles.kept}>
+            {picked !== '' && chosen === undefined ? (
+              <Text variant="bodyS">{`Pick the ${formats} for this post again.`}</Text>
+            ) : null}
             {kept.status === 'loading' ? <Skeleton rows={2} label="Loading what you kept" /> : null}
             {kept.status === 'failed' ? (
               <Text variant="metaS" color={content.ink2}>
@@ -143,15 +159,15 @@ export function PostSheet({
             ) : null}
             {kept.status === 'ready'
               ? kept.items.map((item) => {
-                  const picked = chosen?.assetId === item.assetId;
+                  const isChosen = chosen?.assetId === item.assetId;
                   return (
                     <Button
                       key={`${item.assetId}:${String(item.assetRevision)}`}
                       label={item.metadata?.title ?? 'Kept item'}
                       icon={item.kind === 'reel' ? 'reel' : 'scroll'}
-                      variant={picked ? 'ink' : 'default'}
-                      toggled={picked}
-                      onPress={() => setChosen({ assetId: item.assetId, assetRevision: item.assetRevision })}
+                      variant={isChosen ? 'ink' : 'default'}
+                      toggled={isChosen}
+                      onPress={() => pick({ assetId: item.assetId, assetRevision: item.assetRevision })}
                     />
                   );
                 })
