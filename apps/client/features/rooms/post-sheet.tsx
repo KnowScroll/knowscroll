@@ -13,7 +13,7 @@ import { Banner, BottomSheet, Button, Skeleton, Text } from '@knowscroll/ui';
 import { useKeptDraft } from '../conversations/use-draft';
 import { FormField } from './form-field';
 import { closeThen } from '../../platform/close-then';
-import { useFormatWords } from '../access/shown';
+import { useFormatWords, useShows } from '../access/shown';
 import { useKept } from '../saved/use-kept';
 
 type LinkMode = 'kept' | 'source';
@@ -61,6 +61,7 @@ export function PostSheet({
   const [problem, setProblem] = useState<string>();
   const [existing, setExisting] = useState<string>();
   const formats = useFormatWords();
+  const reels = useShows()('words:reel');
   const kept = useKept(scope, visible && mode === 'kept');
   const draft: PostDraft = { title, words, link: linkOf(mode, chosen, source) };
   const ready = postDraftReady(draft) && !working;
@@ -154,7 +155,8 @@ export function PostSheet({
             ) : null}
             {kept.status === 'ready' && kept.items.length === 0 ? (
               <Text variant="metaS" color={content.ink2}>
-                Nothing kept yet. Keep a Reel or a Scroll, then post it here, or post a source link.
+                Nothing kept yet. Keep a {reels ? 'Reel or a Scroll' : 'Scroll'}, then post it here, or post a source
+                link.
               </Text>
             ) : null}
             {kept.status === 'ready'

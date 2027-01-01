@@ -22,7 +22,7 @@ function SettingsLink({ title, href }: { readonly title: string; readonly href: 
   );
 }
 
-const ACCOUNT = { id: 'account', title: 'Account', href: '/account' } as const;
+const ACCOUNT = { id: 'account', title: () => 'Account', href: '/account' } as const;
 
 /** The settings list beside the cards on desktops (D05 `.sn`); the page being shown is marked. */
 export function SettingsNav({ current }: { readonly current: SettingsPageId }) {
@@ -37,11 +37,11 @@ export function SettingsNav({ current }: { readonly current: SettingsPageId }) {
         page.id === current ? (
           <View key={page.id} aria-current="page" style={[styles.navItem, styles.navCurrent]}>
             <Text variant="bodyS" color={content.paper}>
-              {page.title}
+              {page.title(shows)}
             </Text>
           </View>
         ) : (
-          <SettingsLink key={page.id} title={page.title} href={page.href} />
+          <SettingsLink key={page.id} title={page.title(shows)} href={page.href} />
         ),
       )}
       {state.status === 'signed_in' ? (

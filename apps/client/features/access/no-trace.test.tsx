@@ -15,9 +15,15 @@ import { NotificationsScreen } from '../account/notifications-screen';
 import { ShareIntoChatSheet } from '../conversations/share-into-chat-sheet';
 import { StartFromTalkSheet } from '../conversations/start-from-talk-sheet';
 import { StartThreadSheet } from '../conversations/start-thread-sheet';
+import type { TalkLists } from '../conversations/talk-list';
 import { FirstArrivalScreen } from '../explore/first-arrival-screen';
+import { ClearPanel } from '../privacy/clear-panel';
 import { PrivacyScreen } from '../privacy/privacy-screen';
+import { MatchingFacts } from '../rooms/matching-sheet';
+import { PostSheet } from '../rooms/post-sheet';
 import { KeyboardMapSheet } from '../shell/keyboard-map';
+import { SearchResults } from '../talk-search/search-results';
+import { newSearch } from '../talk-search/use-start-search';
 import { VisibilityScreen } from '../visibility/visibility-screen';
 import { without } from './access.fixture';
 
@@ -47,10 +53,10 @@ jest.mock('../../providers/account-scope', () => {
 
 /** How a page names a feature, in any of its words. */
 const NAMES: Readonly<Record<FeatureName, RegExp>> = {
-  reels: /\breels?\b|\bvideos?\b/i,
+  reels: /\breels?\b|\bvideos?\b|\bplayback\b/i,
   universe: /\buniverses?\b|\bplanets?\b|\bsystems?\b|\bworlds?\b|\bvisit(?!@)/i,
   talk: /\btalk\b|\bbanners?\b|\bmessages?\b|\btyping\b/i,
-  threads: /\bthreads? (and|never)\b|\bthreads\b/i,
+  threads: /\ba thread\b(?! in a room)|\bthreads? (and|never)\b|\bthreads\b/i,
   rooms: /\brooms?\b/i,
 };
 /** What stays: it says what is removed from what is stored already, and who sees that a message was read. */
@@ -58,6 +64,8 @@ const STAYS = [
   'Removes your history and universe. Keep and conversations stay.',
   'Removes your account, universe and Keep. Friendships end too.',
   /^Friends see when you’ve read their messages\./,
+  'Your universe: every system, planet and region.',
+  'Your conversations, threads, rooms and messages.',
 ];
 
 const PAGES: Readonly<Record<string, ReactElement>> = {
@@ -66,9 +74,22 @@ const PAGES: Readonly<Record<string, ReactElement>> = {
   Notifications: <NotificationsScreen />,
   Accessibility: <AccessibilityScreen />,
   Privacy: <PrivacyScreen />,
+  'Clear exploration': <ClearPanel />,
   'what friends see': <VisibilityScreen />,
   'the keys': <KeyboardMapSheet visible onClose={jest.fn()} />,
 };
+
+const NO_CHATS = {
+  state: 'ready',
+  failed: false,
+  people: [],
+  threads: [],
+  rooms: [],
+  older: { items: [], hasMore: false, loadingMore: false, failed: false },
+} as unknown as TalkLists;
+const searchOfTalk = (scope: AccountScope) => (
+  <SearchResults lists={NO_CHATS} search={newSearch(scope, undefined)} level={1} />
+);
 
 /** Every sentence of the page, and what a screen reader is told. */
 function said(node: unknown): string[] {
@@ -133,25 +154,50 @@ describe('a hidden feature leaves no trace', () => {
     });
   });
 
-  // In Talk a Scroll is picked to share, and the first page of Explore stands at a start without the server too.
-  it.each<[string, (scope: AccountScope) => ReactElement]>([
-    ['the first page of Explore', () => <FirstArrivalScreen />],
+  // A page of a part that is there can name one that is not, and the first page of Explore stands at a start without the server too.
+  it.each<[FeatureName, string, (scope: AccountScope) => ReactElement]>([
+    ['reels', 'the first page of Explore', () => <FirstArrivalScreen />],
     [
+      'reels',
       'sharing into a chat',
       (scope) => <ShareIntoChatSheet visible scope={scope} name="Ravi" onShare={jest.fn()} onClose={jest.fn()} />,
     ],
-    ['starting a thread from Talk', (scope) => <StartFromTalkSheet visible scope={scope} onClose={jest.fn()} />],
     [
+      'reels',
+      'starting a thread from Talk',
+      (scope) => <StartFromTalkSheet visible scope={scope} onClose={jest.fn()} />,
+    ],
+    [
+      'reels',
       'starting a thread in a chat',
       (scope) => (
         <StartThreadSheet visible scope={scope} roots={[]} peer={friend} onShareFirst={jest.fn()} onClose={jest.fn()} />
       ),
     ],
-  ])('reels: %s', async (_, page) => {
+    [
+      'reels',
+      'posting in a room',
+      (scope) => (
+        <PostSheet
+          visible
+          scope={scope}
+          roomId={friend.personId}
+          working={false}
+          postsPerDay={3}
+          onPost={jest.fn()}
+          onOpenExisting={jest.fn()}
+          onClose={jest.fn()}
+        />
+      ),
+    ],
+    ['universe', 'what matching is', () => <MatchingFacts />],
+    ['threads', 'the search of Talk', searchOfTalk],
+    ['rooms', 'the search of Talk', searchOfTalk],
+  ])('%s: %s', async (feature, _, page) => {
     const named = async (access: AccountAccess) =>
-      (await sentences(page, access)).filter((line) => NAMES.reels.test(line));
+      (await sentences(page, access)).filter((line) => NAMES[feature].test(line));
     expect(await named(without({}))).not.toEqual([]);
-    expect(await named(without({ reels: 'hidden' }))).toEqual([]);
+    expect(await named(without({ [feature]: 'hidden' }))).toEqual([]);
   });
 
   it('is measured against pages that do name each feature to somebody who has it', async () => {

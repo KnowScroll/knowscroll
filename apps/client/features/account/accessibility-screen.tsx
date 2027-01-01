@@ -7,6 +7,7 @@ import { RadioRow } from '../visibility/choice-rows';
 import type { DevicePreferences } from './device-preferences';
 import { SettingsLabel } from './settings-parts';
 import { SettingsPage } from './settings-page';
+import { accessibilityTitle } from './settings-pages';
 
 const MOTION_CHOICES: readonly {
   readonly value: DevicePreferences['motion'];
@@ -41,7 +42,7 @@ export function AccessibilityScreen() {
   const { preferences, update } = useDevicePreferences();
   const shows = useShows();
   return (
-    <SettingsPage title="Accessibility & playback" current="accessibility">
+    <SettingsPage title={accessibilityTitle(shows)} current="accessibility">
       <Text variant="body">Follows your device by default. Changes apply at once.</Text>
       <SettingsLabel>Motion</SettingsLabel>
       <View role="radiogroup" aria-label="Motion" style={{ gap: spacing[2] }}>

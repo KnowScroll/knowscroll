@@ -30,6 +30,7 @@ import { conversationHref } from '../conversations/conversation-links';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { PersonRow } from '../conversations/person-row';
 import type { TalkLists } from '../conversations/talk-list';
+import { Shown, useShows } from '../access/shown';
 import { RoomRow } from '../rooms/room-row';
 import { threadHref } from '../threads/thread-links';
 import { ThreadRow } from '../threads/thread-row';
@@ -157,6 +158,14 @@ function Trouble({ title, line, onAgain }: { title: string; line: string; onAgai
   );
 }
 
+/** What can be found by its name. */
+function useNamedPlaces(): string {
+  const shows = useShows();
+  const threads = shows('words:threads');
+  if (!shows('words:rooms')) return threads ? 'a chat or a thread' : 'a chat';
+  return threads ? 'a chat, a thread or a room' : 'a chat or a room';
+}
+
 /** What a screen reader hears once an answer is there. */
 function summary(state: TalkSearchState, names: number): string {
   const { phase, hits, hasMore } = state;
@@ -187,20 +196,19 @@ export function SearchResults({
   const oneChat = search.within !== undefined;
   const words = searchable(state.typed);
   const names = useNames(lists, oneChat ? undefined : words);
+  const places = useNamedPlaces();
   if (words === undefined)
     return oneChat ? (
       <Words level={level} title="Search this chat" line="Find any message here by its words.">
         <Fact icon="shield">{`${NOT_KEPT} There is no search history.`}</Fact>
       </Words>
     ) : (
-      <Words
-        level={level}
-        title="Search Talk"
-        line="Find a chat, a thread or a room by name, or any message by its words."
-      >
+      <Words level={level} title="Search Talk" line={`Find ${places} by name, or any message by its words.`}>
         <Fact icon="eye">You only find what you can open right now.</Fact>
         <Fact icon="shield">{`${NOT_KEPT} There is no search history.`}</Fact>
-        <Fact icon="house">Rooms are found by name. Messages in rooms aren’t searched yet.</Fact>
+        <Shown part="words:rooms">
+          <Fact icon="house">Rooms are found by name. Messages in rooms aren’t searched yet.</Fact>
+        </Shown>
       </Words>
     );
   const { phase, hits, hasMore } = state;
