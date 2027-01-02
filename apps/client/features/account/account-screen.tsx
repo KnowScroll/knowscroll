@@ -1,6 +1,7 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { AccountScope } from '@knowscroll/client-core';
 import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, destinations, Icon, IconButton, StateBlock } from '@knowscroll/ui';
 import { useAccountAccess } from '../../providers/account-access';
@@ -52,8 +53,8 @@ function AdminRow() {
 }
 
 /** Signed in: who, where, the settings that exist, and the way out of this device. */
-function SignedIn({ email }: { readonly email: string }) {
-  const { state, manager } = useAccountScope();
+function SignedIn({ scope }: { readonly scope: AccountScope }) {
+  const { manager } = useAccountScope();
   const { preferences } = useDevicePreferences();
   const shows = useShows();
   const [busy, setBusy] = useState(false);
@@ -68,8 +69,8 @@ function SignedIn({ email }: { readonly email: string }) {
   };
   return (
     <View style={styles.signedIn}>
-      {state.status === 'signed_in' ? <IdentityCard scope={state.scope} email={email} /> : null}
-      {state.status === 'signed_in' ? <SessionsList scope={state.scope} /> : null}
+      <IdentityCard scope={scope} email={scope.account.email} />
+      <SessionsList scope={scope} />
       <SettingsLabel>Settings</SettingsLabel>
       {SETTINGS_PAGES.filter(({ id }) => shows(`settings:${id}`)).map(({ id, title, description, href }) => (
         <SettingsRow key={id} title={title(shows)} description={description(preferences, shows)} href={href} />
@@ -121,7 +122,7 @@ export function AccountScreen() {
       leading={<IconButton icon="back" label={`Back to ${destination}`} onPress={back} />}
     >
       {state.status === 'signed_in' ? (
-        <SignedIn email={state.scope.account.email} />
+        <SignedIn scope={state.scope} />
       ) : state.status === 'unavailable' ? (
         <StateBlock
           illustration={<PersonTile />}

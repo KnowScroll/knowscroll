@@ -145,11 +145,11 @@ async function opened(
   return {
     markRead,
     /** Talk is read again, as after a live hint, and the banner has come down. */
-    hear: async (next: Partial<Talk>, { settles = true } = {}) => {
+    hear: async (next: Partial<Talk>) => {
       talk = { ...talk, ...next };
       fails = false;
       await act(() => queryClient.invalidateQueries({ queryKey: ['scope', 'test', 'talk'] }));
-      await pass(settles ? 450 : 0);
+      await pass(450);
     },
     /** The server has said that the person has these parts of the app now, and no others. */
     give: async (sights: Parameters<typeof without>[0]) => {

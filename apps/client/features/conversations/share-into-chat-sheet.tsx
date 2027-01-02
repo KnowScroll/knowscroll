@@ -21,10 +21,9 @@ export interface ShareIntoChatSheetProps {
   readonly name: string;
   readonly onShare: (work: ThreadRoot, note: string | undefined) => void;
   readonly onClose: () => void;
-  readonly onGone?: (() => void) | undefined;
 }
 
-function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetProps, 'visible' | 'onGone'>) {
+function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetProps, 'visible'>) {
   const router = useRouter();
   const kept = useKept(scope, true);
   const formats = useFormatWords();
@@ -67,17 +66,10 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
  * room for a note, and only Share sends it. It goes the way every message of the chat goes, so it waits for a connection
  * and can be tried again like one. Opening this tells nobody anything.
  */
-export function ShareIntoChatSheet({ visible, onGone, ...form }: ShareIntoChatSheetProps) {
+export function ShareIntoChatSheet({ visible, ...form }: ShareIntoChatSheetProps) {
   const title = `Share a ${useFormatWords()}`;
   return (
-    <CardSheet
-      visible={visible}
-      label={title}
-      title={title}
-      onClose={form.onClose}
-      onGone={onGone}
-      testID="share-into-chat-sheet"
-    >
+    <CardSheet visible={visible} label={title} title={title} onClose={form.onClose} testID="share-into-chat-sheet">
       <ShareForm {...form} />
     </CardSheet>
   );
