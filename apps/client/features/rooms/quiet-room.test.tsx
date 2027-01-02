@@ -1,10 +1,11 @@
 import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { AccountScope, RoomController, RoomState } from '@knowscroll/client-core';
-import type { RoomDiscussionSummary, RoomView } from '@knowscroll/contracts';
+import type { AccountScope, RoomController } from '@knowscroll/client-core';
+import type { RoomDiscussionSummary } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
 import { QuestionReplyCard } from './quiet-cards';
 import { QuestionsSheet } from './questions-sheet';
+import { id, member, person, roomState, type Member } from './room-fixtures';
 import { TopicCard } from './topic-card';
 
 jest.mock('expo-router', () => ({
@@ -19,13 +20,6 @@ jest.mock('./use-room', () => ({
   useRoomTopics: () => mockTopics.current,
 }));
 
-const id = (n: number) => `0199f100-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-const person = (n: number, name: string) => ({
-  kind: 'person' as const,
-  personId: id(n),
-  handle: `ci.${name.toLowerCase()}`,
-  displayName: name,
-});
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
 
@@ -113,74 +107,6 @@ describe('a question card in General', () => {
 
 // --- leaving a question -------------------------------------------------------------------------
 
-type Member = Extract<RoomView, { status: 'member' }>;
-const memberView = (patch: Partial<Member> = {}): Member => ({
-  version: 'rooms.v1',
-  readId: id(9),
-  scope: { accountId: id(2), privacyEpoch: 1 },
-  status: 'member',
-  room: {
-    roomId: id(1),
-    name: 'Space room',
-    description: 'Stars.',
-    topic: { kind: 'system', id: 'astronomy', label: 'Astronomy' },
-    kind: 'engine',
-    status: 'open',
-  },
-  inhabitants: [
-    {
-      residentId: 'r1',
-      role: 'explainer',
-      colour: 'sun',
-      name: 'Nova',
-      label: 'AI · Explainer',
-      blurb: 'Answers when asked',
-    },
-    {
-      residentId: 'r2',
-      role: 'skeptic',
-      colour: 'lilac',
-      name: 'Halley',
-      label: 'AI · Skeptic',
-      blurb: 'Pushes back on claims',
-    },
-  ],
-  general: {
-    discussionId: id(5),
-    kind: 'general',
-    title: 'General',
-    pinned: false,
-    lastActivityAt: '2026-10-24T08:00:00.000Z',
-    replyCount: 0,
-  },
-  discussions: [],
-  canPost: true,
-  you: { aiLevel: 'lively', notify: 'mentions', keepOut: false },
-  here: { faces: [{ person: person(10, 'Ravi'), you: true }] },
-  memberTotal: 24,
-  sky: { lit: 3, of: 7, state: 'forming', finished: 0 },
-  limits: {
-    asked: { perPersonPerHour: 10, perRoomPerDay: 80 },
-    unprompted: {
-      humanMessagesPerTurn: 3,
-      perHour: 8,
-      turnsPerMessage: 0.34,
-      turnsPerPersonHour: 2,
-      explainerPerHour: 4,
-      skepticPerHour: 3,
-    },
-    feed: { postsPerDay: 3, restHours: 6, memberPostsPerDay: 3 },
-  },
-  ...patch,
-});
-const roomState = (patch: Partial<RoomState> = {}): RoomState => ({
-  phase: 'member',
-  view: undefined,
-  offline: false,
-  working: false,
-  refused: false,
-  ...patch,
-});
 const roomController = (left: unknown = { discussionId: id(30), asked: 'queued' }) =>
   ({
     leaveQuestion: jest.fn(() => Promise.resolve(left)),
@@ -218,7 +144,7 @@ describe('leaving a question', () => {
         waiting: true,
       },
     ];
-    const { onOpen } = await sheet(memberView({ questions: { waiting: 1, replies: [] } }));
+    const { onOpen } = await sheet(member({ questions: { waiting: 1, replies: [] } }));
     expect(screen.getByTestId('questions-count')).toHaveTextContent(/1 QUESTION WAITING/);
     expect(screen.getByText('Asked by Lena')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`question-${id(30)}`));
@@ -226,12 +152,12 @@ describe('leaving a question', () => {
   });
 
   it('says no question is waiting when none is, and shows no number', async () => {
-    await sheet(memberView());
+    await sheet(member());
     expect(screen.getByTestId('questions-count')).toHaveTextContent(/NO QUESTION IS WAITING/);
   });
 
   it('leaves a question with the choices made on it: a resident now and to be told, both on to begin with', async () => {
-    const { controller } = await sheet(memberView());
+    const { controller } = await sheet(member());
     await fireEvent.press(screen.getByTestId('question-compose'));
     expect(screen.getByTestId('question-submit')).toBeDisabled();
     await fireEvent.changeText(screen.getByTestId('question-text'), 'How do astronomers know how far a star is?');
@@ -252,7 +178,7 @@ describe('leaving a question', () => {
   });
 
   it('asks no resident when the asker switches it off, and tells nobody it was asked', async () => {
-    const { controller } = await sheet(memberView(), roomController({ discussionId: id(31), asked: 'not_asked' }));
+    const { controller } = await sheet(member(), roomController({ discussionId: id(31), asked: 'not_asked' }));
     await fireEvent.press(screen.getByTestId('question-compose'));
     await fireEvent.changeText(screen.getByTestId('question-text'), 'What is a light-year, exactly?');
     await fireEvent.press(screen.getByRole('switch', { name: 'Ask Nova to answer now' }));
@@ -267,7 +193,7 @@ describe('leaving a question', () => {
   });
 
   it('never asks a resident for a member who keeps their messages out of what AI reads', async () => {
-    const { controller } = await sheet(memberView({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: true } }));
+    const { controller } = await sheet(member({ you: { aiLevel: 'lively', notify: 'mentions', keepOut: true } }));
     await fireEvent.press(screen.getByTestId('question-compose'));
     await fireEvent.changeText(screen.getByTestId('question-text'), 'What is a light-year, exactly?');
     expect(screen.getByRole('switch', { name: 'Ask Nova to answer now' })).not.toBeChecked();
@@ -277,7 +203,7 @@ describe('leaving a question', () => {
   });
 
   it('opens the question that was left', async () => {
-    const { onOpen } = await sheet(memberView(), roomController({ discussionId: id(32), asked: 'resting' }));
+    const { onOpen } = await sheet(member(), roomController({ discussionId: id(32), asked: 'resting' }));
     await fireEvent.press(screen.getByTestId('question-compose'));
     await fireEvent.changeText(screen.getByTestId('question-text'), 'Why is the night sky dark?');
     await fireEvent.press(screen.getByTestId('question-submit'));
@@ -287,7 +213,7 @@ describe('leaving a question', () => {
   });
 
   it('cannot be started in a room that does not take posts', async () => {
-    await sheet(memberView({ canPost: false }));
+    await sheet(member({ canPost: false }));
     expect(screen.getByTestId('question-compose')).toBeDisabled();
   });
 });

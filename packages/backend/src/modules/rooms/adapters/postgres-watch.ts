@@ -13,7 +13,6 @@ interface Columns {
   duration_ms: number;
   started_by: string | null;
   starts_at: Date | string;
-  stopped_at: Date | string | null;
 }
 
 const COLUMNS = [
@@ -24,7 +23,6 @@ const COLUMNS = [
   'duration_ms',
   'started_by',
   'starts_at',
-  'stopped_at',
 ] as const;
 
 const rowOf = (row: Columns): WatchSessionRow => ({
@@ -35,7 +33,6 @@ const rowOf = (row: Columns): WatchSessionRow => ({
   durationMs: row.duration_ms,
   startedBy: row.started_by,
   startsAt: new Date(row.starts_at),
-  stoppedAt: row.stopped_at === null ? null : new Date(row.stopped_at),
 });
 
 /**

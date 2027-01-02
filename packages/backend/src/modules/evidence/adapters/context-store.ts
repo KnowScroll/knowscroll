@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sql } from 'kysely';
 import { transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
 import { decay } from '../domain/activity.js';
+import { ChannelValuesSchema } from '../domain/interest-rollup.js';
 import { readCells } from './cell-store.js';
 import type {
   ActivityStatistics,
@@ -12,14 +13,6 @@ import type {
 const StatisticsQuery = z.strictObject({
   topicIds: z.array(z.string().min(1).max(160)).max(100),
   evaluatedAt: z.iso.datetime(),
-});
-const ChannelValues = z.strictObject({
-  q: z.number().nonnegative(),
-  L: z.number().nonnegative(),
-  B: z.number().nonnegative(),
-  S: z.number().nonnegative(),
-  H: z.number().nonnegative(),
-  R: z.number().nonnegative(),
 });
 export const readActivityStatistics: ReadActivityStatistics = async (scope, query) => {
   const q = StatisticsQuery.parse(query);
@@ -43,7 +36,7 @@ export const readActivityStatistics: ReadActivityStatistics = async (scope, quer
   );
   return r.rows.map((t) => {
     const factor = decay(new Date(t.evaluated_at).getTime(), Date.parse(q.evaluatedAt));
-    const channels = ChannelValues.parse(t.channel_values);
+    const channels = ChannelValuesSchema.parse(t.channel_values);
     return {
       topicId: t.topic_id,
       activity: t.activity * factor,

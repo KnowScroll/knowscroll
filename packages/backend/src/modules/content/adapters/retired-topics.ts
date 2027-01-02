@@ -4,10 +4,10 @@ import type { Database } from '../../../infrastructure/postgres/database.js';
 type Queryable = Kysely<Database> | Transaction<Database>;
 
 /**
- * Which of these topics are turned down: retired in the catalogue (a release retired the node, as `content topic reject` does and as a
- * plan that stops naming a topic does), or rejected by the owner as a grown topic (the decision is recorded before its release, so a
- * release that was refused still leaves the topic turned down). A topic that waits for a decision is not one of them: its recipes are
- * produced and read as any other's. Shared tables only.
+ * Which of these topics are turned down: retired in the catalogue (a release retired the node, as `content topic
+ * reject` does), or rejected by the owner as a grown topic (the decision is recorded before its release, so a release
+ * that was refused still leaves the topic turned down). A topic that waits for a decision is not one of them: its
+ * recipes are produced and read as any other's. Shared tables only.
  */
 export async function readRetiredTopics(db: Queryable, topicIds: readonly string[]): Promise<ReadonlySet<string>> {
   if (topicIds.length === 0) return new Set();

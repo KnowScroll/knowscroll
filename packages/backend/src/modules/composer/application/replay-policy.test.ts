@@ -371,6 +371,9 @@ describe('policy v3 against v2 (#674, D-420)', () => {
     const { v2, v3 } = run();
     expect(v2.formatAndLanes.formatExploration).toEqual({ possible: 0, drawn: 0 });
     expect(v2.formatAndLanes.otherFormatFirstOffer).toBe(0);
+    // These inputs name what was met only among recent encounters: v3 must read them as v2 does.
+    expect(v3.newContent.alreadyMetFirstOffer).toBe(v2.newContent.alreadyMetFirstOffer);
+    expect(v3.newContent.tiers.last_resort).toBe(v2.newContent.tiers.last_resort);
     expect(v3.formatAndLanes.formatExploration.possible).toBe(300);
     const share = v3.formatAndLanes.formatExploration.drawn / 300;
     expect(share).toBeGreaterThan(0.025);
@@ -384,12 +387,6 @@ describe('policy v3 against v2 (#674, D-420)', () => {
     expect(v3.formatAndLanes.firstOfferKinds.reel + v3.formatAndLanes.firstOfferKinds.scroll).toBe(
       v3.newContent.firstOffers,
     );
-  });
-
-  it('keeps the new-content guarantee: v3 offers nothing the person had met while something unseen exists, as v2', () => {
-    const { v2, v3 } = run();
-    expect(v3.newContent.alreadyMetFirstOffer).toBe(v2.newContent.alreadyMetFirstOffer);
-    expect(v3.newContent.tiers.last_resort).toBe(v2.newContent.tiers.last_resort);
   });
 
   it('counts first offers by retrieval lane, and an input from before lanes under none', () => {

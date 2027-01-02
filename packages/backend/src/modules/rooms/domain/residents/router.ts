@@ -48,9 +48,6 @@ export const WAITS = {
 /** A trigger older than this is no longer worth an answer: the conversation has moved on. */
 export const STALE_AFTER_MS = 30 * MINUTE;
 
-/** The role a trigger asks for. The room's resident of that role is the one that speaks. */
-export const residentFor = (trigger: SpeechTrigger): ResidentRole => roleOfTrigger(trigger);
-
 /** How long a trigger waits before a resident may speak to it. */
 export function waitFor(trigger: SpeechTrigger, onlyAuthorHere: boolean): number {
   const wait =
@@ -194,7 +191,7 @@ function capBroken(
  */
 export function route(facts: RouteFacts): RouteDecision {
   const { trigger, room, after, counts } = facts;
-  const role = residentFor(trigger.kind);
+  const role = roleOfTrigger(trigger.kind);
   if (trigger.decidedBefore) return { kind: 'drop', reason: 'decided' };
   if (!room.open) return { kind: 'drop', reason: 'room_closed' };
   const resident = room.residents.find((candidate) => candidate.role === role);

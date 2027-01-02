@@ -1,7 +1,7 @@
 import { closenessKey, isClosenessScore, type SystemCloseness } from '../library/closeness.js';
 import type { NodeDraft } from './plan-import.js';
 import { isCatalogueQuestion } from './question.js';
-import { digestOfRows } from './snapshot.js';
+import { digestOfRows, newestRevisions } from './snapshot.js';
 import {
   CATALOGUE_LIMITS,
   FORMATION_DEFAULTS,
@@ -172,12 +172,7 @@ interface Book {
 }
 
 function bookOf(rows: ReleaseRows): Book {
-  const newest = new Map<string, RevisionRow>();
-  for (const revision of rows.revisions) {
-    const known = newest.get(revision.nodeId);
-    if (known === undefined || revision.revision > known.revision) newest.set(revision.nodeId, revision);
-  }
-  return { nodes: new Map(rows.nodes.map((node) => [node.nodeId, node])), newest };
+  return { nodes: new Map(rows.nodes.map((node) => [node.nodeId, node])), newest: newestRevisions(rows.revisions) };
 }
 
 const retired = (node: NodeRow | undefined, releaseId: number): boolean =>

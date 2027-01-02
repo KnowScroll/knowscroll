@@ -29,9 +29,6 @@ import { proposeAtGeneration, purposeOf, type RunOwner, type StartedRun } from '
 export const QUICK_ANSWER_SUPPORT_ROLE_ID = 'supply.quick-answer-support';
 export const QUICK_ANSWER_SUPPORT_POLICY_VERSION = 'supply-quick-answer-support.v1';
 
-/** A paid model run and how it ended, so the step that applies the verdict can close it. */
-export type RunEnd = StartedRun;
-
 /** What one check came to. `unchecked` means nothing is known: the checker failed, was refused, or its reply stayed invalid. */
 export type SupportFinding =
   | { readonly kind: 'supported' }
@@ -60,7 +57,7 @@ export interface SupportCheckInput {
  */
 export type QuickAnswerSupportCheck = (input: SupportCheckInput) => Promise<{
   readonly finding: SupportFinding;
-  readonly run: RunEnd;
+  readonly run: StartedRun;
 }>;
 
 /** The sentences of an answer in reading order, each resting on the passages the whole answer cites. */
@@ -74,7 +71,7 @@ export function sentencesOf(draft: Pick<QuickAnswerDraft, 'answer' | 'cites'>): 
  */
 export function findingOf(outcome: ProposeOutcome<Parameters<typeof verdictsOf>[0]>): {
   readonly finding: SupportFinding;
-  readonly end: RunEnd['end'];
+  readonly end: StartedRun['end'];
 } {
   switch (outcome.kind) {
     case 'proposed': {

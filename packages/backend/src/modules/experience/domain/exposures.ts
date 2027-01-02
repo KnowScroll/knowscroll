@@ -8,7 +8,6 @@ export const EXPOSURE_ORIGINS = ['direct', 'composer'] as const;
 
 export type ExposureOrigin = (typeof EXPOSURE_ORIGINS)[number];
 
-/** What an exposure presents. Only Scrolls are opened by this story; Reels arrive with the player. */
 export type ExposureKind = 'reel' | 'scroll';
 
 /** An exposure as the application reads it back. */

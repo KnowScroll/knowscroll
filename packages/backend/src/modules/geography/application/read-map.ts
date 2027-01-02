@@ -9,14 +9,14 @@ import {
 } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../identity/public.js';
 import type { Place } from '../domain/policy.js';
-import { publicPlaceOf, validView } from './apply.js';
+import { publicPlaceOf, publicRoute, validView } from './apply.js';
 import { pinCatalogue } from './catalogue.js';
 import type { GeographyPorts } from './ports.js';
 
 type Result =
   | { readonly kind: 'read'; readonly snapshot: GeographySnapshot }
   | { readonly kind: 'refused'; readonly reason: 'selection_not_found' };
-const sameSelection = (a: ReadGeography['selection'], b: ReadGeography['selection']) =>
+export const sameSelection = (a: ReadGeography['selection'], b: ReadGeography['selection']) =>
   a.kind === b.kind && (a.kind === 'universe' || (b.kind === 'system' && a.systemId === b.systemId));
 
 /**
@@ -73,8 +73,7 @@ export async function readMapAtScale(p: GeographyPorts, scope: PersonalScopeTx, 
       return { kind: 'refused', reason: 'selection_not_found' };
     // Read against the current release: a place stored for a topic a later release retired stays valid (D-419).
     const catalogue = pinCatalogue(await p.catalogue.current());
-    if (!validView({ state: g, ...view }, universeId, catalogue, { subset: true }))
-      return unavailable('temporarily_unavailable');
+    if (!validView({ state: g, ...view }, catalogue, { subset: true })) return unavailable('temporarily_unavailable');
     const objects = [...view.objects].sort((a, b) => a.id.localeCompare(b.id));
     if (cursor !== undefined && (cursorFence || !objects.some((o) => o.id === cursor.afterObjectId)))
       return unavailable('snapshot_expired');
@@ -83,19 +82,7 @@ export async function readMapAtScale(p: GeographyPorts, scope: PersonalScopeTx, 
       aliasesOf = new Map<string, GeographyAlias[]>();
     for (const r of view.routes) {
       const from = idOfKey.get(r.fromKey)!;
-      routesOf.set(from, [
-        ...(routesOf.get(from) ?? []),
-        {
-          id: r.id,
-          kind: 'route',
-          fromObjectId: from,
-          toObjectId: idOfKey.get(r.toKey)!,
-          truthStatus: r.truthStatus,
-          relationRevision: r.relationRevision,
-          originTransitionId: r.originTransitionId,
-          status: r.status,
-        },
-      ]);
+      routesOf.set(from, [...(routesOf.get(from) ?? []), publicRoute(r, from, idOfKey.get(r.toKey)!)]);
     }
     for (const a of view.aliases) aliasesOf.set(a.fromObjectId, [...(aliasesOf.get(a.fromObjectId) ?? []), a]);
     const remaining = objects.filter((o) => !cursor || o.id > cursor.afterObjectId);

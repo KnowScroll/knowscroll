@@ -270,7 +270,6 @@ function evaluate(s: ComposerSnapshot, policy: ComposerPolicy) {
 
 const byKey = (a: EncounterRef, b: EncounterRef) => (refKey(a) < refKey(b) ? -1 : refKey(a) > refKey(b) ? 1 : 0);
 
-/** Compares two numbers for a sort. */
 const byNumber = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -347,9 +346,7 @@ function choose(
     const next = eligible
       .filter((e) => !seen.has(e.explanationUnitId))
       .map((e) => {
-        const redundancy = selection.length
-          ? Math.max(...selection.map((chosen) => similarity(encounter(e), encounter(chosen))))
-          : 0;
+        const redundancy = Math.max(...selection.map((chosen) => similarity(encounter(e), encounter(chosen))));
         return { e, redundancy, mmr: e.score - policy.mmrLambda * redundancy };
       })
       .sort((a, b) => ahead(a.e, b.e) || b.mmr - a.mmr || tie(a.e, b.e))[0];

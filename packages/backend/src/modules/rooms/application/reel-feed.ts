@@ -1,6 +1,6 @@
 import type { LogEvent } from '../../../infrastructure/observability/index.js';
 import type { LibraryReelLimits, ReelFollowOutcome } from '../../content/public.js';
-import { isLive, runsOutOfPatience } from '../domain/reels.js';
+import { runsOutOfPatience } from '../domain/reels.js';
 import type { LibraryReels, LiveReel, ReelEngine, ReelFeedStore } from './reel-ports.js';
 
 export interface ReelFeedPorts {
@@ -71,7 +71,6 @@ export function makeReelFeed(p: ReelFeedPorts): ReelFeed {
       note('gave_up', ended.requests);
       live = live.filter((candidate) => candidate !== request);
     }
-    live = live.filter((request) => isLive(request.state));
 
     for (const request of live.filter((candidate) => candidate.state === 'making')) {
       if (request.attemptId === null) continue;

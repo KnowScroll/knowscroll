@@ -33,7 +33,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
 
   return {
     /**
-     * The invitations that wait for the caller: not lapsed, not answered "not now", and not joined, newest first. A yes the person
+     * The invitations that wait for the caller: not lapsed, not answered "not now", and not joined, oldest first. A yes the person
      * gave while the room waits for a second yes still shows, as "you're in". A room that has since been deleted is not shown. The
      * people who said yes leave out anyone the caller blocked or who blocked the caller, and the count is of those shown; the room says
      * whether it is full, and whether it is closed to the caller because someone in it is in a block with them, without saying who
@@ -47,7 +47,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
           const accountId = await own(scope);
           if (accountId === undefined) return refuse('unavailable');
           const now = p.now();
-          const waiting = (await p.invites.waiting(scope, accountId, now)).filter((invite) =>
+          const waiting = (await p.store.waitingInvites(scope, accountId, now)).filter((invite) =>
             holdsPlace({ invite: factsOf(invite), now }),
           );
           const cards = await p.rooms.cards(scope, [...new Set(waiting.map((invite) => invite.roomId))]);
@@ -150,7 +150,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
           if (plan === 'record' && command.answer === 'yes' && invite.answer === 'no') {
             // A "not now" freed the person's place and they may have been asked elsewhere since: taking it back needs a place.
             const standing = await p.readEngineStanding(scope, accountId);
-            const elsewhere = (await p.invites.waiting(scope, accountId, now)).filter(
+            const elsewhere = (await p.store.waitingInvites(scope, accountId, now)).filter(
               (other) => other.inviteId !== invite.inviteId,
             );
             if (

@@ -148,7 +148,6 @@ function NewPrivateRoomForm({
     void session.loadFriends();
   }, [session]);
   const { create } = state;
-  const locked = create.status === 'creating' || create.status === 'unconfirmed' || create.status === 'created';
   const madeId = create.status === 'created' ? create.roomId : undefined;
   const pending = create.status === 'creating' || create.status === 'unconfirmed';
   useEffect(() => {
@@ -169,13 +168,13 @@ function NewPrivateRoomForm({
       </View>
       <FormField label="Name" value={state.name} maxLength={80} onChange={session.setName} testID="new-room-name" />
       <Field label="Look">
-        <LookPicker kit={state.look} disabled={locked} onChoose={session.setLook} />
+        <LookPicker kit={state.look} disabled={pending} onChoose={session.setLook} />
       </Field>
       <Field label="Invite friends">
         <FriendChecklist
           friends={state.friends}
           selected={state.selected}
-          locked={locked}
+          locked={pending}
           full={state.selected.length >= NEW_PRIVATE_ROOM_FRIENDS_MAX}
           onToggle={session.toggle}
         />

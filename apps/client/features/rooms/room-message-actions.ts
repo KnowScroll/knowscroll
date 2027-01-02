@@ -45,7 +45,7 @@ export function canReplyOrReact(message: RoomMessage): boolean {
   return message.status === 'available' && message.body.kind !== 'topic';
 }
 
-const titleOf = (card: ConversationContentProjection): string | undefined =>
+export const titleOf = (card: ConversationContentProjection): string | undefined =>
   card.status === 'available'
     ? card.metadata.title
     : card.status === 'corrected'
