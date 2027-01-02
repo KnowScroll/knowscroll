@@ -573,7 +573,11 @@ test('Escape closes what is open before it climbs a stop, and the camera history
   // Search is open over the supercluster: Escape puts it away and the stop stays.
   await onStage(page);
   await page.keyboard.press('/');
-  await expect(page.getByRole('searchbox', { name: 'Search your universe' })).toBeVisible();
+  // The field has the focus a moment before the panel listens for Escape. The panel does once it is a dialog and has
+  // answered what was typed.
+  await expect(page.getByRole('dialog', { name: 'Browse', exact: true })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search your universe' }).fill('CI');
+  await expect(page.getByRole('list', { name: 'Search results' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('searchbox', { name: 'Search your universe' })).toHaveCount(0);
   await expect(heading(page, 'CI supercluster B')).toBeVisible();
