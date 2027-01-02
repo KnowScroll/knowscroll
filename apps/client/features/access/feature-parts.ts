@@ -3,47 +3,9 @@ import { content, space } from '@knowscroll/design-tokens';
 import type { Destination } from '@knowscroll/ui';
 import type { SettingsPageEntry } from '../account/settings-pages';
 
-/**
- * A piece of the app that a feature can own: a row, a button, a group of keys, a choice, or a read the app repeats by itself.
- * A part that no feature below owns is always there.
- */
-export type Part =
-  | `settings:${SettingsPageEntry['id']}`
-  | 'keys:universe'
-  | 'keys:talk'
-  | 'keys:rooms'
-  | 'keys:format'
-  | 'keys:video'
-  | 'keys:challenge'
-  | 'keys:moment'
-  | 'banners:chats'
-  | 'banners:invites'
-  | 'share:conversation'
-  | 'share:thread'
-  | 'share:moment'
-  | 'share:challenge'
-  | 'button:your_universe'
-  | 'button:visit'
-  | 'button:visitors'
-  | 'button:format'
-  | 'button:talk'
-  | 'start:thread'
-  | 'start:room'
-  | 'list:reels'
-  | 'play:reels'
-  | 'keep:reels'
-  | 'ask:format'
-  | 'words:reel'
-  | 'words:universe'
-  | 'words:talk'
-  | 'words:threads'
-  | 'words:rooms'
-  | 'read:chats'
-  | 'read:threads'
-  | 'read:rooms'
-  | 'read:matching'
-  | 'read:notices'
-  | 'read:stations';
+/** A page of the settings. Most of them belong to no feature and are always there. */
+type SettingsPart = `settings:${SettingsPageEntry['id']}`;
+type PartKind = 'keys' | 'banners' | 'share' | 'button' | 'start' | 'list' | 'play' | 'keep' | 'ask' | 'words' | 'read';
 
 export interface FeatureParts {
   /** Stays in the bar while the feature is coming, and goes when it is hidden. */
@@ -53,14 +15,14 @@ export interface FeatureParts {
   /** The colour its screens stand on, for the moment in which it is not known yet whether they are there. */
   readonly ground: string;
   /** There only while the person has the feature. */
-  readonly parts: readonly Part[];
+  readonly parts: readonly (SettingsPart | `${PartKind}:${string}`)[];
 }
 
 /**
  * The one registry of feature control in the app (#1132, D-522): what goes with each feature. The lists, buttons and reads ask for
  * their own part (`shown.tsx`) and the navigators for their screens (`screen-gate.tsx`), so no screen knows a feature's name.
  */
-export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
+export const FEATURE_PARTS = {
   reels: {
     screens: ['/reel/[assetId]'],
     ground: space.s0,
@@ -116,7 +78,13 @@ export const FEATURE_PARTS: Readonly<Record<FeatureName, FeatureParts>> = {
       'words:rooms',
     ],
   },
-};
+} as const satisfies Readonly<Record<FeatureName, FeatureParts>>;
+
+/**
+ * A piece of the app that a feature owns: a row, a button, a group of keys, a choice, or a read the app repeats by itself. The names
+ * come from the registry, so a screen cannot ask for one that no feature has.
+ */
+export type Part = SettingsPart | (typeof FEATURE_PARTS)[FeatureName]['parts'][number];
 
 /** The address of a route file or a navigator's route name: groups like `(tabs)`, `index` and `_layout` are not part of it. */
 export const screenAddress = (route: string): string =>
