@@ -1,6 +1,6 @@
 import { EmergingUniverseSchema } from '@knowscroll/contracts';
-import { apiProblem } from './api-client';
 import type { AccountScope } from './account-scope';
+import { readFailureReason } from './read-failure';
 
 /** One unlabelled cue: recent reading is gathering toward a system that is not established yet. */
 export interface DustCue {
@@ -13,14 +13,6 @@ export type DustRead =
       readonly status: 'unavailable';
       readonly reason: 'network' | 'authority' | 'invalid' | 'temporarily_unavailable';
     };
-
-const AUTHORITY_CODES = [
-  'UNAUTHENTICATED',
-  'FORBIDDEN',
-  'SCOPE_MISMATCH',
-  'PRIVACY_EPOCH_CHANGED',
-  'UNIVERSE_UNAVAILABLE',
-];
 
 /**
  * Reads the dust cues of this account's universe (`POST /v1/universe/emerging/read`).
@@ -48,13 +40,6 @@ export async function readDustCues(scope: AccountScope, signal?: AbortSignal): P
       geographyRevision: parsed.data.geography.revision,
     };
   } catch (error) {
-    const problem = apiProblem(error);
-    if (problem) {
-      return {
-        status: 'unavailable',
-        reason: AUTHORITY_CODES.includes(problem.code) ? 'authority' : 'temporarily_unavailable',
-      };
-    }
-    return { status: 'unavailable', reason: error instanceof TypeError ? 'network' : 'invalid' };
+    return { status: 'unavailable', reason: readFailureReason(error) };
   }
 }

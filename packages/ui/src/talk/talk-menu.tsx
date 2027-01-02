@@ -54,7 +54,6 @@ export interface MenuRowProps {
   readonly testID?: string;
 }
 
-/** One action of the menu: a 48 px row with its icon and, on a keyboard, its key. */
 export function MenuRow({
   icon,
   label,

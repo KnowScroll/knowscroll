@@ -81,10 +81,12 @@ test('chosen specs keep exactly their tests, and a chosen spec without tests is 
 });
 
 test('as many machines as the time asks for, never more than allowed or than there is to share', () => {
-  assert.equal(machinesFor(tests, times, 60, 8), 3);
-  assert.equal(machinesFor(tests, times, 10, 8), 8);
-  assert.equal(machinesFor(tests, times, 1000, 8), 1);
-  assert.equal(machinesFor(tests.slice(0, 1), times, 10, 8), 1);
+  assert.equal(machinesFor(tests, times, 1, 60, 8), 3);
+  assert.equal(machinesFor(tests, times, 1, 10, 8), 8);
+  assert.equal(machinesFor(tests, times, 1, 1000, 8), 1);
+  assert.equal(machinesFor(tests.slice(0, 1), times, 1, 10, 8), 1);
+  // Two workers do them in half the time, so half as many machines are done as soon.
+  assert.equal(machinesFor(tests, times, 2, 60, 8), 2);
 });
 
 test('a lost, doubled or foreign test is refused', () => {

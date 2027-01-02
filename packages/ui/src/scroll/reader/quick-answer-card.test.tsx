@@ -30,7 +30,6 @@ const answered: QuickAnswerView = {
   phase: 'answered',
   question: 'Why does it keep pointing?',
   answer: 'Nothing turns the axis during a year.',
-  covered: true,
   canMakeScroll: true,
 };
 

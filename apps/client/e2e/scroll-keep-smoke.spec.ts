@@ -86,7 +86,8 @@ test('Share is never a dead button: at the end of a Scroll it shares the whole S
   await expect(dock(page).getByRole('button', { name: 'Share a moment' })).toBeEnabled();
   await page.getByRole('group', { name: 'Scroll reader' }).focus();
   await page.keyboard.press('End');
-  await expect(page.getByTestId('end-plate')).toBeVisible();
+  // On the way there the button names the whole Scroll at every stop that cannot be a moment.
+  await expect(page.getByTestId('end-plate')).toBeInViewport();
   // A moment is one stop, and the end is none: the button is still live, and its name says what it will share.
   const share = dock(page).getByRole('button', { name: 'Share this Scroll' });
   await expect(share).toBeEnabled();

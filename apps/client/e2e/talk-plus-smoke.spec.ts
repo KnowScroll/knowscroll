@@ -1,7 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
-import { sheetSettled } from './sheet-settled';
 import { openPair, pairWorld } from './talk-pair-fixture';
 
 /**
@@ -16,7 +15,6 @@ const menu = (page: Page) => page.getByRole('menu', { name: 'Share or start' });
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
 
 async function seriousViolations(page: Page) {
-  await sheetSettled(page);
   const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
   return violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
