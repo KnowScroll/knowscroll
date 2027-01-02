@@ -71,11 +71,11 @@ async function withJobs({ id, status, conclusion }) {
 
 /**
  * The newest run for the pull request itself: a run by hand on the same commit, or one of another pull request with the same
- * head, does not test this merge. GitHub names no pull request for a run that comes from a fork.
+ * head, does not test this merge. GitHub names no pull request for a run that comes from a fork, so a fork is never green here.
  */
 async function readRun(number, head) {
   const runs = await runsOf('checks.yml', `event=pull_request&head_sha=${head}`);
-  const newest = runs.find(({ pull_requests: pulls }) => pulls.length === 0 || pulls.some((pull) => pull.number === number));
+  const newest = runs.find(({ pull_requests: pulls }) => pulls.some((pull) => pull.number === number));
   return newest ? withJobs(newest) : null;
 }
 
