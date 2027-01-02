@@ -1,3 +1,4 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FRIEND_TYPING_HINT_MS, PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
 import { ACCESS_QUERY_KEY, connectScopeSocket } from './account-scope-socket';
@@ -228,6 +229,28 @@ describe('the scope socket and what the account may use (#1132)', () => {
     expect(subscribed?.args[0]).toMatchObject({ scope: { kind: 'universe' } });
     (subscribed?.args[1] as (ack: object) => void)({ ok: true, revision: 5 });
     expect(old()).toEqual([true, true]);
+    connection.close();
+  });
+
+  it('reads it again at a resync also while the first answer is on its way, which may be from before the change', async () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const answers: ((value: string) => void)[] = [];
+    const access = new QueryObserver(scope.queryClient, {
+      queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
+      queryFn: () => new Promise<string>((resolve) => answers.push(resolve)),
+    });
+    const stop = access.subscribe(() => undefined);
+    expect(answers).toHaveLength(1);
+
+    fake.handlers.get(socketEvents.scopeResync)?.();
+    answers[0]!('before the change');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answers).toHaveLength(2);
+    answers[1]!('after it');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('after it');
+    stop();
     connection.close();
   });
 });

@@ -123,9 +123,12 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
         });
       }
   };
-  const accessHash = hashKey(scope.queryKey(...ACCESS_QUERY_KEY));
+  const accessKey = scope.queryKey(...ACCESS_QUERY_KEY);
+  const accessHash = hashKey(accessKey);
   const refresh = (what: 'everything' | 'universe' | 'inbox') => {
     if (!scope.active) return;
+    // A first read that is still running would be taken as the new one, and its answer can be from before the change.
+    if (what === 'everything') void scope.queryClient.cancelQueries({ queryKey: accessKey });
     void scope.queryClient.invalidateQueries({
       queryKey: what === 'inbox' ? scope.queryKey(TALK_QUERY_KEY) : scope.queryKey(),
       ...(what === 'universe' ? { predicate: ({ queryHash }) => queryHash !== accessHash } : {}),
