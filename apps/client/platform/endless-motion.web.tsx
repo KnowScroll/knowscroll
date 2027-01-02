@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type ComponentRef } from 'react';
 import { View } from 'react-native';
+import { watchView } from '@knowscroll/ui';
 import type { EndlessMotion as NativeEndlessMotion } from './endless-motion';
 import type { LoopFrame, LoopPace } from './loop-motion';
 
@@ -20,8 +21,10 @@ function keyframeOf({ at, opacity, translateX, translateY, scale }: LoopFrame): 
 
 /**
  * The same loop as the browser's own animation: React Native Web's `Animated` would run it in JavaScript, at every frame.
- * Out of sight it waits, and goes on from the same place when it is seen again. A browser that cannot animate shows the still
- * frame, and one that cannot tell what is in sight lets the loop run.
+ * Out of sight it rests, and when it is seen again it is where it would have been, so loops that began together stay together.
+ * A browser that cannot animate shows the still frame, and one that cannot tell what is in sight lets the loop run.
+ *
+ * What is watched is the parent, which stands still: give each motion a parent of its own.
  */
 export function EndlessMotion({ motion, still, style, testID, children }: ComponentProps<typeof NativeEndlessMotion>) {
   const moved = useRef<ComponentRef<typeof View>>(null);
@@ -35,14 +38,14 @@ export function EndlessMotion({ motion, still, style, testID, children }: Compon
       easing: EASING[motion.pace],
       iterations: Infinity,
     });
-    if (typeof IntersectionObserver === 'undefined') return () => animation.cancel();
-    const sight = new IntersectionObserver((changes) => {
-      if (changes.at(-1)?.isIntersecting === true) animation.play();
+    const began = document.timeline.currentTime;
+    const leave = watchView(element.parentElement as HTMLElement, (inView) => {
+      // A start time also sets an animation going that rests.
+      if (inView) animation.startTime = began;
       else animation.pause();
     });
-    sight.observe(element);
     return () => {
-      sight.disconnect();
+      leave();
       animation.cancel();
     };
   }, [motion, still]);

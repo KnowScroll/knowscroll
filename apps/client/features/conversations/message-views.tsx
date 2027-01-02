@@ -21,8 +21,8 @@ import {
   useTalkTheme,
 } from '@knowscroll/ui';
 import { EndlessMotion } from '../../platform/endless-motion';
-import type { LoopMotion } from '../../platform/loop-motion';
 import { bigEmoji } from '../../providers/emoji';
+import { RIPPLE_MOTION } from './ripple-motion';
 import { useChatSides } from './use-chat-sides';
 import { WorkPaper } from './work-card';
 
@@ -101,21 +101,12 @@ export function AwayDivider() {
   );
 }
 
-const RIPPLE: LoopMotion = {
-  duration: 1600,
-  pace: 'slows',
-  frames: [
-    { at: 0, opacity: 0.6, scale: 1 },
-    { at: 1, opacity: 0, scale: 2.6 },
-  ],
-};
-
 /** The dot of the line: a still core with one ring that spreads and fades; under reduced motion the ring holds still. */
 function RippleDot({ colour }: { readonly colour: string }) {
   const { reducedMotion } = useDisplay();
   return (
     <View style={styles.dotBox} aria-hidden testID="new-since-dot">
-      <EndlessMotion motion={RIPPLE} still={reducedMotion} style={[styles.dotRing, { borderColor: colour }]} />
+      <EndlessMotion motion={RIPPLE_MOTION} still={reducedMotion} style={[styles.dotRing, { borderColor: colour }]} />
       <View style={[styles.dotCore, { backgroundColor: colour }]} />
     </View>
   );

@@ -23,14 +23,12 @@ function styleOf(frames: readonly LoopFrame[], progress: Animated.Value) {
   const translateX = through('translateX');
   const translateY = through('translateY');
   const scale = through('scale');
-  return {
-    ...(opacity === undefined ? {} : { opacity }),
-    transform: [
-      ...(translateX === undefined ? [] : [{ translateX }]),
-      ...(translateY === undefined ? [] : [{ translateY }]),
-      ...(scale === undefined ? [] : [{ scale }]),
-    ],
-  };
+  const transform = [
+    ...(translateX === undefined ? [] : [{ translateX }]),
+    ...(translateY === undefined ? [] : [{ translateY }]),
+    ...(scale === undefined ? [] : [{ scale }]),
+  ];
+  return { ...(opacity === undefined ? {} : { opacity }), ...(transform.length === 0 ? {} : { transform }) };
 }
 
 /**

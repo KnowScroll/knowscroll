@@ -1,4 +1,4 @@
-import { Animated } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { EndlessMotion } from './endless-motion';
 import type { LoopMotion, LoopPace } from './loop-motion';
@@ -46,6 +46,18 @@ describe('an endless motion on a phone', () => {
     await render(<EndlessMotion motion={{ ...motion, pace }} still={false} style={undefined} />);
     const easing = timing.mock.calls[0]?.[1].easing;
     expect([0, 0.25, 0.5, 0.75, 1].map((t) => Number(easing?.(t).toFixed(4)))).toEqual(curve);
+  });
+
+  it('has no transform when only the opacity changes, as an empty one is not nothing', async () => {
+    const fades = {
+      ...motion,
+      frames: [
+        { at: 0, opacity: 1 },
+        { at: 1, opacity: 0 },
+      ],
+    };
+    await render(<EndlessMotion motion={fades} still={false} style={undefined} testID="moved" />);
+    expect(StyleSheet.flatten(screen.getByTestId('moved').props.style as object)).toEqual({ opacity: 1 });
   });
 
   it('stands still in its own style under reduced motion, also when that is switched on later', async () => {

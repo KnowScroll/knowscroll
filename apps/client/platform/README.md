@@ -56,7 +56,7 @@ not be disposed merely because their view unmounted.
 
 [endless-motion.tsx](endless-motion.tsx) moves something in a loop that never ends (the dot of "New since you were here", the
 motif of a room). Native runs it on the native driver; the web sibling hands it to the browser as its own animation,
-because `Animated` on the web is JavaScript at every frame, and lets it wait while it is out of sight.
+because `Animated` on the web is JavaScript at every frame, and lets it rest while it is out of sight, without falling behind.
 
 Run `pnpm --filter @knowscroll/client exec jest --ci --runInBand platform` from the repository
 root for the adapter fixtures. Hosted web export/browser checks exercise actual `.web` resolution;

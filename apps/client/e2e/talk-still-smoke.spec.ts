@@ -40,8 +40,13 @@ test('a chat with something new asks for no animation frame once it stands still
   const dot = page.getByTestId('new-since-dot');
   await expect(dot).toBeInViewport();
   await expect.poll(() => framesAsked(page)).toBe(0);
-  const turned = () =>
-    dot.evaluate((node) => node.getAnimations({ subtree: true }).map(({ currentTime }) => Number(currentTime)));
-  const [before = Infinity] = await turned();
-  await expect.poll(async () => (await turned())[0]).toBeGreaterThan(before);
+  /** What is drawn of the ring, the dot's first part: how strong it is and how wide. */
+  const ring = () =>
+    dot.evaluate((node) => {
+      const { opacity, transform } = getComputedStyle(node.firstElementChild!);
+      return { opacity, transform };
+    });
+  const before = await ring();
+  await expect.poll(async () => (await ring()).opacity).not.toBe(before.opacity);
+  await expect.poll(async () => (await ring()).transform).not.toBe(before.transform);
 });
