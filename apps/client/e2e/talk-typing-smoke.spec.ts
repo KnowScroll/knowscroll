@@ -1,6 +1,7 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { FRIEND_TYPING_LASTS_MS } from '@knowscroll/contracts';
+import { closesItsPages } from './closes-its-pages';
 import { livePair } from './live-fixture';
 import { openPair, pairConversation, pairWorld, type Who } from './talk-pair-fixture';
 
@@ -28,6 +29,8 @@ async function two(browser: Browser) {
 }
 const dotsOn = (page: Page) => page.getByTestId('friend-typing').getByTestId('typing-dot');
 const boxOf = (page: Page, name: string) => page.getByRole('textbox', { name: `Message ${name} fixture` });
+
+closesItsPages();
 
 test('a friend sees dots while you write, and your message takes their place', async ({ browser }) => {
   const { live, asha, ravi } = await two(browser);

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { closesItsPages } from './closes-its-pages';
 import { openParty, partyWorld, type PartyWorld, type Who } from './thread-party-fixture';
 import { openThreadCard, threadPanel } from './thread-screen-page';
 
@@ -51,6 +52,8 @@ const violations = async (page: Page) =>
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Invite to CI series' });
 const inviteSent = (world: PartyWorld) => world.calls.filter(({ path }) => path === '/v1/social/threads/invite');
+
+closesItsPages();
 
 for (const appearance of ['dark', 'light'] as const)
   test(`a friend who is invited later sees who asks and nothing that was said, joins, and reads everything, in ${appearance}`, async ({

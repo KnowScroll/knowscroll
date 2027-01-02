@@ -1,5 +1,6 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
+import { closesItsPages } from './closes-its-pages';
 import { encounterFixture, readCover } from './encounter-fixture';
 import { livePair } from './live-fixture';
 import { openTalkList, serveTalkList } from './talk-list-fixture';
@@ -50,6 +51,8 @@ async function at(page: Page, address: string, viewport = phone) {
     },
   };
 }
+
+closesItsPages();
 
 test('a friend writes while you are elsewhere: the banner says who and what, and a tap opens the chat', async ({
   page,

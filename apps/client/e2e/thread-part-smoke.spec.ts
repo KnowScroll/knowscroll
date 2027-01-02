@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AxeBuilder } from './axe';
 import { expect, test, type Page } from '@playwright/test';
+import { closesItsPages } from './closes-its-pages';
 import { id } from './encounter-fixture';
 import { openParty, partyAddress, partyWorld, type PartyWorld } from './thread-party-fixture';
 import { isPlaying, nextPart, openThreadCard, partOpener, partSheet, playing, threadPanel } from './thread-screen-page';
@@ -65,6 +66,8 @@ function started(options: Parameters<typeof partyWorld>[0] = {}) {
   world.setPlace('ravi', 2, 'on');
   return world;
 }
+
+closesItsPages();
 
 for (const look of ['dark', 'light'] as const)
   test(`a part’s row opens its sheet, which says who is there and reads it (${look})`, async ({ page }) => {

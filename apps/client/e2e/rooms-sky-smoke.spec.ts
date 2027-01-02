@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { closesItsPages } from './closes-its-pages';
 import { id } from './encounter-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { FACES, channelList, room, roomFixture } from './rooms-fixture';
@@ -40,6 +41,8 @@ const VIEWPORTS = [
   { name: 'desktop', size: { width: 1440, height: 900 } },
 ] as const;
 const scope = { accountId: id(1), privacyEpoch: 1 };
+
+closesItsPages();
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
