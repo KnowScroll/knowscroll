@@ -26,8 +26,6 @@ export function activityChanges(facts: FormationFacts): ActivityChange[] {
     const state = activityFor(facts, place);
     if (!state || (place.activity.availability === 'available' && place.activity.state === state)) continue;
     const proof = proofSupports(facts, place);
-    // A change with nothing to cite is not a change the rules can prove: the place keeps what it has.
-    if (!proof.length) continue;
     changes.push({ kind: 'set_activity', objectId: place.id, state, supportRefs: proof.map((support) => support.ref) });
   }
   return changes;

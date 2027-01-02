@@ -93,7 +93,6 @@ const candidateOf = (row: CandidateDbRow): Candidate => ({
 export const fitsTable = (url: string): boolean =>
   url.length <= TOPIC_GROWTH_POLICY.addressMax && /^https:\/\/[a-z0-9.-]+\//u.test(url);
 
-/** The hosts and paths a page's address is stored by: its host. */
 export const hostOf = (url: string): string => new URL(url).hostname;
 
 /** The refusals of a fetch that may pass: the network's, not the page's. A source that met one is read again after a day. */

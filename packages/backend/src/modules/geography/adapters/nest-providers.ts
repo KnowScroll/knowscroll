@@ -495,7 +495,7 @@ export function waitingMapProviders(t: { readonly workerConfig: symbol }) {
     },
   ];
 }
-/** The scheduled quiet sweep (D-104). It reads state rows only and hands each due universe to its settle. */
+/** The scheduled quiet sweep (D-104): finds the due places and hands each universe's to its settle. */
 export function quietSweepProviders(t: {
   readonly database: symbol;
   readonly boss: symbol;

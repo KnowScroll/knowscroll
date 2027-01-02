@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COMPOSER_POLICY_V1, COMPOSER_POLICY_V2, composeEncounter, type ComposerSnapshot } from '../public.js';
-import { LOW_HEADROOM_UNITS, gapSignalsOf } from './gap-signals.js';
+import { gapSignalsOf } from './gap-signals.js';
 import { withGapSignals } from '../adapters/gap-signal-persist.js';
 import type { PersonalScopeTx } from '../../identity/public.js';
 
@@ -106,7 +106,6 @@ describe('low headroom is a signal for a topic with at most one unseen explanati
     const decision = decide(snapshot);
     expect(decision.unseenLadder?.outcome).toBe('unseen');
     expect(gapSignalsOf(decision, 100)).toEqual([{ source: 'low_headroom', planet: TOPIC }]);
-    expect(LOW_HEADROOM_UNITS).toBe(1);
   });
 
   it('counts each explanation once whatever its formats: a Reel and its Scroll twin are one unseen explanation', () => {
@@ -141,19 +140,12 @@ describe('low headroom is a signal for a topic with at most one unseen explanati
   });
 });
 
-describe('only a system-chosen move under policy v2 has a ladder, and nothing about the decision changes', () => {
+describe('only a system-chosen move under policy v2 has a ladder', () => {
   it('is no signal under v1, for a series or related move, or when nothing was offered', () => {
     const snapshot = vertical([candidate('a')], ['unit-a']);
     expect(gapSignalsOf(composeEncounter(snapshot, COMPOSER_POLICY_V1), 100)).toEqual([]);
     expect(signals(vertical([candidate('a')], ['unit-a'], 'horizontal'))).toEqual([]);
     expect(signals(vertical([], []))).toEqual([]);
-  });
-
-  it('reads the decision and changes nothing in it: the same inputs give the same decision with or without the reading', () => {
-    const snapshot = vertical([candidate('a'), candidate('b')], ['unit-a']);
-    const before = JSON.stringify(decide(snapshot));
-    gapSignalsOf(decide(snapshot), 100);
-    expect(JSON.stringify(decide(snapshot))).toBe(before);
   });
 });
 

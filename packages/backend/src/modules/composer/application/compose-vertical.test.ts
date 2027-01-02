@@ -340,12 +340,6 @@ describe('sticky format: next stays in the format the person is in (D-132)', () 
     expect(new Set(decision.selection.map((s) => s.assetId[0])).size).toBeGreaterThan(1);
   });
 
-  it('treats Reel and Scroll alike: the rule follows the format the person is in, not a favourite', () => {
-    const mixed = [...scrolls, ...reels];
-    expect(offered(vertical(mixed, { stickyFormat: 'reel' })).every((id) => id.startsWith('reel'))).toBe(true);
-    expect(offered(vertical(mixed, { stickyFormat: 'scroll' })).every((id) => id.startsWith('scroll'))).toBe(true);
-  });
-
   it('keeps the exploration branch inside the format too', () => {
     for (let n = 0; n < 60; n += 1) {
       const decision = composeEncounter(

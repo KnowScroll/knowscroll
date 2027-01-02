@@ -24,7 +24,6 @@ describe('interest with shrinkage toward the system and the person (v3)', () => 
   it('scores a topic met once above one never met, where v0 to v2 scored it below', () => {
     // One fully read Scroll is an activity of about 0.6. Old: 0.6 / 1.6 = 0.375, below the unknown 0.5.
     const once = shrunkInterest(INTEREST, { ...NOTHING, topicActivity: 0.6 });
-    expect(0.6 / (1 + 0.6)).toBeLessThan(0.5);
     expect(once).toBeGreaterThan(shrunkInterest(INTEREST, NOTHING));
   });
 
@@ -124,8 +123,6 @@ describe('format fit by hierarchical shrinkage: topic, system, person, then a du
     // The same person qualified 1 of 10 Scrolls there: the Scroll fit goes the other way.
     const scroll = hierarchicalFormatFit(FORMAT, { person: counts(1, 10), system: counts(1, 10) }, PRIOR);
     expect(scroll).toBeLessThan(PRIOR - 0.1);
-    // The one pooled estimate v0 had for this topic ((1 + 0) / (2 + 0)) knows nothing of either.
-    expect((1 + 0) / (2 + 0)).toBe(0.5);
   });
 
   it('lets evidence of the person overall inform a system they have no row for, more weakly than the system’s own', () => {

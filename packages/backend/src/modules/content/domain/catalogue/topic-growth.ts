@@ -190,7 +190,6 @@ export function offeredSystems(
   snapshot: CatalogueSnapshot,
   pageText: string,
   maxTopics: number,
-  limit: number = TOPIC_GROWTH_POLICY.systemsOffered,
 ): readonly OfferedSystem[] {
   const wanted = tokensOf(pageText);
   const withRoom = snapshot
@@ -207,12 +206,12 @@ export function offeredSystems(
       return [{ system, topics, shared, at }];
     });
   const chosen =
-    withRoom.length <= limit
+    withRoom.length <= TOPIC_GROWTH_POLICY.systemsOffered
       ? withRoom
       : withRoom
           .filter((entry) => entry.shared > 0)
           .sort((a, b) => b.shared - a.shared || a.at - b.at)
-          .slice(0, limit);
+          .slice(0, TOPIC_GROWTH_POLICY.systemsOffered);
   return chosen.map((entry) => ({
     id: entry.system.id,
     label: entry.system.label,

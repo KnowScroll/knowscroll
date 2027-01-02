@@ -140,7 +140,7 @@ export function facetLabel(topicLabel: string, facetLabelText: string): string {
   return `${topicLabel}: ${lowerFirst(facetLabelText)}`;
 }
 
-function newestRevisions(rows: readonly RevisionRow[]): Map<string, RevisionRow> {
+export function newestRevisions(rows: readonly RevisionRow[]): Map<string, RevisionRow> {
   const newest = new Map<string, RevisionRow>();
   for (const row of rows) {
     const known = newest.get(row.nodeId);
