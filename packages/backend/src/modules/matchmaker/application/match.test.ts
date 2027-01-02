@@ -70,6 +70,7 @@ function world(
   options: { covered?: (topic: string) => boolean; pool?: readonly Person[] } = {},
 ): World {
   const byUniverse = new Map(people.map((p) => [universe(p), p]));
+  const byAccount = new Map(people.map((p) => [account(p), p]));
   const visits: string[] = [];
   const actors: PersonalAuthority['actor'][] = [];
   const poolReads = { count: 0 };
