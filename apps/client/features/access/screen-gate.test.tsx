@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -14,6 +14,8 @@ jest.mock('./load-closed-screen', () => ({
 }));
 let mockLooked = true;
 let mockRecording: { policy?: { on: boolean } } = { policy: { on: true } };
+const mockRefresh = jest.fn();
+let mockReached = true;
 const mockScroll = jest.fn<Promise<{ scroll: { assetId: string } | null }>, []>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
@@ -33,7 +35,10 @@ jest.mock('../../providers/account-scope', () => {
     recording: { subscribe: () => () => undefined, getState: () => mockRecording },
   };
   return {
-    useAccountScopeIfPresent: () => ({ state: { status: 'signed_in', scope } }),
+    useAccountScopeIfPresent: () => ({
+      state: mockReached ? { status: 'signed_in', scope } : { status: 'unavailable' },
+      manager: { refresh: mockRefresh },
+    }),
     useAccountInitial: () => undefined,
   };
 });
@@ -69,6 +74,7 @@ async function show(
 beforeEach(() => {
   jest.clearAllMocks();
   mockRecording = { policy: { on: true } };
+  mockReached = true;
 });
 
 describe('a screen that belongs to a feature', () => {
@@ -159,6 +165,33 @@ describe('a Reel link without Reels', () => {
     mockScroll.mockResolvedValue({ scroll: null });
     await show(without({ reels: 'hidden' }), reel, root);
     expect(await screen.findByText("This page isn't here")).toBeOnTheScreen();
+  });
+
+  it('says that the server cannot be reached, not that there is no such page, and leads on once it can', async () => {
+    mockReached = false;
+    mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
+    const then = await show(without({ reels: 'hidden' }), reel, root);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getByText("Can't reach KnowScroll")).toBeOnTheScreen();
+    expect(mockRefresh).toHaveBeenCalled();
+    mockReached = true;
+    await then(without({ reels: 'hidden' }));
+    expect(await screen.findByText('led to /scroll/s1')).toBeOnTheScreen();
+  });
+
+  it('asks for the Scroll again by itself when the connection is lost on the way', async () => {
+    mockScroll.mockRejectedValue(new TypeError('no connection'));
+    await show(without({ reels: 'hidden' }), reel, root);
+    expect(await screen.findByText("Can't reach KnowScroll")).toBeOnTheScreen();
+    mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
+    await act(() => (onlineManager.setOnline(false), onlineManager.setOnline(true)));
+    expect(await screen.findByText('led to /scroll/s1')).toBeOnTheScreen();
+  });
+
+  it('has a way back on the page that says Reels are coming, also when the server cannot be reached', async () => {
+    mockReached = false;
+    await show(without({ reels: 'coming' }), reel, root);
+    expect(await screen.findByRole('link', { name: 'Back to Explore' })).toBeOnTheScreen();
   });
 
   it('offers the Scroll on the page that says Reels are coming, and leaves the line out when there is none', async () => {
