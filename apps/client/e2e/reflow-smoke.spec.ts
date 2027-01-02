@@ -105,15 +105,22 @@ async function doubleText(page: Page) {
   await expect.poll(sizes).toBeGreaterThan(before * 1.2);
 }
 
-const routes = ['/saved', '/conversations', '/account', '/account/privacy', '/friends'] as const;
+/** Each route with a text only it shows: the page that says KnowScroll can't be reached has a main part and a text too. */
+const routes = [
+  ['/saved', 'Nothing kept yet'],
+  ['/conversations', 'No chats yet'],
+  ['/account', 'Signed in as'],
+  ['/account/privacy', 'Clear exploration'],
+  ['/friends', 'Add a friend'],
+] as const;
 
 for (const size of sizes) {
   test(`signed-in routes reflow on ${size.label}`, async ({ page }) => {
     await signedInAccount(page);
     await page.setViewportSize(size);
-    for (const route of routes) {
+    for (const [route, text] of routes) {
       await page.goto(route);
-      await expect(page.getByRole('main')).toBeVisible();
+      await expect(page.getByRole('main')).toContainText(text);
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       expect(await overflow(page), route).toEqual({ sideways: 0, clipped: [], overlapping: [] });
     }
@@ -123,9 +130,9 @@ for (const size of sizes) {
 test('signed-in routes keep their text inside the window with every text doubled', async ({ page }) => {
   await signedInAccount(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of routes) {
+  for (const [route, text] of routes) {
     await page.goto(route);
-    await expect(page.getByRole('main')).toBeVisible();
+    await expect(page.getByRole('main')).toContainText(text);
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await doubleText(page);
     expect(await overflow(page), `${route} at 200% text`).toEqual({ sideways: 0, clipped: [], overlapping: [] });
