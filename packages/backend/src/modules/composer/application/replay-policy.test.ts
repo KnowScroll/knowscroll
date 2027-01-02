@@ -242,6 +242,15 @@ describe('new content: repeats, already met, tiers and places (#674)', () => {
     };
   };
 
+  it('compares v0, v1, v2 and v3 by default, v3 last so it reads against v2', () => {
+    expect(DEFAULT_VARIANTS.map((v) => v.label)).toEqual([
+      'composer-policy.v0',
+      'composer-policy.v1',
+      'composer-policy.v2',
+      'composer-policy.v3',
+    ]);
+  });
+
   it('shows v2 giving the unseen Scroll where the stored decisions and v0 and v1 gave one the person had met', () => {
     const replay = startPolicyReplay(DEFAULT_VARIANTS, systemOf);
     for (const seed of seeds) replay.add(stored(asHistory(storedInput(seed))));
@@ -362,6 +371,9 @@ describe('policy v3 against v2 (#674, D-420)', () => {
     const { v2, v3 } = run();
     expect(v2.formatAndLanes.formatExploration).toEqual({ possible: 0, drawn: 0 });
     expect(v2.formatAndLanes.otherFormatFirstOffer).toBe(0);
+    // These inputs name what was met only among recent encounters: v3 must read them as v2 does.
+    expect(v3.newContent.alreadyMetFirstOffer).toBe(v2.newContent.alreadyMetFirstOffer);
+    expect(v3.newContent.tiers.last_resort).toBe(v2.newContent.tiers.last_resort);
     expect(v3.formatAndLanes.formatExploration.possible).toBe(300);
     const share = v3.formatAndLanes.formatExploration.drawn / 300;
     expect(share).toBeGreaterThan(0.025);

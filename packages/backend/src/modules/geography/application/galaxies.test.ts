@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fixtureSnapshot } from '../../content/public.js';
 import { requiredChanges } from '../domain/formation.js';
 import { GALAXY_RULE_VERSION } from '../domain/galaxy.js';
-import { World, planetReadings } from '../adapters/world.fixture.js';
+import { NOW, World, planetReadings } from '../adapters/world.fixture.js';
 import { applyProposal, commitEvaluation } from './apply.js';
 import { evaluationOf, prepareGeography } from './context.js';
+import { promoteSubjects } from './galaxies.js';
 
 /**
  * The galaxy promotion at the Cartographer's apply (#975, D-492), over the in-memory world: authored readings of a fixture
@@ -147,5 +148,17 @@ describe('promotion at apply (D-492)', () => {
     const never = new World({ snapshot: fixtureSnapshot(concepts(6), 1, {}, { [SYSTEM]: { galaxyPlanets: 0 } }) });
     await readTopics(never, topicIds(6));
     expect(never.galaxies.size).toBe(0);
+  });
+
+  it('touches no place: the stored places are the same with or without the promotion', async () => {
+    const world = new World({ snapshot: six() });
+    await readTopics(world, topicIds(6).slice(0, 5));
+    const before = JSON.stringify([...world.objects.entries()]);
+    const ports = world.ports();
+    // A second call has nothing to write and changes nothing.
+    expect(await promoteSubjects(ports, world.cap().personal, world.catalogue, { revision: 99, recordedAt: NOW })).toBe(
+      0,
+    );
+    expect(JSON.stringify([...world.objects.entries()])).toBe(before);
   });
 });

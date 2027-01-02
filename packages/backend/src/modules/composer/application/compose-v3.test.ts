@@ -522,6 +522,8 @@ describe('format exploration: a logged share of system-chosen first offers draws
       expect(decision.selection.map((s) => s.assetId)).toEqual(reference.selection.map((s) => s.assetId));
       // The person's format is kept, so the least recently met Scroll comes first, never the (older) Reel the draw would have taken.
       expect(decision.selection[0]!.assetId).toBe('scroll-b');
+      // The shipped policy records the offer as certain: a smaller number would weigh it many times in a later measurement.
+      expect(composeEncounter(snapshot, V3).exploration.selectedProbability).toBe(1);
     }
   });
 
