@@ -21,6 +21,7 @@
         "e2e/*.spec.ts",
         "e2e/split.mjs",
         "features/access-panel/chooser.web.tsx",
+        "features/access/coming/drawing.web.tsx",
         "features/emoji/box-emoji.web.tsx",
         "features/encounter/encounter-overlay.web.tsx",
         "features/encounter/gestures/reel-gesture-stage.web.tsx",

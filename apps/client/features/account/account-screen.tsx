@@ -1,18 +1,19 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
-import { Banner, Button, Icon, IconButton, StateBlock } from '@knowscroll/ui';
 import type { AccountScope } from '@knowscroll/client-core';
-import { useAdminAnswer } from '../../providers/account-access';
+import { borderWidth, content, dimension, radius, spacing } from '@knowscroll/design-tokens';
+import { Banner, Button, destinations, Icon, IconButton, StateBlock } from '@knowscroll/ui';
+import { useAccountAccess } from '../../providers/account-access';
 import { useAccountScope } from '../../providers/account-scope';
+import { useShows } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 import { DeletionReceiptPanel } from './deletion-receipt-panel';
 import { IdentityCard } from './identity-card';
 import { SessionsList } from './sessions-list';
 import { KeyboardMapSheet } from '../shell/keyboard-map';
 import { useDevicePreferences } from '../../providers/device-preferences';
-import { appearanceLabel } from './appearance-screen';
+import { SETTINGS_PAGES } from './settings-pages';
 import { SettingsActionRow, SettingsLabel, SettingsRow } from './settings-parts';
 
 function PersonTile() {
@@ -22,13 +23,6 @@ function PersonTile() {
     </View>
   );
 }
-
-const tabNames: Readonly<Record<string, string>> = {
-  explore: 'Explore',
-  universe: 'Universe',
-  conversations: 'Talk',
-  saved: 'Keep',
-};
 
 interface TabsState {
   readonly routes: readonly { readonly key: string; readonly name: string }[];
@@ -44,23 +38,25 @@ export function previousTab(state: TabsState | undefined): string {
   const history = state?.history ?? [];
   for (let index = history.length - 2; index >= 0; index -= 1) {
     const route = state?.routes.find((candidate) => candidate.key === history[index]?.key);
-    const name = route === undefined ? undefined : tabNames[route.name];
+    const name = destinations.find(({ id }) => id === route?.name)?.label;
     if (name !== undefined) return name;
   }
   return 'Explore';
 }
 
 /** The door to the panel of feature control (#1132). Nobody but an admin sees that there is one. */
-function AdminRow({ scope }: { readonly scope: AccountScope }) {
-  return useAdminAnswer(scope).answer === 'admin' ? (
+function AdminRow() {
+  const access = useAccountAccess();
+  return access.status === 'known' && access.admin ? (
     <SettingsRow title="Who sees what" description="Which part of the app goes to whom" href="/operator/access" />
   ) : null;
 }
 
 /** Signed in: who, where, the settings that exist, and the way out of this device. */
-function SignedIn({ email }: { readonly email: string }) {
-  const { state, manager } = useAccountScope();
+function SignedIn({ scope }: { readonly scope: AccountScope }) {
+  const { manager } = useAccountScope();
   const { preferences } = useDevicePreferences();
+  const shows = useShows();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -73,38 +69,18 @@ function SignedIn({ email }: { readonly email: string }) {
   };
   return (
     <View style={styles.signedIn}>
-      {state.status === 'signed_in' ? <IdentityCard scope={state.scope} email={email} /> : null}
-      {state.status === 'signed_in' ? <SessionsList scope={state.scope} /> : null}
+      <IdentityCard scope={scope} email={scope.account.email} />
+      <SessionsList scope={scope} />
       <SettingsLabel>Settings</SettingsLabel>
-      <SettingsRow title="Your requests" description="What you asked KnowScroll to make" href="/account/requests" />
-      <SettingsRow
-        title="Friends & visibility"
-        description="Who you know, and who can visit your universe"
-        href="/friends"
-      />
-      <SettingsRow
-        title="Appearance"
-        description={`Light or dark · ${appearanceLabel[preferences.appearance]}`}
-        href="/account/appearance"
-      />
-      <SettingsRow title="Notifications" description="What KnowScroll tells you about" href="/account/notifications" />
-      <SettingsRow title="Matching" description="Meet readers in small rooms" href="/account/matching" />
-      <SettingsRow
-        title="Accessibility & playback"
-        description="Motion, text size, sound"
-        href="/account/accessibility"
-      />
-      <SettingsRow
-        title="Privacy & history"
-        description="Recording, export, clear exploration, delete"
-        href="/account/privacy"
-      />
+      {SETTINGS_PAGES.filter(({ id }) => shows(`settings:${id}`)).map(({ id, title, description, href }) => (
+        <SettingsRow key={id} title={title(shows)} description={description(preferences, shows)} href={href} />
+      ))}
       <SettingsActionRow
         title="Keyboard shortcuts"
         description="Every key the app listens to, and where"
         onPress={() => setKeys(true)}
       />
-      {state.status === 'signed_in' ? <AdminRow scope={state.scope} /> : null}
+      <AdminRow />
       <KeyboardMapSheet visible={keys} onClose={() => setKeys(false)} />
       {failed ? (
         <Banner kind="offline" lead="Not signed out." message="We couldn't reach KnowScroll. Try again." />
@@ -146,7 +122,7 @@ export function AccountScreen() {
       leading={<IconButton icon="back" label={`Back to ${destination}`} onPress={back} />}
     >
       {state.status === 'signed_in' ? (
-        <SignedIn email={state.scope.account.email} />
+        <SignedIn scope={state.scope} />
       ) : state.status === 'unavailable' ? (
         <StateBlock
           illustration={<PersonTile />}

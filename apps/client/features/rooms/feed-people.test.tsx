@@ -9,9 +9,8 @@ import { RoomFeedPanel } from './feed-screen';
 import { PostBar } from './post-bar';
 import { ResidentSheet } from './resident-sheet';
 
-const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ navigate: jest.fn(), push: mockPush, replace: jest.fn(), canGoBack: () => false }),
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => false }),
 }));
 const mockFeed: { current: { controller: Partial<RoomFeedController>; state: RoomFeedState } } = {
   current: {
@@ -29,12 +28,7 @@ const mockFeed: { current: { controller: Partial<RoomFeedController>; state: Roo
 };
 jest.mock('./use-room', () => ({
   useRoomFeed: () => mockFeed.current,
-  useRoomSky: () => ({ controller: {}, state: {} }),
 }));
-jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
-}));
-jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 const mockReported = jest.fn();
 jest.mock('../feedback/feedback-sheet', () => ({
   FeedbackSheet: ({ target }: { target: unknown }) => {
@@ -107,12 +101,11 @@ const show = (view: Extract<RoomFeed, { status: 'ready' }>, controller: Partial<
     controller,
     state: { phase: 'ready', view, sort: 'hot', window: 'week', offline: false, working: false, refused: false },
   };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 const has = (text: string) => new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, (character) => `\\${character}`));
 
 beforeEach(() => {
-  mockPush.mockClear();
   mockReported.mockClear();
 });
 

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Tag, Text } from '@knowscroll/ui';
+import { useFormatWords } from '../access/shown';
 import type { ClearProgress } from '../privacy/clear-progress';
 import { useSharedLinks } from './use-share-session';
 
@@ -31,6 +32,7 @@ export function SharedLinksPanel({
   useEffect(() => {
     void session.refresh();
   }, [session]);
+  const formats = useFormatWords();
   const failed = state.status === 'failed';
   useEffect(() => {
     if (failed) onLoadFailed?.();
@@ -64,7 +66,7 @@ export function SharedLinksPanel({
         <Banner kind="error" lead="Couldn’t load your links." message="Check your connection and try again." />
       ) : null}
       {state.status === 'ready' && state.items.length === 0 ? (
-        <Text variant="bodyS">You haven’t shared any links. A link you copy from a Reel or Scroll appears here.</Text>
+        <Text variant="bodyS">You haven’t shared any links. A link you copy from a {formats} appears here.</Text>
       ) : null}
       {state.items.map((item) => {
         const metadata =

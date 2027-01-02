@@ -5,6 +5,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import { spacing } from '@knowscroll/design-tokens';
 import { CardButton, CardField, CardSheet } from '@knowscroll/ui';
 import { closeThen } from '../../platform/close-then';
+import { useFormatWords } from '../access/shown';
 import { useKept } from '../saved/use-kept';
 import { FocusHere } from './focus-here';
 import { KeptWorks } from './kept-works';
@@ -20,12 +21,12 @@ export interface ShareIntoChatSheetProps {
   readonly name: string;
   readonly onShare: (work: ThreadRoot, note: string | undefined) => void;
   readonly onClose: () => void;
-  readonly onGone?: (() => void) | undefined;
 }
 
-function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetProps, 'visible' | 'onGone'>) {
+function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetProps, 'visible'>) {
   const router = useRouter();
   const kept = useKept(scope, true);
+  const formats = useFormatWords();
   const [picked, setPicked] = useState<ThreadRoot>();
   /** Once one was picked, what stands here took the place of what was pressed. */
   const [moved, setMoved] = useState(false);
@@ -49,7 +50,7 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
   const list = (
     <KeptWorks
       kept={kept}
-      empty="Nothing kept yet. Keep a Reel or Scroll, then share it here."
+      empty={`Nothing kept yet. Keep a ${formats}, then share it here.`}
       onPick={(work) => {
         setPicked(work);
         setMoved(true);
@@ -65,16 +66,10 @@ function ShareForm({ scope, name, onShare, onClose }: Omit<ShareIntoChatSheetPro
  * room for a note, and only Share sends it. It goes the way every message of the chat goes, so it waits for a connection
  * and can be tried again like one. Opening this tells nobody anything.
  */
-export function ShareIntoChatSheet({ visible, onGone, ...form }: ShareIntoChatSheetProps) {
+export function ShareIntoChatSheet({ visible, ...form }: ShareIntoChatSheetProps) {
+  const title = `Share a ${useFormatWords()}`;
   return (
-    <CardSheet
-      visible={visible}
-      label="Share a Reel or Scroll"
-      title="Share a Reel or Scroll"
-      onClose={form.onClose}
-      onGone={onGone}
-      testID="share-into-chat-sheet"
-    >
+    <CardSheet visible={visible} label={title} title={title} onClose={form.onClose} testID="share-into-chat-sheet">
       <ShareForm {...form} />
     </CardSheet>
   );

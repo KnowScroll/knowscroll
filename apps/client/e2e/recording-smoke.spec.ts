@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import sourceDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
 import { computeIntegrity, parseDocument } from '@knowscroll/scroll-model';
 import type { RecordingObservationBatchRequest, SetRecordingPolicy } from '@knowscroll/contracts';
+import { answerAccess } from './access-answer';
 
 /** Production export + authored HTTP fixtures. No real backend, growth or native/device claim. */
 test('Pause unknown retry, necessary paused Save, and fresh activation after Resume', async ({ page }) => {
@@ -196,6 +197,7 @@ test('Pause unknown retry, necessary paused Save, and fresh activation after Res
     // Clear is independently unavailable in this recording-only fixture.
     return route.fulfill({ status: 503, json: {} });
   });
+  await answerAccess(page);
   await page.goto('/account/privacy');
   const recordingSwitch = page.getByRole('switch', { name: 'Shape my universe from what I watch' });
   await recordingSwitch.click();

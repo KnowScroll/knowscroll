@@ -4,12 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { content } from '@knowscroll/design-tokens';
 import { DisplayRoot } from '@knowscroll/ui';
+import { AccountAccessProvider } from '../providers/account-access';
 import { AccountScopeProvider } from '../providers/account-scope';
+import { gatedScreens } from '../features/access/screen-gate';
 import { BannerHost } from '../features/notices/banner-host';
 import { parseDevicePreferences } from '../features/account/device-preferences';
 import { paintAppearance } from '../platform/appearance-page';
 import { PageSafeArea } from '../platform/page-safe-area';
-import { screenLoadLayout } from '../platform/screen-load-boundary';
 import { preloadScreens } from '../platform/screen-preload';
 import { devicePreferencesStore } from '../platform/device-preferences-store';
 import { DevicePreferencesProvider, PreferredAppearance, PreferredDisplay } from '../providers/device-preferences';
@@ -26,6 +27,7 @@ registerPictureFonts();
  * What the navigator draws under a page. On the web a page's code is asked for the first time the page is opened, and until it
  * is there this is all a person sees: the app's own page colour, and not the navigator's light grey (in Dark it was a flash).
  */
+const gatedScreen = gatedScreens('', false);
 const navigation = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: content.paper } };
 
 /**
@@ -54,11 +56,13 @@ export default function RootLayout() {
             <AppEmoji>
               <PreferredAppearance>
                 <AccountScopeProvider>
-                  <StatusBar style="auto" />
-                  <ThemeProvider value={navigation}>
-                    <Stack screenOptions={{ headerShown: false }} screenLayout={screenLoadLayout} />
-                  </ThemeProvider>
-                  <BannerHost />
+                  <AccountAccessProvider>
+                    <StatusBar style="auto" />
+                    <ThemeProvider value={navigation}>
+                      <Stack screenOptions={{ headerShown: false }} screenLayout={gatedScreen} />
+                    </ThemeProvider>
+                    <BannerHost />
+                  </AccountAccessProvider>
                 </AccountScopeProvider>
               </PreferredAppearance>
             </AppEmoji>

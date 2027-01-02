@@ -27,12 +27,12 @@ const mockFeed: { current: { controller: Partial<RoomFeedController>; state: Roo
 };
 jest.mock('./use-room', () => ({
   useRoomFeed: () => mockFeed.current,
-  useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
+  useAccountScope: () => ({
+    state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
+  }),
 }));
-jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 
 const id = (n: number) => `0199e000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
@@ -134,13 +134,9 @@ const state = (patch: Partial<RoomFeedState> = {}): RoomFeedState => ({
 });
 const wrap = (node: React.ReactNode) =>
   render(<DisplayProvider value={{ width: 390, textScale: 1, reducedMotion: true }}>{node}</DisplayProvider>);
-const show = (
-  view: Extract<RoomFeed, { status: 'ready' }>,
-  controller: Partial<RoomFeedController> = {},
-  patch: Partial<RoomFeedState> = {},
-) => {
-  mockFeed.current = { controller, state: state({ view, ...patch }) };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+const show = (view: Extract<RoomFeed, { status: 'ready' }>) => {
+  mockFeed.current = { controller: {}, state: state({ view }) };
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 
 /** The words appear in the text content, whatever sits around them. */
@@ -309,19 +305,19 @@ describe('the Feed screen', () => {
 
   it('is told, when the server refuses, that the room is not available, without why', async () => {
     mockFeed.current = { controller: {}, state: state({ phase: 'unavailable', view: undefined }) };
-    await wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+    await wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
     expect(screen.getByText('The feed isn’t available')).toBeOnTheScreen();
   });
 });
 
 describe('a resident’s profile', () => {
-  const open = (view: Extract<RoomFeed, { status: 'ready' }>, patch: { working?: boolean } = {}) =>
+  const open = (view: Extract<RoomFeed, { status: 'ready' }>) =>
     wrap(
       <ResidentSheet
         resident={view.residents[0]}
         feed={view}
         identity={identity}
-        working={patch.working ?? false}
+        working={false}
         visible
         onClose={jest.fn()}
       />,

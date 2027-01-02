@@ -9,10 +9,11 @@ import {
   type MessageBanner,
 } from '@knowscroll/client-core';
 import type { Notice, NoticeKind } from '@knowscroll/contracts';
+import { useAppInFront } from '../../platform/use-app-in-front';
 import { useDevicePreferences } from '../../providers/device-preferences';
+import { useShows } from '../access/shown';
 import { useTalkInbox } from '../conversations/use-talk-inbox';
 import { useThreadInbox } from '../threads/use-thread-inbox';
-import { useAppInFront } from './use-banner-clock';
 import { useNotices } from './use-notices';
 
 /** What a list has, once it has been read. A read that failed says nothing, and an empty list is not what it means. */
@@ -34,9 +35,13 @@ export function useBanners(
   readonly over: (banner: Banner) => void;
 } {
   const { chatBanners, inviteBanners } = useDevicePreferences().preferences;
-  const chats = heard(useTalkInbox(scope));
-  const threads = heard(useThreadInbox(scope));
-  const notices = useNotices(scope).data;
+  const shows = useShows();
+  const inbox = heard(useTalkInbox(scope));
+  const inThreads = heard(useThreadInbox(scope));
+  const chats = shows('read:chats') ? inbox : 'gone';
+  const threads = shows('read:threads') ? inThreads : 'gone';
+  const noticesRead = useNotices(scope).data;
+  const notices = shows('read:notices') ? noticesRead : 'gone';
   const [queue] = useState(() => ({ notices: createNoticeBanner(), messages: createMessageBanners() }));
   // Coming back to the app looks again: a message that was new when the person went away may not be new any more.
   useAppInFront();
@@ -49,7 +54,7 @@ export function useBanners(
     ],
     [chatBanners, inviteBanners],
   );
-  useReadMentionsHere(scope, notices, place.open);
+  useReadMentionsHere(scope, notices === 'gone' ? undefined : notices, place.open);
   return {
     // Nothing read yet: the first read says what was already waiting, and that is not news.
     notice: notices === undefined ? undefined : queue.notices.observe(notices, place.open, kinds),

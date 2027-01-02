@@ -202,6 +202,8 @@ export interface OptInPorts {
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
   readonly readPeople: ReadPublicPeople;
+  /** Whether the person has Rooms (feature control), which matching puts them into. */
+  readonly hasRooms: (scope: PersonalScopeTx) => Promise<boolean>;
   readonly store: MatchmakerStore;
   now(): Date;
 }

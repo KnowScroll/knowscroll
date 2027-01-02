@@ -4,9 +4,12 @@ import { AppState } from 'react-native';
 import { readRoomStations, type AccountScope } from '@knowscroll/client-core';
 import type { RoomStation } from '@knowscroll/contracts';
 import { newCommandId } from '../../platform/command-id';
+import { useReadScope } from '../access/shown';
 
 /** How often the map asks again while it is on screen: a Reel watched together is on for a few minutes and its station says "Reel live" meanwhile. */
 export const STATION_REFRESH_MS = 20_000;
+
+const NO_STATIONS: readonly RoomStation[] = [];
 
 /**
  * The room stations of the person's own map. They are optional decoration beside real places: a read
@@ -16,10 +19,12 @@ export const STATION_REFRESH_MS = 20_000;
  * on its station without leaving the map (R-10, D-268). The state changes only when the answer does. Kept free of the
  * query cache on purpose: the Universe has no other reason to need one.
  */
-export function useRoomStationsOnMap(scope: AccountScope): readonly RoomStation[] {
+export function useRoomStationsOnMap(signedIn: AccountScope): readonly RoomStation[] {
+  const scope = useReadScope('read:stations', signedIn);
   const [stations, setStations] = useState<readonly RoomStation[]>([]);
   useFocusEffect(
     useCallback(() => {
+      if (scope === undefined) return undefined;
       let current = true;
       const read = () => {
         void readRoomStations(scope, newCommandId).then(
@@ -39,5 +44,5 @@ export function useRoomStationsOnMap(scope: AccountScope): readonly RoomStation[
       };
     }, [scope]),
   );
-  return stations;
+  return scope === undefined ? NO_STATIONS : stations;
 }

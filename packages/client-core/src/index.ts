@@ -9,6 +9,7 @@ export {
   type ApiOriginOptions,
 } from './api-client';
 export { createQueryClient, queryRetryDelay, shouldRetryQuery } from './query-client';
+export { withinTimeLimit } from './time-limit';
 export { healthQueryKey, healthQueryOptions } from './health';
 export {
   createOperatorSession,
@@ -52,7 +53,7 @@ export {
   type SignedOutReason,
   type SignInBinding,
 } from './account-scope-manager';
-export { TALK_QUERY_KEY, connectScopeSocket, type SocketContext } from './account-scope-socket';
+export { ACCESS_QUERY_KEY, TALK_QUERY_KEY, connectScopeSocket, type SocketContext } from './account-scope-socket';
 export { createFriendTyping, type FriendTyping } from './friend-typing';
 export { talkFailure, type TalkFailure } from './talk-failure';
 export { blockFriend, findConversation, readInboxPage, type InboxPage } from './talk-inbox';

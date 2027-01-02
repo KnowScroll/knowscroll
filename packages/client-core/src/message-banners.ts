@@ -41,12 +41,13 @@ export interface BannerPlace {
 
 export interface MessageBanners {
   /**
-   * Takes what the app has read of Talk (`undefined`: not read yet) and gives the messages that wait for their banner, the
-   * first to come first. The first read of each list only says what was already there.
+   * Takes what the app has read of Talk (`undefined`: not read yet; `'gone'`: the person does not have that part of Talk) and
+   * gives the messages that wait for their banner, the first to come first. The first read of each list, also of one that comes
+   * back, only says what was already there.
    */
   readonly observe: (heard: {
-    readonly chats: readonly DirectConversationSummary[] | undefined;
-    readonly threads: readonly ThreadSummary[] | undefined;
+    readonly chats: readonly DirectConversationSummary[] | 'gone' | undefined;
+    readonly threads: readonly ThreadSummary[] | 'gone' | undefined;
     readonly place: BannerPlace;
     /** The person's "Chat banners" on this device. */
     readonly on: boolean;
@@ -105,14 +106,14 @@ function thread(item: ThreadSummary): Chat {
   };
 }
 
+type Ear = (chats: readonly Chat[]) => readonly { readonly chat: Chat; readonly after: number }[];
+
 /**
  * What came since the last read of one list. A chat the list had before is told by its last message. One it did not have
  * (`unannounced`) is new if a friend can begin it and its message is later than all that was heard: an older page of the
  * list brings old messages.
  */
-function createEar(
-  unannounced: boolean,
-): (chats: readonly Chat[]) => readonly { readonly chat: Chat; readonly after: number }[] {
+function createEar(unannounced: boolean): Ear {
   const heard = new Map<string, number>();
   let latest: number | undefined;
   return (chats) => {
@@ -143,13 +144,22 @@ export function createMessageBanners(time: () => number = Date.now): MessageBann
   let threads: readonly Chat[] = [];
   return {
     observe({ chats: directs, threads: groups, place, on }) {
-      chats = directs?.map(direct) ?? chats;
-      // An invitation is a card in Talk and not a message. The thread is new to the list once the person has joined.
-      threads = groups?.filter((item) => item.state === 'joined').map(thread) ?? threads;
-      const came = [
-        ...(directs === undefined ? [] : ears.chats(chats)),
-        ...(groups === undefined ? [] : ears.threads(threads)),
-      ];
+      const came: ReturnType<Ear>[number][] = [];
+      if (directs === 'gone') {
+        chats = [];
+        ears.chats = createEar(true);
+      } else if (directs !== undefined) {
+        chats = directs.map(direct);
+        came.push(...ears.chats(chats));
+      }
+      if (groups === 'gone') {
+        threads = [];
+        ears.threads = createEar(false);
+      } else if (groups !== undefined) {
+        // An invitation is a card in Talk and not a message. The thread is new to the list once the person has joined.
+        threads = groups.filter((item) => item.state === 'joined').map(thread);
+        came.push(...ears.threads(threads));
+      }
       for (const { chat, after } of came.sort((a, b) => a.chat.at - b.chat.at))
         if (!waiting.has(chat.chatId)) waiting.set(chat.chatId, after);
       const now = new Map([...chats, ...threads].map((chat) => [chat.chatId, chat]));

@@ -9,6 +9,7 @@ import {
   type InboxPage,
 } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
+import { useReadScope } from '../access/shown';
 
 /** How often an open Talk list asks again, in case a live hint was lost. */
 const POLL_MS = 30_000;
@@ -17,10 +18,11 @@ class StaleInboxCursor extends Error {}
 
 /**
  * The Talk inbox as TanStack pages under the scope's Talk key, so a live inbox hint refreshes it
- * (`connectScopeSocket`), and focus and reconnect do too. Without a scope (signed out) it is idle.
+ * (`connectScopeSocket`), and focus and reconnect do too. Signed out, or without Talk, it is idle.
  * A cursor the server calls stale starts the list over from the first page.
  */
-export function useTalkInbox(scope: AccountScope | undefined) {
+export function useTalkInbox(signedIn: AccountScope | undefined) {
+  const scope = useReadScope('read:chats', signedIn);
   const client = useQueryClient();
   const key = useMemo(
     () => (scope === undefined ? ([TALK_QUERY_KEY, 'signed-out'] as const) : scope.queryKey(TALK_QUERY_KEY, 'inbox')),
@@ -63,7 +65,9 @@ export function useTalkInbox(scope: AccountScope | undefined) {
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
-    retry: () => void query.refetch(),
+    retry: () => {
+      if (scope !== undefined) void query.refetch();
+    },
     /** Something the person has not read is waiting (never a count). */
     unread: items.some((item) => inboxRowView(item).unread),
   };

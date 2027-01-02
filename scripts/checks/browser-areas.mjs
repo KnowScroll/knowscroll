@@ -91,6 +91,7 @@ export const EVERY_SCREEN = [
   // The wait before every axe check, which the specs of all areas rely on.
   'axe-',
   'appearance-',
+  'features-',
   'first-load-',
   'gallery-smoke',
   'keyboard-',

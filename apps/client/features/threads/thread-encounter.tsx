@@ -12,8 +12,6 @@ const PLAYER_STAGE_HEIGHT = 200;
 
 export interface ThreadEncounterProps {
   readonly scope: AccountScope;
-  /** Where "Read this Scroll" goes: a friend thread reads it in the thread, a room in the ordinary reader. */
-  readonly readHref: (assetId: string) => string;
   readonly episode: ThreadEpisode;
   readonly series: boolean;
   readonly total: number;
@@ -40,7 +38,6 @@ export interface ThreadEncounterProps {
  */
 export function ThreadEncounter({
   scope,
-  readHref,
   episode,
   series,
   total,
@@ -61,7 +58,6 @@ export function ThreadEncounter({
     },
     [onOpened],
   );
-  const readScroll = () => router.push(readHref(episode.assetId));
   const place =
     series && episode.part !== undefined
       ? `Part ${String(episode.part)} of ${String(total)}`
@@ -109,7 +105,7 @@ export function ThreadEncounter({
             <Banner kind="corrected" lead="Updated." message="You will read the current version." />
           ) : null}
           <View style={styles.actions}>
-            <Button label="Read this Scroll" variant="primary" onPress={readScroll} />
+            <Button label="Read this Scroll" variant="primary" onPress={() => router.push(fullHref)} />
             <Button label="Full screen" variant="ghost" onPress={() => router.push(fullHref)} />
           </View>
         </View>

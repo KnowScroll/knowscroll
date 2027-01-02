@@ -1,9 +1,9 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureAccount, fixtureId } from '../features/universe/universe.fixture';
 import { tapOrbitingTarget } from './orbiting-target';
 import {
   flightLines,
+  fly,
   frameLine,
   frameStamps,
   keepNoteLines,
@@ -16,6 +16,7 @@ import {
   readoutOf,
   serveStationRoom,
   shot,
+  storeLeftView,
   VOYAGE_READS,
 } from './voyage-fixture';
 
@@ -41,7 +42,7 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   // Every flight is drawn in software here, at a few frames a second when the runner is busy.
   test.setTimeout(240_000);
   const paths: string[] = [];
-  await openVoyage(page, paths, { stamps: true, programs: true });
+  await openVoyage(page, paths, { stamps: true, programs: true, flightLines: true });
   await expect(page.getByTestId('voyage-stage')).toBeVisible({ timeout: 60_000 });
   const system = page.getByRole('button', { name: 'CI system 0, a star', exact: true });
   await expect(system).toBeVisible({ timeout: 60_000 });
@@ -53,20 +54,17 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
 
   const flights: string[] = [];
   let from = (await frameStamps(page)).length;
-  await system.click();
+  await fly(page, () => system.click());
   await expect(page.getByRole('heading', { level: 1, name: 'CI system 0', exact: true })).toBeVisible();
   const planet = page.getByRole('button', { name: 'CI planet 2, a planet', exact: true });
   await expect(planet).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(3500);
   flights.push(`to the star: ${await flightFrom(page, from)}`);
   numbers.push(`star: ${await readoutOf(page)}`);
   await shot(page, 'voyage-2-star');
 
   from = (await frameStamps(page)).length;
-  await landed(page);
-  await tapOrbitingTarget(planet);
+  await fly(page, () => tapOrbitingTarget(planet));
   await expect(page.getByRole('heading', { level: 1, name: 'CI planet 2', exact: true })).toBeVisible();
-  await page.waitForTimeout(3500);
   flights.push(`to the planet: ${await flightFrom(page, from)}`);
   await shot(page, 'voyage-3-planet');
   // The globe turns slowly: some of its regions face you, each a named button.
@@ -76,9 +74,8 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
   // One stop in by key: the camera falls to the ground on the same world.
   await page.getByTestId('voyage-stage').focus();
   from = (await frameStamps(page)).length;
-  await page.keyboard.press('+');
+  await fly(page, () => page.keyboard.press('+'));
   await expect(page.getByRole('button', { name: 'Back to CI planet 2', exact: true })).toBeVisible();
-  await page.waitForTimeout(3500);
   flights.push(`to the ground: ${await flightFrom(page, from)}`);
   numbers.push(`ground: ${await readoutOf(page)}`);
   await shot(page, 'voyage-4-ground');
@@ -98,9 +95,8 @@ test('flies from the whole universe to a star, a planet and its ground, and clim
 
   // The Back pill climbs one stop: the ground to the planet, the planet to the star, the star to the universe.
   from = (await frameStamps(page)).length;
-  await page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click();
+  await fly(page, () => page.getByRole('button', { name: 'Back to CI planet 2', exact: true }).click());
   await expect(page.getByRole('button', { name: 'Back to CI system 0', exact: true })).toBeVisible();
-  await page.waitForTimeout(3500);
   flights.push(`up to the planet: ${await flightFrom(page, from)}`);
   await page.getByRole('button', { name: 'Back to CI system 0', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to Your universe', exact: true })).toBeVisible();
@@ -594,35 +590,14 @@ test('the new look calls a system a star in its header lines, its List view and 
 
 /**
  * "While you were away" (#811): the Universe was last on show three weeks ago, with the ship at CI system 0, and every
- * star is quiet. The stored view is seeded before the page loads, in the account's own storage keys.
+ * star is quiet. The stored view is there before the page loads, in the account's own storage keys.
  */
-const seedAway = (page: Page, days: number) =>
-  page.addInitScript(
-    ([key, placeId, ago]) =>
-      window.localStorage.setItem(
-        key as string,
-        JSON.stringify({
-          focusId: null,
-          landed: false,
-          frame: { x: 0, y: 0, scale: 1 },
-          lately: false,
-          simple: false,
-          lastPlace: { id: placeId, label: 'CI system 0', kind: 'system' },
-          seenAt: Date.now() - (ago as number) * 24 * 60 * 60 * 1000,
-        }),
-      ),
-    [
-      `ks.scope.${fixtureAccount.accountId}:${String(fixtureAccount.privacyEpoch)}.universe.view.v1`,
-      fixtureId(10),
-      days,
-    ],
-  );
-
 test('a return after three weeks opens "While you were away", and Carry on where I was goes to the ship’s star', async ({
   page,
 }) => {
   test.setTimeout(240_000);
-  await seedAway(page, 21);
+  // Put back at the reload too: a second return as long as the first, on the same day.
+  await storeLeftView(page, 21, 'at everything', 'every opening');
   await openVoyage(page, [], { calm: true, quiet: true, size: { width: 390, height: 844 } });
   const card = page.getByTestId('universe-away-card');
   await expect(card).toBeVisible({ timeout: 60_000 });
@@ -644,7 +619,7 @@ test('a return after three weeks opens "While you were away", and Carry on where
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('universe-line')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Return to CI system 0', exact: true })).toBeVisible();
-  // A reload is the same return, and the card is not offered twice.
+  // A reload after another three weeks by the stored view, and still the card is not offered twice in one day.
   await page.reload();
   await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,
@@ -657,7 +632,7 @@ test('Carry on where I was flies to the star the ship last landed at, and the ca
   page,
 }) => {
   test.setTimeout(240_000);
-  await seedAway(page, 30);
+  await storeLeftView(page, 30, 'at everything');
   await openVoyage(page, [], { calm: true, quiet: true, size: { width: 1440, height: 900 } });
   await expect(page.getByTestId('universe-away-card')).toBeVisible({ timeout: 60_000 });
   await shot(page, 'away-2-card-desktop');
@@ -668,7 +643,7 @@ test('Carry on where I was flies to the star the ship last landed at, and the ca
 
 test('with the switch off there is no "While you were away"', async ({ page }) => {
   test.setTimeout(240_000);
-  await seedAway(page, 21);
+  await storeLeftView(page, 21, 'at everything');
   await openVoyage(page, [], { calm: true, quiet: true, trial: false });
   await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible({
     timeout: 60_000,
@@ -1504,7 +1479,7 @@ test.describe('the places beside the rail', () => {
 test.describe('the ship’s key', () => {
   test('Y on the focused stage opens "Your ship", as a tap on the ship does', async ({ page }) => {
     test.setTimeout(180_000);
-    await openVoyage(page, [], { size: { width: 1440, height: 900 } });
+    await openVoyage(page, [], { size: { width: 1440, height: 900 }, calm: true });
     await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
       timeout: 60_000,
     });

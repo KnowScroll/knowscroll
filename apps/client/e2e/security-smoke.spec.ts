@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signedOut } from './account-fixture';
 
 /**
  * The production export under the headers the edge sends it (S1.3 review m7): `serve-export.mjs`
@@ -25,6 +26,7 @@ test('every page runs under the Content-Security-Policy with no violation, and r
     if (message.type() === 'error' && /Content Security Policy/i.test(message.text()))
       consoleErrors.push(message.text());
   });
+  await signedOut(page);
   await page.route('**/auth/peek', (route) =>
     route.fulfill({
       status: 200,
@@ -61,6 +63,8 @@ test('every page runs under the Content-Security-Policy with no violation, and r
   for (const path of ['/explore', '/universe', '/conversations', '/saved', '/account', '/signin', '/recover']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
+    // The page itself, and not the one that says that the server can't be asked.
+    await expect(page.getByText("Can't reach KnowScroll")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
   }
   await page.goto(`/redeem#token=${fixtureToken}`);

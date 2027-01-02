@@ -28,14 +28,14 @@ const mockFeed: { current: { controller: Partial<RoomFeedController>; state: Roo
 };
 jest.mock('./use-room', () => ({
   useRoomFeed: () => mockFeed.current,
-  useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 const mockKept: { current: unknown } = { current: { status: 'ready', items: [] } };
 jest.mock('../saved/use-kept', () => ({ useKept: () => mockKept.current }));
 jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
+  useAccountScope: () => ({
+    state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
+  }),
 }));
-jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 
 const id = (n: number) => `0199e000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const roomId = id(1);
@@ -143,7 +143,7 @@ const show = (
   patch: Partial<RoomFeedState> = {},
 ) => {
   mockFeed.current = { controller, state: stateOf({ view, ...patch }) };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 const has = (text: string) => new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, (character) => `\\${character}`));
 
@@ -272,10 +272,23 @@ describe('the Feed screen with people’s posts (v3 R-8b)', () => {
 });
 
 describe('the post sheet (v3 R-8b)', () => {
-  const open = (onPost: (draft: unknown) => Promise<PostOutcome>, onClose = jest.fn(), onOpenExisting = jest.fn()) =>
+  let store: Map<string, string>;
+  beforeEach(() => (store = new Map()));
+  const storage = {
+    get: (key: string) => store.get(key),
+    set: (key: string, value: string) => void store.set(key, value),
+    remove: (key: string) => void store.delete(key),
+  };
+  const open = (
+    onPost: (draft: unknown) => Promise<PostOutcome>,
+    onClose = jest.fn(),
+    onOpenExisting = jest.fn(),
+    roomId = id(9),
+  ) =>
     wrap(
       <PostSheet
-        scope={{} as never}
+        scope={{ storage } as never}
+        roomId={roomId}
         visible
         working={false}
         postsPerDay={3}
@@ -308,6 +321,29 @@ describe('the post sheet (v3 R-8b)', () => {
       link: { kind: 'source', url: 'https://example.org/lensing' },
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps what is written when the room goes away, for that room only, until it is posted', async () => {
+    const onPost = jest.fn(() => Promise.resolve({ kind: 'posted', discussionId: id(50) } as PostOutcome));
+    await open(onPost);
+    await fireEvent.changeText(screen.getByTestId('post-title'), 'A paper on lensing');
+    await fireEvent.changeText(screen.getByTestId('post-words'), 'The arc is');
+    await fireEvent.press(screen.getByTestId('post-mode-source'));
+    await fireEvent.changeText(screen.getByTestId('post-source'), 'https://example.org/lensing');
+    await screen.unmount();
+
+    await open(onPost, jest.fn(), jest.fn(), id(10));
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('');
+    await screen.unmount();
+
+    await open(onPost);
+    expect(screen.getByTestId('post-title')).toHaveDisplayValue('A paper on lensing');
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('The arc is');
+    expect(screen.getByTestId('post-source')).toHaveDisplayValue('https://example.org/lensing');
+    await fireEvent.press(screen.getByTestId('post-send'));
+    await screen.unmount();
+    await open(onPost);
+    expect(screen.getByTestId('post-title')).toHaveDisplayValue('');
   });
 
   it('refuses to enable Post for a link in the words or an address that is not http or https', async () => {
@@ -345,6 +381,53 @@ describe('the post sheet (v3 R-8b)', () => {
     expect(onPost).toHaveBeenCalledWith(
       expect.objectContaining({ link: { kind: 'content', target: { assetId: id(40), assetRevision: 1 } } }),
     );
+  });
+
+  // The picked one is gone with the sheet: an address typed before it must not come back in its place, ready to send.
+  it.each([
+    ['after an address was typed', true],
+    ['with no address typed', false],
+  ])('asks to pick the kept one again when the room went away, %s', async (_, typed) => {
+    mockKept.current = {
+      status: 'ready',
+      items: [
+        {
+          assetId: id(40),
+          assetRevision: 1,
+          kind: 'scroll',
+          availability: 'available',
+          metadata: { title: 'Light that bends' },
+        },
+      ],
+    };
+    const again = 'Pick the Reel or Scroll for this post again.';
+    const onPost = jest.fn(() => Promise.resolve({ kind: 'posted', discussionId: id(50) } as PostOutcome));
+    await open(onPost);
+    await fireEvent.changeText(screen.getByTestId('post-title'), 'Headline');
+    await fireEvent.changeText(screen.getByTestId('post-words'), 'Words.');
+    if (typed) {
+      await fireEvent.press(screen.getByTestId('post-mode-source'));
+      await fireEvent.changeText(screen.getByTestId('post-source'), 'https://example.org/lensing');
+      await fireEvent.press(screen.getByTestId('post-mode-kept'));
+    }
+    await fireEvent.press(screen.getByText('Light that bends'));
+    expect(screen.queryByText(again)).toBeNull();
+    await screen.unmount();
+
+    await open(onPost);
+    expect(screen.getByTestId('post-words')).toHaveDisplayValue('Words.');
+    expect(screen.queryByTestId('post-source')).toBeNull();
+    expect(screen.getByTestId('post-send')).toBeDisabled();
+    expect(screen.getByText(again)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Light that bends'));
+    expect(screen.queryByText(again)).toBeNull();
+    await fireEvent.press(screen.getByTestId('post-send'));
+    expect(onPost).toHaveBeenCalledWith(
+      expect.objectContaining({ link: { kind: 'content', target: { assetId: id(40), assetRevision: 1 } } }),
+    );
+    await screen.unmount();
+    await open(onPost);
+    expect(screen.queryByText(again)).toBeNull();
   });
 
   it('says when the room already has the post and opens it, and says when the day’s posts are used or the link is refused', async () => {

@@ -21,6 +21,7 @@ import {
   ACTIVATE_OFFER,
   READ_EXPOSURE_CONTEXT,
   READ_RESUME,
+  READ_SCROLL_OF_REEL,
   APPLY_ENCOUNTER_ACTION,
 } from '@knowscroll/backend/modules/experience/nest-providers';
 import { makeReadLivePictures } from '@knowscroll/backend/modules/content/nest-providers';
@@ -97,5 +98,6 @@ export {
   ACTIVATE_OFFER,
   READ_EXPOSURE_CONTEXT,
   READ_RESUME,
+  READ_SCROLL_OF_REEL,
   APPLY_ENCOUNTER_ACTION,
 };

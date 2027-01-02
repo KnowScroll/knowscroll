@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sceneFixture, fixtureAccount } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { signedInAccount } from './account-fixture';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { encounterFixture } from './encounter-fixture';
@@ -128,6 +129,7 @@ test('the Universe by keyboard: every stop draws focus, Enter on a place opens i
     if (path.startsWith('/v1/universe/')) return route.fulfill({ json: world.reply(path, body) });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   const place = page.getByRole('button', { name: 'CI system 0, a system', exact: true });
   await expect(place).toBeVisible();

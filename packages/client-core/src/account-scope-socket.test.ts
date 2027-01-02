@@ -1,6 +1,7 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FRIEND_TYPING_HINT_MS, PRESENCE_HEARTBEAT_MS, ROOM_TYPING_HINT_MS, socketEvents } from '@knowscroll/contracts';
-import { connectScopeSocket } from './account-scope-socket';
+import { ACCESS_QUERY_KEY, connectScopeSocket } from './account-scope-socket';
 import { noticesKey } from './notices';
 import { roomListKey } from './room';
 import { id, visitServer } from './test-support/visit-fixture';
@@ -199,6 +200,90 @@ describe('the scope socket’s inbox hint', () => {
     });
     expect(scope.queryClient.getQueryState(roomListKey(scope))?.isInvalidated).toBe(true);
     expect(scope.queryClient.getQueryState(noticesKey(scope))?.isInvalidated).toBe(true);
+    connection.close();
+  });
+});
+
+describe('the scope socket and what the account may use (#1132)', () => {
+  it('reads it again at a resync and at a new connection, and not for a change of the universe, as each Save is', () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const [access, saved] = [scope.queryKey(...ACCESS_QUERY_KEY), scope.queryKey('saved')];
+    const fresh = () => [access, saved].forEach((key) => scope.queryClient.setQueryData(key, 'read'));
+    const old = () => [access, saved].map((key) => scope.queryClient.getQueryState(key)?.isInvalidated);
+
+    fresh();
+    fake.handlers.get(socketEvents.scopeChanged)?.({
+      scope: { kind: 'universe', id: scope.account.universeId },
+      revision: 5,
+      eventId: id(906),
+    });
+    expect(old()).toEqual([false, true]);
+
+    fresh();
+    fake.handlers.get(socketEvents.scopeResync)?.();
+    expect(old()).toEqual([true, true]);
+
+    fresh();
+    const subscribed = fake.sent.find(({ event }) => event === socketEvents.subscribeScope);
+    expect(subscribed?.args[0]).toMatchObject({ scope: { kind: 'universe' } });
+    (subscribed?.args[1] as (ack: object) => void)({ ok: true, revision: 5 });
+    expect(old()).toEqual([true, true]);
+    connection.close();
+  });
+
+  it('reads it again at a resync also while the first answer is on its way, which may be from before the change', async () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const answers: ((value: string) => void)[] = [];
+    const access = new QueryObserver(scope.queryClient, {
+      queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
+      queryFn: () => new Promise<string>((resolve) => answers.push(resolve)),
+    });
+    const stop = access.subscribe(() => undefined);
+    expect(answers).toHaveLength(1);
+
+    fake.handlers.get(socketEvents.scopeResync)?.();
+    answers[0]!('before the change');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answers).toHaveLength(2);
+    answers[1]!('after it');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('after it');
+    stop();
+    connection.close();
+  });
+
+  it('shows the first answer although the connection comes back again and again meanwhile, and reads once more after it', async () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const answers: ((value: string) => void)[] = [];
+    const access = new QueryObserver(scope.queryClient, {
+      queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
+      // As the app does: a read that is ended gives no answer.
+      queryFn: ({ signal }) =>
+        new Promise<string>((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('ended')));
+          answers.push(resolve);
+        }),
+    });
+    const stop = access.subscribe(() => undefined);
+    for (let n = 0; n < 4; n++) {
+      fake.sent.length = 0;
+      fake.handlers.get('connect')?.();
+      const subscribed = fake.sent.find(({ event }) => event === socketEvents.subscribeScope);
+      (subscribed?.args[1] as (ack: object) => void)({ ok: true, revision: n });
+      await vi.advanceTimersByTimeAsync(3000);
+    }
+    answers[0]!('first');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('first');
+    expect(answers).toHaveLength(2);
+    answers[1]!('second');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('second');
+    expect(answers).toHaveLength(2);
+    stop();
     connection.close();
   });
 });

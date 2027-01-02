@@ -34,7 +34,7 @@ import {
   type ReadFriendAccounts,
   type ReadPublicPeople,
 } from '../../social/public.js';
-import { READ_STANDINGS, type ReadStandings } from '../../access/public.js';
+import { READ_OWN_STANDING, READ_STANDINGS, type ReadOwnStanding, type ReadStandings } from '../../access/public.js';
 import { makeForceRoom } from '../application/force.js';
 import { makeInviteOne } from '../application/invite.js';
 import { makeInviteUseCases } from '../application/invites.js';
@@ -79,6 +79,7 @@ export interface OptInDeps {
   readonly withScope: WithPersonalScope;
   readonly fenceOwn: FenceOwnAccount;
   readonly readPeople: ReadPublicPeople;
+  readonly readOwnStanding: ReadOwnStanding;
   readonly now?: () => Date;
 }
 
@@ -87,6 +88,7 @@ export function optInUseCases(deps: OptInDeps) {
     withScope: deps.withScope,
     fenceOwn: deps.fenceOwn,
     readPeople: deps.readPeople,
+    hasRooms: async (scope) => (await deps.readOwnStanding(scope)).features.rooms === 'on',
     store: matchmakerStore,
     now: deps.now ?? (() => new Date()),
   };
@@ -332,9 +334,13 @@ export function matchmakerApiProviders(tokens: {
   return [
     {
       provide: MATCHMAKER_OPT_IN,
-      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_PUBLIC_PEOPLE],
-      useFactory: (withScope: WithPersonalScope, fenceOwn: FenceOwnAccount, readPeople: ReadPublicPeople) =>
-        optInUseCases({ withScope, fenceOwn, readPeople }),
+      inject: [tokens.withPersonalScope, FENCE_OWN_ACCOUNT, READ_PUBLIC_PEOPLE, READ_OWN_STANDING],
+      useFactory: (
+        withScope: WithPersonalScope,
+        fenceOwn: FenceOwnAccount,
+        readPeople: ReadPublicPeople,
+        readOwnStanding: ReadOwnStanding,
+      ) => optInUseCases({ withScope, fenceOwn, readPeople, readOwnStanding }),
     },
     {
       provide: MATCHMAKER_INVITES,

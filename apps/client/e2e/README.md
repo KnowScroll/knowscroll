@@ -16,6 +16,11 @@ A new `*.spec.ts` runs by itself, against the production export; a spec of the g
 named in the config's `gallerySpecs`. [listed.test.ts](listed.test.ts), a client test, fails when a
 named spec is gone or when a file that declares browser tests is not named `*.spec.ts`.
 
+A fixture of a signed-in person also says what they have ([access-answer.ts](access-answer.ts), `answerAccess`: everything, but
+for what the spec names). Without that answer the parts that can be switched off (D-522) wait, and the bar has no tabs.
+A spec without an account says so with `signedOut` ([account-fixture.ts](account-fixture.ts)): with no answer about the session at all, every
+page but Explore and Keep only says that it can't reach KnowScroll, and a test that does not look at the page itself stays green.
+
 ## Which specs a pull request runs
 
 A pull request runs the specs its change can affect; the merge queue runs all of them
@@ -35,8 +40,8 @@ in `times.json` (Playwright's `--shard` cuts by count, which put most of the slo
 machine). It fails if the parts together do not hold every listed test exactly once, if Playwright
 selects anything but the part, or if a test of the part has no result. So a test must not depend on
 another test having run: give each its own page and data. `KS_E2E_SPECS` (spec file names) limits a run
-to those files, with the same guarantees; `client build` asks `split.mjs size 420 8` how many machines
-are each done in about seven minutes with the config's workers.
+to those files, with the same guarantees; `client build` asks `split.mjs size 380 8` for the number of
+machines: 380 seconds of recorded test time each on average, with the config's workers, and at most eight machines.
 
 `times.json` only affects the balance. A test that is new or renamed counts as the average of its
 file. When the machines drift apart, record again from the job logs of a passing run:

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
+import { answerAccess } from './access-answer';
 import { id } from './encounter-fixture';
 
 /**
@@ -349,6 +350,7 @@ export async function openRavi(
       });
     return route.fulfill(answer(path, body) ?? { status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.goto(challengeAddress('ravi'));
 }
 

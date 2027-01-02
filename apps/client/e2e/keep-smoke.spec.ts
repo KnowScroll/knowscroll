@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sourceDocument from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
 import { parseDocument, computeIntegrity } from '@knowscroll/scroll-model';
+import { answerAccess } from './access-answer';
 
 /** Production-export consumer over authored HTTP fixtures. No live backend or decoded Reel proof. */
 const id = (n: number) => `0199a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -207,6 +208,7 @@ async function keptUI(page: Page, kind: 'reel' | 'scroll') {
       });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.route('**/media/keep-ci-fixture', (route) =>
     route.fulfill({ status: 404, body: 'Fixture has no decoded media' }),
   );
