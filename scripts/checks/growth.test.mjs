@@ -26,4 +26,6 @@ test('a package is new only when its package.json did not have it, and our own d
   assert.equal(growth([], [{ before, after }, { after }]).at(-1), '- new packages: knip, kysely, zod');
   assert.equal(growth([], [{ before, after }]).at(-1), '- new packages: knip, zod');
   assert.equal(growth([], [{ before }]).at(-1), '- new packages: none');
+  const odd = { dependencies: { 'x\n::set-output name=e2e::skip': '1' } };
+  assert.equal(growth([], [{ after: odd }]).at(-1), '- new packages: a name npm does not allow');
 });

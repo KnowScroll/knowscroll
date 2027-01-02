@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | dev | [live revision and migration](https://app.dev.knowscroll.space/health) | Every merge to `dev` goes here by itself |
 | stage | `8982391f` (9 October) | The v1 product. Moves only with `scripts/promote.sh stage` |
-| main | `e5fdc319` (5 October) | The v1 product. Only the owner moves it |
+| main | `e5fdc319` (5 October) | The v1 product. Only the owner or XZNON moves it |
 
 The settings of dev are in `ops/vps/ansible/group_vars/all.yml`; [runtime configuration](v2/engineering/runtime-configuration.md) says what each one does. The file on the server is written whole by Ansible: never edit it there.
 
@@ -21,7 +21,7 @@ Look here before you start, and take your line out when you are done. To claim a
 | [#1130](https://github.com/KnowScroll/knowscroll/issues/1130) Scrolls revamp | `claude/1130-scrolls-revamp` (draft #1131) | `packages/scroll-model`, `packages/ui/src/scroll`, `packages/backend/src/modules/content`, `supply`, `composer`, `evidence`, the client's Explore and reader, `migrations` | Decisions D-523 to D-542, migrations 0158 to 0162 |
 | [#1132](https://github.com/KnowScroll/knowscroll/issues/1132) Clean code, faster checks, feature control | `claude/1132-*` | `.github`, `scripts`, tests, `access`, small removals everywhere else | Decisions from D-543 |
 
-2,400 files differ on the Scrolls branch. Before you push, see whether yours are among them ([working beside a big branch](v2/engineering/contributing.md#beside-a-big-branch)).
+A migration number counts only once it is on `dev`: dev refuses one that sorts before one it has applied, so whoever merges later renumbers. 2,400 files differ on the Scrolls branch. Before you push, see whether yours are among them ([working beside a big branch](v2/engineering/contributing.md#beside-a-big-branch)).
 
 **Open questions and wishes of the owner:** [#661](https://github.com/KnowScroll/knowscroll/issues/661) and the phone pass [#1121](https://github.com/KnowScroll/knowscroll/issues/1121).
 
@@ -37,7 +37,7 @@ Look here before you start, and take your line out when you are done. To claim a
 
 ## Off or limited on purpose
 
-- **Made to order** is off in every world (D-436). Ask and Quick answers work within daily limits.
+- **Made to order** is off in every world (D-436), and with it asking a question from a Scroll. **Quick answers** are off too: no world has a daily number for them.
 - **Notices** are inside the app only: no push, no mail.
 - **Folio** is on the web only; Android is [#740](https://github.com/KnowScroll/knowscroll/issues/740).
 - **Scrolls in the formats v1 and v2** are not written any more, but stage and main hold them, so what reads them stays (D-442, D-443).

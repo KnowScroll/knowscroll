@@ -2,7 +2,7 @@
 import { verdict } from '../wait/verdict.mjs';
 
 /** Lines that credit a tool or a second author. The squash commit would carry them onto `dev`. */
-const CREDIT = /^\W*(co-authored-by:|generated with\b).*$/im;
+const CREDIT = /^\W*(co-authored-by:|assisted-by:|generated (with|by)\b).*$/im;
 
 /** The first commit or text that would put another name than the author's onto `dev`, or null. */
 function foreignName({ author, title, body, commits }) {

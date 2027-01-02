@@ -3,6 +3,7 @@
 //
 //   node scripts/merge/enqueue.mjs 1133 --head <the reviewed commit, 40 characters>
 //
+// It cannot know whether somebody reviewed that commit: that is your word.
 // A merge is a release: dev deploys it. Then wait with `scripts/wait/cli.mjs --until live`.
 import { parseArgs } from 'node:util';
 
@@ -51,13 +52,15 @@ if (positionals.length !== 1 || !(number > 0) || !/^[0-9a-f]{40}$/.test(head ?? 
   process.exit(2);
 }
 
+let sent = false;
 try {
   const [look, credits] = await Promise.all([lookAt(number, { head, until: 'green' }), readCredits(number)]);
   const why = refusal(head, look, credits);
   if (why) throw new Error(why);
+  sent = true;
   const answer = await gh('graphql', '-f', `query=${ENQUEUE}`, '-f', `id=${credits.id}`, '-f', `head=${head}`);
   console.log(`#${number} is in the queue, at place ${answer.data.enqueuePullRequest.mergeQueueEntry.position}`);
 } catch (error) {
-  console.error(`#${number} is not queued: ${error.message}`);
+  console.error(`#${number}: ${sent ? 'GitHub did not say yes. Look whether it is in the queue' : 'not queued'}: ${error.message}`);
   process.exit(1);
 }

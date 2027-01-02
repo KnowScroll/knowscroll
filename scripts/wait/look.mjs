@@ -69,9 +69,13 @@ async function withJobs({ id, status, conclusion }) {
   };
 }
 
-/** The newest run for the pull request itself: a run by hand on the same commit does not test the merge with dev. */
-async function readRun(head) {
-  const [newest] = await runsOf('checks.yml', `event=pull_request&head_sha=${head}`);
+/**
+ * The newest run for the pull request itself: a run by hand on the same commit, or one of another pull request with the same
+ * head, does not test this merge. GitHub names no pull request for a run that comes from a fork.
+ */
+async function readRun(number, head) {
+  const runs = await runsOf('checks.yml', `event=pull_request&head_sha=${head}`);
+  const newest = runs.find(({ pull_requests: pulls }) => pulls.length === 0 || pulls.some((pull) => pull.number === number));
   return newest ? withJobs(newest) : null;
 }
 
@@ -112,7 +116,7 @@ export async function lookAt(number, { head, until, since }) {
   }
   const dropped = !pull.queued && pull.removal?.reason === 'failed_checks' && pull.removal.at >= since;
   const [checks, queueRun] = await Promise.all([
-    readRun(head),
+    readRun(number, head),
     dropped ? readQueueRun(number, pull.base) : null,
   ]);
   return { pull, run: checks, queueRun };

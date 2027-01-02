@@ -8,11 +8,11 @@ The goal is a working product that follows the blueprint, in code a senior engin
 
 1. **Issue first.** Every change belongs to a GitHub issue that names the goal, the blueprint sections, the design screens, the modules touched and what a person can do when it is done. Look in [status](../../STATUS.md#who-works-on-what-now) who works in the same folders, and add your line.
 2. **One vertical slice per branch.** Branch `claude/<issue>-<purpose>` from freshly fetched `origin/dev`, in its own worktree (on the owner's Mac under `/Volumes/Mrigesh SSD/knowscroll-worktrees/`). A slice runs from contract to SQL, use case, HTTP or worker, client-core and screen, so it ends in something a person can use. Keep it reviewable, roughly under 2,500 changed lines without tests; split by slice, never by layer.
-3. **Build and test here.** While you work, run the tests that cover your change. Before a push, run `pnpm check:changed`: it runs what CI will run for your change. Integration tests need a disposable PostgreSQL (`KS_TEST_DATABASE_URL`), never an existing database. For UI work, use the app at phone and desktop widths and compare it with its design screen. After a change to recommendation, planet formation or new-content demand, run the [simulation lab](../../../tests/integration/simulation/README.md); a slice that fixes a known failure deletes its entry there.
+3. **Build and test here.** While you work, run the tests that cover your change. Before a push, run `pnpm check:changed`: it runs what CI will run for your change, and names what it leaves to CI. Integration tests need a disposable PostgreSQL (`KS_TEST_DATABASE_URL`), never an existing database. For UI work, use the app at phone and desktop widths and compare it with its design screen. After a change to recommendation, planet formation or new-content demand, run the [simulation lab](../../../tests/integration/simulation/README.md); a slice that fixes a known failure deletes its entry there.
 4. **One review.** Somebody with fresh context reads the diff against the blueprint sections and this page and reports blocking findings only. Fix them; re-review only what changed. Green checks do not replace it: reviews have found wrong removals in green pull requests.
 5. **Merge through the queue.** Open with `gh pr create --base dev`. Wait in the background with `node scripts/wait/cli.mjs <number> --head "$(git rev-parse HEAD)" --until green`, not with a loop of your own. Green, and no blocking finding open: `node scripts/merge/enqueue.mjs <number> --head <reviewed commit>`. The queue tests the change together with `dev` and squashes it. Never weaken an assertion, skip a check or hide a failing case to get green. When a check is red, read why before you run it again.
 6. **Look at dev.** A merge is a release, so merge one at a time. Wait with `--until live`, then use the changed journey on dev with a disposable account.
-7. **Report plainly.** Take your line out of `docs/STATUS.md` and say in the issue what the owner can try. Evidence is a link. Write short sentences that a newcomer can follow.
+7. **Report plainly.** Take your line out of `docs/STATUS.md` with your next pull request and say in the issue what the owner can try. Evidence is a link. Write short sentences that a newcomer can follow.
 
 Commits and pull requests credit no tool and no second author; the merge command refuses it.
 
@@ -38,7 +38,7 @@ Commits and pull requests credit no tool and no second author; the merge command
 ## Tests
 
 - **A test stays if it catches a mistake that could really happen, that matters, and that nothing else catches.** Not a constant written twice, not the mock, not the same journey at five sizes.
-- To remove one, plant the mistake it was written for. If no other test goes red, it was the only guard and stays. Guards for privacy, erasure, sign-in, money, migrations and access always stay.
+- To remove one, plant the mistake it was written for. If no other test goes red, it was the only guard and stays. Guards for privacy, erasure, sign-in, money, migrations and access always stay, as long as what they guard exists.
 - An unstable test is a fault in the app or in the test. Find the cause; no retry, no longer limit, no fixed wait.
 - `node scripts/fixed-waits.mjs` counts sleeps in tests. Each file must have exactly its number in `scripts/fixed-waits.json`, and the number only goes down: after you remove waits, run it with `--write`.
 - A measurement needs the machine for itself, three rounds in turns, and the numbers of both sides.
