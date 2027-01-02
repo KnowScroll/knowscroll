@@ -118,12 +118,12 @@ export function noticeBannerWords(notice: Notice, now: Date = new Date()): Banne
 /** What the banner decides, one notice at a time. */
 export interface NoticeBanner {
   /**
-   * Takes the newest notices the person has and the room they are in (none: elsewhere in the app). Returns the notice to show now,
-   * if any. The first read only learns what was already waiting: a banner is for what arrives while the person is here. `kinds` are
+   * Takes the newest notices the person has (`'gone'`: they do not have Rooms, and what waited goes with it) and the room they are
+   * in (none: elsewhere in the app). Returns the notice to show now, if any. The first read only learns what was already waiting: a banner is for what arrives while the person is here. `kinds` are
    * the kinds the person's device switches allow (both by default): a kind that is off is never queued.
    */
   readonly observe: (
-    items: readonly Notice[],
+    items: readonly Notice[] | 'gone',
     openRoomId: string | undefined,
     kinds?: readonly NoticeKind[],
   ) => Notice | undefined;
@@ -144,6 +144,11 @@ export function createNoticeBanner(): NoticeBanner {
   let started = false;
   return {
     observe(items, openRoomId, kinds = BANNER_KINDS) {
+      if (items === 'gone') {
+        queue = [];
+        started = false;
+        return undefined;
+      }
       const bySeen = [...items].reverse();
       if (!started) {
         started = true;

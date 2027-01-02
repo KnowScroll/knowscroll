@@ -38,10 +38,10 @@ export function useBanners(
   const shows = useShows();
   const inbox = heard(useTalkInbox(scope));
   const inThreads = heard(useThreadInbox(scope));
-  // A list the person does not have was not read: what is in it when it comes is not news.
-  const chats = shows('read:chats') ? inbox : undefined;
-  const threads = shows('read:threads') ? inThreads : undefined;
-  const notices = useNotices(scope).data;
+  const chats = shows('read:chats') ? inbox : 'gone';
+  const threads = shows('read:threads') ? inThreads : 'gone';
+  const noticesRead = useNotices(scope).data;
+  const notices = shows('read:notices') ? noticesRead : 'gone';
   const [queue] = useState(() => ({ notices: createNoticeBanner(), messages: createMessageBanners() }));
   // Coming back to the app looks again: a message that was new when the person went away may not be new any more.
   useAppInFront();
@@ -54,7 +54,7 @@ export function useBanners(
     ],
     [chatBanners, inviteBanners],
   );
-  useReadMentionsHere(scope, notices, place.open);
+  useReadMentionsHere(scope, notices === 'gone' ? undefined : notices, place.open);
   return {
     // Nothing read yet: the first read says what was already waiting, and that is not news.
     notice: notices === undefined ? undefined : queue.notices.observe(notices, place.open, kinds),
