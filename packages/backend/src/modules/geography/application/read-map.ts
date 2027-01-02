@@ -73,8 +73,7 @@ export async function readMapAtScale(p: GeographyPorts, scope: PersonalScopeTx, 
       return { kind: 'refused', reason: 'selection_not_found' };
     // Read against the current release: a place stored for a topic a later release retired stays valid (D-419).
     const catalogue = pinCatalogue(await p.catalogue.current());
-    if (!validView({ state: g, ...view }, universeId, catalogue, { subset: true }))
-      return unavailable('temporarily_unavailable');
+    if (!validView({ state: g, ...view }, catalogue, { subset: true })) return unavailable('temporarily_unavailable');
     const objects = [...view.objects].sort((a, b) => a.id.localeCompare(b.id));
     if (cursor !== undefined && (cursorFence || !objects.some((o) => o.id === cursor.afterObjectId)))
       return unavailable('snapshot_expired');

@@ -54,7 +54,7 @@ export function makeReadGeographySceneInput(p: GeographyPorts): ReadGeographySce
       };
       if (selection.kind === 'head') return { kind: 'read', input: { ...base, objects: [], routes: [], aliases: [] } };
       const view = await p.store.systemView(scope, selection.systemIds);
-      if (!validView({ state, ...view }, universeId, pinCatalogue(await p.catalogue.current()), { subset: true }))
+      if (!validView({ state, ...view }, pinCatalogue(await p.catalogue.current()), { subset: true }))
         return { kind: 'unavailable', reason: 'temporarily_unavailable', geography, personalRevision };
       return {
         kind: 'read',
@@ -72,7 +72,7 @@ export function makeReadGeographySceneInput(p: GeographyPorts): ReadGeographySce
       personalRevision = await p.rootRevision(scope);
     if (view.objects.length > 1000 || view.routes.length + view.aliases.length > 1000)
       return { kind: 'unavailable', reason: 'limit', geography, personalRevision };
-    if (!validView(view, universeId, pinCatalogue(await p.catalogue.current())))
+    if (!validView(view, pinCatalogue(await p.catalogue.current())))
       return { kind: 'unavailable', reason: 'temporarily_unavailable', geography, personalRevision };
     return {
       kind: 'read',

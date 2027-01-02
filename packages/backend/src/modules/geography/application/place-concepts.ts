@@ -10,7 +10,7 @@ import type { GeographyPorts, ReadOwnPlaceConcepts } from './ports.js';
  * enqueues cartography, forms or moves a place, and holds nothing from play or from reading.
  */
 export function makeReadOwnPlaceConcepts(
-  p: Pick<GeographyPorts, 'withScope' | 'ownerActive' | 'store' | 'now'>,
+  p: Pick<GeographyPorts, 'withScope' | 'ownerActive' | 'store'>,
 ): ReadOwnPlaceConcepts {
   return async (authority, input) => {
     ReadPlaceConceptsSchema.parse(input);
