@@ -33,7 +33,7 @@ export const prepareBufferQueue = defineQueue({
     deleteAfterSeconds: 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 /** Payload of the scheduled prune: nothing to name, it finds the work itself. */
@@ -57,6 +57,6 @@ export const pruneDecisionsQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'own-database' },
   schedule: { cron: '7,37 * * * *', payload: { v: 1 } },
 });

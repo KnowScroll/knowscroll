@@ -23,7 +23,7 @@ export const projectSceneQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 export const BackfillLooksJobSchema = z.strictObject({
@@ -46,7 +46,7 @@ export const backfillLooksQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 export const ExpireFormationJobSchema = z.strictObject({
@@ -79,7 +79,7 @@ export const expireFormationQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 /** Global ordinal watermarks only; no personal UUID, label, fact, nonce or dispatch authority. */
 export const recoverFormationQueue = defineQueue({
@@ -95,6 +95,6 @@ export const recoverFormationQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
   schedule: { cron: '*/5 * * * *', payload: { v: 1 } },
 });
