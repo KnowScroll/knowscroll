@@ -535,6 +535,16 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     );
     return true;
   };
+  /**
+   * The part of the app that the entry on screen belongs to was taken away: on to something else, as soon as nothing is under way. A
+   * command that failed is given up, since nobody can ask for it again on a page that is gone. False while it has to wait.
+   */
+  const leaveTakenAway = () => {
+    if (!valid() || work || busy || actions.running()) return false;
+    actions.end();
+    if (state.overlay) setOverlay(false);
+    return open({ kind: 'discover' });
+  };
   const requestSource = () => {
     const entry = history.current();
     if (!valid() || !entry || state.phase !== 'active') return undefined;
@@ -696,6 +706,7 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
       };
     },
     open,
+    leaveTakenAway,
     /** `alternate` opens the card's other format of the same explanation, exactly, when the card names one (#709). */
     openRegion(
       displayed: AvailableRegionPreview,
