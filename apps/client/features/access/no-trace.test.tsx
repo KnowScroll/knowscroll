@@ -2,7 +2,7 @@ import type * as React from 'react';
 import type { ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import type { AccountScope, AccountScopeState } from '@knowscroll/client-core';
+import type { AccountScope, AccountScopeState, TalkSearch } from '@knowscroll/client-core';
 import { friend, visitServer } from '@knowscroll/client-core/visit-fixture';
 import { FEATURE_NAMES, type FeatureName } from '@knowscroll/contracts';
 import { DisplayProvider } from '@knowscroll/ui';
@@ -90,6 +90,34 @@ const NO_CHATS = {
 const searchOfTalk = (scope: AccountScope) => (
   <SearchResults lists={NO_CHATS} search={newSearch(scope, undefined)} level={1} />
 );
+
+/** The answer to a search that found no message, over these lists. */
+const searched = (lists: TalkLists, typed: string) => () => {
+  const state = {
+    typed,
+    words: typed,
+    phase: 'ready',
+    hits: [],
+    hasMore: false,
+    loadingMore: false,
+    moreFailed: false,
+  };
+  const search = { within: undefined, subscribe: () => () => undefined, getState: () => state };
+  return <SearchResults lists={lists} search={search as unknown as TalkSearch} level={1} />;
+};
+const findsNothing = searched(NO_CHATS, 'tides');
+const WITH_A_CHAT = {
+  ...NO_CHATS,
+  people: [
+    {
+      conversation: { conversationId: 'c1', membershipId: 'm1', membershipRevision: 1 },
+      peer: friend,
+      latestMessageSequence: 0,
+      own: { readThroughSequence: 0, muted: false },
+    },
+  ],
+} as unknown as TalkLists;
+const findsAChat = searched(WITH_A_CHAT, friend.displayName);
 
 /** Every sentence of the page, and what a screen reader is told. */
 function said(node: unknown): string[] {
@@ -193,6 +221,9 @@ describe('a hidden feature leaves no trace', () => {
     ['universe', 'what matching is', () => <MatchingFacts />],
     ['threads', 'the search of Talk', searchOfTalk],
     ['rooms', 'the search of Talk', searchOfTalk],
+    ['rooms', 'a search of Talk that finds nothing', findsNothing],
+    ['threads', 'a search of Talk that finds a chat', findsAChat],
+    ['rooms', 'a search of Talk that finds a chat', findsAChat],
   ])('%s: %s', async (feature, _, page) => {
     const named = async (access: AccountAccess) =>
       (await sentences(page, access)).filter((line) => NAMES[feature].test(line));

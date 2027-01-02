@@ -166,6 +166,14 @@ function useNamedPlaces(): string {
   return threads ? 'a chat, a thread or a room' : 'a chat or a room';
 }
 
+/** The same as the heading over what was found by its name. */
+function useNamedHeading(): string {
+  const shows = useShows();
+  const threads = shows('words:threads');
+  if (!shows('words:rooms')) return threads ? 'Chats and threads' : 'Chats';
+  return threads ? 'Chats, threads and rooms' : 'Chats and rooms';
+}
+
 /** What a screen reader hears once an answer is there. */
 function summary(state: TalkSearchState, names: number): string {
   const { phase, hits, hasMore } = state;
@@ -197,6 +205,7 @@ export function SearchResults({
   const words = searchable(state.typed);
   const names = useNames(lists, oneChat ? undefined : words);
   const places = useNamedPlaces();
+  const heading = useNamedHeading();
   if (words === undefined)
     return oneChat ? (
       <Words level={level} title="Search this chat" line="Find any message here by its words.">
@@ -238,7 +247,9 @@ export function SearchResults({
         ) : (
           <Words level={level} title={`Nothing for “${words}”`} line="Check the spelling, or try a name.">
             <Fact icon="eye">Search only looks in chats you can open right now.</Fact>
-            <Fact icon="house">Messages in rooms aren’t searched yet.</Fact>
+            <Shown part="words:rooms">
+              <Fact icon="house">Messages in rooms aren’t searched yet.</Fact>
+            </Shown>
           </Words>
         )
       ) : (
@@ -248,7 +259,7 @@ export function SearchResults({
               {oneChat ? 'Search this chat' : 'Search Talk'}
             </Text>
           </ScreenReaderOnly>
-          <FoundGroup label="Chats, threads and rooms" count={String(names.length)} level={below} rows={shown} />
+          <FoundGroup label={heading} count={String(names.length)} level={below} rows={shown} />
           {shown.length === names.length ? null : (
             <View style={styles.more}>
               <TalkButton label={`Show all ${String(names.length)}`} quiet onPress={() => setAll(words)} />
