@@ -7,8 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContentThreadRef, DirectConversationRef } from '@knowscroll/contracts';
-import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
-import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
+import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { loadMigrations } from '@knowscroll/migrations';
 import {
   createDatabase,
@@ -16,7 +15,7 @@ import {
   migrateToLatest,
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
-import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { deleteAccount } from '../support/delete-account.js';
 import { giveOnlyTo, giveToEverybody } from '../support/access.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { databaseUrl, quoteIdentifier, withAdmin } from '../support/admin.js';
@@ -59,7 +58,6 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
 
   const talk = () => cases.talk.conversations;
 
-  /** Two friends with a conversation between them and one message each way. */
   async function pair() {
     const a = await seedFriend(database.db, cases.friends);
     const b = await seedFriend(database.db, cases.friends);
@@ -418,19 +416,7 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
     it('tells only the reader’s inbox once the other person’s account is deleted, and creates nothing for them', async () => {
       const { a, b, aRef } = await pair();
       await send(a, aRef, 'one');
-      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
-      await boss.start();
-      try {
-        const deleting = deleteAccountFor(database.db, boss, {
-          eraseAccountData: eraseCurrentAccount,
-          lockTimeoutMs: 5_000,
-        });
-        const receiptId = randomUUID();
-        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
-        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      } finally {
-        await boss.stop({ graceful: false });
-      }
+      await deleteAccount(database, b);
       const aBefore = await inboxRevision(a);
       expect(await markRead(a, aRef, 1)).toMatchObject({ acceptedThroughSequence: 1 });
       expect(await inboxRevision(a)).toBe(aBefore + 1);
@@ -477,19 +463,7 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
       await send(a, aRef, 'one');
       await markRead(b, bRef, 1);
       expect(await seen(a, aRef)).toEqual({ throughSequence: 1 });
-      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
-      await boss.start();
-      try {
-        const deleting = deleteAccountFor(database.db, boss, {
-          eraseAccountData: eraseCurrentAccount,
-          lockTimeoutMs: 5_000,
-        });
-        const receiptId = randomUUID();
-        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
-        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      } finally {
-        await boss.stop({ graceful: false });
-      }
+      await deleteAccount(database, b);
       const gone = await snapshotOf(a, aRef);
       expect(gone.ended).toBe(true);
       expect(gone).not.toHaveProperty('peerRead');
@@ -682,19 +656,7 @@ describe('SEEN in direct conversations (real PostgreSQL)', () => {
           .where('account_id', '=', b.accountId)
           .executeTakeFirst();
       expect(await row()).toEqual({ share_read_state: false });
-      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
-      await boss.start();
-      try {
-        const deleting = deleteAccountFor(database.db, boss, {
-          eraseAccountData: eraseCurrentAccount,
-          lockTimeoutMs: 5_000,
-        });
-        const receiptId = randomUUID();
-        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
-        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      } finally {
-        await boss.stop({ graceful: false });
-      }
+      await deleteAccount(database, b);
       expect(await row()).toBeUndefined();
     });
   });

@@ -9,6 +9,7 @@ import { ScopeNoticeRelay } from '@knowscroll/backend/infrastructure/notices';
 import { FrameworkLogAdapter, createEventLog } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { READ_STANDING, type ReadStanding } from '@knowscroll/backend/modules/access';
+import { CATALOGUE, type Catalogue } from '@knowscroll/backend/modules/content';
 import { AppModule } from './app.module.js';
 import { apiSecurityHeaders, noStoreForAuth, originGuard, sessionCookieName } from './http/auth-credentials.js';
 import { bodyErrorMiddleware, requireJsonBodies } from './http/problems.js';
@@ -92,6 +93,8 @@ async function main(): Promise<void> {
         logEvent,
       });
       await app.init();
+      // Read now: later, the first read would wait for a second connection inside a person's transaction.
+      await app.get<Catalogue>(CATALOGUE).current();
       await relay.start(app.get(ScopeGateway));
       await app.listen(config.listen.port, config.listen.host);
       return {

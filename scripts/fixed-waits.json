@@ -89,7 +89,6 @@
   "tests/integration/modules/rooms-erasure.test.ts": 1,
   "tests/integration/modules/rooms-watch.test.ts": 2,
   "tests/integration/modules/scroll-evidence.test.ts": 1,
-  "tests/integration/modules/social-conversations.test.ts": 6,
   "tests/integration/modules/supply-gaps.test.ts": 2,
   "tests/integration/modules/watchdog.test.ts": 1,
   "tests/integration/release/conversations-http.test.ts": 2,

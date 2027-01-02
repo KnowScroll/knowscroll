@@ -111,11 +111,6 @@ export interface Explained {
   readonly sharedRead?: number;
 }
 
-/**
- * `EXPLAIN (ANALYZE, BUFFERS)` of a captured statement with its own parameters, in a transaction that is rolled back (so a write
- * leaves nothing), on its own connection. The plan is of the same statement against the same data, run once more after the path:
- * its timings are those of a warm repeat, and the captured wall time is what the path saw.
- */
 function shapesOf(queries: readonly Captured[]): Pick<Explained, 'shapes' | 'totalStatementMs'> {
   const byShape = new Map<string, { count: number; totalMs: number }>();
   for (const query of queries) {
@@ -133,6 +128,11 @@ function shapesOf(queries: readonly Captured[]): Pick<Explained, 'shapes' | 'tot
   };
 }
 
+/**
+ * `EXPLAIN (ANALYZE, BUFFERS)` of a captured statement with its own parameters, in a transaction that is rolled back (so a write
+ * leaves nothing), on its own connection. The plan is of the same statement against the same data, run once more after the path:
+ * its timings are those of a warm repeat, and the captured wall time is what the path saw.
+ */
 export async function explain(databaseName: string, query: Captured, sample: readonly Captured[]): Promise<Explained> {
   const queriesInPath = sample.length;
   const { shapes, totalStatementMs } = shapesOf(sample);
