@@ -87,6 +87,12 @@ const throwingProviderQueue = taskQueue(
 const idleProviderQueue = taskQueue('idle-provider', { ...alone, reaches: 'provider' });
 const restingQueue = taskQueue('resting', { localConcurrency: 1, pollingIntervalSeconds: 2, reaches: 'provider' });
 const restedQueue = taskQueue('rested', restingQueue.consumer);
+const slowSettlingQueue = taskQueue('slow-settling', {
+  localConcurrency: 1,
+  pollingIntervalSeconds: 0.5,
+  reaches: 'provider',
+});
+const slowerQueue = taskQueue('slower', restingQueue.consumer);
 const polledQueue = taskQueue('polled', { localConcurrency: 1, pollingIntervalSeconds: 0.5 });
 const reconnectQueue = taskQueue('reconnect', alone);
 const stopQueue = taskQueue('stop', alone);
@@ -108,6 +114,8 @@ const queues = [
   idleProviderQueue,
   restingQueue,
   restedQueue,
+  slowSettlingQueue,
+  slowerQueue,
   polledQueue,
   reconnectQueue,
   stopQueue,
@@ -409,6 +417,42 @@ describe('when a worker looks for its next job (real pg-boss)', () => {
       await noticesHeard();
       expect(await states(throwingProviderQueue)).toEqual({ retry: 1, created: 3 });
       expect(worker.getWipData().map((each) => each.name)).toEqual([besideQueue.name]);
+    });
+  });
+
+  it('starts no second provider job while the database still settles the first, however long that takes', async () => {
+    let settle!: () => void;
+    const maySettle = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    let locked: Promise<unknown> = Promise.resolve();
+    const started: number[] = [];
+    const slow = jobConsumer(slowSettlingQueue, async ({ task }, { jobId }) => {
+      started.push(task);
+      if (task !== 1) return;
+      await new Promise<void>((holds, fails) => {
+        locked = database.db.transaction().execute(async (trx) => {
+          await sql`select 1 from pgboss.job where id = ${jobId}::uuid for update`.execute(trx);
+          holds();
+          await maySettle;
+        });
+        locked.catch(fails);
+      });
+    });
+    await sendBacklog(slowSettlingQueue, 2);
+    await withWorker([slow, jobConsumer(slowerQueue, () => Promise.resolve())], async () => {
+      try {
+        await expect.poll(() => started, waitFor).toEqual([1]);
+        // A queue with four times the interval takes two jobs meanwhile.
+        await sendBacklog(slowerQueue, 2);
+        await expect.poll(() => states(slowerQueue), waitFor).toEqual({ completed: 2 });
+        expect(started).toEqual([1]);
+        expect(await states(slowSettlingQueue)).toEqual({ active: 1, created: 1 });
+      } finally {
+        settle();
+        await locked;
+      }
+      await expect.poll(() => states(slowSettlingQueue), waitFor).toEqual({ completed: 2 });
     });
   });
 

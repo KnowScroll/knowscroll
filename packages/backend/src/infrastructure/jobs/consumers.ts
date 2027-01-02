@@ -140,7 +140,7 @@ export async function startConsumers(
     };
     /** Takes a worker away once its job is settled, so that no notice reaches it, and starts one in its place when the interval is over. */
     const rest = async (workerId: string, startedAt: number): Promise<void> => {
-      await boss.offWork(queue.name, { id: workerId });
+      await boss.offWork(queue.name, { id: workerId, wait: true });
       const restMs = pollingIntervalSeconds * 1_000 - (performance.now() - startedAt);
       setTimeout(() => {
         if (!draining.has(boss)) void startWorker();

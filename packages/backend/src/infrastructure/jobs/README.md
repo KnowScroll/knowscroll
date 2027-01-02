@@ -31,8 +31,9 @@ A worker looks for a job:
   - `own-database`: at once after a job it completed, until it finds none, so the interval does not pace a backlog. After a failed
     job it goes back to polling: its next look comes one interval after its last one, which is at once if the failed job ran longer
     than that. A newly sent job wakes it earlier, also when the notice came while the failing job ran.
-  - `provider`: one interval after that job started, whether it completed or failed, and at once if it ran longer. Until then
-    the worker is not registered with pg-boss, so no notice reaches it. The job itself is settled without delay.
+  - `provider`: one interval after that job started, whether it completed or failed, and at once if it ran longer, but
+    never before the database has settled that job. Until then the worker is not registered with pg-boss, so no notice reaches it.
+    The job itself is settled without delay.
 
 Provider queues keep this pause because a provider that refuses at once ends its jobs as completed: when the quota endpoint answers
 429, nothing was sent, so neither the daily caps nor the failure brake count it, and a worker without a pause would use up a whole
