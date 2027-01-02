@@ -7,7 +7,7 @@ import {
 import type { LogEvent } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
 import { engineOperator, writeRoomCast } from '@knowscroll/backend/modules/rooms/nest-providers';
-import { FEED_COMMANDS, FEED_USAGE, roomsFeedCommand } from './rooms-feed-operator.js';
+import { FEED_USAGE, roomsFeedCommand } from './rooms-feed-operator.js';
 
 type Print = (result: Record<string, unknown>) => void;
 
@@ -61,9 +61,8 @@ export async function roomsCommand(
   }
   const [command] = parsed.positionals;
   const { values } = parsed;
-  const feedCommand = FEED_COMMANDS.find((candidate) => candidate === command);
-  if (feedCommand !== undefined && parsed.positionals.length === 1)
-    return roomsFeedCommand(feedCommand, { room: values.room, dryRun: values['dry-run'] }, print, logEvent);
+  if (command === 'feed' && parsed.positionals.length === 1)
+    return roomsFeedCommand({ room: values.room, dryRun: values['dry-run'] }, print, logEvent);
   const isWriteCast =
     command === 'write-cast' &&
     parsed.positionals.length === 1 &&

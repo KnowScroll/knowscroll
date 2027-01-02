@@ -193,6 +193,28 @@ describe('the moment a star becomes a galaxy, on this device', () => {
     expect(view.result.current.playing).toBeNull();
   });
 
+  it('never claims a skipped moment again: the person leaves, comes back and rests there', async () => {
+    const server = device({ waiting: [11, 12] });
+    const view = await mount(server.scope);
+    const at = async (drawable: string[]) => view.rerender({ own: true, drawable, reducedMotion: false });
+    await waitFor(() => expect(view.result.current.playing).not.toBeNull());
+    // The Skip chip, and Back or Escape, both come here as this one call (`galaxy-moment-stage.test.tsx`).
+    await act(() => {
+      view.result.current.finish('skipped');
+    });
+    await waitFor(() => expect(server.calls[2]?.body).toMatchObject({ disposition: 'skipped' }));
+    await act(() => {
+      view.result.current.release();
+    });
+    await at([]);
+    // `drawable` holds the galaxy once the rest is over. The server still lists it, so only the hook can hold the claim back.
+    await at([id(11)]);
+    // A second galaxy beside it, claimed only if the first is passed over: the decision has been made when its claim is out.
+    await at([id(11), id(12)]);
+    await waitFor(() => expect(server.paths()).toEqual(['read', 'claim', 'finish', 'claim']));
+    expect(server.calls[3]!.body).toMatchObject({ systemId: id(12) });
+  });
+
   it('leaves a galaxy that does not wait alone, and claims one that does when the person comes to it', async () => {
     const server = device({ waiting: [12] });
     const view = await mount(server.scope, { drawable: [id(11)] });

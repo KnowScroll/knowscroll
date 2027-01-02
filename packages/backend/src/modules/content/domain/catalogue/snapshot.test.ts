@@ -30,8 +30,7 @@ const legacyLabel = (topicId: string, facetId?: string): string => {
 
 const seeded = seedSnapshot(RELEASE_1_PLAN, canonicalSha256);
 
-/** Applies one release on top of a snapshot's rows, as the adapter does, and reads the result. */
-function release(base: ReleaseRows, plan: ReleasePlan): ReleaseRows {
+function release(plan: ReleasePlan): ReleaseRows {
   if (plan.kind !== 'release') throw new Error(`expected a release, got ${plan.kind}`);
   return plan.rows;
 }
@@ -159,7 +158,6 @@ describe('the catalogue after releases', () => {
 
   it('holds a new topic back from every listing until it is made servable, and still resolves it by id', () => {
     const made = release(
-      seedRows,
       planRelease(
         seedRows,
         newTopic.map((draft) => ({ kind: 'add', draft })),
@@ -180,9 +178,7 @@ describe('the catalogue after releases', () => {
     );
     expect(waiting.digest).not.toBe(seeded.digest);
 
-    const shown = view(
-      release(made, planRelease(made, [{ kind: 'show', nodeId: 'earth.volcanoes' }], canonicalSha256)),
-    );
+    const shown = view(release(planRelease(made, [{ kind: 'show', nodeId: 'earth.volcanoes' }], canonicalSha256)));
     expect(shown.releaseId).toBe(3);
     expect(shown.children('earth').map((topic) => topic.id)).toEqual([
       'earth.seasons',
@@ -194,7 +190,6 @@ describe('the catalogue after releases', () => {
 
   it('serves a pinned release for ever: an older snapshot never sees what a later release added', () => {
     const made = release(
-      seedRows,
       planRelease(
         seedRows,
         newTopic.map((draft) => ({ kind: 'add', draft })),
@@ -210,7 +205,6 @@ describe('the catalogue after releases', () => {
     const add = [growthDraft('earth.tides.depth', 'earth.tides', 'facet', 'Ocean depth changes how a tide travels.')];
     const made = view(
       release(
-        seedRows,
         planRelease(
           seedRows,
           add.map((draft) => ({ kind: 'add', draft })),
@@ -225,10 +219,7 @@ describe('the catalogue after releases', () => {
   });
 
   it('keeps a retired topic resolvable and out of every listing, and never lets its id be used again', () => {
-    const retired = release(
-      seedRows,
-      planRelease(seedRows, [{ kind: 'retire', nodeId: 'earth.tides' }], canonicalSha256),
-    );
+    const retired = release(planRelease(seedRows, [{ kind: 'retire', nodeId: 'earth.tides' }], canonicalSha256));
     const after = view(retired);
     expect(after.concept('earth.tides')).toMatchObject({ retired: true });
     expect(after.topics().some((topic) => topic.id === 'earth.tides')).toBe(false);
@@ -246,9 +237,7 @@ describe('the catalogue after releases', () => {
   });
 
   it('leaves a retired node out of the slice new formation reads, and still resolves it by id (#674)', () => {
-    const after = view(
-      release(seedRows, planRelease(seedRows, [{ kind: 'retire', nodeId: 'earth.tides' }], canonicalSha256)),
-    );
+    const after = view(release(planRelease(seedRows, [{ kind: 'retire', nodeId: 'earth.tides' }], canonicalSha256)));
     expect(after.slice(['earth', 'earth.tides', 'earth.seasons']).map((concept) => concept.id)).toEqual([
       'earth',
       'earth.seasons',
@@ -260,7 +249,6 @@ describe('the catalogue after releases', () => {
     // A topic that only waits for supply is not retired: formation may still reach it.
     const waiting = view(
       release(
-        seedRows,
         planRelease(
           seedRows,
           newTopic.map((draft) => ({ kind: 'add', draft })),
@@ -279,7 +267,6 @@ describe('the catalogue after releases', () => {
       growthDraft('geology.rocks.sediment', 'geology.rocks', 'facet', 'Sediment settles and is pressed into rock.'),
     ];
     const made = release(
-      seedRows,
       planRelease(
         seedRows,
         [...system, ...topic].map((draft) => ({ kind: 'add', draft })),
@@ -292,7 +279,7 @@ describe('the catalogue after releases', () => {
         .systems()
         .map((entry) => entry.id),
     ).not.toContain('geology');
-    const shown = view(release(made, planRelease(made, [{ kind: 'show', nodeId: 'geology.rocks' }], canonicalSha256)));
+    const shown = view(release(planRelease(made, [{ kind: 'show', nodeId: 'geology.rocks' }], canonicalSha256)));
     expect(shown.systems().map((entry) => entry.id)).toContain('geology');
   });
 });
@@ -313,7 +300,7 @@ describe('what a revision does to the certificates decided against the old wordi
 
   it('keeps a certificate valid when the revision declares the old wording the same meaning', () => {
     const before = seeded.meaningSha256('earth.tides', 'earth.tides.coasts')!;
-    const rows = release(seedRows, planRelease(seedRows, [{ kind: 'revise', draft: wordingOnly }], canonicalSha256));
+    const rows = release(planRelease(seedRows, [{ kind: 'revise', draft: wordingOnly }], canonicalSha256));
     const after = view(rows);
     const now = after.meaningSha256('earth.tides', 'earth.tides.coasts')!;
     expect(now).not.toBe(before);
@@ -326,7 +313,7 @@ describe('what a revision does to the certificates decided against the old wordi
 
   it('does not keep it valid when the meaning changed', () => {
     const before = seeded.meaningSha256('earth.tides', 'earth.tides.coasts')!;
-    const rows = release(seedRows, planRelease(seedRows, [{ kind: 'revise', draft: semantic }], canonicalSha256));
+    const rows = release(planRelease(seedRows, [{ kind: 'revise', draft: semantic }], canonicalSha256));
     const after = view(rows);
     expect(after.acceptsMeaning('earth.tides', 'earth.tides.coasts', before)).toBe(false);
     expect(
@@ -342,13 +329,13 @@ describe('what a revision does to the certificates decided against the old wordi
   });
 
   it('keeps the earlier wordings valid through a second wording-only revision', () => {
-    const first = release(seedRows, planRelease(seedRows, [{ kind: 'revise', draft: wordingOnly }], canonicalSha256));
+    const first = release(planRelease(seedRows, [{ kind: 'revise', draft: wordingOnly }], canonicalSha256));
     const again = {
       ...wordingOnly,
       meaning: 'Tide predictions are limited by the shape of coasts and basins.',
       sameMeaningAs: [wordingOnly.meaning],
     };
-    const second = view(release(first, planRelease(first, [{ kind: 'revise', draft: again }], canonicalSha256)));
+    const second = view(release(planRelease(first, [{ kind: 'revise', draft: again }], canonicalSha256)));
     const original = seeded.meaningSha256('earth.tides', 'earth.tides.coasts')!;
     expect(second.acceptsMeaning('earth.tides', 'earth.tides.coasts', original)).toBe(true);
     expect(
@@ -363,7 +350,6 @@ describe('what a revision does to the certificates decided against the old wordi
   it('accepts a topic’s wording-only revision for each of its facets', () => {
     const topic = nodesOfPlan(RELEASE_1_PLAN).find((draft) => draft.id === 'earth.tides')!;
     const rows = release(
-      seedRows,
       planRelease(
         seedRows,
         [

@@ -16,6 +16,4 @@ export interface WatchSessionRow {
   readonly startedBy: string | null;
   /** When the first frame is due on the server's clock. */
   readonly startsAt: Date;
-  /** When it ended or was stopped; none while it is on. */
-  readonly stoppedAt: Date | null;
 }

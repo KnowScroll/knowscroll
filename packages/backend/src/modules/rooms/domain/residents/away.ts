@@ -14,7 +14,7 @@ export const AWAY_MIN_NEW_MESSAGES = 15;
 export const WINDOW_MS = 12 * HOUR_MS;
 /** A summary never covers further back than this, so it stays a recap of the last day, not of a week. */
 export const COVERS_AT_MOST_MS = 24 * HOUR_MS;
-/** The newest messages a summary reads, and the most characters of each (the context stays small and fixed). */
+/** The newest messages a summary reads; each is clipped to CONTEXT_MESSAGE_CHARS, so the context stays small and fixed. */
 export const SUMMARY_MESSAGES = 60;
 /** A member's card is shown for this long after the summary was written: a catch-up is for the return, not for next week. */
 export const CARD_LIFE_MS = 24 * HOUR_MS;

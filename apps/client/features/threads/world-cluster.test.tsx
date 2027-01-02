@@ -124,12 +124,10 @@ describe('what moves when somebody’s part changes (D-509)', () => {
 
   it('keeps every world the same one when your part changes, and the faces on them', async () => {
     const view = await render(moving({}));
-    const second = side('middle');
     const now = [at(asha, 2, 'finished'), ...places.slice(1)];
     await view.rerender(moving({ standing: standingOf(three, now), places: now }));
     await pass(700);
     expect(within(side('before')!).getByTestId(`world-${three[1]!.assetId}`, hidden)).toBeTruthy();
-    expect(second).not.toBeNull();
     expect(within(side('middle')!).getByTestId(`world-${three[2]!.assetId}`, hidden)).toBeTruthy();
     expect(within(side('middle')!).getByTestId('world-here', hidden)).toBeTruthy();
     expect(within(side('before')!).getByTestId('world-done', hidden)).toBeTruthy();

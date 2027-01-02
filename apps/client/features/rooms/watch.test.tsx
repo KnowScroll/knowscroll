@@ -201,18 +201,19 @@ describe('the stage for someone who has not joined (R3 A2)', () => {
   });
 });
 
+const opened = () => {
+  mockExposure.current = {
+    status: 'ready',
+    exposure: {
+      exposureId: id(40),
+      document: { assetId: reel.assetId, revision: 1, title: reel.title, durationMs: 70_000 },
+      recorder: { end: jest.fn() },
+    },
+  };
+};
+
 describe('the stage for someone who joined', () => {
   const joined = (over: object = {}) => playing({ youIn: true, ...over });
-  const opened = () => {
-    mockExposure.current = {
-      status: 'ready',
-      exposure: {
-        exposureId: id(40),
-        document: { assetId: reel.assetId, revision: 1, title: reel.title, durationMs: 70_000 },
-        recorder: { end: jest.fn() },
-      },
-    };
-  };
 
   it('asks for the Reel’s own encounter once, and shows it is opening until it is', async () => {
     await wrap(<WatchStage scope={scope} session={joined()} state={joinedState()} controller={controllerOf()} />);
@@ -386,19 +387,8 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
       <WatchStage scope={live} session={session} state={state} controller={controller} />
     );
   }
-  const openedExposure = () => {
-    mockExposure.current = {
-      status: 'ready',
-      exposure: {
-        exposureId: id(40),
-        document: { assetId: reel.assetId, revision: 1, title: reel.title, durationMs: 70_000 },
-        recorder: { end: jest.fn() },
-      },
-    };
-  };
-
   it('opens nothing on a device that never joined, though the server says the person is in', async () => {
-    openedExposure();
+    opened();
     const { live } = server(true);
     const controller = open(live);
     await act(() => controller.load());
@@ -412,7 +402,7 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
   });
 
   it('opens exactly one encounter for a Join on this device, and no second one however often the stage is read', async () => {
-    openedExposure();
+    opened();
     const { live, sent, row } = server(false);
     const controller = open(live);
     await act(() => controller.load());
@@ -430,7 +420,7 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
   });
 
   it('shows Join, not a playing Reel, when the room is reopened while the person’s place still stands', async () => {
-    openedExposure();
+    opened();
     const { live, row } = server(false);
     const first = open(live);
     await act(() => first.load());
@@ -457,7 +447,7 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
   });
 
   it('sends the leave once when the stage unmounts while joined (another channel), and not again after a Leave pressed here', async () => {
-    openedExposure();
+    opened();
     const { live, sent, row } = server(false);
     const controller = open(live);
     await act(() => controller.load());
@@ -485,7 +475,7 @@ describe('a device opens the Reel only after its own Join (D-258)', () => {
   });
 
   it('shows Join again after leaving, and a place that was taken away does not come back on its own', async () => {
-    openedExposure();
+    opened();
     const { live, row } = server(false);
     const controller = open(live);
     await act(() => controller.load());

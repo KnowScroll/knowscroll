@@ -36,7 +36,6 @@ export {
 export type {
   ProjectEncounterActivity,
   ReconcileEncounterActivity,
-  ReadPreparedActivity,
   ActivityProjectionResult,
 } from './application/activity-contracts.js';
 export const PROJECT_ENCOUNTER_ACTIVITY = Symbol('evidence.projectEncounterActivity');

@@ -14,7 +14,7 @@ export const CHANNEL_KEYS = ['q', 'L', 'B', 'S', 'H', 'R'] as const;
 export type ChannelKey = (typeof CHANNEL_KEYS)[number];
 export type ChannelValues = Readonly<Record<ChannelKey, number>>;
 
-const Channels = z.strictObject({
+export const ChannelValuesSchema = z.strictObject({
   q: z.number().nonnegative(),
   L: z.number().nonnegative(),
   B: z.number().nonnegative(),
@@ -30,7 +30,7 @@ export const CountedStateSchema = z.strictObject({
   a: z.number().nonnegative(),
   /** The time `a` and `ch` are as of, in epoch milliseconds. */
   t: z.number(),
-  ch: Channels,
+  ch: ChannelValuesSchema,
   rm: Count,
   rq: Count,
   sm: Count,

@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import { sharedTransactionOf, transactionOf } from '../../../infrastructure/postgres/personal-scope.js';
-import type { ConstellationRow, DebateStore, SkyFigures, SkyStore, StarActName } from '../application/ports.js';
+import type { ConstellationRow, DebateStore, SkyFigures, SkyStore } from '../application/ports.js';
+import type { StarAct } from '../domain/sky.js';
 
 const trxOf = (lock: Parameters<SkyStore['lock']>[0]) => sharedTransactionOf(lock.shared);
 
@@ -73,7 +74,7 @@ export const skyStore: SkyStore = {
       from rooms.stars where room_id = ${lock.roomId}::uuid
       order by earned_at desc, star_id desc limit ${limit}`.execute(trxOf(lock));
     return result.rows.map((row) => ({
-      act: row.act as StarActName,
+      act: row.act as StarAct,
       sourceKey: row.source_key,
       day: row.day,
       constellation: row.constellation_no,

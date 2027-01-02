@@ -1,7 +1,6 @@
 import { AI_INHABITANT_LABELS } from '@knowscroll/contracts';
 import type { PersonalScopeTx } from '../../../identity/public.js';
 import { contentKey } from '../../../messages/public.js';
-import { pointedKind } from '../../domain/residents/asks.js';
 import { roleOf, type CastMember } from '../../domain/residents/cast.js';
 import { CONTEXT_MESSAGES } from '../../domain/residents/contribution.js';
 import { KEPT_OUT_MESSAGE, KEPT_OUT_TOPIC } from '../../domain/membership.js';
@@ -193,7 +192,6 @@ export async function assembleMaterial(
   return {
     turnId: turn.turnId,
     ...(focusable ? { focus: focusAt + 1 } : {}),
-    ...(pointedKind(turn.askKind) === undefined ? {} : { asked: pointedKind(turn.askKind) }),
     roomName: room.name,
     topicMeaning: topic?.meaning,
     guidelines: room.guidelines ?? undefined,

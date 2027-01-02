@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { RESIDENT_COLOURS, RoomKitDraftSchema, type RoomKit, type RoomKitDraft } from '@knowscroll/contracts';
-import { checkCast, type CastMember, type CastRefusal } from '../domain/residents/cast.js';
+import { checkCast, sentencesIn, type CastMember, type CastRefusal } from '../domain/residents/cast.js';
 import { kitOfDraft, kitProblem, type KitProblem } from './kit.js';
 
 /**
@@ -54,11 +54,6 @@ const LINK = /https?:\/\/|www\.|\b[\p{L}\p{N}-]+\.(?:com|org|net|io|app|co|in)\b
 const LINE_BREAK = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 /** A run of seven digits, however spaced or dashed: a number someone could call. */
 const NUMBER_RUN = /(?:\d[\s().-]*){7,}/u;
-const sentencesIn = (text: string): number =>
-  text
-    .split(/[.!?…]+(?:\s+|$)/u)
-    .map((part) => part.trim())
-    .filter((part) => part !== '').length;
 const lengthOf = (text: string): number => [...text].length;
 
 const namesAMember = (text: string, words: readonly string[]): boolean => {

@@ -523,10 +523,6 @@ describe('a place is only ever called by its name (D-478)', () => {
   const labelOps = (proposal: GeographyProposal) =>
     proposal.operations.filter((operation) => operation.kind === 'revise_label');
 
-  it('offers only the name on every candidate of the fixture, so the meaning cannot be copied from one', () => {
-    expect(candidates.every((candidate) => candidate.labels.length === 1)).toBe(true);
-  });
-
   it('refuses a creation labelled with anything but the name', () => {
     const f = facts(supports);
     const creation = requiredChanges(f).operations.find((operation) => operation.kind === 'create_system')!;

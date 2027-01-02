@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { historySettled } from './history-settled';
 import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
@@ -12,10 +13,6 @@ import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 const rail = (page: Page) => page.getByRole('toolbar', { name: /^Where you are/ });
 const current = (page: Page) => rail(page).locator('[aria-current="true"]');
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-const groupButton = (page: Page, name: string, level: 'supercluster' | 'cluster') =>
-  page.getByRole('button', { name: `${name}, a ${level}`, exact: true });
-const star = (page: Page, n: number) =>
-  page.getByRole('button', { name: `CI system ${String(n)}, a star`, exact: true });
 const topic = (page: Page, name: string) => page.getByRole('button', { name: `${name}, a star`, exact: true });
 const hole = (page: Page) => page.getByRole('button', { name: 'The heart of CI system 0, a black hole', exact: true });
 const card = (page: Page) => page.getByTestId('galaxy-hole-card');
@@ -39,20 +36,11 @@ async function at(page: Page, stop: string): Promise<void> {
   await landed(page);
 }
 
-/** From the home supercluster to the galaxy CI system 0, and its black hole's card: out to the universe, in by its groups. */
+/** Opens the Universe at the galaxy CI system 0, where the person left it, and its black hole's card. */
 async function toCard(page: Page, size: { width: number; height: number }, calm = false): Promise<string[]> {
   const paths: string[] = [];
-  await openVoyage(page, paths, { size, groups: true, galaxy: true, calm });
-  await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
-  await landed(page);
-  await press(page, '-');
-  await at(page, 'Universe');
-  await groupButton(page, 'CI supercluster A', 'supercluster').click();
-  await at(page, 'Supercluster');
-  await groupButton(page, 'CI cluster A1', 'cluster').click();
-  await at(page, 'Cluster');
-  await expect(star(page, 0)).toBeVisible();
-  await star(page, 0).click();
+  await openVoyage(page, paths, { size, groups: true, galaxy: true, calm, left: 'at CI system 0' });
+  await expect(heading(page, 'CI system 0')).toBeVisible({ timeout: 60_000 });
   await at(page, 'Galaxy');
   await expect(hole(page)).toBeInViewport();
   await hole(page).click();
@@ -90,8 +78,10 @@ async function fallCodeRequests(page: Page, arrives: () => boolean = () => true)
   return asked;
 }
 
+const PHONE = { width: 390, height: 844 };
+
 for (const [label, size] of [
-  ['on a phone', { width: 390, height: 844 }],
+  ['on a phone', PHONE],
   ['on a desktop', { width: 1440, height: 900 }],
 ] as const) {
   test.describe(label, () => {
@@ -159,51 +149,65 @@ for (const [label, size] of [
       // Nothing but the fixture's own reads was asked of the server.
       expect(paths.filter((path) => !VOYAGE_READS.has(path))).toEqual([]);
     });
-
-    test('Back and Escape go back before the plunge, to the hole’s card with the keyboard in it; Escape leaves from inside overhead, to the galaxy with the keys live', async ({
-      page,
-    }) => {
-      test.setTimeout(300_000);
-      await toCard(page, size);
-      await fallIn(page).click();
-      await expect(layer(page)).toBeVisible();
-      // Back (the header's pill) before the plunge: the fall ends, the person is at the hole stop, its card comes back and has the keyboard.
-      await backTo(page, 'CI system 0').click();
-      await expect(layer(page)).toHaveCount(0);
-      await expect(card(page)).toBeVisible();
-      await expect(card(page)).toBeFocused();
-      await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
-      await landed(page);
-      await at(page, 'Galaxy');
-      // Again, and Escape from the keyboard in the pull does the same.
-      await fallIn(page).click();
-      await expect(layer(page)).toBeVisible();
-      await expect(skip(page)).toBeVisible();
-      await pressWhereItIs(page, 'Escape');
-      await expect(layer(page)).toHaveCount(0);
-      await expect(card(page)).toBeVisible();
-      await expect(card(page)).toBeFocused();
-      await at(page, 'Galaxy');
-      // And once more, to the inside; Escape leaves overhead: out by the jet, to the galaxy, where a key is heard at once.
-      await fallIn(page).click();
-      await expect(layer(page)).toBeVisible();
-      await skipToInside(page);
-      await pressWhereItIs(page, 'Escape');
-      await expect(layer(page)).toHaveCount(0, { timeout: 60_000 });
-      await at(page, 'Galaxy');
-      await expect(heading(page, 'CI system 0')).toBeVisible();
-      await expect(hole(page)).toBeVisible();
-      await pressWhereItIs(page, '-');
-      await at(page, 'Cluster');
-    });
   });
 }
+
+// Where Back and Escape go is the same code at every size, so the whole journey is on the phone; the desktop's card, which stands
+// elsewhere, has the short one after it.
+test('Back and Escape go back before the plunge, to the hole’s card with the keyboard in it; Escape leaves from inside overhead, to the galaxy with the keys live', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await toCard(page, PHONE);
+  await fallIn(page).click();
+  await expect(layer(page)).toBeVisible();
+  // Back (the header's pill) before the plunge: the fall ends, the person is at the hole stop, its card comes back and has the keyboard.
+  await backTo(page, 'CI system 0').click();
+  await expect(layer(page)).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toBeFocused();
+  await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
+  await landed(page);
+  await at(page, 'Galaxy');
+  // Again, and Escape from the keyboard in the pull does the same.
+  await fallIn(page).click();
+  await expect(layer(page)).toBeVisible();
+  await expect(skip(page)).toBeVisible();
+  await pressWhereItIs(page, 'Escape');
+  await expect(layer(page)).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toBeFocused();
+  await at(page, 'Galaxy');
+  // And once more, to the inside; Escape leaves overhead: out by the jet, to the galaxy, where a key is heard at once.
+  await fallIn(page).click();
+  await expect(layer(page)).toBeVisible();
+  await skipToInside(page);
+  await pressWhereItIs(page, 'Escape');
+  await expect(layer(page)).toHaveCount(0, { timeout: 60_000 });
+  await at(page, 'Galaxy');
+  await expect(heading(page, 'CI system 0')).toBeVisible();
+  await expect(hole(page)).toBeVisible();
+  await pressWhereItIs(page, '-');
+  await at(page, 'Cluster');
+});
+
+test('on a desktop Escape before the plunge brings the hole’s card back with the keyboard in it', async ({ page }) => {
+  test.setTimeout(300_000);
+  await toCard(page, { width: 1440, height: 900 });
+  await fallIn(page).click();
+  await expect(skip(page)).toBeVisible();
+  await pressWhereItIs(page, 'Escape');
+  await expect(layer(page)).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toBeFocused();
+  await expect(heading(page, 'The heart of CI system 0')).toBeVisible();
+});
 
 test.describe('with motion reduced', () => {
   // No loop draws there: a frame is drawn only when asked for, and the fall begins from a drawn frame.
   test('"Fall in" shows the inside at once, with no step to skip, and leaving cuts to the galaxy', async ({ page }) => {
     test.setTimeout(300_000);
-    await toCard(page, { width: 390, height: 844 }, true);
+    await toCard(page, PHONE, true);
     await fallIn(page).click();
     await expect(leave(page)).toBeInViewport();
     await expect(skip(page)).toHaveCount(0);
@@ -226,7 +230,7 @@ test.describe('the fall’s code, fetched on demand', () => {
     test.setTimeout(300_000);
     let arrives = false;
     const asked = await fallCodeRequests(page, () => arrives);
-    await toCard(page, { width: 390, height: 844 });
+    await toCard(page, PHONE);
     // Asked for as the Universe came and again at the hole, and not to be had: the card is the one with no fall in it.
     await expect.poll(() => asked.length).toBeGreaterThanOrEqual(2);
     await expect(fallIn(page)).toHaveCount(0);
@@ -281,6 +285,7 @@ test.describe('the fall’s code, fetched on demand', () => {
     await page.getByRole('button', { name: 'Return to map', exact: true }).click();
     await expect(page.getByTestId('universe-simple')).toBeVisible();
     expect(asked).toHaveLength(1);
+    await historySettled(page);
     await page.reload();
     await expect(page.getByTestId('universe-simple')).toBeVisible({ timeout: 60_000 });
     expect(asked).toHaveLength(1);
@@ -289,7 +294,7 @@ test.describe('the fall’s code, fetched on demand', () => {
   test('it is not fetched in the old look, which has no fall', async ({ page }) => {
     test.setTimeout(300_000);
     const asked = await fallCodeRequests(page);
-    await openVoyage(page, [], { size: { width: 390, height: 844 }, trial: false, groups: true, galaxy: true });
+    await openVoyage(page, [], { size: PHONE, trial: false, groups: true, galaxy: true });
     await expect(page.getByTestId('universe-map')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'CI system 0, a system', exact: true })).toBeVisible();
     await expect(page.getByTestId('voyage-stage')).toHaveCount(0);

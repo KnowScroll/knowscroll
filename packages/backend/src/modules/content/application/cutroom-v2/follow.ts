@@ -29,7 +29,7 @@ export const summaryOf = (attempt: AttemptRecord): AttemptSummary => ({
 });
 
 export type FollowResult =
-  | { readonly kind: 'refused'; readonly code: 'no_attempt' | 'engine_down' }
+  | { readonly kind: 'refused'; readonly code: 'no_attempt' }
   /** Nothing is running for this attempt. */
   | { readonly kind: 'idle'; readonly attempt: AttemptSummary; readonly note: string }
   /** The request may have been sent; cutroom-v2 has no job for it. Nothing is resent. */

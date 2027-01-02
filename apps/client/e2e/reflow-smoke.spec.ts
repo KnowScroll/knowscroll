@@ -14,10 +14,40 @@ const sizes = [
 ] as const;
 
 /**
- * How far the page scrolls sideways, the text that ends beyond the window (outside strips that
+ * Waits until no text has moved or changed its size for 30 frames in a row (half a second). When the window or the text size
+ * changes, the browser paints the old layout at the new size for a frame or two before the app has drawn its own, and the app
+ * hears of the two changes one by one. What comes out of place up to then, however late, is still there to be read.
+ */
+async function layoutStands(page: Page) {
+  await page.evaluate(
+    (frames) =>
+      new Promise<void>((resolve) => {
+        const places = () =>
+          [...document.querySelectorAll('[dir="auto"]')]
+            .map((node) => node.getBoundingClientRect())
+            .map((box) => [box.x, box.y, box.width, box.height].join(' '))
+            .join('|');
+        let last = '';
+        let still = 0;
+        const look = () => {
+          const now = places();
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= frames) resolve();
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+    30,
+  );
+}
+
+/**
+ * Once the layout stands still, read once: how far the page scrolls sideways, the text that ends beyond the window (outside strips that
  * scroll on purpose), and the pairs of texts drawn over each other.
  */
 async function overflow(page: Page) {
+  await layoutStands(page);
   return page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const texts = [...document.querySelectorAll<HTMLElement>('[dir="auto"]')].filter((node) => {

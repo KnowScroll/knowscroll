@@ -95,7 +95,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
   const reached = at(chosen);
   const named = pointed ?? (active === undefined && query === '' ? undefined : reached?.emoji);
 
-  const goTo = (top: number, animated = false) => scroll.current?.scrollTo({ y: top, animated });
+  const goTo = (top: number) => scroll.current?.scrollTo({ y: top, animated: false });
   /** The group somebody pressed while a search was open: it is gone to once all emoji are there again. */
   const next = useRef<number>(undefined);
   useLayoutEffect(() => {

@@ -6,14 +6,7 @@ export type Interval = readonly [from: number, to: number];
  * a duplicate, an overlap and a retried report add nothing: unique time is the length of the union.
  */
 export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
-  const sorted = intervals.filter(([from, to]) => to > from).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const merged: [number, number][] = [];
-  for (const [from, to] of sorted) {
-    const last = merged[merged.length - 1];
-    if (last !== undefined && from <= last[1]) last[1] = Math.max(last[1], to);
-    else merged.push([from, to]);
-  }
-  return merged;
+  return mergeIntervalsBridging(intervals, 0);
 }
 
 /**

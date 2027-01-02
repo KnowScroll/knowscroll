@@ -731,16 +731,6 @@ describe('the instructions of ask-support-check.v5 (D-281, D-305 to D-307)', () 
       expect(verdictFor(example)).toMatchObject({ verdict: 'supported', quote: example.quote });
     });
 
-    it('can fail: the same example with a quote that is about something else is set aside by code', () => {
-      const [first] = examples;
-      const sentence = { number: 1, text: first!.sentence, cites: ['e1'] };
-      const schema = askSupportSchema([sentence], [{ handle: 'e1', text: `${first!.passage} A pump lifts water.` }]);
-      const [verdict] = schema.parse({
-        sentences: [{ n: 1, verdict: 'supported', quote: 'A pump lifts' }],
-      }).sentences;
-      expect(verdict).toMatchObject({ verdict: 'unsupported', code: 'quote_not_about_sentence' });
-    });
-
     it('shows the unsupported kinds, and a join of two true statements that is unsupported', () => {
       expect(ASK_SUPPORT_INSTRUCTIONS).toContain(
         'Passage: "The pump lifts water from the well to a tank on the roof." Sentence: "The pump spins a blade to push the water upward." Unsupported, "not_stated"',

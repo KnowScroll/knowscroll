@@ -20,11 +20,8 @@ import type {
   FencePersonalRecording,
   ReadRecordingLifecycle,
 } from '../../identity/public.js';
-import type { ReadEncounterAttribution, EncounterAttribution, ReadPlayLevel, PlayLevel } from '../../content/public.js';
+import type { EncounterAttribution, ReadPlayLevel, PlayLevel } from '../../content/public.js';
 import type {
-  ReadActivityLineage,
-  ReadExposureForEvidence,
-  EnsureActivityLineage,
   ReadRoutingHistory,
   ReadActivityReconcilePage,
   ActivityLineage,
@@ -105,10 +102,6 @@ export interface ActivityPorts {
     id: string,
     metadata: EncounterAttribution,
   ) => Promise<RecordingCredit>;
-  readonly readExposure: ReadExposureForEvidence;
-  readonly readLineage: ReadActivityLineage;
-  readonly ensureLineage: EnsureActivityLineage;
-  readonly readAttribution: ReadEncounterAttribution;
   readonly readPlayLevel: ReadPlayLevel;
   readonly readHistory: ReadRoutingHistory;
   readonly readReconcilePage: ReadActivityReconcilePage;
@@ -300,7 +293,7 @@ async function inputs(
           coverage: await p.prepareCoverage(cap.personal, {
             ...segment.exposure,
             recordingGeneration: cap.generation,
-            ...(q ? { qualificationId: q.id } : {}),
+            qualificationId: q.id,
           }),
         }
       : {}),

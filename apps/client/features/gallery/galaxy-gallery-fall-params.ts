@@ -1,7 +1,7 @@
 import type { FlightPlan } from '../universe/voyage/flight';
 import { JET_SECONDS, stepSeconds, TIMED_STEPS, type FallStep } from '../universe/voyage/galaxy/fall-run';
 import type { ShaderMode } from '../universe/voyage/galaxy/fall-shader';
-import { first, type Raw } from './gallery-params';
+import { finiteNumber, first, type Raw } from './gallery-params';
 
 /** The steps an address can start the fall at (`out` is the flight after the jet, which is not a step of the fall's own). */
 export type FallStart = Exclude<FallStep, 'out'>;
@@ -24,11 +24,6 @@ export interface FallGalleryParams {
 
 const STEPS: readonly FallStart[] = ['in', 'edge', 'pull', 'dive', 'plunge', 'inside', 'jet'];
 
-const number = (value: string | undefined): number | null => {
-  const read = Number(value);
-  return value !== undefined && value !== '' && Number.isFinite(read) ? read : null;
-};
-
 /**
  * Reads `fall` (`in`, `edge`, `pull`, `dive`, `plunge`, `inside` or `jet`; `1` is `in`), `only=1`, `smear=0`,
  * `flat=1` or `flat=0`, `look=yaw,pitch` and `to` (a star's name, for `fall=jet`). Null when `fall` is absent or unknown.
@@ -37,7 +32,7 @@ export function readFallParams(raw: Raw): FallGalleryParams | null {
   const named = first(raw['fall']);
   const start = named === '1' || named === 'all' ? 'in' : STEPS.find((step) => step === named);
   if (start === undefined) return null;
-  const [yaw, pitch] = (first(raw['look']) ?? '').split(',').map((part) => number(part));
+  const [yaw, pitch] = (first(raw['look']) ?? '').split(',').map((part) => finiteNumber(part));
   const flat = first(raw['flat']);
   const to = first(raw['to']);
   return {

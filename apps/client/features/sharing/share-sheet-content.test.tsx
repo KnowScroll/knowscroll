@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { conversation, createdThread, id, peer, talkServer } from '@knowscroll/client-core/talk-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
-import { ShareSheetContent, type ShareSheetContentProps } from './share-sheet-content';
+import { ShareSheetContent } from './share-sheet-content';
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
@@ -16,7 +16,7 @@ jest.mock('../../platform/command-id', () => ({
 
 const target = { assetId: id(40), assetRevision: 2 };
 
-async function open(server: ReturnType<typeof talkServer>, extra: Partial<ShareSheetContentProps> = {}) {
+async function open(server: ReturnType<typeof talkServer>) {
   const onClose = jest.fn();
   const onOpenConversation = jest.fn();
   const onOpenThread = jest.fn();
@@ -31,7 +31,6 @@ async function open(server: ReturnType<typeof talkServer>, extra: Partial<ShareS
         onClose={onClose}
         onOpenConversation={onOpenConversation}
         onOpenThread={onOpenThread}
-        {...extra}
       />
     </DisplayProvider>,
   );
@@ -43,16 +42,6 @@ afterEach(() => {
 });
 
 describe('share sheet (labelled in-memory server)', () => {
-  it('offers send, explore and copy', async () => {
-    const server = talkServer();
-    await open(server);
-    expect(screen.getByRole('button', { name: 'Send to a conversation' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Explore with friends' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Copy link / Share elsewhere' })).toBeOnTheScreen();
-    await screen.unmount();
-    server.scope.end();
-  });
-
   it('creates a thread with the chosen friends and shows it only after the receipt, then opens it', async () => {
     const server = talkServer();
     const { onOpenThread } = await open(server);

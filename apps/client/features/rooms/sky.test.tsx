@@ -113,21 +113,20 @@ describe('the room’s sky', () => {
       { act: 'debate_closed', day: '2026-10-23', constellation: 1 },
       { act: 'answer_useful', day: '2026-10-22', constellation: 1 },
     ];
-    const openSky = async (state: Partial<RoomSkyState>, controller: Partial<RoomSkyController> = {}) => {
+    const openSky = async () => {
       mockSky.current = {
-        controller,
+        controller: {},
         state: {
           phase: 'ready',
           working: false,
           view: skyView({ sky: sky({ lit: 5 }), stars: moments }) as never,
-          ...state,
         },
       };
       await openSkyOf(sky({ lit: 5 }));
     };
 
     it('lists each lit star’s moment below the art, newest first, in the words the server read for this reader', async () => {
-      await openSky({});
+      await openSky();
       const lines = [
         'An answer marked useful · 26 Oct',
         'Asha’s answer marked useful · 25 Oct',
@@ -142,7 +141,7 @@ describe('the room’s sky', () => {
     });
 
     it('opens the discussion of a moment that has one, and leaves the others as words', async () => {
-      await openSky({});
+      await openSky();
       expect(screen.queryByRole('link', { name: /An answer marked useful · 26 Oct/ })).not.toBeOnTheScreen();
       expect(screen.queryByRole('link', { name: /An answer marked useful · 22 Oct/ })).not.toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('link', { name: 'Asha’s answer marked useful · 25 Oct, open it' }));
@@ -150,14 +149,14 @@ describe('the room’s sky', () => {
     });
 
     it('opens a debate’s discussion from its moment, and closes the sheet first', async () => {
-      await openSky({});
+      await openSky();
       await fireEvent.press(screen.getByRole('link', { name: 'Debate closed: Is Pluto a planet? · 24 Oct, open it' }));
       expect(mockPush).toHaveBeenLastCalledWith(`/rooms/${member().room.roomId}/t/${id(81)}`);
       expect(screen.queryByTestId('star-moments')).not.toBeOnTheScreen();
     });
 
     it('says the same words when a star is tapped in the art', async () => {
-      await openSky({});
+      await openSky();
       await fireEvent.press(screen.getByRole('button', { name: 'Star 3 of 7' }));
       expect(screen.getByTestId('sky-moment')).toHaveTextContent('Debate closed: Is Pluto a planet? · 24 Oct');
     });
