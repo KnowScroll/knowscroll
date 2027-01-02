@@ -5,9 +5,14 @@ import { PLANNER_LIMITS, opportunityIssue } from '../domain/proposal.js';
 import type { FrozenContext, PlannerPorts, PlannerState } from './ports.js';
 
 /** The evidence facts a proposal cites: the qualified readings, each with its reference. */
-export function evidenceFacts(rows: FrozenContext['snapshot']['supportingEvidence'], hash: PlannerPorts['hash']) {
+export function evidenceFacts(
+  rows: FrozenContext['snapshot']['supportingEvidence'],
+  hash: PlannerPorts['hash'],
+  limit?: number,
+) {
   return rows
     .filter((x) => x.qualified)
+    .slice(0, limit) // before hashing: this runs under the person's lock
     .map((x) => ({
       ref: `e:${x.exposureId}:${hash(x)}`,
       explanationUnitId: x.explanationUnitId,
@@ -66,7 +71,7 @@ export async function prepareContext(
     provisionalLimit: 0,
   });
   if (snapshot.proofAvailability !== 'available') throw new Error('PLANNER_PROOF_UNAVAILABLE');
-  const evidence = evidenceFacts(snapshot.supportingEvidence, p.hash).slice(0, PLANNER_LIMITS.evidence);
+  const evidence = evidenceFacts(snapshot.supportingEvidence, p.hash, PLANNER_LIMITS.evidence);
   const facts = {
     evaluatedAt,
     topics: topicIds,

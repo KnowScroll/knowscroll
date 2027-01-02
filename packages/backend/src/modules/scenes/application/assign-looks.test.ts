@@ -234,6 +234,7 @@ describe('the look rule (authored CI subjects over the real catalogue)', () => {
       const counts = [...byType(existing).values()];
       expect(Math.max(...counts) - Math.min(...counts), `after planet ${index + 1}`).toBeLessThanOrEqual(1);
     }
+    expect(planetLooks(existing)).toHaveLength(planets.length);
     // The nth planet of a type records n - 1 in `variant`.
     for (const type of PLANET_TYPES)
       expect(

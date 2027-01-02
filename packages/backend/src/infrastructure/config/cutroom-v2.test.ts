@@ -57,6 +57,11 @@ describe('the cutroom2 operator commands’ configuration', () => {
       expect(problemsOf({ ...inputs, KS_CUTROOM_V2_TOKEN: bad })).toEqual([
         expect.stringMatching(/^KS_CUTROOM_V2_TOKEN: invalid_/),
       ]);
+    // The worker may run with neither setting; these commands refuse that, and one without the other.
+    expect(problemsOf({ ...inputs, KS_CUTROOM_V2_URL: undefined, KS_CUTROOM_V2_TOKEN: undefined })).toEqual([
+      expect.stringMatching(/^KS_CUTROOM_V2_URL: /),
+      expect.stringMatching(/^KS_CUTROOM_V2_TOKEN: /),
+    ]);
     const missing = problemsOf({ ...inputs, KS_CUTROOM_V2_URL: undefined }).join(' ');
     expect(missing).not.toContain(token);
     expect(missing).not.toContain('hunter2');
