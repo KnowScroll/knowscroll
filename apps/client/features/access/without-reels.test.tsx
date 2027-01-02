@@ -103,3 +103,26 @@ it.each([
   await screen.unmount();
   h.scope.end();
 });
+
+it('a Reel whose own read says that it is gone goes too, once its Save has failed', async () => {
+  const { h, give, asked } = await onAReel();
+  const session = encounterSessionFor(h.scope);
+  let answer!: () => void;
+  h.setActionGate(new Promise((resolve) => (answer = resolve)));
+  h.setActionFailure(true);
+  await fireEvent.press(screen.getByRole('togglebutton', { name: 'Save' }));
+  await waitFor(() => expect(h.calls.some(({ path }) => path === '/v1/actions')).toBe(true));
+
+  const before = asked();
+  h.setOffers(['scroll']);
+  h.setContextNotFound(true);
+  await give({ reels: 'hidden' });
+  await act(() => h.scope.queryClient.invalidateQueries({ queryKey: h.scope.queryKey('encounter', 'context') }));
+  await waitFor(() => expect(session.getState().phase).toBe('revoked'));
+  h.setContextNotFound(false);
+  await act(() => answer());
+  await waitFor(() => expect(asked()).toBe(before + 1));
+  expect(session.getState().entry?.kind).toBe('scroll');
+  await screen.unmount();
+  h.scope.end();
+});
