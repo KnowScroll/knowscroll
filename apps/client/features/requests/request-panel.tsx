@@ -1,8 +1,8 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { borderWidth, content, radius, space, spacing, target } from '@knowscroll/design-tokens';
 import { Button, RequestStatusChip, Text, useTypeStyle } from '@knowscroll/ui';
-import { Shown } from '../access/shown';
+import { Shown, useIsGone } from '../access/shown';
 import type { OpenedScrollFolio } from '../scroll/scroll-session';
 import { AskSheet } from './ask-sheet';
 import { RequestChoices } from './request-choices';
@@ -27,6 +27,11 @@ export function RequestPanel({
   const type = useTypeStyle('body');
   const [focused, setFocused] = useState(false);
   const editing = state.phase === 'draft';
+  // The format goes with its buttons: without them nobody could choose another.
+  const unasked = useIsGone('ask:format') && editing && state.format !== 'either';
+  useEffect(() => {
+    if (unasked) session.edit({ format: 'either' });
+  }, [unasked, session]);
   const status = state.status;
   // The work failed, not the idea: the same ask can go again (E07 "Couldn't prepare"). Other closed
   // reasons are permanent or capped (a Reel or variant ask, the daily cap), so pressing again only

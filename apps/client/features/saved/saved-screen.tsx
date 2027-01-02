@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { AccountScope } from '@knowscroll/client-core';
@@ -6,7 +6,7 @@ import { spacing } from '@knowscroll/design-tokens';
 import { Button, ErrorState, Skeleton, StateBlock } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
 import { useAccountScope } from '../../providers/account-scope';
-import { useFormatWords, useShows } from '../access/shown';
+import { useFormatWords, useIsGone, useShows } from '../access/shown';
 import { SignedInRequests } from '../requests/requests-screen';
 import { readResume } from '../encounter/encounter-history';
 import { encounterSessionFor } from '../encounter/use-encounter-session';
@@ -30,6 +30,11 @@ export function SignedInSaved({ scope }: { readonly scope: AccountScope }) {
   const { filter, selected } = page;
   const formats = useFormatWords();
   const kinds = useShows()('keep:reels') ? (['all', 'reel', 'scroll'] as const) : (['all'] as const);
+  // The filter goes with its buttons: without them nobody could take it off.
+  const unfiltered = useIsGone('keep:reels') && filter !== 'all';
+  useEffect(() => {
+    if (unfiltered) pages.refresh('all');
+  }, [unfiltered, pages]);
   const router = useRouter();
   const removal = savedRemovalFor(scope, newCommandId);
   const removalState = useSyncExternalStore(removal.subscribe, removal.getState, removal.getState);
