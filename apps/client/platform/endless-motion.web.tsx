@@ -38,7 +38,7 @@ export function EndlessMotion({ motion, still, style, testID, children }: Compon
       easing: EASING[motion.pace],
       iterations: Infinity,
     });
-    const began = document.timeline.currentTime;
+    const began = document.timeline.currentTime ?? 0;
     const leave = watchView(element.parentElement as HTMLElement, (inView) => {
       // A start time also sets an animation going that rests.
       if (inView) animation.startTime = began;

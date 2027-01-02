@@ -338,7 +338,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing[1],
   },
   awayRule: { flex: 1, height: borderWidth.hairline },
-  dotBox: { width: 12, height: 12, alignItems: 'center', justifyContent: 'center' },
+  // As wide as the ring gets, as this box tells whether the ring is in sight. The margin gives the line its room back.
+  dotBox: { width: 22, height: 22, margin: -5, alignItems: 'center', justifyContent: 'center' },
   dotCore: { width: 8, height: 8, borderRadius: 4 },
   dotRing: { position: 'absolute', width: 8, height: 8, borderRadius: 4, borderWidth: 1, opacity: 0.5 },
   mine: { alignSelf: 'flex-end' },
