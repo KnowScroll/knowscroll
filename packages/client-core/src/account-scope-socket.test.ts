@@ -253,6 +253,39 @@ describe('the scope socket and what the account may use (#1132)', () => {
     stop();
     connection.close();
   });
+
+  it('shows the first answer although the connection comes back again and again meanwhile, and reads once more after it', async () => {
+    const { server, connection } = connect();
+    const { scope } = server;
+    const answers: ((value: string) => void)[] = [];
+    const access = new QueryObserver(scope.queryClient, {
+      queryKey: scope.queryKey(...ACCESS_QUERY_KEY),
+      // As the app does: a read that is ended gives no answer.
+      queryFn: ({ signal }) =>
+        new Promise<string>((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('ended')));
+          answers.push(resolve);
+        }),
+    });
+    const stop = access.subscribe(() => undefined);
+    for (let n = 0; n < 4; n++) {
+      fake.sent.length = 0;
+      fake.handlers.get('connect')?.();
+      const subscribed = fake.sent.find(({ event }) => event === socketEvents.subscribeScope);
+      (subscribed?.args[1] as (ack: object) => void)({ ok: true, revision: n });
+      await vi.advanceTimersByTimeAsync(3000);
+    }
+    answers[0]!('first');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('first');
+    expect(answers).toHaveLength(2);
+    answers[1]!('second');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(access.getCurrentResult().data).toBe('second');
+    expect(answers).toHaveLength(2);
+    stop();
+    connection.close();
+  });
 });
 
 describe('typing in a direct conversation (D-507)', () => {

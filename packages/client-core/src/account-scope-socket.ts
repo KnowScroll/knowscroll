@@ -125,14 +125,31 @@ export function connectScopeSocket(scope: AccountScope, context: SocketContext):
   };
   const accessKey = scope.queryKey(...ACCESS_QUERY_KEY);
   const accessHash = hashKey(accessKey);
+  let accessOwed = false;
+  /**
+   * A read that is running can be from before the change, and on a slow connection it is the only one that ever arrives: it ends first,
+   * and one more follows it, however often this is asked meanwhile.
+   */
+  const refreshAccess = () => {
+    if (accessOwed) return;
+    const again = () => {
+      accessOwed = false;
+      if (scope.active) void scope.queryClient.invalidateQueries({ queryKey: accessKey });
+    };
+    if (scope.queryClient.getQueryState(accessKey)?.fetchStatus !== 'fetching') {
+      again();
+      return;
+    }
+    accessOwed = true;
+    void scope.queryClient.refetchQueries({ queryKey: accessKey }, { cancelRefetch: false }).then(again);
+  };
   const refresh = (what: 'everything' | 'universe' | 'inbox') => {
     if (!scope.active) return;
-    // A first read that is still running would be taken as the new one, and its answer can be from before the change.
-    if (what === 'everything') void scope.queryClient.cancelQueries({ queryKey: accessKey });
     void scope.queryClient.invalidateQueries({
       queryKey: what === 'inbox' ? scope.queryKey(TALK_QUERY_KEY) : scope.queryKey(),
-      ...(what === 'universe' ? { predicate: ({ queryHash }) => queryHash !== accessHash } : {}),
+      predicate: ({ queryHash }) => queryHash !== accessHash,
     });
+    if (what === 'everything') refreshAccess();
   };
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   const beat = () => {
