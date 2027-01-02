@@ -508,9 +508,11 @@ describe('direct conversations (real PostgreSQL)', () => {
         if (message.payload) notices.push(JSON.parse(message.payload) as (typeof notices)[number]);
       });
       await listener.query('listen ks_scope_changed');
+      // A round trip: PostgreSQL hands a listener what is waiting for it before it answers.
+      const delivered = () => listener.query('select 1');
       try {
         unwrap(await send(a, aRef, text('a secret message body')));
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await delivered();
         const forA = notices.find((notice) => notice.scope.id === a.universeId);
         const forB = notices.find((notice) => notice.scope.id === b.universeId);
         expect(forA?.scope.kind).toBe('inbox');
@@ -520,7 +522,7 @@ describe('direct conversations (real PostgreSQL)', () => {
         expect(Object.keys(forB!).sort()).toEqual(['eventId', 'revision', 'scope', 'v']);
 
         unwrap(await send(b, bRef, text('reply')));
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await delivered();
         const revisions = notices.filter((notice) => notice.scope.id === a.universeId).map((n) => n.revision);
         expect(revisions).toEqual([...revisions].sort((x, y) => x - y));
         expect(new Set(revisions).size).toBe(revisions.length);
@@ -536,16 +538,16 @@ describe('direct conversations (real PostgreSQL)', () => {
             throughSequence: 1,
           }),
         );
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await delivered();
         const fresh = notices.slice(before);
         expect(fresh.map((notice) => notice.scope.id).sort()).toEqual([a.universeId, b.universeId].sort());
 
         // A refused send changes nothing and announces nothing.
         await talkOf.leave(a.authority, { version, commandId: randomUUID(), conversation: aRef });
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await delivered();
         const afterLeave = notices.length;
         expect(await send(b, bRef, text('nobody is there'))).toEqual({ kind: 'refused', code: 'unavailable' });
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await delivered();
         expect(notices).toHaveLength(afterLeave);
       } finally {
         await listener.end();
@@ -613,7 +615,7 @@ describe('direct conversations (real PostgreSQL)', () => {
         const receiptId = randomUUID();
         expect((await deleting.request(a.authority, { receiptId })).kind).toBe('accepted');
         expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await listener.query('select 1');
         expect(hints.some((hint) => hint.scope.id === b.universeId)).toBe(true);
       } finally {
         await boss.stop({ graceful: false });

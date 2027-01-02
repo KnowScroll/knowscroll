@@ -112,7 +112,7 @@ describe('the spike journey through the built API, worker and Socket.IO', () => 
     });
   });
 
-  it('saves an item, hints the subscriber for the command and again after the worker applies evidence, and the catch-up read shows it', async () => {
+  it('saves an item, hints the subscriber once for the command, and the catch-up read shows it after the worker applies evidence', async () => {
     const socket = connect(`test.${person.accountId}`);
     const hints: ScopeChangedHint[] = [];
     socket.on(socketEvents.scopeChanged, (hint: unknown) => hints.push(ScopeChangedHintSchema.parse(hint)));

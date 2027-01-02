@@ -77,7 +77,6 @@ export interface GroupsSnapshot {
   readonly groups: readonly GroupView[];
   /**
    * Places where the person's stored visit copy (`social.visit_systems`, `social.visit_planets`) holds a group's name or id.
-   * Empty when the person has published nothing, which no persona of the lab does today.
    */
   readonly visitLeaks: readonly { readonly kind: 'name' | 'id'; readonly value: string; readonly table: string }[];
 }

@@ -522,7 +522,6 @@ describe('the channel list, the people panel and the read marks (real PostgreSQL
     });
 
     it('says last night for yesterday evening seen in the morning', async () => {
-      at(-HOUR);
       const { roomId, people } = await gathering(2);
       const [asha, ravi] = people as [Friend, Friend];
       // The room's day is 2026-12-11: Ravi was last here at 21:00 on 2026-12-10, and Asha reads at 09:00.

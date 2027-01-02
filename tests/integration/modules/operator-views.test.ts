@@ -489,7 +489,6 @@ describe('the ops views (real PostgreSQL)', () => {
 
     it('may connect to a database that refuses PUBLIC, once granted', async () => {
       // A deployed world's database revokes CONNECT from PUBLIC and grants it to the world's role only.
-      await sql`select 1`.execute(db());
       const name = world.database.name;
       await sql`revoke connect on database ${sql.id(name)} from ${sql.id(OPS_READER_ROLE)}`.execute(db());
       await sql`revoke connect on database ${sql.id(name)} from public`.execute(db());

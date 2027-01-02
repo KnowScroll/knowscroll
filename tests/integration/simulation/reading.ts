@@ -54,7 +54,7 @@ function leadingBlocks(scroll: LibraryScroll, fraction: number) {
 }
 
 /** Each block visible for its weight's share of `totalMs`, back to back. */
-function blockIntervals(scroll: LibraryScroll, blocks: LibraryScroll['blocks'], totalMs: number) {
+function blockIntervals(blocks: LibraryScroll['blocks'], totalMs: number) {
   const weight = blocks.reduce((sum, block) => sum + block.weight, 0);
   let from = 0;
   return blocks.map((block) => {
@@ -105,7 +105,7 @@ export function scrollReading(
     return { events: [], elapsedMs: rng.int(1, 3) * SECOND, expectQualified: false, provesFacet: false };
   if (kind === 'read' || kind === 'nearly') {
     const totalMs = Math.round(scroll.estimatedReadingMs * rng.between(0.85, 1.3));
-    const intervals = blockIntervals(scroll, scroll.blocks, totalMs);
+    const intervals = blockIntervals(scroll.blocks, totalMs);
     const end = intervals[intervals.length - 1]!.interval[1];
     return {
       events: [...coverageEvents(exposure, sessionId, intervals), event(exposure, dwell([0, end]), { sessionId })],
@@ -117,7 +117,7 @@ export function scrollReading(
   if (kind === 'partial') {
     const blocks = leadingBlocks(scroll, rng.between(0.2, 0.4));
     const totalMs = Math.round(scroll.estimatedReadingMs * rng.between(0.2, 0.4));
-    const intervals = blockIntervals(scroll, blocks, totalMs);
+    const intervals = blockIntervals(blocks, totalMs);
     const end = intervals[intervals.length - 1]!.interval[1];
     return {
       events: [...coverageEvents(exposure, sessionId, intervals), event(exposure, dwell([0, end]), { sessionId })],
@@ -128,7 +128,7 @@ export function scrollReading(
   }
   if (kind === 'skim') {
     const blocks = scroll.blocks.slice(0, rng.int(1, 3));
-    const intervals = blockIntervals(scroll, blocks, rng.int(2, 6) * SECOND);
+    const intervals = blockIntervals(blocks, rng.int(2, 6) * SECOND);
     const end = intervals[intervals.length - 1]!.interval[1];
     return {
       events: [...coverageEvents(exposure, sessionId, intervals), event(exposure, dwell([0, end]), { sessionId })],

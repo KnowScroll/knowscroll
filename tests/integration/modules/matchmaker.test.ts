@@ -291,8 +291,6 @@ describe('opt-in matching (real PostgreSQL)', () => {
       await db().deleteFrom('rooms.members').execute();
       await matching.engineRoom({ kind: 'planet', id: 'earth.tides' }, [{ person: a! }, { person: b! }]);
       expect(await grouped()).toHaveLength(4);
-      // A deleted room counts for nothing.
-      await db().updateTable('rooms.rooms').set({ status: 'deleted' }).execute();
     });
 
     it('never groups two people where one blocked the other, whichever way round', async () => {
@@ -306,14 +304,12 @@ describe('opt-in matching (real PostgreSQL)', () => {
         first.groups[0]!.accountIds.includes(a.accountId) && first.groups[0]!.accountIds.includes(b.accountId),
       ).toBe(false);
       // With four, the two cannot both be in: no room.
-      const people = five.slice(0, 4);
       await db()
         .updateTable('matchmaker.opt_ins')
         .set({ enabled: false })
         .where('account_id', '=', five[4]!.accountId)
         .execute();
       expect(await grouped()).toEqual([]);
-      expect(people).toHaveLength(4);
       await friendCommand(world.friends, a, b, 'unblock');
       await friendCommand(world.friends, b, a, 'block');
       expect(await grouped()).toEqual([]);

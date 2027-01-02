@@ -90,7 +90,7 @@ export async function evaluate(
     ...(await repeatsWhileUnseen(world, result)),
     ...formation(world, result),
     ...workCompletes(result, results),
-    ...onlyRealEncounters(world, result),
+    ...onlyRealEncounters(result),
     ...boundedCost(world, result),
     ...groupViolations(result.run.spec.id, result.run.formation),
     ...galaxyViolations(result.run.spec.id, result.run.formation),
@@ -378,7 +378,7 @@ export async function evaluateWorld(world: SimWorld, results: readonly PersonaRe
 
 // --- I4 -----------------------------------------------------------------------------------------------------------
 
-function onlyRealEncounters(world: SimWorld, result: PersonaResult): Violation[] {
+function onlyRealEncounters(result: PersonaResult): Violation[] {
   const { run, db } = result;
   const persona = run.spec.id;
   const violations: Violation[] = [];
