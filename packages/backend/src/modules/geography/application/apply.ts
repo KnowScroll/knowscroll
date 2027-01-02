@@ -18,7 +18,6 @@ import {
   type GeographyProposal,
   type Place,
   type Route,
-  type Route,
 } from '../domain/policy.js';
 import { placeSchedules } from '../domain/quiet.js';
 import { pinCatalogue } from './catalogue.js';
