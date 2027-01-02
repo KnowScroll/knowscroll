@@ -155,7 +155,7 @@ describe('room messages', () => {
     expect(screen.getByTestId('resident-why')).toHaveTextContent('Asking about something said very strongly');
     // A resident that answered an ask gives no reason: it was asked.
     await show([skeptic]);
-    expect(screen.getAllByTestId('resident-header').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('resident-why')).not.toBeOnTheScreen();
   });
 
   describe('a scene the residents held while a person was here', () => {

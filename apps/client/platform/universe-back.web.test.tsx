@@ -81,47 +81,14 @@ it('Back closes the panel before restoring a camera and unregisters; history car
   push.mockRestore();
 });
 
-it('Escape closes a selected-system card as well as a panel', () => {
-  const listeners = new Set<() => void>();
-  let state = { overlay: null as string | null, selectedId: 'private-fixture-id' as string | null };
-  const back = jest.fn(() => {
-    state = { ...state, selectedId: null };
-    listeners.forEach((listener) => listener());
-    return true;
-  });
-  const session = {
-    back,
-    escape: back,
-    getState: () => state,
-    canBack: () => Boolean(state.overlay || state.selectedId),
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-  function Host() {
-    // The adapter only reads `overlay` and `selectedId`; the rest of the session is not used here.
-    useUniverseBack(session as unknown as Parameters<typeof useUniverseBack>[0], true);
-    return null;
-  }
-  const root = createRoot();
-  act(() => root.render(<Host />));
-  act(() => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  });
-  expect(back).toHaveBeenCalledTimes(1);
-  expect(state.selectedId).toBeNull();
-  act(() => root.unmount());
-});
-
 it('Escape asks the session to close what is open or step up one level, and the key is theirs only if it did', () => {
   const escape = jest.fn(() => true);
+  // The first press finds a system's card open, the second nothing: the session is asked both times.
+  let selectedId: string | null = 'private-fixture-id';
   const session = {
     back: jest.fn(() => false),
     escape,
-    getState: () => ({ overlay: null, selectedId: null }),
+    getState: () => ({ overlay: null, selectedId }),
     canBack: () => false,
     subscribe: () => () => undefined,
   };
@@ -138,6 +105,7 @@ it('Escape asks the session to close what is open or step up one level, and the 
   expect(escape).toHaveBeenCalledTimes(1);
   expect(handled.defaultPrevented).toBe(true);
   // On the whole map the session has nothing to do: the key is left for the page.
+  selectedId = null;
   escape.mockReturnValue(false);
   const left = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
   act(() => {
