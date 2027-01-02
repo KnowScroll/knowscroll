@@ -104,25 +104,54 @@ it.each([
   h.scope.end();
 });
 
-it('a Reel whose own read says that it is gone goes too, once its Save has failed', async () => {
-  const { h, give, asked } = await onAReel();
+it.each([
+  ['Reels stay away', false],
+  ['Reels come back', true],
+])(
+  'a Reel whose own read says that it is gone is left by the person, also after a failed Save (%s)',
+  async (_, back) => {
+    const { h, give, asked } = await onAReel();
+    const session = encounterSessionFor(h.scope);
+    const reread = () =>
+      act(() => h.scope.queryClient.invalidateQueries({ queryKey: h.scope.queryKey('encounter', 'context') }));
+    let answer!: () => void;
+    h.setActionGate(new Promise((resolve) => (answer = resolve)));
+    h.setActionFailure(true);
+    await fireEvent.press(screen.getByRole('togglebutton', { name: 'Save' }));
+    await waitFor(() => expect(h.calls.some(({ path }) => path === '/v1/actions')).toBe(true));
+
+    const before = asked();
+    h.setOffers(['scroll']);
+    h.setContextNotFound(true);
+    await give({ reels: 'hidden' });
+    await reread();
+    await waitFor(() => expect(session.getState().phase).toBe('revoked'));
+    h.setContextNotFound(false);
+    if (back) {
+      await give({});
+      await reread();
+    }
+    await act(() => answer());
+    await waitFor(() => expect(session.getState().actionFailed).toBe(true));
+    expect(asked()).toBe(before);
+    await fireEvent.press(screen.getByRole('button', { name: 'Next subject' }));
+    await waitFor(() => expect(asked()).toBe(before + 1));
+    await waitFor(() => expect(session.getState().entry?.kind).toBe('scroll'));
+    await screen.unmount();
+    h.scope.end();
+  },
+);
+
+it('a failed Save still holds the person on a Reel that is there', async () => {
+  const { h, asked } = await onAReel();
   const session = encounterSessionFor(h.scope);
-  let answer!: () => void;
-  h.setActionGate(new Promise((resolve) => (answer = resolve)));
   h.setActionFailure(true);
   await fireEvent.press(screen.getByRole('togglebutton', { name: 'Save' }));
-  await waitFor(() => expect(h.calls.some(({ path }) => path === '/v1/actions')).toBe(true));
-
+  await waitFor(() => expect(session.getState().actionFailed).toBe(true));
   const before = asked();
-  h.setOffers(['scroll']);
-  h.setContextNotFound(true);
-  await give({ reels: 'hidden' });
-  await act(() => h.scope.queryClient.invalidateQueries({ queryKey: h.scope.queryKey('encounter', 'context') }));
-  await waitFor(() => expect(session.getState().phase).toBe('revoked'));
-  h.setContextNotFound(false);
-  await act(() => answer());
-  await waitFor(() => expect(asked()).toBe(before + 1));
-  expect(session.getState().entry?.kind).toBe('scroll');
+  expect(session.open({ kind: 'discover' })).toBe(false);
+  expect(session.getState()).toMatchObject({ phase: 'active', actionFailed: true });
+  expect(asked()).toBe(before);
   await screen.unmount();
   h.scope.end();
 });

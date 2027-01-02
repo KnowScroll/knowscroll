@@ -503,7 +503,10 @@ export function createEncounterSession(scope: AccountScope, newId: () => string)
     choose?: Work['choose'],
     more?: { readonly after: { decisionId: string; format: 'reel' | 'scroll' }; readonly passes: readonly CoverPass[] },
   ) => {
-    if (!valid() || work || busy || actions.running() || actions.waiting()) return false;
+    if (!valid() || work || busy || actions.running()) return false;
+    // Nobody can ask for a failed command again on a page that is gone.
+    if (state.phase === 'revoked') actions.end();
+    if (actions.waiting()) return false;
     target = freezeRecordingCommand(target);
     regionOrigin = undefined;
     const commandId = newId();

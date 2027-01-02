@@ -105,10 +105,7 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
     }, [session]),
   );
   const onReel = state.entry?.kind === 'reel' && SURFACE_PHASES.has(state.phase);
-  const reelsGone = useIsGone('play:reels');
-  const taken = reelsGone && onReel;
-  // Its own read can say first that the Reel is gone. Then only a failed command still holds the person there.
-  const held = reelsGone && state.entry?.kind === 'reel' && state.phase === 'revoked' && state.actionFailed === true;
+  const taken = useIsGone('play:reels') && onReel;
   const onMedia = onReel && !taken;
   useFocusEffect(
     useCallback(() => {
@@ -117,8 +114,8 @@ export function SignedInExplore({ scope }: { readonly scope: AccountScope }) {
   );
   // What runs on the Reel (a Save) ends first: each change of the session asks again.
   useEffect(() => {
-    if (taken || held) session.leaveTakenAway();
-  }, [taken, held, state, session]);
+    if (taken) session.leaveTakenAway();
+  }, [taken, state, session]);
   const back = useEncounterBack(session, foreground);
   useEffect(() => {
     if (state.phase === 'stale') session.park();
