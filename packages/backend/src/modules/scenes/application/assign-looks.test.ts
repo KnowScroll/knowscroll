@@ -57,7 +57,6 @@ const FACET_ORDER: Readonly<Record<string, readonly string[]>> = {
     'machine-learning.efficiency.sparsity',
     'machine-learning.efficiency.tokens',
   ],
-  // The three planets of #895 (D-481): new, so no stored looks to protect.
   'machine-learning.recommender-systems': [
     'machine-learning.recommender-systems.approaches',
     'machine-learning.recommender-systems.similarity',
@@ -109,7 +108,6 @@ const FACET_ORDER: Readonly<Record<string, readonly string[]>> = {
     'history.industrial-revolution.consequences',
     'history.industrial-revolution.interpretation',
   ],
-  // The four planets of #1065 (D-518): new, so no stored looks to protect.
   'history.true-stories': [
     'history.true-stories.dissolution-1905',
     'history.true-stories.flannan-isles',

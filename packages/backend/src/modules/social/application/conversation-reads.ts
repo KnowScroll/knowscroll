@@ -296,7 +296,6 @@ function summary(row: InboxRow, messages: readonly ConversationMessage[]) {
   };
 }
 
-/** The older-history continuation after a page that starts at `rows[0]`. */
 /** Reactions and reply quotes are read for this conversation, as its caller may see them. */
 const extrasContext = (
   entered: EnteredConversation,

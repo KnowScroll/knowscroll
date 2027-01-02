@@ -33,7 +33,7 @@ export function makeInviteUseCases(p: AnswerPorts) {
 
   return {
     /**
-     * The invitations that wait for the caller: not lapsed, not answered "not now", and not joined, newest first. A yes the person
+     * The invitations that wait for the caller: not lapsed, not answered "not now", and not joined, oldest first. A yes the person
      * gave while the room waits for a second yes still shows, as "you're in". A room that has since been deleted is not shown. The
      * people who said yes leave out anyone the caller blocked or who blocked the caller, and the count is of those shown; the room says
      * whether it is full, and whether it is closed to the caller because someone in it is in a block with them, without saying who

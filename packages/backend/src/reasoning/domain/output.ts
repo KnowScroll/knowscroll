@@ -136,8 +136,8 @@ function syntaxCategory(error: unknown): SyntaxCategory {
 
 /**
  * Diagnose only an already-refused extraction. This does not recover JSON or change acceptance.
- * OutputIssue is the existing persisted/trusted feedback shape; only static enums and a bounded
- * UTF-16 character count are added. No reply/hash, error text, unexpected character, key, value or offset.
+ * Only fixed words, static enums and two numbers are added: the answer's UTF-16 length and the syntax error's offset.
+ * Never the reply or a hash of it, the engine's message, the unexpected character, a key or a value.
  * Legacy issueFor and already-stored issues stay unchanged, preserving old repair request bytes.
  */
 export function issueForExtraction(reason: InvalidOutputReason, text: string): OutputIssue {
