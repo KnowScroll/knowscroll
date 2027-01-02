@@ -55,10 +55,6 @@ export function slotOf(now: Date): string {
   return new Date(start).toISOString();
 }
 
-/** The start of the UTC day containing `now`. */
-export const dayStartOf = (now: Date): Date =>
-  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-
 /** What counted turns the room has taken lately, over every kind of unprompted turn and over finds alone. */
 export interface FeedCounts {
   readonly roomLastHour: number;

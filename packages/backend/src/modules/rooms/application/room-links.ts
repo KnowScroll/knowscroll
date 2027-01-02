@@ -18,8 +18,9 @@ import type { PersonalAuthority, PersonalScopeTx } from '../../identity/public.j
 import { judgeLink, linkExpiry, linksToTakeBack, type LinkVerdict } from '../domain/room-links.js';
 import { mayInvite } from '../domain/private-rooms.js';
 import { receiptBase, runCommand, runEntered } from './command.js';
+import { defaultAiLevel } from '../domain/membership.js';
 import { enterLocked, enterRoom, type EnteredRoom } from './gate.js';
-import { maxMembersOf, startingAiLevel } from './joining.js';
+import { maxMembersOf } from './joining.js';
 import { tellJoined } from './joined-notice.js';
 import type { LinkRow } from './link-ports.js';
 import { earlierPlaceOf, ok, refuse, roomEnvelope, type Result, type RoomPorts } from './ports.js';
@@ -315,7 +316,7 @@ export function makeRoomLinks(p: RoomPorts) {
                 return refuse('unavailable');
               }
               return ok(async () => {
-                await p.rooms.join(lock, owner.accountId, startingAiLevel(inRoom.standing.room.kind), now);
+                await p.rooms.join(lock, owner.accountId, defaultAiLevel(inRoom.standing.room.kind), now);
                 await tellJoined(p, inScope, inRoom, now);
                 await p.rooms.announce(lock, now);
                 return accepted(true);

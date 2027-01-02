@@ -23,7 +23,7 @@ export interface ScenePlanAnswer {
 }
 
 /** The fixed hints of the one repair, for a scene. Never model text. */
-export const SCENE_HINTS = {
+const SCENE_HINTS = {
   too_few: 'Write at least two lines, each spoken by a different resident than the line before.',
   too_many: 'Write no more lines than the limit named in the instructions.',
   unknown_speaker: 'Give each line to one of the speakers listed, by its id (r1, r2, ...), and to no one else.',
@@ -38,7 +38,7 @@ export const SCENE_HINTS = {
 } as const satisfies Record<SceneProblemKind, string>;
 
 /** The fixed hints of the one repair, for a welcome. */
-export const GREETING_HINTS = {
+const GREETING_HINTS = {
   bad_text:
     'Write plain words with no link, no @ mention, no first person ("I", "me", "my") and no claim to be a person.',
   too_long: 'Keep the welcome to at most three sentences.',
@@ -124,7 +124,7 @@ export function greetingRole(speaker: ResidentId, offered: ReadonlySet<string>):
         if (problem !== undefined) return issue(context, problem.problem);
         if (line.cites.some((handle) => !offered.has(handle))) issue(context, 'bad_text');
       }),
-    safeCustomIssues: { ...GREETING_HINTS, too_few: SCENE_HINTS.too_few },
+    safeCustomIssues: GREETING_HINTS,
     maxOutputTokens: 2048,
     effort: 'low',
     minContextItems: 3,

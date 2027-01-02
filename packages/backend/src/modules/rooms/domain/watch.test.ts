@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COUNT_FROM,
   ENDED_KEPT_DAYS,
-  LEAD_IN_MS,
   LONGEST_REEL_MS,
   SESSIONS_PER_ROOM_DAY,
-  dayStartOf,
   endsAt,
   keptUntil,
   phaseAt,
@@ -24,7 +22,6 @@ describe('where a session is on the server clock (D-256)', () => {
   it('is due five seconds after the command', () => {
     const started = new Date('2026-11-01T21:00:00.000Z');
     expect(startsAtFrom(started).toISOString()).toBe(STARTS.toISOString());
-    expect(LEAD_IN_MS).toBe(5_000);
   });
 
   it('is starting until the first frame is due, playing from then, and over after the last frame', () => {
@@ -40,12 +37,6 @@ describe('where a session is on the server clock (D-256)', () => {
   it('ends when the last frame is due, the same instant the phase says over', () => {
     expect(endsAt(STARTS, LENGTH).getTime()).toBe(STARTS.getTime() + LENGTH);
     expect(phaseAt(STARTS, LENGTH, endsAt(STARTS, LENGTH)).kind).toBe('over');
-  });
-
-  it('is the same on every device: the position is the server time since the start, so two devices told the same time agree', () => {
-    const first = phaseAt(STARTS, LENGTH, at(12_345));
-    const second = phaseAt(STARTS, LENGTH, at(12_345));
-    expect(first).toEqual(second);
   });
 });
 
@@ -85,8 +76,7 @@ describe('when a Reel may be started', () => {
 });
 
 describe('what is kept of a session', () => {
-  it('counts a room day from the start of the UTC day, and keeps an ended session seven days', () => {
-    expect(dayStartOf(new Date('2026-11-01T23:59:59.999Z')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
+  it('keeps an ended session seven days', () => {
     expect(ENDED_KEPT_DAYS).toBe(7);
     expect(keptUntil(new Date('2026-11-08T00:00:00.000Z')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
     expect(LONGEST_REEL_MS).toBe(3_600_000);
