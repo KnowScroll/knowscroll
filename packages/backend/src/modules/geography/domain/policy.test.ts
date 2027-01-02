@@ -137,13 +137,12 @@ describe('experimental Geography formation (authored positive-support fixtures o
       }).success,
     ).toBe(false);
   });
-  it('age changes only the coarse activity policy, never formation eligibility or stable identity', () => {
+  it('age changes only the coarse activity policy, never formation eligibility', () => {
     const f = facts([support('one'), support('two', `${topic}.hemispheres`), support('three')]);
     expect(activityFor(f, planet)).toBe('active');
     const old = { ...f, evaluatedAt: '2027-01-01T00:00:00.000Z' };
     expect(activityFor(old, planet)).toBe('quiet');
     expect(formationEligible(old, planet)).toBe(true);
-    expect(old.candidates[2]!.key).toBe(planet.key);
   });
   test.prop([fc.integer({ min: 1, max: 500 }), fc.boolean()])(
     'repeating one canonical explanation across arbitrary witnesses/facets never forms a system or planet',

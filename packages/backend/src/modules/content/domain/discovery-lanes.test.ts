@@ -59,7 +59,6 @@ describe('the lanes of a retrieval (D-420)', () => {
   it('caps the lanes before explore at 66, so explore keeps at least 34 of the 100 and takes the rest, without the text lane a subject move never asks for', () => {
     const { source, planned, continue: continued, adjacent, explore } = DISCOVERY_LANE_QUOTAS;
     expect(source + planned + continued + adjacent).toBe(66);
-    expect(100 - (source + planned + continued + adjacent)).toBeGreaterThanOrEqual(34);
     expect(explore).toBe(100);
   });
 

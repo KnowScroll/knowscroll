@@ -79,12 +79,7 @@ function closest<T>(
  * moves: a star never changes cluster and a cluster never changes supercluster. A star already grouped, or named twice, is
  * grouped once. Never throws.
  */
-export function planGroups(
-  current: Grouping,
-  newStars: readonly string[],
-  closeness: Closeness,
-  policy: Pick<typeof GROUPING, 'clusterCloseness' | 'superclusterCloseness'> = GROUPING,
-): GroupPlan {
+export function planGroups(current: Grouping, newStars: readonly string[], closeness: Closeness): GroupPlan {
   const superclusters = [...current.superclusters];
   const clusters = [...current.clusters];
   const stars = [...current.stars];
@@ -104,7 +99,7 @@ export function planGroups(
       (group) => starsOfCluster(group.key),
       systemId,
       closeness,
-      policy.clusterCloseness,
+      GROUPING.clusterCloseness,
     );
     if (cluster) {
       touch(cluster.key, 'cluster', false);
@@ -117,7 +112,7 @@ export function planGroups(
       (group) => starsOfSupercluster(group.key),
       systemId,
       closeness,
-      policy.superclusterCloseness,
+      GROUPING.superclusterCloseness,
     );
     const superclusterKey = supercluster?.key ?? groupKey('supercluster', systemId);
     if (!supercluster) {
