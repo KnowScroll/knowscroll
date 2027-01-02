@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { conversation, talkFixture } from './talk-fixture';
 
 /**
- * A chat that nobody touches costs next to nothing, in the production export over labelled HTTP fixtures: the dot of the line
- * "New since you were here" goes on moving, but the browser moves it. A page that asks for animation frames runs JavaScript
- * for each of them, 60 times a second for as long as the chat is open.
+ * A chat that nobody touches runs no JavaScript to move something, in the production export over labelled HTTP fixtures: the
+ * dot of the line "New since you were here" goes on moving, but the browser moves it. A page that asks for animation frames
+ * runs JavaScript for each of them, 60 times a second for as long as the chat is open.
  */
 declare global {
   interface Window {

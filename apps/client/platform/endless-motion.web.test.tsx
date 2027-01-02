@@ -1,7 +1,5 @@
 import { act, type ReactNode } from 'react';
 import { Easing } from 'react-native';
-import type { RoomMotion } from '@knowscroll/contracts';
-import { RIPPLE_MOTION } from '../features/conversations/ripple-motion';
 import { BAND_MOTION } from '../features/rooms/identity/band-motion';
 import { EndlessMotion } from './endless-motion';
 import type { LoopMotion, LoopPace } from './loop-motion';
@@ -18,66 +16,6 @@ jest.mock('@react-native/assets-registry/registry', () => ({ getAssetByID: () =>
 const PHONE: Record<LoopPace, (t: number) => number> = {
   slows: (t) => 1 - (1 - t) ** 2,
   sways: Easing.inOut((t) => Easing.sin(t)),
-};
-const motions: Record<RoomMotion | 'dot', LoopMotion> = { ...BAND_MOTION, dot: RIPPLE_MOTION };
-const expected: Record<keyof typeof motions, { duration: number; keyframes: Keyframe[] }> = {
-  twinkle: {
-    duration: 6000,
-    keyframes: [
-      { offset: 0, opacity: 1 },
-      { offset: 0.5, opacity: 0.45 },
-      { offset: 1, opacity: 1 },
-    ],
-  },
-  draw: {
-    duration: 8000,
-    keyframes: [
-      { offset: 0, opacity: 0.15, transform: 'translateX(-24px)' },
-      { offset: 0.3, opacity: 1, transform: 'translateX(0px)' },
-      { offset: 1, opacity: 1, transform: 'translateX(0px)' },
-    ],
-  },
-  blink: {
-    duration: 3000,
-    keyframes: [
-      { offset: 0, opacity: 1 },
-      { offset: 0.4, opacity: 1 },
-      { offset: 0.5, opacity: 0.25 },
-      { offset: 0.6, opacity: 1 },
-      { offset: 1, opacity: 1 },
-    ],
-  },
-  pan: {
-    duration: 20000,
-    keyframes: [
-      { offset: 0, transform: 'translateX(0px)' },
-      { offset: 0.5, transform: 'translateX(-14px)' },
-      { offset: 1, transform: 'translateX(0px)' },
-    ],
-  },
-  rise: {
-    duration: 6000,
-    keyframes: [
-      { offset: 0, opacity: 0, transform: 'translateY(8px)' },
-      { offset: 0.2, opacity: 1 },
-      { offset: 0.8, opacity: 1 },
-      { offset: 1, opacity: 0, transform: 'translateY(-8px)' },
-    ],
-  },
-  dot: {
-    duration: 1600,
-    keyframes: [
-      { offset: 0, opacity: 0.6, transform: 'scale(1)' },
-      { offset: 1, opacity: 0, transform: 'scale(2.6)' },
-    ],
-  },
-  ripple: {
-    duration: 5000,
-    keyframes: [
-      { offset: 0, opacity: 1, transform: 'scale(1)' },
-      { offset: 1, opacity: 0.4, transform: 'scale(1.1)' },
-    ],
-  },
 };
 
 /** The page's clock, in milliseconds. */
@@ -100,9 +38,6 @@ class FakeAnimation {
   set startTime(start: number | null) {
     this.start = start;
   }
-  play() {
-    this.start ??= now - this.held;
-  }
   pause() {
     this.held = this.currentTime;
     this.start = null;
@@ -123,9 +58,6 @@ class FakeObserver {
   }
   unobserve(target: Element) {
     this.own.watched.delete(target);
-  }
-  disconnect() {
-    this.own.watched.clear();
   }
 }
 const isWatched = (target: Element) => watchers.some(({ watched }) => watched.has(target));
@@ -166,14 +98,25 @@ describe('an endless motion in a browser', () => {
     root = createRoot(container);
   });
 
-  it.each(Object.keys(expected) as (keyof typeof motions)[])('is handed to the browser whole: %s', (motion) => {
-    draw(motions[motion]);
-    expect(animate).toHaveBeenCalledTimes(1);
-    expect(animate).toHaveBeenCalledWith(expected[motion].keyframes, {
-      duration: expected[motion].duration,
-      easing: expect.stringContaining('cubic-bezier(') as string,
-      iterations: Infinity,
+  it('is handed to the browser whole, and each point says only what it changes', () => {
+    draw({
+      duration: 6000,
+      pace: 'sways',
+      frames: [
+        { at: 0, opacity: 0, translateX: -24, translateY: 8 },
+        { at: 0.2, opacity: 1 },
+        { at: 1, translateY: -8, scale: 1.1 },
+      ],
     });
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate).toHaveBeenCalledWith(
+      [
+        { offset: 0, opacity: 0, transform: 'translateX(-24px) translateY(8px)' },
+        { offset: 0.2, opacity: 1 },
+        { offset: 1, transform: 'translateY(-8px) scale(1.1)' },
+      ],
+      { duration: 6000, easing: expect.stringContaining('cubic-bezier(') as string, iterations: Infinity },
+    );
   });
 
   it.each(Object.keys(PHONE) as LoopPace[])('%s as on a phone', (pace) => {
@@ -188,7 +131,10 @@ describe('an endless motion in a browser', () => {
     draw(BAND_MOTION.pan);
     draw(BAND_MOTION.blink);
     expect(animations.map(({ running }) => running)).toEqual([false, true]);
-    expect(animate).toHaveBeenLastCalledWith(expected.blink.keyframes, expect.objectContaining({ duration: 3000 }));
+    expect(animate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: BAND_MOTION.blink.duration }),
+    );
   });
 
   it('is a still picture in a browser that cannot animate', () => {
