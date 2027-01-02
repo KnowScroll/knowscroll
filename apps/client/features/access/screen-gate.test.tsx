@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AccountAccessForTest, type AccountAccess } from '../../providers/account-access';
 import { without } from './access.fixture';
@@ -186,6 +186,37 @@ describe('a Reel link without Reels', () => {
     mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
     await act(() => (onlineManager.setOnline(false), onlineManager.setOnline(true)));
     expect(await screen.findByText('led to /scroll/s1')).toBeOnTheScreen();
+  });
+
+  it('says so too when the phone is offline already, and leads on once it is not', async () => {
+    mockScroll.mockResolvedValue({ scroll: { assetId: 's1' } });
+    onlineManager.setOnline(false);
+    await show(without({ reels: 'hidden' }), reel, root);
+    expect(await screen.findByText("Can't reach KnowScroll")).toBeOnTheScreen();
+    await act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText('led to /scroll/s1')).toBeOnTheScreen();
+  });
+
+  it('asks for the Scroll nothing behind another app, and again in front', async () => {
+    jest.useFakeTimers();
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+      listeners.add(listener);
+      return { remove: () => void listeners.delete(listener) };
+    });
+    const is = (state: AppStateStatus) => act(() => [...listeners].forEach((listener) => listener(state)));
+    const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+    mockScroll.mockRejectedValue(new TypeError('no connection'));
+    await show(without({ reels: 'hidden' }), reel, root);
+    await pass(30_000);
+    expect(mockScroll).toHaveBeenCalledTimes(2);
+    await is('background');
+    await pass(300_000);
+    expect(mockScroll).toHaveBeenCalledTimes(2);
+    await is('active');
+    await pass(1000);
+    expect(mockScroll).toHaveBeenCalledTimes(3);
+    await screen.unmount();
   });
 
   it('has a way back on the page that says Reels are coming, also when the server cannot be reached', async () => {

@@ -8,6 +8,7 @@ import type { FeatureName, FeatureSight } from '@knowscroll/contracts';
 import { content, layout, spacing } from '@knowscroll/design-tokens';
 import { StateBlock } from '@knowscroll/ui';
 import { useAccountScopeIfPresent } from '../../../providers/account-scope';
+import { useAsking } from '../../../providers/use-asking';
 import { useRecordingOnIn } from '../../../providers/use-recording-paused';
 import { NotFoundScreen } from '../../not-found/not-found-screen';
 import { SpaceFrame } from '../../shell/space-frame';
@@ -30,8 +31,6 @@ export interface ClosedScreenProps {
   readonly onGone: () => void;
 }
 
-const ASK_AGAIN_MS = 30_000;
-
 type ScrollOfReel =
   | { readonly status: 'asking' }
   /** The server can't be reached. It is asked again by itself too. */
@@ -42,7 +41,7 @@ type ScrollOfReel =
 function useScrollOfReel(reelId: string | undefined): ScrollOfReel {
   const { state, manager } = useAccountScopeIfPresent();
   const scope = state.status === 'signed_in' ? state.scope : undefined;
-  const { data, errorUpdateCount, fetchStatus, refetch } = useQuery({
+  const { data, failureCount, errorUpdateCount, isPaused, refetch } = useQuery({
     queryKey: scope?.queryKey('scroll-of-reel', reelId ?? '') ?? ['signed-out'],
     enabled: scope !== undefined && reelId !== undefined,
     queryFn: async ({ signal }) => {
@@ -55,14 +54,18 @@ function useScrollOfReel(reelId: string | undefined): ScrollOfReel {
         return null;
       }
     },
-    refetchInterval: (query) => (query.state.data === undefined ? ASK_AGAIN_MS : false),
+    // `useAsking` does both, on a phone as on the web.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const unanswered = scope !== undefined && data === undefined && (isPaused || failureCount + errorUpdateCount > 0);
+  useAsking(() => {
+    if (unanswered) void refetch({ cancelRefetch: false });
+  }, unanswered);
   if (data !== undefined) return { status: 'answered', scroll: data };
   if (reelId === undefined) return { status: 'answered', scroll: null };
   if (state.status === 'unavailable') return { status: 'unanswered', askAgain: () => void manager?.refresh() };
-  return errorUpdateCount > 0 || fetchStatus === 'paused'
-    ? { status: 'unanswered', askAgain: () => void refetch() }
-    : { status: 'asking' };
+  return unanswered ? { status: 'unanswered', askAgain: () => void refetch() } : { status: 'asking' };
 }
 
 /** What stands at the address of a screen that the person does not have. */
