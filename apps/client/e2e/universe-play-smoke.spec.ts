@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { answerAccess } from './access-answer';
 import { landed, MEMBER_ROOM_ID, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
@@ -206,6 +207,7 @@ test('a press on a station flies the ship to its side, then opens the room', asy
   await page.route('**/v1/**', (route) =>
     VOYAGE_READS.has(new URL(route.request().url()).pathname) ? route.fallback() : route.abort(),
   );
+  await answerAccess(page);
   await member.click();
   // The room is not kept waiting: it opens once the ship has docked, and at the latest a little over a second on.
   await expect(page).toHaveURL(new RegExp(MEMBER_ROOM_ID), { timeout: 5_000 });
@@ -263,7 +265,7 @@ test.describe('a desktop, 1440 x 900', () => {
     page,
   }) => {
     test.setTimeout(180_000);
-    await openAtStar(page, [], { size: { width: 1024, height: 768 } });
+    await openAtStar(page, [], { size: { width: 1024, height: 768 }, calm: true });
     const hints = page.getByTestId('universe-key-hints');
     await expect(hints).toContainText('move the sun');
     const area = (await hints.boundingBox())!;

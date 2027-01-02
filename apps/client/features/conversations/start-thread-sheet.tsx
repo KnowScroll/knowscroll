@@ -4,6 +4,7 @@ import type { AccountScope } from '@knowscroll/client-core';
 import type { PublicPersonRef } from '@knowscroll/contracts';
 import { spacing, universe } from '@knowscroll/design-tokens';
 import { CardButton, CardSheet, Text } from '@knowscroll/ui';
+import { useFormatWords } from '../access/shown';
 import { FocusHere } from './focus-here';
 import { ThreadForm } from './thread-form';
 import type { ThreadRoot } from './thread-roots';
@@ -64,6 +65,7 @@ function StartThreadForm({ scope, first, roots, peer, together = false, onClose 
  * joins and when before anything is made. The chat stays a chat, and nobody's place or playback is followed.
  */
 export function StartThreadSheet({ visible, onShareFirst, onGone, ...form }: StartThreadSheetProps) {
+  const formats = useFormatWords();
   const first = form.roots[0];
   const title = form.together === true && first !== undefined ? togetherLabel(first.metadata.kind) : 'Start a thread';
   return (
@@ -78,9 +80,9 @@ export function StartThreadSheet({ visible, onShareFirst, onGone, ...form }: Sta
       {first === undefined ? (
         <View style={styles.body}>
           <Text variant="bodyS" color={universe.ink}>
-            Share a Reel or Scroll first, then start a thread about it.
+            Share a {formats} first, then start a thread about it.
           </Text>
-          <CardButton wide kind="main" icon="share" label="Share a Reel or Scroll" onPress={onShareFirst} />
+          <CardButton wide kind="main" icon="share" label={`Share a ${formats}`} onPress={onShareFirst} />
         </View>
       ) : (
         <StartThreadForm {...form} first={first} />

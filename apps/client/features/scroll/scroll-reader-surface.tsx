@@ -32,6 +32,7 @@ import { whyNoMomentAt } from './scroll-moment';
 import { isScrollV2, type OpenedScrollFolio } from './scroll-session';
 import { quickAnswerViewOf } from './quick-answer-copy';
 import { useReadingNow } from './reading-now';
+import { useShows } from '../access/shown';
 import { useQuickAnswers } from './use-quick-answers';
 
 /** Save as a screen offers it: whether this Scroll is kept, whether a save is in flight, and what pressing does. */
@@ -149,6 +150,8 @@ export function ScrollReaderSurface({
   // Ask from here makes a Scroll for the person's question: a way in is drawn only while the API says that is on (D-436). The
   // Ask row, the A and ? keys and "Make it a full Scroll" all go with it, and the ••• sheet closes up without a gap.
   const madeToOrder = useMadeToOrder();
+  const shows = useShows();
+  const universe = shows('button:your_universe') ? moves.universe : undefined;
   const askMove = madeToOrder ? moves.ask : undefined;
   const makeScrollMove = madeToOrder ? moves.makeScroll : undefined;
   const [moreOpen, setMoreOpen] = useState(false);
@@ -186,8 +189,9 @@ export function ScrollReaderSurface({
   const { document } = scroll;
   // The Scroll as a v2 one, where a move needs its calls; a v3 Scroll has none.
   const withCalls = isScrollV2(scroll) ? scroll : undefined;
-  const canChallenge = withCalls !== undefined && challengeCallOf(withCalls.document) !== undefined;
-  const noMoment = whyNoMomentAt(scroll, stopNow);
+  const canChallenge =
+    shows('share:challenge') && withCalls !== undefined && challengeCallOf(withCalls.document) !== undefined;
+  const canShareMoment = shows('share:moment');
   const model = useMemo(
     () =>
       document.schemaVersion === SCROLL_DOCUMENT_V3_SCHEMA_VERSION
@@ -233,16 +237,16 @@ export function ScrollReaderSurface({
           onDone={moves.done}
           endSlot={endSlot}
           commands={{
-            universe: moves.universe,
+            universe,
             ask: askMove,
-            format: moves.format,
+            format: shows('button:format') ? moves.format : undefined,
             wayOn: moves.nextPart?.onPress,
             previousPart: moves.previousPart,
             nextTopic: moves.nextTopic,
             challenge: canChallenge ? () => setChallenging(true) : undefined,
             like: moves.like?.onPress,
             save: moves.save?.onPress,
-            shareMoment: openMoment,
+            shareMoment: canShareMoment ? openMoment : undefined,
             smallPrint: limits === undefined ? undefined : () => setSmallPrintOpen(true),
             report: openReport,
             askAbout:
@@ -274,8 +278,8 @@ export function ScrollReaderSurface({
                 title={document.title}
                 kicker={document.kicker}
                 partLabel={partLabel}
-                formatSwitch={moves.formatSwitch}
-                onUniverse={moves.universe}
+                formatSwitch={shows('button:format') ? moves.formatSwitch : undefined}
+                onUniverse={universe}
                 onBack={moves.back}
                 onNextTopic={moves.nextTopic}
               />
@@ -291,7 +295,7 @@ export function ScrollReaderSurface({
                     : { on: moves.like.liked, busy: moves.like.busy, onPress: moves.like.onPress }
                 }
                 share={
-                  noMoment === undefined
+                  canShareMoment && whyNoMomentAt(scroll, stopNow) === undefined
                     ? { onPress: openMoment, what: 'moment' }
                     : { onPress: shareWhole, what: 'scroll' }
                 }

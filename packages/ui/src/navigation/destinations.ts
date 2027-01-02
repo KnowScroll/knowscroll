@@ -6,7 +6,13 @@ import type { IconName } from '../icons/icon-paths';
  */
 export type Destination = 'explore' | 'universe' | 'conversations' | 'saved';
 
-export const destinations: readonly { readonly id: Destination; readonly label: string; readonly icon: IconName }[] = [
+export interface DestinationEntry {
+  readonly id: Destination;
+  readonly label: string;
+  readonly icon: IconName;
+}
+
+export const destinations: readonly DestinationEntry[] = [
   { id: 'explore', label: 'Explore', icon: 'explore' },
   { id: 'universe', label: 'Universe', icon: 'universe' },
   { id: 'conversations', label: 'Talk', icon: 'talk' },

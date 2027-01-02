@@ -52,6 +52,7 @@ export function harness() {
   let saved = false;
   let contextNotFound = false;
   let contextGate: Promise<void> | undefined;
+  let actionGate: Promise<void> | undefined;
   let bufferedCount = 0;
   let offerSpecs: readonly OfferSpec[] | undefined;
   let activationProblem: Parameters<typeof problemDetails>[0] | undefined;
@@ -210,6 +211,7 @@ export function harness() {
         });
       }
       if (path === '/v1/actions') {
+        await actionGate;
         if (actionFailure) throw new Error('Unknown action outcome');
         saved = body.kind === 'save';
         return json({
@@ -274,6 +276,10 @@ export function harness() {
     },
     setGate: (value: Promise<void> | undefined) => {
       contextGate = value;
+    },
+    /** Like, Save and Hide are answered only once this is done. */
+    setActionGate: (value: Promise<void> | undefined) => {
+      actionGate = value;
     },
     setSaved: (value: boolean) => {
       saved = value;

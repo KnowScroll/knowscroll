@@ -23,6 +23,12 @@ import { createQueryClient } from './query-client';
 import { createDeletionReceiptSession, type DeletionReceiptSession } from './deletion-receipt';
 import { createPrivacyClearSession, type PrivacyClearSession } from './privacy-clear';
 
+/**
+ * The account whose session this device holds, for a start at which the session can't be read. Written when a scope is mounted. Gone
+ * before a redemption is sent, so it never names an account whose session may have been replaced.
+ */
+const LAST_ACCOUNT = `${SCOPED_STORAGE_PREFIX}last.account`;
+
 type Fetch = (input: Request, init?: RequestInit) => Promise<Response>;
 
 /** Where a native client keeps its bearer session token: the platform's secure store. */
@@ -75,6 +81,8 @@ export interface AccountScopeManager {
    */
   readonly endAfterAccountDeletion: () => Promise<void>;
   readonly subscribe: (listener: () => void) => () => void;
+  /** Whose session this device holds, as far as that is certain: what is kept of that account may be used while the API can't be asked. */
+  readonly lastAccountId: () => string | undefined;
   /** The query client of the current scope, or of the signed-out period (never shared between them). */
   readonly queryClient: () => QueryClient;
   /** Reads the current session once at startup. */
@@ -184,6 +192,12 @@ export function createAccountScopeManager(options: AccountScopeManagerOptions): 
     endCurrentScope();
     // A native store outlives the process: a run that was killed mid-scope left its scope behind.
     if (options.platform === 'native') purgeOtherScopes(options.store, scopeStoragePrefix(scopeIdOf(account)));
+    try {
+      options.store.setItem(LAST_ACCOUNT, account.accountId);
+    } catch {
+      // Storage may be full or blocked: the next start without the API then knows nobody.
+      options.store.removeItem(LAST_ACCOUNT);
+    }
     signedOutClient.clear();
     const connect = options.connect;
     const authorization = credential === undefined ? undefined : `Bearer ${credential}`;
@@ -323,6 +337,7 @@ export function createAccountScopeManager(options: AccountScopeManagerOptions): 
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    lastAccountId: () => options.store.getItem(LAST_ACCOUNT) ?? undefined,
     queryClient: () => (state.status === 'signed_in' ? state.scope.queryClient : signedOutClient),
     async start() {
       if (options.platform === 'native') {
@@ -377,6 +392,7 @@ export function createAccountScopeManager(options: AccountScopeManagerOptions): 
       const transition = generation;
       credentialTransition = transition;
       privacy.reset();
+      options.store.removeItem(LAST_ACCOUNT);
       endCurrentScope();
       try {
         let codeVerifier: string | undefined;
@@ -397,6 +413,8 @@ export function createAccountScopeManager(options: AccountScopeManagerOptions): 
         if (session.kind === 'bearer') {
           credential = session.token;
           token = session.token;
+          // The account before is forgotten on the device too before the next one's credential is there.
+          await options.store.flush?.();
           await options.tokens?.write(session.token);
           await options.signInBinding?.clear().catch(() => undefined);
         }

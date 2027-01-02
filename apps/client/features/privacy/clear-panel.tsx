@@ -4,6 +4,7 @@ import { PRIVACY_CLEAR_ACKNOWLEDGEMENT, type PrivacyClearState } from '@knowscro
 import { content, spacing } from '@knowscroll/design-tokens';
 import { Button, Text } from '@knowscroll/ui';
 import { newCommandId } from '../../platform/command-id';
+import { Shown } from '../access/shown';
 import { Acknowledge, ConfirmBox, ReceiptCard, SettingsLabel, type ReceiptTone } from '../account/settings-parts';
 import { clearProgress } from './clear-progress';
 import { useAccountScope } from '../../providers/account-scope';
@@ -117,7 +118,10 @@ export function ClearPanel({
         </Text>
       ))}
       <Text variant="meta" color={content.ink2}>
-        Friends who visit will see an empty universe. A new one grows from what you explore next. This cannot be undone.
+        <Shown part="words:universe">
+          Friends who visit will see an empty universe. A new one grows from what you explore next.{' '}
+        </Shown>
+        This cannot be undone.
       </Text>
       <Text variant="meta" color={content.ink2}>
         Context already sent to an AI provider cannot be recalled. Live removal does not confirm expiry of backups,

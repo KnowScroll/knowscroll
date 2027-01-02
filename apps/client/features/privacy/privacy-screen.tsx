@@ -7,6 +7,7 @@ import { useAccountScope } from '../../providers/account-scope';
 import { SettingsNav } from '../account/settings-page';
 import { SettingsLabel, SettingsRow } from '../account/settings-parts';
 import { ScreenFrame } from '../shell/screen-frame';
+import { useShows } from '../access/shown';
 import { ClearPanel } from './clear-panel';
 import { DeletePanel } from './delete-panel';
 import { ExportPanel } from './export-panel';
@@ -33,6 +34,7 @@ function Recording() {
 
 /** The hub (P02): each row names what it changes; the controls themselves are one tap further. */
 function Hub() {
+  const shows = useShows();
   return (
     <View style={styles.page}>
       <Recording />
@@ -51,7 +53,7 @@ function Hub() {
         <SettingsRow
           key={extension.id}
           title={extension.title}
-          description={extension.description}
+          description={extension.description(shows)}
           href={extension.href}
         />
       ))}
@@ -61,9 +63,12 @@ function Hub() {
         href="/account/privacy/delete"
       />
       <Text variant="meta" color={content.ink2} style={styles.note}>
-        Your universe grows from the Reels and Scrolls you actually watch or read. Messages are stored for your
-        conversations; they aren't treated as evidence of what you explored. Recommendations and things we prepare for
-        you never count either.
+        {shows('words:universe')
+          ? `Your universe grows from the ${shows('words:reel') ? 'Reels and Scrolls you actually watch or read' : 'Scrolls you actually read'}. `
+          : `Only what you actually ${shows('words:reel') ? 'watch or read' : 'read'} counts as explored. `}
+        {shows('words:talk')
+          ? "Messages are stored for your conversations; they aren't treated as evidence of what you explored. Recommendations and things we prepare for you never count either."
+          : 'Recommendations and things we prepare for you never count.'}
       </Text>
     </View>
   );

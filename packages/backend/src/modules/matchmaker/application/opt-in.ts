@@ -40,7 +40,7 @@ export function makeOptInUseCases(p: OptInPorts) {
     },
 
     /**
-     * Changes the switches named. Turning matching on needs a claimed sharing profile (members of a room show by name) and makes
+     * Changes the switches named. Turning matching on needs Rooms, which a person can lose while their yes is stored, and a claimed sharing profile (members of a room show by name) and makes
      * the person's inputs due for the next sweep. Turning it off stops new invitations, forgets the person's inputs and leaves
      * every room and every invitation as it is. Asking for a state a switch already has changes nothing, and the "tell me" switch
      * may be changed whether or not matching is on.
@@ -58,7 +58,9 @@ export function makeOptInUseCases(p: OptInPorts) {
         const wasEnabled = before?.enabled ?? DEFAULTS.enabled;
         const enabled = parsed.data.enabled ?? wasEnabled;
         const notifyMatch = parsed.data.notifyOnMatch ?? before?.notifyMatch ?? DEFAULTS.notifyMatch;
-        if (enabled && !wasEnabled && !profileClaimed) return refuse('profile_required');
+        const turnsOn = enabled && !wasEnabled;
+        if (turnsOn && !(await p.hasRooms(scope))) return refuse('unavailable');
+        if (turnsOn && !profileClaimed) return refuse('profile_required');
         // A person who has said nothing is off with "tell me" on, so asking for exactly that stores nothing.
         if (enabled === wasEnabled && notifyMatch === (before?.notifyMatch ?? DEFAULTS.notifyMatch))
           return ok(view(scope, accountId, before, profileClaimed));

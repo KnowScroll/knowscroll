@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
 
@@ -150,6 +151,7 @@ async function openUniverse(page: Page, requests: Request[], options: Options = 
       });
     return route.fulfill({ json: world.reply(path, body) });
   });
+  await answerAccess(page);
   await page.goto('/universe');
 }
 

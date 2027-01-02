@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import seasons from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
+import { answerAccess } from './access-answer';
 import { id } from './encounter-fixture';
 import { talkFixture } from './talk-fixture';
 import { nextPart } from './thread-screen-page';
@@ -164,6 +165,7 @@ async function openScrollWithFriend(page: Page, anchor?: string) {
         return route.fulfill({ status: 404, json: {} });
     }
   });
+  await answerAccess(page);
   await page.goto(anchor === undefined ? `/scroll/${scrollId}` : `/scroll/${scrollId}?anchor=${anchor}`);
   await expect(page.getByTestId('folio-scroller')).toBeVisible();
 }

@@ -3,6 +3,7 @@ import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { markNoticesRead, noticesKey, readNotices, type AccountScope } from '@knowscroll/client-core';
 import { newCommandId } from '../../platform/command-id';
+import { useReadScope } from '../access/shown';
 
 /** How often the notices are read again, in case a live hint was lost. */
 const POLL_MS = 30_000;
@@ -12,9 +13,11 @@ const POLL_MS = 30_000;
  * account without a read yet has `undefined`; a failed read keeps what was read before.
  */
 export function useNotices(scope: AccountScope) {
+  const reads = useReadScope('read:notices', scope) !== undefined;
   return useQuery({
     queryKey: noticesKey(scope),
     queryFn: () => readNotices(scope, newCommandId),
+    enabled: reads,
     // A read is never fresh enough to skip a focus: the app's default 30 s of freshness would let a person who comes back to
     // the page soon after a read miss a mention until the next poll.
     staleTime: 0,

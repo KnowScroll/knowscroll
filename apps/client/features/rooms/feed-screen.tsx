@@ -170,6 +170,7 @@ function Body({
       )}
       <PostSheet
         scope={scope}
+        roomId={roomId}
         visible={postOpen}
         working={state.working}
         postsPerDay={view.limits.memberPostsPerDay}

@@ -11,6 +11,7 @@
 #   KS_TEST_API_ORIGIN  origin of the test API the APK was built for (http://127.0.0.1:<port>); when set, the
 #               emulator reaches it through `adb reverse` and the journey flows run (empty: they are skipped)
 #   KS_TEST_API_MAIL    the test API's recorded sign-in mail (mail.jsonl), where the journey reads its link
+#   KS_TEST_API_DATABASE  the test API's throwaway database, where the features are switched off for the coming pages
 # Needs `adb` and `maestro` on PATH. Never run it on a developer machine's emulator by accident:
 # it clears the app's data before every flow.
 set -uo pipefail
@@ -146,22 +147,40 @@ mail_link_for() {
   return 1
 }
 
-run_journey() {
-  local address="journey-$(date +%s)@test.example" link
-  run_flow journey-1-request-link "$here/journey-1-request-link.yaml" -e "EMAIL=$address"
+# sign_in_and_run <name of the run that asks> <address> <flow>: asks for a link, then runs the flow that opens it.
+sign_in_and_run() {
+  local asks="$1" address="$2" flow="$3" link
+  run_flow "$asks" "$here/journey-1-request-link.yaml" -e "EMAIL=$address"
   if [ "$flow_status" -ne 0 ]; then return; fi
-  link=$(mail_link_for "$address") || { echo "journey: no sign-in mail for the address within 30 seconds"; failed=1; results+=("| journey-2-sign-in-and-explore | FAILED (no mail) | - |"); return; }
+  link=$(mail_link_for "$address") || { echo "$flow: no sign-in mail for the address within 30 seconds"; failed=1; flow_status=1; results+=("| $flow | FAILED (no mail) | - |"); return; }
   echo "::add-mask::${link#*token=}"
-  run_flow journey-2-sign-in-and-explore "$here/journey-2-sign-in-and-explore.yaml" -e "LINK=$link"
+  run_flow "$flow" "$here/$flow.yaml" -e "LINK=$link"
+}
+
+run_journey() {
+  local address="journey-$(date +%s)@test.example"
+  sign_in_and_run journey-1-request-link "$address" journey-2-sign-in-and-explore
   if [ "$flow_status" -ne 0 ]; then return; fi
   run_flow journey-3-restart "$here/journey-3-restart.yaml" -e "EMAIL=$address"
 }
 
+# Last, because from here on nobody in the test API has any of the features. The API looks for a new revision every few seconds.
+run_coming_pages() {
+  if ! psql "$KS_TEST_API_DATABASE" --no-psqlrc --quiet --set ON_ERROR_STOP=1 \
+    --command "update access.features set everybody = false, others = 'coming'; update access.head set revision = revision + 1"; then
+    failed=1
+    results+=("| coming-pages | FAILED (features not switched off) | - |")
+    return
+  fi
+  sign_in_and_run coming-request-link "coming-$(date +%s)@test.example" coming-pages
+}
+
 if [ -n "$test_api_origin" ]; then
   run_journey
+  run_coming_pages
 else
-  echo "KS-LANE-SKIP journey: this APK was not built for a test API"
-  results+=("| journey | skipped (APK not built for the test API) | - |")
+  echo "KS-LANE-SKIP journey and coming-pages: this APK was not built for a test API"
+  results+=("| journey | skipped (APK not built for the test API) | - |" "| coming-pages | skipped (APK not built for the test API) | - |")
 fi
 
 # ---------------------------------------------------------------------------------------------

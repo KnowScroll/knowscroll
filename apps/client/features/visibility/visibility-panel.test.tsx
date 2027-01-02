@@ -1,6 +1,9 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { friend, id, visitServer } from '@knowscroll/client-core/visit-fixture';
 import { DisplayProvider } from '@knowscroll/ui';
+import { AccountAccessForTest } from '../../providers/account-access';
+import { without } from '../access/access.fixture';
 import { VisibilityPanel } from './visibility-panel';
 
 jest.mock('../../platform/command-id', () => {
@@ -206,6 +209,69 @@ describe('sharing and visibility settings (labelled in-memory server)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('radio', { name: 'Nobody' });
     await rendered.unmount();
+    server.scope.end();
+  });
+});
+
+/** What a person allowed is stored on the server and goes on, so its switch may not go with the part it belongs to (#1132). */
+describe('a permission of a part that is hidden', () => {
+  const hidden = (server: ReturnType<typeof visitServer>) => (
+    <QueryClientProvider client={server.scope.queryClient}>
+      <AccountAccessForTest value={without({ universe: 'hidden', rooms: 'hidden' })}>
+        {panel(server)}
+      </AccountAccessForTest>
+    </QueryClientProvider>
+  );
+
+  it.each(['all_friends', 'chosen_friends'])('ends the visits of %s, and is gone the next time', async (mode) => {
+    const server = visitServer();
+    server.own.audience = mode === 'all_friends' ? { mode } : { mode, personIds: [friend.personId] };
+    await render(hidden(server));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Nobody' }));
+    await screen.findByText(/Saved\./);
+    expect(server.own.audience).toEqual({ mode: 'nobody' });
+    // It stays for this visit to the page, so a wrong tap can be taken back.
+    expect(checked('Nobody', 'radio')).toBe(true);
+    expect(screen.queryByText(/universe|planets|systems/i)).toBeNull();
+    await screen.unmount();
+
+    await render(hidden(server));
+    await screen.findByRole('switch', { name: 'Seen' });
+    expect(screen.queryByRole('radio', { name: 'Nobody' })).toBeNull();
+    await screen.unmount();
+    server.scope.end();
+  });
+
+  it('ends matching, and is gone the next time', async () => {
+    const server = visitServer();
+    server.matching.enabled = true;
+    await render(hidden(server));
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Match me with readers' }));
+    await waitFor(() => expect(server.matching.enabled).toBe(false));
+    // Off, it stays to say so for this visit, and only the page that this person does not have turns it on again.
+    await waitFor(() => expect(checked('Match me with readers', 'switch')).toBe(false));
+    expect(screen.getByRole('switch', { name: 'Match me with readers' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('switch', { name: 'Match me with readers' }));
+    expect(server.matching.enabled).toBe(false);
+    expect(screen.queryByText(/\brooms?\b/i)).toBeNull();
+    await screen.unmount();
+
+    server.scope.queryClient.clear();
+    await render(hidden(server));
+    await waitFor(() => expect(server.countOf('/v1/matchmaker/opt-in/read')).toBe(2));
+    await screen.findByRole('switch', { name: 'Seen' });
+    expect(screen.queryByRole('switch', { name: 'Match me with readers' })).toBeNull();
+    await screen.unmount();
+    server.scope.end();
+  });
+
+  it('is not shown a second time to somebody who has Matching', async () => {
+    const server = visitServer();
+    server.matching.enabled = true;
+    await render(panel(server));
+    await screen.findByRole('switch', { name: 'Seen' });
+    expect(screen.queryByRole('switch', { name: 'Match me with readers' })).toBeNull();
+    await screen.unmount();
     server.scope.end();
   });
 });

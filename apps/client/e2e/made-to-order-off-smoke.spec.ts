@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import v2 from '@knowscroll/scroll-model/fixtures/seasons-stage-ci.json';
 import v3 from '@knowscroll/scroll-model/fixtures/seasons-v3-ci.json';
 import { encounterFixture, id, readCover } from './encounter-fixture';
+import { historySettled } from './history-settled';
 import { openParty } from './thread-party-fixture';
 import { whatIfWorld } from './thread-whatif-fixture';
 
@@ -169,6 +170,7 @@ for (const { label, size, shot: tag } of viewports)
     expect(world.requests.filter((request) => request.path.startsWith('/v1/social/scenarios/'))).toEqual([]);
 
     // A branch's own address is an address that is not a screen.
+    await historySettled(page);
     const url = new URL(page.url());
     await page.goto(`${url.pathname}/b/${world.nodes[0]!.nodeId}${url.search}`);
     await expect(page.getByText("This page isn't here")).toBeVisible();

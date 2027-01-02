@@ -8,6 +8,7 @@ import { pairConversation, type Who } from './talk-pair-fixture';
  */
 export function livePair() {
   const lines: Record<Who, Set<WebSocketRoute>> = { asha: new Set(), ravi: new Set() };
+  const joins: Record<Who, number> = { asha: 0, ravi: 0 };
   /** Every typing signal the apps sent, as they sent it. */
   const said: { who: Who; body: unknown }[] = [];
   const tell = (who: Who, event: string, body: unknown) => {
@@ -20,6 +21,8 @@ export function livePair() {
     hear,
     /** Their app is connected and has asked for its hints. */
     connected: (who: Who) => lines[who].size > 0,
+    /** How many times their app has connected so far: a page that is opened again connects again. */
+    joined: (who: Who) => joins[who],
     /** Something changed on the server: their app reads again. */
     refresh: (who: Who) => tell(who, 'scope_resync', {}),
     /** Before the page opens. */
@@ -35,7 +38,10 @@ export function livePair() {
           if (event === undefined) return;
           if (ack !== '') line.send(`43${ack}[{"ok":true}]`);
           const [name, body] = JSON.parse(event) as [string, unknown];
-          if (name === 'subscribe_scope') lines[who].add(line);
+          if (name === 'subscribe_scope') {
+            lines[who].add(line);
+            joins[who] += 1;
+          }
           if (name !== 'conversation_typing') return;
           said.push({ who, body });
           hear(who === 'asha' ? 'ravi' : 'asha');
