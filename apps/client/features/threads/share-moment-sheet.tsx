@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { formatRange, initialRange, nudgeRange, setRangeEnd, type ReelRange } from '@knowscroll/client-core';
+import {
+  formatClock,
+  formatRange,
+  initialRange,
+  nudgeRange,
+  setRangeEnd,
+  type ReelRange,
+} from '@knowscroll/client-core';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { BottomSheet, Button, Text, useTypeStyle } from '@knowscroll/ui';
 
@@ -28,8 +35,7 @@ function EndControl({
   readonly onNudge: (deltaMs: number) => void;
   readonly onHere: () => void;
 }) {
-  const seconds = Math.floor(ms / 1000);
-  const clock = `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
+  const clock = formatClock(ms);
   return (
     <View role="group" accessibilityLabel={`${label} ${clock}`} style={styles.end}>
       <Text variant="ui" style={styles.endLabel}>

@@ -7,22 +7,11 @@ import {
   REEL_FAILED_WORDS,
   type ReelAsk,
 } from '@knowscroll/client-core';
-import type {
-  ConversationContentProjection,
-  PublicPersonRef,
-  RoomReelCard,
-  RoomReelState,
-} from '@knowscroll/contracts';
+import type { PublicPersonRef, RoomReelCard, RoomReelState } from '@knowscroll/contracts';
 import { borderWidth, content, spacing, status } from '@knowscroll/design-tokens';
 import { CardButton, Tag, Text } from '@knowscroll/ui';
 import { useChatPaper } from './chat-paper';
-
-const titleOf = (card: ConversationContentProjection): string | undefined =>
-  card.status === 'available'
-    ? card.metadata.title
-    : card.status === 'corrected'
-      ? card.current.metadata.title
-      : undefined;
+import { titleOf } from './room-message-actions';
 
 /**
  * What stands under a shared Scroll about making a Reel of it (V6_P10, V5_04 board 6). "Make it a Reel" only while the room may ask; a
