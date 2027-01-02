@@ -20,7 +20,7 @@ overwritten.
 Without the Universe (feature control, D-522) the visitors go, unless the stored choice lets anyone in: then it stays, in words
 that name no universe, until the page is left with "Nobody". Nobody can visit meanwhile, but the choice counts again when the
 Universe returns. `stored-matching.tsx` does the same for a yes to Matching without Rooms, because the server goes on noting what
-the person reads for it. Both routes are always on.
+the person reads for it; it can only be ended there, and the server refuses a new yes without Rooms. Both routes are always on.
 
 `choice-rows.tsx` holds the radio rows (the chosen one tinted and edged in cobalt), the switch rows (plain list rows with a switch) and the one-pill choice for Activity status (all announced as radio or switch). Not built: "Preview
 what Ravi sees" (needs a server read that answers with the visitor view of the owner's own published copy).

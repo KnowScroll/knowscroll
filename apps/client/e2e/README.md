@@ -18,6 +18,8 @@ named spec is gone or when a file that declares browser tests is not named `*.sp
 
 A fixture of a signed-in person also says what they have ([access-answer.ts](access-answer.ts), `answerAccess`: everything, but
 for what the spec names). Without that answer the parts that can be switched off (D-522) wait, and the bar has no tabs.
+A spec without an account says so with `signedOut` ([account-fixture.ts](account-fixture.ts)): with no answer about the session at all, every
+page but Explore and Keep only says that it can't reach KnowScroll, and a test that does not look at the page itself stays green.
 
 ## Which specs a pull request runs
 
