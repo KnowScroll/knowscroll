@@ -1,6 +1,6 @@
 import { AxeBuilder } from './axe';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { openPair, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
+import { openPair, pairWorld, standsStill, type PairWorld, type Who } from './talk-pair-fixture';
 
 /**
  * Emoji in Talk, in the production export (D-515): typing a code, the picker with a mouse, a keyboard and a finger, copying,
@@ -254,7 +254,7 @@ for (const viewport of [phone, { width: 320, height: 568 }])
     await page.keyboard.press('e');
     const more = page.getByRole('button', { name: 'More emoji' });
     await expect(more).toBeInViewport({ ratio: 1 });
-    await page.waitForTimeout(500);
+    await standsStill(more);
     const target = await more.boundingBox();
     expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await more.click();

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { talkFixture, thread } from './talk-fixture';
 import { isPlaying, nextPart, openPart, openThreadCard, partOpener, playing, threadPanel } from './thread-screen-page';
 
@@ -14,7 +14,7 @@ const playableVideo = readFileSync(join(__dirname, 'fixtures', 'blue-60s.webm'))
 const threadAddress = `/threads/${thread.threadId}?m=${thread.membershipId}&r=1`;
 const PHONE = { width: 390, height: 844 };
 
-async function box(page: Page, locator: ReturnType<Page['locator']>) {
+async function box(locator: Locator) {
   const found = await locator.boundingBox();
   if (!found) throw new Error('The part is measurable');
   return found;
@@ -24,14 +24,14 @@ test('on a phone the messages keep the screen: they run from the top of it to th
   await talkFixture(page, PHONE);
   await page.goto(threadAddress);
   await expect(page.getByRole('heading', { level: 1, name: 'CI series' })).toBeVisible();
-  const header = await box(page, page.getByTestId('chat-name'));
-  const messages = await box(page, page.getByTestId('thread-messages'));
+  const header = await box(page.getByTestId('chat-name'));
+  const messages = await box(page.getByTestId('thread-messages'));
   expect(messages.y).toBeLessThanOrEqual(1);
   expect(messages.height / PHONE.height).toBeGreaterThanOrEqual(0.8);
   // The worlds and the name stand over them, in the middle and within the header's room.
   expect(header.y + header.height).toBeLessThanOrEqual(110);
   expect(Math.abs(header.x + header.width / 2 - PHONE.width / 2)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: process.env['KS_SHOTS'] ? `${process.env['KS_SHOTS']}/thread-390.png` : undefined });
+  if (process.env['KS_SHOTS']) await page.screenshot({ path: `${process.env['KS_SHOTS']}/thread-390.png` });
 });
 
 test('the thread card closes with Back before the thread is left, gives the name its focus again, and a part closes it', async ({
@@ -98,8 +98,8 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
 
   // Folded it is one bar with a small round picture, and it plays on.
   await player.getByRole('button', { name: 'Fold the player' }).click();
-  await expect.poll(async () => (await box(page, player)).height).toBeLessThanOrEqual(60);
-  await expect.poll(async () => (await box(page, page.getByTestId('player-picture'))).width).toBe(34);
+  await expect.poll(async () => (await box(player)).height).toBeLessThanOrEqual(60);
+  await expect.poll(async () => (await box(page.getByTestId('player-picture'))).width).toBe(34);
   const folded = await time();
   await expect.poll(time).toBeGreaterThan(folded + 0.5);
   expect(await isPlaying(page)).toBe(true);
@@ -110,7 +110,7 @@ test('a Reel plays under the header once Watch was pressed; it folds, opens agai
   await page.getByRole('button', { name: 'Play Part 2', exact: true }).click();
   await playing(page);
   await player.getByRole('button', { name: 'Open the player' }).click();
-  await expect.poll(async () => (await box(page, page.getByTestId('player-picture'))).height).toBeGreaterThan(150);
+  await expect.poll(async () => (await box(page.getByTestId('player-picture'))).height).toBeGreaterThan(150);
   await player.getByRole('button', { name: 'Put the player away' }).click();
   await expect(player).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Conversation' })).toBeFocused();
@@ -145,8 +145,8 @@ test('on a desktop the card lies beside the conversation with the parts and the 
   await expect(panel.getByRole('button', { name: 'Watch Part 2', exact: true })).toBeVisible();
   await expect(panel.getByText('Ravi fixture')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open the thread card' })).toHaveCount(0);
-  const left = await box(page, talk);
-  const right = await box(page, panel);
+  const left = await box(talk);
+  const right = await box(panel);
   expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
   expect(right.width).toBeGreaterThanOrEqual(380);
   expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);

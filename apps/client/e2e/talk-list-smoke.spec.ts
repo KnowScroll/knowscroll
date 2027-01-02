@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { openTalkList } from './talk-list-fixture';
 
@@ -12,12 +12,6 @@ async function wears(page: Page, appearance: 'light' | 'dark') {
     (value) => window.localStorage.setItem('ks.device.preferences', value),
     JSON.stringify({ appearance }),
   );
-}
-async function seriousViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
-    .map(({ id: rule, nodes }) => ({ rule, targets: nodes.map((node) => node.target.join(' ')) }));
 }
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

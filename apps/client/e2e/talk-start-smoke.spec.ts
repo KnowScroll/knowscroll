@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { openPair, pairWorld } from './talk-pair-fixture';
@@ -12,13 +12,6 @@ const turning = { kind: 'reel', title: 'CI the day the tide turns', assetId: id(
 
 const plus = (page: Page) => page.getByRole('button', { name: 'Start something' });
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
-
-async function seriousViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
-  return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
-    .map(({ id: rule, nodes }) => ({ rule, targets: nodes.map((node) => node.target.join(' ')) }));
-}
 
 for (const [appearance, viewport] of [
   ['light', { width: 390, height: 844 }],
@@ -35,11 +28,11 @@ for (const [appearance, viewport] of [
     await plus(page).click();
     const start = sheet(page, 'Start something');
     await expect(start.getByRole('button', { name: /^Start a thread/ })).toBeVisible();
-    expect(await seriousViolations(page)).toEqual([]);
+    expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
     await start.getByRole('button', { name: /^Message a friend/ }).click();
     const friends = sheet(page, 'Message a friend');
     await expect(friends.getByRole('button', { name: 'Ravi fixture, @ci.ravi' })).toBeVisible();
-    expect(await seriousViolations(page)).toEqual([]);
+    expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
     await friends.getByRole('button', { name: 'Ravi fixture, @ci.ravi' }).click();
 
     await expect(page).toHaveURL(/\/conversations\/new\?to=/);
@@ -73,10 +66,10 @@ test('a thread is started from the +: what it is about, who with, and only then 
   const thread = sheet(page, 'Start a thread');
   await thread.getByRole('button', { name: `${tides.title}, Scroll` }).click();
   await thread.getByRole('checkbox', { name: 'Ravi fixture, @ci.ravi' }).click();
-  expect(await seriousViolations(page)).toEqual([]);
+  expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
   await thread.getByRole('button', { name: 'Next' }).click();
   await expect(thread.getByText('You and Ravi fixture. You can invite more people later.')).toBeVisible();
-  expect(await seriousViolations(page)).toEqual([]);
+  expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
   expect(world.asked.threads).toHaveLength(0);
   await thread.getByRole('button', { name: 'Start thread' }).click();
   await expect(thread.getByRole('button', { name: 'Open thread' })).toBeVisible();

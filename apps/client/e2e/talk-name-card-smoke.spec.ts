@@ -1,4 +1,4 @@
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { id } from './encounter-fixture';
 import { openPair, pairWorld } from './talk-pair-fixture';
@@ -22,13 +22,6 @@ function chat() {
 }
 const name = (page: Page) => page.getByRole('button', { name: 'Open Ravi fixture’s card' });
 const card = (page: Page) => page.getByRole('dialog', { name: 'Ravi fixture' });
-
-async function seriousViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
-  return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
-    .map(({ id: rule, nodes }) => ({ rule, targets: nodes.map((node) => node.target.join(' ')) }));
-}
 
 for (const [appearance, viewport] of [
   ['light', { width: 390, height: 844 }],
@@ -61,7 +54,7 @@ for (const [appearance, viewport] of [
     await expect(card(page).getByText('Thread · you and Ravi fixture')).toBeVisible();
     // The face has landed, so nothing is half faded in when axe reads the colours.
     await expect(page.getByTestId('travelling-face')).toHaveCount(0);
-    expect(await seriousViolations(page)).toEqual([]);
+    expect(await seriousViolations(page, '[role="dialog"]')).toEqual([]);
     // Nothing on the card is cut off at the side.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await page.goBack();

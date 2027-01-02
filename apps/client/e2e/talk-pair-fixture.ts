@@ -1,5 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
+import { fadesDone } from './axe';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
 
@@ -543,4 +544,10 @@ export async function openPair(
 ) {
   await servePair(page, world, who, viewport);
   await page.goto(address);
+}
+
+/** Waits until a piece that pops in, past its own size and back, stands still, so that it can be measured. */
+export async function standsStill(piece: Locator) {
+  await fadesDone(piece.page());
+  await piece.click({ trial: true });
 }

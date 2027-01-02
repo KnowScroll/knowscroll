@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AxeBuilder } from './axe';
+import { seriousViolations } from './axe';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { openPair, pairAddress, pairWorld, type PairWorld, type Who } from './talk-pair-fixture';
 
@@ -48,22 +48,6 @@ async function shot(page: Page, name: string) {
   mkdirSync(folder, { recursive: true });
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(folder, `${name}.png`) });
-}
-
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map((violation) => ({
-      rule: violation.id,
-      targets: violation.nodes
-        .slice(0, 3)
-        .map(
-          (node) => `${node.target.join(' ')} ${node.html.slice(0, 160)} ${node.failureSummary?.slice(0, 200) ?? ''}`,
-        ),
-    }));
 }
 
 async function closeAll(...contexts: BrowserContext[]) {
