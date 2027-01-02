@@ -101,6 +101,8 @@ export const routeFeatures: Belongs<typeof apiContract> = {
     exposureDocument: 'always on',
     exposureContext: 'always on',
     resume: 'always on',
+    // For somebody without Reels who opens the link of one: it names a Scroll, never the Reel.
+    scrollOfReel: 'always on',
   },
   media: 'reels',
   geography: 'universe',
@@ -113,7 +115,13 @@ export const routeFeatures: Belongs<typeof apiContract> = {
   scenarios: 'threads',
   rooms: { ...everyRoomsRoute, ...REEL_ROUTES_OF_ROOMS },
   notices: 'rooms',
-  matchmaker: 'rooms',
+  matchmaker: {
+    // A yes stays stored without Rooms, and matching goes on noting what the person reads: the way to end it stays too.
+    readOptIn: 'always on',
+    setOptIn: 'always on',
+    readInvites: 'rooms',
+    answerInvite: 'rooms',
+  },
 };
 
 interface Route {

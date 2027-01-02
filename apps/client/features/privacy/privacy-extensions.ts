@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 import type { ComponentType } from 'react';
+import type { Part } from '../access/feature-parts';
 import { SharedLinksSection } from '../sharing/shared-links-section';
 import { VisibilitySection } from '../visibility/visibility-section';
 
@@ -13,7 +14,7 @@ export interface PrivacyExtension {
   readonly id: string;
   readonly title: string;
   /** What the row does, in the words of the other rows ("Who can open your share links"). */
-  readonly description: string;
+  readonly description: (shows: (part: Part) => boolean) => string;
   readonly href: Href;
   readonly Panel: ComponentType;
 }
@@ -23,14 +24,17 @@ export const privacyExtensions: readonly PrivacyExtension[] = [
   {
     id: 'visibility',
     title: 'Sharing & visibility',
-    description: 'Who can visit your universe, which systems they see, and whether friends see you online.',
+    description: (shows) =>
+      shows('words:universe')
+        ? 'Who can visit your universe, which systems they see, and whether friends see you online.'
+        : 'What friends see of you, and whether they see you online.',
     href: '/account/privacy/visibility',
     Panel: VisibilitySection,
   },
   {
     id: 'shared-links',
     title: 'Shared links',
-    description: 'See your public links and stop sharing them.',
+    description: () => 'See your public links and stop sharing them.',
     href: '/account/privacy/shared-links',
     Panel: SharedLinksSection,
   },

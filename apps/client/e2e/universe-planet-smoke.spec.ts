@@ -1,6 +1,7 @@
 import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { COLLECTION_READS, fixtureAccount, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { tapOrbitingTarget } from './orbiting-target';
 
@@ -114,6 +115,7 @@ async function openPlanet(
       return route.fulfill({ json: world.reply(path, body) });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.goto('/universe');
   await page.getByRole('button', { name: 'CI system 0, a system', exact: true }).click();
   // From 1024 px a tap on a planet picks it for the panel's card; its row in the panel opens its globe.

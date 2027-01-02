@@ -3,14 +3,16 @@ import { StyleSheet, View } from 'react-native';
 import { scopeOutbox, type AccountScope } from '@knowscroll/client-core';
 import { borderWidth, content, radius, spacing } from '@knowscroll/design-tokens';
 import { Button, Icon, SwitchRow, Text } from '@knowscroll/ui';
+import { useShows } from '../access/shown';
 import { SettingsLabel } from '../account/settings-parts';
 
+const PLACES_STAY = 'Your existing systems and planets stay exactly as they are.';
 const STAYS_THE_SAME = [
-  'Your existing systems and planets stay exactly as they are.',
   'Things you Save are kept, with your place in them. Save and Remove still keep the records they need.',
   'Requests you make still get prepared.',
 ];
-const CHANGES = ['No new worlds or regions form from this time.', 'The feed only follows what you ask for right now.'];
+const NO_NEW_PLACES = 'No new worlds or regions form from this time.';
+const CHANGES = ['The feed only follows what you ask for right now.'];
 
 /**
  * P02 recording as a switch: on, what you actually watch or read can grow your worlds; off, new
@@ -26,6 +28,7 @@ export function RecordingControl({ scope }: { readonly scope: AccountScope }) {
 }
 
 function PausedCard({ onResume, disabled }: { readonly onResume: () => void; readonly disabled: boolean }) {
+  const shows = useShows();
   return (
     <View style={styles.paused}>
       <View style={styles.pausedHead}>
@@ -35,8 +38,11 @@ function PausedCard({ onResume, disabled }: { readonly onResume: () => void; rea
         </Text>
       </View>
       <Text variant="meta" color={content.paper}>
-        While paused, what you watch won't shape your universe. Save, Share and Talk still work. Nothing is filled in
-        later.
+        {shows('words:universe')
+          ? "While paused, what you watch won't shape your universe. "
+          : 'While paused, nothing new is recorded. '}
+        {shows('words:talk') ? 'Save, Share and Talk still work. ' : 'Save and Share still work. '}
+        Nothing is filled in later.
       </Text>
       <View style={styles.pausedAction}>
         <Button label="Resume recording" size="sm" disabled={disabled} onPress={onResume} />
@@ -72,6 +78,10 @@ function CurrentRecordingControl({
   policy: NonNullable<AccountScope['recording']>;
 }) {
   const state = useSyncExternalStore(policy.subscribe, policy.getState, policy.getState);
+  // The control stays without the Universe: what is read is recorded all the same, and makes the map later.
+  const shows = useShows();
+  const universe = shows('words:universe');
+  const watched = shows('words:reel') ? 'Reels and Scrolls you actually watch or read' : 'Scrolls you actually read';
   useEffect(() => {
     void policy.refresh();
   }, [policy]);
@@ -84,11 +94,13 @@ function CurrentRecordingControl({
   return (
     <View style={styles.block}>
       <SwitchRow
-        label="Shape my universe from what I watch"
+        label={universe ? 'Shape my universe from what I watch' : 'Record what I explore'}
         description={
           paused
-            ? 'Off: new viewing is not added to your universe.'
-            : 'On: Reels and Scrolls you actually watch or read can grow your worlds.'
+            ? universe
+              ? 'Off: new viewing is not added to your universe.'
+              : 'Off: nothing new is recorded.'
+            : `On: ${watched} ${universe ? 'can grow your worlds' : 'are recorded'}.`
         }
         on={recording}
         disabled={!known}
@@ -118,8 +130,11 @@ function CurrentRecordingControl({
               void policy.set(true);
             }}
           />
-          <BulletList title="What stays the same" lines={STAYS_THE_SAME} />
-          <BulletList title="What changes" lines={CHANGES} />
+          <BulletList
+            title="What stays the same"
+            lines={universe ? [PLACES_STAY, ...STAYS_THE_SAME] : STAYS_THE_SAME}
+          />
+          <BulletList title="What changes" lines={universe ? [NO_NEW_PLACES, ...CHANGES] : CHANGES} />
         </>
       ) : null}
       {state.retryOriginal ? (

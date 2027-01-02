@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { compareReactionKinds, MESSAGE_REACTION_KINDS } from '@knowscroll/contracts';
+import { answerAccess } from './access-answer';
 import { fadesDone } from './axe';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
@@ -532,6 +533,7 @@ export async function servePair(page: Page, world: PairWorld, who: Who, viewport
     const path = new URL(request.url()).pathname;
     return route.fulfill(answer(path, (request.postDataJSON() ?? {}) as Record<string, unknown>));
   });
+  await answerAccess(page);
 }
 
 /** The same, and opens their chat or another address. */

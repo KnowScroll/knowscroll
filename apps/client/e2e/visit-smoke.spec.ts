@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { seriousViolations } from './axe';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureAccount, fixtureId, sceneFixture } from '../features/universe/universe.fixture';
+import { answerAccess } from './access-answer';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { keepNoteLines, notesSeen, paintedColours, shot, VOYAGE_READS } from './voyage-fixture';
 
@@ -136,6 +137,7 @@ async function openVisit(page: Page, size: { width: number; height: number }, op
     if (options.own === true && VOYAGE_READS.has(path)) return route.fulfill({ json: world.reply(path, body) });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   await page.goto('/visit/fixture.ravi');
   if (options.bare !== true) await expect(page.getByTestId('visitor-bar')).toBeVisible({ timeout: 60_000 });
 }

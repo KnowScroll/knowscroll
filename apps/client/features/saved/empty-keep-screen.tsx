@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { borderWidth, content, dimension, radius } from '@knowscroll/design-tokens';
 import { Icon, StateBlock, Text } from '@knowscroll/ui';
+import { useFormatWords } from '../access/shown';
 import { ScreenFrame } from '../shell/screen-frame';
 
 /** S01's empty tile: a dashed 72 px square with the Keep bookmark. */
@@ -16,6 +17,7 @@ export function KeepTile() {
 /** S01 "Empty · first visit, nothing kept". The only action is the way to something to keep. */
 export function EmptyKeepScreen() {
   const router = useRouter();
+  const formats = useFormatWords();
   return (
     <ScreenFrame tone="paper" title="Keep">
       <StateBlock
@@ -27,7 +29,7 @@ export function EmptyKeepScreen() {
             <Text variant="body" color={content.ink} style={styles.emphasis}>
               Save
             </Text>{' '}
-            on any Reel or Scroll and it lands here, with your place kept.
+            on any {formats} and it lands here, with your place kept.
           </>
         }
         actions={[

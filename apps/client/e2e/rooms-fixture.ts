@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { ROOM_NOT_COVERED_LINE, type RoomIdentity, type RoomYou } from '@knowscroll/contracts';
+import { answerAccess } from './access-answer';
 import { fadesDone } from './axe';
 import { emptyInbox, isInboxPath } from './empty-inbox';
 import { id } from './encounter-fixture';
@@ -810,6 +811,7 @@ export async function serveRoom(page: Page, options: RoomFixtureOptions, placeme
       });
     return route.fulfill({ status: 404, json: {} });
   });
+  await answerAccess(page);
   return {
     calls,
     address: `/rooms/${theRoom.roomId}`,

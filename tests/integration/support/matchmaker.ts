@@ -21,7 +21,11 @@ import {
   writeRoom,
 } from '@knowscroll/backend/modules/matchmaker/nest-providers';
 import type { LifecycleRules, MatchOptions, MatchRules, WriteRoomJob } from '@knowscroll/backend/modules/matchmaker';
-import { standingsReaderFor } from '@knowscroll/backend/modules/access/nest-providers';
+import {
+  ownStandingReader,
+  standingReaderFor,
+  standingsReaderFor,
+} from '@knowscroll/backend/modules/access/nest-providers';
 import { noticeRecorder } from '@knowscroll/backend/modules/notices/nest-providers';
 import { makeWriteEngineRoom } from '@knowscroll/backend/modules/rooms/nest-providers';
 import { readEngineStanding, readNoticeSubjects } from '@knowscroll/backend/modules/rooms/nest-providers';
@@ -79,7 +83,13 @@ export function matchmakerWorld(
   const withScope = makeWithPersonalScope(db, { lockTimeoutMs: 10_000 });
   const now = () => clock.now;
   const readGeography = geographyReader(db);
-  const optIn = optInUseCases({ withScope, fenceOwn: access.fenceOwnAccount, readPeople: readPublicPeople, now });
+  const optIn = optInUseCases({
+    withScope,
+    fenceOwn: access.fenceOwnAccount,
+    readPeople: readPublicPeople,
+    readOwnStanding: ownStandingReader(standingReaderFor(db)),
+    now,
+  });
   const refresh = refreshInputs({
     withScope,
     fenceOwn: access.fenceOwnAccount,

@@ -41,8 +41,8 @@ bundle and are not affected.
   route under `app/` goes into its list (`screen-preload.web.test.ts` fails otherwise).
 - [screen-load-boundary.web.tsx](screen-load-boundary.web.tsx) is what a person sees when a screen's code does not arrive
   (offline, or an old page after a deploy): the shared error or offline state with "Try again", which loads the page again
-  once the server answers. It is every navigator's `screenLayout`, so only the missing screen is replaced; a new navigator
-  passes it too. If the root layout's own chunk, or the entry script, does not arrive the page stays blank.
+  once the server answers. It is part of every navigator's `screenLayout` (`gatedScreens`,
+  [screen-gate.tsx](../features/access/screen-gate.tsx)), so only the missing screen is replaced; a new navigator passes it too. If the root layout's own chunk, or the entry script, does not arrive the page stays blank.
 
 `e2e/first-load-smoke.spec.ts` holds the rule that the first download carries no other screen's code.
 

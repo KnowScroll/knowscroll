@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import document from '@knowscroll/scroll-model/fixtures/spring-neap-tides.json';
+import { answerAccess } from './access-answer';
 import { encounterFixture, id, readCover } from './encounter-fixture';
 
 test('Explore activates once per offer; browser Back restores the retained Scroll without another lineage command; Keep removes withdrawn references', async ({
@@ -517,6 +518,7 @@ test('a Scroll opened from the Reel by the format switch says where from, and th
       });
     return route.fallback();
   });
+  await answerAccess(page);
   await page.goto('/explore');
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('CI encounter fixture 1', { exact: true }).first()).toBeVisible();

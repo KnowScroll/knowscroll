@@ -32,7 +32,9 @@ jest.mock('./use-room', () => ({
   useRoomSky: () => ({ controller: {}, state: {} }),
 }));
 jest.mock('../../providers/account-scope', () => ({
-  useAccountScope: () => ({ state: { status: 'signed_in', scope: { active: true } } }),
+  useAccountScope: () => ({
+    state: { status: 'signed_in', scope: { active: true, storage: { get: () => undefined } } },
+  }),
 }));
 jest.mock('../../platform/document-title', () => ({ useDocumentTitle: () => undefined }));
 const mockReported = jest.fn();
@@ -107,7 +109,7 @@ const show = (view: Extract<RoomFeed, { status: 'ready' }>, controller: Partial<
     controller,
     state: { phase: 'ready', view, sort: 'hot', window: 'week', offline: false, working: false, refused: false },
   };
-  return wrap(<RoomFeedPanel scope={{ active: true } as never} roomId={roomId} />);
+  return wrap(<RoomFeedPanel scope={{ active: true, storage: { get: () => undefined } } as never} roomId={roomId} />);
 };
 const has = (text: string) => new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, (character) => `\\${character}`));
 

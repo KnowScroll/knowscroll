@@ -4,9 +4,11 @@ import { navigationContainerSemantics } from '../display/semantics';
 import { Text } from '../text/text';
 import { AccountButton } from './account-button';
 import { DestinationItem } from './destination-item';
-import { destinations, type Destination } from './destinations';
+import { destinations, type Destination, type DestinationEntry } from './destinations';
 
 export interface NavRailProps {
+  /** The destinations this person has; all four when it is not given. */
+  readonly items?: readonly DestinationEntry[];
   readonly active: Destination | null;
   readonly onSelect: (destination: Destination) => void;
   /** Tablet (600–1023): 76 px. Desktop (≥ 1024): 88 px with the K mark and the account avatar. */
@@ -29,6 +31,7 @@ export interface NavRailProps {
 
 /** The ink navigation rail of tablets and desktops (V01 `.tnav`, D01–D05 `.rnav`). */
 export function NavRail({
+  items = destinations,
   active,
   onSelect,
   size,
@@ -61,7 +64,7 @@ export function NavRail({
         </View>
       ) : null}
       <View {...navigationContainerSemantics('Primary')} style={styles.items}>
-        {destinations.map((destination) => (
+        {items.map((destination) => (
           <DestinationItem
             key={destination.id}
             id={destination.id}

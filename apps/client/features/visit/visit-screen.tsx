@@ -28,7 +28,7 @@ import { InCommonChip } from './in-common-chip';
 import { systemsInCommon } from './in-common';
 import { useOwnSystemLabels } from './use-own-system-labels';
 import { VisitCrossing, type CrossingEnd } from './visit-crossing';
-import { VisitFrame } from './visit-frame';
+import { SpaceFrame } from '../shell/space-frame';
 import { VisitorBar, VisitorPrivacy } from './visitor-bar';
 import { visitorDescriptors, visitorLooks } from './visitor-scene';
 
@@ -143,7 +143,7 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
   );
 
   const visitTree = (
-    <VisitFrame>
+    <SpaceFrame tab="universe">
       {sessions ? (
         // In the new look, one visit has one "What we have in common" switch: off when you arrive, and off again for
         // another friend. The old look keeps the screen it had across a change of friend.
@@ -157,7 +157,7 @@ function SignedInVisit({ scope, handle }: { readonly scope: AccountScope; readon
       ) : (
         <QuietGround label="Opening this universe" />
       )}
-    </VisitFrame>
+    </SpaceFrame>
   );
   // With the switch off the screen is the one it always was: no film, no readout, nothing round it.
   if (!withFilm) return visitTree;

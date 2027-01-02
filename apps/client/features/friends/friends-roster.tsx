@@ -9,6 +9,7 @@ import type {
 } from '@knowscroll/client-core';
 import { borderWidth, content, spacing } from '@knowscroll/design-tokens';
 import { Banner, Button, Icon, RowLink, Text, useFocusRing } from '@knowscroll/ui';
+import { Shown, useShows } from '../access/shown';
 import { BlockedRow, FriendRow, IncomingCard, SentRow, type PairCommand } from './friend-rows';
 
 export interface FriendsRosterProps {
@@ -23,7 +24,8 @@ export interface FriendsRosterProps {
   readonly disabled: boolean;
   readonly availabilityOf: (personId: string) => AvailabilityWord | undefined;
   readonly onCommand: PairCommand;
-  readonly onVisit: (handle: string) => void;
+  /** Absent for a person who has no Universe. */
+  readonly onVisit: ((handle: string) => void) | undefined;
   readonly onNext: () => void;
   readonly onPrevious: () => void;
   readonly onRefresh: () => void;
@@ -63,7 +65,7 @@ function BlockedGroup({
         <View style={styles.foldText}>
           <Text variant="ui">Blocked</Text>
           <Text variant="meta" color={content.ink2}>
-            People who can’t message or find you
+            {useShows()('words:talk') ? 'People who can’t message or find you' : 'People who can’t find you'}
           </Text>
         </View>
         <Icon name={open ? 'minus' : 'plus'} size={18} />
@@ -96,7 +98,7 @@ function BlockedGroup({
  * with more behind it says so and waits for an explicit Next.
  */
 export function FriendsRoster(props: FriendsRosterProps) {
-  const { groups, rosterStatus, disabled, onCommand, availabilityOf } = props;
+  const { groups, rosterStatus, disabled, onCommand, availabilityOf, onVisit } = props;
   const friends = groups.friends;
   if (friends === undefined)
     return rosterStatus === 'unavailable' ? (
@@ -141,7 +143,7 @@ export function FriendsRoster(props: FriendsRosterProps) {
                   key={pair.peer.personId}
                   pair={pair}
                   availability={word}
-                  onVisit={() => props.onVisit(pair.peer.handle)}
+                  onVisit={onVisit && (() => onVisit(pair.peer.handle))}
                   {...row}
                 />
               );
@@ -221,17 +223,19 @@ export function FriendsLinks({
 }) {
   return (
     <View>
-      <RowLink label="Who can visit your universe" href="/account/privacy/visibility" onPress={onOpenVisibility}>
-        <View style={styles.link}>
-          <View style={styles.foldText}>
-            <Text variant="ui">Who can visit your universe</Text>
-            <Text variant="meta" color={content.ink2}>
-              Choose who can visit, and what they see
-            </Text>
+      <Shown part="button:visitors">
+        <RowLink label="Who can visit your universe" href="/account/privacy/visibility" onPress={onOpenVisibility}>
+          <View style={styles.link}>
+            <View style={styles.foldText}>
+              <Text variant="ui">Who can visit your universe</Text>
+              <Text variant="meta" color={content.ink2}>
+                Choose who can visit, and what they see
+              </Text>
+            </View>
+            <Icon name="forward" size={18} />
           </View>
-          <Icon name="forward" size={18} />
-        </View>
-      </RowLink>
+        </RowLink>
+      </Shown>
       <RowLink label="Your public profile" onPress={onEditProfile}>
         <View style={styles.link}>
           <View style={styles.foldText}>

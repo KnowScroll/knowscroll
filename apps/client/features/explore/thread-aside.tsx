@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { borderWidth, content, layout, radius, spacing } from '@knowscroll/design-tokens';
 import { Button, Icon, Tag, Text, useFocusRing } from '@knowscroll/ui';
+import { Shown } from '../access/shown';
 import {
   continuationIntent,
   continuationLabel,
@@ -208,7 +209,9 @@ export function ThreadAside({
               : 'Nothing else is lined up from here. Next subject is always there.'}
           </Text>
         ) : null}
-        <FormatSibling entry={entry} session={session} disabled={disabled} />
+        <Shown part="button:format">
+          <FormatSibling entry={entry} session={session} disabled={disabled} />
+        </Shown>
       </ScrollView>
     </View>
   );

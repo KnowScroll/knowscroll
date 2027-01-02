@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { answerAccess } from './access-answer';
 
 /**
  * The production export with authored HTTP fixtures (no real backend): sessions in Account,
@@ -107,6 +108,7 @@ async function mount(page: Page): Promise<Fixture> {
       json: { code: 'NOT_FOUND', status: 404, title: 'Not found.', type: 'tag:x' },
     });
   });
+  await answerAccess(page);
   return fixture;
 }
 

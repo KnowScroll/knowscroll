@@ -30,6 +30,7 @@ import { conversationHref } from '../conversations/conversation-links';
 import { PersonAvatar } from '../conversations/person-avatar';
 import { PersonRow } from '../conversations/person-row';
 import type { TalkLists } from '../conversations/talk-list';
+import { Shown, useShows } from '../access/shown';
 import { RoomRow } from '../rooms/room-row';
 import { threadHref } from '../threads/thread-links';
 import { ThreadRow } from '../threads/thread-row';
@@ -157,9 +158,24 @@ function Trouble({ title, line, onAgain }: { title: string; line: string; onAgai
   );
 }
 
+/** What can be found by its name. */
+function useNamedPlaces(): string {
+  const shows = useShows();
+  const threads = shows('words:threads');
+  if (!shows('words:rooms')) return threads ? 'a chat or a thread' : 'a chat';
+  return threads ? 'a chat, a thread or a room' : 'a chat or a room';
+}
+
+/** The same as the heading over what was found by its name. */
+function useNamedHeading(): string {
+  const shows = useShows();
+  const threads = shows('words:threads');
+  if (!shows('words:rooms')) return threads ? 'Chats and threads' : 'Chats';
+  return threads ? 'Chats, threads and rooms' : 'Chats and rooms';
+}
+
 /** What a screen reader hears once an answer is there. */
-function summary(state: TalkSearchState, names: number): string {
-  const { phase, hits, hasMore } = state;
+function summary({ phase, hasMore }: TalkSearchState, hits: readonly TalkSearchHit[], names: number): string {
   if (phase === 'too_slow') return 'That took too long.';
   if (phase === 'failed') return 'Couldn’t search your messages.';
   if (phase !== 'ready') return '';
@@ -187,29 +203,32 @@ export function SearchResults({
   const oneChat = search.within !== undefined;
   const words = searchable(state.typed);
   const names = useNames(lists, oneChat ? undefined : words);
+  const places = useNamedPlaces();
+  const heading = useNamedHeading();
+  const threads = useShows()('words:threads');
   if (words === undefined)
     return oneChat ? (
       <Words level={level} title="Search this chat" line="Find any message here by its words.">
         <Fact icon="shield">{`${NOT_KEPT} There is no search history.`}</Fact>
       </Words>
     ) : (
-      <Words
-        level={level}
-        title="Search Talk"
-        line="Find a chat, a thread or a room by name, or any message by its words."
-      >
+      <Words level={level} title="Search Talk" line={`Find ${places} by name, or any message by its words.`}>
         <Fact icon="eye">You only find what you can open right now.</Fact>
         <Fact icon="shield">{`${NOT_KEPT} There is no search history.`}</Fact>
-        <Fact icon="house">Rooms are found by name. Messages in rooms aren’t searched yet.</Fact>
+        <Shown part="words:rooms">
+          <Fact icon="house">Rooms are found by name. Messages in rooms aren’t searched yet.</Fact>
+        </Shown>
       </Words>
     );
-  const { phase, hits, hasMore } = state;
+  const { phase, hasMore } = state;
+  // What was found in a thread goes with threads, also when it is on the screen already.
+  const hits = threads ? state.hits : state.hits.filter(({ place }) => place.kind !== 'thread');
   const now = new Date();
   /** More chats are being read, so a name can still turn up. */
   const { older } = lists;
   const reading = !oneChat && (lists.state === 'loading' || older.loadingMore || (older.hasMore && !older.failed));
   const unread = !oneChat && !reading && (lists.failed || older.failed);
-  const nothing = phase === 'ready' && hits.length === 0 && names.length === 0 && !reading && !unread;
+  const nothing = phase === 'ready' && hits.length === 0 && !hasMore && names.length === 0 && !reading && !unread;
   const shown = all === words ? names : names.slice(0, NAMES_FIRST);
   const below = (level + 1) as 2 | 3;
   return (
@@ -217,7 +236,7 @@ export function SearchResults({
       {/* It is there from the first letter on: a screen reader only hears what changes in a place it already knows. */}
       <ScreenReaderOnly>
         <View accessibilityLiveRegion="polite" testID="search-summary">
-          <Text variant="meta">{summary(state, names.length)}</Text>
+          <Text variant="meta">{summary(state, hits, names.length)}</Text>
         </View>
       </ScreenReaderOnly>
       {nothing ? (
@@ -230,7 +249,9 @@ export function SearchResults({
         ) : (
           <Words level={level} title={`Nothing for “${words}”`} line="Check the spelling, or try a name.">
             <Fact icon="eye">Search only looks in chats you can open right now.</Fact>
-            <Fact icon="house">Messages in rooms aren’t searched yet.</Fact>
+            <Shown part="words:rooms">
+              <Fact icon="house">Messages in rooms aren’t searched yet.</Fact>
+            </Shown>
           </Words>
         )
       ) : (
@@ -240,7 +261,7 @@ export function SearchResults({
               {oneChat ? 'Search this chat' : 'Search Talk'}
             </Text>
           </ScreenReaderOnly>
-          <FoundGroup label="Chats, threads and rooms" count={String(names.length)} level={below} rows={shown} />
+          <FoundGroup label={heading} count={String(names.length)} level={below} rows={shown} />
           {shown.length === names.length ? null : (
             <View style={styles.more}>
               <TalkButton label={`Show all ${String(names.length)}`} quiet onPress={() => setAll(words)} />
@@ -283,7 +304,7 @@ export function SearchResults({
                 row: <Hit hit={hit} words={state.words ?? words} now={now} oneChat={oneChat} />,
               }))}
             />
-          ) : (
+          ) : phase === 'ready' && hasMore ? null : (
             <View style={styles.quiet}>
               {phase === 'ready' ? (
                 <Text variant="notice" color={theme.textQuiet}>{`No messages with “${words}”.`}</Text>
