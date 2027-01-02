@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { historySettled } from './history-settled';
 import { landed, openVoyage, shot, VOYAGE_READS } from './voyage-fixture';
 
 /**
@@ -281,6 +282,7 @@ test.describe('the fall’s code, fetched on demand', () => {
     await page.getByRole('button', { name: 'Return to map', exact: true }).click();
     await expect(page.getByTestId('universe-simple')).toBeVisible();
     expect(asked).toHaveLength(1);
+    await historySettled(page);
     await page.reload();
     await expect(page.getByTestId('universe-simple')).toBeVisible({ timeout: 60_000 });
     expect(asked).toHaveLength(1);

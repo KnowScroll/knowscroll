@@ -263,20 +263,24 @@ test.describe('the frame page of a live code picture', () => {
     await openFrame(page);
     await initFrame(
       page,
-      `kit.animate((seconds) => { window.__ticks = (window.__ticks || 0) + 1; window.__last = seconds; return true; }); kit.finish(300);`,
+      `window.__seen = []; kit.animate((seconds) => { window.__seen.push(seconds); return true; }); kit.finish(300);`,
     );
     await untilReady(page);
-    const ticks = () => page.evaluate(() => (window as unknown as { __ticks?: number }).__ticks ?? 0);
-    await expect.poll(ticks).toBeGreaterThan(3);
+    const seen = () => page.evaluate(() => (window as unknown as { __seen: number[] }).__seen);
+    const ticks = async () => (await seen()).length;
+    await expect.poll(async () => (await seen()).at(-1)).toBeGreaterThan(0.5);
     await toFrame(page, { type: 'ks-visible', visible: false });
-    await page.waitForTimeout(150);
+    // The frame has heard it (this page keeps every message, after the frame's own listener), and has drawn its last step.
+    await expect.poll(async () => (await messages(page)).some(({ type }) => type === 'ks-visible')).toBe(true);
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
     const stopped = await ticks();
     await page.waitForTimeout(300);
     expect(await ticks()).toBe(stopped);
     await toFrame(page, { type: 'ks-visible', visible: true });
     await expect.poll(ticks).toBeGreaterThan(stopped + 3);
-    // Its clock goes on from where it was, it does not start again from zero.
-    expect(await page.evaluate(() => (window as unknown as { __last: number }).__last)).toBeGreaterThan(0.2);
+    // Its clock goes on from where it was (less a frame at most), it does not start again from zero.
+    const clock = await seen();
+    expect(clock[stopped]).toBeGreaterThan(clock[stopped - 1]! / 2);
   });
 
   test('reports a program that does not run, with the line, and draws nothing of it', async ({ page }) => {
