@@ -337,6 +337,7 @@ test('the region left through its card is marked "you were here" on the map, and
   const here = page.getByRole('button', { name: 'CI region 5 · you were here, a region', exact: true });
   await expect(here).toBeVisible();
   await expect(page.getByTestId('universe-level')).toHaveText('PLANET');
+  await page.waitForTimeout(600);
   await shot(page, 'u04-here-phone');
   expect(await seriousViolations(page)).toEqual([]);
   // Choosing it again clears the marker.

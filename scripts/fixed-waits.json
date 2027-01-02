@@ -45,7 +45,7 @@
   "apps/client/e2e/universe-maps-smoke.spec.ts": 8,
   "apps/client/e2e/universe-moving-smoke.spec.ts": 4,
   "apps/client/e2e/universe-outer-smoke.spec.ts": 10,
-  "apps/client/e2e/universe-planet-smoke.spec.ts": 4,
+  "apps/client/e2e/universe-planet-smoke.spec.ts": 5,
   "apps/client/e2e/universe-play-smoke.spec.ts": 1,
   "apps/client/e2e/universe-space-smoke.spec.ts": 8,
   "apps/client/e2e/universe-voyage-smoke.spec.ts": 7,
