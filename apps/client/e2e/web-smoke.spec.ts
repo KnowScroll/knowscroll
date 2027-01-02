@@ -28,9 +28,9 @@ function focusedName(page: Page): Promise<string> {
 }
 
 /** Tab through the page and list the focus stops, until focus leaves the document or returns. */
-async function tabOrder(page: Page, limit = 40): Promise<string[]> {
+async function tabOrder(page: Page): Promise<string[]> {
   const stops: string[] = [];
-  for (let index = 0; index < limit; index += 1) {
+  for (let index = 0; index < 40; index += 1) {
     await page.keyboard.press('Tab');
     const name = await focusedName(page);
     if (name === '' || (stops.length > 0 && name === stops[0])) break;
