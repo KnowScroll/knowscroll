@@ -9,7 +9,7 @@ const DEV = ['app.dev.knowscroll.space', 'backend.dev.knowscroll.space'];
 
 const run = promisify(execFile);
 
-async function gh(...args) {
+export async function gh(...args) {
   try {
     const { stdout } = await run('gh', ['api', ...args], { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
     return JSON.parse(stdout);

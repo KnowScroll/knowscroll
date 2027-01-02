@@ -1,6 +1,7 @@
 /**
  * The `plan` job of checks.yml, on pull requests: reads the files the pull request changes, asks
- * `decide.mjs` which checks they need, and writes the answer as step outputs and a job summary.
+ * `decide.mjs` which checks they need, and writes the answer as step outputs and a job summary. The
+ * summary also says how far code and tests grow and which packages are new (`growth.mjs`).
  *
  * Only what narrows the run is written, so whatever goes wrong here (an error, a missing base, this
  * script not starting at all) leaves every output empty and every job running.
@@ -12,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 
 import { decide } from './decide.mjs';
+import { growth, readNumstat } from './growth.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const list = (...args) =>
@@ -56,6 +58,19 @@ function report({ level, why, outputs }) {
   ].join('\n');
 }
 
+/** What the pull request adds, for its reviewer. */
+function reportGrowth() {
+  const changes = readNumstat(git('diff', '--no-renames', '--numstat', '-z', 'HEAD^1', 'HEAD'));
+  const manifestAt = (commit, path) => {
+    const [known] = list('ls-tree', '--name-only', '-z', commit, '--', path);
+    return known && JSON.parse(git('show', `${commit}:${path}`));
+  };
+  const manifests = changes
+    .filter(({ path }) => /(^|\/)package\.json$/.test(path))
+    .map(({ path }) => ({ before: manifestAt('HEAD^1', path), after: manifestAt('HEAD', path) }));
+  return ['### What it adds', ...growth(changes, manifests)].join('\n');
+}
+
 let chosen;
 try {
   chosen = choose(process.env);
@@ -63,7 +78,13 @@ try {
   console.log(`::warning::the plan failed, so everything runs: ${String(error.message).split('\n')[0]}`);
   chosen = { level: 'everything', why: ['the plan failed'], outputs: {} };
 }
-const summary = report(chosen);
+let added = '';
+try {
+  if (process.env.GITHUB_EVENT_NAME === 'pull_request') added = reportGrowth();
+} catch (error) {
+  console.log(`::warning::what the pull request adds could not be counted: ${String(error.message).split('\n')[0]}`);
+}
+const summary = [report(chosen), added].filter(Boolean).join('\n\n');
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
 const lines = Object.entries(chosen.outputs).map(([name, value]) => `${name}=${value}\n`);
