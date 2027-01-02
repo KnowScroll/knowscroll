@@ -17,6 +17,15 @@ function scripts(page: Page) {
   return { hold: async (text: string) => (await Promise.all(code)).some((script) => script.includes(text)) };
 }
 
+/** The person looks at another tab and returns. */
+const leaveAndComeBack = (page: Page) =>
+  page.evaluate(() => {
+    for (const state of ['hidden', 'visible']) {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+
 test('a feature on its way has a page at its own address, with its own code, and opens when it is switched on', async ({
   page,
 }) => {
@@ -35,7 +44,7 @@ test('a feature on its way has a page at its own address, with its own code, and
   expect(await downloaded.hold(LINE)).toBe(true);
 
   await answerAccess(page);
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await leaveAndComeBack(page);
   await expect(page.getByText(LINE)).toHaveCount(0);
   await expect(tabs.getByRole('link', { name: 'Talk' })).toBeVisible();
 });

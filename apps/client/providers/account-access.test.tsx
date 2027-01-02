@@ -359,9 +359,13 @@ describe('what the person may use', () => {
     expect(count()).toBe(before + 3);
   });
 
-  it('is asked again when the app comes to the front', async () => {
+  // A phone that slept can hear of both in one moment.
+  it.each([
+    ['', false],
+    [', also when it hears of both only then', true],
+  ])('is asked again when the app comes to the front%s', async (_, together) => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((__, listener) => {
       listeners.push(listener);
       return { remove: () => undefined };
     });
@@ -369,8 +373,9 @@ describe('what the person may use', () => {
     await mount(memoryStore(), asks);
     await waitFor(() => expect(told()).toContain('coming'));
     asks.mockImplementation(() => Promise.resolve(answer({})));
-    for (const state of ['background', 'active'] as const)
-      await act(() => listeners.forEach((listener) => listener(state)));
+    const is = (state: AppStateStatus) => listeners.forEach((listener) => listener(state));
+    if (together) await act(() => (is('background'), is('active')));
+    else for (const state of ['background', 'active'] as const) await act(() => is(state));
     await waitFor(() => expect(told()).not.toContain('coming'));
   });
 });
