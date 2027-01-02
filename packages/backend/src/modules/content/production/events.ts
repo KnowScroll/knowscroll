@@ -51,7 +51,7 @@ export const produceScrollQueue = defineQueue({
   purpose: 'Produce the Scroll of one library recipe through research, the writer and publication.',
   payload: ProduceScrollJobSchema,
   policy: { ...productionPolicy(PRODUCE_SCROLL_CLAIM_SECONDS), heartbeatSeconds: PRODUCE_SCROLL_HEARTBEAT_SECONDS },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2, reaches: 'provider' },
   exclusive: true,
 });
 

@@ -47,6 +47,6 @@ export const growTopicsQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'provider' },
   schedule: { cron: '24,54 * * * *', payload: { v: 1 } },
 });

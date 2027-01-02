@@ -29,7 +29,7 @@ export const scanGapsQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'own-database' },
   schedule: { cron: '3,18,33,48 * * * *', payload: { v: 1 } },
 });
 
@@ -73,7 +73,7 @@ export const briefGapQueueFor = (pageSearch: boolean) =>
       deleteAfterSeconds: 86_400,
       deadLetter: true,
     },
-    consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+    consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'provider' },
     schedule: { cron: '9,39 * * * *', payload: { v: 1 } },
   });
 

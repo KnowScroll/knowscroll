@@ -50,7 +50,7 @@ export const fixtureQueue = defineQueue({
     deleteAfterSeconds: 3_600,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5, reaches: 'own-database' },
 });
 
 /** CI fixture queue: a worker job that runs one model step through the attempt ledger. */
@@ -67,7 +67,7 @@ export const fixtureModelQueue = defineQueue({
     deleteAfterSeconds: 3_600,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5, reaches: 'provider' },
 });
 
 /** Every queue the template database declares: the release's own plus the fixtures above. */

@@ -1,9 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
-import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { borderWidth } from '@knowscroll/design-tokens';
 import type { RoomIdentity, RoomKit } from '@knowscroll/contracts';
 import { useDisplay } from '@knowscroll/ui';
-import { useBandMotion } from './band-motion';
+import { EndlessMotion } from '../../../platform/endless-motion';
+import { BAND_MOTION } from './band-motion';
 import { BandToneContext, SPACE_TONE, toneOf, type BandTone } from './band-tone';
 import { Motif } from './motif';
 
@@ -30,8 +31,6 @@ export function RoomBandView({
   readonly children: BandChildren;
   readonly testID?: string;
 }) {
-  // A band with no kit draws nothing that could move, so it starts no loop.
-  const motion = useBandMotion(kit?.motion ?? 'twinkle', reducedMotion || kit === undefined);
   const tone = useMemo(() => (kit === undefined ? SPACE_TONE : toneOf(kit)), [kit]);
   return (
     <View
@@ -52,9 +51,14 @@ export function RoomBandView({
           testID="room-art"
         >
           <View style={[StyleSheet.absoluteFill, styles.faint]}>
-            <Animated.View style={[StyleSheet.absoluteFill, motion]} testID="room-motif">
+            <EndlessMotion
+              motion={BAND_MOTION[kit.motion]}
+              still={reducedMotion}
+              style={StyleSheet.absoluteFill}
+              testID="room-motif"
+            >
               <Motif kit={kit} />
-            </Animated.View>
+            </EndlessMotion>
           </View>
         </View>
       )}

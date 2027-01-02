@@ -251,7 +251,7 @@ const failingQueue = defineQueue({
     deleteAfterSeconds: 3_600,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 0.5, reaches: 'own-database' },
 });
 
 /**

@@ -32,6 +32,8 @@ export function createBoss(settings: DatabaseSettings, role: BossRole, diagnosti
     migrate: role === 'install',
     createSchema: role === 'install',
     supervise: role === 'consumer',
+    // The worker listens for the notices of new jobs, on one connection beside its pool. Without it, it polls.
+    useListenNotify: role === 'consumer',
     // Only the worker sends scheduled jobs (declared queues' `schedule`, registered by migrate).
     schedule: role === 'consumer',
   });
@@ -78,6 +80,8 @@ export async function applyQueueDeclarations(
       retryBackoff: queue.policy.retryBackoff,
       retentionSeconds: queue.policy.retentionSeconds,
       deleteAfterSeconds: queue.policy.deleteAfterSeconds,
+      // A send wakes the worker when its transaction commits.
+      notify: true,
     };
     const deadLetter = queue.policy.deadLetter ? deadLetterQueueName(queue.name) : undefined;
     if ((await boss.getQueue(queue.name)) === null) {

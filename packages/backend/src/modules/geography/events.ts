@@ -54,7 +54,7 @@ export const cartographyQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 export const publishDeltaQueue = defineQueue({
   name: 'geography.publish-delta',
@@ -69,7 +69,7 @@ export const publishDeltaQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 export const BackfillGroupsJobSchema = z.strictObject(Scope);
@@ -91,7 +91,7 @@ export const backfillGroupsQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 /** Payload of `geography.build-waiting-maps`: nothing to name, it finds the people itself. */
@@ -113,7 +113,7 @@ export const buildWaitingMapsQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5, reaches: 'own-database' },
   schedule: { cron: '7,22,37,52 * * * *', payload: { v: 1 } },
 });
 
@@ -136,7 +136,7 @@ export const sweepQuietQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/15 * * * *', payload: { v: 1 } },
 });
 
@@ -178,5 +178,5 @@ export const settleQuietQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 5 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 5, reaches: 'own-database' },
 });
