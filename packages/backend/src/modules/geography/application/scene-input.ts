@@ -1,5 +1,5 @@
 import { GeographyObjectSchema, GeographyRouteSchema, type GeographyRoute } from '@knowscroll/contracts';
-import { publicPlace, validView } from './apply.js';
+import { publicPlace, publicRoute, validView } from './apply.js';
 import { pinCatalogue } from './catalogue.js';
 import type {
   GeographyPorts,
@@ -11,18 +11,7 @@ import type { Place, Route } from '../domain/policy.js';
 
 function publicRoutes(routes: readonly Route[], objects: readonly Place[]): GeographyRoute[] {
   const idOfKey = new Map(objects.map((o) => [o.key, o.id]));
-  return routes.map((r) =>
-    GeographyRouteSchema.parse({
-      id: r.id,
-      kind: 'route',
-      fromObjectId: idOfKey.get(r.fromKey)!,
-      toObjectId: idOfKey.get(r.toKey)!,
-      truthStatus: r.truthStatus,
-      relationRevision: r.relationRevision,
-      originTransitionId: r.originTransitionId,
-      status: r.status,
-    }),
-  );
+  return routes.map((r) => GeographyRouteSchema.parse(publicRoute(r, idOfKey.get(r.fromKey)!, idOfKey.get(r.toKey)!)));
 }
 function publicObjects(objects: readonly Place[], universeId: string): GeographySceneInput['objects'] {
   return objects.map((o) => ({

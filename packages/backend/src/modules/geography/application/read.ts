@@ -4,16 +4,12 @@ import {
   ReadUniverseDeltasSchema,
   UniverseDeltasSchema,
   type GeographySnapshot,
-  type GeographyRoute,
 } from '@knowscroll/contracts';
 import type { GeographyPorts, ReadOwnGeography, ReadOwnDeltas } from './ports.js';
-import { publicPlace, validView } from './apply.js';
+import { publicPlace, publicRoute, validView } from './apply.js';
 import { pinCatalogue } from './catalogue.js';
-import { readMapAtScale } from './read-map.js';
-const sameSelection = (
-  a: Parameters<ReadOwnGeography>[1]['selection'],
-  b: Parameters<ReadOwnGeography>[1]['selection'],
-) => a.kind === b.kind && (a.kind === 'universe' || (b.kind === 'system' && a.systemId === b.systemId));
+import { readMapAtScale, sameSelection } from './read-map.js';
+
 /** Resource reads are readonly: no role wake-up, model call, invented scene state or personal write. */
 export function makeReadGeography(p: GeographyPorts): ReadOwnGeography {
   return async (authority, input) => {
@@ -90,16 +86,13 @@ export function makeReadGeography(p: GeographyPorts): ReadOwnGeography {
       const remaining = objects.filter((o) => !q.cursor || o.id > q.cursor.afterObjectId),
         page = remaining.slice(0, q.limit);
       if (!page.length) return unavailable('snapshot_expired');
-      const publicRoutes: GeographyRoute[] = routes.map((r) => ({
-        id: r.id,
-        kind: 'route',
-        relationRevision: r.relationRevision,
-        originTransitionId: r.originTransitionId,
-        status: r.status,
-        truthStatus: r.truthStatus,
-        fromObjectId: view.objects.find((o) => o.key === r.fromKey)!.id,
-        toObjectId: view.objects.find((o) => o.key === r.toKey)!.id,
-      }));
+      const publicRoutes = routes.map((r) =>
+        publicRoute(
+          r,
+          view.objects.find((o) => o.key === r.fromKey)!.id,
+          view.objects.find((o) => o.key === r.toKey)!.id,
+        ),
+      );
       const snapshot: GeographySnapshot = GeographySnapshotSchema.parse({
         ...base,
         status: pending ? 'lagging' : 'ready',

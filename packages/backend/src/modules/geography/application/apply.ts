@@ -1,4 +1,9 @@
-import { UniverseDeltaSchema, type UniverseDelta, type GeographyObject } from '@knowscroll/contracts';
+import {
+  UniverseDeltaSchema,
+  type UniverseDelta,
+  type GeographyObject,
+  type GeographyRoute,
+} from '@knowscroll/contracts';
 import type { PersonalScopeTx, RecordingScopeTx } from '../../identity/public.js';
 import type { Catalogue } from '../domain/catalogue.js';
 import { EVALUATION } from '../domain/evaluation.js';
@@ -12,6 +17,7 @@ import {
   type FormationFacts,
   type GeographyProposal,
   type Place,
+  type Route,
   type Route,
 } from '../domain/policy.js';
 import { placeSchedules } from '../domain/quiet.js';
@@ -41,6 +47,19 @@ export function publicPlaceOf(p: Place, parentId: string | undefined): Geography
     originTransitionId: p.originTransitionId,
     parent: { kind: p.kind === 'system' ? 'universe' : p.kind === 'region' ? 'planet' : 'system', id: parentId },
   } as GeographyObject;
+}
+/** The public form of a route whose ends' ids are already known. */
+export function publicRoute(r: Route, fromObjectId: string, toObjectId: string): GeographyRoute {
+  return {
+    id: r.id,
+    kind: 'route',
+    fromObjectId,
+    toObjectId,
+    truthStatus: r.truthStatus,
+    relationRevision: r.relationRevision,
+    originTransitionId: r.originTransitionId,
+    status: r.status,
+  };
 }
 /**
  * What an evaluation leaves behind once its facts are committed: each place's last support and next look, and the
