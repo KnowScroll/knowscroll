@@ -63,5 +63,5 @@ the person's groups. If the only admin deletes their account, nobody can open th
   can still remove it: it is their own thing.
 - A Scroll that was made for a thread stays readable by its address for the members of the thread.
 
-Tests: `domain/changes.test.ts`, `application/sights.test.ts`, `packages/contracts/src/access.test.ts` (every possible setting), and
+Tests: `domain/changes.test.ts`, `application/sights.test.ts`, `packages/contracts/src/access.test.ts` (every setting of each feature and what it needs), and
 `tests/integration/modules/access.test.ts`.

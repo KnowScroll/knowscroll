@@ -4,8 +4,8 @@ import { z } from 'zod';
  * Feature control (#1132, D-522): the parts of the app that can be given to nobody, to chosen groups or to everybody. This is the
  * one list. Everything that is not in it (Scrolls, Explore, Keep, the account, friends, Copy link) is always on.
  *
- * Adding a feature is one name here and one line in `FEATURE_NEEDS`. Until an admin gives it to somebody, only the members of
- * `admin` see it. Removing a name makes the compiler show every place that used it.
+ * A new name is seen only by the members of `admin` until an admin gives it to somebody. The steps to add a feature or to remove its
+ * switch, with those no check asks for, are in `docs/v2/engineering/feature-control.md`.
  */
 export const FEATURE_NAMES = ['reels', 'universe', 'talk', 'threads', 'rooms'] as const;
 export const FeatureNameSchema = z.enum(FEATURE_NAMES);
