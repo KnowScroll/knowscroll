@@ -3,7 +3,7 @@ import { boundsOf, Drawing, MARKS_OF_THING, SKETCH_SHEET } from '@knowscroll/scr
 import type { WantedThing } from './stage-writer.js';
 import { faultLines, type StepRequest, type StepResult } from './step.js';
 import { TONE_COLOURS } from './sketch/colour.js';
-import { programOf } from './sketch/sketch-writer.js';
+import { programOf, weightOf } from './sketch/sketch-writer.js';
 import type { Recorded } from './sketch/record-program.js';
 import { replay } from './sketch/replay.js';
 import { toStillMarks } from './sketch/to-drawing.js';
@@ -17,6 +17,8 @@ export const THING_MAKER_VERSION = 'thing-maker.v4';
 /** A drawing that uses less than this share of its sheet, in width and in height, was drawn small in a corner. */
 const LEAST_REACH = 0.6;
 const LEAST_MARKS = 3;
+/** The sketches of a story share the room that its things leave: a heap with every bead drawn round would take it from all of them. */
+const HEAVIEST_BYTES = 24 * 1024;
 
 export interface ThingToMake {
   readonly id: string;
@@ -85,7 +87,8 @@ export function readThing(recorded: Recorded, { id, thing, thread }: ThingToMake
   if (thread && !isYellow) return refused(threadRule(true));
   const plain = marks.map((mark) => (mark.tone === 'thread' && !thread ? { ...mark, tone: 'sand' as const } : mark));
   const kept = Drawing.safeParse({ id, ...thing, marks: plain });
-  return kept.success
-    ? { ok: true, value: kept.data }
-    : refused('one of its lines has more than 200 corners; draw it in parts');
+  if (!kept.success) return refused('one of its lines has more than 200 corners; draw it in parts');
+  return weightOf(kept.data) > HEAVIEST_BYTES
+    ? refused('its shapes have too many corners in all; draw it with fewer and simpler shapes')
+    : { ok: true, value: kept.data };
 }

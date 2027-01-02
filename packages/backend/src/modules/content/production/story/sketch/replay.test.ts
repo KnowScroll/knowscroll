@@ -88,13 +88,14 @@ describe('the place in the program that made a mark', () => {
 });
 
 describe('a program that draws far too much', () => {
-  const dots = (more: string, count = 5000): string => `for (let i = 0; i < ${String(count)}; i++) { ${more} }`;
+  /** Every mark asks where in the program it was made, which is slow in a test: so there are only a few more than the limits allow. */
+  const dots = (more: string, count: number): string => `for (let i = 0; i < ${String(count)}; i++) { ${more} }`;
   const oneDot = 'ctx.moveTo(23 + i % 380, 20); ctx.arc(20 + i % 380, 20 + i % 300, 3, 0, 7);';
   const TOO_MUCH = {
-    'one shape of many dots': `ctx.beginPath(); ${dots(oneDot)} ctx.fill();`,
-    'a shape filled again and again': `ctx.beginPath(); ${dots(oneDot, 900)} ${dots('ctx.fill();')}`,
-    'many small boxes': dots('ctx.fillRect(20 + i % 380, 20 + i % 300, 4, 4);'),
-    'one line without an end': `ctx.beginPath(); ${dots('ctx.lineTo(200 + Math.cos(i) * i / 50, 170 + Math.sin(i) * i / 50);', 15000)} ctx.stroke();`,
+    'one shape of many dots': `ctx.beginPath(); ${dots(oneDot, 1200)} ctx.fill();`,
+    'a shape filled again and again': `ctx.beginPath(); ${dots(oneDot, 900)} ${dots('ctx.fill();', 50)}`,
+    'many small boxes': dots('ctx.fillRect(20 + i % 380, 20 + i % 300, 4, 4);', 1100),
+    'one line without an end': `ctx.beginPath(); ${dots('ctx.lineTo(200 + Math.cos(i) * i / 50, 170 + Math.sin(i) * i / 50);', 4100)} ctx.stroke();`,
   };
   it.each(Object.entries(TOO_MUCH))('is told so for a sketch and for a thing: %s', (_, body) => {
     const sketch = readSketch(run(body), wanted);

@@ -320,4 +320,10 @@ describe('reading a single thing', () => {
     );
     expect(problems(LAMP.replace('#FFD83A', '#C8553D'), true)).toContain('one yellow thing');
   });
+  it('is told when it is too heavy, although every shape is allowed', () => {
+    const beads = (rows: number) =>
+      `for (let i = 0; i < ${String(rows)}; i += 1) { ctx.beginPath(); for (let j = 0; j < 20; j += 1) { const [x, y] = [20 + j * 19, 20 + i * 18]; ctx.moveTo(x + 9, y); ctx.arc(x, y, 9, 0, 6.3); } ctx.fill(); }`;
+    expect(problems(beads(4).replace('20 + i * 18', '20 + i * 90'))).toBe('');
+    expect(problems(beads(17))).toContain('too many corners in all');
+  });
 });

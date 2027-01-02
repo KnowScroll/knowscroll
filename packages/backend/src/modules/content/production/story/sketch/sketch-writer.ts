@@ -140,9 +140,8 @@ function pictureFaults(pictures: readonly DrawnPicture[]): readonly Fault[] {
   });
 }
 
-/** How much room a sketch takes in the document of its Scroll. */
-export const weightOf = (drawing: SketchDrawing | undefined): number =>
-  drawing === undefined ? 0 : JSON.stringify(drawing).length;
+/** How much room something drawn takes in the document of its Scroll. */
+export const weightOf = (drawn: object | undefined): number => (drawn === undefined ? 0 : JSON.stringify(drawn).length);
 
 /**
  * What a program drew, as it is kept, or what is wrong with it. A wrong name and a small drawing are worth telling once (`slips: 'told'`). After

@@ -98,11 +98,17 @@ async function drawSketch(
   };
 }
 
-/** What all sketches of a story may weigh together. A Scroll has room for its words and its other pictures beside them. */
-const SKETCHES_BYTES = SCROLL_SIZE.bytes - 32 * 1024;
-/** What one sketch may weigh: an equal share, so that a finished story always fits into its document. */
-const shareOf = ({ stages }: Staging): number =>
-  Math.floor(SKETCHES_BYTES / Math.max(2, stages.filter(({ kind }) => kind === 'sketch').length));
+/** What the words of a Scroll and its pictures from the library take in its document, at the most. */
+const WORDS_BYTES = 16 * 1024;
+/**
+ * What one sketch may weigh: an equal share of the room that the words and the things made for this story leave, so that a finished story always
+ * fits into its document.
+ */
+export const shareOf = ({ stages, drawings }: Staging): number =>
+  Math.floor(
+    (SCROLL_SIZE.bytes - WORDS_BYTES - weightOf(drawings)) /
+      Math.max(2, stages.filter(({ kind }) => kind === 'sketch').length),
+  );
 
 /** Draws every sketch of a staging that nobody has drawn yet. `name` tells this round of drawing from the others. */
 export async function drawSketches(
