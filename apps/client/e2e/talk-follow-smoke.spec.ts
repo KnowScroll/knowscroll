@@ -4,7 +4,9 @@ import { openPair, pairWorld } from './talk-pair-fixture';
 
 /**
  * Whom a chat follows to its newest message, in the production export: a person who reads the latest, and not one who has
- * gone up, by whatever way. Two people over labelled fixtures, with a stand-in for the live connection.
+ * gone up, by whatever way. Two people over labelled fixtures, with a stand-in for the live connection. The message
+ * comes when the list stands still again. One that comes at the same moment as a gesture, and content that grows before
+ * the app has heard of it, are in `use-follow-end.test.ts`, where their order is certain.
  */
 const phone = { width: 390, height: 844 };
 const list = (page: Page) => page.getByTestId('conversation-messages');
@@ -33,12 +35,13 @@ const ways: Record<string, (page: Page, by: number) => Promise<void>> = {
   },
   'a finger': async (page, by) => {
     const session = await page.context().newCDPSession(page);
-    await session.send('Input.synthesizeScrollGesture', { x: 195, y: 420, yDistance: -by, speed: 2400 });
+    const touch = { x: 195, y: 420, yDistance: -by, speed: 2400, gestureSourceType: 'touch' } as const;
+    await session.send('Input.synthesizeScrollGesture', touch);
   },
 };
 
 for (const [way, goes] of Object.entries(ways))
-  test(`a chat leaves you alone when you go up with ${way} as a message comes, and follows you again at its end`, async ({
+  test(`a chat leaves you alone when you have gone up with ${way} and messages come, and follows you again at its end`, async ({
     browser,
   }) => {
     const world = pairWorld();
@@ -59,13 +62,10 @@ for (const [way, goes] of Object.entries(ways))
     };
 
     const end = await place(page);
-    const going = goes(page, -400);
-    hears('this one comes while you go up');
-    await going;
-    await expect(page.getByText('this one comes while you go up')).toBeAttached();
+    await goes(page, -400);
+    await expect.poll(() => place(page)).toBeLessThan(end - 200);
     await rests(page);
     const read = await place(page);
-    expect(read).toBeLessThan(end - 200);
     hears('and this one while you read');
     await expect(page.getByText('and this one while you read')).toBeAttached();
     await rests(page);
