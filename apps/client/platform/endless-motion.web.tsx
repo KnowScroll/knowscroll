@@ -32,7 +32,7 @@ export function EndlessMotion({ motion, still, style, testID, children }: Compon
   useLayoutEffect(() => {
     if (still) return undefined;
     const element = moved.current as unknown as HTMLElement;
-    if (!('animate' in element)) return undefined;
+    if (!('timeline' in document)) return undefined;
     const animation = element.animate(motion.frames.map(keyframeOf), {
       duration: motion.duration,
       easing: EASING[motion.pace],

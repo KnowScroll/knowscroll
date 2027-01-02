@@ -192,7 +192,7 @@ describe('an endless motion in a browser', () => {
   });
 
   it('is a still picture in a browser that cannot animate', () => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    Reflect.deleteProperty(document, 'timeline');
     draw(BAND_MOTION.pan);
     expect(container.firstElementChild).not.toBeNull();
     expect(animations).toEqual([]);
