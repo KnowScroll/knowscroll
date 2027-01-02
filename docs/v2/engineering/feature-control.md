@@ -1,6 +1,6 @@
 # Feature control
 
-Reels, the Universe, Talk, threads and rooms can each go to nobody, to chosen groups or to everybody (D-522). An admin changes it in the
+Each feature in `FEATURE_NAMES` (`packages/contracts/src/access.ts`) can go to nobody, to chosen groups or to everybody (D-522). An admin changes it in the
 app, without a release. How it is stored and saved is in the [access module](../../../packages/backend/src/modules/access/README.md);
 this page says how to work with it.
 
@@ -27,23 +27,33 @@ The app asks `GET /v1/account/access` and hides the rest. Off means hidden, neve
 
 ## Add a feature
 
-1. Add its name to `FEATURE_NAMES` and what it needs to `FEATURE_NEEDS`, in `packages/contracts/src/access.ts`.
-2. Give its routes an entry in `packages/contracts/src/route-features.ts`, and in the list of its test. A route without one does not compile.
-3. If a job works for it, or it shows up inside another feature's answer, ask `READ_OWN_STANDING` or `READ_STANDING` there.
-4. In the app, give it its name and its "coming" page.
-5. Add one refused route to the table in `apps/api/src/http/scope-guard.test.ts`, and a test for the job if there is one.
+Until an admin gives it to somebody, only members of `admin` see it. There is no migration. Run the typecheck after step 1: it asks for most
+of steps 2 and 3. Look hard at the steps where nothing tells you.
 
-There is no migration. Until an admin gives it to somebody, only members of `admin` see it.
+| Step | What tells you that you forgot it |
+| --- | --- |
+| 1. `packages/contracts/src/access.ts`: its name in `FEATURE_NAMES`, what it needs in `FEATURE_NEEDS` | The compiler wants a line. **Nothing** says that `[]` is wrong: people then have it without what it needs |
+| 2. `apps/client/features/access/feature-parts.ts`: its entry: its tab, its screens, and a name for each button, each group of lines in the list of keys and each repeated read | Entry and names: the compiler. Screen: `feature-parts.test.ts`. Tab: `screen-gate.test.tsx` |
+| 3. Words: `coming/coming-words.ts` (no date; `scene: undefined` is a page without a drawing), `access-panel/access-words.ts`, and in `access/no-trace.test.tsx` its words in `NAMES` and its name in the `HIDDEN` row of what it needs | The compiler, but **nothing** for `HIDDEN`. |
+| 4. Every way in asks for its part: `<Shown part="…">` round a button, `useShows()` with the same name for its key, `part: 'keys:…'` on the key's line in `shell/keyboard-map.tsx`, `useReadScope('read:…', scope)` for a repeated read. Put each page that shows one in `PAGES` of `no-trace.test.tsx` | **Nothing**, unless the page is in `PAGES`. The test wants only one page that names the feature |
+| 5. Routes: `packages/contracts/src/route-features.ts` and the list in its test | New group: the compiler. New route: `route-features.test.ts`. **Nothing** if you write `always on` in both places. In a group with one answer (`conversations`, all of `rooms`) a new route silently gets that answer, and only the list shows it |
+| 6. Server: a job that works for it, or another feature's answer that shows it, asks `READ_OWN_STANDING` (one person) or `READ_STANDINGS` (many). Add that provider to `feature-wiring.test.ts` of the API or the worker | **Nothing** before it is in that test |
+| 7. Try it as somebody without it: no way in, its address, its route | `tests/integration/release/features-off.test.ts` asks every route of a feature, in CI |
+
+How a screen asks, and what happens when a feature goes while it is open: [client features](../../../apps/client/features/README.md#what-each-person-has).
 
 ## Remove a switch
 
 When everybody has a feature for good, the switch is only weight. The panel marks such features.
 
-1. Look at `operator access report` on every world: it must go to everybody.
-2. Remove the name from `FEATURE_NAMES` and `FEATURE_NEEDS`. The compiler now shows every other place.
-3. Make its routes `always on` in `route-features.ts`.
-4. Remove the questions (`features.<name>`) and their tests; the code behind them stays.
-5. Remove its "coming" page from the app.
+| Step | What tells you that you forgot it |
+| --- | --- |
+| 1. Run `operator access report` ([worker commands](../../../apps/worker/README.md)) on every world: it must go to everybody | **Nothing**: whoever did not have it gets it with the release |
+| 2. `packages/contracts/src/access.ts`: its name out of `FEATURE_NAMES` and `FEATURE_NEEDS`, also where another feature needs it | The compiler, which now shows most of steps 3 to 5 |
+| 3. `packages/contracts/src/route-features.ts` and the list in its test: its routes become `always on` | The compiler, then `route-features.test.ts` |
+| 4. Server: take out the questions; the code behind them stays. Take the name out of a type that lists features too (`hasFeature` in `rooms/application/ports/room-ports.ts`) | The compiler for `features.<name>`; for callers of such a type only once the name has left it |
+| 5. App: its entry out of `feature-parts.ts`, its words out of `coming-words.ts`, `access-words.ts` and `no-trace.test.tsx`; what stood inside `Shown` stays; its screens go to `EVERYBODYS` in `feature-parts.test.ts` | The compiler, which shows each `Shown`, `useShows` and `useReadScope`. Screens: `feature-parts.test.ts` |
+| 6. What was only there for people without it: a gate with its own file and its rows in `feature-wiring.test.ts`, a route, a drawing, the tests of the switch, its name in `apps/client/e2e/access-answer.ts` | `feature-wiring.test.ts` for a gate; for the rest **nothing** |
+| 7. `git grep -nw` for its name and for each of its part names: only the feature itself is left | This is the check for step 6 |
 
-An app that is still installed keeps the feature: a name that is missing from the answer means `on`. The stored row stays and the report
-lists it as removed.
+An app that is still installed keeps the feature: a name that is missing from the answer means `on`. The stored row stays and the report lists it as removed.
