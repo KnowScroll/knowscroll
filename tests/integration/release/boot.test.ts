@@ -107,13 +107,14 @@ describe('the deployed release', () => {
 
   // Read later, the first read would wait for a second connection inside a person's transaction (#1132).
   it.each(['api', 'worker'] as const)('reads the topic catalogue before the %s says it has started', async (app) => {
+    const port = await freePort();
     const client = new pg.Client({ connectionString: database.url });
     await client.connect();
     await client.query('begin; lock table content.concept_current in access exclusive mode');
     const started = startReleaseProcess(app, 'main', {
       KS_WORLD: 'ci',
       DATABASE_URL: database.url,
-      PORT: String(await freePort()),
+      PORT: String(port),
       // The API does not start without them (fixture values: nothing is sent in this test).
       AGENTMAIL_API_KEY: 'fixture-not-a-key',
       AGENTMAIL_INBOX_ID: 'fixture@agentmail.invalid',
