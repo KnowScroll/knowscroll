@@ -120,6 +120,7 @@ describe('the room menu (V5_P12)', () => {
       expect(screen.getByTestId(testID)).toBeOnTheScreen();
     expect(screen.getByTestId('menu-pins')).toHaveTextContent('Pins1');
     expect(screen.getByTestId('menu-ai')).toHaveTextContent('AI hereLively');
+    // No moderation page: the operator looks after engine rooms (D-501).
     for (const gone of ['menu-moderation', 'menu-feed', 'menu-members', 'menu-topics', 'menu-share', 'menu-guidelines'])
       expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getByTestId('menu-notify')).toHaveTextContent('NotificationsMentions');

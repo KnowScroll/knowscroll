@@ -83,13 +83,13 @@ it('Back closes the panel before restoring a camera and unregisters; history car
 
 it('Escape asks the session to close what is open or step up one level, and the key is theirs only if it did', () => {
   const escape = jest.fn(() => true);
-  // The first press finds a system's card open, the second nothing: the session is asked both times.
+  // The first press finds a system's card open, the second a system with no card to close (it steps up), the third the whole map.
   let selectedId: string | null = 'private-fixture-id';
   const session = {
     back: jest.fn(() => false),
     escape,
     getState: () => ({ overlay: null, selectedId }),
-    canBack: () => false,
+    canBack: () => selectedId !== null,
     subscribe: () => () => undefined,
   };
   function Host() {
@@ -106,6 +106,11 @@ it('Escape asks the session to close what is open or step up one level, and the 
   expect(handled.defaultPrevented).toBe(true);
   // On the whole map the session has nothing to do: the key is left for the page.
   selectedId = null;
+  const stepped = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+  act(() => {
+    window.dispatchEvent(stepped);
+  });
+  expect(stepped.defaultPrevented).toBe(true);
   escape.mockReturnValue(false);
   const left = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
   act(() => {
@@ -116,7 +121,7 @@ it('Escape asks the session to close what is open or step up one level, and the 
   act(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
   });
-  expect(escape).toHaveBeenCalledTimes(2);
+  expect(escape).toHaveBeenCalledTimes(3);
   act(() => root.unmount());
 });
 
