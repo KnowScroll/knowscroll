@@ -28,11 +28,15 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/report"
           test_command="pnpm exec playwright test -c e2e/playwright.config.ts --project=production --workers=1"
-          KS_E2E_PRODUCTION_PORT=4320 KS_E2E_GALLERY_PORT=4321 KS_E2E_OUTPUT_DIR="$RUNNER_TEMP/neighbours" \
-            $test_command --repeat-each=60 share-open-smoke talk-emoji-smoke talk-follow-smoke talk-list-smoke talk-name-card-smoke talk-plus-smoke \
-            --grep-invert 'with a finger' > "$RUNNER_TEMP/report/neighbours.log" 2>&1 &
+          # All of them once, again and again, until the recording is done.
+          while [ ! -e "$RUNNER_TEMP/done" ]; do
+            KS_E2E_PRODUCTION_PORT=4320 KS_E2E_GALLERY_PORT=4321 KS_E2E_OUTPUT_DIR="$RUNNER_TEMP/neighbours" \
+              $test_command share-open-smoke talk-emoji-smoke talk-follow-smoke talk-list-smoke talk-name-card-smoke talk-plus-smoke \
+              --grep-invert 'with a finger' >> "$RUNNER_TEMP/report/neighbours.log" 2>&1 || true
+          done &
           code=0
           $test_command --repeat-each=200 zz-record -g 'with a finger' > "$RUNNER_TEMP/report/record.log" 2>&1 || code=$?
+          touch "$RUNNER_TEMP/done"
           grep -cE '^ +(✓|✘)' "$RUNNER_TEMP/report/neighbours.log" || true
           grep -E '^(GREEN|RED)' "$RUNNER_TEMP/report/record.log" | cut -c1-60
           tail -5 "$RUNNER_TEMP/report/record.log"
