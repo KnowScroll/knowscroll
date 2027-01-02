@@ -53,36 +53,37 @@ describe('what one person sees (the rule of feature control)', () => {
     ).toEqual(all);
   });
 
-  /** Every way to give the features to two groups and everybody (8 for each feature), and every set of groups of a person. */
-  it('holds in every possible setting: more groups never give less, and a feature comes with what it needs', () => {
-    const ways = [false, true].flatMap((all) =>
-      [[], ['a'], ['b'], ['a', 'b']].map((groups): FeatureAudience => ({ everybody: all, groups, others: 'coming' })),
-    );
-    const people = [[], ['a'], ['b'], ['a', 'b']];
-    const less: unknown[] = [];
-    const alone: unknown[] = [];
-    let settings = 0;
-    const visit = (chosen: readonly FeatureAudience[]): void => {
-      if (chosen.length < FEATURE_NAMES.length) {
-        for (const way of ways) visit([...chosen, way]);
-        return;
+  /** Every way to give a feature and what it needs to two groups and everybody, while the others go to nobody or to everybody. */
+  it.each(FEATURE_NAMES)(
+    'holds in every setting of %s: more groups never give less, and it comes with what it needs',
+    (feature) => {
+      const withNeeds = (name: FeatureName): readonly FeatureName[] => [
+        name,
+        ...FEATURE_NEEDS[name].flatMap(withNeeds),
+      ];
+      const named = [...new Set(withNeeds(feature))];
+      const ways = [false, true].flatMap((all) =>
+        [[], ['a'], ['b'], ['a', 'b']].map((groups): FeatureAudience => ({ everybody: all, groups, others: 'coming' })),
+      );
+      const settings = named.reduce<Partial<Audiences>[]>(
+        (given, name) => given.flatMap((one) => ways.map((way) => ({ ...one, [name]: way }))),
+        [{}],
+      );
+      expect(settings).toHaveLength(ways.length ** named.length);
+      for (const given of settings) {
+        const [alone, among] = [nobody, everybody].map((others) =>
+          [[], ['a'], ['b'], ['a', 'b']].map((groups) => {
+            const sights = sightsOf({ ...byFeature(() => others), ...given }, groups);
+            return named.map((name) => sights[name] === 'on');
+          }),
+        );
+        expect(among, 'another feature changes nothing').toEqual(alone);
+        const [none, a, b, both] = alone!.map(([has]) => has);
+        expect([!none || (a && b), !(a || b) || both], JSON.stringify(given)).toEqual([true, true]);
+        for (const [has, ...needs] of alone!) if (has) expect(needs, JSON.stringify(given)).not.toContain(false);
       }
-      settings += 1;
-      const given = byFeature((feature) => chosen[FEATURE_NAMES.indexOf(feature)]!);
-      const [none, a, b, both] = people.map((groups) => sightsOf(given, groups));
-      for (const feature of FEATURE_NAMES) {
-        const on = [none, a, b, both].map((sights) => sights![feature] === 'on');
-        if ((on[0] && !(on[1] && on[2])) || ((on[1] || on[2]) && !on[3])) less.push({ given, feature });
-        for (const sights of [none, a, b, both])
-          if (sights![feature] === 'on' && FEATURE_NEEDS[feature].some((need) => sights![need] !== 'on'))
-            alone.push({ given, feature });
-      }
-    };
-    visit([]);
-    expect(settings).toBe(ways.length ** FEATURE_NAMES.length);
-    expect(less).toEqual([]);
-    expect(alone).toEqual([]);
-  });
+    },
+  );
 
   it('has no feature that needs itself, directly or through another', () => {
     const reaches = (from: FeatureName): readonly FeatureName[] =>
