@@ -286,6 +286,8 @@ test('on a desktop the pointer reaches ⋯ from its message without losing it on
   const options = page.getByRole('button', { name: 'Options for Ravi fixture’s message' }).last();
   const place = page.getByTestId(`message-hover-${String(world.messages.length)}-options`);
   await expect(place).toHaveCSS('opacity', '0');
+  // The letters may still be on their way, and everything has another size and place once they are there.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const from = (await bubbleOf(page, 'asking again, the far side bulge?').boundingBox())!;
   const to = (await options.boundingBox())!;
   const y = from.y + from.height / 2;
