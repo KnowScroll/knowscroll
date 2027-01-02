@@ -83,8 +83,6 @@ describe('a room with no residents', () => {
     );
     expect(residentTopicOf(engineRoom)).toEqual({ kind: 'system', id: 'machine-learning' });
   });
-
-  it('starts a private member with the AI Off and an engine member Quieter', () => {});
 });
 
 describe('how a room is named to a client', () => {

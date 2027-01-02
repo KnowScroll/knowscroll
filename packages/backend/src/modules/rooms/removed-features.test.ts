@@ -115,7 +115,7 @@ describe('the deleted room features stay deleted', () => {
 
   it('keeps the list honest: no listed module exists any more', () => {
     for (const module of REMOVED_MODULES) {
-      const present = ['.ts', '.tsx', '.js', '.mjs'].filter((extension) =>
+      const present = ['.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx'].filter((extension) =>
         existsSync(join(repository, module + extension)),
       );
       expect({ module, present }).toEqual({ module, present: [] });

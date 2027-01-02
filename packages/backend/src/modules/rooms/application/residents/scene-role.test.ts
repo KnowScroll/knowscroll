@@ -35,12 +35,13 @@ describe('the role that plans a scene', () => {
     };
     const ask = line('r2', 'What do you make of that?', []);
     expect(codes({ kind: 'scene', lines: [line('r1', 'Stars shine.')] })).toEqual(['too_few']);
-    expect(
-      scene.safeParse({
-        kind: 'scene',
-        lines: [line('r1', 'One.'), line('r2', 'Two.'), line('r1', 'Three.'), line('r2', 'Four.'), ask],
-      }).success,
-    ).toBe(false);
+    // Five lines are refused by the schema itself, so no repair code of the role's is given.
+    const five = {
+      kind: 'scene',
+      lines: [line('r1', 'One.'), line('r2', 'Two.'), line('r1', 'Three.'), line('r2', 'Four.'), ask],
+    };
+    expect(scene.safeParse(five).success).toBe(false);
+    expect(codes(five)).toEqual([]);
     expect(codes({ kind: 'scene', lines: [line('r1', 'Stars shine.'), line('r9', 'Why?', [])] })).toEqual([
       'unknown_speaker',
     ]);
