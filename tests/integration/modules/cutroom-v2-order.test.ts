@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '@knowscroll/backend/infrastructure/postgres';
 import {
   composeCutroomV2Operator,
@@ -36,8 +36,6 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
   let root: string;
   let clipPath: string;
   let clip: FakeMp4;
-  const events: { event: string; fields: unknown }[] = [];
-  const logEvent = vi.fn((event: string, fields: unknown) => void events.push({ event, fields })) as never;
   /** Each test takes the next recipe: an order is one for each twin revision, and a twin is a recipe's. */
   let next = 0;
   const nextRecipeKey = () => RECIPE_KEYS[next++]!;
@@ -79,7 +77,6 @@ describe('ordering a Reel from cutroom-v2 (fake server, real PostgreSQL)', () =>
       token: options.token ?? fake.token,
       mediaRoot: join(root, 'media'),
       ffprobePath: ffprobe,
-      logEvent,
       dispatchGraceMs: options.dispatchGraceMs ?? 0,
       ...(options.postTimeoutMs === undefined ? {} : { postTimeoutMs: options.postTimeoutMs }),
     });

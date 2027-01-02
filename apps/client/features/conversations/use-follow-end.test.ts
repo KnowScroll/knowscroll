@@ -39,6 +39,7 @@ describe('the end of a chat in a browser, while its messages glide', () => {
   beforeEach(() => {
     web = jest.replaceProperty(Platform, 'OS', 'web');
     list.scrollTop = 0;
+    content.offsetHeight = 2000;
   });
   afterEach(() => web.restore());
 
@@ -62,9 +63,85 @@ describe('the end of a chat in a browser, while its messages glide', () => {
     expect(list.scrollTop).toBe(0);
   });
 
+  /** The chat is at its end, and the browser has said so. */
+  const atTheEnd = async () => {
+    const { result } = await renderHook(() => useFollowEnd('one'));
+    result.current.ref.current = scroll;
+    await act(() => result.current.onContentSizeChange());
+    await act(() => result.current.onScroll(at(1400)));
+    return result;
+  };
+
+  // React Native Web says where the list is once more, 100 ms after it last moved, and measures the content then.
+  it.each([
+    ['in the same place', 1400],
+    ['further down, where the browser moved it to keep the view', 1500],
+  ])('follows content that grew before a late scroll event says the list is %s', async (_where, y) => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2350;
+    await act(() => result.current.onScroll(at(y)));
+    expect(result.current.atEnd()).toBe(true);
+    expect(result.current.away).toBe(false);
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1750);
+  });
+
+  it('leaves a person alone who goes up at the moment the content grows', async () => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2080;
+    await act(() => result.current.onScroll(at(1380)));
+    expect(result.current.atEnd()).toBe(false);
+    list.scrollTop = 1380;
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1380);
+  });
+
+  it('leaves a person alone who goes up before the browser has said that the list went to its end', async () => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2350;
+    await act(() => result.current.onContentSizeChange());
+    await act(() => result.current.onScroll(at(1600)));
+    expect(result.current.atEnd()).toBe(false);
+  });
+
+  it('leaves a person where they stop the glide back to the newest message', async () => {
+    const result = await atTheEnd();
+    content.offsetHeight = 2350;
+    await act(() => result.current.onScroll(at(400)));
+    await act(() => result.current.toLatest(true));
+    // Its first steps, then the finger that stops it, and the browser says so once more.
+    for (const y of [400, 650, 900, 900]) await act(() => result.current.onScroll(at(y)));
+    expect(result.current.away).toBe(true);
+    list.scrollTop = 900;
+    content.offsetHeight = 2430;
+    await act(() => result.current.onScroll(at(900)));
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it('follows again once the glide back to the newest message has arrived', async () => {
+    const result = await atTheEnd();
+    await act(() => result.current.onScroll(at(400)));
+    await act(() => result.current.toLatest(true));
+    for (const y of [650, 1400]) await act(() => result.current.onScroll(at(y)));
+    content.offsetHeight = 2350;
+    await act(() => result.current.onScroll(at(1400)));
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1750);
+  });
+
   /** A message this far down in the content, as the browser says where it is on the page. */
   const rowAt = (y: number, height = 80) =>
     ({ getBoundingClientRect: () => ({ top: 50 + y - list.scrollTop, height }) }) as unknown as HostInstance;
+
+  it('follows content that grew late in a chat that fits from its first unread message, and so opened at its end', async () => {
+    const result = await atTheEnd();
+    await act(() => result.current.openAt(rowAt(1900), 0));
+    content.offsetHeight = 2350;
+    await act(() => result.current.onScroll(at(1400)));
+    await act(() => result.current.onContentSizeChange());
+    expect(list.scrollTop).toBe(1750);
+  });
 
   it('puts a message in the middle of what the header leaves, and stays there', async () => {
     const { result } = await renderHook(() => useFollowEnd('one'));
@@ -150,6 +227,55 @@ describe('a message in the middle, in the app', () => {
     expect(result.current.away).toBe(true);
     await act(() => result.current.onContentSizeChange(390, 2100));
     expect(placed).toHaveBeenCalledTimes(1);
+  });
+
+  const at = (y: number, height: number) =>
+    ({
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        contentSize: { width: 390, height },
+        layoutMeasurement: { width: 390, height: 600 },
+      },
+    }) as NativeSyntheticEvent<NativeScrollEvent>;
+  /** The chat is 2000 high and at its end, and the app has been told so. */
+  const atTheEnd = async () => {
+    const { scroll, result } = await setup();
+    await act(() => result.current.onLayout({ nativeEvent: { layout: { height: 600 } } } as LayoutChangeEvent));
+    await act(() => result.current.onContentSizeChange(390, 2000));
+    await act(() => result.current.onScroll(at(1400, 2000)));
+    scroll.scrollToEnd.mockClear();
+    return { scroll, result };
+  };
+
+  it('follows content that grew before a late scroll event', async () => {
+    const { scroll, result } = await atTheEnd();
+    await act(() => result.current.onScroll(at(1400, 2350)));
+    await act(() => result.current.onContentSizeChange(390, 2350));
+    expect(result.current.away).toBe(false);
+    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a person alone who goes up, also where the phone did not say that the list went to its end', async () => {
+    const { scroll, result } = await atTheEnd();
+    await act(() => result.current.onContentSizeChange(390, 2350));
+    // Android leaves out what comes within 100 ms of the last scroll event: nothing said 1750.
+    await act(() => result.current.onScroll(at(1600, 2350)));
+    await act(() => result.current.onContentSizeChange(390, 2430));
+    expect(result.current.away).toBe(true);
+    expect(scroll.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the first unread message when the chat grew before it opened there', async () => {
+    const { scroll, result } = await atTheEnd();
+    const unread = {
+      measureLayout: (_to: unknown, done: (x: number, y: number) => void) => done(0, 1500),
+    } as unknown as HostInstance;
+    await act(() => result.current.openAt(unread, 0));
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 1500, animated: false });
+    await act(() => result.current.onScroll(at(1500, 2350)));
+    await act(() => result.current.onContentSizeChange(390, 2350));
+    expect(result.current.away).toBe(true);
+    expect(scroll.scrollToEnd).not.toHaveBeenCalled();
   });
 
   it('follows the newest message when the app can’t say where the other one is', async () => {

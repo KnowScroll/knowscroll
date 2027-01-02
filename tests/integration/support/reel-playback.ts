@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { InteractionEvent } from '@knowscroll/contracts';
 import type { OpenedFixture } from './observations.js';
+import { createRng } from '../simulation/rng.js';
 
 /**
  * The app's own recorder, loaded from the client-core source. It is imported at run time and described here by the part of
@@ -51,16 +52,7 @@ export interface PlaybackRandom {
 }
 
 /** A small seeded source, so a trace that exposes a defect can be replayed. */
-export function playbackRandom(seed: number): PlaybackRandom {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-  return { between: (min, max) => min + next() * (max - min) };
-}
+export const playbackRandom = (seed: number): PlaybackRandom => createRng(seed);
 
 export interface PlaybackOptions {
   readonly durationMs: number;

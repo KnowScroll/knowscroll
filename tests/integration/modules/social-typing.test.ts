@@ -8,8 +8,7 @@ import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DirectConversationRef } from '@knowscroll/contracts';
-import { eraseCurrentAccount, personalStores } from '@knowscroll/backend/erasure-registry';
-import { createBoss } from '@knowscroll/backend/infrastructure/jobs';
+import { personalStores } from '@knowscroll/backend/erasure-registry';
 import { loadMigrations } from '@knowscroll/migrations';
 import {
   createDatabase,
@@ -17,7 +16,7 @@ import {
   migrateToLatest,
   type Database,
 } from '@knowscroll/backend/infrastructure/postgres';
-import { deleteAccountFor } from '@knowscroll/backend/modules/identity/nest-providers';
+import { deleteAccount } from '../support/delete-account.js';
 import { createTestDatabase, type TestDatabase } from '../support/database.js';
 import { databaseUrl, quoteIdentifier, withAdmin } from '../support/admin.js';
 import { seedPerson } from '../support/fixtures.js';
@@ -254,26 +253,13 @@ describe('typing in direct conversations (real PostgreSQL)', () => {
 
     it('is not sent once the other person’s account is gone', async () => {
       const { a, b, aRef } = await pair();
-      const boss = createBoss(database.settings, 'producer', { onError: () => undefined, onWarning: () => undefined });
-      await boss.start();
-      try {
-        const deleting = deleteAccountFor(database.db, boss, {
-          eraseAccountData: eraseCurrentAccount,
-          lockTimeoutMs: 5_000,
-        });
-        const receiptId = randomUUID();
-        expect((await deleting.request(b.authority, { receiptId })).kind).toBe('accepted');
-        expect(await deleting.process({ v: 1, deletionId: receiptId })).toBe('completed');
-      } finally {
-        await boss.stop({ graceful: false });
-      }
+      await deleteAccount(database, b);
       await type(a, aRef);
       expect(await heard()).toEqual([]);
     });
 
     it('stores nothing: no row anywhere in the schemas changes while somebody types', async () => {
       const { a, aRef } = await pair();
-      /** Every table's count of inserted, updated and deleted rows, as this database has them after a flush. */
       const contents = async () => {
         const tables = await sql<{ schema: string; name: string }>`
           select table_schema as schema, table_name as name from information_schema.tables

@@ -11,6 +11,7 @@ import {
 import { runProcess } from '@knowscroll/backend/infrastructure/lifecycle';
 import { FrameworkLogAdapter, createEventLog } from '@knowscroll/backend/infrastructure/observability';
 import { createDatabase, type Database } from '@knowscroll/backend/infrastructure/postgres';
+import { CATALOGUE, type Catalogue } from '@knowscroll/backend/modules/content';
 import { JOB_CONSUMERS } from './tokens.js';
 import { WorkerModule } from './worker.module.js';
 
@@ -54,6 +55,8 @@ async function main(): Promise<void> {
           abortOnError: false,
         },
       );
+      // Read now: later, the first read would wait for a second connection inside a person's transaction.
+      await app.get<Catalogue>(CATALOGUE).current();
       const consumers = app.get<readonly JobConsumer<unknown>[]>(JOB_CONSUMERS);
       await startConsumers(boss, consumers, logEvent);
       return {

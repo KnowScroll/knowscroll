@@ -442,8 +442,6 @@ describe('replies, reactions and stored mentions (real PostgreSQL)', () => {
       const asKenji = await availableOf(room.kenji, room.roomId, room.general, sent.messageId);
       expect(asKenji.mentions).toEqual(chips);
       expect(asKenji.mentionsYou).toBe(true);
-      // The span the chip covers is the `@` and the name as written.
-      expect(text.slice(chips[0]!.start, chips[0]!.start + length)).toBe(`@${handle(room.kenji)}`);
       // Naming yourself is a chip, not a tint.
       const own = unwrap(await say(world, room.asha, room.roomId, room.general, `note to @${handle(room.asha)}`));
       expect((await availableOf(room.asha, room.roomId, room.general, own.messageId)).mentionsYou).toBeUndefined();

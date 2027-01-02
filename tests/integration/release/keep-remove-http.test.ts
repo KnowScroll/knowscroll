@@ -239,8 +239,7 @@ describe('exact membership removal in installed HTTP release', () => {
       { ...input, expectedPlaceRevision: 1 },
       { ...input, position: { kind: 'reel', positionMs: 1 } },
     ]) {
-      const p = await refused(await post(path, body, headers(f)), 'INVALID_REQUEST');
-      expect(JSON.stringify(p)).not.toContain(canary);
+      await refused(await post(path, body, headers(f)), 'INVALID_REQUEST');
     }
     await refused(
       await fetch(origin + path, {

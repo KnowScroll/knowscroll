@@ -110,7 +110,6 @@ function featureGate(options: { readonly readStanding: ReadStanding; readonly lo
       return;
     }
     delete currentRequest()?.problemFamily;
-    response.removeHeader('cache-control');
     refuse(response, 'NOT_FOUND');
   };
 }

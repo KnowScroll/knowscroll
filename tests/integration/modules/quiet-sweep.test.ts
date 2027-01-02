@@ -43,12 +43,12 @@ describe('the quiet sweep (real PostgreSQL CI fixtures)', () => {
     };
   }
   /** The settle job naming every place of the person (at most 32 are formed in these tests). */
-  async function settleJob(person: FixturePerson, recordingGeneration = 1) {
+  async function settleJob(person: FixturePerson) {
     return {
       v: 2 as const,
       universeId: person.universeId,
       privacyEpoch: 1,
-      recordingGeneration,
+      recordingGeneration: 1,
       objectIds: (
         await sql<{
           id: string;
