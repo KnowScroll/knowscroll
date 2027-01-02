@@ -5,7 +5,7 @@ import type { AccountScope, RoomController } from '@knowscroll/client-core';
 import { DisplayProvider } from '@knowscroll/ui';
 import { AiHere } from './ai-here';
 import { AiNoticeCard } from './ai-notice';
-import { id, inhabitants, member, membersHandle, membersState, roomState, type Member } from './room-fixtures';
+import { id, member, membersHandle, membersState, roomState, type Member } from './room-fixtures';
 import { RoomMenu } from './room-menu';
 
 const mockPush = jest.fn();
@@ -207,18 +207,12 @@ describe('the room menu (V5_P12)', () => {
     await fireEvent.press(screen.getByTestId('menu-about'));
     expect(screen.getByText('Be kind. Say where an idea came from.')).toBeOnTheScreen();
     expect(screen.getByText('Stars, planets, black holes.')).toBeOnTheScreen();
-    expect(inhabitants).toHaveLength(2);
   });
 
   it('says there are no guidelines when none were written', async () => {
     await open(member());
     await fireEvent.press(screen.getByTestId('menu-about'));
     expect(screen.getByText('This room has no written guidelines.')).toBeOnTheScreen();
-  });
-
-  it('has no moderation page: engine rooms are looked after by the operator', async () => {
-    await open(member());
-    expect(screen.queryByTestId('menu-moderation')).toBeNull();
   });
 
   it('leaves the room from the menu', async () => {

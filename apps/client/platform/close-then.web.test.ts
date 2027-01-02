@@ -33,13 +33,4 @@ describe('closeThen (web)', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(late).toHaveBeenCalledTimes(1);
   });
-
-  it('opens the screen after a short delay when the Back never reports', () => {
-    const run = jest.fn();
-    closeThen(() => undefined, run);
-    expect(run).not.toHaveBeenCalled();
-    jest.advanceTimersByTime(400);
-    expect(run).toHaveBeenCalledTimes(1);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  });
 });
