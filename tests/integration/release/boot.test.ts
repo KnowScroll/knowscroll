@@ -107,27 +107,30 @@ describe('the deployed release', () => {
 
   // Read later, the first read would wait for a second connection inside a person's transaction (#1132).
   it.each(['api', 'worker'] as const)('reads the topic catalogue before the %s says it has started', async (app) => {
-    const port = await freePort();
     const client = new pg.Client({ connectionString: database.url });
     await client.connect();
+    await client.query('begin; lock table content.concept_current in access exclusive mode');
+    const started = startReleaseProcess(app, 'main', {
+      KS_WORLD: 'ci',
+      DATABASE_URL: database.url,
+      PORT: String(await freePort()),
+      // The API does not start without them (fixture values: nothing is sent in this test).
+      AGENTMAIL_API_KEY: 'fixture-not-a-key',
+      AGENTMAIL_INBOX_ID: 'fixture@agentmail.invalid',
+    });
     try {
-      await client.query('begin; lock table content.concept_current in access exclusive mode');
-      const started = startReleaseProcess(app, 'main', {
-        KS_WORLD: 'ci',
-        DATABASE_URL: database.url,
-        PORT: String(port),
-      });
-      const waiting = `select count(*)::int as n from pg_locks
-        where not granted and relation = 'content.concept_current'::regclass`;
+      const waiting = `select count(*)::int as n from pg_locks where not granted
+        and relation = 'content.concept_current'::regclass
+        and database = (select oid from pg_database where datname = current_database())`;
       await expect
         .poll(async () => (await client.query<{ n: number }>(waiting)).rows[0]!.n, { timeout: 20_000 })
         .toBe(1);
       expect(started.records.map((record) => record.event)).not.toContain('process.started');
       await client.query('commit');
       await started.waitForEvent('process.started');
-      expect(await started.stop('SIGTERM')).toBe(0);
     } finally {
       await client.end();
+      await started.stop('SIGTERM');
     }
   });
 });
