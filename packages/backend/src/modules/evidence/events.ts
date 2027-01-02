@@ -35,7 +35,7 @@ export const applyActionEvidenceQueue = defineQueue({
     deleteAfterSeconds: 2 * 24 * 60 * 60,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 /**
@@ -75,7 +75,7 @@ export const projectScrollReadingQueue = defineQueue({
     deleteAfterSeconds: 2 * 24 * 60 * 60,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 /** Latest-state activity projection: IDs only; never copied observations or action claims. */
@@ -92,7 +92,7 @@ export const projectEncounterActivityQueue = defineQueue({
     deleteAfterSeconds: 2 * 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'own-database' },
 });
 
 /** Preserve the object shape required by erasure inventory. No legacy generation stripping. */

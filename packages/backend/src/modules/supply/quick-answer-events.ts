@@ -44,7 +44,7 @@ export const answerQuickAnswerQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 /** Payload of `supply.purge-quick-answers`: a schema version only; the purge reads what is due. */
@@ -68,6 +68,6 @@ export const purgeQuickAnswersQueue = defineQueue({
     deleteAfterSeconds: 86_400,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 60, reaches: 'own-database' },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });

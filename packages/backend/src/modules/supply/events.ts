@@ -23,5 +23,5 @@ export const resolveSupplyQueue = defineQueue({
     deadLetter: true,
   },
   // A free-text match waits on a model call, so several waiters advance at once.
-  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 4, pollingIntervalSeconds: 1, reaches: 'provider' },
 });

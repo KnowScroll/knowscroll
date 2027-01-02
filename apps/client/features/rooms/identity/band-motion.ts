@@ -1,65 +1,62 @@
-import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform } from 'react-native';
 import type { RoomMotion } from '@knowscroll/contracts';
+import type { LoopMotion } from '../../../platform/loop-motion';
 
-/** How long one turn of each loop takes, in milliseconds: slow, one at a time (R3: "one slow loop per room"). */
-const LOOP_MS: Record<RoomMotion, number> = {
-  twinkle: 6000,
-  draw: 8000,
-  blink: 3000,
-  pan: 20000,
-  rise: 6000,
-  ripple: 5000,
+/** The loop of each room motion (D-170): slow, one at a time (R3: "one slow loop per room"). */
+export const BAND_MOTION: Record<RoomMotion, LoopMotion> = {
+  twinkle: {
+    duration: 6000,
+    pace: 'sways',
+    frames: [
+      { at: 0, opacity: 1 },
+      { at: 0.5, opacity: 0.45 },
+      { at: 1, opacity: 1 },
+    ],
+  },
+  draw: {
+    duration: 8000,
+    pace: 'sways',
+    frames: [
+      { at: 0, opacity: 0.15, translateX: -24 },
+      { at: 0.3, opacity: 1, translateX: 0 },
+      { at: 1, opacity: 1, translateX: 0 },
+    ],
+  },
+  blink: {
+    duration: 3000,
+    pace: 'sways',
+    frames: [
+      { at: 0, opacity: 1 },
+      { at: 0.4, opacity: 1 },
+      { at: 0.5, opacity: 0.25 },
+      { at: 0.6, opacity: 1 },
+      { at: 1, opacity: 1 },
+    ],
+  },
+  pan: {
+    duration: 20000,
+    pace: 'sways',
+    frames: [
+      { at: 0, translateX: 0 },
+      { at: 0.5, translateX: -14 },
+      { at: 1, translateX: 0 },
+    ],
+  },
+  rise: {
+    duration: 6000,
+    pace: 'sways',
+    frames: [
+      { at: 0, opacity: 0, translateY: 8 },
+      { at: 0.2, opacity: 1 },
+      { at: 0.8, opacity: 1 },
+      { at: 1, opacity: 0, translateY: -8 },
+    ],
+  },
+  ripple: {
+    duration: 5000,
+    pace: 'sways',
+    frames: [
+      { at: 0, opacity: 1, scale: 1 },
+      { at: 1, opacity: 0.4, scale: 1.1 },
+    ],
+  },
 };
-
-const sine = (t: number): number => Easing.sin(t);
-
-/** The Animated style each loop drives, from one value that runs 0 to 1 and starts over. */
-function styleOf(motion: RoomMotion, progress: Animated.Value) {
-  const through = (inputRange: number[], outputRange: number[]) => progress.interpolate({ inputRange, outputRange });
-  switch (motion) {
-    case 'twinkle':
-      return { opacity: through([0, 0.5, 1], [1, 0.45, 1]) };
-    case 'draw':
-      return {
-        opacity: through([0, 0.3, 1], [0.15, 1, 1]),
-        transform: [{ translateX: through([0, 0.3, 1], [-24, 0, 0]) }],
-      };
-    case 'blink':
-      return { opacity: through([0, 0.4, 0.5, 0.6, 1], [1, 1, 0.25, 1, 1]) };
-    case 'pan':
-      return { transform: [{ translateX: through([0, 0.5, 1], [0, -14, 0]) }] };
-    case 'rise':
-      return {
-        opacity: through([0, 0.2, 0.8, 1], [0, 1, 1, 0]),
-        transform: [{ translateY: through([0, 1], [8, -8]) }],
-      };
-    case 'ripple':
-      return { opacity: through([0, 1], [1, 0.4]), transform: [{ scale: through([0, 1], [1, 1.1]) }] };
-  }
-}
-
-/**
- * The style that moves a room's band, or `undefined` for a still frame (D-170). Reduced motion is always the still frame:
- * nothing starts, and a loop that was running stops. The loop uses only opacity and transforms, never layout.
- */
-export function useBandMotion(motion: RoomMotion, reducedMotion: boolean) {
-  const [progress] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (reducedMotion) {
-      progress.setValue(0);
-      return undefined;
-    }
-    const loop = Animated.loop(
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: LOOP_MS[motion],
-        easing: Easing.inOut(sine),
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [motion, reducedMotion, progress]);
-  return reducedMotion ? undefined : styleOf(motion, progress);
-}

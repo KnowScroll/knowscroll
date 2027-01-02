@@ -30,7 +30,7 @@ export const contributeQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 const SpeechTriggerSchema = z.enum([
@@ -75,7 +75,7 @@ export const castDueQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2, reaches: 'own-database' },
 });
 
 /** How many times posting an allowed turn may be put off because someone is typing. */
@@ -110,7 +110,7 @@ export const castPassQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 /**
@@ -143,7 +143,7 @@ export const sceneDueQueue = defineQueue({
     deleteAfterSeconds: 3600,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 2, reaches: 'own-database' },
 });
 
 /** How many times posting one line of a scene may be put off because someone is typing. */
@@ -189,7 +189,7 @@ export const scenePassQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1 },
+  consumer: { localConcurrency: 2, pollingIntervalSeconds: 1, reaches: 'provider' },
 });
 
 /**
@@ -220,7 +220,7 @@ export const summariseQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 2, reaches: 'provider' },
 });
 
 /**
@@ -251,7 +251,7 @@ export const feedHeartbeatQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'provider' },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });
 
@@ -280,7 +280,7 @@ export const purgeRoomQueue = defineQueue({
     deleteAfterSeconds: 86400,
     deadLetter: true,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 5, reaches: 'own-database' },
 });
 
 /** No payload but its version: the deleted rooms are read when it runs. */
@@ -306,7 +306,7 @@ export const sweepDeletedRoomsQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/10 * * * *', payload: { v: 1 } },
 });
 
@@ -338,6 +338,6 @@ export const reelFeedQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 10, reaches: 'provider' },
   schedule: { cron: '* * * * *', payload: { v: 1 } },
 });

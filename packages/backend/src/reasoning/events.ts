@@ -26,7 +26,7 @@ export const purgeExpiredRequestsQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/15 * * * *', payload: { v: 1 } },
 });
 
@@ -58,6 +58,6 @@ export const sweepDispatchedAttemptsQueue = defineQueue({
     deleteAfterSeconds: 24 * 60 * 60,
     deadLetter: false,
   },
-  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30 },
+  consumer: { localConcurrency: 1, pollingIntervalSeconds: 30, reaches: 'own-database' },
   schedule: { cron: '*/5 * * * *', payload: { v: 1 } },
 });
