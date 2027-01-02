@@ -87,6 +87,23 @@ describe('opt-in matching (real PostgreSQL)', () => {
       });
     });
 
+    it('is ended by a person who lost Rooms, and turned on again only once they have Rooms back', async () => {
+      const person = await matching.reader({});
+      await giveOnlyTo(db(), ['rooms'], []);
+      try {
+        expect(await matching.optIn.read(person.authority, { version })).toMatchObject({ value: { enabled: true } });
+        expect(await matching.optIn.set(person.authority, { version, enabled: false })).toMatchObject({ kind: 'ok' });
+        expect(await matching.optIn.set(person.authority, { version, enabled: true })).toEqual({
+          kind: 'refused',
+          code: 'unavailable',
+        });
+        expect(await optInOf(person)).toMatchObject({ enabled: false, next_check_at: null });
+      } finally {
+        await giveToEverybody(db(), ['rooms']);
+      }
+      expect(await matching.optIn.set(person.authority, { version, enabled: true })).toMatchObject({ kind: 'ok' });
+    });
+
     it('turning matching off leaves the person’s rooms as they are and forgets what matching read of them', async () => {
       const person = await matching.reader({ planets: [PLANET] });
       const roomId = await matching.engineRoom({ kind: 'planet', id: PLANET }, [{ person }]);

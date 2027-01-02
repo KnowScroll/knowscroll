@@ -248,7 +248,11 @@ describe('a permission of a part that is hidden', () => {
     await render(hidden(server));
     await fireEvent.press(await screen.findByRole('switch', { name: 'Match me with readers' }));
     await waitFor(() => expect(server.matching.enabled).toBe(false));
+    // Off, it stays to say so for this visit, and only the page that this person does not have turns it on again.
     await waitFor(() => expect(checked('Match me with readers', 'switch')).toBe(false));
+    expect(screen.getByRole('switch', { name: 'Match me with readers' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('switch', { name: 'Match me with readers' }));
+    expect(server.matching.enabled).toBe(false);
     expect(screen.queryByText(/\brooms?\b/i)).toBeNull();
     await screen.unmount();
 

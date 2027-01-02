@@ -7,9 +7,9 @@ it.
 
 ## Follow one night
 
-1. Mira turns matching on in Settings (`POST /v1/matchmaker/opt-in`). It needs a claimed sharing profile. The opt-in row says she is on and
-   that her inputs are due now. The opt-in's two routes are always on, also without Rooms (D-522): steps 2 and 3 go on then, so she can
-   still turn it off.
+1. Mira turns matching on in Settings (`POST /v1/matchmaker/opt-in`). It needs Rooms and a claimed sharing profile. The opt-in row says she
+   is on and that her inputs are due now. The opt-in's two routes are always on, also without Rooms (D-522): steps 2 and 3 go on then, so
+   she can still read her yes and turn it off, but not on again.
 2. Every half hour `matchmaker.sweep-inputs` looks at the opted-in people whose inputs are due and hands each universe to a
    `matchmaker.refresh-inputs` job (and moves the next look 30 minutes on, a lease).
 3. The refresh enters Mira's own personal scope as the system actor `matchmaker.refresh`. If her reading is not being recorded, it stops,
