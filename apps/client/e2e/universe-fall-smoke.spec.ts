@@ -193,9 +193,7 @@ test('Back and Escape go back before the plunge, to the hole’s card with the k
 
 test('on a desktop Escape before the plunge brings the hole’s card back with the keyboard in it', async ({ page }) => {
   test.setTimeout(300_000);
-  // The way to the card is drawn at once; the fall itself moves, or there would be nothing to call off.
-  await toCard(page, { width: 1440, height: 900 }, true);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await toCard(page, { width: 1440, height: 900 });
   await fallIn(page).click();
   await expect(skip(page)).toBeVisible();
   await pressWhereItIs(page, 'Escape');

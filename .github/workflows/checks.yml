@@ -426,13 +426,13 @@ jobs:
       # workspace dependencies first.
       - name: Build the packages the web export bundles
         run: pnpm --filter '@knowscroll/contracts...' build
-      # About seven minutes of recorded test time each, on at most eight machines.
+      # At most 380 seconds of recorded test time each, on at most eight machines: the full set needs all eight.
       - name: How many machines the browser smoke needs
         id: size
         env:
           KS_E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
         run: |
-          shards=$(pnpm --filter @knowscroll/client exec node e2e/split.mjs size 420 8)
+          shards=$(pnpm --filter @knowscroll/client exec node e2e/split.mjs size 380 8)
           echo "shards=$shards" | tee -a "$GITHUB_OUTPUT"
       - name: Web export (expo export --platform web)
         run: |

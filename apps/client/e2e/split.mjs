@@ -4,7 +4,7 @@
  *
  *   node e2e/split.mjs run 3/8          run the third of eight parts (what checks.yml does)
  *   node e2e/split.mjs plan 8           show what each of eight parts would hold
- *   node e2e/split.mjs size 420 8       the parts that take about 420 seconds each, at most 8, as JSON
+ *   node e2e/split.mjs size 380 8       the parts that take at most 380 seconds each, at most 8, as JSON
  *   node e2e/split.mjs record <log...>  rewrite times.json from the browser job logs of a run
  *
  * KS_E2E_SPECS, a list of spec file names, limits all of these to those files (a pull request's choice,

@@ -126,10 +126,20 @@ export interface VoyageOptions {
   readonly left?: 'at CI system 0' | 'above CI system 0';
 }
 
-/** Stores the view this device remembers, as if the person had left the Universe `daysAgo` days ago with their ship at CI system 0. */
-export const storeLeftView = (page: Page, daysAgo: number, looking: 'at it' | 'at everything') =>
+/**
+ * Stores the view this device remembers, as if the person had left the Universe `daysAgo` days ago with their ship at CI system 0.
+ * It is there for the first opening only, so a reload reads what the app itself stored. `'every opening'` puts it back each time.
+ */
+export const storeLeftView = (
+  page: Page,
+  daysAgo: number,
+  looking: 'at it' | 'at everything',
+  before: 'the first opening' | 'every opening' = 'the first opening',
+) =>
   page.addInitScript(
-    ([key, placeId, days, focusId]) =>
+    ([key, placeId, days, focusId, always]) => {
+      if (!always && window.sessionStorage.getItem('ks-e2e-left') !== null) return;
+      window.sessionStorage.setItem('ks-e2e-left', '1');
       window.localStorage.setItem(
         key,
         JSON.stringify({
@@ -141,12 +151,14 @@ export const storeLeftView = (page: Page, daysAgo: number, looking: 'at it' | 'a
           lastPlace: { id: placeId, label: 'CI system 0', kind: 'system' },
           seenAt: Date.now() - days * 24 * 60 * 60 * 1000,
         }),
-      ),
+      );
+    },
     [
       `ks.scope.${fixtureAccount.accountId}:${String(fixtureAccount.privacyEpoch)}.universe.view.v1`,
       fixtureId(10),
       daysAgo,
       looking === 'at it' ? fixtureId(10) : null,
+      before === 'every opening',
     ] as const,
   );
 

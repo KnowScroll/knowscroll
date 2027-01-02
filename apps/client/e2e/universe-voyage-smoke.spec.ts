@@ -596,7 +596,8 @@ test('a return after three weeks opens "While you were away", and Carry on where
   page,
 }) => {
   test.setTimeout(240_000);
-  await storeLeftView(page, 21, 'at everything');
+  // Put back at the reload too: a second return as long as the first, on the same day.
+  await storeLeftView(page, 21, 'at everything', 'every opening');
   await openVoyage(page, [], { calm: true, quiet: true, size: { width: 390, height: 844 } });
   const card = page.getByTestId('universe-away-card');
   await expect(card).toBeVisible({ timeout: 60_000 });
@@ -618,7 +619,7 @@ test('a return after three weeks opens "While you were away", and Carry on where
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('universe-line')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Return to CI system 0', exact: true })).toBeVisible();
-  // A reload is the same return, and the card is not offered twice.
+  // A reload after another three weeks by the stored view, and still the card is not offered twice in one day.
   await page.reload();
   await expect(page.getByRole('button', { name: 'CI system 0, a star', exact: true })).toBeVisible({
     timeout: 60_000,

@@ -82,7 +82,7 @@ function recordMomentCalls(page: Page): { path: string; body: Record<string, unk
 /** `REST_BEFORE_MOMENT_MS` of `galaxy-moment-stage.tsx`: how long the camera rests at a galaxy before its moment is asked for. */
 const REST_BEFORE_MOMENT_MS = 400;
 
-/** Counts the app's own timers of `ms` that have run: how often it has found the camera resting at a galaxy. */
+/** Counts the page's timers of `ms` that have run; the one at a galaxy is the rest before a claim. */
 function countRests(ms: number): void {
   const counted = window as unknown as { __ksRests: number };
   counted.__ksRests = 0;
@@ -274,8 +274,13 @@ for (const [label, size] of [
       const asked = recordMomentCalls(page);
       await page.addInitScript(countRests, REST_BEFORE_MOMENT_MS);
       // CI system 0 has become a galaxy, and its moment waits for the person (the fixture's `moment`).
-      await openVoyage(page, paths, { size, groups: true, galaxy: true, moment: true, left: 'above CI system 0' });
-      await expect(heading(page, 'CI supercluster A')).toBeVisible({ timeout: 60_000 });
+      // It opens at the other supercluster, so the reload below can only know of the galaxy from what the app has stored.
+      await openVoyage(page, paths, { size, groups: true, galaxy: true, moment: true });
+      await expect(heading(page, 'CI supercluster B')).toBeVisible({ timeout: 60_000 });
+      await landed(page);
+      await press(page, '-');
+      await at(page, 'Universe');
+      await groupButton(page, 'CI supercluster A', 'supercluster').click();
       await at(page, 'Supercluster');
       // Away from the galaxy nothing is asked: the moment waits, with no time limit, until the camera is at it.
       expect(asked).toEqual([]);
@@ -306,15 +311,16 @@ for (const [label, size] of [
       expect(asked[2]!.body['systemId']).toBe(asked[1]!.body['systemId']);
       expect(asked[2]!.body['disposition']).toBe('skipped');
       expect(asked[2]!.body['claimId']).toBeTruthy();
-      // Leaving the galaxy and coming back, and a reload, play nothing again. The stops are drawn at once from here: a moment is
-      // claimed the same way with motion reduced, and a claim is what would play it.
+      // Leaving the galaxy and coming back, and a reload: this journey sends no second claim, and a claim is what would play it
+      // again. That the hook decides so, once the rest is over, is the unit test's to prove (`use-galaxy-moment-claim.test.tsx`).
+      // The stops are drawn at once from here.
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await press(page, '-');
       await at(page, 'Cluster');
       const before = await rests(page);
       await star(page, 0).click();
       await at(page, 'Galaxy');
-      // The app has found the camera resting at the galaxy, which is when it claims what it has not claimed yet.
+      // Not before the time the camera must rest there has run out.
       await expect.poll(() => rests(page)).toBeGreaterThan(before);
       await press(page, '-');
       await at(page, 'Cluster');
